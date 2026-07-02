@@ -6,7 +6,7 @@ using Microsoft.Extensions.Diagnostics.HealthChecks;
 /// <summary>
 /// Maps the <c>/api/*</c> endpoints and the SPA fallback.
 /// </summary>
-public static class ApiEndpointRouteBuilderExtensions
+public static class EndpointRouteBuilderExtensions
 {
     /// <summary>
     /// Maps <c>GET /api/health</c> (backed by <see cref="Microsoft.Extensions.Diagnostics.HealthChecks.IHealthCheck"/>)
@@ -27,8 +27,12 @@ public static class ApiEndpointRouteBuilderExtensions
 
     private static Task WriteHealthResponseAsync(HttpContext context, HealthReport report)
     {
+        // Healthy -> "ok" (the contract in docs/foundation-roadmap.md); anything else
+        // reports the real health-check status so a failing dependency is visible.
+        var status = report.Status == HealthStatus.Healthy ? "ok" : report.Status.ToString().ToLowerInvariant();
+
         context.Response.ContentType = "application/json";
-        return context.Response.WriteAsync("{\"status\":\"ok\"}");
+        return context.Response.WriteAsync($"{{\"status\":\"{status}\"}}");
     }
 
     private static async Task HandleFallbackAsync(HttpContext context)
