@@ -9,6 +9,18 @@ resource "google_storage_bucket" "terraform_state" {
     enabled = true
   }
 
+  # Keep noncurrent state versions for 30 days, then expire them to bound
+  # storage cost (state changes on every apply and versioning is enabled).
+  lifecycle_rule {
+    condition {
+      num_newer_versions         = 3
+      days_since_noncurrent_time = 30
+    }
+    action {
+      type = "Delete"
+    }
+  }
+
   depends_on = [
     google_project_service.required["storage.googleapis.com"],
   ]

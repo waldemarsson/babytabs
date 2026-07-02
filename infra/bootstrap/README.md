@@ -24,6 +24,7 @@ These commands are expected to pass locally without GCP credentials:
 - `terraform -chdir=infra/bootstrap init -backend=false`
 - `terraform -chdir=infra/bootstrap validate`
 - `terraform fmt -check -recursive infra/bootstrap`
+- `terraform -chdir=infra/bootstrap test` (mock-provider unit tests in `tests/`, no credentials needed)
 
 ## Offline caveat for plan/apply
 
