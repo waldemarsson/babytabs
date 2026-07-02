@@ -32,6 +32,25 @@ say **"start planning on T3"** (or any `Tn`) and that task's row below is the br
   `github`, state bucket `babytabs-tf-state`.
 - Triggers: `ci.yml` on `pull_request`; `deploy.yml` on `push` to `main`.
 
+## Status
+
+| Task | Status |
+|------|--------|
+| T1 — Architecture & deploy-flow design doc | ✅ done |
+| T2 — Repo skeleton, .gitignore, root README | ✅ done |
+| T3 — .NET backend skeleton (SPA host + /api) | ✅ done |
+| T4 — SvelteKit skeleton (adapter-static) | ⬜ pending |
+| T5 — Local development (compose + Postgres) | ⬜ pending |
+| T6 — Single-container Dockerfile | ⬜ pending |
+| T7 — Terraform bootstrap | ⬜ pending |
+| T8 — Terraform runtime | ⬜ pending |
+| T9 — GitHub Actions CI | ⬜ pending |
+| T10 — GitHub Actions CD | ⬜ pending |
+| T11 — Post-deploy smoke check | ⬜ pending |
+
+Update this table (and nowhere else) as tasks complete — it's the persistent source of truth
+for progress, survives devcontainer rebuilds and new sessions since it's committed to git.
+
 ## Task order & dependencies
 ```
 T1 design ───┐
