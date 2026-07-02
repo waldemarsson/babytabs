@@ -79,7 +79,7 @@ compose for a full-stack dev loop.
 
 ## 4. CI → CD flow
 
-**CI (`ci.yml`, on `pull_request`)** — no cloud auth, fast/free:
+**CI (`ci.yml`, on `pull_request` and `push: branches: [main]`)** — no cloud auth, fast/free:
 1. Setup .NET + Node.
 2. Backend: `dotnet build` + `dotnet test`.
 3. Frontend: `npm ci && npm run build`.
@@ -94,7 +94,7 @@ compose for a full-stack dev loop.
 6. `scripts/smoke.sh "https://$APP_DOMAIN"` — curls `/api/health` with up to 10 retries at 5-second intervals; fails the job (non-zero, no suppression) if the endpoint never returns HTTP 200. Targets the production custom domain, not the Cloud Run `*.run.app` URL.
 
 ```
-PR ──> ci.yml (build+test+tf validate, no cloud auth)
+PR / push to main ──> ci.yml (build+test+tf validate, no cloud auth)
 CI passes on main ──> deploy.yml (workflow_run)
    checkout validated commit → auth (WIF)
    → build image → push (Artifact Registry, SHA + latest tags)
