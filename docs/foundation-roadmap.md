@@ -31,7 +31,8 @@ say **"start planning on T3"** (or any `Tn`) and that task's row below is the br
   `babytabs-db-url`, WIF pool `github-pool` + provider `github`, state bucket
   `babytabs-tf-state`.
 - Primary URL: `https://baby.example.com` (custom domain via Cloud Run domain mapping,
-  Preview feature; default `*.run.app` URL still exists and is used for smoke checks).
+  Preview feature; default `*.run.app` URL still exists). Smoke check targets the custom
+  domain via `APP_DOMAIN` repo variable.
 - Triggers: `ci.yml` on `pull_request`; `deploy.yml` on `push` to `main`.
 
 ## Status
@@ -47,8 +48,8 @@ say **"start planning on T3"** (or any `Tn`) and that task's row below is the br
 | T7 — Terraform bootstrap | ✅ done — real `terraform apply` succeeded against `babytabs-prod-501218` (state bucket, APIs, Artifact Registry, WIF, deploy SA, budget alerts all created) |
 | T8 — Terraform runtime | ✅ done — real `terraform apply` succeeded (Cloud Run service, Secret Manager container, runtime SA IAM, domain mapping for `baby.example.com` all created); DNS records added, cert provisioning in progress; Cloud Run currently serving a placeholder image pending T9/T10 CI/CD |
 | T9 — GitHub Actions CI | ✅ done — actionlint clean; local re-runs all passed: backend `dotnet test` 3/3, frontend `npm run build` success, `terraform fmt -check`/`validate`/`test` 4+9 passing across both infra modules; no secrets referenced anywhere in the workflow; first real PR will be the true end-to-end confirmation (sandbox cannot trigger a live Actions run) |
-| T10 — GitHub Actions CD | ⬜ pending |
-| T11 — Post-deploy smoke check | ⬜ pending |
+| T10 — GitHub Actions CD | ✅ done — deploy.yml fires on `workflow_run` trigger; build+push (SHA + `latest` tags) to Artifact Registry, `gcloud run deploy` to Cloud Run, keyless WIF auth; actionlint clean; no service-account keys committed |
+| T11 — Post-deploy smoke check | ✅ done — `scripts/smoke.sh` verified locally: exits 0 on first 200, exits non-zero after 10×5s exhaustion; `deploy.yml` smoke-check step placed after `gcloud run deploy`, no `continue-on-error` suppression, targets `https://${{ vars.APP_DOMAIN }}` (custom domain) |
 
 Update this table (and nowhere else) as tasks complete — it's the persistent source of truth
 for progress, survives devcontainer rebuilds and new sessions since it's committed to git.
@@ -152,8 +153,12 @@ infra apply` (deploys to Cloud Run), then run the smoke check.
 
 ### T11 — Post-deploy smoke check  · area: deploy flow · depends: T8, T10
 **Goal:** fail the deploy if the service is unhealthy.
-**Deliverable:** `scripts/smoke.sh` (called by `deploy.yml`) curls the Terraform `service_url`
-`/api/health` over HTTPS with retry/timeout; non-zero exit on non-200.
+**Deliverable:** `scripts/smoke.sh <base-url>` (called by `deploy.yml`) curls `<base-url>/api/health`
+with up to 10 retries at 5-second intervals (~50s max); exits 0 on the first HTTP 200, non-zero if
+no attempt succeeds. `deploy.yml` calls it as `scripts/smoke.sh "https://${{ vars.APP_DOMAIN }}"` —
+targeting the production custom domain, not the Cloud Run `*.run.app` URL. Requires repo variable
+`APP_DOMAIN` (e.g. `baby.example.com`) in addition to T10's three variables. Script is also locally
+runnable: `scripts/smoke.sh <any-url>` against a local HTTP server for verification without GCP.
 **Gate:** `scripts/smoke.sh <url>` exits 0 vs a 200 health body, non-zero otherwise (locally
 testable, no real GCP).
 
