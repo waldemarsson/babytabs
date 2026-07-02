@@ -34,11 +34,17 @@ complete in this offline environment. That is expected for this task.
 
 ## Outputs and downstream consumers
 
-- `workload_identity_provider` — consumed by T10 GitHub Actions CD auth setup
-- `deploy_service_account_email` — consumed by T10 GitHub Actions CD auth setup
+- `workload_identity_provider` — set as GitHub Actions repo variable `WIF_PROVIDER`
+  (Settings → Secrets and variables → Actions → Variables) for `deploy.yml` WIF auth
+- `deploy_service_account_email` — set as GitHub Actions repo variable `DEPLOY_SA_EMAIL`
+  for the same workflow
 - `state_bucket_name` — consumed by T8 runtime Terraform backend config
 - `artifact_registry_repository` — consumed by T8 runtime image/repository wiring and T10 deploy flow
 - `budget_name` — resource name of the project budget alert, informational
+
+Also set the GitHub Actions repo variable `GCP_PROJECT_ID` to your GCP project id;
+this value is not a Terraform output but is required by `deploy.yml` alongside the two
+outputs above.
 
 ## Budget alerting
 
