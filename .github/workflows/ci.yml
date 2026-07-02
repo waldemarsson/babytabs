@@ -20,6 +20,23 @@ jobs:
         with:
           global-json-file: backend/global.json
 
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      # The SPA fallback endpoint serves backend/BabyTabs.Api/wwwroot/index.html,
+      # which is gitignored and only produced by the frontend build (same as the
+      # Docker image's frontend stage). Without this, HealthEndpointTests'
+      # DeepLinkFallsBackToSpaIndex 500s because index.html doesn't exist.
+      - name: Install frontend dependencies
+        working-directory: frontend
+        run: npm ci
+
+      - name: Build frontend into wwwroot
+        working-directory: frontend
+        run: npm run build
+
       - name: Run backend tests
         working-directory: backend
         run: dotnet test
