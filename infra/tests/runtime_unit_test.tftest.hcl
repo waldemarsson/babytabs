@@ -10,12 +10,6 @@ mock_provider "google" {
     }
   }
 
-  mock_resource "google_secret_manager_secret_version" {
-    defaults = {
-      id = "projects/mock-project/secrets/babytabs-db-url/versions/1"
-    }
-  }
-
   mock_resource "google_service_account" {
     defaults = {
       id    = "projects/mock-project/serviceAccounts/babytabs-run@mock-project.iam.gserviceaccount.com"
@@ -43,11 +37,18 @@ mock_provider "google" {
       id = "projects/mock-project/locations/europe-north1/services/babytabs/roles/run.invoker/allUsers"
     }
   }
+
+  mock_resource "google_cloud_run_domain_mapping" {
+    defaults = {
+      id       = "locations/europe-north1/namespaces/mock-project/domainmappings/baby.kaktus.nu"
+      name     = "baby.kaktus.nu"
+      location = "europe-north1"
+    }
+  }
 }
 
 variables {
-  project_id           = "mock-project"
-  db_connection_string = "postgresql://dummy-neon-host/db"
+  project_id = "mock-project"
 }
 
 run "secret_and_runtime_sa_are_least_privilege" {
@@ -59,13 +60,8 @@ run "secret_and_runtime_sa_are_least_privilege" {
   }
 
   assert {
-    condition     = issensitive(local.db_connection_string)
-    error_message = "Connection string local must be marked sensitive"
-  }
-
-  assert {
-    condition     = google_secret_manager_secret_version.db_url.secret_data == local.db_connection_string
-    error_message = "Secret version data must come from local.db_connection_string"
+    condition     = !strcontains(file("${path.root}/secret.tf"), "google_secret_manager_secret_version")
+    error_message = "Terraform must not manage the secret's value/version - it's added manually"
   }
 
   assert {
@@ -135,6 +131,20 @@ run "cloud_run_uses_secret_reference" {
   assert {
     condition     = google_cloud_run_v2_service_iam_member.public.role == "roles/run.invoker" && google_cloud_run_v2_service_iam_member.public.member == "allUsers"
     error_message = "Cloud Run public invoker must grant roles/run.invoker to allUsers"
+  }
+}
+
+run "domain_mapping_targets_custom_domain" {
+  command = plan
+
+  assert {
+    condition     = google_cloud_run_domain_mapping.babytabs.name == "baby.kaktus.nu"
+    error_message = "Domain mapping must default to baby.kaktus.nu"
+  }
+
+  assert {
+    condition     = google_cloud_run_domain_mapping.babytabs.spec[0].route_name == google_cloud_run_v2_service.babytabs.name
+    error_message = "Domain mapping must route to the babytabs Cloud Run service"
   }
 }
 

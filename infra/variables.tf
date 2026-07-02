@@ -15,8 +15,8 @@ variable "image" {
   default     = ""
 }
 
-variable "db_connection_string" {
-  description = "Neon PostgreSQL connection string, supplied out-of-band."
+variable "custom_domain" {
+  description = "Custom domain mapped to the Cloud Run service. Must be verified with Google (gcloud domains verify) before apply."
   type        = string
-  sensitive   = true
+  default     = "baby.kaktus.nu"
 }
