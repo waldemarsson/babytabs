@@ -17,3 +17,8 @@ output "artifact_registry_repository" {
   description = "Artifact Registry repository id."
   value       = google_artifact_registry_repository.babytabs.repository_id
 }
+
+output "budget_name" {
+  description = "Resource name of the project budget alert."
+  value       = google_billing_budget.project_budget.name
+}

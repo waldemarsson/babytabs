@@ -74,10 +74,25 @@ mock_provider "google" {
       id = "mock-project/roles/run.admin/serviceAccount:deploy@mock-project.iam.gserviceaccount.com"
     }
   }
+
+  mock_resource "google_monitoring_notification_channel" {
+    defaults = {
+      id   = "projects/mock-project/notificationChannels/1"
+      name = "projects/mock-project/notificationChannels/1"
+    }
+  }
+
+  mock_resource "google_billing_budget" {
+    defaults = {
+      id   = "billingAccounts/000000-000000-000000/budgets/mock-budget"
+      name = "billingAccounts/000000-000000-000000/budgets/mock-budget"
+    }
+  }
 }
 
 variables {
-  project_id = "mock-project"
+  project_id      = "mock-project"
+  billing_account = "000000-000000-000000"
 }
 
 run "defaults_are_sane" {
@@ -98,8 +113,8 @@ run "required_apis_are_enabled" {
   command = plan
 
   assert {
-    condition     = length(google_project_service.required) == 9
-    error_message = "Expected exactly 9 required services to be enabled"
+    condition     = length(google_project_service.required) == 11
+    error_message = "Expected exactly 11 required services to be enabled"
   }
 
   assert {
@@ -190,4 +205,45 @@ run "state_bucket_has_versioning_and_lifecycle_cleanup" {
     condition     = anytrue([for a in google_storage_bucket.terraform_state.lifecycle_rule[0].action : a.type == "Delete"])
     error_message = "Lifecycle rule should delete old noncurrent versions"
   }
+}
+
+run "budget_alerts_use_expected_defaults" {
+  command = plan
+
+  assert {
+    condition     = google_billing_budget.project_budget.amount[0].specified_amount[0].units == "25"
+    error_message = "Default monthly budget amount should be 25 USD"
+  }
+
+  assert {
+    condition     = length(google_billing_budget.project_budget.threshold_rules) == 4
+    error_message = "Expected 4 default budget alert thresholds (50/70/90/100)"
+  }
+
+  assert {
+    condition     = anytrue([for t in google_billing_budget.project_budget.threshold_rules : t.threshold_percent == 1])
+    error_message = "Budget should alert at 100% threshold"
+  }
+
+  assert {
+    condition     = length(google_monitoring_notification_channel.budget_email) == 1
+    error_message = "Expected exactly one email notification channel for the default budget_alert_emails"
+  }
+
+  assert {
+    condition     = google_monitoring_notification_channel.budget_email["gcp@kaktus.nu"].labels["email_address"] == "gcp@kaktus.nu"
+    error_message = "Notification channel must target the configured alert email"
+  }
+}
+
+run "budget_rejects_non_positive_amount" {
+  command = plan
+
+  variables {
+    monthly_budget_amount = 0
+  }
+
+  expect_failures = [
+    var.monthly_budget_amount,
+  ]
 }

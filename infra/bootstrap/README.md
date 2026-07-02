@@ -7,6 +7,7 @@ This module declares one-time GCP bootstrap prerequisites for BabyTabs:
 - Artifact Registry Docker repo (`babytabs`)
 - Workload Identity Federation (`github-pool` / `github`)
 - Deploy service account and scoped IAM
+- Monthly budget alert with email notifications
 
 ## Bootstrap flow (chicken-and-egg)
 
@@ -37,3 +38,15 @@ complete in this offline environment. That is expected for this task.
 - `deploy_service_account_email` — consumed by T10 GitHub Actions CD auth setup
 - `state_bucket_name` — consumed by T8 runtime Terraform backend config
 - `artifact_registry_repository` — consumed by T8 runtime image/repository wiring and T10 deploy flow
+- `budget_name` — resource name of the project budget alert, informational
+
+## Budget alerting
+
+- Requires `var.billing_account` (no default — the project's GCP Billing Account ID,
+  format `XXXXXX-XXXXXX-XXXXXX`). Applying this module requires `roles/billing.admin`
+  (or equivalent) on that billing account, since `google_billing_budget` is scoped to
+  the billing account rather than the project.
+- Default monthly budget: `$25` (`var.monthly_budget_amount`), alerts at
+  `50/70/90/100%` of that amount (`var.budget_alert_thresholds`), delivered via email
+  (`var.budget_alert_emails`, default `gcp@kaktus.nu`) using Cloud Monitoring
+  notification channels.
