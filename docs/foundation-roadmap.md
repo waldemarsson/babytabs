@@ -30,6 +30,8 @@ say **"start planning on T3"** (or any `Tn`) and that task's row below is the br
 - GCP/Terraform names: Artifact Registry `babytabs`, Cloud Run `babytabs`, secret
   `babytabs-db-url`, WIF pool `github-pool` + provider `github`, state bucket
   `babytabs-tf-state`.
+- Primary URL: `https://baby.example.com` (custom domain via Cloud Run domain mapping,
+  Preview feature; default `*.run.app` URL still exists and is used for smoke checks).
 - Triggers: `ci.yml` on `pull_request`; `deploy.yml` on `push` to `main`.
 
 ## Status
