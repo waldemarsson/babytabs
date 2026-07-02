@@ -13,7 +13,7 @@ say **"start planning on T3"** (or any `Tn`) and that task's row below is the br
 
 ## Fixed decisions (apply to every task)
 - Stack (`mvp.md` §18): **.NET** backend, **SvelteKit** frontend, **PostgreSQL**, **Cloud Run**
-  hosting, **Cloud SQL** DB, **PWA** client.
+  hosting, **Neon** DB, **PWA** client.
 - **Monorepo**, single **prod** environment (no staging).
 - **Single Cloud Run service** — SvelteKit built static (`adapter-static`), served by .NET; API
   under `/api/*`; same origin; scales to zero.
@@ -27,9 +27,9 @@ say **"start planning on T3"** (or any `Tn`) and that task's row below is the br
 - Routing: `/api/*` = backend; everything else falls through to SPA `index.html`.
 - Container: listens on env `PORT` (Cloud Run `8080`); one port serves SPA + API.
 - DB: backend reads `ConnectionStrings__Default` (Secret Manager in prod, compose locally).
-- GCP/Terraform names: Artifact Registry `babytabs`, Cloud Run `babytabs`, Cloud SQL instance
-  `babytabs-pg` + db `babytabs`, secret `babytabs-db-url`, WIF pool `github-pool` + provider
-  `github`, state bucket `babytabs-tf-state`.
+- GCP/Terraform names: Artifact Registry `babytabs`, Cloud Run `babytabs`, secret
+  `babytabs-db-url`, WIF pool `github-pool` + provider `github`, state bucket
+  `babytabs-tf-state`.
 - Triggers: `ci.yml` on `pull_request`; `deploy.yml` on `push` to `main`.
 
 ## Status
@@ -43,7 +43,7 @@ say **"start planning on T3"** (or any `Tn`) and that task's row below is the br
 | T5 — Local development (compose + Postgres) | ✅ done — `docker compose up` verified: postgres healthy, `/api/health` 200 |
 | T6 — Single-container Dockerfile | ✅ done — `docker build`/`run` verified: `/api/health` 200, `/` serves SPA HTML |
 | T7 — Terraform bootstrap | ✅ done — local gates passed (`terraform -chdir=infra/bootstrap init -backend=false`, `validate`, `terraform fmt -check -recursive infra/bootstrap`); `plan`/`apply` need real GCP credentials (not available here); resource graph reviewed via `validate`, with grep-confirmed WIF scope `waldemarsson/babytabs` + `main` and zero `google_service_account_key` resources |
-| T8 — Terraform runtime | ✅ done — local gates passed (`terraform -chdir=infra init -backend=false`, `validate`, `terraform fmt -check -recursive infra`, `terraform -chdir=infra test`); `plan`/`apply` need real GCP credentials (not available here) |
+| T8 — Terraform runtime | ✅ done — local gates passed (`terraform -chdir=infra init -backend=false`, `validate`, `terraform fmt -check -recursive infra`, `terraform -chdir=infra test`); originally shipped with Cloud SQL and later superseded by Neon while keeping the same secret-based runtime contract; `plan`/`apply` need real GCP credentials (not available here) |
 | T9 — GitHub Actions CI | ⬜ pending |
 | T10 — GitHub Actions CD | ⬜ pending |
 | T11 — Post-deploy smoke check | ⬜ pending |
@@ -73,7 +73,7 @@ backend/frontend track.
 **Deliverable:** `docs/architecture.md` describing the single-container runtime, the GCP
 resource list + how they connect, the local-dev story, and the CI→CD flow (build image →
 Artifact Registry → `terraform apply` → Cloud Run, keyless via WIF); include an ASCII/mermaid
-diagram and the Cloud SQL standing-cost note.
+diagram and the database cost note.
 **Gate:** doc exists, renders, resource names match the contracts above.
 
 ### T2 — Repo skeleton, .gitignore, root README  · area: folder structure · depends: none
@@ -116,19 +116,20 @@ Postgres via `ConnectionStrings__Default`; document dev flow in `README.md`/`.de
 ### T7 — Terraform bootstrap (state, APIs, Artifact Registry, WIF)  · area: infrastructure · depends: T2
 **Goal:** one-time GCP prerequisites, keyless CI trust.
 **Deliverable:** `infra/bootstrap/` provisioning GCS state bucket `babytabs-tf-state` (document
-local-state-then-migrate to resolve the bootstrap chicken-and-egg), enable APIs (Run, SQL
-Admin, Artifact Registry, Secret Manager, IAM Credentials), Artifact Registry `babytabs`, and a
+local-state-then-migrate to resolve the bootstrap chicken-and-egg), enable APIs (Run, Artifact
+Registry, Secret Manager, IAM Credentials), Artifact Registry `babytabs`, and a
 **WIF** pool `github-pool` + provider `github` with a deploy SA whose trust is **scoped to
 `waldemarsson/babytabs`** (+ `main`). Output WIF provider name + SA email.
 **Gate:** `terraform -chdir=infra/bootstrap init && validate` pass; `plan` shows expected
 resources (no real apply); WIF condition restricts to the repo; no SA key created.
 
-### T8 — Terraform runtime (Cloud Run, Cloud SQL, Secret Manager)  · area: infrastructure · depends: T6, T7
+### T8 — Terraform runtime (Cloud Run, Neon, Secret Manager)  · area: infrastructure · depends: T6, T7
 **Goal:** the runtime infra.
-**Deliverable:** `infra/` root module (remote backend = bootstrap bucket): Cloud SQL Postgres
-`babytabs-pg` (smallest tier; note no scale-to-zero) + db `babytabs`; Secret Manager
-`babytabs-db-url`; Cloud Run `babytabs` wired to the Artifact Registry image + Cloud SQL, with
-`ConnectionStrings__Default` from the secret and `min_instances = 0`. Output `service_url`.
+**Deliverable:** `infra/` root module (remote backend = bootstrap bucket): Secret Manager
+`babytabs-db-url`; Cloud Run `babytabs` wired to the Artifact Registry image, with
+`ConnectionStrings__Default` from the secret and `min_instances = 0`, connecting to Neon over
+the network via that connection string. Historical note: the first T8 cut used Cloud SQL and was
+later superseded by Neon. Output `service_url`.
 **Gate:** `terraform -chdir=infra init && validate` pass; `plan` shows expected resources (no
 real apply); secret referenced not inlined; min instances 0.
 
@@ -169,7 +170,8 @@ testable, no real GCP).
 | AC8 | Post-deploy smoke over HTTPS | T11 |
 
 ## Risks
-- **Cloud SQL** bills ~$8–10/mo (no scale-to-zero) — `terraform destroy` when idle.
+- Database cost posture now depends on Neon pricing tiers; keep an eye on usage/egress, but there
+  is no Cloud SQL standing-cost floor in GCP runtime Terraform.
 - **Bootstrap chicken-and-egg** — T7 sequences local-state then migrate.
 - **WIF scope** — restrict trust to this repo/branch (T7 gate).
 - **SPA fallback vs API 404** — `/api/*` must not fall through to `index.html` (T3 behavior).

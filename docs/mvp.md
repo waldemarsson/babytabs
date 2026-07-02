@@ -1244,7 +1244,7 @@ Backend: .NET
 Frontend: SvelteKit
 Database: PostgreSQL
 Hosting: Google Cloud Run
-Database hosting: Cloud SQL during credits, or external Postgres provider if cost becomes an issue
+Database hosting: Neon (external managed Postgres, connection string via Secret Manager)
 Client: PWA
 ```
 
