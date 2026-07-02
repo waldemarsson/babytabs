@@ -46,7 +46,7 @@ say **"start planning on T3"** (or any `Tn`) and that task's row below is the br
 | T6 — Single-container Dockerfile | ✅ done — `docker build`/`run` verified: `/api/health` 200, `/` serves SPA HTML |
 | T7 — Terraform bootstrap | ✅ done — real `terraform apply` succeeded against `babytabs-prod-501218` (state bucket, APIs, Artifact Registry, WIF, deploy SA, budget alerts all created) |
 | T8 — Terraform runtime | ✅ done — real `terraform apply` succeeded (Cloud Run service, Secret Manager container, runtime SA IAM, domain mapping for `baby.example.com` all created); DNS records added, cert provisioning in progress; Cloud Run currently serving a placeholder image pending T9/T10 CI/CD |
-| T9 — GitHub Actions CI | ⬜ pending |
+| T9 — GitHub Actions CI | ✅ done — actionlint clean; local re-runs all passed: backend `dotnet test` 3/3, frontend `npm run build` success, `terraform fmt -check`/`validate`/`test` 4+9 passing across both infra modules; no secrets referenced anywhere in the workflow; first real PR will be the true end-to-end confirmation (sandbox cannot trigger a live Actions run) |
 | T10 — GitHub Actions CD | ⬜ pending |
 | T11 — Post-deploy smoke check | ⬜ pending |
 
