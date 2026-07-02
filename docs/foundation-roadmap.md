@@ -44,8 +44,8 @@ say **"start planning on T3"** (or any `Tn`) and that task's row below is the br
 | T4 — SvelteKit skeleton (adapter-static) | ✅ done |
 | T5 — Local development (compose + Postgres) | ✅ done — `docker compose up` verified: postgres healthy, `/api/health` 200 |
 | T6 — Single-container Dockerfile | ✅ done — `docker build`/`run` verified: `/api/health` 200, `/` serves SPA HTML |
-| T7 — Terraform bootstrap | ✅ done — local gates passed (`terraform -chdir=infra/bootstrap init -backend=false`, `validate`, `terraform fmt -check -recursive infra/bootstrap`); `plan`/`apply` need real GCP credentials (not available here); resource graph reviewed via `validate`, with grep-confirmed WIF scope `waldemarsson/babytabs` + `main` and zero `google_service_account_key` resources |
-| T8 — Terraform runtime | ✅ done — local gates passed (`terraform -chdir=infra init -backend=false`, `validate`, `terraform fmt -check -recursive infra`, `terraform -chdir=infra test`); originally shipped with Cloud SQL and later superseded by Neon while keeping the same secret-based runtime contract; `plan`/`apply` need real GCP credentials (not available here) |
+| T7 — Terraform bootstrap | ✅ done — real `terraform apply` succeeded against `babytabs-prod-501218` (state bucket, APIs, Artifact Registry, WIF, deploy SA, budget alerts all created) |
+| T8 — Terraform runtime | ✅ done — real `terraform apply` succeeded (Cloud Run service, Secret Manager container, runtime SA IAM, domain mapping for `baby.kaktus.nu` all created); DNS records added, cert provisioning in progress; Cloud Run currently serving a placeholder image pending T9/T10 CI/CD |
 | T9 — GitHub Actions CI | ⬜ pending |
 | T10 — GitHub Actions CD | ⬜ pending |
 | T11 — Post-deploy smoke check | ⬜ pending |
