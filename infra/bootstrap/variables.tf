@@ -21,14 +21,20 @@ variable "billing_account" {
 }
 
 variable "monthly_budget_amount" {
-  description = "Monthly spend budget for the project, in USD, used for budget alerting."
+  description = "Monthly spend budget for the project, in monthly_budget_currency, used for budget alerting."
   type        = number
-  default     = 25
+  default     = 200
 
   validation {
     condition     = var.monthly_budget_amount > 0
     error_message = "monthly_budget_amount must be a positive number."
   }
+}
+
+variable "monthly_budget_currency" {
+  description = "ISO 4217 currency code for monthly_budget_amount."
+  type        = string
+  default     = "SEK"
 }
 
 variable "budget_alert_thresholds" {

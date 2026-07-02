@@ -223,8 +223,13 @@ run "budget_alerts_use_expected_defaults" {
   command = plan
 
   assert {
-    condition     = google_billing_budget.project_budget.amount[0].specified_amount[0].units == "25"
-    error_message = "Default monthly budget amount should be 25 USD"
+    condition     = google_billing_budget.project_budget.amount[0].specified_amount[0].units == "200"
+    error_message = "Default monthly budget amount should be 200 SEK"
+  }
+
+  assert {
+    condition     = google_billing_budget.project_budget.amount[0].specified_amount[0].currency_code == "SEK"
+    error_message = "Default monthly budget currency should be SEK"
   }
 
   assert {

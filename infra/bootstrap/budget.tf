@@ -36,7 +36,7 @@ resource "google_billing_budget" "project_budget" {
 
   amount {
     specified_amount {
-      currency_code = "USD"
+      currency_code = var.monthly_budget_currency
       units         = tostring(var.monthly_budget_amount)
     }
   }

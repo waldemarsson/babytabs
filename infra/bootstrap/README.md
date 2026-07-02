@@ -46,7 +46,8 @@ complete in this offline environment. That is expected for this task.
   format `XXXXXX-XXXXXX-XXXXXX`). Applying this module requires `roles/billing.admin`
   (or equivalent) on that billing account, since `google_billing_budget` is scoped to
   the billing account rather than the project.
-- Default monthly budget: `$25` (`var.monthly_budget_amount`), alerts at
+- Default monthly budget: `200 SEK` (`var.monthly_budget_amount` /
+  `var.monthly_budget_currency`), alerts at
   `50/70/90/100%` of that amount (`var.budget_alert_thresholds`), delivered via email
   (`var.budget_alert_emails`, default `gcp@kaktus.nu`) using Cloud Monitoring
   notification channels.
