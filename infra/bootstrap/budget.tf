@@ -2,6 +2,12 @@
 # billing-account-scoped resource (not project-scoped), so it needs
 # `var.billing_account` and the identity applying this module must have
 # `roles/billing.admin` (or equivalent) on that billing account.
+#
+# budget_filter.projects requires the numeric project *number*, not the
+# project ID string, hence the data source lookup below.
+data "google_project" "current" {
+  project_id = var.project_id
+}
 
 resource "google_monitoring_notification_channel" "budget_email" {
   for_each = toset(var.budget_alert_emails)
@@ -24,7 +30,7 @@ resource "google_billing_budget" "project_budget" {
   display_name    = "babytabs monthly budget"
 
   budget_filter {
-    projects = ["projects/${var.project_id}"]
+    projects = ["projects/${data.google_project.current.number}"]
   }
 
   amount {

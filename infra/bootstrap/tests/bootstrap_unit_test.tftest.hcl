@@ -88,6 +88,13 @@ mock_provider "google" {
       name = "billingAccounts/000000-000000-000000/budgets/mock-budget"
     }
   }
+
+  mock_data "google_project" {
+    defaults = {
+      project_id = "mock-project"
+      number     = "123456789012"
+    }
+  }
 }
 
 variables {
@@ -233,6 +240,11 @@ run "budget_alerts_use_expected_defaults" {
   assert {
     condition     = google_monitoring_notification_channel.budget_email["gcp@kaktus.nu"].labels["email_address"] == "gcp@kaktus.nu"
     error_message = "Notification channel must target the configured alert email"
+  }
+
+  assert {
+    condition     = contains(google_billing_budget.project_budget.budget_filter[0].projects, "projects/123456789012")
+    error_message = "budget_filter.projects must use the numeric project number, not the project ID string"
   }
 }
 
