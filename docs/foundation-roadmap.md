@@ -39,9 +39,9 @@ say **"start planning on T3"** (or any `Tn`) and that task's row below is the br
 | T1 — Architecture & deploy-flow design doc | ✅ done |
 | T2 — Repo skeleton, .gitignore, root README | ✅ done |
 | T3 — .NET backend skeleton (SPA host + /api) | ✅ done |
-| T4 — SvelteKit skeleton (adapter-static) | ⬜ pending |
-| T5 — Local development (compose + Postgres) | ⬜ pending |
-| T6 — Single-container Dockerfile | ⬜ pending |
+| T4 — SvelteKit skeleton (adapter-static) | ✅ done |
+| T5 — Local development (compose + Postgres) | ✅ done — `docker compose up` verified: postgres healthy, `/api/health` 200 |
+| T6 — Single-container Dockerfile | ✅ done — `docker build`/`run` verified: `/api/health` 200, `/` serves SPA HTML |
 | T7 — Terraform bootstrap | ⬜ pending |
 | T8 — Terraform runtime | ⬜ pending |
 | T9 — GitHub Actions CI | ⬜ pending |

@@ -1,0 +1,38 @@
+# Local dev: Postgres + backend (SPA static files served from whatever's already built into
+# backend/BabyTabs.Api/wwwroot — run `npm run build` in frontend/ first, see README).
+# This is a dev-only compose file (plain SDK image + `dotnet run`), not the production image —
+# the single-container production Dockerfile lives in docker/ (T6).
+services:
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: babytabs
+      POSTGRES_USER: babytabs
+      POSTGRES_PASSWORD: babytabs
+    ports:
+      - '5432:5432'
+    volumes:
+      - babytabs-pg-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U babytabs -d babytabs']
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  backend:
+    image: mcr.microsoft.com/dotnet/sdk:10.0
+    working_dir: /src/BabyTabs.Api
+    volumes:
+      - ./backend:/src
+    command: dotnet run --urls http://0.0.0.0:8080
+    environment:
+      PORT: '8080'
+      ConnectionStrings__Default: 'Host=postgres;Port=5432;Database=babytabs;Username=babytabs;Password=babytabs'
+    ports:
+      - '8080:8080'
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+volumes:
+  babytabs-pg-data:

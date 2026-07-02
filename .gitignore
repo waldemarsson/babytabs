@@ -11,6 +11,9 @@ build/
 .svelte-kit/
 npm-debug.log*
 
+# Frontend static build output (generated into backend wwwroot by `npm run build`, see T4/T6)
+backend/BabyTabs.Api/wwwroot/*
+
 # Terraform
 .terraform/
 *.tfstate

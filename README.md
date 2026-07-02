@@ -20,12 +20,16 @@ docs/       Product spec, architecture, roadmap
 ## Run locally
 
 ```
+npm --prefix frontend install
+npm --prefix frontend run build   # emits static SPA into backend/BabyTabs.Api/wwwroot
 docker compose up
-curl localhost:<port>/api/health   # {"status":"ok"}
+curl localhost:8080/api/health    # 200
 ```
 
-Requires `backend/`, `frontend/`, and `docker-compose.yml` to be in place (see
-`docs/foundation-roadmap.md` T5).
+`docker-compose.yml` runs Postgres (`babytabs`) plus the backend (`dotnet run` via the .NET SDK
+image, source bind-mounted from `backend/`), wired via `ConnectionStrings__Default`. It serves
+whatever's already built into `wwwroot` — rebuild the frontend after SPA changes. This is a
+dev-only setup; the production single-container image is `docker/Dockerfile` (see T6).
 
 ## Deploy
 

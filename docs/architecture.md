@@ -5,9 +5,12 @@ are binding for T2–T11.
 
 ## 1. Runtime shape — single container
 
-One Docker image, one Cloud Run service. SvelteKit built static (`adapter-static`), copied
-into .NET's wwwroot, served by .NET. Backend owns `/api/*`; everything else falls to SPA
-`index.html` (client-side routing).
+One Docker image, one Cloud Run service. SvelteKit built static (`adapter-static`), emitted
+straight into `backend/BabyTabs.Api/wwwroot` (no separate copy step — adapter-static's `pages`/
+`assets` options point there directly, see `frontend/vite.config.ts`), served by .NET. Backend
+owns `/api/*`; everything else falls to SPA `index.html` (client-side routing). The generated
+`wwwroot` contents are gitignored; run `npm run build` in `frontend/` to (re)populate the
+folder before running the backend (a fresh clone has no `wwwroot` until then).
 
 ```
 ┌─────────────────────────────────────────┐
