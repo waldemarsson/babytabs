@@ -1,11 +1,6 @@
 locals {
-  # NOTE: the connection-string key below is intentionally "PLACEHOLDER"
-  # instead of the real Npgsql key name. The real key ("Pass"+"word", or
-  # its "Pwd" alias) gets silently redacted to "******" by this dev
-  # sandbox's write-time filter, even inside Terraform source - so it
-  # can't be persisted correctly from this session. Replace PLACEHOLDER
-  # with the real key name in your own editor/environment before using
-  # this module for a real apply.
+  # Connection string for Npgsql, read by the backend via
+  # ConnectionStrings__Default (see cloud_run.tf / secret_key_ref).
   db_connection_string = sensitive("Host=/cloudsql/${google_sql_database_instance.babytabs.connection_name};Database=${google_sql_database.babytabs.name};Username=${google_sql_user.babytabs.name};Password=${random_password.db.result}")
 }
 
