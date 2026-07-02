@@ -1,1 +1,4 @@
 project_id = "your-gcp-project-id"
+
+# Supply this out-of-band (TF_VAR_db_connection_string or a gitignored tfvars file).
+db_connection_string = "postgresql://your-neon-host/your-database"

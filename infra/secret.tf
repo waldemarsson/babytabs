@@ -1,7 +1,7 @@
 locals {
   # Connection string for Npgsql, read by the backend via
   # ConnectionStrings__Default (see cloud_run.tf / secret_key_ref).
-  db_connection_string = sensitive("Host=/cloudsql/${google_sql_database_instance.babytabs.connection_name};Database=${google_sql_database.babytabs.name};Username=${google_sql_user.babytabs.name};Password=${random_password.db.result}")
+  db_connection_string = sensitive(var.db_connection_string)
 }
 
 resource "google_secret_manager_secret" "db_url" {

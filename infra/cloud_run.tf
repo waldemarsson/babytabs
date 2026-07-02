@@ -13,24 +13,11 @@ resource "google_cloud_run_v2_service" "babytabs" {
       min_instance_count = 0
     }
 
-    volumes {
-      name = "cloudsql"
-
-      cloud_sql_instance {
-        instances = [google_sql_database_instance.babytabs.connection_name]
-      }
-    }
-
     containers {
       image = local.image
 
       ports {
         container_port = 8080
-      }
-
-      volume_mounts {
-        name       = "cloudsql"
-        mount_path = "/cloudsql"
       }
 
       env {

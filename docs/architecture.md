@@ -47,17 +47,15 @@ GitHub repo (push main) ──> GitHub Actions (deploy.yml)
                           │  env ConnectionStrings__Default │
                           │   <- Secret Manager             │
                           └──────────────┬───────────────────┘
-                                         │ (Cloud SQL connector)
+                                         │ (network/SSL)
                                          ▼
-                          Cloud SQL instance `babytabs-pg`
-                          db `babytabs`
+                          Neon Postgres (external managed service)
                           (secret `babytabs-db-url` holds conn string)
 ```
 
 Fixed names (must match across all tasks):
 - Artifact Registry repo: `babytabs`
 - Cloud Run service: `babytabs`
-- Cloud SQL instance: `babytabs-pg`, database: `babytabs`
 - Secret Manager secret: `babytabs-db-url`
 - WIF pool: `github-pool`, provider: `github`
 - Terraform state bucket: `babytabs-tf-state`
@@ -90,8 +88,8 @@ compose for a full-stack dev loop.
 1. `google-github-actions/auth` via WIF (`id-token: write`, no keys).
 2. Build the single Dockerfile image.
 3. Push to Artifact Registry `babytabs`, tagged with the commit SHA.
-4. `terraform -chdir=infra apply` — updates Cloud Run to the new image, ensures Cloud SQL +
-   Secret Manager wiring is current.
+4. `terraform -chdir=infra apply` — updates Cloud Run to the new image, ensures Secret Manager
+   wiring is current (Cloud Run reads the Neon URI from `babytabs-db-url`).
 5. Run `scripts/smoke.sh <service_url>` against `/api/health` over HTTPS; non-zero exit fails
    the deploy.
 
@@ -103,14 +101,12 @@ main push ──> deploy.yml
    → smoke check /api/health → pass/fail deploy
 ```
 
-## 5. Cost note — Cloud SQL
+## 5. Cost note — Neon
 
-Cloud Run scales to zero (`min_instances = 0`) and costs ~$0 when idle. **Cloud SQL does
-not scale to zero** — the smallest tier runs continuously and bills roughly **$8–10/month**
-even with no traffic. This is the one standing cost in the stack. Mitigation: `terraform
-destroy` the runtime module when the environment is not needed for a stretch (e.g. between
-active dev periods); `infra/bootstrap/` (state bucket, Artifact Registry, WIF) is cheap/free
-to leave standing.
+Cloud Run scales to zero (`min_instances = 0`) and costs ~$0 when idle. The database now runs
+in Neon (outside GCP runtime Terraform) and Cloud Run connects over the network using the
+Secret-Manager-provided `ConnectionStrings__Default` URI. Neon has its own free/scale-to-zero
+tier, so the runtime stack no longer carries a Cloud SQL standing-cost component.
 
 ## 6. Stable contracts (recap)
 

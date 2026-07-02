@@ -15,14 +15,8 @@ variable "image" {
   default     = ""
 }
 
-variable "db_tier" {
-  description = "Cloud SQL machine tier to use for the PostgreSQL instance."
+variable "db_connection_string" {
+  description = "Neon PostgreSQL connection string, supplied out-of-band."
   type        = string
-  default     = "db-f1-micro"
-}
-
-variable "db_deletion_protection" {
-  description = "Whether Terraform should enable Cloud SQL deletion protection."
-  type        = bool
-  default     = false
+  sensitive   = true
 }
