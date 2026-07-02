@@ -33,9 +33,23 @@ dev-only setup; the production single-container image is `docker/Dockerfile` (se
 
 ## Deploy
 
-Merges to `main` trigger `.github/workflows/deploy.yml`: build the single image, push to
-Artifact Registry (`babytabs`), `terraform apply` (`infra/`), deploy to Cloud Run
-(`babytabs`), then run `scripts/smoke.sh` against `/api/health`. Auth is keyless via Workload
-Identity Federation — no service-account keys are stored.
+When `ci.yml` completes successfully on `main`, `.github/workflows/deploy.yml` fires
+automatically (via `workflow_run`): it checks out the exact validated commit, builds the
+single image from `docker/Dockerfile`, pushes it to Artifact Registry (`babytabs`) tagged
+with the commit SHA and `latest`, then runs `gcloud run deploy` to roll the new image onto
+the `babytabs` Cloud Run service. Auth is keyless via Workload Identity Federation — no
+service-account keys are stored.
+
+**Required GitHub Actions repo variables** (Settings → Secrets and variables → Actions →
+Variables) — must be set before the first deploy runs:
+
+| Variable | Where to get the value |
+|---|---|
+| `GCP_PROJECT_ID` | Your GCP project id |
+| `WIF_PROVIDER` | `infra/bootstrap` Terraform output `workload_identity_provider` |
+| `DEPLOY_SA_EMAIL` | `infra/bootstrap` Terraform output `deploy_service_account_email` |
+
+> **Note:** `workflow_run`-triggered workflows only fire after `deploy.yml` is merged to the
+> default branch — the very first merge activates it for all subsequent CI runs.
 
 Full design: [`docs/architecture.md`](./docs/architecture.md).

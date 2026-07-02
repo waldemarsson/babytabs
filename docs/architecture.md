@@ -29,28 +29,29 @@ footprint, scales to zero when idle.
 ## 2. GCP resource graph
 
 ```
-GitHub repo (push main) ──> GitHub Actions (deploy.yml)
-                                │  WIF (keyless, id-token: write)
-                                ▼
-                    google-github-actions/auth ──> short-lived GCP creds
-                                │
-              ┌─────────────────┼───────────────────────┐
-              ▼                 ▼                       ▼
-      Artifact Registry   terraform apply         (uses same creds)
-      `babytabs`          (infra/, remote state
-        │  (push image      in babytabs-tf-state)
-        │   tag=SHA)              │
-        │                         ▼
-        │                 ┌───────────────────────────────┐
-        │                 │ Cloud Run service `babytabs`   │
-        └────image:SHA───>│  min_instances=0, port 8080    │
-                          │  env ConnectionStrings__Default │
-                          │   <- Secret Manager             │
-                          └──────────────┬───────────────────┘
-                                         │ (network/SSL)
-                                         ▼
-                          Neon Postgres (external managed service)
-                          (secret `babytabs-db-url` holds conn string)
+GitHub repo (CI passes on main) ──> GitHub Actions (deploy.yml, workflow_run)
+                                     │  WIF (keyless, id-token: write)
+                                     ▼
+                         google-github-actions/auth ──> short-lived GCP creds
+                                     │
+                       ┌─────────────┴───────────────────┐
+                       ▼                                 ▼
+               Artifact Registry                  gcloud run deploy
+               `babytabs`                         (image swap only,
+                 │  (push SHA + latest tags)       no terraform)
+                 │                                        │
+                 └──────────image:SHA────────────────────>│
+                                                          ▼
+                                          ┌───────────────────────────────┐
+                                          │ Cloud Run service `babytabs`   │
+                                          │  min_instances=0, port 8080    │
+                                          │  env ConnectionStrings__Default │
+                                          │   <- Secret Manager             │
+                                          └──────────────┬─────────────────┘
+                                                         │ (network/SSL)
+                                                         ▼
+                                          Neon Postgres (external managed service)
+                                          (secret `babytabs-db-url` holds conn string)
 ```
 
 Fixed names (must match across all tasks):
@@ -84,21 +85,19 @@ compose for a full-stack dev loop.
 3. Frontend: `npm ci && npm run build`.
 4. Terraform: `fmt -check` + `validate` for `infra/bootstrap/` and `infra/`.
 
-**CD (`deploy.yml`, on `push` to `main`)**:
-1. `google-github-actions/auth` via WIF (`id-token: write`, no keys).
-2. Build the single Dockerfile image.
-3. Push to Artifact Registry `babytabs`, tagged with the commit SHA.
-4. `terraform -chdir=infra apply` — updates Cloud Run to the new image, ensures Secret Manager
-   wiring is current (Cloud Run reads the Neon URI from `babytabs-db-url`).
-5. Run `scripts/smoke.sh <service_url>` against `/api/health` over HTTPS; non-zero exit fails
-   the deploy.
+**CD (`deploy.yml`, triggered by `workflow_run` when `ci.yml` succeeds on `main`)**:
+1. Check out the exact commit CI validated (`workflow_run.head_sha`, never the current `main` tip).
+2. `google-github-actions/auth` via WIF (`id-token: write`, no keys).
+3. Build the single Dockerfile image.
+4. Push to Artifact Registry `babytabs`, tagged with the commit SHA and `latest`.
+5. `gcloud run deploy babytabs --image <sha-tag>` — swaps the running revision's image only; Cloud Run service config (env vars, secrets, scaling) remains Terraform-owned and is applied separately.
 
 ```
 PR ──> ci.yml (build+test+tf validate, no cloud auth)
-main push ──> deploy.yml
-   auth (WIF) → build image → push (Artifact Registry, tag=SHA)
-   → terraform apply (infra/) → Cloud Run updated
-   → smoke check /api/health → pass/fail deploy
+CI passes on main ──> deploy.yml (workflow_run)
+   checkout validated commit → auth (WIF)
+   → build image → push (Artifact Registry, SHA + latest tags)
+   → gcloud run deploy (image swap, no terraform)
 ```
 
 ## 5. Cost note — Neon
