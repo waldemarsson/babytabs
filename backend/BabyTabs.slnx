@@ -1,5 +1,9 @@
 <Solution>
-  <Folder Name="/Solution FIles/" />
+  <Folder Name="/Solution FIles/">
+    <File Path=".editorconfig" />
+    <File Path="Directory.Build.props" />
+    <File Path="global.json" />
+  </Folder>
   <Project Path="BabyTabs.Api.Tests/BabyTabs.Api.Tests.csproj" />
   <Project Path="BabyTabs.Api/BabyTabs.Api.csproj" />
 </Solution>
