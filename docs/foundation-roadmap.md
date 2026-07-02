@@ -1,0 +1,155 @@
+# Foundation MVP Roadmap — BabyTabs PWA
+
+Ordered, self-contained tasks (**T1–T11**) that stand up an empty-but-deployable monorepo
+before any app feature is built. Each task is scoped to start its own planning/build session:
+say **"start planning on T3"** (or any `Tn`) and that task's row below is the brief.
+
+- **Full detail:** the approved `spec.md` + `plan.md` for this foundation live in the workflow
+  feature `foundation-scaffolding`; this roadmap is the committed, referenceable index.
+- **Source of truth for scope/stack:** [`docs/mvp.md`](./mvp.md) §18–19.
+- **Deliverable of the foundation:** empty repo that builds one Docker image (SvelteKit static
+  SPA served by .NET, API at `/api/*`) and deploys to Google Cloud Run via GitHub Actions +
+  Workload Identity Federation, with infra in Terraform. App features come after.
+
+## Fixed decisions (apply to every task)
+- Stack (`mvp.md` §18): **.NET** backend, **SvelteKit** frontend, **PostgreSQL**, **Cloud Run**
+  hosting, **Cloud SQL** DB, **PWA** client.
+- **Monorepo**, single **prod** environment (no staging).
+- **Single Cloud Run service** — SvelteKit built static (`adapter-static`), served by .NET; API
+  under `/api/*`; same origin; scales to zero.
+- **Terraform** for infra; **GitHub Actions** for CI/CD; **Workload Identity Federation**
+  (keyless — no service-account keys committed).
+- Cost-minimizing; preserve existing `docs/` and `.devcontainer/`.
+
+## Stable contracts (shared across tasks — keep these names)
+- Health: `GET /api/health` → `200 {"status":"ok"}` (used by smoke check).
+- Routing: `/api/*` = backend; everything else falls through to SPA `index.html`.
+- Container: listens on env `PORT` (Cloud Run `8080`); one port serves SPA + API.
+- DB: backend reads `ConnectionStrings__Default` (Secret Manager in prod, compose locally).
+- GCP/Terraform names: Artifact Registry `babytabs`, Cloud Run `babytabs`, Cloud SQL instance
+  `babytabs-pg` + db `babytabs`, secret `babytabs-db-url`, WIF pool `github-pool` + provider
+  `github`, state bucket `babytabs-tf-state`.
+- Triggers: `ci.yml` on `pull_request`; `deploy.yml` on `push` to `main`.
+
+## Task order & dependencies
+```
+T1 design ───┐
+T2 skeleton ─┼─> T3 backend ─┐
+             └─> T4 frontend ┴─> T5 local-dev
+                                └─> T6 docker ─┐
+T2 ─> T7 tf-bootstrap ──────────────> T8 tf-runtime ─┐
+T3,T4,T7,T8 ─> T9 CI                                  │
+T6,T7,T8,T9 ─────────────────────────> T10 CD ─> T11 smoke
+```
+T1 and T2 have no dependencies — start there. T7 (bootstrap) can run in parallel with the
+backend/frontend track.
+
+---
+
+## Tasks
+
+### T1 — Architecture & deploy-flow design doc  · area: design · depends: none
+**Goal:** capture the approved design so contributors need no reverse-engineering.
+**Deliverable:** `docs/architecture.md` describing the single-container runtime, the GCP
+resource list + how they connect, the local-dev story, and the CI→CD flow (build image →
+Artifact Registry → `terraform apply` → Cloud Run, keyless via WIF); include an ASCII/mermaid
+diagram and the Cloud SQL standing-cost note.
+**Gate:** doc exists, renders, resource names match the contracts above.
+
+### T2 — Repo skeleton, .gitignore, root README  · area: folder structure · depends: none
+**Goal:** the monorepo tree exists.
+**Deliverable:** create `backend/`, `frontend/`, `infra/`, `docker/`, `.github/workflows/`
+(with `.gitkeep`/stub where empty); extend `.gitignore` for .NET (`bin/`,`obj/`), Node
+(`node_modules/`,`.svelte-kit/`,`build/`), Terraform (`.terraform/`,`*.tfstate*`); create root
+`README.md` linking `docs/mvp.md`, `docs/architecture.md`, with run-local + deploy sections.
+Leave `docs/` and `.devcontainer/` untouched.
+**Gate:** a dummy `obj/` file shows ignored in `git status`; tree matches the structure.
+
+### T3 — .NET backend skeleton (SPA host + /api)  · area: folder structure · depends: T2
+**Goal:** minimal .NET app serving SPA + API seam.
+**Deliverable:** web app that exposes `GET /api/health` → `{"status":"ok"}`, serves static SPA
+files with fallback to `index.html` for non-`/api` routes, and binds `PORT` +
+`ConnectionStrings__Default` from config (no DB calls yet). One smoke test on `/api/health`.
+**Behaviors:** `/api/health`=200; deep link `/x/y`=SPA index (not 404); `/api/unknown`=404.
+**Gate:** `dotnet test backend/` green; `curl /api/health`=200.
+
+### T4 — SvelteKit skeleton (adapter-static)  · area: folder structure · depends: T2
+**Goal:** static-buildable frontend wired to the API.
+**Deliverable:** SvelteKit app with `@sveltejs/adapter-static` (SPA fallback `index.html`),
+placeholder home page that calls `GET /api/health` and shows the result; document the build
+output path so T3/T6 agree.
+**Gate:** `npm run build` in `frontend/` exits 0, emits static output + `index.html`.
+
+### T5 — Local development (compose + Postgres)  · area: glue · depends: T3, T4
+**Goal:** one command runs everything locally.
+**Deliverable:** `docker-compose.yml` bringing up Postgres + app, backend pointed at compose
+Postgres via `ConnectionStrings__Default`; document dev flow in `README.md`/`.devcontainer/`.
+**Gate:** `docker compose up` → `curl localhost:<port>/api/health`=200; Postgres reachable.
+
+### T6 — Single-container Dockerfile  · area: glue · depends: T3, T4
+**Goal:** one image serves SPA + API.
+**Deliverable:** `docker/Dockerfile`, multi-stage — build SvelteKit static → build/publish
+.NET → runtime stage copies SPA into the served location and runs API on `PORT` (8080).
+**Gate:** `docker build -f docker/Dockerfile .` ok; run → `curl /api/health`=200, `curl /`=SPA HTML.
+
+### T7 — Terraform bootstrap (state, APIs, Artifact Registry, WIF)  · area: infrastructure · depends: T2
+**Goal:** one-time GCP prerequisites, keyless CI trust.
+**Deliverable:** `infra/bootstrap/` provisioning GCS state bucket `babytabs-tf-state` (document
+local-state-then-migrate to resolve the bootstrap chicken-and-egg), enable APIs (Run, SQL
+Admin, Artifact Registry, Secret Manager, IAM Credentials), Artifact Registry `babytabs`, and a
+**WIF** pool `github-pool` + provider `github` with a deploy SA whose trust is **scoped to
+`waldemarsson/babytabs`** (+ `main`). Output WIF provider name + SA email.
+**Gate:** `terraform -chdir=infra/bootstrap init && validate` pass; `plan` shows expected
+resources (no real apply); WIF condition restricts to the repo; no SA key created.
+
+### T8 — Terraform runtime (Cloud Run, Cloud SQL, Secret Manager)  · area: infrastructure · depends: T6, T7
+**Goal:** the runtime infra.
+**Deliverable:** `infra/` root module (remote backend = bootstrap bucket): Cloud SQL Postgres
+`babytabs-pg` (smallest tier; note no scale-to-zero) + db `babytabs`; Secret Manager
+`babytabs-db-url`; Cloud Run `babytabs` wired to the Artifact Registry image + Cloud SQL, with
+`ConnectionStrings__Default` from the secret and `min_instances = 0`. Output `service_url`.
+**Gate:** `terraform -chdir=infra init && validate` pass; `plan` shows expected resources (no
+real apply); secret referenced not inlined; min instances 0.
+
+### T9 — GitHub Actions CI (PR build + test)  · area: deploy flow · depends: T3, T4, T7, T8
+**Goal:** PRs are gated.
+**Deliverable:** `.github/workflows/ci.yml` on `pull_request`: setup .NET+Node, build backend +
+`dotnet test`, `npm ci && npm run build`, `terraform fmt -check` + `validate` on both modules.
+No cloud auth (free/fast).
+**Gate:** `actionlint`/YAML lint passes; workflow covers backend test + frontend build + tf validate.
+
+### T10 — GitHub Actions CD (build → push → apply → deploy) via WIF  · area: deploy flow · depends: T6, T7, T8, T9
+**Goal:** merges to `main` ship.
+**Deliverable:** `.github/workflows/deploy.yml` on `push:main`: auth via
+`google-github-actions/auth` using T7's WIF provider+SA (`id-token: write`, no keys), build the
+single image, push to Artifact Registry `babytabs` tagged with commit SHA, `terraform -chdir=
+infra apply` (deploys to Cloud Run), then run the smoke check.
+**Gate:** YAML lint passes; grep confirms WIF-only auth (no key file) and correct resource names.
+
+### T11 — Post-deploy smoke check  · area: deploy flow · depends: T8, T10
+**Goal:** fail the deploy if the service is unhealthy.
+**Deliverable:** `scripts/smoke.sh` (called by `deploy.yml`) curls the Terraform `service_url`
+`/api/health` over HTTPS with retry/timeout; non-zero exit on non-200.
+**Gate:** `scripts/smoke.sh <url>` exits 0 vs a 200 health body, non-zero otherwise (locally
+testable, no real GCP).
+
+---
+
+## Acceptance criteria → tasks
+| AC | Meaning | Task(s) |
+|----|---------|---------|
+| AC1 | Folder structure documented, existing dirs preserved | T2 |
+| AC2 | Architecture/setup doc exists | T1 |
+| AC3 | One-command local dev | T5 |
+| AC4 | Single image serves SPA + `/api` | T6 |
+| AC5 | Terraform defines all resources, plan valid | T7, T8 |
+| AC6 | CI builds + tests on PR | T9 |
+| AC7 | CD builds/pushes/applies/deploys via WIF | T10 |
+| AC8 | Post-deploy smoke over HTTPS | T11 |
+
+## Risks
+- **Cloud SQL** bills ~$8–10/mo (no scale-to-zero) — `terraform destroy` when idle.
+- **Bootstrap chicken-and-egg** — T7 sequences local-state then migrate.
+- **WIF scope** — restrict trust to this repo/branch (T7 gate).
+- **SPA fallback vs API 404** — `/api/*` must not fall through to `index.html` (T3 behavior).
+- **Single-container coupling** — frontend+backend ship together; acceptable for MVP.
