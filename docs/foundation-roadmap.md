@@ -22,7 +22,8 @@ say **"start planning on T3"** (or any `Tn`) and that task's row below is the br
 - Cost-minimizing; preserve existing `docs/` and `.devcontainer/`.
 
 ## Stable contracts (shared across tasks — keep these names)
-- Health: `GET /api/health` → `200 {"status":"ok"}` (used by smoke check).
+- Health: `GET /api/health` → `200` (ASP.NET Core default health-check response, plain-text
+  status body; used by smoke check).
 - Routing: `/api/*` = backend; everything else falls through to SPA `index.html`.
 - Container: listens on env `PORT` (Cloud Run `8080`); one port serves SPA + API.
 - DB: backend reads `ConnectionStrings__Default` (Secret Manager in prod, compose locally).
@@ -67,7 +68,8 @@ Leave `docs/` and `.devcontainer/` untouched.
 
 ### T3 — .NET backend skeleton (SPA host + /api)  · area: folder structure · depends: T2
 **Goal:** minimal .NET app serving SPA + API seam.
-**Deliverable:** web app that exposes `GET /api/health` → `{"status":"ok"}`, serves static SPA
+**Deliverable:** web app that exposes `GET /api/health` → `200` (default ASP.NET Core health-
+check response), serves static SPA
 files with fallback to `index.html` for non-`/api` routes, and binds `PORT` +
 `ConnectionStrings__Default` from config (no DB calls yet). One smoke test on `/api/health`.
 **Behaviors:** `/api/health`=200; deep link `/x/y`=SPA index (not 404); `/api/unknown`=404.

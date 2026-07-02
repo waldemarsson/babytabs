@@ -69,8 +69,9 @@ ever created or committed; CI/CD authenticate via short-lived OIDC-exchanged tok
 - `app` — the same single-container image (or a dev-mode equivalent), with
   `ConnectionStrings__Default` pointed at the compose Postgres service.
 
-One command: `docker compose up` → `curl localhost:<port>/api/health` returns
-`{"status":"ok"}`, and the backend can reach the compose Postgres. `.devcontainer/` remains
+One command: `docker compose up` → `curl localhost:<port>/api/health` returns `200` (default
+ASP.NET Core health-check response), and the backend can reach the compose Postgres.
+`.devcontainer/` remains
 the editor/codespace entry point and is untouched by this work; it may optionally shell out to
 compose for a full-stack dev loop.
 
@@ -110,7 +111,8 @@ to leave standing.
 
 ## 6. Stable contracts (recap)
 
-- Health check: `GET /api/health` → `200 {"status":"ok"}`.
+- Health check: `GET /api/health` → `200` (ASP.NET Core `MapHealthChecks` default response:
+  plain-text status, e.g. `Healthy`).
 - Routing: `/api/*` → backend; all other paths → SPA `index.html` fallback.
 - Container listens on `$PORT` (Cloud Run injects `8080`).
 - Backend DB config key: `ConnectionStrings__Default` (Secret Manager in prod, compose env
