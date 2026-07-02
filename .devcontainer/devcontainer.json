@@ -1,0 +1,126 @@
+// .devcontainer/devcontainer.json
+{
+  "name": "babytabs (.NET + SvelteKit + Terraform)",
+  "build": {
+    "dockerfile": "Dockerfile",
+    "context": "..",
+  },
+  // ======================== Features ========================
+  "features": {
+    // .NET SDK 10 — backend
+    "ghcr.io/devcontainers/features/dotnet:2": {
+      "version": "10.0",
+    },
+    // Node.js — SvelteKit frontend + required runtime for Claude Code and Copilot CLI
+    "ghcr.io/devcontainers/features/node:1": {
+      "version": "22",
+    },
+    // Terraform CLI — infrastructure
+    "ghcr.io/devcontainers/features/terraform:1": {},
+    // Claude Code — Anthropic's AI coding CLI
+    "ghcr.io/anthropics/devcontainer-features/claude-code:1": {},
+    // GitHub Copilot CLI
+    "ghcr.io/devcontainers/features/copilot-cli:1": {},
+  },
+  // Node.js must install before Claude Code and Copilot CLI (both npm-based).
+  "overrideFeatureInstallOrder": [
+    "ghcr.io/devcontainers/features/dotnet",
+    "ghcr.io/devcontainers/features/terraform",
+    "ghcr.io/devcontainers/features/node",
+    "ghcr.io/anthropics/devcontainer-features/claude-code",
+    "ghcr.io/devcontainers/features/copilot-cli",
+  ],
+  // ======================== Filesystem ========================
+  "workspaceMount": "source=${localWorkspaceFolder},target=/workspace,type=bind,consistency=cached",
+  "workspaceFolder": "/workspace",
+  "mounts": [
+    // Named volumes for build caches — persist across rebuilds
+    {
+      "source": "devcontainer-nuget-${devcontainerId}",
+      "target": "/home/vscode/.nuget/packages",
+      "type": "volume",
+    },
+    {
+      "source": "devcontainer-npm-${devcontainerId}",
+      "target": "/home/vscode/.npm",
+      "type": "volume",
+    },
+    {
+      "source": "devcontainer-claude-config-${devcontainerId}",
+      "target": "/home/vscode/.claude",
+      "type": "volume",
+    },
+    // Bind-mount Copilot skills/agents/extensions/workflow so host and container stay in sync.
+    // Run once on your Mac before first open:
+    //   mkdir -p ~/.copilot/skills ~/.copilot/agents ~/.copilot/extensions ~/.copilot/workflow ~/.agents/skills
+    //   touch ~/.copilot/copilot-instructions.md
+    {
+      "source": "${localEnv:HOME}/.copilot/skills",
+      "target": "/home/vscode/.copilot/skills",
+      "type": "bind",
+    },
+    {
+      "source": "${localEnv:HOME}/.copilot/agents",
+      "target": "/home/vscode/.copilot/agents",
+      "type": "bind",
+    },
+    {
+      "source": "${localEnv:HOME}/.copilot/extensions",
+      "target": "/home/vscode/.copilot/extensions",
+      "type": "bind",
+    },
+    {
+      "source": "${localEnv:HOME}/.copilot/workflow",
+      "target": "/home/vscode/.copilot/workflow",
+      "type": "bind",
+    },
+    {
+      "source": "${localEnv:HOME}/.copilot/copilot-instructions.md",
+      "target": "/home/vscode/.copilot/copilot-instructions.md",
+      "type": "bind",
+    },
+    {
+      "source": "${localEnv:HOME}/.agents/skills",
+      "target": "/home/vscode/.agents/skills",
+      "type": "bind",
+    },
+  ],
+  // ======================== Runtime ========================
+  "remoteUser": "vscode",
+  "containerEnv": {
+    // Claude
+    "ANTHROPIC_API_KEY": "${localEnv:ANTHROPIC_API_KEY}",
+    "CLAUDE_CONFIG_DIR": "/home/vscode/.claude",
+    // GitHub Copilot
+    "COPILOT_GITHUB_TOKEN": "${localEnv:COPILOT_GITHUB_TOKEN}",
+    // Editor for external prompt editing (Ctrl+G) and CLI tools that shell out to $EDITOR
+    "EDITOR": "micro",
+    "VISUAL": "micro",
+  },
+  // ======================== VS Code Extensions ========================
+  "customizations": {
+    "vscode": {
+      "extensions": [
+        "GitHub.copilot",
+        "GitHub.copilot-chat",
+        "ms-dotnettools.csharp",
+        "ms-dotnettools.csdevkit",
+        "svelte.svelte-vscode",
+        "hashicorp.terraform",
+        "bradlc.vscode-tailwindcss",
+        "esbenp.prettier-vscode",
+      ],
+      "settings": {
+        "editor.defaultFormatter": "esbenp.prettier-vscode",
+      },
+    },
+  },
+  // ======================== Lifecycle ========================
+  "postCreateCommand": "bash .devcontainer/postCreate.sh",
+  // ======================== Host Requirements ========================
+  "hostRequirements": {
+    "cpus": 4,
+    "memory": "8gb",
+    "storage": "32gb",
+  },
+}
