@@ -1,42 +1,34 @@
-# sv
+# BabyTabs frontend
 
-Everything you need to build a Svelte project, powered by [`sv`](https://github.com/sveltejs/cli).
+SvelteKit app (Svelte 5, runes mode) built as a static SPA and served by the .NET backend —
+see [`../docs/architecture.md`](../docs/architecture.md) for the full runtime picture.
 
-## Creating a project
+## Build output
 
-If you're seeing this, you've probably already done this step. Congrats!
-
-```sh
-# create a new project
-npx sv create my-app
-```
-
-To recreate this project with the same configuration:
+`@sveltejs/adapter-static` is configured (`vite.config.ts`) to emit the SPA build straight into
+`../backend/BabyTabs.Api/wwwroot` with `index.html` as the SPA fallback — no separate copy step.
+That folder is gitignored; a fresh clone has nothing there until you build.
 
 ```sh
-# recreate this project
-npx sv@0.16.1 create --template minimal --types ts --no-install .
+npm install
+npm run build   # emits static SPA into backend/BabyTabs.Api/wwwroot
 ```
 
 ## Developing
 
-Once you've created a project and installed dependencies with `npm install` (or `pnpm install` or `yarn`), start a development server:
-
 ```sh
 npm run dev
-
-# or start the server and open the app in a new browser tab
-npm run dev -- --open
 ```
 
-## Building
+`npm run dev` proxies `/api/*` requests to the .NET backend at `http://localhost:5039` (see the
+`server.proxy` block in `vite.config.ts` and the backend's `Properties/launchSettings.json`), so
+run the backend alongside the dev server to exercise API calls.
 
-To create a production version of your app:
+## Checks
 
 ```sh
-npm run build
+npm run check   # svelte-kit sync + svelte-check
 ```
 
-You can preview the production build with `npm run preview`.
-
-> To deploy your app, you may need to install an [adapter](https://svelte.dev/docs/kit/adapters) for your target environment.
+See the root [`README.md`](../README.md) for the full local-dev flow (Docker Compose) and
+deploy pipeline.
