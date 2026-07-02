@@ -50,3 +50,6 @@ jobs:
           gcloud run deploy babytabs --image
           europe-north1-docker.pkg.dev/${{ vars.GCP_PROJECT_ID }}/babytabs/babytabs:${{ github.event.workflow_run.head_sha }}
           --region europe-north1 --project ${{ vars.GCP_PROJECT_ID }}
+
+      - name: Smoke check
+        run: scripts/smoke.sh "https://${{ vars.APP_DOMAIN }}"
