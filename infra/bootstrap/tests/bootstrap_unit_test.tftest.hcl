@@ -251,6 +251,11 @@ run "budget_alerts_use_expected_defaults" {
     condition     = contains(google_billing_budget.project_budget.budget_filter[0].projects, "projects/123456789012")
     error_message = "budget_filter.projects must use the numeric project number, not the project ID string"
   }
+
+  assert {
+    condition     = google_billing_budget.project_budget.budget_filter[0].calendar_period == "MONTH"
+    error_message = "budget_filter.calendar_period must be explicitly set to MONTH (API requires calendar_period or custom_period, no silent default)"
+  }
 }
 
 run "budget_rejects_non_positive_amount" {

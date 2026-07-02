@@ -30,7 +30,8 @@ resource "google_billing_budget" "project_budget" {
   display_name    = "babytabs monthly budget"
 
   budget_filter {
-    projects = ["projects/${data.google_project.current.number}"]
+    projects        = ["projects/${data.google_project.current.number}"]
+    calendar_period = "MONTH"
   }
 
   amount {
