@@ -17,6 +17,14 @@
     },
     // Terraform CLI — infrastructure
     "ghcr.io/devcontainers/features/terraform:1": {},
+    // Docker-in-Docker — run/build containers inside the devcontainer
+    "ghcr.io/devcontainers/features/docker-in-docker:2": {
+      "moby": true,
+      "version": "latest",
+      "enableNonRootDocker": true,
+      "installDockerBuildx": true,
+      "dockerDashComposeVersion": "v2",
+    },
     // Claude Code — Anthropic's AI coding CLI
     "ghcr.io/anthropics/devcontainer-features/claude-code:1": {},
     // GitHub Copilot CLI
@@ -26,13 +34,17 @@
   "overrideFeatureInstallOrder": [
     "ghcr.io/devcontainers/features/dotnet",
     "ghcr.io/devcontainers/features/terraform",
+    "ghcr.io/devcontainers/features/docker-in-docker",
     "ghcr.io/devcontainers/features/node",
     "ghcr.io/anthropics/devcontainer-features/claude-code",
     "ghcr.io/devcontainers/features/copilot-cli",
   ],
-  // ======================== Filesystem ========================
-  "workspaceMount": "source=${localWorkspaceFolder},target=/workspace,type=bind,consistency=cached",
-  "workspaceFolder": "/workspace",
+  // ======================== Filesystem Isolation ========================
+  // Mount target matches host path exactly (not /workspace) so .NET's baked-in
+  // absolute paths (obj/project.assets.json, bin refs) stay valid both inside
+  // and outside the container — no more forced re-restore on switch.
+  "workspaceMount": "source=${localWorkspaceFolder},target=${localWorkspaceFolder},type=bind,consistency=cached",
+  "workspaceFolder": "${localWorkspaceFolder}",
   "mounts": [
     // Named volumes for build caches — persist across rebuilds
     {
@@ -92,7 +104,8 @@
     "ANTHROPIC_API_KEY": "${localEnv:ANTHROPIC_API_KEY}",
     "CLAUDE_CONFIG_DIR": "/home/vscode/.claude",
     // GitHub Copilot
-    "COPILOT_GITHUB_TOKEN": "${localEnv:COPILOT_GITHUB_TOKEN}",
+    "COPILOT_GITHUB_TOKEN": "${localEnv:GITHUB_ENTERPRISE_PAT}",
+    "COPILOT_GH_HOST": "${localEnv:GITHUB_ENTERPRISE_HOST}"
     // Editor for external prompt editing (Ctrl+G) and CLI tools that shell out to $EDITOR
     "EDITOR": "micro",
     "VISUAL": "micro",
