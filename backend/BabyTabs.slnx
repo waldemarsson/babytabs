@@ -1,0 +1,5 @@
+<Solution>
+  <Folder Name="/Solution FIles/" />
+  <Project Path="BabyTabs.Api.Tests/BabyTabs.Api.Tests.csproj" />
+  <Project Path="BabyTabs.Api/BabyTabs.Api.csproj" />
+</Solution>
