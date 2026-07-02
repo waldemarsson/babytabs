@@ -42,7 +42,7 @@ say **"start planning on T3"** (or any `Tn`) and that task's row below is the br
 | T4 — SvelteKit skeleton (adapter-static) | ✅ done |
 | T5 — Local development (compose + Postgres) | ✅ done — `docker compose up` verified: postgres healthy, `/api/health` 200 |
 | T6 — Single-container Dockerfile | ✅ done — `docker build`/`run` verified: `/api/health` 200, `/` serves SPA HTML |
-| T7 — Terraform bootstrap | ⬜ pending |
+| T7 — Terraform bootstrap | ✅ done — local gates passed (`terraform -chdir=infra/bootstrap init -backend=false`, `validate`, `terraform fmt -check -recursive infra/bootstrap`); `plan`/`apply` need real GCP credentials (not available here); resource graph reviewed via `validate`, with grep-confirmed WIF scope `waldemarsson/babytabs` + `main` and zero `google_service_account_key` resources |
 | T8 — Terraform runtime | ⬜ pending |
 | T9 — GitHub Actions CI | ⬜ pending |
 | T10 — GitHub Actions CD | ⬜ pending |
