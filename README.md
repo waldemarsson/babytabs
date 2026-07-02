@@ -48,6 +48,7 @@ Variables) — must be set before the first deploy runs:
 | `GCP_PROJECT_ID` | Your GCP project id |
 | `WIF_PROVIDER` | `infra/bootstrap` Terraform output `workload_identity_provider` |
 | `DEPLOY_SA_EMAIL` | `infra/bootstrap` Terraform output `deploy_service_account_email` |
+| `APP_DOMAIN` | Custom domain for the app (e.g. `baby.kaktus.nu`) — used by the post-deploy smoke check |
 
 > **Note:** `workflow_run`-triggered workflows only fire after `deploy.yml` is merged to the
 > default branch — the very first merge activates it for all subsequent CI runs.

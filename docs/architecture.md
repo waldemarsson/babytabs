@@ -91,6 +91,7 @@ compose for a full-stack dev loop.
 3. Build the single Dockerfile image.
 4. Push to Artifact Registry `babytabs`, tagged with the commit SHA and `latest`.
 5. `gcloud run deploy babytabs --image <sha-tag>` — swaps the running revision's image only; Cloud Run service config (env vars, secrets, scaling) remains Terraform-owned and is applied separately.
+6. `scripts/smoke.sh "https://$APP_DOMAIN"` — curls `/api/health` with up to 10 retries at 5-second intervals; fails the job (non-zero, no suppression) if the endpoint never returns HTTP 200. Targets the production custom domain, not the Cloud Run `*.run.app` URL.
 
 ```
 PR ──> ci.yml (build+test+tf validate, no cloud auth)
@@ -98,6 +99,7 @@ CI passes on main ──> deploy.yml (workflow_run)
    checkout validated commit → auth (WIF)
    → build image → push (Artifact Registry, SHA + latest tags)
    → gcloud run deploy (image swap, no terraform)
+   → scripts/smoke.sh (curl /api/health, ≤10 retries, fail job if no 200)
 ```
 
 ## 5. Cost note — Neon

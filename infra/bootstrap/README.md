@@ -42,9 +42,12 @@ complete in this offline environment. That is expected for this task.
 - `artifact_registry_repository` — consumed by T8 runtime image/repository wiring and T10 deploy flow
 - `budget_name` — resource name of the project budget alert, informational
 
-Also set the GitHub Actions repo variable `GCP_PROJECT_ID` to your GCP project id;
-this value is not a Terraform output but is required by `deploy.yml` alongside the two
-outputs above.
+Also set the following GitHub Actions repo variables (Settings → Secrets and variables → Actions →
+Variables); these are not Terraform outputs but are required by `deploy.yml`:
+
+- `GCP_PROJECT_ID` — your GCP project id.
+- `APP_DOMAIN` — the production custom domain (e.g. `baby.kaktus.nu`); consumed by the
+  post-deploy smoke-check step to curl `https://<APP_DOMAIN>/api/health`.
 
 ## Budget alerting
 
