@@ -33,7 +33,7 @@ say **"start planning on T3"** (or any `Tn`) and that task's row below is the br
 - Primary URL: `https://baby.kaktus.nu` (custom domain via Cloud Run domain mapping,
   Preview feature; default `*.run.app` URL still exists). Smoke check targets the custom
   domain via `APP_DOMAIN` repo variable.
-- Triggers: `ci.yml` on `pull_request`; `deploy.yml` on `push` to `main`.
+- Triggers: `ci.yml` on `pull_request` and `push` to `main`; `deploy.yml` on `workflow_run` (CI succeeds on `main`).
 
 ## Status
 
