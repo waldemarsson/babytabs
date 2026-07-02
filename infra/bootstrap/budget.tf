@@ -57,5 +57,6 @@ resource "google_billing_budget" "project_budget" {
 
   depends_on = [
     google_project_service.required["billingbudgets.googleapis.com"],
+    google_project_service.required["cloudbilling.googleapis.com"],
   ]
 }

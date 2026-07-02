@@ -120,8 +120,13 @@ run "required_apis_are_enabled" {
   command = plan
 
   assert {
-    condition     = length(google_project_service.required) == 10
-    error_message = "Expected exactly 10 required services to be enabled"
+    condition     = length(google_project_service.required) == 11
+    error_message = "Expected exactly 11 required services to be enabled"
+  }
+
+  assert {
+    condition     = contains([for s in google_project_service.required : s.service], "cloudbilling.googleapis.com")
+    error_message = "Cloud Billing API must be enabled (required by google_billing_budget)"
   }
 
   assert {
