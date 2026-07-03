@@ -123,6 +123,43 @@ internal sealed class EfEventService(AppDbContext db, TimeProvider timeProvider,
         return MapEventRecord(diaperEvent, timeProvider.GetUtcNow());
     }
 
+    /// <inheritdoc />
+    public async Task<Result<EventRecord>> LogBottleAsync(
+        Guid userId,
+        Guid babyId,
+        int amountMl,
+        DateTimeOffset? fedAt,
+        string? notes,
+        CancellationToken ct = default)
+    {
+        if (amountMl <= 0)
+        {
+            return ValidationException.ForField("amountMl", "amountMl must be greater than 0.");
+        }
+
+        var authorized = await ResolveAuthorizedBabyAsync(userId, babyId, ct);
+        if (!authorized.TryGetValue(out _, out var authError))
+        {
+            return authError;
+        }
+
+        var timestamp = fedAt ?? timeProvider.GetUtcNow();
+        var bottleEvent = new BabyEvent
+        {
+            BabyId = babyId,
+            Type = EventType.Feed,
+            StartTime = timestamp,
+            EndTime = timestamp,
+            CreatedByUserId = userId,
+            Notes = notes,
+            Data = JsonSerializer.Serialize(new BottleFeedData(amountMl), JsonSerializerOptions.Web)
+        };
+        _ = db.Events.Add(bottleEvent);
+        _ = await db.SaveChangesAsync(ct);
+
+        return MapEventRecord(bottleEvent, timeProvider.GetUtcNow());
+    }
+
     private static (DateTimeOffset Start, DateTimeOffset End) UtcDayRange(DateOnly date)
     {
         var start = new DateTimeOffset(date.ToDateTime(TimeOnly.MinValue), TimeSpan.Zero);

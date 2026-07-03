@@ -68,6 +68,7 @@ public static class ServiceCollectionExtensions
     {
         // Lowercase REST URIs.
         _ = services.Configure<RouteOptions>(options => options.LowercaseUrls = true);
+        _ = services.Configure<RouteHandlerOptions>(options => options.ThrowOnBadRequest = false);
         _ = services.AddHttpContextAccessor();
 
         // Serialize enums as strings so clients never see magic numbers.
