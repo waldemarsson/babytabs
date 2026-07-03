@@ -5,6 +5,7 @@ const API = '/api/v1';
 export type BreastSideName = 'left' | 'right';
 
 export interface SleepSummary {
+	eventId: string | null;
 	isActive: boolean;
 	startedAt: string;
 	endedAt: string | null;

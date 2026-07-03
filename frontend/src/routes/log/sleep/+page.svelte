@@ -5,26 +5,27 @@
 	import SavedConfirmation from '$lib/components/SavedConfirmation.svelte';
 	import MoonIcon from '$lib/components/icons/MoonIcon.svelte';
 	import { getMe, needsOnboarding } from '$lib/auth';
-	import {
-		hasCompletedOnboarding,
-		getActiveBaby,
-		mock,
-		stopSleep,
-		type StopSleepResult
-	} from '$lib/mock/state.svelte';
+	import { getToday } from '$lib/events';
+	import { hasCompletedOnboarding, getActiveBaby } from '$lib/mock/state.svelte';
+	import { stopSleep } from '$lib/sleep';
 	import { formatClockTime, formatDuration, formatElapsedSince } from '$lib/format';
 	import { isOnline } from '$lib/online.svelte';
 	import { t } from '$lib/i18n/state.svelte';
 
 	type Status = 'loading' | 'ready';
+	type SavedSleep = { durationMinutes: number; startedAt: string; endedAt: string };
 
 	let status: Status = $state('loading');
 	let now = $state(new Date());
-	let saved: StopSleepResult | null = $state(null);
+	let activeSleepEventId = $state<string | null>(null);
+	let activeSleepStartedAt = $state<string | null>(null);
+	let saved: SavedSleep | null = $state(null);
+	let stopPending = $state(false);
+	let errorMessage = $state('');
 
 	$effect(() => {
 		getMe()
-			.then((result) => {
+			.then(async (result) => {
 				if (!result) {
 					goto(resolve('/login'));
 					return;
@@ -37,7 +38,19 @@
 					goto(resolve('/onboarding/household'));
 					return;
 				}
-				if (!mock.today.sleepingSince && !saved) {
+				const baby = getActiveBaby();
+				if (!baby) {
+					goto(resolve('/'));
+					return;
+				}
+
+				const today = await getToday(baby.id);
+				if (today.lastSleep?.isActive) {
+					activeSleepEventId = today.lastSleep.eventId;
+					activeSleepStartedAt = today.lastSleep.startedAt;
+				}
+
+				if (!activeSleepStartedAt && !saved) {
 					goto(resolve('/'));
 					return;
 				}
@@ -55,8 +68,26 @@
 	const online = $derived(isOnline());
 	const step = $derived(saved ? 'saved' : 'active');
 
-	function handleStop() {
-		saved = stopSleep();
+	async function handleStop() {
+		if (!activeSleepEventId || stopPending) return;
+		stopPending = true;
+		errorMessage = '';
+		try {
+			const stopped = await stopSleep(activeSleepEventId);
+			activeSleepEventId = null;
+			activeSleepStartedAt = null;
+			if (stopped.detail.kind !== 'sleep' || !stopped.endTime) return;
+
+			saved = {
+				durationMinutes: stopped.detail.durationMinutes,
+				startedAt: stopped.startTime,
+				endedAt: stopped.endTime
+			};
+		} catch (err) {
+			errorMessage = err instanceof Error ? err.message : String(err);
+		} finally {
+			stopPending = false;
+		}
 	}
 
 	function handleBackToToday() {
@@ -66,7 +97,7 @@
 
 {#if status === 'ready' && baby}
 	<div class="screen" class:saved-screen={step === 'saved'}>
-		{#if step === 'active' && mock.today.sleepingSince}
+		{#if step === 'active' && activeSleepStartedAt}
 			<div class="content">
 				<div class="icon-outer">
 					<div class="icon-inner">
@@ -76,11 +107,14 @@
 				<div class="text">
 					<div class="title">{t().log.sleep.activeTitle(baby.name)}</div>
 					<div class="subtitle">
-						{t().log.sleep.startedAgo(formatElapsedSince(mock.today.sleepingSince, now))}
+						{t().log.sleep.startedAgo(formatElapsedSince(activeSleepStartedAt, now))}
 					</div>
 				</div>
 			</div>
-			<Button disabled={!online} onclick={handleStop}>{t().log.sleep.stop}</Button>
+			{#if errorMessage}
+				<p role="alert" class="error">{errorMessage}</p>
+			{/if}
+			<Button disabled={!online || stopPending} onclick={handleStop}>{t().log.sleep.stop}</Button>
 		{:else if step === 'saved' && saved}
 			<SavedConfirmation
 				accentColor="var(--color-sage)"
@@ -154,5 +188,11 @@
 	.subtitle {
 		font-size: 15px;
 		color: var(--color-text-secondary);
+	}
+
+	.error {
+		margin: 0;
+		font-size: 13px;
+		color: var(--color-danger);
 	}
 </style>

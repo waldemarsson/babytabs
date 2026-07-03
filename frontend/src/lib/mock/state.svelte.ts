@@ -298,37 +298,6 @@ export function logBottle(amountMl: number): void {
 	persist();
 }
 
-export function startSleep(): void {
-	mock.today.sleepingSince = new SvelteDate().toISOString();
-	mock.today.awakeSince = null;
-	persist();
-}
-
-export interface StopSleepResult {
-	durationMinutes: number;
-	startedAt: string;
-	endedAt: string;
-}
-
-export function stopSleep(): StopSleepResult {
-	const startedAt = mock.today.sleepingSince;
-	if (!startedAt) throw new Error('No active sleep session.');
-
-	const endedAt = new SvelteDate().toISOString();
-	const durationMinutes = Math.max(
-		1,
-		Math.round((new SvelteDate(endedAt).getTime() - new SvelteDate(startedAt).getTime()) / 60_000)
-	);
-
-	mock.today.lastSleep = { durationMinutes, endedAt };
-	mock.today.sleepingSince = null;
-	mock.today.awakeSince = endedAt;
-	addEvent({ kind: 'sleep', durationMinutes }, endedAt);
-	persist();
-
-	return { durationMinutes, startedAt, endedAt };
-}
-
 export function startBreastfeed(side: BreastSide): void {
 	const now = new SvelteDate().toISOString();
 	mock.today.activeBreastfeed = { segments: [{ side, startedAt: now, endedAt: null }] };
@@ -442,8 +411,8 @@ function toEventDetail(detail: EventDetailResponse): EventDetail {
 
 /** Seeds the Today screen's read-only fields (last sleep/feed/diaper, suggested breast side, and
  *  the event timeline) from the real backend. `awakeSince`/`sleepingSince`/`activeBreastfeed` are
- *  deliberately left untouched — no real write endpoint exists for sleep/breastfeed until R5/R6
- *  land, so those stay mock-write-owned until then.
+ *  deliberately left untouched — sleep/breastfeed active-session UI state still lives outside this
+ *  bridge shape.
  *
  *  Guards against wiping in-session mock demo progress: since no real writes exist yet during
  *  R2-R5, the server keeps returning empty data even after a mock quick action has been used —
