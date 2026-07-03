@@ -20,7 +20,8 @@
 		greeting
 	} from '$lib/format';
 	import { getMe, logout, needsOnboarding } from '$lib/auth';
-	import { mock, hasCompletedOnboarding, getActiveBaby, startSleep } from '$lib/mock/state.svelte';
+	import { getCurrentHousehold, type HouseholdBaby } from '$lib/households';
+	import { mock, startSleep } from '$lib/mock/state.svelte';
 	import { isOnline } from '$lib/online.svelte';
 	import { t } from '$lib/i18n/state.svelte';
 
@@ -28,6 +29,7 @@
 
 	let status: Status = $state('loading');
 	let now = $state(new Date());
+	let baby: HouseholdBaby | null = $state(null);
 
 	$effect(() => {
 		getMe()
@@ -40,11 +42,22 @@
 					goto(resolve('/onboarding'));
 					return;
 				}
-				if (!hasCompletedOnboarding()) {
-					goto(resolve('/onboarding/household'));
-					return;
-				}
-				status = 'ready';
+
+				getCurrentHousehold()
+					.then((household) => {
+						if (!household) {
+							goto(resolve('/onboarding/household'));
+							return;
+						}
+						if (household.babies.length === 0) {
+							goto(resolve('/onboarding/baby'));
+							return;
+						}
+
+						baby = household.babies[household.babies.length - 1] ?? null;
+						status = 'ready';
+					})
+					.catch(() => goto(resolve('/login')));
 			})
 			.catch(() => goto(resolve('/login')));
 	});
@@ -55,7 +68,6 @@
 	});
 
 	const online = $derived(isOnline());
-	const baby = $derived(getActiveBaby());
 	const today = $derived(mock.today);
 	const hasEvents = $derived(today.events.length > 0);
 

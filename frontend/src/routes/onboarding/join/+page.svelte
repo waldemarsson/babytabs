@@ -3,17 +3,17 @@
 	import { resolve } from '$app/paths';
 	import Button from '$lib/components/Button.svelte';
 	import { getMe, needsOnboarding } from '$lib/auth';
-	import { hasCompletedOnboarding, joinHousehold } from '$lib/mock/state.svelte';
+	import { getCurrentHousehold, joinHousehold } from '$lib/households';
 	import { t } from '$lib/i18n/state.svelte';
 
-	type Status = 'loading' | 'ready';
+	type Status = 'loading' | 'ready' | 'joining' | 'error';
 
-	const LENGTH = 6;
+	const LENGTH = 8;
 
 	let status: Status = $state('loading');
 	let chars: string[] = $state(Array(LENGTH).fill(''));
 	let inputs: (HTMLInputElement | null)[] = [];
-	let userName = '';
+	let errorMessage = $state('');
 
 	$effect(() => {
 		getMe()
@@ -26,17 +26,28 @@
 					goto(resolve('/onboarding'));
 					return;
 				}
-				if (hasCompletedOnboarding()) {
-					goto(resolve('/'));
-					return;
-				}
-				userName = me.name ?? '';
-				status = 'ready';
+
+				getCurrentHousehold()
+					.then((household) => {
+						if (!household) {
+							status = 'ready';
+							return;
+						}
+
+						goto(household.babies.length > 0 ? resolve('/') : resolve('/onboarding/baby'));
+					})
+					.catch((err) => {
+						errorMessage = err instanceof Error ? err.message : String(err);
+						status = 'error';
+					});
 			})
-			.catch(() => goto(resolve('/login')));
+			.catch((err) => {
+				errorMessage = err instanceof Error ? err.message : String(err);
+				status = 'error';
+			});
 	});
 
-	const code = $derived(chars.join(''));
+	const code = $derived(`${chars.slice(0, 4).join('')}-${chars.slice(4).join('')}`);
 	const complete = $derived(chars.every((c) => c.length === 1));
 
 	function handleInput(index: number, event: Event) {
@@ -66,15 +77,23 @@
 		inputs[Math.min(pasted.length, LENGTH - 1)]?.focus();
 	}
 
-	function submit(event: SubmitEvent) {
+	async function submit(event: SubmitEvent) {
 		event.preventDefault();
 		if (!complete) return;
-		joinHousehold(code, userName);
-		goto(resolve('/'));
+		status = 'joining';
+		errorMessage = '';
+
+		try {
+			const household = await joinHousehold(code);
+			goto(household.babies.length > 0 ? resolve('/') : resolve('/onboarding/baby'));
+		} catch (err) {
+			errorMessage = err instanceof Error ? err.message : String(err);
+			status = 'error';
+		}
 	}
 </script>
 
-{#if status === 'ready'}
+{#if status !== 'loading'}
 	<div class="screen">
 		<form class="content" onsubmit={submit}>
 			<div class="copy">
@@ -84,6 +103,9 @@
 
 			<div class="code-boxes">
 				{#each chars as char, i (i)}
+					{#if i === 4}
+						<span class="separator">-</span>
+					{/if}
 					<input
 						bind:this={inputs[i]}
 						class="code-box"
@@ -94,12 +116,19 @@
 						oninput={(e) => handleInput(i, e)}
 						onkeydown={(e) => handleKeydown(i, e)}
 						onpaste={handlePaste}
+						disabled={status === 'joining'}
 					/>
 				{/each}
 			</div>
 
+			{#if status === 'error'}
+				<p role="alert" class="error">{errorMessage}</p>
+			{/if}
+
 			<div class="spacer"></div>
-			<Button type="submit" disabled={!complete}>{t().onboarding.join.submit}</Button>
+			<Button type="submit" disabled={!complete || status === 'joining'}>
+				{status === 'joining' ? t().common.loading : t().onboarding.join.submit}
+			</Button>
 		</form>
 	</div>
 {/if}
@@ -131,6 +160,7 @@
 		gap: 8px;
 		justify-content: center;
 		margin: 8px 0;
+		flex-wrap: wrap;
 	}
 
 	.code-box {
@@ -154,5 +184,18 @@
 
 	.spacer {
 		flex: 1;
+	}
+
+	.separator {
+		display: inline-flex;
+		align-items: center;
+		color: var(--color-text-tertiary);
+		font-weight: 700;
+	}
+
+	.error {
+		font-size: 13px;
+		color: var(--color-danger);
+		margin: 0;
 	}
 </style>

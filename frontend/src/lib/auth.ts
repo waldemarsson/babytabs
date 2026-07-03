@@ -14,7 +14,7 @@ export interface MeResponse {
 	name: string | null;
 }
 
-async function parseErrorMessage(res: Response): Promise<string> {
+export async function parseErrorMessage(res: Response): Promise<string> {
 	try {
 		const body = await res.json();
 		if (body?.errors) {
@@ -32,7 +32,7 @@ async function parseErrorMessage(res: Response): Promise<string> {
 }
 
 /** Fetches an antiforgery request token to echo back on CSRF-protected (cookie-auth) mutations. */
-async function getAntiforgeryToken(): Promise<string> {
+export async function getAntiforgeryToken(): Promise<string> {
 	const res = await fetch(`${API}/auth/antiforgery`);
 	if (!res.ok) {
 		throw new Error(await parseErrorMessage(res));

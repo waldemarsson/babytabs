@@ -2,13 +2,13 @@
 	import { goto } from '$app/navigation';
 	import { resolve } from '$app/paths';
 	import { getMe, needsOnboarding } from '$lib/auth';
-	import { createHousehold, hasCompletedOnboarding } from '$lib/mock/state.svelte';
+	import { createHousehold, getCurrentHousehold } from '$lib/households';
 	import { t } from '$lib/i18n/state.svelte';
 
-	type Status = 'loading' | 'ready';
+	type Status = 'loading' | 'ready' | 'creating' | 'error';
 
 	let status: Status = $state('loading');
-	let userName = '';
+	let errorMessage = $state('');
 
 	$effect(() => {
 		getMe()
@@ -21,19 +21,37 @@
 					goto(resolve('/onboarding'));
 					return;
 				}
-				if (hasCompletedOnboarding()) {
-					goto(resolve('/'));
-					return;
-				}
-				userName = me.name ?? '';
-				status = 'ready';
+
+				getCurrentHousehold()
+					.then((household) => {
+						if (!household) {
+							status = 'ready';
+							return;
+						}
+
+						goto(household.babies.length > 0 ? resolve('/') : resolve('/onboarding/baby'));
+					})
+					.catch((err) => {
+						errorMessage = err instanceof Error ? err.message : String(err);
+						status = 'error';
+					});
 			})
-			.catch(() => goto(resolve('/login')));
+			.catch((err) => {
+				errorMessage = err instanceof Error ? err.message : String(err);
+				status = 'error';
+			});
 	});
 
-	function chooseCreate() {
-		createHousehold(userName);
-		goto(resolve('/onboarding/baby'));
+	async function chooseCreate() {
+		status = 'creating';
+		errorMessage = '';
+		try {
+			await createHousehold();
+			goto(resolve('/onboarding/baby'));
+		} catch (err) {
+			errorMessage = err instanceof Error ? err.message : String(err);
+			status = 'error';
+		}
 	}
 
 	function chooseJoin() {
@@ -41,7 +59,7 @@
 	}
 </script>
 
-{#if status === 'ready'}
+{#if status !== 'loading'}
 	<div class="screen">
 		<div class="content">
 			<div class="copy">
@@ -49,7 +67,7 @@
 				<p>{t().onboarding.household.subtitle}</p>
 			</div>
 
-			<button class="option-row" onclick={chooseCreate}>
+			<button class="option-row" onclick={chooseCreate} disabled={status === 'creating'}>
 				<div class="option-icon sage">
 					<svg width="20" height="20" viewBox="0 0 20 20">
 						<rect x="9" y="3" width="2" height="14" fill="var(--color-sage)" />
@@ -72,7 +90,7 @@
 				</svg>
 			</button>
 
-			<button class="option-row" onclick={chooseJoin}>
+			<button class="option-row" onclick={chooseJoin} disabled={status === 'creating'}>
 				<div class="option-icon peach">
 					<svg width="20" height="20" viewBox="0 0 20 20">
 						<rect
@@ -102,6 +120,9 @@
 					/>
 				</svg>
 			</button>
+			{#if status === 'error'}
+				<p role="alert" class="error">{errorMessage}</p>
+			{/if}
 		</div>
 	</div>
 {/if}
@@ -140,6 +161,11 @@
 		width: 100%;
 	}
 
+	.option-row:disabled {
+		opacity: 0.6;
+		cursor: not-allowed;
+	}
+
 	.option-icon {
 		width: 44px;
 		height: 44px;
@@ -172,5 +198,11 @@
 		font-size: 13px;
 		color: var(--color-text-secondary);
 		margin-top: 2px;
+	}
+
+	.error {
+		font-size: 13px;
+		color: var(--color-danger);
+		margin: 0;
 	}
 </style>
