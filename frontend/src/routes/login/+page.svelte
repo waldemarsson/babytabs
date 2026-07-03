@@ -54,7 +54,16 @@
 		<div class="content">
 			<div class="icon-circle">
 				<svg width="32" height="32" viewBox="0 0 32 32">
-					<rect x="3" y="7" width="26" height="18" rx="4" fill="none" stroke="var(--color-sage)" stroke-width="2" />
+					<rect
+						x="3"
+						y="7"
+						width="26"
+						height="18"
+						rx="4"
+						fill="none"
+						stroke="var(--color-sage)"
+						stroke-width="2"
+					/>
 					<path
 						d="M4 9l12 9 12-9"
 						fill="none"
@@ -67,7 +76,10 @@
 			</div>
 			<div class="copy">
 				<h1>Check your email</h1>
-				<p>We sent a magic link to <span class="emphasis">{email}</span>. Tap it on this device to continue.</p>
+				<p>
+					We sent a magic link to <span class="emphasis">{email}</span>. Tap it on this device to
+					continue.
+				</p>
 			</div>
 			<div class="resend">
 				<Button variant="text" onclick={resend} disabled={busy}>
@@ -82,7 +94,9 @@
 
 			{#if magicLink}
 				<!-- MVP-only: magic links are shown here instead of emailed until sending is wired up. -->
-				<p class="dev-link">Dev mode — link isn't emailed yet: <a href={magicLink}>{magicLink}</a></p>
+				<p class="dev-link">
+					Dev mode — link isn't emailed yet: <a href={magicLink} rel="external">{magicLink}</a>
+				</p>
 			{/if}
 		</div>
 	{:else}

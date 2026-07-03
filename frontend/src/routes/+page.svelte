@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { goto } from '$app/navigation';
+	import { resolve } from '$app/paths';
 	import Avatar from '$lib/components/Avatar.svelte';
 	import QuickActionButton from '$lib/components/QuickActionButton.svelte';
 	import SleepIcon from '$lib/components/icons/SleepIcon.svelte';
@@ -26,20 +27,20 @@
 		getMe()
 			.then((result) => {
 				if (!result) {
-					goto('/login');
+					goto(resolve('/login'));
 					return;
 				}
 				if (needsOnboarding(result)) {
-					goto('/onboarding');
+					goto(resolve('/onboarding'));
 					return;
 				}
 				if (!hasCompletedOnboarding()) {
-					goto('/onboarding/household');
+					goto(resolve('/onboarding/household'));
 					return;
 				}
 				status = 'ready';
 			})
-			.catch(() => goto('/login'));
+			.catch(() => goto(resolve('/login')));
 	});
 
 	$effect(() => {
@@ -79,7 +80,7 @@
 	// avatar doubles as sign-out until that screen exists.
 	async function handleAvatarClick() {
 		await logout();
-		goto('/login');
+		goto(resolve('/login'));
 	}
 </script>
 
@@ -174,7 +175,10 @@
 		<div class="quick-actions">
 			<QuickActionButton label="Start sleep" primary={online} disabled={!online}>
 				{#snippet icon()}
-					<MoonIcon size={18} color={online ? 'var(--color-sage-text-on)' : 'var(--color-text-secondary)'} />
+					<MoonIcon
+						size={18}
+						color={online ? 'var(--color-sage-text-on)' : 'var(--color-text-secondary)'}
+					/>
 				{/snippet}
 			</QuickActionButton>
 			<QuickActionButton label="Feed">
@@ -209,7 +213,12 @@
 								{/if}
 							</div>
 							<span class="timeline-description">{event.description}</span>
-							<Avatar initial={event.loggedByInitial} size={22} background="#34383c" fontSize={10.5} />
+							<Avatar
+								initial={event.loggedByInitial}
+								size={22}
+								background="#34383c"
+								fontSize={10.5}
+							/>
 						</div>
 					{/each}
 				</div>

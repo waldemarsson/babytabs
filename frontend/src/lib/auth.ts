@@ -18,7 +18,9 @@ async function parseErrorMessage(res: Response): Promise<string> {
 	try {
 		const body = await res.json();
 		if (body?.errors) {
-			return Object.values(body.errors as Record<string, string[]>).flat().join(' ');
+			return Object.values(body.errors as Record<string, string[]>)
+				.flat()
+				.join(' ');
 		}
 		if (body?.title) {
 			return body.title as string;
@@ -63,7 +65,9 @@ export async function verifyMagicLink(token: string): Promise<MeResponse> {
 	});
 
 	if (!res.ok) {
-		throw new Error(res.status === 401 ? 'This link is invalid or has expired.' : await parseErrorMessage(res));
+		throw new Error(
+			res.status === 401 ? 'This link is invalid or has expired.' : await parseErrorMessage(res)
+		);
 	}
 
 	return res.json();

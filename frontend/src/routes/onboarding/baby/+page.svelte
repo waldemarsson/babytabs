@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { goto } from '$app/navigation';
+	import { resolve } from '$app/paths';
 	import Button from '$lib/components/Button.svelte';
 	import TextField from '$lib/components/TextField.svelte';
 	import { getMe, needsOnboarding } from '$lib/auth';
@@ -17,7 +18,10 @@
 	const today = new Date();
 	const EARLIEST_YEAR = today.getFullYear() - 20;
 	const MONTHS = Array.from({ length: 12 }, (_, i) => i + 1);
-	const YEARS = Array.from({ length: today.getFullYear() - EARLIEST_YEAR + 1 }, (_, i) => today.getFullYear() - i);
+	const YEARS = Array.from(
+		{ length: today.getFullYear() - EARLIEST_YEAR + 1 },
+		(_, i) => today.getFullYear() - i
+	);
 
 	let status: Status = $state('loading');
 	let name = $state('');
@@ -46,27 +50,29 @@
 		getMe()
 			.then((me) => {
 				if (!me) {
-					goto('/login');
+					goto(resolve('/login'));
 					return;
 				}
 				if (needsOnboarding(me)) {
-					goto('/onboarding');
+					goto(resolve('/onboarding'));
 					return;
 				}
 				if (!mock.household) {
-					goto('/onboarding/household');
+					goto(resolve('/onboarding/household'));
 					return;
 				}
 				if (hasCompletedOnboarding()) {
-					goto('/');
+					goto(resolve('/'));
 					return;
 				}
 				status = 'ready';
 			})
-			.catch(() => goto('/login'));
+			.catch(() => goto(resolve('/login')));
 	});
 
-	const swatchColor = $derived(AVATAR_COLORS.find((c) => c.value === avatarColor)?.hex ?? 'var(--color-sage)');
+	const swatchColor = $derived(
+		AVATAR_COLORS.find((c) => c.value === avatarColor)?.hex ?? 'var(--color-sage)'
+	);
 	const valid = $derived(name.trim().length > 0 && dateError === null);
 
 	function submit(event: SubmitEvent) {
@@ -75,7 +81,7 @@
 
 		const birthDate = `${year}-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
 		addBaby(name.trim(), birthDate, avatarColor);
-		goto('/onboarding/invite');
+		goto(resolve('/onboarding/invite'));
 	}
 </script>
 
@@ -88,7 +94,7 @@
 			</div>
 
 			<div class="avatar-preview" style:background={swatchColor}>
-				{name.trim() ? name.trim()[0].toUpperCase() : '?'}
+				{name.trim()[0]?.toUpperCase() ?? '?'}
 			</div>
 
 			<TextField id="baby-name" label="Baby's name" bind:value={name} required autocomplete="off" />

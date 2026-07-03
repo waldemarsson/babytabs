@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { goto } from '$app/navigation';
+	import { resolve } from '$app/paths';
 	import Button from '$lib/components/Button.svelte';
 	import TextField from '$lib/components/TextField.svelte';
 	import { getMe, needsOnboarding, updateName } from '$lib/auth';
@@ -15,12 +16,12 @@
 		getMe()
 			.then((me) => {
 				if (!me) {
-					goto('/login');
+					goto(resolve('/login'));
 					return;
 				}
 
 				if (!needsOnboarding(me)) {
-					goto(hasCompletedOnboarding() ? '/' : '/onboarding/household');
+					goto(hasCompletedOnboarding() ? resolve('/') : resolve('/onboarding/household'));
 					return;
 				}
 
@@ -39,7 +40,7 @@
 
 		try {
 			await updateName(name);
-			goto('/onboarding/household');
+			goto(resolve('/onboarding/household'));
 		} catch (err) {
 			errorMessage = err instanceof Error ? err.message : String(err);
 			status = 'error';

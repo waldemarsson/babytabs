@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { page } from '$app/state';
 	import { goto } from '$app/navigation';
+	import { resolve } from '$app/paths';
 	import Button from '$lib/components/Button.svelte';
 	import { needsOnboarding, verifyMagicLink } from '$lib/auth';
 	import { hasCompletedOnboarding } from '$lib/mock/state.svelte';
@@ -23,9 +24,9 @@
 			.then((me) => {
 				status = 'success';
 				if (needsOnboarding(me)) {
-					goto('/onboarding');
+					goto(resolve('/onboarding'));
 				} else {
-					goto(hasCompletedOnboarding() ? '/' : '/onboarding/household');
+					goto(hasCompletedOnboarding() ? resolve('/') : resolve('/onboarding/household'));
 				}
 			})
 			.catch((err) => {
@@ -43,7 +44,7 @@
 			<p class="status">Signed in! Redirecting…</p>
 		{:else}
 			<p role="alert" class="error">{errorMessage}</p>
-			<Button variant="text" onclick={() => goto('/login')}>Request a new link</Button>
+			<Button variant="text" onclick={() => goto(resolve('/login'))}>Request a new link</Button>
 		{/if}
 	</div>
 </div>
