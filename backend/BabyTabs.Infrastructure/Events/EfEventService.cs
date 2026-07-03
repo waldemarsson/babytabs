@@ -42,16 +42,7 @@ internal sealed class EfEventService(AppDbContext db, TimeProvider timeProvider,
             .OrderByDescending(e => e.StartTime)
             .FirstOrDefaultAsync(ct);
 
-        var recentCompletedFeeds = await db.Events
-            .Where(e => e.BabyId == babyId && e.Type == EventType.Feed && e.EndTime != null && e.DeletedAt == null)
-            .OrderByDescending(e => e.StartTime)
-            .Take(RecentCompletedFeedLookback)
-            .ToListAsync(ct);
-        var lastCompletedBreastfeedEvent = recentCompletedFeeds
-            .FirstOrDefault(e => EventDataParsing.TryGetFeedType(e.Data, logger) == "breast");
-        var lastCompletedBreastData = lastCompletedBreastfeedEvent is null
-            ? null
-            : EventDataParsing.TryDeserialize<BreastFeedData>(lastCompletedBreastfeedEvent.Data, logger);
+        var lastCompletedBreastData = await GetLastCompletedBreastDataAsync(babyId, ct);
 
         var diaperCounts = await ComputeDiaperCountsAsync(babyId, ct);
 
@@ -226,6 +217,135 @@ internal sealed class EfEventService(AppDbContext db, TimeProvider timeProvider,
         return MapEventRecord(sleepEvent, timeProvider.GetUtcNow());
     }
 
+    /// <inheritdoc />
+    public async Task<Result<BreastRecommendationResult>> GetBreastRecommendationAsync(
+        Guid userId,
+        Guid babyId,
+        CancellationToken ct = default)
+    {
+        var authorized = await ResolveAuthorizedBabyAsync(userId, babyId, ct);
+        if (!authorized.TryGetValue(out _, out var authError))
+        {
+            return authError;
+        }
+
+        var lastCompletedBreastData = await GetLastCompletedBreastDataAsync(babyId, ct);
+        return new BreastRecommendationResult(BreastRecommendation.Recommend(lastCompletedBreastData));
+    }
+
+    /// <inheritdoc />
+    public async Task<Result<BreastFeedSummary>> StartBreastAsync(
+        Guid userId,
+        Guid babyId,
+        string side,
+        CancellationToken ct = default)
+    {
+        if (!IsBreastSide(side))
+        {
+            return ValidationException.ForField("side", "side must be 'left' or 'right'.");
+        }
+
+        var authorized = await ResolveAuthorizedBabyAsync(userId, babyId, ct);
+        if (!authorized.TryGetValue(out _, out var authError))
+        {
+            return authError;
+        }
+
+        var startedAt = timeProvider.GetUtcNow();
+        var recommendedSide = BreastRecommendation.Recommend(await GetLastCompletedBreastDataAsync(babyId, ct));
+        var breastData = new BreastFeedData(
+        [
+            new BreastSegment(side, startedAt)
+        ],
+            recommendedSide);
+
+        var breastEvent = new BabyEvent
+        {
+            BabyId = babyId,
+            Type = EventType.Feed,
+            StartTime = startedAt,
+            CreatedByUserId = userId,
+            Data = JsonSerializer.Serialize(breastData, JsonSerializerOptions.Web)
+        };
+        _ = db.Events.Add(breastEvent);
+        _ = await db.SaveChangesAsync(ct);
+
+        return MapBreastFeedSummary(breastEvent, breastData);
+    }
+
+    /// <inheritdoc />
+    public async Task<Result<BreastFeedSummary>> SwitchBreastAsync(Guid userId, Guid eventId, CancellationToken ct = default)
+    {
+        var breastEventResult = await ResolveActiveBreastEventAsync(userId, eventId, ct);
+        if (!breastEventResult.TryGetValue(out var resolved, out var error))
+        {
+            return error;
+        }
+
+        var switchedAt = timeProvider.GetUtcNow();
+        var currentSegmentIndex = resolved.Data.Segments
+            .Select((segment, index) => new { segment, index })
+            .LastOrDefault(item => item.segment.EndedAt is null)?.index;
+        if (currentSegmentIndex is null)
+        {
+            return new ConflictException("Breastfeed session has no active segment to switch.");
+        }
+
+        var currentSegment = resolved.Data.Segments[currentSegmentIndex.Value];
+        var nextSide = currentSegment.Side switch
+        {
+            "left" => "right",
+            "right" => "left",
+            _ => null
+        };
+        if (nextSide is null)
+        {
+            return new ConflictException("Breastfeed session has an invalid current side.");
+        }
+
+        var updatedSegments = resolved.Data.Segments.ToList();
+        updatedSegments[currentSegmentIndex.Value] = currentSegment with { EndedAt = switchedAt };
+        updatedSegments.Add(new BreastSegment(nextSide, switchedAt));
+
+        var updatedData = resolved.Data with { Segments = updatedSegments };
+        db.Entry(resolved.Event).Property(ev => ev.Data).CurrentValue = JsonSerializer.Serialize(updatedData, JsonSerializerOptions.Web);
+        db.Entry(resolved.Event).Property(ev => ev.UpdatedAt).CurrentValue = switchedAt;
+        _ = await db.SaveChangesAsync(ct);
+
+        return MapBreastFeedSummary(resolved.Event, updatedData);
+    }
+
+    /// <inheritdoc />
+    public async Task<Result<EventRecord>> FinishBreastAsync(Guid userId, Guid eventId, CancellationToken ct = default)
+    {
+        var breastEventResult = await ResolveActiveBreastEventAsync(userId, eventId, ct);
+        if (!breastEventResult.TryGetValue(out var resolved, out var error))
+        {
+            return error;
+        }
+
+        var endedAt = timeProvider.GetUtcNow();
+        var currentSegmentIndex = resolved.Data.Segments
+            .Select((segment, index) => new { segment, index })
+            .LastOrDefault(item => item.segment.EndedAt is null)?.index;
+        if (currentSegmentIndex is null)
+        {
+            return new ConflictException("Breastfeed session has no active segment to finish.");
+        }
+
+        var currentSegment = resolved.Data.Segments[currentSegmentIndex.Value];
+        var updatedSegments = resolved.Data.Segments.ToList();
+        updatedSegments[currentSegmentIndex.Value] = currentSegment with { EndedAt = endedAt };
+        var updatedData = resolved.Data with { Segments = updatedSegments };
+
+        db.Entry(resolved.Event).Property(ev => ev.Data).CurrentValue = JsonSerializer.Serialize(updatedData, JsonSerializerOptions.Web);
+        db.Entry(resolved.Event).Property(ev => ev.EndTime).CurrentValue = endedAt;
+        db.Entry(resolved.Event).Property(ev => ev.UpdatedAt).CurrentValue = endedAt;
+        _ = await db.SaveChangesAsync(ct);
+
+        return MapEventRecord(resolved.Event, timeProvider.GetUtcNow());
+    }
+
     private static (DateTimeOffset Start, DateTimeOffset End) UtcDayRange(DateOnly date)
     {
         var start = new DateTimeOffset(date.ToDateTime(TimeOnly.MinValue), TimeSpan.Zero);
@@ -334,6 +454,7 @@ internal sealed class EfEventService(AppDbContext db, TimeProvider timeProvider,
         var currentSegment = isActive ? data.Segments.LastOrDefault(s => s.EndedAt is null) : null;
 
         return new BreastFeedSummary(
+            feedEvent.Id,
             feedEvent.StartTime,
             isActive,
             ClosedSegmentMinutes(data.Segments, "left"),
@@ -341,6 +462,69 @@ internal sealed class EfEventService(AppDbContext db, TimeProvider timeProvider,
             currentSegment?.Side,
             currentSegment?.StartedAt);
     }
+
+    private async Task<BreastFeedData?> GetLastCompletedBreastDataAsync(Guid babyId, CancellationToken ct)
+    {
+        var recentCompletedFeeds = await db.Events
+            .Where(e => e.BabyId == babyId && e.Type == EventType.Feed && e.EndTime != null && e.DeletedAt == null)
+            .OrderByDescending(e => e.StartTime)
+            .Take(RecentCompletedFeedLookback)
+            .ToListAsync(ct);
+
+        foreach (var completedFeed in recentCompletedFeeds)
+        {
+            if (EventDataParsing.TryGetFeedType(completedFeed.Data, logger) != "breast")
+            {
+                continue;
+            }
+
+            var parsed = EventDataParsing.TryDeserialize<BreastFeedData>(completedFeed.Data, logger);
+            if (parsed is not null)
+            {
+                return parsed;
+            }
+        }
+
+        return null;
+    }
+
+    private async Task<Result<(BabyEvent Event, BreastFeedData Data)>> ResolveActiveBreastEventAsync(
+        Guid userId,
+        Guid eventId,
+        CancellationToken ct)
+    {
+        var feedEvent = await db.Events.SingleOrDefaultAsync(ev => ev.Id == eventId && ev.DeletedAt == null, ct);
+        if (feedEvent is null)
+        {
+            return new NotFoundException($"Breastfeed event '{eventId}' was not found.");
+        }
+
+        var authorized = await ResolveAuthorizedBabyAsync(userId, feedEvent.BabyId, ct);
+        if (!authorized.TryGetValue(out _, out var authError))
+        {
+            return authError;
+        }
+
+        if (feedEvent.Type != EventType.Feed || EventDataParsing.TryGetFeedType(feedEvent.Data, logger) != "breast")
+        {
+            return new ConflictException("Event is not a breastfeed session.");
+        }
+
+        if (feedEvent.EndTime is not null)
+        {
+            return new ConflictException("Breastfeed session is already finished.");
+        }
+
+        var data = EventDataParsing.TryDeserialize<BreastFeedData>(feedEvent.Data, logger);
+        if (data is null)
+        {
+            return new ConflictException("Breastfeed session data is invalid.");
+        }
+
+        return (feedEvent, data);
+    }
+
+    private static bool IsBreastSide(string side) => side is "left" or "right";
 
     /// <summary>Sums only closed segments (excludes the still-open one, if any) so the Today card
     /// never reports a number that goes stale between requests — the frontend renders the active

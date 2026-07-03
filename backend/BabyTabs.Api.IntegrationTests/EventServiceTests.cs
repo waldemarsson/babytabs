@@ -312,6 +312,366 @@ public class EventServiceTests : IClassFixture<AuthApiFactory>
     }
 
     [Fact]
+    public async Task StartBreastAsync_Should_PersistOpenBreastfeedEvent_OnRequestedSide_WithRecommendedStartSide()
+    {
+        var (userId, babyId) = await CreateUserWithBabyAsync();
+        var previousStart = _factory.TimeProvider.GetUtcNow().AddHours(-1);
+        var previousData = new BreastFeedData(
+        [
+            new BreastSegment("left", previousStart, previousStart.AddMinutes(12)),
+            new BreastSegment("right", previousStart.AddMinutes(12), previousStart.AddMinutes(16))
+        ]);
+        await SeedEventAsync(
+            babyId,
+            userId,
+            EventType.Feed,
+            previousStart,
+            previousStart.AddMinutes(16),
+            SerializeBreastFeedData(previousData));
+        var expectedStart = _factory.TimeProvider.GetUtcNow();
+        using var scope = _factory.Services.CreateScope();
+        var service = scope.ServiceProvider.GetRequiredService<IEventService>();
+
+        var result = await service.StartBreastAsync(userId, babyId, "left", TestContext.Current.CancellationToken);
+
+        Assert.True(result.TryGetValue(out var summary, out _));
+        _ = Assert.NotNull(summary.EventId);
+        Assert.Equal(expectedStart, summary.At);
+        Assert.True(summary.IsActive);
+        Assert.Equal(0, summary.LeftMinutes);
+        Assert.Equal(0, summary.RightMinutes);
+        Assert.Equal("left", summary.CurrentSide);
+        Assert.Equal(expectedStart, summary.CurrentSideStartedAt);
+
+        using var verifyScope = _factory.Services.CreateScope();
+        var db = verifyScope.ServiceProvider.GetRequiredService<AppDbContext>();
+        var persisted = await db.Events.SingleAsync(existing => existing.Id == summary.EventId, TestContext.Current.CancellationToken);
+        Assert.Equal(EventType.Feed, persisted.Type);
+        Assert.Null(persisted.EndTime);
+        Assert.Equal(userId, persisted.CreatedByUserId);
+
+        var data = JsonSerializer.Deserialize<BreastFeedData>(persisted.Data, JsonSerializerOptions.Web);
+        Assert.NotNull(data);
+        Assert.Equal("breast", data.FeedType);
+        Assert.Equal("right", data.RecommendedStartSide);
+        _ = Assert.Single(data.Segments);
+        Assert.Equal("left", data.Segments[0].Side);
+        Assert.Equal(expectedStart, data.Segments[0].StartedAt);
+        Assert.Null(data.Segments[0].EndedAt);
+    }
+
+    [Fact]
+    public async Task StartBreastAsync_Should_ReturnValidationError_WhenSideIsInvalid()
+    {
+        var (userId, babyId) = await CreateUserWithBabyAsync();
+        using var scope = _factory.Services.CreateScope();
+        var service = scope.ServiceProvider.GetRequiredService<IEventService>();
+
+        var result = await service.StartBreastAsync(userId, babyId, "middle", TestContext.Current.CancellationToken);
+
+        Assert.False(result.TryGetValue(out _, out var error));
+        var validation = Assert.IsType<ValidationException>(error);
+        Assert.NotNull(validation.Failures);
+        Assert.True(validation.Failures.ContainsKey("side"));
+    }
+
+    [Fact]
+    public async Task SwitchBreastAsync_Should_CloseCurrentSegment_OpenOpposite_AndKeepPreviousSegments()
+    {
+        var (userId, babyId) = await CreateUserWithBabyAsync();
+        var switchedAt = _factory.TimeProvider.GetUtcNow();
+        var start = switchedAt.AddMinutes(-15);
+        var eventData = new BreastFeedData(
+        [
+            new BreastSegment("left", start, start.AddMinutes(7)),
+            new BreastSegment("right", start.AddMinutes(7), null)
+        ]);
+        await SeedEventAsync(babyId, userId, EventType.Feed, start, null, SerializeBreastFeedData(eventData));
+        using var setupScope = _factory.Services.CreateScope();
+        var setupDb = setupScope.ServiceProvider.GetRequiredService<AppDbContext>();
+        var eventId = await setupDb.Events
+            .Where(ev => ev.BabyId == babyId && ev.Type == EventType.Feed && ev.EndTime == null)
+            .Select(ev => ev.Id)
+            .SingleAsync(TestContext.Current.CancellationToken);
+        using var scope = _factory.Services.CreateScope();
+        var service = scope.ServiceProvider.GetRequiredService<IEventService>();
+
+        var result = await service.SwitchBreastAsync(userId, eventId, TestContext.Current.CancellationToken);
+
+        Assert.True(result.TryGetValue(out var summary, out _));
+        Assert.Equal(eventId, summary.EventId);
+        Assert.True(summary.IsActive);
+        Assert.Equal(7, summary.LeftMinutes);
+        Assert.Equal(8, summary.RightMinutes);
+        Assert.Equal("left", summary.CurrentSide);
+        Assert.Equal(switchedAt, summary.CurrentSideStartedAt);
+
+        using var verifyScope = _factory.Services.CreateScope();
+        var db = verifyScope.ServiceProvider.GetRequiredService<AppDbContext>();
+        var persisted = await db.Events.SingleAsync(ev => ev.Id == eventId, TestContext.Current.CancellationToken);
+        var data = JsonSerializer.Deserialize<BreastFeedData>(persisted.Data, JsonSerializerOptions.Web);
+        Assert.NotNull(data);
+        Assert.Equal(3, data.Segments.Count);
+        Assert.Equal("left", data.Segments[0].Side);
+        Assert.Equal(start.AddMinutes(7), data.Segments[0].EndedAt);
+        Assert.Equal("right", data.Segments[1].Side);
+        Assert.Equal(switchedAt, data.Segments[1].EndedAt);
+        Assert.Equal("left", data.Segments[2].Side);
+        Assert.Equal(switchedAt, data.Segments[2].StartedAt);
+        Assert.Null(data.Segments[2].EndedAt);
+    }
+
+    [Fact]
+    public async Task SwitchBreastAsync_Should_ReturnNotFound_ForUnknownEvent()
+    {
+        var (userId, _) = await CreateUserWithBabyAsync();
+        using var scope = _factory.Services.CreateScope();
+        var service = scope.ServiceProvider.GetRequiredService<IEventService>();
+
+        var result = await service.SwitchBreastAsync(userId, Guid.NewGuid(), TestContext.Current.CancellationToken);
+
+        Assert.False(result.TryGetValue(out _, out var error));
+        _ = Assert.IsType<NotFoundException>(error);
+    }
+
+    [Fact]
+    public async Task SwitchBreastAsync_Should_ReturnForbidden_ForEventInAnotherHousehold()
+    {
+        var (userId, babyId) = await CreateUserWithBabyAsync();
+        var (outsiderId, _) = await CreateUserWithBabyAsync();
+        using var setupScope = _factory.Services.CreateScope();
+        var setupService = setupScope.ServiceProvider.GetRequiredService<IEventService>();
+        var started = await setupService.StartBreastAsync(userId, babyId, "left", TestContext.Current.CancellationToken);
+        Assert.True(started.TryGetValue(out var startedSummary, out _));
+        using var outsiderScope = _factory.Services.CreateScope();
+        var outsiderService = outsiderScope.ServiceProvider.GetRequiredService<IEventService>();
+
+        var result = await outsiderService.SwitchBreastAsync(outsiderId, startedSummary.EventId!.Value, TestContext.Current.CancellationToken);
+
+        Assert.False(result.TryGetValue(out _, out var error));
+        _ = Assert.IsType<ForbiddenException>(error);
+    }
+
+    [Fact]
+    public async Task SwitchBreastAsync_Should_ReturnConflict_ForNonBreastfeedEvent()
+    {
+        var (userId, babyId) = await CreateUserWithBabyAsync();
+        var at = _factory.TimeProvider.GetUtcNow().AddMinutes(-5);
+        await SeedEventAsync(babyId, userId, EventType.Feed, at, null, SerializeBottleFeedData(new BottleFeedData(90)));
+        using var scope = _factory.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+        var eventId = await db.Events
+            .Where(ev => ev.BabyId == babyId && ev.Type == EventType.Feed && ev.EndTime == null)
+            .Select(ev => ev.Id)
+            .SingleAsync(TestContext.Current.CancellationToken);
+        var service = scope.ServiceProvider.GetRequiredService<IEventService>();
+
+        var result = await service.SwitchBreastAsync(userId, eventId, TestContext.Current.CancellationToken);
+
+        Assert.False(result.TryGetValue(out _, out var error));
+        _ = Assert.IsType<ConflictException>(error);
+    }
+
+    [Fact]
+    public async Task SwitchBreastAsync_Should_ReturnConflict_WhenSessionAlreadyFinished()
+    {
+        var (userId, babyId) = await CreateUserWithBabyAsync();
+        var start = _factory.TimeProvider.GetUtcNow().AddMinutes(-20);
+        var finishedData = new BreastFeedData([new BreastSegment("left", start, start.AddMinutes(10))]);
+        await SeedEventAsync(
+            babyId,
+            userId,
+            EventType.Feed,
+            start,
+            start.AddMinutes(10),
+            SerializeBreastFeedData(finishedData));
+        using var scope = _factory.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+        var eventId = await db.Events
+            .Where(ev => ev.BabyId == babyId && ev.Type == EventType.Feed && ev.EndTime != null)
+            .Select(ev => ev.Id)
+            .SingleAsync(TestContext.Current.CancellationToken);
+        var service = scope.ServiceProvider.GetRequiredService<IEventService>();
+
+        var result = await service.SwitchBreastAsync(userId, eventId, TestContext.Current.CancellationToken);
+
+        Assert.False(result.TryGetValue(out _, out var error));
+        _ = Assert.IsType<ConflictException>(error);
+    }
+
+    [Fact]
+    public async Task FinishBreastAsync_Should_CloseCurrentSegment_SetEndTime_AndReturnCompletedDetail()
+    {
+        var (userId, babyId) = await CreateUserWithBabyAsync();
+        var endedAt = _factory.TimeProvider.GetUtcNow();
+        var start = endedAt.AddMinutes(-10);
+        var activeData = new BreastFeedData(
+        [
+            new BreastSegment("left", start, start.AddMinutes(6)),
+            new BreastSegment("right", start.AddMinutes(6), null)
+        ]);
+        await SeedEventAsync(babyId, userId, EventType.Feed, start, null, SerializeBreastFeedData(activeData));
+        using var setupScope = _factory.Services.CreateScope();
+        var setupDb = setupScope.ServiceProvider.GetRequiredService<AppDbContext>();
+        var eventId = await setupDb.Events
+            .Where(ev => ev.BabyId == babyId && ev.Type == EventType.Feed && ev.EndTime == null)
+            .Select(ev => ev.Id)
+            .SingleAsync(TestContext.Current.CancellationToken);
+        using var scope = _factory.Services.CreateScope();
+        var service = scope.ServiceProvider.GetRequiredService<IEventService>();
+
+        var result = await service.FinishBreastAsync(userId, eventId, TestContext.Current.CancellationToken);
+
+        Assert.True(result.TryGetValue(out var record, out _));
+        Assert.Equal(eventId, record.Id);
+        _ = Assert.NotNull(record.EndTime);
+        Assert.True((record.EndTime.Value - endedAt).Duration() < TimeSpan.FromMilliseconds(1));
+        var detail = Assert.IsType<BreastfeedDetailRecord>(record.Detail);
+        Assert.Equal(10, detail.DurationMinutes);
+        Assert.Equal(6, detail.LeftMinutes);
+        Assert.Equal(4, detail.RightMinutes);
+        Assert.False(detail.IsActive);
+
+        using var verifyScope = _factory.Services.CreateScope();
+        var db = verifyScope.ServiceProvider.GetRequiredService<AppDbContext>();
+        var persisted = await db.Events.SingleAsync(ev => ev.Id == eventId, TestContext.Current.CancellationToken);
+        _ = Assert.NotNull(persisted.EndTime);
+        Assert.True((persisted.EndTime.Value - endedAt).Duration() < TimeSpan.FromMilliseconds(1));
+        var data = JsonSerializer.Deserialize<BreastFeedData>(persisted.Data, JsonSerializerOptions.Web);
+        Assert.NotNull(data);
+        var segmentEndedAt = Assert.NotNull(data.Segments[1].EndedAt);
+        Assert.True((segmentEndedAt - endedAt).Duration() < TimeSpan.FromMilliseconds(1));
+    }
+
+    [Fact]
+    public async Task FinishBreastAsync_Should_ReturnNotFound_ForUnknownEvent()
+    {
+        var (userId, _) = await CreateUserWithBabyAsync();
+        using var scope = _factory.Services.CreateScope();
+        var service = scope.ServiceProvider.GetRequiredService<IEventService>();
+
+        var result = await service.FinishBreastAsync(userId, Guid.NewGuid(), TestContext.Current.CancellationToken);
+
+        Assert.False(result.TryGetValue(out _, out var error));
+        _ = Assert.IsType<NotFoundException>(error);
+    }
+
+    [Fact]
+    public async Task FinishBreastAsync_Should_ReturnForbidden_ForEventInAnotherHousehold()
+    {
+        var (userId, babyId) = await CreateUserWithBabyAsync();
+        var (outsiderId, _) = await CreateUserWithBabyAsync();
+        using var setupScope = _factory.Services.CreateScope();
+        var setupService = setupScope.ServiceProvider.GetRequiredService<IEventService>();
+        var started = await setupService.StartBreastAsync(userId, babyId, "left", TestContext.Current.CancellationToken);
+        Assert.True(started.TryGetValue(out var startedSummary, out _));
+        using var outsiderScope = _factory.Services.CreateScope();
+        var outsiderService = outsiderScope.ServiceProvider.GetRequiredService<IEventService>();
+
+        var result = await outsiderService.FinishBreastAsync(outsiderId, startedSummary.EventId!.Value, TestContext.Current.CancellationToken);
+
+        Assert.False(result.TryGetValue(out _, out var error));
+        _ = Assert.IsType<ForbiddenException>(error);
+    }
+
+    [Fact]
+    public async Task FinishBreastAsync_Should_ReturnConflict_ForNonBreastfeedEvent()
+    {
+        var (userId, babyId) = await CreateUserWithBabyAsync();
+        var at = _factory.TimeProvider.GetUtcNow().AddMinutes(-5);
+        await SeedEventAsync(babyId, userId, EventType.Feed, at, null, SerializeBottleFeedData(new BottleFeedData(90)));
+        using var scope = _factory.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+        var eventId = await db.Events
+            .Where(ev => ev.BabyId == babyId && ev.Type == EventType.Feed && ev.EndTime == null)
+            .Select(ev => ev.Id)
+            .SingleAsync(TestContext.Current.CancellationToken);
+        var service = scope.ServiceProvider.GetRequiredService<IEventService>();
+
+        var result = await service.FinishBreastAsync(userId, eventId, TestContext.Current.CancellationToken);
+
+        Assert.False(result.TryGetValue(out _, out var error));
+        _ = Assert.IsType<ConflictException>(error);
+    }
+
+    [Fact]
+    public async Task FinishBreastAsync_Should_ReturnConflict_WhenSessionAlreadyFinished()
+    {
+        var (userId, babyId) = await CreateUserWithBabyAsync();
+        var start = _factory.TimeProvider.GetUtcNow().AddMinutes(-20);
+        var finishedData = new BreastFeedData([new BreastSegment("left", start, start.AddMinutes(10))]);
+        await SeedEventAsync(
+            babyId,
+            userId,
+            EventType.Feed,
+            start,
+            start.AddMinutes(10),
+            SerializeBreastFeedData(finishedData));
+        using var scope = _factory.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+        var eventId = await db.Events
+            .Where(ev => ev.BabyId == babyId && ev.Type == EventType.Feed && ev.EndTime != null)
+            .Select(ev => ev.Id)
+            .SingleAsync(TestContext.Current.CancellationToken);
+        var service = scope.ServiceProvider.GetRequiredService<IEventService>();
+
+        var result = await service.FinishBreastAsync(userId, eventId, TestContext.Current.CancellationToken);
+
+        Assert.False(result.TryGetValue(out _, out var error));
+        _ = Assert.IsType<ConflictException>(error);
+    }
+
+    [Fact]
+    public async Task GetBreastRecommendationAsync_Should_ReturnNull_WhenNoCompletedBreastfeedsExist()
+    {
+        var (userId, babyId) = await CreateUserWithBabyAsync();
+        using var scope = _factory.Services.CreateScope();
+        var service = scope.ServiceProvider.GetRequiredService<IEventService>();
+
+        var result = await service.GetBreastRecommendationAsync(userId, babyId, TestContext.Current.CancellationToken);
+
+        Assert.True(result.TryGetValue(out var recommendation, out _));
+        Assert.Null(recommendation.Side);
+    }
+
+    [Fact]
+    public async Task GetBreastRecommendationAsync_Should_UseLastCompletedSession_AndIgnoreActiveOne()
+    {
+        var (userId, babyId) = await CreateUserWithBabyAsync();
+        var completedStart = _factory.TimeProvider.GetUtcNow().AddHours(-1);
+        var completedData = new BreastFeedData(
+        [
+            new BreastSegment("left", completedStart, completedStart.AddMinutes(12)),
+            new BreastSegment("right", completedStart.AddMinutes(12), completedStart.AddMinutes(20))
+        ]);
+        await SeedEventAsync(
+            babyId,
+            userId,
+            EventType.Feed,
+            completedStart,
+            completedStart.AddMinutes(20),
+            SerializeBreastFeedData(completedData));
+
+        var activeStart = _factory.TimeProvider.GetUtcNow().AddMinutes(-5);
+        var activeData = new BreastFeedData([new BreastSegment("left", activeStart, null)]);
+        await SeedEventAsync(
+            babyId,
+            userId,
+            EventType.Feed,
+            activeStart,
+            null,
+            SerializeBreastFeedData(activeData));
+
+        using var scope = _factory.Services.CreateScope();
+        var service = scope.ServiceProvider.GetRequiredService<IEventService>();
+
+        var result = await service.GetBreastRecommendationAsync(userId, babyId, TestContext.Current.CancellationToken);
+
+        Assert.True(result.TryGetValue(out var recommendation, out _));
+        Assert.Equal("right", recommendation.Side);
+    }
+
+    [Fact]
     public async Task StartSleepAsync_Should_PersistOpenSleepEvent()
     {
         var (userId, babyId) = await CreateUserWithBabyAsync();

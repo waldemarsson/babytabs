@@ -87,6 +87,7 @@ public static class EventEndpoints
         null => null,
         BottleFeedSummary bottle => new BottleFeedSummaryResponse(bottle.At, bottle.AmountMl),
         BreastFeedSummary breast => new BreastFeedSummaryResponse(
+            breast.EventId,
             breast.At,
             breast.IsActive,
             breast.LeftMinutes,
@@ -167,6 +168,7 @@ public abstract record FeedSummaryResponse(DateTimeOffset At);
 public record BottleFeedSummaryResponse(DateTimeOffset At, int AmountMl) : FeedSummaryResponse(At);
 
 /// <summary>A breastfeeding session, completed or active.</summary>
+/// <param name="EventId">The event id for this session, or <see langword="null"/> when unavailable.</param>
 /// <param name="At">Session start timestamp.</param>
 /// <param name="IsActive">Whether the session is still ongoing.</param>
 /// <param name="LeftMinutes">Total minutes on the left side across closed segments so far.</param>
@@ -174,6 +176,7 @@ public record BottleFeedSummaryResponse(DateTimeOffset At, int AmountMl) : FeedS
 /// <param name="CurrentSide">The side currently active, or <see langword="null"/> when not active.</param>
 /// <param name="CurrentSideStartedAt">When the active segment started, so the frontend can render live elapsed time.</param>
 public record BreastFeedSummaryResponse(
+    Guid? EventId,
     DateTimeOffset At,
     bool IsActive,
     int LeftMinutes,

@@ -43,4 +43,24 @@ public interface IEventService
 
     /// <summary>Stops an active sleep session by id, setting its end timestamp to server time.</summary>
     public Task<Result<EventRecord>> StopSleepAsync(Guid userId, Guid eventId, CancellationToken ct = default);
+
+    /// <summary>Returns the recommended next breastfeeding side (<c>"left"</c>/<c>"right"</c>),
+    /// or <see langword="null"/> when no completed breastfeed sessions exist.</summary>
+    public Task<Result<BreastRecommendationResult>> GetBreastRecommendationAsync(
+        Guid userId,
+        Guid babyId,
+        CancellationToken ct = default);
+
+    /// <summary>Starts a breastfeeding session on the requested side.</summary>
+    public Task<Result<BreastFeedSummary>> StartBreastAsync(
+        Guid userId,
+        Guid babyId,
+        string side,
+        CancellationToken ct = default);
+
+    /// <summary>Switches an active breastfeeding session to the opposite side.</summary>
+    public Task<Result<BreastFeedSummary>> SwitchBreastAsync(Guid userId, Guid eventId, CancellationToken ct = default);
+
+    /// <summary>Finishes an active breastfeeding session.</summary>
+    public Task<Result<EventRecord>> FinishBreastAsync(Guid userId, Guid eventId, CancellationToken ct = default);
 }

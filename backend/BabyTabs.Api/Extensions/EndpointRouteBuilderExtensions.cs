@@ -51,6 +51,7 @@ public static class EndpointRouteBuilderExtensions
         _ = v1.MapEventsEndpoints();
         _ = v1.MapDiaperEndpoints();
         _ = v1.MapBottleEndpoints();
+        _ = v1.MapBreastEndpoints();
         _ = v1.MapSleepEndpoints();
 
         _ = endpoints.MapFallback(HandleFallbackAsync);
