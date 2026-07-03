@@ -70,7 +70,7 @@ which resets on reload and never touches the server) into the real product descr
 | R4 — Bottle endpoint + wire bottle flow | ✅ done |
 | R5 — Sleep start/stop + wire sleep flow | ✅ done |
 | R6 — Breastfeed start/switch/finish + recommendation + wire breastfeed flow | ✅ done |
-| R7 — Edit/delete events | ⬜ not started |
+| R7 — Edit/delete events | 🔶 partial — delete shipped; PATCH/edit pending |
 | R8 — "Who logged it" attribution in timeline/Today responses | ⬜ not started |
 | R9 — PWA (manifest, service worker, install, icons) | ⬜ not started |
 | R10 — Dark mode & accessibility audit | ⬜ not started |
@@ -194,6 +194,12 @@ timeline entry (e.g., long-press/swipe or a small delete icon) — no full edit 
 **Gate:** deleting a timeline entry removes it from Today/timeline immediately and doesn't
 resurface after reload; deleted events are excluded from diaper counts, last-feed, last-sleep,
 and breast recommendation calculations.
+
+**Status note (partial):** `DELETE /api/v1/events/{eventId}` shipped (soft-delete via
+`deleted_at`, 204/404/403; excluded from all read paths). Today-screen timeline rows support
+long-press (500 ms) to reveal a confirm/cancel affordance that calls the delete endpoint and
+refreshes Today + timeline. `PATCH /api/v1/events/{eventId}` (time, amount, diaper booleans,
+notes editing) is not yet implemented.
 
 ### R8 — "Who logged it" attribution in timeline/Today responses · depends: R1, R2
 **Goal:** show who logged each event in shared household timelines, per §20.
