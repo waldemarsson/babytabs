@@ -2,6 +2,7 @@ namespace BabyTabs.Api.Auth;
 
 using System.ComponentModel.DataAnnotations;
 using System.Security.Claims;
+using BabyTabs.Api.Constants;
 using BabyTabs.Api.Http;
 using BabyTabs.Domain.Auth;
 using Microsoft.AspNetCore.Antiforgery;

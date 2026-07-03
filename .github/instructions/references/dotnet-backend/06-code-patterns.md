@@ -1,25 +1,55 @@
 ## Result Pattern (Avoid Exceptions as Flow Control)
 
-Services return a discriminated union / result type instead of throwing for expected errors.
+Services return a discriminated union / result type instead of *throwing* for expected errors.
 
 ```
-Result<TSuccess, ServiceError>
+Result<TValue, TError> where TValue : notnull where TError : notnull
 ```
 
-Controllers call `.Match(onSuccess, onError)` — no try/catch needed. Expected failures (not found, validation) are data, not exceptions. Exceptions are reserved for truly unexpected conditions.
+`Result<TValue>` (single type param) is the common-case alias whose error type is fixed to the
+shared `DomainException` hierarchy. Controllers/endpoints call `.Match(onSuccess, onError)` or
+`.TryGetValue(out value, out error)` — no try/catch needed. Expected failures (not found,
+validation, unauthorized, conflict) are **constructed and returned as data, never thrown**.
+Exceptions in the CLR sense (i.e. `throw`) are reserved for truly unexpected conditions.
 
-Define a domain `ErrorCode` enum and map codes to HTTP status codes in one place (`ErrorCode.ToHttpStatusCode()`).
+Define a `DomainException` abstract base with one sealed subtype per failure category
+(`ValidationException`, `NotFoundException`, `UnauthorizedException`, `ConflictException`, …) and
+map subtypes to HTTP status codes in one place (a `DomainException.ToStatusCode()`-style
+extension). This keeps the domain layer ignorant of HTTP while still giving each failure a
+distinct, pattern-matchable type (richer than a bare enum, and reuses `Exception`'s
+message/inner-exception plumbing without ever unwinding the stack).
 
 ---
 
-## Records for Value Objects
+## Records for Data Types — `init`, Not `set`
 
-Use `record` types for:
-- Error/result types (`ServiceError`)
-- DTOs and response wrappers
-- Configuration options (where immutability is desired)
+Prefer `record` over `class` for any type whose job is to hold data rather than encapsulate
+mutable behavior:
+- Error/result types (`DomainException` subtypes), DTOs, response wrappers.
+- Configuration options (where immutability is desired).
+- Domain entities that are constructed once and read thereafter.
 
-Records give structural equality, immutability, and concise syntax. Prefer `record` over `class` for data containers with no behavior.
+**Within a record (or class), default to `init`-only properties.** Reach for a regular `set`
+only on a property that is genuinely mutated after construction — and when you do, name it
+specifically and document *why* it's mutable, so the exception stands out instead of blending in
+with everything else.
+
+```csharp
+public sealed record MagicLinkToken
+{
+    public Guid Id { get; init; } = Guid.NewGuid();
+    public required string TokenHash { get; init; }
+    public DateTimeOffset ExpiresAt { get; init; }
+
+    // The one field genuinely mutated after creation (marking consumption) — keeps a setter
+    // deliberately; everything else on this record is init-only.
+    public DateTimeOffset? ConsumedAt { get; set; }
+}
+```
+
+Records give structural equality, immutability by default, and concise syntax — don't reach for
+a plain `class` with settable properties unless the type has real behavior/mutation beyond a
+couple of documented exceptions.
 
 ---
 
