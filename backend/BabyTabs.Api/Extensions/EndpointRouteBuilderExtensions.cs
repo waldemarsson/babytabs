@@ -2,7 +2,9 @@ namespace BabyTabs.Api.Extensions;
 
 using Asp.Versioning;
 using BabyTabs.Api.Auth;
+using BabyTabs.Api.Babies;
 using BabyTabs.Api.Constants;
+using BabyTabs.Api.Households;
 using Microsoft.AspNetCore.Diagnostics.HealthChecks;
 
 /// <summary>
@@ -39,6 +41,8 @@ public static class EndpointRouteBuilderExtensions
         });
 
         _ = v1.MapAuthEndpoints();
+        _ = v1.MapHouseholdEndpoints();
+        _ = v1.MapBabyEndpoints();
 
         _ = endpoints.MapFallback(HandleFallbackAsync);
 

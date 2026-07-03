@@ -1,5 +1,6 @@
 namespace BabyTabs.Api.Extensions;
 
+using System.Text.Json;
 using System.Text.Json.Serialization;
 using System.Threading.RateLimiting;
 using Asp.Versioning;
@@ -71,7 +72,7 @@ public static class ServiceCollectionExtensions
 
         // Serialize enums as strings so clients never see magic numbers.
         _ = services.ConfigureHttpJsonOptions(options =>
-            options.SerializerOptions.Converters.Add(new JsonStringEnumConverter()));
+            options.SerializerOptions.Converters.Add(new JsonStringEnumConverter(JsonNamingPolicy.CamelCase)));
 
         // Compress JSON + static assets (BREACH-safe: responses never mix secrets with
         // attacker-reflected content).

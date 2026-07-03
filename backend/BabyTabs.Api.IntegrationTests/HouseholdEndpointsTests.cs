@@ -1,0 +1,193 @@
+namespace BabyTabs.Api.IntegrationTests;
+
+using System.Net;
+using System.Net.Http.Json;
+using BabyTabs.Api.Auth;
+
+/// <summary>HTTP integration tests for <c>/api/v1/households/*</c> endpoints.</summary>
+public class HouseholdEndpointsTests : IClassFixture<AuthApiFactory>
+{
+    private readonly AuthApiFactory _factory;
+
+    public HouseholdEndpointsTests(AuthApiFactory factory) => _factory = factory;
+
+    [Fact]
+    public async Task HouseholdFlow_Should_CreateJoinAndReturnSharedSnapshot()
+    {
+        var clientA = await SignInAsync();
+        var created = await PostWithCsrfAsync(clientA, "/api/v1/households", body: new { });
+        Assert.Equal(HttpStatusCode.OK, created.StatusCode);
+        var householdA = await created.Content.ReadFromJsonAsync<HouseholdResponseBody>();
+
+        var addBaby = await PostWithCsrfAsync(clientA, "/api/v1/babies", new
+        {
+            name = "Elsa",
+            birthDate = "2026-06-14",
+            avatarColor = "sage"
+        });
+        Assert.Equal(HttpStatusCode.OK, addBaby.StatusCode);
+
+        var currentA = await clientA.GetAsync("/api/v1/households/current");
+        Assert.Equal(HttpStatusCode.OK, currentA.StatusCode);
+        var currentAHousehold = await currentA.Content.ReadFromJsonAsync<HouseholdResponseBody>();
+        var baby = Assert.Single(currentAHousehold!.Babies);
+
+        var clientB = await SignInAsync();
+        var join = await PostWithCsrfAsync(clientB, "/api/v1/households/join", new { code = householdA!.InviteCode });
+        Assert.Equal(HttpStatusCode.OK, join.StatusCode);
+        var joinedHousehold = await join.Content.ReadFromJsonAsync<HouseholdResponseBody>();
+
+        var currentB = await clientB.GetAsync("/api/v1/households/current");
+        Assert.Equal(HttpStatusCode.OK, currentB.StatusCode);
+        var currentBHousehold = await currentB.Content.ReadFromJsonAsync<HouseholdResponseBody>();
+
+        Assert.Equal(householdA.Id, joinedHousehold!.Id);
+        Assert.Equal(householdA.Id, currentBHousehold!.Id);
+        Assert.Equal(2, currentBHousehold.Members.Count);
+        Assert.Contains(currentBHousehold.Members, member => member.IsAdmin);
+        Assert.Contains(currentBHousehold.Members, member => !member.IsAdmin);
+        Assert.Contains(currentBHousehold.Babies, existing => existing.Id == baby.Id);
+    }
+
+    [Fact]
+    public async Task PostHouseholds_Should_ReturnConflict_WhenUserAlreadyHasOne()
+    {
+        var client = await SignInAsync();
+        var first = await PostWithCsrfAsync(client, "/api/v1/households", body: new { });
+        var second = await PostWithCsrfAsync(client, "/api/v1/households", body: new { });
+
+        Assert.Equal(HttpStatusCode.OK, first.StatusCode);
+        Assert.Equal(HttpStatusCode.Conflict, second.StatusCode);
+    }
+
+    [Fact]
+    public async Task GetCurrent_Should_ReturnNotFound_WhenNoHousehold()
+    {
+        var client = await SignInAsync();
+
+        var response = await client.GetAsync("/api/v1/households/current");
+
+        Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
+    }
+
+    [Fact]
+    public async Task Join_Should_ReturnNotFound_ForUnknownCode()
+    {
+        var client = await SignInAsync();
+
+        var response = await PostWithCsrfAsync(client, "/api/v1/households/join", new { code = "NOPE-NOPE" });
+
+        Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
+    }
+
+    [Fact]
+    public async Task Join_Should_ReturnConflict_WhenCallerAlreadyHasHousehold()
+    {
+        var inviter = await SignInAsync();
+        var create = await PostWithCsrfAsync(inviter, "/api/v1/households", new { });
+        var household = await create.Content.ReadFromJsonAsync<HouseholdResponseBody>();
+
+        var joiner = await SignInAsync();
+        var ownHousehold = await PostWithCsrfAsync(joiner, "/api/v1/households", new { });
+        Assert.Equal(HttpStatusCode.OK, ownHousehold.StatusCode);
+
+        var response = await PostWithCsrfAsync(joiner, "/api/v1/households/join", new { code = household!.InviteCode });
+
+        Assert.Equal(HttpStatusCode.Conflict, response.StatusCode);
+    }
+
+    [Fact]
+    public async Task RotateInvite_Should_InvalidateOldCode_AndAcceptNewCode()
+    {
+        var owner = await SignInAsync();
+        var created = await PostWithCsrfAsync(owner, "/api/v1/households", new { });
+        var household = await created.Content.ReadFromJsonAsync<HouseholdResponseBody>();
+
+        var rotated = await PostWithCsrfAsync(owner, "/api/v1/households/invite", body: new { });
+        Assert.Equal(HttpStatusCode.OK, rotated.StatusCode);
+        var rotatedBody = await rotated.Content.ReadFromJsonAsync<InviteCodeResponseBody>();
+
+        var oldCodeClient = await SignInAsync();
+        var joinWithOldCode = await PostWithCsrfAsync(oldCodeClient, "/api/v1/households/join", new
+        {
+            code = household!.InviteCode
+        });
+
+        var newCodeClient = await SignInAsync();
+        var joinWithNewCode = await PostWithCsrfAsync(newCodeClient, "/api/v1/households/join", new
+        {
+            code = rotatedBody!.InviteCode
+        });
+
+        Assert.NotEqual(household.InviteCode, rotatedBody.InviteCode);
+        Assert.Equal(HttpStatusCode.NotFound, joinWithOldCode.StatusCode);
+        Assert.Equal(HttpStatusCode.OK, joinWithNewCode.StatusCode);
+    }
+
+    [Fact]
+    public async Task RotateInvite_Should_ReturnForbidden_ForNonAdminMember()
+    {
+        var owner = await SignInAsync();
+        var created = await PostWithCsrfAsync(owner, "/api/v1/households", new { });
+        var household = await created.Content.ReadFromJsonAsync<HouseholdResponseBody>();
+
+        var member = await SignInAsync();
+        var joined = await PostWithCsrfAsync(member, "/api/v1/households/join", new { code = household!.InviteCode });
+        Assert.Equal(HttpStatusCode.OK, joined.StatusCode);
+
+        var rotate = await PostWithCsrfAsync(member, "/api/v1/households/invite", new { });
+
+        Assert.Equal(HttpStatusCode.Forbidden, rotate.StatusCode);
+    }
+
+    [Fact]
+    public async Task HouseholdMutations_Should_RequireAntiforgeryToken()
+    {
+        var client = await SignInAsync();
+
+        var create = await client.PostAsJsonAsync("/api/v1/households", new { });
+        var join = await client.PostAsJsonAsync("/api/v1/households/join", new { code = "ABCD-EFGH" });
+        var rotate = await client.PostAsJsonAsync("/api/v1/households/invite", new { });
+
+        Assert.Equal(HttpStatusCode.BadRequest, create.StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, join.StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, rotate.StatusCode);
+    }
+
+    private async Task<HttpClient> SignInAsync()
+    {
+        var email = $"household-endpoint-{Guid.NewGuid()}@example.com";
+        var client = _factory.CreateClient();
+        var requestLink = await client.PostAsJsonAsync("/api/v1/auth/request-link", new RequestLinkRequest(email));
+        var token = (await requestLink.Content.ReadFromJsonAsync<RequestLinkResponse>())!.Token;
+        var verify = await client.PostAsJsonAsync("/api/v1/auth/verify", new VerifyRequest(token));
+        Assert.Equal(HttpStatusCode.OK, verify.StatusCode);
+        return client;
+    }
+
+    private static async Task<HttpResponseMessage> PostWithCsrfAsync(
+        HttpClient client,
+        string path,
+        object body)
+    {
+        var antiforgery = await client.GetFromJsonAsync<AntiforgeryTokenResponse>("/api/v1/auth/antiforgery");
+        using var request = new HttpRequestMessage(HttpMethod.Post, path)
+        {
+            Content = JsonContent.Create(body)
+        };
+        request.Headers.Add("X-CSRF-TOKEN", antiforgery!.Token);
+        return await client.SendAsync(request);
+    }
+
+    private sealed record InviteCodeResponseBody(string InviteCode);
+
+    private sealed record HouseholdResponseBody(
+        Guid Id,
+        string InviteCode,
+        IReadOnlyList<MemberResponseBody> Members,
+        IReadOnlyList<BabyResponseBody> Babies);
+
+    private sealed record MemberResponseBody(Guid UserId, string? Name, bool IsAdmin);
+
+    private sealed record BabyResponseBody(Guid Id, string Name, string BirthDate, string AvatarColor);
+}
