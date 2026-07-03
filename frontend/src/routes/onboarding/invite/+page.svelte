@@ -3,13 +3,16 @@
 	import { resolve } from '$app/paths';
 	import Button from '$lib/components/Button.svelte';
 	import { getMe, needsOnboarding } from '$lib/auth';
-	import { hasCompletedOnboarding, mock } from '$lib/mock/state.svelte';
+	import { getCurrentHousehold } from '$lib/households';
 	import { t } from '$lib/i18n/state.svelte';
 
-	type Status = 'loading' | 'ready';
+	type Status = 'loading' | 'ready' | 'error';
 
 	let status: Status = $state('loading');
 	let copied = $state(false);
+	let inviteCode = $state('');
+	let babyName = $state(t().onboarding.invite.defaultBabyName);
+	let errorMessage = $state('');
 
 	$effect(() => {
 		getMe()
@@ -22,19 +25,32 @@
 					goto(resolve('/onboarding'));
 					return;
 				}
-				if (!hasCompletedOnboarding()) {
-					goto(resolve('/onboarding/household'));
-					return;
-				}
-				status = 'ready';
-			})
-			.catch(() => goto(resolve('/login')));
-	});
 
-	const babyName = $derived(
-		mock.babies[mock.babies.length - 1]?.name ?? t().onboarding.invite.defaultBabyName
-	);
-	const inviteCode = $derived(mock.household?.inviteCode ?? '');
+				getCurrentHousehold()
+					.then((household) => {
+						if (!household) {
+							goto(resolve('/onboarding/household'));
+							return;
+						}
+						if (household.babies.length === 0) {
+							goto(resolve('/onboarding/baby'));
+							return;
+						}
+						const newestBaby = household.babies[household.babies.length - 1];
+						inviteCode = household.inviteCode;
+						babyName = newestBaby?.name ?? t().onboarding.invite.defaultBabyName;
+						status = 'ready';
+					})
+					.catch((err) => {
+						errorMessage = err instanceof Error ? err.message : String(err);
+						status = 'error';
+					});
+			})
+			.catch((err) => {
+				errorMessage = err instanceof Error ? err.message : String(err);
+				status = 'error';
+			});
+	});
 	const copyLabel = $derived(
 		copied ? t().onboarding.invite.copied : t().onboarding.invite.copyCode
 	);
@@ -52,6 +68,7 @@
 	}
 
 	async function copyCode() {
+		if (!inviteCode) return;
 		await navigator.clipboard.writeText(inviteCode);
 		copied = true;
 		setTimeout(() => (copied = false), 1500);
@@ -62,7 +79,7 @@
 	}
 </script>
 
-{#if status === 'ready'}
+{#if status !== 'loading'}
 	<div class="screen">
 		<div class="content">
 			<div class="copy">
@@ -78,6 +95,9 @@
 			<Button onclick={shareCode}>{t().onboarding.invite.shareCode}</Button>
 			<Button variant="text" onclick={copyCode}>{copyLabel}</Button>
 			<Button variant="text-muted" onclick={skip}>{t().onboarding.invite.skip}</Button>
+			{#if status === 'error'}
+				<p role="alert" class="error">{errorMessage}</p>
+			{/if}
 		</div>
 	</div>
 {/if}
@@ -126,5 +146,11 @@
 		font-weight: 800;
 		letter-spacing: 0.08em;
 		color: var(--color-sage);
+	}
+
+	.error {
+		font-size: 13px;
+		color: var(--color-danger);
+		margin: 0;
 	}
 </style>

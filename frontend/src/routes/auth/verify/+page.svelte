@@ -4,7 +4,7 @@
 	import { resolve } from '$app/paths';
 	import Button from '$lib/components/Button.svelte';
 	import { needsOnboarding, verifyMagicLink } from '$lib/auth';
-	import { hasCompletedOnboarding } from '$lib/mock/state.svelte';
+	import { getCurrentHousehold } from '$lib/households';
 	import { t } from '$lib/i18n/state.svelte';
 
 	type Status = 'verifying' | 'success' | 'error';
@@ -27,7 +27,19 @@
 				if (needsOnboarding(me)) {
 					goto(resolve('/onboarding'));
 				} else {
-					goto(hasCompletedOnboarding() ? resolve('/') : resolve('/onboarding/household'));
+					getCurrentHousehold()
+						.then((household) => {
+							if (!household) {
+								goto(resolve('/onboarding/household'));
+								return;
+							}
+
+							goto(household.babies.length > 0 ? resolve('/') : resolve('/onboarding/baby'));
+						})
+						.catch((err) => {
+							errorMessage = err instanceof Error ? err.message : String(err);
+							status = 'error';
+						});
 				}
 			})
 			.catch((err) => {

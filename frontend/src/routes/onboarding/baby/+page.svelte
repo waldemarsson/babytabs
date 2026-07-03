@@ -4,10 +4,11 @@
 	import Button from '$lib/components/Button.svelte';
 	import TextField from '$lib/components/TextField.svelte';
 	import { getMe, needsOnboarding } from '$lib/auth';
-	import { addBaby, hasCompletedOnboarding, mock, type AvatarColor } from '$lib/mock/state.svelte';
+	import { addBaby } from '$lib/babies';
+	import { getCurrentHousehold, type AvatarColor } from '$lib/households';
 	import { t } from '$lib/i18n/state.svelte';
 
-	type Status = 'loading' | 'ready';
+	type Status = 'loading' | 'ready' | 'saving' | 'error';
 
 	const AVATAR_COLORS: { value: AvatarColor; hex: string; ring: string }[] = [
 		{ value: 'sage', hex: '#8fb8a8', ring: 'rgba(143,184,168,0.3)' },
@@ -30,6 +31,7 @@
 	let month = $state(today.getMonth() + 1);
 	let year = $state(today.getFullYear());
 	let avatarColor: AvatarColor = $state('sage');
+	let errorMessage = $state('');
 
 	const maxDay = $derived(new Date(year, month, 0).getDate());
 	const days = $derived(Array.from({ length: maxDay }, (_, i) => i + 1));
@@ -58,17 +60,29 @@
 					goto(resolve('/onboarding'));
 					return;
 				}
-				if (!mock.household) {
-					goto(resolve('/onboarding/household'));
-					return;
-				}
-				if (hasCompletedOnboarding()) {
-					goto(resolve('/'));
-					return;
-				}
-				status = 'ready';
+
+				getCurrentHousehold()
+					.then((household) => {
+						if (!household) {
+							goto(resolve('/onboarding/household'));
+							return;
+						}
+						if (household.babies.length > 0) {
+							goto(resolve('/'));
+							return;
+						}
+
+						status = 'ready';
+					})
+					.catch((err) => {
+						errorMessage = err instanceof Error ? err.message : String(err);
+						status = 'error';
+					});
 			})
-			.catch(() => goto(resolve('/login')));
+			.catch((err) => {
+				errorMessage = err instanceof Error ? err.message : String(err);
+				status = 'error';
+			});
 	});
 
 	const swatchColor = $derived(
@@ -76,17 +90,24 @@
 	);
 	const valid = $derived(name.trim().length > 0 && dateError === null);
 
-	function submit(event: SubmitEvent) {
+	async function submit(event: SubmitEvent) {
 		event.preventDefault();
 		if (!valid) return;
+		status = 'saving';
+		errorMessage = '';
 
 		const birthDate = `${year}-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
-		addBaby(name.trim(), birthDate, avatarColor);
-		goto(resolve('/onboarding/invite'));
+		try {
+			await addBaby(name.trim(), birthDate, avatarColor);
+			goto(resolve('/onboarding/invite'));
+		} catch (err) {
+			errorMessage = err instanceof Error ? err.message : String(err);
+			status = 'error';
+		}
 	}
 </script>
 
-{#if status === 'ready'}
+{#if status !== 'loading'}
 	<div class="screen">
 		<form class="content" onsubmit={submit}>
 			<div class="copy">
@@ -147,8 +168,14 @@
 				</div>
 			</div>
 
+			{#if status === 'error'}
+				<p role="alert" class="field-error">{errorMessage}</p>
+			{/if}
+
 			<div class="spacer"></div>
-			<Button type="submit" disabled={!valid}>{t().onboarding.baby.submit}</Button>
+			<Button type="submit" disabled={!valid || status === 'saving'}>
+				{status === 'saving' ? t().common.loading : t().onboarding.baby.submit}
+			</Button>
 		</form>
 	</div>
 {/if}
