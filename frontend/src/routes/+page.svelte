@@ -1,8 +1,11 @@
 <script lang="ts">
+	import { getMe, logout, type MeResponse } from '$lib/auth';
+
 	type Status = 'loading' | 'ok' | 'error';
 
 	let status: Status = $state('loading');
 	let detail: string = $state('');
+	let me: MeResponse | null = $state(null);
 
 	$effect(() => {
 		fetch('/api/health')
@@ -14,7 +17,16 @@
 				detail = err instanceof Error ? err.message : String(err);
 				status = 'error';
 			});
+
+		getMe()
+			.then((result) => (me = result))
+			.catch(() => (me = null));
 	});
+
+	async function handleLogout() {
+		await logout();
+		me = null;
+	}
 </script>
 
 <h1>BabyTabs</h1>
@@ -22,4 +34,10 @@
 <p>API health check: <strong>{status}</strong></p>
 {#if detail}
 	<pre>{detail}</pre>
+{/if}
+
+{#if me}
+	<p>Signed in as <strong>{me.email}</strong>. <button onclick={handleLogout}>Log out</button></p>
+{:else}
+	<p><a href="/login">Log in / sign up</a></p>
 {/if}
