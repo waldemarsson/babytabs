@@ -6,7 +6,9 @@ using Asp.Versioning;
 using BabyTabs.Api.Constants;
 using BabyTabs.Api.HealthChecks;
 using BabyTabs.Api.Http;
+using BabyTabs.Api.Options;
 using BabyTabs.Infrastructure;
+using BabyTabs.Infrastructure.Extensions;
 using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.HttpOverrides;
 using Microsoft.AspNetCore.ResponseCompression;
@@ -28,20 +30,18 @@ public static class ServiceCollectionExtensions
 
         AddApiDefaults(services);
         AddErrorHandling(services);
-        AddSecurity(services, environment);
+        AddSecurity(services, configuration, environment);
         AddHealthChecks(services);
         AddVersioningAndDocs(services);
 
         return services;
     }
 
-    private static void AddRateLimiting(IServiceCollection services)
+    private static void AddRateLimiting(IServiceCollection services, IConfiguration configuration)
     {
-        _ = services
-            .AddOptions<RateLimitOptions>()
-            .BindConfiguration(RateLimitOptions.SectionKey)
-            .ValidateDataAnnotations()
-            .ValidateOnStart();
+        _ = services.AddAndValidateOptions<MagicLinkRateLimitOptions>(
+            configuration,
+            MagicLinkRateLimitOptions.SectionKey);
 
         // Shed abusive traffic on the unauthenticated magic-link request endpoint.
         _ = services.AddRateLimiter(options =>
@@ -50,14 +50,14 @@ public static class ServiceCollectionExtensions
             _ = options.AddPolicy(RateLimitPolicies.MagicLinkRequest, httpContext =>
             {
                 var limits = httpContext.RequestServices
-                    .GetRequiredService<IOptions<RateLimitOptions>>().Value;
+                    .GetRequiredService<IOptions<MagicLinkRateLimitOptions>>().Value;
                 return RateLimitPartition.GetFixedWindowLimiter(
                     partitionKey: httpContext.Connection.RemoteIpAddress?.ToString() ?? "unknown",
                     factory: _ => new FixedWindowRateLimiterOptions
                     {
                         PermitLimit = limits.PermitLimit,
                         Window = TimeSpan.FromSeconds(limits.WindowSeconds),
-                        QueueLimit = limits.QueueLimit,
+                        QueueLimit = limits.QueueLimit
                     });
             });
         });
@@ -98,7 +98,10 @@ public static class ServiceCollectionExtensions
             });
     }
 
-    private static void AddSecurity(IServiceCollection services, IHostEnvironment environment)
+    private static void AddSecurity(
+        IServiceCollection services,
+        IConfiguration configuration,
+        IHostEnvironment environment)
     {
         // Trust the Cloud Run TLS edge so request scheme/host reflect the original HTTPS request.
         _ = services.Configure<ForwardedHeadersOptions>(options =>
@@ -142,7 +145,7 @@ public static class ServiceCollectionExtensions
         _ = services.AddAntiforgery(options => options.HeaderName = Antiforgery.HeaderName);
         _ = services.AddScoped<AntiforgeryEndpointFilter>();
 
-        AddRateLimiting(services);
+        AddRateLimiting(services, configuration);
     }
 
     private static void AddHealthChecks(IServiceCollection services) =>
