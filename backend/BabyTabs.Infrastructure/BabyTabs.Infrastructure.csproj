@@ -24,4 +24,11 @@
     <ProjectReference Include="..\BabyTabs.Domain\BabyTabs.Domain.csproj" />
   </ItemGroup>
 
+  <ItemGroup>
+    <!-- AppDbContext is internal (API layer must go through IUserService/IMagicLinkTokenService,
+         never touch persistence directly); the integration test suite legitimately needs direct
+         access to assert persisted state. -->
+    <InternalsVisibleTo Include="BabyTabs.Api.IntegrationTests" />
+  </ItemGroup>
+
 </Project>

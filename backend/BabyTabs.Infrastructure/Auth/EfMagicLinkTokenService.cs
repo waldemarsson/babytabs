@@ -14,7 +14,7 @@ using Microsoft.Extensions.Options;
 /// random and only ever exist client-side and in transit; the DB stores just their SHA-256 hash,
 /// so no one who reads the DB can log in as a user.
 /// </summary>
-public sealed class EfMagicLinkTokenService(
+internal sealed class EfMagicLinkTokenService(
     AppDbContext db,
     TimeProvider timeProvider,
     IOptions<MagicLinkOptions> options) : IMagicLinkTokenService
@@ -25,27 +25,41 @@ public sealed class EfMagicLinkTokenService(
     public async Task<string> IssueTokenAsync(string email, CancellationToken cancellationToken = default)
     {
         var normalizedEmail = Normalize(email);
-
-        var user = await db.Users.SingleOrDefaultAsync(u => u.Email == normalizedEmail, cancellationToken);
-        if (user is null)
-        {
-            user = new User { Email = normalizedEmail };
-            _ = db.Users.Add(user);
-        }
-
         var rawToken = GenerateRawToken();
         var now = timeProvider.GetUtcNow();
 
-        _ = db.MagicLinkTokens.Add(new MagicLinkToken
+        // Wrap the delete-prior-tokens + insert-new-token steps in a single transaction (via the
+        // retry-aware execution strategy, since the DbContext is configured with
+        // EnableRetryOnFailure) so a concurrent issuance for the same user can't observe a state
+        // where both the old and new token are briefly live.
+        var strategy = db.Database.CreateExecutionStrategy();
+        await strategy.ExecuteAsync(async () =>
         {
-            UserId = user.Id,
-            User = user,
-            TokenHash = Hash(rawToken),
-            ExpiresAt = now + _tokenLifetime,
-            CreatedAt = now
-        });
+            await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
 
-        _ = await db.SaveChangesAsync(cancellationToken);
+            var user = await db.Users.SingleOrDefaultAsync(u => u.Email == normalizedEmail, cancellationToken);
+            if (user is null)
+            {
+                user = new User { Email = normalizedEmail };
+                _ = db.Users.Add(user);
+            }
+
+            _ = await db.MagicLinkTokens
+                .Where(token => token.UserId == user.Id && token.ConsumedAt == null)
+                .ExecuteDeleteAsync(cancellationToken);
+
+            _ = db.MagicLinkTokens.Add(new MagicLinkToken
+            {
+                UserId = user.Id,
+                User = user,
+                TokenHash = Hash(rawToken),
+                ExpiresAt = now + _tokenLifetime,
+                CreatedAt = now
+            });
+
+            _ = await db.SaveChangesAsync(cancellationToken);
+            await transaction.CommitAsync(cancellationToken);
+        });
 
         return rawToken;
     }

@@ -9,6 +9,12 @@ public sealed record User
     /// <summary>Normalized (lower-cased, trimmed) email; unique per account.</summary>
     public required string Email { get; init; }
 
+    /// <summary>
+    /// Optional display name collected after first login. Mutable so onboarding can set it after
+    /// account creation.
+    /// </summary>
+    public string? Name { get; set; }
+
     /// <summary>UTC creation timestamp.</summary>
     public DateTimeOffset CreatedAt { get; init; } = DateTimeOffset.UtcNow;
 }
