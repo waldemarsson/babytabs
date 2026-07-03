@@ -12,7 +12,7 @@ public static class DomainExceptionResults
         NotFoundException => StatusCodes.Status404NotFound,
         UnauthorizedException => StatusCodes.Status401Unauthorized,
         ConflictException => StatusCodes.Status409Conflict,
-        _ => StatusCodes.Status500InternalServerError,
+        _ => StatusCodes.Status500InternalServerError
     };
 
     /// <summary>
@@ -29,7 +29,7 @@ public static class DomainExceptionResults
                 validation.Failures.ToDictionary(pair => pair.Key, pair => pair.Value))
             {
                 Detail = exception.Message,
-                Status = status,
+                Status = status
             };
             return TypedResults.Problem(problem);
         }

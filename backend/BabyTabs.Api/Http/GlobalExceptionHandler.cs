@@ -29,8 +29,8 @@ public sealed class GlobalExceptionHandler(
             ProblemDetails =
             {
                 Title = "An unexpected error occurred.",
-                Status = StatusCodes.Status500InternalServerError,
-            },
+                Status = StatusCodes.Status500InternalServerError
+            }
         });
     }
 }

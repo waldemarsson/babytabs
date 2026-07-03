@@ -50,6 +50,6 @@ public class MagicLinkTokenTests
     {
         UserId = Guid.NewGuid(),
         TokenHash = "hash",
-        ExpiresAt = expiresAt,
+        ExpiresAt = expiresAt
     };
 }
