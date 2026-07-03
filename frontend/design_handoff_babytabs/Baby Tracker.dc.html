@@ -1,0 +1,1332 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+  <meta name="design_doc_mode" content="canvas">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <style>
+    body { margin: 0; background: #0e0f11; font-family: 'Inter', -apple-system, system-ui, sans-serif; }
+  </style>
+</helmet>
+
+<div style="padding: 64px 48px 40px; display: flex; flex-direction: column; gap: 40px;">
+
+  <div style="color: #f3f2ef; max-width: 900px;">
+    <div style="font-size: 13px; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; color: #8fb8a8; margin-bottom: 10px;">Round 5</div>
+    <h1 style="font-size: 30px; font-weight: 800; margin: 0 0 10px;">App icon — BabyTabs</h1>
+    <p style="font-size: 15px; line-height: 1.6; color: #9ba0a6; margin: 0;">A baby bottle with measurement marks — sage background, cream bottle, matching the app's palette. Exported as icon.png for the manifest.</p>
+  </div>
+
+  <div style="display: flex; flex-wrap: wrap; gap: 56px; align-items: flex-end;">
+
+    <div style="display: flex; flex-direction: column; align-items: center; gap: 14px;">
+      <span style="font-size: 13px; color: #9ba0a6;">Source · 1024×1024</span>
+      <img src="icon.png" style="width: 200px; height: 200px; box-shadow: 0 20px 50px rgba(0,0,0,0.35);" alt="BabyTabs icon large"/>
+    </div>
+
+    <div style="display: flex; flex-direction: column; align-items: center; gap: 14px;">
+      <span style="font-size: 13px; color: #9ba0a6;">Home screen</span>
+      <div style="width: 130px; height: 130px; background: #15171a; border-radius: 20px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; padding-top: 10px;">
+        <img src="icon.png" style="width: 62px; height: 62px;" alt="BabyTabs icon"/>
+        <span style="font-size: 11.5px; font-weight: 600; color: #f3f2ef;">BabyTabs</span>
+      </div>
+    </div>
+
+    <div style="display: flex; align-items: flex-end; gap: 18px;">
+      <div style="display: flex; flex-direction: column; align-items: center; gap: 10px;">
+        <img src="icon.png" style="width: 80px; height: 80px;" alt="BabyTabs icon 80"/>
+        <span style="font-size: 11.5px; color: #787d82;">80px</span>
+      </div>
+      <div style="display: flex; flex-direction: column; align-items: center; gap: 10px;">
+        <img src="icon.png" style="width: 48px; height: 48px;" alt="BabyTabs icon 48"/>
+        <span style="font-size: 11.5px; color: #787d82;">48px</span>
+      </div>
+      <div style="display: flex; flex-direction: column; align-items: center; gap: 10px;">
+        <img src="icon.png" style="width: 28px; height: 28px;" alt="BabyTabs icon 28"/>
+        <span style="font-size: 11.5px; color: #787d82;">28px</span>
+      </div>
+    </div>
+
+  </div>
+
+  <div style="height: 1px; background: rgba(255,255,255,0.1); max-width: 1400px;"></div>
+
+  <div style="color: #f3f2ef; max-width: 900px;">
+    <div style="font-size: 13px; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; color: #8fb8a8; margin-bottom: 10px;">Round 4</div>
+    <h1 style="font-size: 30px; font-weight: 800; margin: 0 0 10px;">Timeline, edit, empty, offline &amp; install</h1>
+    <p style="font-size: 15px; line-height: 1.6; color: #9ba0a6; margin: 0;">Closing out the MVP scope: full day timeline with edit/delete, first-run empty state, the offline timer restriction, and the PWA install prompt.</p>
+  </div>
+
+  <!-- ============ 4a — Full timeline ============ -->
+  <div>
+    <div style="display: flex; align-items: center; gap: 10px; margin-bottom: 16px;">
+      <span style="display: inline-flex; align-items: center; justify-content: center; width: 28px; height: 28px; border-radius: 999px; background: #8fb8a8; color: #12201a; font-size: 13px; font-weight: 800;">4a</span>
+      <span style="color: #f3f2ef; font-size: 16px; font-weight: 700;">Full timeline</span>
+    </div>
+    <div style="display: flex; flex-wrap: wrap; gap: 48px; align-items: flex-start;">
+
+      <x-import component-from-global-scope="IOSDevice" from="./ios-frame.jsx" dark="{{ true }}" hint-size="402,874">
+        <div style="min-height: 100%; box-sizing: border-box; padding: 70px 22px 40px; background: #15171a; display: flex; flex-direction: column; gap: 16px;">
+          <div style="display: flex; align-items: center; justify-content: space-between;">
+            <svg width="10" height="16" viewBox="0 0 8 14"><path d="M7 1L1 7l6 6" stroke="#9ba0a6" stroke-width="1.8" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>
+            <div style="display: flex; align-items: center; gap: 14px;">
+              <svg width="8" height="14" viewBox="0 0 8 14" style="transform: rotate(180deg);"><path d="M1 1l6 6-6 6" stroke="#9ba0a6" stroke-width="1.8" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>
+              <span style="font-size: 15px; font-weight: 700; color: #f3f2ef;">Today, Jul 3</span>
+              <svg width="8" height="14" viewBox="0 0 8 14"><path d="M1 1l6 6-6 6" stroke="#565b60" stroke-width="1.8" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>
+            </div>
+            <span style="width: 10px;"></span>
+          </div>
+
+          <div style="display: flex; gap: 16px; margin: 2px 0 4px;">
+            <div style="flex: 1; background: #1e2124; border-radius: 16px; padding: 10px; text-align: center;">
+              <div style="font-size: 16px; font-weight: 800; color: #f3f2ef;">4h 05m</div>
+              <div style="font-size: 11px; color: #787d82;">slept</div>
+            </div>
+            <div style="flex: 1; background: #1e2124; border-radius: 16px; padding: 10px; text-align: center;">
+              <div style="font-size: 16px; font-weight: 800; color: #f3f2ef;">5</div>
+              <div style="font-size: 11px; color: #787d82;">feeds</div>
+            </div>
+            <div style="flex: 1; background: #1e2124; border-radius: 16px; padding: 10px; text-align: center;">
+              <div style="font-size: 16px; font-weight: 800; color: #f3f2ef;">6</div>
+              <div style="font-size: 11px; color: #787d82;">diapers</div>
+            </div>
+          </div>
+
+          <div style="display: flex; flex-direction: column; flex: 1; overflow: hidden;">
+            <div style="display: flex; align-items: center; gap: 12px; padding: 11px 4px; border-bottom: 1px solid rgba(255,255,255,0.06);">
+              <span style="font-size: 12.5px; color: #787d82; width: 42px; flex-shrink: 0;">15:42</span>
+              <div style="width: 26px; height: 26px; border-radius: 999px; background: rgba(227,160,114,0.18); display: flex; align-items: center; justify-content: center; flex-shrink: 0;"><svg width="12" height="12" viewBox="0 0 12 12"><rect x="3" y="1" width="6" height="10" rx="2.5" fill="#e3a072"/></svg></div>
+              <span style="font-size: 14.5px; color: #e5e3df; flex: 1;">Bottle 90 ml</span>
+              <div style="width: 22px; height: 22px; border-radius: 999px; background: #34383c; color: #9ba0a6; font-size: 10.5px; font-weight: 700; display: flex; align-items: center; justify-content: center;">M</div>
+            </div>
+            <div style="display: flex; align-items: center; gap: 12px; padding: 11px 4px; border-bottom: 1px solid rgba(255,255,255,0.06); background: rgba(143,184,168,0.08); border-radius: 12px; margin: 0 -4px;">
+              <span style="font-size: 12.5px; color: #787d82; width: 42px; flex-shrink: 0; margin-left: 4px;">15:10</span>
+              <div style="width: 26px; height: 26px; border-radius: 999px; background: rgba(255,255,255,0.08); display: flex; align-items: center; justify-content: center; flex-shrink: 0;"><svg width="11" height="11" viewBox="0 0 18 18"><rect x="2" y="5" width="14" height="10" rx="5" fill="none" stroke="#c9cbce" stroke-width="1.8"/></svg></div>
+              <span style="font-size: 14.5px; color: #e5e3df; flex: 1;">Diaper · Pee</span>
+              <div style="width: 26px; height: 26px; border-radius: 999px; background: rgba(143,184,168,0.16); display: flex; align-items: center; justify-content: center; flex-shrink: 0; margin-right: 4px;">
+                <svg width="13" height="13" viewBox="0 0 18 18"><path d="M11.5 2.5l4 4L6 16H2v-4z" fill="none" stroke="#8fb8a8" stroke-width="1.6" stroke-linejoin="round"/></svg>
+              </div>
+            </div>
+            <div style="display: flex; align-items: center; gap: 12px; padding: 11px 4px; border-bottom: 1px solid rgba(255,255,255,0.06);">
+              <span style="font-size: 12.5px; color: #787d82; width: 42px; flex-shrink: 0;">14:05</span>
+              <div style="width: 26px; height: 26px; border-radius: 999px; background: rgba(143,184,168,0.18); display: flex; align-items: center; justify-content: center; flex-shrink: 0;"><svg width="12" height="12" viewBox="0 0 18 18"><circle cx="9" cy="9" r="7" fill="#8fb8a8"/></svg></div>
+              <span style="font-size: 14.5px; color: #e5e3df; flex: 1;">Slept 55 min</span>
+              <div style="width: 22px; height: 22px; border-radius: 999px; background: #34383c; color: #9ba0a6; font-size: 10.5px; font-weight: 700; display: flex; align-items: center; justify-content: center;">M</div>
+            </div>
+            <div style="display: flex; align-items: center; gap: 12px; padding: 11px 4px; border-bottom: 1px solid rgba(255,255,255,0.06);">
+              <span style="font-size: 12.5px; color: #787d82; width: 42px; flex-shrink: 0;">13:40</span>
+              <div style="width: 26px; height: 26px; border-radius: 999px; background: rgba(227,160,114,0.18); display: flex; align-items: center; justify-content: center; flex-shrink: 0;"><svg width="12" height="12" viewBox="0 0 12 12"><rect x="3" y="1" width="6" height="10" rx="2.5" fill="#e3a072"/></svg></div>
+              <span style="font-size: 14.5px; color: #e5e3df; flex: 1;">Breastfed 18 min · L10/R8</span>
+              <div style="width: 22px; height: 22px; border-radius: 999px; background: #34383c; color: #9ba0a6; font-size: 10.5px; font-weight: 700; display: flex; align-items: center; justify-content: center;">D</div>
+            </div>
+            <div style="display: flex; align-items: center; gap: 12px; padding: 11px 4px;">
+              <span style="font-size: 12.5px; color: #787d82; width: 42px; flex-shrink: 0;">11:15</span>
+              <div style="width: 26px; height: 26px; border-radius: 999px; background: rgba(255,255,255,0.08); display: flex; align-items: center; justify-content: center; flex-shrink: 0;"><svg width="11" height="11" viewBox="0 0 18 18"><rect x="2" y="5" width="14" height="10" rx="5" fill="none" stroke="#c9cbce" stroke-width="1.8"/></svg></div>
+              <span style="font-size: 14.5px; color: #e5e3df; flex: 1;">Diaper · Pee + poop</span>
+              <div style="width: 22px; height: 22px; border-radius: 999px; background: #34383c; color: #9ba0a6; font-size: 10.5px; font-weight: 700; display: flex; align-items: center; justify-content: center;">D</div>
+            </div>
+          </div>
+        </div>
+      </x-import>
+
+    </div>
+  </div>
+
+  <!-- ============ 4b — Edit event ============ -->
+  <div>
+    <div style="display: flex; align-items: center; gap: 10px; margin-bottom: 16px;">
+      <span style="display: inline-flex; align-items: center; justify-content: center; width: 28px; height: 28px; border-radius: 999px; background: #8fb8a8; color: #12201a; font-size: 13px; font-weight: 800;">4b</span>
+      <span style="color: #f3f2ef; font-size: 16px; font-weight: 700;">Edit event</span>
+    </div>
+    <div style="display: flex; flex-wrap: wrap; gap: 48px; align-items: flex-start;">
+
+      <x-import component-from-global-scope="IOSDevice" from="./ios-frame.jsx" dark="{{ true }}" hint-size="402,874">
+        <div style="min-height: 100%; box-sizing: border-box; padding: 70px 22px 40px; background: #15171a; display: flex; flex-direction: column; gap: 16px;">
+          <div style="display: flex; align-items: center; justify-content: space-between;">
+            <span style="font-size: 15px; font-weight: 600; color: #9ba0a6;">Cancel</span>
+            <span style="font-size: 17px; font-weight: 800; color: #f3f2ef;">Edit diaper</span>
+            <span style="font-size: 15px; font-weight: 700; color: #8fb8a8;">Save</span>
+          </div>
+
+          <div style="display: flex; flex-direction: column; gap: 6px; margin-top: 8px;">
+            <span style="font-size: 12.5px; font-weight: 600; color: #9ba0a6;">Type</span>
+            <div style="display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px;">
+              <div style="background: #8fb8a8; border-radius: 14px; padding: 12px 0; text-align: center; font-size: 13.5px; font-weight: 800; color: #12201a;">Pee</div>
+              <div style="background: #1e2124; border-radius: 14px; padding: 12px 0; text-align: center; font-size: 13.5px; font-weight: 700; color: #f3f2ef;">Poop</div>
+              <div style="background: #1e2124; border-radius: 14px; padding: 12px 0; text-align: center; font-size: 13.5px; font-weight: 700; color: #f3f2ef;">Both</div>
+              <div style="background: #1e2124; border-radius: 14px; padding: 12px 0; text-align: center; font-size: 13.5px; font-weight: 700; color: #f3f2ef;">None</div>
+            </div>
+          </div>
+
+          <div style="display: flex; flex-direction: column; gap: 6px;">
+            <span style="font-size: 12.5px; font-weight: 600; color: #9ba0a6;">Time</span>
+            <div style="background: #1e2124; border-radius: 16px; padding: 15px 16px; font-size: 15px; color: #f3f2ef;">Today, 15:10</div>
+          </div>
+
+          <div style="display: flex; flex-direction: column; gap: 6px;">
+            <span style="font-size: 12.5px; font-weight: 600; color: #9ba0a6;">Note</span>
+            <div style="background: #1e2124; border-radius: 16px; padding: 15px 16px; font-size: 15px; color: #787d82;">Add a note…</div>
+          </div>
+
+          <div style="flex: 1;"></div>
+          <div style="width: 100%; background: rgba(201,119,107,0.12); border: 1.5px solid rgba(201,119,107,0.4); border-radius: 999px; padding: 15px 0; text-align: center; font-size: 15px; font-weight: 700; color: #c9776b; box-sizing: border-box;">Delete event</div>
+        </div>
+      </x-import>
+
+    </div>
+  </div>
+
+  <!-- ============ 4c — Empty state ============ -->
+  <div>
+    <div style="display: flex; align-items: center; gap: 10px; margin-bottom: 16px;">
+      <span style="display: inline-flex; align-items: center; justify-content: center; width: 28px; height: 28px; border-radius: 999px; background: #8fb8a8; color: #12201a; font-size: 13px; font-weight: 800;">4c</span>
+      <span style="color: #f3f2ef; font-size: 16px; font-weight: 700;">Empty state</span>
+    </div>
+    <div style="display: flex; flex-wrap: wrap; gap: 48px; align-items: flex-start;">
+
+      <x-import component-from-global-scope="IOSDevice" from="./ios-frame.jsx" dark="{{ true }}" hint-size="402,874">
+        <div style="min-height: 100%; box-sizing: border-box; padding: 60px 0 40px; background: #15171a; display: flex; flex-direction: column;">
+
+          <div style="display: flex; align-items: center; justify-content: space-between; padding: 0 20px; margin-bottom: 18px;">
+            <div>
+              <div style="font-size: 13px; color: #9ba0a6; margin-bottom: 2px;">Good morning</div>
+              <div style="font-size: 20px; font-weight: 700; color: #f3f2ef;">Elsa</div>
+            </div>
+            <div style="width: 36px; height: 36px; border-radius: 999px; background: #262a2e; display: flex; align-items: center; justify-content: center; color: #9ba0a6; font-size: 13px; font-weight: 700;">E</div>
+          </div>
+
+          <div style="margin: 0 20px 20px; background: #1e2124; border-radius: 28px; padding: 22px; display: flex; flex-direction: column; gap: 4px; align-items: center; text-align: center;">
+            <svg width="34" height="34" viewBox="0 0 18 18" style="margin-bottom: 4px;"><circle cx="9" cy="9" r="7" fill="#8fb8a8" opacity="0.5"/></svg>
+            <div style="font-size: 17px; font-weight: 700; color: #f3f2ef;">Nothing logged yet today</div>
+            <div style="font-size: 13.5px; color: #9ba0a6;">Tap a quick action below to get started.</div>
+          </div>
+
+          <div style="margin: 0 20px; display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px;">
+            <div style="background: #8fb8a8; border-radius: 18px; padding: 14px 6px; display: flex; flex-direction: column; align-items: center; gap: 6px;">
+              <svg width="18" height="18" viewBox="0 0 18 18"><path d="M15 10.5A6.5 6.5 0 017.5 3 6.5 6.5 0 1015 10.5z" fill="#12201a"/></svg>
+              <span style="font-size: 13px; font-weight: 700; color: #12201a;">Start sleep</span>
+            </div>
+            <div style="background: #262a2e; border-radius: 18px; padding: 14px 6px; display: flex; flex-direction: column; align-items: center; gap: 6px;">
+              <svg width="18" height="18" viewBox="0 0 18 18"><rect x="6" y="2" width="6" height="4" rx="1.5" fill="#e3a072"/><rect x="4" y="6" width="10" height="10" rx="4" fill="#e3a072"/></svg>
+              <span style="font-size: 13px; font-weight: 700; color: #f3f2ef;">Feed</span>
+            </div>
+            <div style="background: #262a2e; border-radius: 18px; padding: 14px 6px; display: flex; flex-direction: column; align-items: center; gap: 6px;">
+              <svg width="18" height="18" viewBox="0 0 18 18"><rect x="2" y="5" width="14" height="10" rx="5" fill="none" stroke="#c9cbce" stroke-width="1.6"/></svg>
+              <span style="font-size: 13px; font-weight: 700; color: #f3f2ef;">Diaper</span>
+            </div>
+          </div>
+
+        </div>
+      </x-import>
+
+    </div>
+  </div>
+
+  <!-- ============ 4d — Offline ============ -->
+  <div>
+    <div style="display: flex; align-items: center; gap: 10px; margin-bottom: 16px;">
+      <span style="display: inline-flex; align-items: center; justify-content: center; width: 28px; height: 28px; border-radius: 999px; background: #8fb8a8; color: #12201a; font-size: 13px; font-weight: 800;">4d</span>
+      <span style="color: #f3f2ef; font-size: 16px; font-weight: 700;">Offline</span>
+    </div>
+    <div style="display: flex; flex-wrap: wrap; gap: 48px; align-items: flex-start;">
+
+      <x-import component-from-global-scope="IOSDevice" from="./ios-frame.jsx" dark="{{ true }}" hint-size="402,874">
+        <div style="min-height: 100%; box-sizing: border-box; padding: 60px 0 40px; background: #15171a; display: flex; flex-direction: column;">
+
+          <div style="margin: 0 20px 14px; background: rgba(201,119,107,0.14); border: 1px solid rgba(201,119,107,0.35); border-radius: 16px; padding: 12px 14px; display: flex; align-items: center; gap: 10px;">
+            <svg width="16" height="16" viewBox="0 0 16 16" style="flex-shrink: 0;"><path d="M1 5.5C4 2.5 12 2.5 15 5.5M3.5 8C5.5 6 10.5 6 12.5 8M6 10.5C7 9.5 9 9.5 10 10.5" stroke="#c9776b" stroke-width="1.6" fill="none" stroke-linecap="round"/><circle cx="8" cy="13" r="1.1" fill="#c9776b"/><path d="M1 1l14 14" stroke="#c9776b" stroke-width="1.6"/></svg>
+            <span style="font-size: 12.5px; color: #e0b3ac; line-height: 1.4;">You're offline. Reconnect to start or stop timers.</span>
+          </div>
+
+          <div style="display: flex; align-items: center; justify-content: space-between; padding: 0 20px; margin-bottom: 18px;">
+            <div>
+              <div style="font-size: 13px; color: #9ba0a6; margin-bottom: 2px;">Good evening</div>
+              <div style="font-size: 20px; font-weight: 700; color: #f3f2ef;">Elsa</div>
+            </div>
+            <div style="width: 36px; height: 36px; border-radius: 999px; background: #262a2e; display: flex; align-items: center; justify-content: center; color: #9ba0a6; font-size: 13px; font-weight: 700;">E</div>
+          </div>
+
+          <div style="margin: 0 20px 20px; background: #1e2124; border-radius: 28px; padding: 22px; display: flex; flex-direction: column; gap: 12px;">
+            <div style="display: flex; align-items: center; gap: 12px;">
+              <div style="width: 40px; height: 40px; border-radius: 999px; background: rgba(143,184,168,0.18); display: flex; align-items: center; justify-content: center;">
+                <svg width="18" height="18" viewBox="0 0 18 18"><circle cx="9" cy="9" r="7" fill="#8fb8a8"/></svg>
+              </div>
+              <div>
+                <div style="font-size: 20px; font-weight: 700; color: #f3f2ef;">Elsa is awake</div>
+                <div style="font-size: 14px; color: #9ba0a6;">Awake for 1h 24m</div>
+              </div>
+            </div>
+          </div>
+
+          <div style="margin: 0 20px; display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px;">
+            <div style="background: #262a2e; border-radius: 18px; padding: 14px 6px; display: flex; flex-direction: column; align-items: center; gap: 6px; opacity: 0.4;">
+              <svg width="18" height="18" viewBox="0 0 18 18"><path d="M15 10.5A6.5 6.5 0 017.5 3 6.5 6.5 0 1015 10.5z" fill="#9ba0a6"/></svg>
+              <span style="font-size: 13px; font-weight: 700; color: #9ba0a6;">Start sleep</span>
+            </div>
+            <div style="background: #262a2e; border-radius: 18px; padding: 14px 6px; display: flex; flex-direction: column; align-items: center; gap: 6px;">
+              <svg width="18" height="18" viewBox="0 0 18 18"><rect x="6" y="2" width="6" height="4" rx="1.5" fill="#e3a072"/><rect x="4" y="6" width="10" height="10" rx="4" fill="#e3a072"/></svg>
+              <span style="font-size: 13px; font-weight: 700; color: #f3f2ef;">Feed</span>
+            </div>
+            <div style="background: #262a2e; border-radius: 18px; padding: 14px 6px; display: flex; flex-direction: column; align-items: center; gap: 6px;">
+              <svg width="18" height="18" viewBox="0 0 18 18"><rect x="2" y="5" width="14" height="10" rx="5" fill="none" stroke="#c9cbce" stroke-width="1.6"/></svg>
+              <span style="font-size: 13px; font-weight: 700; color: #f3f2ef;">Diaper</span>
+            </div>
+          </div>
+
+        </div>
+      </x-import>
+
+    </div>
+  </div>
+
+  <!-- ============ 4e — Install PWA ============ -->
+  <div>
+    <div style="display: flex; align-items: center; gap: 10px; margin-bottom: 16px;">
+      <span style="display: inline-flex; align-items: center; justify-content: center; width: 28px; height: 28px; border-radius: 999px; background: #8fb8a8; color: #12201a; font-size: 13px; font-weight: 800;">4e</span>
+      <span style="color: #f3f2ef; font-size: 16px; font-weight: 700;">Install prompt</span>
+    </div>
+    <div style="display: flex; flex-wrap: wrap; gap: 48px; align-items: flex-start;">
+
+      <x-import component-from-global-scope="IOSDevice" from="./ios-frame.jsx" dark="{{ true }}" hint-size="402,874">
+        <div style="min-height: 100%; box-sizing: border-box; padding: 60px 0 0; background: #15171a; display: flex; flex-direction: column; justify-content: flex-end;">
+
+          <div style="margin: 0 14px 14px; background: #23262a; border-radius: 26px; padding: 20px; display: flex; flex-direction: column; gap: 14px; box-shadow: 0 -10px 40px rgba(0,0,0,0.4);">
+            <div style="display: flex; align-items: center; gap: 14px;">
+              <img src="icon.png" style="width: 52px; height: 52px; flex-shrink: 0;" alt="BabyTabs icon"/>
+              <div style="flex: 1;">
+                <div style="font-size: 16.5px; font-weight: 700; color: #f3f2ef;">Add BabyTabs to Home Screen</div>
+                <div style="font-size: 13px; color: #9ba0a6; margin-top: 2px;">One tap to start logging — no app store needed.</div>
+              </div>
+            </div>
+            <div style="display: flex; gap: 10px;">
+              <div style="flex: 1; background: #8fb8a8; border-radius: 999px; padding: 14px 0; text-align: center; font-size: 14.5px; font-weight: 700; color: #12201a;">Add to Home Screen</div>
+              <div style="background: #34383c; border-radius: 999px; padding: 14px 18px; text-align: center; font-size: 14.5px; font-weight: 600; color: #9ba0a6;">Not now</div>
+            </div>
+          </div>
+
+        </div>
+      </x-import>
+
+    </div>
+  </div>
+
+  <div style="height: 1px; background: rgba(255,255,255,0.1); max-width: 1400px;"></div>
+
+  <div style="color: #f3f2ef; max-width: 900px;">
+    <div style="font-size: 13px; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; color: #8fb8a8; margin-bottom: 10px;">Round 3</div>
+    <h1 style="font-size: 30px; font-weight: 800; margin: 0 0 10px;">Account, household &amp; baby management</h1>
+    <p style="font-size: 15px; line-height: 1.6; color: #9ba0a6; margin: 0;">Settings home → Account → Household (members + invite) → Babies (list + edit). Same 1a tokens.</p>
+  </div>
+
+  <!-- ============ 3a — Settings home ============ -->
+  <div>
+    <div style="display: flex; align-items: center; gap: 10px; margin-bottom: 16px;">
+      <span style="display: inline-flex; align-items: center; justify-content: center; width: 28px; height: 28px; border-radius: 999px; background: #8fb8a8; color: #12201a; font-size: 13px; font-weight: 800;">3a</span>
+      <span style="color: #f3f2ef; font-size: 16px; font-weight: 700;">Settings home</span>
+    </div>
+    <div style="display: flex; flex-wrap: wrap; gap: 48px; align-items: flex-start;">
+
+      <x-import component-from-global-scope="IOSDevice" from="./ios-frame.jsx" dark="{{ true }}" hint-size="402,874">
+        <div style="min-height: 100%; box-sizing: border-box; padding: 70px 22px 40px; background: #15171a; display: flex; flex-direction: column; gap: 20px;">
+          <div style="display: flex; align-items: center; gap: 14px;">
+            <div style="width: 52px; height: 52px; border-radius: 999px; background: #8fb8a8; display: flex; align-items: center; justify-content: center; font-size: 19px; font-weight: 800; color: #12201a;">M</div>
+            <div>
+              <div style="font-size: 19px; font-weight: 700; color: #f3f2ef;">Maya</div>
+              <div style="font-size: 13px; color: #9ba0a6;">maya@email.com</div>
+            </div>
+          </div>
+
+          <div style="display: flex; flex-direction: column; gap: 10px;">
+            <div style="background: #1e2124; border-radius: 20px; padding: 4px;">
+              <div style="display: flex; align-items: center; gap: 14px; padding: 14px 14px; border-bottom: 1px solid rgba(255,255,255,0.06);">
+                <div style="width: 32px; height: 32px; border-radius: 999px; background: rgba(143,184,168,0.18); display: flex; align-items: center; justify-content: center; flex-shrink: 0;"><svg width="15" height="15" viewBox="0 0 20 20"><circle cx="10" cy="7" r="4" fill="#8fb8a8"/><path d="M3 18c0-4 3-6.5 7-6.5s7 2.5 7 6.5" fill="#8fb8a8"/></svg></div>
+                <span style="font-size: 15.5px; font-weight: 600; color: #f3f2ef; flex: 1;">Account</span>
+                <svg width="8" height="14" viewBox="0 0 8 14"><path d="M1 1l6 6-6 6" stroke="#787d82" stroke-width="1.8" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>
+              </div>
+              <div style="display: flex; align-items: center; gap: 14px; padding: 14px 14px; border-bottom: 1px solid rgba(255,255,255,0.06);">
+                <div style="width: 32px; height: 32px; border-radius: 999px; background: rgba(227,160,114,0.18); display: flex; align-items: center; justify-content: center; flex-shrink: 0;"><svg width="15" height="15" viewBox="0 0 20 20"><rect x="9" y="3" width="2" height="14" fill="#e3a072"/><rect x="3" y="9" width="14" height="2" fill="#e3a072"/></svg></div>
+                <span style="font-size: 15.5px; font-weight: 600; color: #f3f2ef; flex: 1;">Household</span>
+                <span style="font-size: 13px; color: #787d82;">2 members</span>
+                <svg width="8" height="14" viewBox="0 0 8 14"><path d="M1 1l6 6-6 6" stroke="#787d82" stroke-width="1.8" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>
+              </div>
+              <div style="display: flex; align-items: center; gap: 14px; padding: 14px 14px;">
+                <div style="width: 32px; height: 32px; border-radius: 999px; background: rgba(143,184,168,0.18); display: flex; align-items: center; justify-content: center; flex-shrink: 0;"><svg width="15" height="15" viewBox="0 0 18 18"><circle cx="9" cy="9" r="7" fill="#8fb8a8"/></svg></div>
+                <span style="font-size: 15.5px; font-weight: 600; color: #f3f2ef; flex: 1;">Babies</span>
+                <span style="font-size: 13px; color: #787d82;">1</span>
+                <svg width="8" height="14" viewBox="0 0 8 14"><path d="M1 1l6 6-6 6" stroke="#787d82" stroke-width="1.8" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>
+              </div>
+            </div>
+
+          </div>
+
+          <div style="flex: 1;"></div>
+          <div style="width: 100%; background: rgba(201,119,107,0.12); border: 1.5px solid rgba(201,119,107,0.4); border-radius: 999px; padding: 15px 0; text-align: center; font-size: 15px; font-weight: 700; color: #c9776b; box-sizing: border-box;">Log out</div>
+        </div>
+      </x-import>
+
+    </div>
+  </div>
+
+  <!-- ============ 3b — Account ============ -->
+  <div>
+    <div style="display: flex; align-items: center; gap: 10px; margin-bottom: 16px;">
+      <span style="display: inline-flex; align-items: center; justify-content: center; width: 28px; height: 28px; border-radius: 999px; background: #8fb8a8; color: #12201a; font-size: 13px; font-weight: 800;">3b</span>
+      <span style="color: #f3f2ef; font-size: 16px; font-weight: 700;">Account</span>
+    </div>
+    <div style="display: flex; flex-wrap: wrap; gap: 48px; align-items: flex-start;">
+
+      <x-import component-from-global-scope="IOSDevice" from="./ios-frame.jsx" dark="{{ true }}" hint-size="402,874">
+        <div style="min-height: 100%; box-sizing: border-box; padding: 70px 22px 40px; background: #15171a; display: flex; flex-direction: column; gap: 20px;">
+          <div style="display: flex; align-items: center; gap: 12px;">
+            <svg width="10" height="16" viewBox="0 0 8 14"><path d="M7 1L1 7l6 6" stroke="#9ba0a6" stroke-width="1.8" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>
+            <span style="font-size: 22px; font-weight: 800; color: #f3f2ef;">Account</span>
+          </div>
+
+          <div style="display: flex; justify-content: center; margin: 4px 0;">
+            <div style="width: 72px; height: 72px; border-radius: 999px; background: #8fb8a8; display: flex; align-items: center; justify-content: center; font-size: 26px; font-weight: 800; color: #12201a;">M</div>
+          </div>
+
+          <div style="display: flex; flex-direction: column; gap: 6px;">
+            <span style="font-size: 12.5px; font-weight: 600; color: #9ba0a6;">Name</span>
+            <div style="background: #1e2124; border-radius: 16px; padding: 15px 16px; font-size: 15px; color: #f3f2ef;">Maya</div>
+          </div>
+
+          <div style="display: flex; flex-direction: column; gap: 6px;">
+            <span style="font-size: 12.5px; font-weight: 600; color: #9ba0a6;">Email</span>
+            <div style="background: #1e2124; border-radius: 16px; padding: 15px 16px; font-size: 15px; color: #787d82; display: flex; align-items: center; justify-content: space-between;">
+              <span>maya@email.com</span>
+              <span style="font-size: 11px; font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase; color: #565b60;">Verified</span>
+            </div>
+          </div>
+
+          <div style="display: flex; gap: 12px;">
+            <div style="flex: 1; display: flex; flex-direction: column; gap: 6px;">
+              <span style="font-size: 12.5px; font-weight: 600; color: #9ba0a6;">Language</span>
+              <div style="background: #1e2124; border-radius: 16px; padding: 15px 16px; font-size: 15px; color: #f3f2ef; display: flex; align-items: center; justify-content: space-between;">
+                <span>English</span>
+                <svg width="8" height="14" viewBox="0 0 8 14" style="transform: rotate(90deg);"><path d="M1 1l6 6-6 6" stroke="#787d82" stroke-width="1.8" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>
+              </div>
+            </div>
+          </div>
+
+          <div style="display: flex; flex-direction: column; gap: 6px;">
+            <span style="font-size: 12.5px; font-weight: 600; color: #9ba0a6;">Timezone</span>
+            <div style="background: #1e2124; border-radius: 16px; padding: 15px 16px; font-size: 15px; color: #f3f2ef; display: flex; align-items: center; justify-content: space-between;">
+              <span>Stockholm (GMT+2)</span>
+              <svg width="8" height="14" viewBox="0 0 8 14" style="transform: rotate(90deg);"><path d="M1 1l6 6-6 6" stroke="#787d82" stroke-width="1.8" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>
+            </div>
+          </div>
+
+          <div style="flex: 1;"></div>
+          <div style="width: 100%; background: #8fb8a8; border-radius: 999px; padding: 16px 0; text-align: center; font-size: 15.5px; font-weight: 700; color: #12201a;">Save changes</div>
+        </div>
+      </x-import>
+
+    </div>
+  </div>
+
+  <!-- ============ 3c — Household ============ -->
+  <div>
+    <div style="display: flex; align-items: center; gap: 10px; margin-bottom: 16px;">
+      <span style="display: inline-flex; align-items: center; justify-content: center; width: 28px; height: 28px; border-radius: 999px; background: #8fb8a8; color: #12201a; font-size: 13px; font-weight: 800;">3c</span>
+      <span style="color: #f3f2ef; font-size: 16px; font-weight: 700;">Household</span>
+    </div>
+    <div style="display: flex; flex-wrap: wrap; gap: 48px; align-items: flex-start;">
+
+      <x-import component-from-global-scope="IOSDevice" from="./ios-frame.jsx" dark="{{ true }}" hint-size="402,874">
+        <div style="min-height: 100%; box-sizing: border-box; padding: 70px 22px 40px; background: #15171a; display: flex; flex-direction: column; gap: 16px;">
+          <div style="display: flex; align-items: center; gap: 12px;">
+            <svg width="10" height="16" viewBox="0 0 8 14"><path d="M7 1L1 7l6 6" stroke="#9ba0a6" stroke-width="1.8" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>
+            <span style="font-size: 22px; font-weight: 800; color: #f3f2ef;">Household</span>
+          </div>
+
+          <div style="display: flex; flex-direction: column; gap: 10px;">
+            <div style="background: #1e2124; border-radius: 20px; padding: 14px 16px; display: flex; align-items: center; gap: 12px;">
+              <div style="width: 40px; height: 40px; border-radius: 999px; background: #8fb8a8; display: flex; align-items: center; justify-content: center; font-size: 15px; font-weight: 800; color: #12201a; flex-shrink: 0;">M</div>
+              <div style="flex: 1;">
+                <div style="font-size: 15.5px; font-weight: 700; color: #f3f2ef; display: flex; align-items: center; gap: 6px;">Maya <span style="font-size: 12px; font-weight: 600; color: #787d82;">(you)</span></div>
+                <div style="font-size: 12.5px; color: #9ba0a6;">Joined Jun 2026</div>
+              </div>
+              <span style="font-size: 10.5px; font-weight: 700; letter-spacing: 0.05em; text-transform: uppercase; color: #8fb8a8; background: rgba(143,184,168,0.15); padding: 5px 9px; border-radius: 999px;">Admin</span>
+            </div>
+            <div style="background: #1e2124; border-radius: 20px; padding: 14px 16px; display: flex; align-items: center; gap: 12px;">
+              <div style="width: 40px; height: 40px; border-radius: 999px; background: #e3a072; display: flex; align-items: center; justify-content: center; font-size: 15px; font-weight: 800; color: #2b1a10; flex-shrink: 0;">S</div>
+              <div style="flex: 1;">
+                <div style="font-size: 15.5px; font-weight: 700; color: #f3f2ef;">Sam</div>
+                <div style="font-size: 12.5px; color: #9ba0a6;">Joined Jun 2026</div>
+              </div>
+              <span style="font-size: 13.5px; font-weight: 600; color: #c9776b;">Remove</span>
+            </div>
+          </div>
+
+          <div style="background: rgba(143,184,168,0.12); border: 1px solid rgba(143,184,168,0.35); border-radius: 20px; padding: 18px 16px; display: flex; flex-direction: column; align-items: center; gap: 8px;">
+            <div style="font-size: 12px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: #9ba0a6;">Invite code</div>
+            <div style="font-size: 24px; font-weight: 800; letter-spacing: 0.08em; color: #8fb8a8;">7F3K-9Q2Z</div>
+            <div style="display: flex; gap: 16px; margin-top: 2px;">
+              <span style="font-size: 13px; font-weight: 600; color: #8fb8a8;">Share code</span>
+              <span style="font-size: 13px; font-weight: 600; color: #9ba0a6;">Rotate code</span>
+            </div>
+          </div>
+
+          <div style="flex: 1;"></div>
+          <div style="width: 100%; background: rgba(201,119,107,0.12); border: 1.5px solid rgba(201,119,107,0.4); border-radius: 999px; padding: 15px 0; text-align: center; font-size: 15px; font-weight: 700; color: #c9776b; box-sizing: border-box;">Leave household</div>
+          <div style="width: 100%; background: transparent; border: 1.5px solid #262a2e; border-radius: 999px; padding: 15px 0; text-align: center; font-size: 15px; font-weight: 700; color: #4a3530; box-sizing: border-box;">Delete household</div>
+          <div style="text-align: center; font-size: 12px; color: #565b60; margin-top: -8px;">Only available when you're the sole member</div>
+        </div>
+      </x-import>
+
+    </div>
+  </div>
+
+  <!-- ============ 3d — Babies ============ -->
+  <div>
+    <div style="display: flex; align-items: center; gap: 10px; margin-bottom: 16px;">
+      <span style="display: inline-flex; align-items: center; justify-content: center; width: 28px; height: 28px; border-radius: 999px; background: #8fb8a8; color: #12201a; font-size: 13px; font-weight: 800;">3d</span>
+      <span style="color: #f3f2ef; font-size: 16px; font-weight: 700;">Babies list</span>
+    </div>
+    <div style="display: flex; flex-wrap: wrap; gap: 48px; align-items: flex-start;">
+
+      <x-import component-from-global-scope="IOSDevice" from="./ios-frame.jsx" dark="{{ true }}" hint-size="402,874">
+        <div style="min-height: 100%; box-sizing: border-box; padding: 70px 22px 40px; background: #15171a; display: flex; flex-direction: column; gap: 16px;">
+          <div style="display: flex; align-items: center; gap: 12px;">
+            <svg width="10" height="16" viewBox="0 0 8 14"><path d="M7 1L1 7l6 6" stroke="#9ba0a6" stroke-width="1.8" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>
+            <span style="font-size: 22px; font-weight: 800; color: #f3f2ef;">Babies</span>
+          </div>
+
+          <div style="background: #1e2124; border-radius: 22px; padding: 16px; display: flex; align-items: center; gap: 14px;">
+            <div style="width: 48px; height: 48px; border-radius: 999px; background: #8fb8a8; display: flex; align-items: center; justify-content: center; font-size: 18px; font-weight: 800; color: #12201a; flex-shrink: 0;">E</div>
+            <div style="flex: 1;">
+              <div style="font-size: 16.5px; font-weight: 700; color: #f3f2ef;">Elsa</div>
+              <div style="font-size: 13px; color: #9ba0a6;">Born Jun 14, 2026 · 19 days old</div>
+            </div>
+            <svg width="8" height="14" viewBox="0 0 8 14"><path d="M1 1l6 6-6 6" stroke="#787d82" stroke-width="1.8" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          </div>
+
+          <div style="border: 1.5px dashed #34383c; border-radius: 22px; padding: 18px; display: flex; align-items: center; justify-content: center; gap: 8px;">
+            <span style="font-size: 15px; font-weight: 600; color: #9ba0a6;">+ Add baby</span>
+          </div>
+        </div>
+      </x-import>
+
+    </div>
+  </div>
+
+  <!-- ============ 3e — Edit baby ============ -->
+  <div>
+    <div style="display: flex; align-items: center; gap: 10px; margin-bottom: 16px;">
+      <span style="display: inline-flex; align-items: center; justify-content: center; width: 28px; height: 28px; border-radius: 999px; background: #8fb8a8; color: #12201a; font-size: 13px; font-weight: 800;">3e</span>
+      <span style="color: #f3f2ef; font-size: 16px; font-weight: 700;">Edit baby</span>
+    </div>
+    <div style="display: flex; flex-wrap: wrap; gap: 48px; align-items: flex-start;">
+
+      <x-import component-from-global-scope="IOSDevice" from="./ios-frame.jsx" dark="{{ true }}" hint-size="402,874">
+        <div style="min-height: 100%; box-sizing: border-box; padding: 70px 22px 40px; background: #15171a; display: flex; flex-direction: column; gap: 14px;">
+          <div style="display: flex; align-items: center; gap: 12px;">
+            <svg width="10" height="16" viewBox="0 0 8 14"><path d="M7 1L1 7l6 6" stroke="#9ba0a6" stroke-width="1.8" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>
+            <span style="font-size: 22px; font-weight: 800; color: #f3f2ef;">Edit Elsa</span>
+          </div>
+
+          <div style="display: flex; justify-content: center; margin: 4px 0 6px;">
+            <div style="width: 68px; height: 68px; border-radius: 999px; background: #8fb8a8; display: flex; align-items: center; justify-content: center; font-size: 26px; font-weight: 800; color: #12201a;">E</div>
+          </div>
+
+          <div style="display: flex; flex-direction: column; gap: 6px;">
+            <span style="font-size: 12.5px; font-weight: 600; color: #9ba0a6;">Baby's name</span>
+            <div style="background: #1e2124; border-radius: 16px; padding: 15px 16px; font-size: 15px; color: #f3f2ef;">Elsa</div>
+          </div>
+
+          <div style="display: flex; flex-direction: column; gap: 6px;">
+            <span style="font-size: 12.5px; font-weight: 600; color: #9ba0a6;">Birth date</span>
+            <div style="background: #1e2124; border-radius: 16px; padding: 15px 16px; font-size: 15px; color: #f3f2ef; display: flex; gap: 10px;">
+              <span>June</span><span style="color: #787d82;">14</span><span style="color: #787d82;">2026</span>
+            </div>
+          </div>
+
+          <div style="display: flex; flex-direction: column; gap: 8px;">
+            <span style="font-size: 12.5px; font-weight: 600; color: #9ba0a6;">Avatar color</span>
+            <div style="display: flex; gap: 10px;">
+              <div style="width: 34px; height: 34px; border-radius: 999px; background: #8fb8a8; box-shadow: 0 0 0 3px rgba(143,184,168,0.3);"></div>
+              <div style="width: 34px; height: 34px; border-radius: 999px; background: #e3a072;"></div>
+              <div style="width: 34px; height: 34px; border-radius: 999px; background: #8aa6d9;"></div>
+              <div style="width: 34px; height: 34px; border-radius: 999px; background: #c99bd6;"></div>
+            </div>
+          </div>
+
+          <div style="flex: 1;"></div>
+          <div style="width: 100%; background: #8fb8a8; border-radius: 999px; padding: 16px 0; text-align: center; font-size: 15.5px; font-weight: 700; color: #12201a;">Save changes</div>
+          <div style="width: 100%; background: rgba(201,119,107,0.12); border: 1.5px solid rgba(201,119,107,0.4); border-radius: 999px; padding: 15px 0; text-align: center; font-size: 15px; font-weight: 700; color: #c9776b; box-sizing: border-box;">Remove baby</div>
+        </div>
+      </x-import>
+
+    </div>
+  </div>
+
+  <div style="height: 1px; background: rgba(255,255,255,0.1); max-width: 1400px;"></div>
+
+</div>
+
+<div style="padding: 64px 48px 40px; display: flex; flex-direction: column; gap: 40px;">
+
+  <div style="color: #f3f2ef; max-width: 900px;">
+    <div style="font-size: 13px; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; color: #8fb8a8; margin-bottom: 10px;">Round 2</div>
+    <h1 style="font-size: 30px; font-weight: 800; margin: 0 0 10px;">Quick-action flows — Diaper, Bottle, Sleep, Breastfeed</h1>
+    <p style="font-size: 15px; line-height: 1.6; color: #9ba0a6; margin: 0;">All in 1a's Stacked Cards style: sage = primary action, peach = feed accent. Each row is one flow, left to right.</p>
+  </div>
+
+  <!-- ============ 2a — Diaper ============ -->
+  <div>
+    <div style="display: flex; align-items: center; gap: 10px; margin-bottom: 16px;">
+      <span style="display: inline-flex; align-items: center; justify-content: center; width: 28px; height: 28px; border-radius: 999px; background: #8fb8a8; color: #12201a; font-size: 13px; font-weight: 800;">2a</span>
+      <span style="color: #f3f2ef; font-size: 16px; font-weight: 700;">Diaper</span>
+    </div>
+    <div style="display: flex; flex-wrap: wrap; gap: 48px; align-items: flex-start;">
+
+      <div style="display: flex; flex-direction: column; align-items: center; gap: 12px;">
+        <span style="font-size: 13px; color: #9ba0a6;">1 · Choose type</span>
+        <x-import component-from-global-scope="IOSDevice" from="./ios-frame.jsx" dark="{{ true }}" hint-size="402,874">
+          <div style="min-height: 100%; box-sizing: border-box; padding: 70px 22px 40px; background: #15171a; display: flex; flex-direction: column; gap: 16px;">
+            <div style="display: flex; align-items: center; justify-content: space-between;">
+              <svg width="10" height="16" viewBox="0 0 8 14"><path d="M7 1L1 7l6 6" stroke="#9ba0a6" stroke-width="1.8" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>
+              <span style="font-size: 13px; color: #9ba0a6;">Elsa · now</span>
+              <span style="width: 10px;"></span>
+            </div>
+            <div style="font-size: 24px; font-weight: 800; color: #f3f2ef; margin: 4px 0 6px;">Log diaper</div>
+            <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 12px;">
+              <div style="background: #1e2124; border-radius: 22px; padding: 22px 10px; display: flex; flex-direction: column; align-items: center; gap: 10px;">
+                <svg width="26" height="26" viewBox="0 0 26 26"><circle cx="13" cy="13" r="10" fill="#8aa6d9"/></svg>
+                <span style="font-size: 15px; font-weight: 700; color: #f3f2ef;">Pee</span>
+              </div>
+              <div style="background: #1e2124; border-radius: 22px; padding: 22px 10px; display: flex; flex-direction: column; align-items: center; gap: 10px;">
+                <svg width="26" height="26" viewBox="0 0 26 26"><circle cx="13" cy="13" r="10" fill="#a9865f"/></svg>
+                <span style="font-size: 15px; font-weight: 700; color: #f3f2ef;">Poop</span>
+              </div>
+              <div style="background: #1e2124; border-radius: 22px; padding: 22px 10px; display: flex; flex-direction: column; align-items: center; gap: 10px;">
+                <svg width="26" height="26" viewBox="0 0 26 26"><circle cx="10" cy="13" r="8" fill="#8aa6d9"/><circle cx="16" cy="13" r="8" fill="#a9865f" opacity="0.9"/></svg>
+                <span style="font-size: 15px; font-weight: 700; color: #f3f2ef;">Both</span>
+              </div>
+              <div style="background: #1e2124; border-radius: 22px; padding: 22px 10px; display: flex; flex-direction: column; align-items: center; gap: 10px;">
+                <svg width="26" height="26" viewBox="0 0 26 26"><circle cx="13" cy="13" r="10" fill="none" stroke="#565b60" stroke-width="2"/></svg>
+                <span style="font-size: 15px; font-weight: 700; color: #f3f2ef;">Nothing</span>
+              </div>
+            </div>
+            <div style="text-align: center; font-size: 13.5px; color: #8fb8a8; font-weight: 600; margin-top: 4px;">Add note</div>
+          </div>
+        </x-import>
+      </div>
+
+      <div style="display: flex; flex-direction: column; align-items: center; gap: 12px;">
+        <span style="font-size: 13px; color: #9ba0a6;">2 · Saved</span>
+        <x-import component-from-global-scope="IOSDevice" from="./ios-frame.jsx" dark="{{ true }}" hint-size="402,874">
+          <div style="min-height: 100%; box-sizing: border-box; padding: 0 28px; background: #15171a; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 18px;">
+            <div style="width: 68px; height: 68px; border-radius: 999px; background: rgba(143,184,168,0.18); display: flex; align-items: center; justify-content: center;">
+              <svg width="30" height="30" viewBox="0 0 30 30"><path d="M6 15l6 6 12-13" fill="none" stroke="#8fb8a8" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>
+            </div>
+            <div style="text-align: center;">
+              <div style="font-size: 20px; font-weight: 800; color: #f3f2ef; margin-bottom: 6px;">Diaper logged</div>
+              <div style="font-size: 14.5px; color: #9ba0a6;">Pee · just now</div>
+            </div>
+            <div style="display: flex; gap: 10px; margin-top: 6px;">
+              <span style="font-size: 13.5px; color: #9ba0a6; font-weight: 600;">Undo</span>
+              <span style="color: #565b60;">·</span>
+              <span style="font-size: 13.5px; color: #8fb8a8; font-weight: 600;">Back to Today</span>
+            </div>
+          </div>
+        </x-import>
+      </div>
+
+    </div>
+  </div>
+
+  <!-- ============ 2b — Bottle ============ -->
+  <div>
+    <div style="display: flex; align-items: center; gap: 10px; margin-bottom: 16px;">
+      <span style="display: inline-flex; align-items: center; justify-content: center; width: 28px; height: 28px; border-radius: 999px; background: #8fb8a8; color: #12201a; font-size: 13px; font-weight: 800;">2b</span>
+      <span style="color: #f3f2ef; font-size: 16px; font-weight: 700;">Bottle</span>
+    </div>
+    <div style="display: flex; flex-wrap: wrap; gap: 48px; align-items: flex-start;">
+
+      <div style="display: flex; flex-direction: column; align-items: center; gap: 12px;">
+        <span style="font-size: 13px; color: #9ba0a6;">1 · Choose amount</span>
+        <x-import component-from-global-scope="IOSDevice" from="./ios-frame.jsx" dark="{{ true }}" hint-size="402,874">
+          <div style="min-height: 100%; box-sizing: border-box; padding: 70px 22px 40px; background: #15171a; display: flex; flex-direction: column; gap: 16px;">
+            <div style="display: flex; align-items: center; justify-content: space-between;">
+              <svg width="10" height="16" viewBox="0 0 8 14"><path d="M7 1L1 7l6 6" stroke="#9ba0a6" stroke-width="1.8" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>
+              <span style="font-size: 13px; color: #9ba0a6;">Elsa · now</span>
+              <span style="width: 10px;"></span>
+            </div>
+            <div style="font-size: 24px; font-weight: 800; color: #f3f2ef; margin: 4px 0 6px;">Log bottle</div>
+            <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 12px;">
+              <div style="background: #1e2124; border-radius: 20px; padding: 18px 0; text-align: center; font-size: 17px; font-weight: 700; color: #f3f2ef;">30 ml</div>
+              <div style="background: #1e2124; border-radius: 20px; padding: 18px 0; text-align: center; font-size: 17px; font-weight: 700; color: #f3f2ef;">60 ml</div>
+              <div style="background: #e3a072; border-radius: 20px; padding: 18px 0; text-align: center; font-size: 17px; font-weight: 800; color: #2b1a10;">90 ml</div>
+              <div style="background: #1e2124; border-radius: 20px; padding: 18px 0; text-align: center; font-size: 17px; font-weight: 700; color: #f3f2ef;">120 ml</div>
+            </div>
+            <div style="background: #1e2124; border-radius: 20px; padding: 16px; text-align: center; font-size: 15px; font-weight: 600; color: #9ba0a6;">Custom amount</div>
+            <div style="flex: 1;"></div>
+            <div style="width: 100%; background: #8fb8a8; border-radius: 999px; padding: 16px 0; text-align: center; font-size: 15.5px; font-weight: 700; color: #12201a;">Save</div>
+          </div>
+        </x-import>
+      </div>
+
+      <div style="display: flex; flex-direction: column; align-items: center; gap: 12px;">
+        <span style="font-size: 13px; color: #9ba0a6;">2 · Saved</span>
+        <x-import component-from-global-scope="IOSDevice" from="./ios-frame.jsx" dark="{{ true }}" hint-size="402,874">
+          <div style="min-height: 100%; box-sizing: border-box; padding: 0 28px; background: #15171a; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 18px;">
+            <div style="width: 68px; height: 68px; border-radius: 999px; background: rgba(227,160,114,0.18); display: flex; align-items: center; justify-content: center;">
+              <svg width="30" height="30" viewBox="0 0 30 30"><path d="M6 15l6 6 12-13" fill="none" stroke="#e3a072" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>
+            </div>
+            <div style="text-align: center;">
+              <div style="font-size: 20px; font-weight: 800; color: #f3f2ef; margin-bottom: 6px;">Bottle logged</div>
+              <div style="font-size: 14.5px; color: #9ba0a6;">90 ml · just now</div>
+            </div>
+            <div style="display: flex; gap: 10px; margin-top: 6px;">
+              <span style="font-size: 13.5px; color: #9ba0a6; font-weight: 600;">Undo</span>
+              <span style="color: #565b60;">·</span>
+              <span style="font-size: 13.5px; color: #8fb8a8; font-weight: 600;">Back to Today</span>
+            </div>
+          </div>
+        </x-import>
+      </div>
+
+    </div>
+  </div>
+
+  <!-- ============ 2c — Sleep ============ -->
+  <div>
+    <div style="display: flex; align-items: center; gap: 10px; margin-bottom: 16px;">
+      <span style="display: inline-flex; align-items: center; justify-content: center; width: 28px; height: 28px; border-radius: 999px; background: #8fb8a8; color: #12201a; font-size: 13px; font-weight: 800;">2c</span>
+      <span style="color: #f3f2ef; font-size: 16px; font-weight: 700;">Sleep</span>
+    </div>
+    <div style="display: flex; flex-wrap: wrap; gap: 48px; align-items: flex-start;">
+
+      <div style="display: flex; flex-direction: column; align-items: center; gap: 12px;">
+        <span style="font-size: 13px; color: #9ba0a6;">1 · Sleeping (active)</span>
+        <x-import component-from-global-scope="IOSDevice" from="./ios-frame.jsx" dark="{{ true }}" hint-size="402,874">
+          <div style="min-height: 100%; box-sizing: border-box; padding: 60px 22px 40px; background: #15171a; display: flex; flex-direction: column;">
+            <div style="flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 16px;">
+              <div style="width: 96px; height: 96px; border-radius: 999px; background: rgba(143,184,168,0.14); display: flex; align-items: center; justify-content: center;">
+                <div style="width: 64px; height: 64px; border-radius: 999px; background: rgba(143,184,168,0.22); display: flex; align-items: center; justify-content: center;">
+                  <svg width="30" height="30" viewBox="0 0 18 18"><path d="M15 10.5A6.5 6.5 0 017.5 3 6.5 6.5 0 1015 10.5z" fill="#8fb8a8"/></svg>
+                </div>
+              </div>
+              <div style="text-align: center;">
+                <div style="font-size: 24px; font-weight: 800; color: #f3f2ef; margin-bottom: 6px;">Elsa is sleeping</div>
+                <div style="font-size: 15px; color: #9ba0a6;">Started 32 min ago</div>
+              </div>
+            </div>
+            <div style="width: 100%; background: #8fb8a8; border-radius: 999px; padding: 17px 0; text-align: center; font-size: 15.5px; font-weight: 700; color: #12201a;">Stop sleep</div>
+          </div>
+        </x-import>
+      </div>
+
+      <div style="display: flex; flex-direction: column; align-items: center; gap: 12px;">
+        <span style="font-size: 13px; color: #9ba0a6;">2 · Saved</span>
+        <x-import component-from-global-scope="IOSDevice" from="./ios-frame.jsx" dark="{{ true }}" hint-size="402,874">
+          <div style="min-height: 100%; box-sizing: border-box; padding: 0 28px; background: #15171a; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 18px;">
+            <div style="width: 68px; height: 68px; border-radius: 999px; background: rgba(143,184,168,0.18); display: flex; align-items: center; justify-content: center;">
+              <svg width="30" height="30" viewBox="0 0 30 30"><path d="M6 15l6 6 12-13" fill="none" stroke="#8fb8a8" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>
+            </div>
+            <div style="text-align: center;">
+              <div style="font-size: 20px; font-weight: 800; color: #f3f2ef; margin-bottom: 6px;">Nap logged</div>
+              <div style="font-size: 14.5px; color: #9ba0a6;">32 min · 14:05–14:37</div>
+            </div>
+            <div style="display: flex; gap: 10px; margin-top: 6px;">
+              <span style="font-size: 13.5px; color: #9ba0a6; font-weight: 600;">Edit</span>
+              <span style="color: #565b60;">·</span>
+              <span style="font-size: 13.5px; color: #8fb8a8; font-weight: 600;">Back to Today</span>
+            </div>
+          </div>
+        </x-import>
+      </div>
+
+    </div>
+  </div>
+
+  <!-- ============ 2d — Breastfeed ============ -->
+  <div>
+    <div style="display: flex; align-items: center; gap: 10px; margin-bottom: 16px;">
+      <span style="display: inline-flex; align-items: center; justify-content: center; width: 28px; height: 28px; border-radius: 999px; background: #8fb8a8; color: #12201a; font-size: 13px; font-weight: 800;">2d</span>
+      <span style="color: #f3f2ef; font-size: 16px; font-weight: 700;">Breastfeed</span>
+    </div>
+    <div style="display: flex; flex-wrap: wrap; gap: 48px; align-items: flex-start;">
+
+      <div style="display: flex; flex-direction: column; align-items: center; gap: 12px;">
+        <span style="font-size: 13px; color: #9ba0a6;">1 · Feed type</span>
+        <x-import component-from-global-scope="IOSDevice" from="./ios-frame.jsx" dark="{{ true }}" hint-size="402,874">
+          <div style="min-height: 100%; box-sizing: border-box; padding: 70px 22px 40px; background: #15171a; display: flex; flex-direction: column; gap: 16px;">
+            <div style="display: flex; align-items: center; justify-content: space-between;">
+              <svg width="10" height="16" viewBox="0 0 8 14"><path d="M7 1L1 7l6 6" stroke="#9ba0a6" stroke-width="1.8" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>
+              <span style="font-size: 13px; color: #9ba0a6;">Elsa · now</span>
+              <span style="width: 10px;"></span>
+            </div>
+            <div style="font-size: 24px; font-weight: 800; color: #f3f2ef; margin: 4px 0 6px;">Log feed</div>
+            <div style="background: #1e2124; border: 1.5px solid #8fb8a8; border-radius: 22px; padding: 22px; display: flex; align-items: center; gap: 14px;">
+              <svg width="30" height="30" viewBox="0 0 30 30"><circle cx="12" cy="15" r="9" fill="#8fb8a8"/><circle cx="21" cy="15" r="9" fill="#8fb8a8" opacity="0.6"/></svg>
+              <div>
+                <div style="font-size: 17px; font-weight: 700; color: #f3f2ef;">Breast</div>
+                <div style="font-size: 13px; color: #9ba0a6;">Track left/right, switch sides</div>
+              </div>
+            </div>
+            <div style="background: #1e2124; border-radius: 22px; padding: 22px; display: flex; align-items: center; gap: 14px;">
+              <svg width="30" height="30" viewBox="0 0 30 30"><rect x="10" y="3" width="10" height="6" rx="2" fill="#e3a072"/><rect x="7" y="9" width="16" height="18" rx="7" fill="#e3a072"/></svg>
+              <div>
+                <div style="font-size: 17px; font-weight: 700; color: #f3f2ef;">Bottle</div>
+                <div style="font-size: 13px; color: #9ba0a6;">Log an amount in ml</div>
+              </div>
+            </div>
+          </div>
+        </x-import>
+      </div>
+
+      <div style="display: flex; flex-direction: column; align-items: center; gap: 12px;">
+        <span style="font-size: 13px; color: #9ba0a6;">2 · Choose side</span>
+        <x-import component-from-global-scope="IOSDevice" from="./ios-frame.jsx" dark="{{ true }}" hint-size="402,874">
+          <div style="min-height: 100%; box-sizing: border-box; padding: 70px 22px 40px; background: #15171a; display: flex; flex-direction: column; gap: 16px;">
+            <div style="font-size: 24px; font-weight: 800; color: #f3f2ef; margin: 4px 0 6px;">Start breastfeeding</div>
+            <div style="background: rgba(143,184,168,0.12); border: 1px solid rgba(143,184,168,0.35); border-radius: 18px; padding: 14px 16px; font-size: 14px; color: #d7d5d0;">
+              Suggested start: <span style="font-weight: 800; color: #f3f2ef;">Left</span>
+            </div>
+            <div style="display: flex; flex-direction: column; gap: 12px; margin-top: 4px;">
+              <div style="background: #8fb8a8; border-radius: 20px; padding: 20px; text-align: center; font-size: 17px; font-weight: 800; color: #12201a;">Start Left</div>
+              <div style="background: #1e2124; border-radius: 20px; padding: 20px; text-align: center; font-size: 17px; font-weight: 700; color: #f3f2ef;">Start Right</div>
+            </div>
+          </div>
+        </x-import>
+      </div>
+
+      <div style="display: flex; flex-direction: column; align-items: center; gap: 12px;">
+        <span style="font-size: 13px; color: #9ba0a6;">3 · Active session</span>
+        <x-import component-from-global-scope="IOSDevice" from="./ios-frame.jsx" dark="{{ true }}" hint-size="402,874">
+          <div style="min-height: 100%; box-sizing: border-box; padding: 70px 22px 40px; background: #15171a; display: flex; flex-direction: column; gap: 16px;">
+            <div style="font-size: 24px; font-weight: 800; color: #f3f2ef;">Breastfeeding</div>
+            <div style="font-size: 14px; color: #9ba0a6; margin-top: -10px;">Total 14 min</div>
+
+            <div style="background: #1e2124; border-radius: 24px; padding: 24px; display: flex; flex-direction: column; align-items: center; gap: 6px;">
+              <div style="font-size: 13px; color: #9ba0a6;">Current side</div>
+              <div style="font-size: 30px; font-weight: 800; color: #f3f2ef;">Left · 06:12</div>
+            </div>
+
+            <div style="background: #262a2e; border-radius: 18px; padding: 14px 16px; display: flex; flex-direction: column; gap: 8px;">
+              <div style="font-size: 12px; font-weight: 700; letter-spacing: 0.05em; text-transform: uppercase; color: #787d82;">This session</div>
+              <div style="display: flex; justify-content: space-between; font-size: 14.5px; color: #e5e3df;"><span>Right</span><span>8 min</span></div>
+              <div style="display: flex; justify-content: space-between; font-size: 14.5px; color: #e5e3df;"><span>Left</span><span>6 min</span></div>
+            </div>
+
+            <div style="flex: 1;"></div>
+            <div style="display: flex; gap: 10px;">
+              <div style="flex: 1; background: #262a2e; border-radius: 999px; padding: 16px 0; text-align: center; font-size: 15px; font-weight: 700; color: #f3f2ef;">Switch to Right</div>
+              <div style="flex: 1; background: #8fb8a8; border-radius: 999px; padding: 16px 0; text-align: center; font-size: 15px; font-weight: 700; color: #12201a;">Finish</div>
+            </div>
+          </div>
+        </x-import>
+      </div>
+
+      <div style="display: flex; flex-direction: column; align-items: center; gap: 12px;">
+        <span style="font-size: 13px; color: #9ba0a6;">4 · Saved</span>
+        <x-import component-from-global-scope="IOSDevice" from="./ios-frame.jsx" dark="{{ true }}" hint-size="402,874">
+          <div style="min-height: 100%; box-sizing: border-box; padding: 0 28px; background: #15171a; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 18px;">
+            <div style="width: 68px; height: 68px; border-radius: 999px; background: rgba(143,184,168,0.18); display: flex; align-items: center; justify-content: center;">
+              <svg width="30" height="30" viewBox="0 0 30 30"><path d="M6 15l6 6 12-13" fill="none" stroke="#8fb8a8" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>
+            </div>
+            <div style="text-align: center;">
+              <div style="font-size: 20px; font-weight: 800; color: #f3f2ef; margin-bottom: 6px;">Feed logged</div>
+              <div style="font-size: 14.5px; color: #9ba0a6;">Breastfed 17 min · R9/L8</div>
+            </div>
+            <div style="display: flex; gap: 10px; margin-top: 6px;">
+              <span style="font-size: 13.5px; color: #9ba0a6; font-weight: 600;">Edit</span>
+              <span style="color: #565b60;">·</span>
+              <span style="font-size: 13.5px; color: #8fb8a8; font-weight: 600;">Back to Today</span>
+            </div>
+          </div>
+        </x-import>
+      </div>
+
+    </div>
+  </div>
+
+  <div style="height: 1px; background: rgba(255,255,255,0.1); max-width: 1400px;"></div>
+
+</div>
+
+<div style="padding: 0 48px 120px; display: flex; flex-direction: column; gap: 40px;">
+
+  <div style="color: #f3f2ef; max-width: 900px;">
+    <div style="font-size: 13px; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; color: #8fb8a8; margin-bottom: 10px;">Round 1</div>
+    <h1 style="font-size: 30px; font-weight: 800; margin: 0 0 10px;">Today screen — three directions</h1>
+    <p style="font-size: 15px; line-height: 1.6; color: #9ba0a6; margin: 0;">Dark-first, playful/rounded, sage accent. <a href="#1a" style="color: #8fb8a8; font-weight: 700;">1a — Stacked Cards</a> is the final direction — every other screen in this file is built to match it. 1b/1c are kept below for reference only.</p>
+  </div>
+
+  <section style="display: flex; flex-wrap: wrap; gap: 48px; align-items: flex-start;">
+
+    <!-- ============ OPTION 1a — Stacked Cards ============ -->
+    <div id="1a" style="display: flex; flex-direction: column; align-items: center; gap: 16px;">
+      <div style="display: flex; align-items: center; gap: 10px;">
+        <span style="display: inline-flex; align-items: center; justify-content: center; width: 28px; height: 28px; border-radius: 999px; background: #8fb8a8; color: #12201a; font-size: 13px; font-weight: 800;">1a</span>
+        <span style="color: #f3f2ef; font-size: 16px; font-weight: 700;">Stacked Cards</span>
+        <span style="font-size: 11px; font-weight: 700; letter-spacing: 0.05em; text-transform: uppercase; color: #12201a; background: #8fb8a8; padding: 4px 10px; border-radius: 999px;">Final</span>
+      </div>
+      <x-import component-from-global-scope="IOSDevice" from="./ios-frame.jsx" dark="{{ true }}" hint-size="402,874">
+        <div style="min-height: 100%; box-sizing: border-box; padding: 60px 0 40px; background: #15171a; display: flex; flex-direction: column;">
+
+          <div style="display: flex; align-items: center; justify-content: space-between; padding: 0 20px; margin-bottom: 18px;">
+            <div>
+              <div style="font-size: 13px; color: #9ba0a6; margin-bottom: 2px;">Good evening</div>
+              <div style="font-size: 20px; font-weight: 700; color: #f3f2ef;">Elsa</div>
+            </div>
+            <div style="width: 36px; height: 36px; border-radius: 999px; background: #262a2e; display: flex; align-items: center; justify-content: center; color: #9ba0a6; font-size: 13px; font-weight: 700;">E</div>
+          </div>
+
+          <div style="margin: 0 20px 16px; background: #1e2124; border-radius: 28px; padding: 22px; display: flex; flex-direction: column; gap: 12px;">
+            <div style="display: flex; align-items: center; gap: 12px;">
+              <div style="width: 40px; height: 40px; border-radius: 999px; background: rgba(143,184,168,0.18); display: flex; align-items: center; justify-content: center;">
+                <svg width="18" height="18" viewBox="0 0 18 18"><circle cx="9" cy="9" r="7" fill="#8fb8a8"/></svg>
+              </div>
+              <div>
+                <div style="font-size: 20px; font-weight: 700; color: #f3f2ef;">Elsa is awake</div>
+                <div style="font-size: 14px; color: #9ba0a6;">Awake for 1h 24m</div>
+              </div>
+            </div>
+            <div style="height: 1px; background: rgba(255,255,255,0.08);"></div>
+            <div style="display: flex; justify-content: space-between; font-size: 13px;">
+              <span style="color: #787d82;">Last sleep</span>
+              <span style="color: #d7d5d0;">55 min nap · ended 15:00</span>
+            </div>
+          </div>
+
+          <div style="margin: 0 20px 16px; display: flex; gap: 12px;">
+            <div style="flex: 1; background: #262a2e; border-radius: 20px; padding: 15px; display: flex; flex-direction: column; gap: 5px;">
+              <div style="font-size: 10.5px; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: #787d82;">Last feed</div>
+              <div style="font-size: 15px; font-weight: 600; color: #f3f2ef;">Breast · L10/R8</div>
+              <div style="font-size: 12.5px; color: #9ba0a6;">42 min ago</div>
+            </div>
+            <div style="flex: 1; background: #262a2e; border-radius: 20px; padding: 15px; display: flex; flex-direction: column; gap: 5px;">
+              <div style="font-size: 10.5px; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: #787d82;">Last diaper</div>
+              <div style="font-size: 15px; font-weight: 600; color: #f3f2ef;">Pee</div>
+              <div style="font-size: 12.5px; color: #9ba0a6;">1h 05m ago</div>
+            </div>
+          </div>
+
+          <div style="margin: 0 20px 16px; background: rgba(143,184,168,0.12); border: 1px solid rgba(143,184,168,0.35); border-radius: 20px; padding: 15px 16px; display: flex; align-items: center; justify-content: space-between;">
+            <div>
+              <div style="font-size: 12px; color: #9ba0a6; margin-bottom: 2px;">Suggested next breast</div>
+              <div style="font-size: 18px; font-weight: 700; color: #f3f2ef;">Right</div>
+            </div>
+            <div style="display: flex; gap: 8px;">
+              <div style="width: 34px; height: 34px; border-radius: 999px; border: 1.5px solid #565b60; display: flex; align-items: center; justify-content: center; color: #9ba0a6; font-size: 13px; font-weight: 700;">L</div>
+              <div style="width: 34px; height: 34px; border-radius: 999px; background: #8fb8a8; display: flex; align-items: center; justify-content: center; color: #12201a; font-size: 13px; font-weight: 800;">R</div>
+            </div>
+          </div>
+
+          <div style="margin: 0 20px 20px; display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px;">
+            <div style="background: #8fb8a8; border-radius: 18px; padding: 14px 6px; display: flex; flex-direction: column; align-items: center; gap: 6px;">
+              <svg width="18" height="18" viewBox="0 0 18 18"><path d="M15 10.5A6.5 6.5 0 017.5 3 6.5 6.5 0 1015 10.5z" fill="#12201a"/></svg>
+              <span style="font-size: 13px; font-weight: 700; color: #12201a;">Start sleep</span>
+            </div>
+            <div style="background: #262a2e; border-radius: 18px; padding: 14px 6px; display: flex; flex-direction: column; align-items: center; gap: 6px;">
+              <svg width="18" height="18" viewBox="0 0 18 18"><rect x="6" y="2" width="6" height="4" rx="1.5" fill="#e3a072"/><rect x="4" y="6" width="10" height="10" rx="4" fill="#e3a072"/></svg>
+              <span style="font-size: 13px; font-weight: 700; color: #f3f2ef;">Feed</span>
+            </div>
+            <div style="background: #262a2e; border-radius: 18px; padding: 14px 6px; display: flex; flex-direction: column; align-items: center; gap: 6px;">
+              <svg width="18" height="18" viewBox="0 0 18 18"><rect x="2" y="5" width="14" height="10" rx="5" fill="none" stroke="#c9cbce" stroke-width="1.6"/></svg>
+              <span style="font-size: 13px; font-weight: 700; color: #f3f2ef;">Diaper</span>
+            </div>
+          </div>
+
+          <div style="margin: 0 20px; flex: 1;">
+            <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 10px;">
+              <span style="font-size: 17px; font-weight: 700; color: #f3f2ef;">Today</span>
+              <span style="font-size: 13px; font-weight: 600; color: #8fb8a8;">See all</span>
+            </div>
+
+            <div style="display: flex; align-items: center; gap: 12px; padding: 10px 0; border-bottom: 1px solid rgba(255,255,255,0.06);">
+              <span style="font-size: 12.5px; color: #787d82; width: 42px; flex-shrink: 0;">15:42</span>
+              <div style="width: 26px; height: 26px; border-radius: 999px; background: rgba(227,160,114,0.18); display: flex; align-items: center; justify-content: center; flex-shrink: 0;"><svg width="12" height="12" viewBox="0 0 12 12"><rect x="3" y="1" width="6" height="10" rx="2.5" fill="#e3a072"/></svg></div>
+              <span style="font-size: 14.5px; color: #e5e3df; flex: 1;">Bottle 90 ml</span>
+              <div style="width: 22px; height: 22px; border-radius: 999px; background: #34383c; color: #9ba0a6; font-size: 10.5px; font-weight: 700; display: flex; align-items: center; justify-content: center;">M</div>
+            </div>
+            <div style="display: flex; align-items: center; gap: 12px; padding: 10px 0; border-bottom: 1px solid rgba(255,255,255,0.06);">
+              <span style="font-size: 12.5px; color: #787d82; width: 42px; flex-shrink: 0;">15:10</span>
+              <div style="width: 26px; height: 26px; border-radius: 999px; background: rgba(255,255,255,0.08); display: flex; align-items: center; justify-content: center; flex-shrink: 0;"><svg width="11" height="11" viewBox="0 0 18 18"><rect x="2" y="5" width="14" height="10" rx="5" fill="none" stroke="#c9cbce" stroke-width="1.8"/></svg></div>
+              <span style="font-size: 14.5px; color: #e5e3df; flex: 1;">Diaper · Pee</span>
+              <div style="width: 22px; height: 22px; border-radius: 999px; background: #34383c; color: #9ba0a6; font-size: 10.5px; font-weight: 700; display: flex; align-items: center; justify-content: center;">D</div>
+            </div>
+            <div style="display: flex; align-items: center; gap: 12px; padding: 10px 0; border-bottom: 1px solid rgba(255,255,255,0.06);">
+              <span style="font-size: 12.5px; color: #787d82; width: 42px; flex-shrink: 0;">14:05</span>
+              <div style="width: 26px; height: 26px; border-radius: 999px; background: rgba(143,184,168,0.18); display: flex; align-items: center; justify-content: center; flex-shrink: 0;"><svg width="12" height="12" viewBox="0 0 18 18"><circle cx="9" cy="9" r="7" fill="#8fb8a8"/></svg></div>
+              <span style="font-size: 14.5px; color: #e5e3df; flex: 1;">Slept 55 min</span>
+              <div style="width: 22px; height: 22px; border-radius: 999px; background: #34383c; color: #9ba0a6; font-size: 10.5px; font-weight: 700; display: flex; align-items: center; justify-content: center;">M</div>
+            </div>
+            <div style="display: flex; align-items: center; gap: 12px; padding: 10px 0;">
+              <span style="font-size: 12.5px; color: #787d82; width: 42px; flex-shrink: 0;">13:40</span>
+              <div style="width: 26px; height: 26px; border-radius: 999px; background: rgba(227,160,114,0.18); display: flex; align-items: center; justify-content: center; flex-shrink: 0;"><svg width="12" height="12" viewBox="0 0 12 12"><rect x="3" y="1" width="6" height="10" rx="2.5" fill="#e3a072"/></svg></div>
+              <span style="font-size: 14.5px; color: #e5e3df; flex: 1;">Breastfed 18 min · L10/R8</span>
+              <div style="width: 22px; height: 22px; border-radius: 999px; background: #34383c; color: #9ba0a6; font-size: 10.5px; font-weight: 700; display: flex; align-items: center; justify-content: center;">D</div>
+            </div>
+          </div>
+
+        </div>
+      </x-import>
+    </div>
+
+    <!-- ============ OPTION 1b — Focus Ring ============ -->
+    <div id="1b" style="display: flex; flex-direction: column; align-items: center; gap: 16px;">
+      <div style="display: flex; align-items: center; gap: 10px;">
+        <span style="display: inline-flex; align-items: center; justify-content: center; width: 28px; height: 28px; border-radius: 999px; background: #8fb8a8; color: #12201a; font-size: 13px; font-weight: 800;">1b</span>
+        <span style="color: #f3f2ef; font-size: 16px; font-weight: 700;">Focus Ring</span>
+      </div>
+      <x-import component-from-global-scope="IOSDevice" from="./ios-frame.jsx" dark="{{ true }}" hint-size="402,874">
+        <div style="min-height: 100%; box-sizing: border-box; padding: 58px 0 40px; background: #15171a; display: flex; flex-direction: column;">
+
+          <div style="display: flex; align-items: center; justify-content: space-between; padding: 0 20px; margin-bottom: 6px;">
+            <div style="font-size: 13px; color: #9ba0a6;">Elsa's day</div>
+            <div style="width: 34px; height: 34px; border-radius: 999px; background: #262a2e; display: flex; align-items: center; justify-content: center; color: #9ba0a6; font-size: 12px; font-weight: 700;">E</div>
+          </div>
+
+          <div style="display: flex; flex-direction: column; align-items: center; padding: 6px 0 0;">
+            <svg width="204" height="204" viewBox="0 0 204 204">
+              <circle cx="102" cy="102" r="88" fill="none" stroke="#262a2e" stroke-width="14"/>
+              <circle cx="102" cy="102" r="88" fill="none" stroke="#8fb8a8" stroke-width="14" stroke-linecap="round" stroke-dasharray="553" stroke-dashoffset="210" transform="rotate(-90 102 102)"/>
+            </svg>
+            <div style="margin-top: -142px; display: flex; flex-direction: column; align-items: center; gap: 6px;">
+              <svg width="22" height="22" viewBox="0 0 22 22"><circle cx="11" cy="11" r="9" fill="#8fb8a8"/></svg>
+              <div style="font-size: 22px; font-weight: 800; color: #f3f2ef;">Awake</div>
+              <div style="font-size: 14px; color: #9ba0a6;">1h 24m</div>
+            </div>
+          </div>
+
+          <div style="margin: 26px 20px 0; background: #262a2e; border-radius: 999px; padding: 8px; display: flex; gap: 8px; box-shadow: 0 10px 24px rgba(0,0,0,0.3);">
+            <div style="flex: 1; background: #8fb8a8; border-radius: 999px; padding: 10px 0; display: flex; flex-direction: column; align-items: center; gap: 4px;">
+              <svg width="16" height="16" viewBox="0 0 18 18"><path d="M15 10.5A6.5 6.5 0 017.5 3 6.5 6.5 0 1015 10.5z" fill="#12201a"/></svg>
+              <span style="font-size: 11.5px; font-weight: 700; color: #12201a;">Sleep</span>
+            </div>
+            <div style="flex: 1; border-radius: 999px; padding: 10px 0; display: flex; flex-direction: column; align-items: center; gap: 4px;">
+              <svg width="16" height="16" viewBox="0 0 18 18"><rect x="6" y="2" width="6" height="4" rx="1.5" fill="#e3a072"/><rect x="4" y="6" width="10" height="10" rx="4" fill="#e3a072"/></svg>
+              <span style="font-size: 11.5px; font-weight: 700; color: #d7d5d0;">Feed</span>
+            </div>
+            <div style="flex: 1; border-radius: 999px; padding: 10px 0; display: flex; flex-direction: column; align-items: center; gap: 4px;">
+              <svg width="16" height="16" viewBox="0 0 18 18"><rect x="2" y="5" width="14" height="10" rx="5" fill="none" stroke="#c9cbce" stroke-width="1.6"/></svg>
+              <span style="font-size: 11.5px; font-weight: 700; color: #d7d5d0;">Diaper</span>
+            </div>
+          </div>
+
+          <div style="margin: 16px 20px 0; background: #1e2124; border-radius: 20px; padding: 15px 16px; display: flex; align-items: center; justify-content: space-between;">
+            <div>
+              <div style="font-size: 12px; color: #9ba0a6; margin-bottom: 3px;">Next breast</div>
+              <div style="font-size: 19px; font-weight: 700; color: #f3f2ef;">Right</div>
+            </div>
+            <div style="display: flex; gap: 6px;">
+              <div style="width: 40px; height: 40px; border-radius: 999px; border: 1.5px solid #4a4f54; display: flex; align-items: center; justify-content: center; color: #787d82; font-size: 12px; font-weight: 700;">L</div>
+              <div style="width: 40px; height: 40px; border-radius: 999px; background: #8fb8a8; box-shadow: 0 0 0 3px rgba(143,184,168,0.25); display: flex; align-items: center; justify-content: center; color: #12201a; font-size: 12px; font-weight: 800;">R</div>
+            </div>
+          </div>
+
+          <div style="margin: 14px 20px 18px; display: flex; gap: 10px;">
+            <div style="flex: 1; background: #1e2124; border-radius: 16px; padding: 12px; font-size: 12.5px; color: #9ba0a6;">Last feed<div style="font-size: 14px; font-weight: 600; color: #f3f2ef; margin-top: 2px;">42 min ago</div></div>
+            <div style="flex: 1; background: #1e2124; border-radius: 16px; padding: 12px; font-size: 12.5px; color: #9ba0a6;">Last diaper<div style="font-size: 14px; font-weight: 600; color: #f3f2ef; margin-top: 2px;">1h 05m ago</div></div>
+          </div>
+
+          <div style="margin: 0 20px; flex: 1;">
+            <div style="font-size: 15px; font-weight: 700; color: #f3f2ef; margin-bottom: 12px;">Today</div>
+            <div style="display: flex; gap: 12px;">
+              <div style="width: 8px; display: flex; flex-direction: column; align-items: center; padding-top: 4px;">
+                <div style="width: 8px; height: 8px; border-radius: 999px; background: #e3a072; flex-shrink: 0;"></div>
+                <div style="width: 2px; flex: 1; background: rgba(255,255,255,0.1); margin: 4px 0;"></div>
+                <div style="width: 8px; height: 8px; border-radius: 999px; background: #9ba0a6; flex-shrink: 0;"></div>
+                <div style="width: 2px; flex: 1; background: rgba(255,255,255,0.1); margin: 4px 0;"></div>
+                <div style="width: 8px; height: 8px; border-radius: 999px; background: #8fb8a8; flex-shrink: 0;"></div>
+              </div>
+              <div style="flex: 1; display: flex; flex-direction: column; gap: 18px; padding-bottom: 4px;">
+                <div><div style="font-size: 14.5px; color: #e5e3df;">Bottle 90 ml</div><div style="font-size: 12px; color: #787d82;">15:42</div></div>
+                <div><div style="font-size: 14.5px; color: #e5e3df;">Diaper · Pee</div><div style="font-size: 12px; color: #787d82;">15:10</div></div>
+                <div><div style="font-size: 14.5px; color: #e5e3df;">Slept 55 min</div><div style="font-size: 12px; color: #787d82;">14:05–15:00</div></div>
+              </div>
+            </div>
+          </div>
+
+        </div>
+      </x-import>
+    </div>
+
+    <!-- ============ OPTION 1c — Bento Grid ============ -->
+    <div id="1c" style="display: flex; flex-direction: column; align-items: center; gap: 16px;">
+      <div style="display: flex; align-items: center; gap: 10px;">
+        <span style="display: inline-flex; align-items: center; justify-content: center; width: 28px; height: 28px; border-radius: 999px; background: #8fb8a8; color: #12201a; font-size: 13px; font-weight: 800;">1c</span>
+        <span style="color: #f3f2ef; font-size: 16px; font-weight: 700;">Bento Grid</span>
+      </div>
+      <x-import component-from-global-scope="IOSDevice" from="./ios-frame.jsx" dark="{{ true }}" hint-size="402,874">
+        <div style="min-height: 100%; box-sizing: border-box; padding: 60px 0 40px; background: #15171a; display: flex; flex-direction: column;">
+
+          <div style="display: flex; align-items: center; justify-content: space-between; padding: 0 20px; margin-bottom: 16px;">
+            <div style="font-size: 20px; font-weight: 700; color: #f3f2ef;">Elsa</div>
+            <div style="width: 34px; height: 34px; border-radius: 999px; background: #262a2e; display: flex; align-items: center; justify-content: center; color: #9ba0a6; font-size: 12px; font-weight: 700;">E</div>
+          </div>
+
+          <div style="margin: 0 20px; display: grid; grid-template-columns: 1fr 1fr; gap: 10px;">
+            <div style="grid-column: span 2; background: #1e2124; border-radius: 24px; padding: 18px; display: flex; flex-direction: column; gap: 8px; position: relative;">
+              <div style="display: flex; align-items: center; gap: 10px;">
+                <svg width="16" height="16" viewBox="0 0 18 18"><circle cx="9" cy="9" r="7" fill="#8fb8a8"/></svg>
+                <span style="font-size: 18px; font-weight: 700; color: #f3f2ef;">Elsa is awake</span>
+              </div>
+              <div style="font-size: 13.5px; color: #9ba0a6;">Awake for 1h 24m · last sleep ended 15:00</div>
+              <div style="align-self: flex-end; background: #8fb8a8; color: #12201a; font-size: 12.5px; font-weight: 700; padding: 8px 16px; border-radius: 999px;">Start sleep</div>
+            </div>
+
+            <div style="background: #262a2e; border-radius: 22px; padding: 15px; display: flex; flex-direction: column; gap: 6px; position: relative;">
+              <div style="position: absolute; top: 12px; right: 12px; width: 24px; height: 24px; border-radius: 999px; background: rgba(227,160,114,0.2); display: flex; align-items: center; justify-content: center; color: #e3a072; font-size: 14px; font-weight: 800;">+</div>
+              <div style="font-size: 10.5px; font-weight: 700; letter-spacing: 0.05em; text-transform: uppercase; color: #787d82;">Last feed</div>
+              <div style="font-size: 14.5px; font-weight: 600; color: #f3f2ef;">Breast</div>
+              <div style="font-size: 12px; color: #9ba0a6;">L10 / R8 · 42m ago</div>
+            </div>
+
+            <div style="background: #262a2e; border-radius: 22px; padding: 15px; display: flex; flex-direction: column; gap: 6px; position: relative;">
+              <div style="position: absolute; top: 12px; right: 12px; width: 24px; height: 24px; border-radius: 999px; background: rgba(255,255,255,0.08); display: flex; align-items: center; justify-content: center; color: #c9cbce; font-size: 14px; font-weight: 800;">+</div>
+              <div style="font-size: 10.5px; font-weight: 700; letter-spacing: 0.05em; text-transform: uppercase; color: #787d82;">Last diaper</div>
+              <div style="font-size: 14.5px; font-weight: 600; color: #f3f2ef;">Pee</div>
+              <div style="font-size: 12px; color: #9ba0a6;">1h 05m ago</div>
+            </div>
+
+            <div style="grid-column: span 2; background: rgba(227,160,114,0.12); border: 1px solid rgba(227,160,114,0.35); border-radius: 22px; padding: 15px 16px; display: flex; align-items: center; justify-content: space-between;">
+              <div>
+                <div style="font-size: 12px; color: #9ba0a6; margin-bottom: 2px;">Suggested next breast</div>
+                <div style="font-size: 16.5px; font-weight: 700; color: #f3f2ef;">Right breast</div>
+              </div>
+              <div style="display: flex; gap: 6px;">
+                <div style="width: 32px; height: 32px; border-radius: 999px; border: 1.5px solid #6b5344; display: flex; align-items: center; justify-content: center; color: #b0a196; font-size: 12px; font-weight: 700;">L</div>
+                <div style="width: 32px; height: 32px; border-radius: 999px; background: #e3a072; display: flex; align-items: center; justify-content: center; color: #2b1a10; font-size: 12px; font-weight: 800;">R</div>
+              </div>
+            </div>
+          </div>
+
+          <div style="margin: 18px 20px 0; flex: 1;">
+            <div style="font-size: 15px; font-weight: 700; color: #f3f2ef; margin-bottom: 10px;">Today</div>
+            <div style="display: flex; flex-direction: column; gap: 8px;">
+              <div style="background: #1e2124; border-radius: 14px; padding: 10px 12px; display: flex; align-items: center; gap: 10px;">
+                <span style="font-size: 12px; color: #787d82; width: 40px; flex-shrink: 0;">15:42</span>
+                <span style="font-size: 14px; color: #e5e3df; flex: 1;">Bottle 90 ml</span>
+              </div>
+              <div style="background: #1e2124; border-radius: 14px; padding: 10px 12px; display: flex; align-items: center; gap: 10px;">
+                <span style="font-size: 12px; color: #787d82; width: 40px; flex-shrink: 0;">15:10</span>
+                <span style="font-size: 14px; color: #e5e3df; flex: 1;">Diaper · Pee</span>
+              </div>
+              <div style="background: #1e2124; border-radius: 14px; padding: 10px 12px; display: flex; align-items: center; gap: 10px;">
+                <span style="font-size: 12px; color: #787d82; width: 40px; flex-shrink: 0;">14:05</span>
+                <span style="font-size: 14px; color: #e5e3df; flex: 1;">Slept 55 min</span>
+              </div>
+            </div>
+          </div>
+
+        </div>
+      </x-import>
+    </div>
+
+  </section>
+
+  <div style="height: 1px; background: rgba(255,255,255,0.1); max-width: 1400px;"></div>
+
+  <div style="color: #f3f2ef; max-width: 900px;">
+    <h2 style="font-size: 20px; font-weight: 800; margin: 0 0 6px;">Onboarding — magic link, name, household, baby</h2>
+    <p style="font-size: 14px; line-height: 1.6; color: #9ba0a6; margin: 0;">Styled to match 1a. Flow: sign in via magic link → check email → name → create/join household → (create) add baby → invite partner, or (join) enter code.</p>
+  </div>
+
+  <section id="1d" style="display: flex; flex-wrap: wrap; gap: 48px; align-items: flex-start;">
+
+    <div style="display: flex; flex-direction: column; align-items: center; gap: 16px;">
+      <div style="display: flex; align-items: center; gap: 10px;">
+        <span style="display: inline-flex; align-items: center; justify-content: center; width: 28px; height: 28px; border-radius: 999px; background: #8fb8a8; color: #12201a; font-size: 13px; font-weight: 800;">1d</span>
+        <span style="color: #f3f2ef; font-size: 16px; font-weight: 700;">1 · Sign in</span>
+      </div>
+      <x-import component-from-global-scope="IOSDevice" from="./ios-frame.jsx" dark="{{ true }}" hint-size="402,874">
+        <div style="min-height: 100%; box-sizing: border-box; padding: 0 28px; background: #15171a; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 20px;">
+<img src="icon.png" style="width: 72px; height: 72px;" alt="BabyTabs icon"/>
+          <div style="text-align: center;">
+            <div style="font-size: 24px; font-weight: 800; color: #f3f2ef; margin-bottom: 8px;">Sign in to BabyTabs</div>
+            <div style="font-size: 14.5px; line-height: 1.5; color: #9ba0a6;">We'll email you a magic link — no password needed.</div>
+          </div>
+          <div style="width: 100%; display: flex; flex-direction: column; gap: 6px; margin-top: 8px;">
+            <span style="font-size: 12.5px; font-weight: 600; color: #9ba0a6;">Email</span>
+            <div style="background: #1e2124; border-radius: 16px; padding: 15px 16px; font-size: 15px; color: #787d82;">you@email.com</div>
+          </div>
+          <div style="width: 100%; background: #8fb8a8; border-radius: 999px; padding: 16px 0; text-align: center; font-size: 15.5px; font-weight: 700; color: #12201a;">Send magic link</div>
+        </div>
+      </x-import>
+    </div>
+
+    <div style="display: flex; flex-direction: column; align-items: center; gap: 16px;">
+      <div style="display: flex; align-items: center; gap: 10px;">
+        <span style="display: inline-flex; align-items: center; justify-content: center; width: 28px; height: 28px; border-radius: 999px; background: #8fb8a8; color: #12201a; font-size: 13px; font-weight: 800;">1d</span>
+        <span style="color: #f3f2ef; font-size: 16px; font-weight: 700;">2 · Check email</span>
+      </div>
+      <x-import component-from-global-scope="IOSDevice" from="./ios-frame.jsx" dark="{{ true }}" hint-size="402,874">
+        <div style="min-height: 100%; box-sizing: border-box; padding: 0 28px; background: #15171a; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 20px;">
+          <div style="width: 72px; height: 72px; border-radius: 24px; background: #262a2e; display: flex; align-items: center; justify-content: center;">
+            <svg width="32" height="32" viewBox="0 0 32 32"><rect x="3" y="7" width="26" height="18" rx="4" fill="none" stroke="#8fb8a8" stroke-width="2"/><path d="M4 9l12 9 12-9" fill="none" stroke="#8fb8a8" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          </div>
+          <div style="text-align: center;">
+            <div style="font-size: 24px; font-weight: 800; color: #f3f2ef; margin-bottom: 8px;">Check your email</div>
+            <div style="font-size: 14.5px; line-height: 1.5; color: #9ba0a6;">We sent a magic link to <span style="color: #d7d5d0;">you@email.com</span>. Tap it on this device to continue.</div>
+          </div>
+          <div style="font-size: 13.5px; color: #8fb8a8; font-weight: 600; margin-top: 4px;">Resend link</div>
+          <div style="font-size: 13px; color: #787d82;">Use a different email</div>
+        </div>
+      </x-import>
+    </div>
+
+    <div style="display: flex; flex-direction: column; align-items: center; gap: 16px;">
+      <div style="display: flex; align-items: center; gap: 10px;">
+        <span style="display: inline-flex; align-items: center; justify-content: center; width: 28px; height: 28px; border-radius: 999px; background: #8fb8a8; color: #12201a; font-size: 13px; font-weight: 800;">1d</span>
+        <span style="color: #f3f2ef; font-size: 16px; font-weight: 700;">3 · Your name</span>
+      </div>
+      <x-import component-from-global-scope="IOSDevice" from="./ios-frame.jsx" dark="{{ true }}" hint-size="402,874">
+        <div style="min-height: 100%; box-sizing: border-box; padding: 70px 22px 40px; background: #15171a; display: flex; flex-direction: column; gap: 16px;">
+          <div style="font-size: 24px; font-weight: 800; color: #f3f2ef; margin-bottom: 4px;">What should we call you?</div>
+          <div style="font-size: 14px; color: #9ba0a6; margin-bottom: 6px;">This appears next to things you log, so your partner knows who did what.</div>
+
+          <div style="display: flex; flex-direction: column; gap: 6px; margin-top: 4px;">
+            <span style="font-size: 12.5px; font-weight: 600; color: #9ba0a6;">First name</span>
+            <div style="background: #1e2124; border-radius: 16px; padding: 15px 16px; font-size: 15px; color: #f3f2ef;">Maya</div>
+          </div>
+
+          <div style="flex: 1;"></div>
+          <div style="width: 100%; background: #8fb8a8; border-radius: 999px; padding: 16px 0; text-align: center; font-size: 15.5px; font-weight: 700; color: #12201a;">Continue</div>
+        </div>
+      </x-import>
+    </div>
+
+    <div style="display: flex; flex-direction: column; align-items: center; gap: 16px;">
+      <div style="display: flex; align-items: center; gap: 10px;">
+        <span style="display: inline-flex; align-items: center; justify-content: center; width: 28px; height: 28px; border-radius: 999px; background: #8fb8a8; color: #12201a; font-size: 13px; font-weight: 800;">1d</span>
+        <span style="color: #f3f2ef; font-size: 16px; font-weight: 700;">4 · Household</span>
+      </div>
+      <x-import component-from-global-scope="IOSDevice" from="./ios-frame.jsx" dark="{{ true }}" hint-size="402,874">
+        <div style="min-height: 100%; box-sizing: border-box; padding: 70px 22px 40px; background: #15171a; display: flex; flex-direction: column; gap: 16px;">
+          <div style="font-size: 24px; font-weight: 800; color: #f3f2ef; margin-bottom: 4px;">Set up your household</div>
+          <div style="font-size: 14px; color: #9ba0a6; margin-bottom: 10px;">A household shares one baby timeline between caregivers.</div>
+
+          <div style="background: #1e2124; border-radius: 22px; padding: 20px; display: flex; align-items: center; gap: 14px;">
+            <div style="width: 44px; height: 44px; border-radius: 999px; background: rgba(143,184,168,0.18); display: flex; align-items: center; justify-content: center; flex-shrink: 0;">
+              <svg width="20" height="20" viewBox="0 0 20 20"><rect x="9" y="3" width="2" height="14" fill="#8fb8a8"/><rect x="3" y="9" width="14" height="2" fill="#8fb8a8"/></svg>
+            </div>
+            <div style="flex: 1;">
+              <div style="font-size: 16px; font-weight: 700; color: #f3f2ef;">Create a new household</div>
+              <div style="font-size: 13px; color: #9ba0a6; margin-top: 2px;">Start tracking for your baby</div>
+            </div>
+            <svg width="8" height="14" viewBox="0 0 8 14"><path d="M1 1l6 6-6 6" stroke="#787d82" stroke-width="1.8" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          </div>
+
+          <div style="background: #1e2124; border-radius: 22px; padding: 20px; display: flex; align-items: center; gap: 14px;">
+            <div style="width: 44px; height: 44px; border-radius: 999px; background: rgba(227,160,114,0.18); display: flex; align-items: center; justify-content: center; flex-shrink: 0;">
+              <svg width="20" height="20" viewBox="0 0 20 20"><rect x="3" y="3" width="14" height="14" rx="4" fill="none" stroke="#e3a072" stroke-width="2"/></svg>
+            </div>
+            <div style="flex: 1;">
+              <div style="font-size: 16px; font-weight: 700; color: #f3f2ef;">Join with an invite code</div>
+              <div style="font-size: 13px; color: #9ba0a6; margin-top: 2px;">Enter a code from your partner</div>
+            </div>
+            <svg width="8" height="14" viewBox="0 0 8 14"><path d="M1 1l6 6-6 6" stroke="#787d82" stroke-width="1.8" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          </div>
+        </div>
+      </x-import>
+    </div>
+
+    <div style="display: flex; flex-direction: column; align-items: center; gap: 16px;">
+      <div style="display: flex; align-items: center; gap: 10px;">
+        <span style="display: inline-flex; align-items: center; justify-content: center; width: 28px; height: 28px; border-radius: 999px; background: #8fb8a8; color: #12201a; font-size: 13px; font-weight: 800;">1d</span>
+        <span style="color: #f3f2ef; font-size: 16px; font-weight: 700;">5 · Add baby (create path)</span>
+      </div>
+      <x-import component-from-global-scope="IOSDevice" from="./ios-frame.jsx" dark="{{ true }}" hint-size="402,874">
+        <div style="min-height: 100%; box-sizing: border-box; padding: 70px 22px 40px; background: #15171a; display: flex; flex-direction: column; gap: 14px;">
+          <div style="font-size: 24px; font-weight: 800; color: #f3f2ef; margin-bottom: 4px;">Add your baby</div>
+          <div style="font-size: 14px; color: #9ba0a6; margin-bottom: 4px;">You can add more babies later.</div>
+
+          <div style="display: flex; justify-content: center; margin: 4px 0 8px;">
+            <div style="width: 68px; height: 68px; border-radius: 999px; background: #8fb8a8; display: flex; align-items: center; justify-content: center; font-size: 26px; font-weight: 800; color: #12201a;">E</div>
+          </div>
+
+          <div style="display: flex; flex-direction: column; gap: 6px;">
+            <span style="font-size: 12.5px; font-weight: 600; color: #9ba0a6;">Baby's name</span>
+            <div style="background: #1e2124; border-radius: 16px; padding: 15px 16px; font-size: 15px; color: #f3f2ef;">Elsa</div>
+          </div>
+
+          <div style="display: flex; flex-direction: column; gap: 6px;">
+            <span style="font-size: 12.5px; font-weight: 600; color: #9ba0a6;">Birth date</span>
+            <div style="background: #1e2124; border-radius: 16px; padding: 15px 16px; font-size: 15px; color: #f3f2ef; display: flex; gap: 10px;">
+              <span>June</span><span style="color: #787d82;">14</span><span style="color: #787d82;">2026</span>
+            </div>
+          </div>
+
+          <div style="display: flex; flex-direction: column; gap: 8px;">
+            <span style="font-size: 12.5px; font-weight: 600; color: #9ba0a6;">Avatar color</span>
+            <div style="display: flex; gap: 10px;">
+              <div style="width: 34px; height: 34px; border-radius: 999px; background: #8fb8a8; box-shadow: 0 0 0 3px rgba(143,184,168,0.3);"></div>
+              <div style="width: 34px; height: 34px; border-radius: 999px; background: #e3a072;"></div>
+              <div style="width: 34px; height: 34px; border-radius: 999px; background: #8aa6d9;"></div>
+              <div style="width: 34px; height: 34px; border-radius: 999px; background: #c99bd6;"></div>
+            </div>
+          </div>
+
+          <div style="flex: 1;"></div>
+          <div style="width: 100%; background: #8fb8a8; border-radius: 999px; padding: 16px 0; text-align: center; font-size: 15.5px; font-weight: 700; color: #12201a;">Add baby</div>
+        </div>
+      </x-import>
+    </div>
+
+    <div style="display: flex; flex-direction: column; align-items: center; gap: 16px;">
+      <div style="display: flex; align-items: center; gap: 10px;">
+        <span style="display: inline-flex; align-items: center; justify-content: center; width: 28px; height: 28px; border-radius: 999px; background: #8fb8a8; color: #12201a; font-size: 13px; font-weight: 800;">1d</span>
+        <span style="color: #f3f2ef; font-size: 16px; font-weight: 700;">6 · Invite partner (create path)</span>
+      </div>
+      <x-import component-from-global-scope="IOSDevice" from="./ios-frame.jsx" dark="{{ true }}" hint-size="402,874">
+        <div style="min-height: 100%; box-sizing: border-box; padding: 70px 22px 40px; background: #15171a; display: flex; flex-direction: column; gap: 16px;">
+          <div style="font-size: 24px; font-weight: 800; color: #f3f2ef; margin-bottom: 4px;">Invite your partner</div>
+          <div style="font-size: 14px; color: #9ba0a6; margin-bottom: 6px;">Share this code so they can join Elsa's timeline.</div>
+
+          <div style="background: #1e2124; border-radius: 24px; padding: 32px 20px; display: flex; flex-direction: column; align-items: center; gap: 10px;">
+            <div style="font-size: 12px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: #787d82;">Invite code</div>
+            <div style="font-size: 30px; font-weight: 800; letter-spacing: 0.08em; color: #8fb8a8;">7F3K-9Q2Z</div>
+          </div>
+
+          <div style="width: 100%; background: #8fb8a8; border-radius: 999px; padding: 16px 0; text-align: center; font-size: 15.5px; font-weight: 700; color: #12201a;">Share code</div>
+          <div style="text-align: center; font-size: 13.5px; color: #8fb8a8; font-weight: 600;">Copy code</div>
+          <div style="text-align: center; font-size: 13px; color: #787d82; margin-top: 4px;">Skip for now</div>
+        </div>
+      </x-import>
+    </div>
+
+    <div style="display: flex; flex-direction: column; align-items: center; gap: 16px;">
+      <div style="display: flex; align-items: center; gap: 10px;">
+        <span style="display: inline-flex; align-items: center; justify-content: center; width: 28px; height: 28px; border-radius: 999px; background: #8fb8a8; color: #12201a; font-size: 13px; font-weight: 800;">1d</span>
+        <span style="color: #f3f2ef; font-size: 16px; font-weight: 700;">5 · Enter code (join path)</span>
+      </div>
+      <x-import component-from-global-scope="IOSDevice" from="./ios-frame.jsx" dark="{{ true }}" hint-size="402,874">
+        <div style="min-height: 100%; box-sizing: border-box; padding: 70px 22px 40px; background: #15171a; display: flex; flex-direction: column; gap: 16px;">
+          <div style="font-size: 24px; font-weight: 800; color: #f3f2ef; margin-bottom: 4px;">Join your household</div>
+          <div style="font-size: 14px; color: #9ba0a6; margin-bottom: 6px;">Enter the code your partner shared with you.</div>
+
+          <div style="display: flex; gap: 8px; justify-content: center; margin: 8px 0;">
+            <div style="width: 38px; height: 46px; border-radius: 12px; background: #1e2124; display: flex; align-items: center; justify-content: center; font-size: 18px; font-weight: 700; color: #f3f2ef;">7</div>
+            <div style="width: 38px; height: 46px; border-radius: 12px; background: #1e2124; display: flex; align-items: center; justify-content: center; font-size: 18px; font-weight: 700; color: #f3f2ef;">F</div>
+            <div style="width: 38px; height: 46px; border-radius: 12px; background: #1e2124; display: flex; align-items: center; justify-content: center; font-size: 18px; font-weight: 700; color: #f3f2ef;">3</div>
+            <div style="width: 38px; height: 46px; border-radius: 12px; background: #1e2124; display: flex; align-items: center; justify-content: center; font-size: 18px; font-weight: 700; color: #f3f2ef;">K</div>
+            <div style="width: 38px; height: 46px; border-radius: 12px; background: #262a2e; border: 1.5px solid #8fb8a8; display: flex; align-items: center; justify-content: center; font-size: 18px; font-weight: 700; color: #787d82;">9</div>
+            <div style="width: 38px; height: 46px; border-radius: 12px; background: #1e2124; display: flex; align-items: center; justify-content: center; font-size: 18px; font-weight: 700; color: #787d82;">Q</div>
+          </div>
+
+          <div style="flex: 1;"></div>
+          <div style="width: 100%; background: #8fb8a8; border-radius: 999px; padding: 16px 0; text-align: center; font-size: 15.5px; font-weight: 700; color: #12201a;">Join household</div>
+        </div>
+      </x-import>
+    </div>
+
+  </section>
+
+</div>
+
+</x-dc>
+</body>
+</html>

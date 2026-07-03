@@ -1,0 +1,77 @@
+/* Design tokens — see design_handoff_babytabs/README.md for the source-of-truth mockups. */
+:root {
+	--color-bg: #15171a;
+	--color-surface: #1e2124;
+	--color-surface-alt: #262a2e;
+	--color-divider: rgba(255, 255, 255, 0.08);
+
+	--color-text-primary: #f3f2ef;
+	--color-text-secondary: #9ba0a6;
+	--color-text-tertiary: #787d82;
+	--color-text-disabled: #565b60;
+
+	--color-sage: #8fb8a8;
+	--color-sage-text-on: #12201a;
+	--color-sage-dark: #5f8a79;
+	--color-sage-tint-bg: rgba(143, 184, 168, 0.12);
+	--color-sage-tint-border: rgba(143, 184, 168, 0.35);
+
+	--color-peach: #e3a072;
+	--color-peach-text-on: #2b1a10;
+	--color-peach-tint-bg: rgba(227, 160, 114, 0.12);
+	--color-peach-tint-border: rgba(227, 160, 114, 0.35);
+
+	--color-danger: #c9776b;
+	--color-danger-bg: rgba(201, 119, 107, 0.12);
+	--color-danger-border: rgba(201, 119, 107, 0.4);
+
+	--color-diaper-pee: #8aa6d9;
+	--color-diaper-poop: #a9865f;
+
+	--color-lavender: #c99bd6;
+
+	--radius-card: 24px;
+	--radius-field: 16px;
+	--radius-pill: 999px;
+
+	--font-family:
+		'Inter', -apple-system, system-ui, sans-serif;
+}
+
+*,
+*::before,
+*::after {
+	box-sizing: border-box;
+}
+
+html,
+body {
+	height: 100%;
+}
+
+body {
+	margin: 0;
+	background: var(--color-bg);
+	color: var(--color-text-primary);
+	font-family: var(--font-family);
+	-webkit-font-smoothing: antialiased;
+	text-rendering: optimizeLegibility;
+}
+
+button,
+input {
+	font-family: inherit;
+}
+
+a {
+	color: inherit;
+}
+
+/* Shared mobile-first screen shell: full-height column, centered on wide viewports. */
+.screen {
+	min-height: 100dvh;
+	max-width: 480px;
+	margin: 0 auto;
+	display: flex;
+	flex-direction: column;
+}
