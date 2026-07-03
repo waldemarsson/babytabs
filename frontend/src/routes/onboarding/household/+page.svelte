@@ -3,6 +3,7 @@
 	import { resolve } from '$app/paths';
 	import { getMe, needsOnboarding } from '$lib/auth';
 	import { createHousehold, hasCompletedOnboarding } from '$lib/mock/state.svelte';
+	import { t } from '$lib/i18n/state.svelte';
 
 	type Status = 'loading' | 'ready';
 
@@ -44,8 +45,8 @@
 	<div class="screen">
 		<div class="content">
 			<div class="copy">
-				<h1>Set up your household</h1>
-				<p>A household shares one baby timeline between caregivers.</p>
+				<h1>{t().onboarding.household.title}</h1>
+				<p>{t().onboarding.household.subtitle}</p>
 			</div>
 
 			<button class="option-row" onclick={chooseCreate}>
@@ -56,8 +57,8 @@
 					</svg>
 				</div>
 				<div class="option-text">
-					<div class="option-title">Create a new household</div>
-					<div class="option-subtitle">Start tracking for your baby</div>
+					<div class="option-title">{t().onboarding.household.createTitle}</div>
+					<div class="option-subtitle">{t().onboarding.household.createSubtitle}</div>
 				</div>
 				<svg width="8" height="14" viewBox="0 0 8 14">
 					<path
@@ -87,8 +88,8 @@
 					</svg>
 				</div>
 				<div class="option-text">
-					<div class="option-title">Join with an invite code</div>
-					<div class="option-subtitle">Enter a code from your partner</div>
+					<div class="option-title">{t().onboarding.household.joinTitle}</div>
+					<div class="option-subtitle">{t().onboarding.household.joinSubtitle}</div>
 				</div>
 				<svg width="8" height="14" viewBox="0 0 8 14">
 					<path

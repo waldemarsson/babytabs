@@ -1,0 +1,141 @@
+// The reference dictionary — every other locale must satisfy this shape (see state.svelte.ts).
+// Leaves are either a plain string, or a function that builds a string from typed params (no
+// runtime template-parsing needed; params are just interpolated via a JS template literal).
+export const en = {
+	common: {
+		loading: 'Loading…'
+	},
+	duration: {
+		minutes: (n: number) => `${n} min`,
+		hours: (n: number) => `${n}h`,
+		hoursAndMinutes: (h: number, m: number) => `${h}h ${String(m).padStart(2, '0')}m`,
+		ago: (duration: string) => `${duration} ago`
+	},
+	auth: {
+		signIn: {
+			iconAlt: 'BabyTabs icon',
+			title: 'Sign in to BabyTabs',
+			subtitle: "We'll email you a magic link — no password needed.",
+			emailLabel: 'Email',
+			emailPlaceholder: 'you@email.com',
+			submit: 'Send magic link',
+			submitting: 'Sending…'
+		},
+		checkEmail: {
+			title: 'Check your email',
+			bodyBefore: 'We sent a magic link to ',
+			bodyAfter: '. Tap it on this device to continue.',
+			resend: 'Resend link',
+			resending: 'Resending…',
+			useDifferentEmail: 'Use a different email',
+			devNoticePrefix: "Dev mode — link isn't emailed yet:"
+		},
+		verify: {
+			verifying: 'Signing you in…',
+			success: 'Signed in! Redirecting…',
+			missingToken: 'Missing token.',
+			requestNewLink: 'Request a new link'
+		}
+	},
+	onboarding: {
+		name: {
+			title: 'What should we call you?',
+			subtitle: 'This appears next to things you log, so your partner knows who did what.',
+			fieldLabel: 'First name',
+			submit: 'Continue',
+			submitting: 'Saving…'
+		},
+		household: {
+			title: 'Set up your household',
+			subtitle: 'A household shares one baby timeline between caregivers.',
+			createTitle: 'Create a new household',
+			createSubtitle: 'Start tracking for your baby',
+			joinTitle: 'Join with an invite code',
+			joinSubtitle: 'Enter a code from your partner'
+		},
+		baby: {
+			title: 'Add your baby',
+			subtitle: 'You can add more babies later.',
+			nameLabel: "Baby's name",
+			birthDateLabel: 'Birth date',
+			birthDateFutureError: "Birth date can't be in the future.",
+			avatarColorLabel: 'Avatar color',
+			avatarColorNames: {
+				sage: 'Sage',
+				peach: 'Peach',
+				blue: 'Blue',
+				lavender: 'Lavender'
+			},
+			submit: 'Add baby'
+		},
+		invite: {
+			title: 'Invite your partner',
+			subtitle: (babyName: string) => `Share this code so they can join ${babyName}'s timeline.`,
+			defaultBabyName: 'your baby',
+			shareTitle: 'BabyTabs invite code',
+			codeLabel: 'Invite code',
+			shareCode: 'Share code',
+			copyCode: 'Copy code',
+			copied: 'Copied!',
+			skip: 'Skip for now'
+		},
+		join: {
+			title: 'Join your household',
+			subtitle: 'Enter the code your partner shared with you.',
+			submit: 'Join household'
+		}
+	},
+	today: {
+		greeting: {
+			morning: 'Good morning',
+			afternoon: 'Good afternoon',
+			evening: 'Good evening'
+		},
+		offlineBanner: "You're offline. Reconnect to start or stop timers.",
+		accountAria: 'Account',
+		hero: {
+			awakeTitle: (babyName: string) => `${babyName} is awake`,
+			awakeSubtitle: (duration: string) => `Awake for ${duration}`,
+			lastSleepLabel: 'Last sleep',
+			lastSleepSummary: (duration: string, endedAt: string) => `${duration} nap · ended ${endedAt}`
+		},
+		stats: {
+			lastFeedLabel: 'Last feed',
+			lastDiaperLabel: 'Last diaper'
+		},
+		breast: {
+			suggestedLabel: 'Suggested next breast',
+			left: 'Left',
+			right: 'Right',
+			leftAbbr: 'L',
+			rightAbbr: 'R'
+		},
+		actions: {
+			startSleep: 'Start sleep',
+			feed: 'Feed',
+			diaper: 'Diaper'
+		},
+		empty: {
+			title: 'Nothing logged yet today',
+			subtitle: 'Tap a quick action below to get started.'
+		},
+		timeline: {
+			heading: 'Today',
+			seeAll: 'See all',
+			slept: (duration: string) => `Slept ${duration}`,
+			breastfeed: (duration: string, left: number, right: number) =>
+				`Breastfed ${duration} · L${left}/R${right}`,
+			breastfeedShort: (left: number, right: number) => `Breast · L${left}/R${right}`,
+			bottle: (amountMl: number) => `Bottle ${amountMl} ml`,
+			diaper: (typeLabel: string) => `Diaper · ${typeLabel}`
+		},
+		diaperType: {
+			pee: 'Pee',
+			poop: 'Poop',
+			both: 'Both',
+			nothing: 'Nothing'
+		}
+	}
+};
+
+export type Dictionary = typeof en;

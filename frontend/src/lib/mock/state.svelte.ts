@@ -24,21 +24,30 @@ export interface Household {
 	members: HouseholdMember[];
 }
 
-export type EventType = 'sleep' | 'bottle' | 'diaper' | 'breastfeed';
+export type DiaperType = 'pee' | 'poop' | 'both' | 'nothing';
+
+// Structured event detail — kept as data, not pre-baked English, so display strings can be
+// rendered through the active locale's dictionary (see format.ts's formatEventDescription et al).
+export type EventDetail =
+	| { kind: 'sleep'; durationMinutes: number }
+	| { kind: 'bottle'; amountMl: number }
+	| { kind: 'breastfeed'; durationMinutes: number; leftMinutes: number; rightMinutes: number }
+	| { kind: 'diaper'; diaperType: DiaperType };
+
+export type FeedDetail = Extract<EventDetail, { kind: 'bottle' | 'breastfeed' }>;
 
 export interface TimelineEvent {
 	id: string;
-	type: EventType;
 	at: string; // ISO timestamp
-	description: string;
+	detail: EventDetail;
 	loggedByInitial: string;
 }
 
 interface TodaySnapshot {
 	awakeSince: string | null;
 	lastSleep: { durationMinutes: number; endedAt: string } | null;
-	lastFeed: { summary: string; at: string } | null;
-	lastDiaper: { summary: string; at: string } | null;
+	lastFeed: { detail: FeedDetail; at: string } | null;
+	lastDiaper: { diaperType: DiaperType; at: string } | null;
 	suggestedBreastSide: 'L' | 'R';
 	events: TimelineEvent[];
 }
@@ -139,36 +148,35 @@ function seedDemoToday(): TodaySnapshot {
 	return {
 		awakeSince,
 		lastSleep: { durationMinutes: 55, endedAt: awakeSince },
-		lastFeed: { summary: 'Breast · L10/R8', at: new Date(now - minutes(42)).toISOString() },
-		lastDiaper: { summary: 'Pee', at: new Date(now - minutes(65)).toISOString() },
+		lastFeed: {
+			detail: { kind: 'breastfeed', durationMinutes: 18, leftMinutes: 10, rightMinutes: 8 },
+			at: new Date(now - minutes(42)).toISOString()
+		},
+		lastDiaper: { diaperType: 'pee', at: new Date(now - minutes(65)).toISOString() },
 		suggestedBreastSide: 'R',
 		events: [
 			{
 				id: randomId(),
-				type: 'breastfeed',
+				detail: { kind: 'breastfeed', durationMinutes: 18, leftMinutes: 10, rightMinutes: 8 },
 				at: new Date(now - minutes(42)).toISOString(),
-				description: 'Breastfed 18 min · L10/R8',
 				loggedByInitial: 'M'
 			},
 			{
 				id: randomId(),
-				type: 'diaper',
+				detail: { kind: 'diaper', diaperType: 'pee' },
 				at: new Date(now - minutes(65)).toISOString(),
-				description: 'Diaper · Pee',
 				loggedByInitial: 'D'
 			},
 			{
 				id: randomId(),
-				type: 'sleep',
+				detail: { kind: 'sleep', durationMinutes: 55 },
 				at: awakeSince,
-				description: 'Slept 55 min',
 				loggedByInitial: 'M'
 			},
 			{
 				id: randomId(),
-				type: 'bottle',
+				detail: { kind: 'bottle', amountMl: 90 },
 				at: new Date(now - minutes(180)).toISOString(),
-				description: 'Bottle 90 ml',
 				loggedByInitial: 'D'
 			}
 		]
