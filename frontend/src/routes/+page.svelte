@@ -22,7 +22,8 @@
 	import { getMe, logout, needsOnboarding } from '$lib/auth';
 	import { getCurrentHousehold, type HouseholdBaby } from '$lib/households';
 	import { getEvents, getToday } from '$lib/events';
-	import { mock, seedTodayFromServer, startSleep } from '$lib/mock/state.svelte';
+	import { mock, seedTodayFromServer } from '$lib/mock/state.svelte';
+	import { startSleep, stopSleep } from '$lib/sleep';
 	import { isOnline } from '$lib/online.svelte';
 	import { t } from '$lib/i18n/state.svelte';
 
@@ -31,6 +32,10 @@
 	let status: Status = $state('loading');
 	let now = $state(new Date());
 	let baby: HouseholdBaby | null = $state(null);
+	let activeSleepEventId = $state<string | null>(null);
+	let activeSleepStartedAt = $state<string | null>(null);
+	let sleepActionPending = $state(false);
+	let sleepActionError = $state('');
 
 	$effect(() => {
 		getMe()
@@ -61,7 +66,10 @@
 						if (baby) {
 							const activeBaby = baby;
 							Promise.all([getToday(activeBaby.id), getEvents(activeBaby.id, todayUtcDateString())])
-								.then(([todayResponse, events]) => seedTodayFromServer(todayResponse, events))
+								.then(([todayResponse, events]) => {
+									seedTodayFromServer(todayResponse, events);
+									syncActiveSleepState(todayResponse);
+								})
 								.catch(() => {
 									// Real Today/timeline fetch failed (transient network/server error) —
 									// leave existing mock state as-is rather than blanking the screen.
@@ -76,6 +84,17 @@
 	/** UTC calendar date, matching the backend's day-boundary convention for `/events?date=`. */
 	function todayUtcDateString(): string {
 		return new Date().toISOString().slice(0, 10);
+	}
+
+	function syncActiveSleepState(todayResponse: Awaited<ReturnType<typeof getToday>>): void {
+		if (todayResponse.lastSleep?.isActive) {
+			activeSleepStartedAt = todayResponse.lastSleep.startedAt;
+			activeSleepEventId = todayResponse.lastSleep.eventId;
+			return;
+		}
+
+		activeSleepStartedAt = null;
+		activeSleepEventId = null;
 	}
 
 	$effect(() => {
@@ -106,9 +125,32 @@
 		goto(resolve('/login'));
 	}
 
-	function handleSleepAction() {
-		if (!today.sleepingSince) startSleep();
-		goto(resolve('/log/sleep'));
+	async function handleSleepAction() {
+		if (!baby || sleepActionPending) return;
+		sleepActionPending = true;
+		sleepActionError = '';
+		try {
+			if (!activeSleepStartedAt) {
+				const started = await startSleep(baby.id);
+				activeSleepStartedAt = started.startTime;
+				activeSleepEventId = started.id;
+				goto(resolve('/log/sleep'));
+				return;
+			}
+
+			if (!activeSleepEventId) return;
+			await stopSleep(activeSleepEventId);
+			const [todayResponse, events] = await Promise.all([
+				getToday(baby.id),
+				getEvents(baby.id, todayUtcDateString())
+			]);
+			seedTodayFromServer(todayResponse, events);
+			syncActiveSleepState(todayResponse);
+		} catch (err) {
+			sleepActionError = err instanceof Error ? err.message : String(err);
+		} finally {
+			sleepActionPending = false;
+		}
 	}
 
 	function handleFeedAction() {
@@ -136,7 +178,21 @@
 			</button>
 		</div>
 
-		{#if today.awakeSince}
+		{#if activeSleepStartedAt}
+			<div class="hero-card">
+				<div class="hero-row">
+					<div class="hero-badge">
+						<SleepIcon size={18} />
+					</div>
+					<div>
+						<div class="hero-title">{t().log.sleep.activeTitle(baby.name)}</div>
+						<div class="hero-subtitle">
+							{t().log.sleep.startedAgo(formatElapsedSince(activeSleepStartedAt, now))}
+						</div>
+					</div>
+				</div>
+			</div>
+		{:else if today.awakeSince}
 			<div class="hero-card">
 				<div class="hero-row">
 					<div class="hero-badge">
@@ -230,15 +286,15 @@
 
 		<div class="quick-actions">
 			<QuickActionButton
-				label={today.sleepingSince ? t().log.sleep.stop : t().today.actions.startSleep}
-				primary={online || !!today.sleepingSince}
-				disabled={!online && !today.sleepingSince}
+				label={activeSleepStartedAt ? t().log.sleep.stop : t().today.actions.startSleep}
+				primary={online || !!activeSleepStartedAt}
+				disabled={sleepActionPending || (!online && !activeSleepStartedAt)}
 				onclick={handleSleepAction}
 			>
 				{#snippet icon()}
 					<MoonIcon
 						size={18}
-						color={online || today.sleepingSince
+						color={online || activeSleepStartedAt
 							? 'var(--color-sage-text-on)'
 							: 'var(--color-text-secondary)'}
 					/>
@@ -255,6 +311,9 @@
 				{/snippet}
 			</QuickActionButton>
 		</div>
+		{#if sleepActionError}
+			<p role="alert" class="error">{sleepActionError}</p>
+		{/if}
 
 		{#if hasEvents}
 			<div class="timeline">
@@ -579,5 +638,11 @@
 		font-size: 14.5px;
 		color: #e5e3df;
 		flex: 1;
+	}
+
+	.error {
+		margin: 0;
+		font-size: 13px;
+		color: var(--color-danger);
 	}
 </style>
