@@ -40,6 +40,12 @@ public class EventServiceTests : IClassFixture<AuthApiFactory>
         var (userId, babyId) = await CreateUserWithBabyAsync();
         var start = DateTimeOffset.UtcNow.AddHours(-2);
         await SeedEventAsync(babyId, userId, EventType.Sleep, start, start.AddMinutes(55), "{}");
+        using var verifyScope = _factory.Services.CreateScope();
+        var verifyDb = verifyScope.ServiceProvider.GetRequiredService<AppDbContext>();
+        var sleepEventId = await verifyDb.Events
+            .Where(ev => ev.BabyId == babyId && ev.Type == EventType.Sleep)
+            .Select(ev => ev.Id)
+            .SingleAsync(TestContext.Current.CancellationToken);
         using var scope = _factory.Services.CreateScope();
         var service = scope.ServiceProvider.GetRequiredService<IEventService>();
 
@@ -47,6 +53,7 @@ public class EventServiceTests : IClassFixture<AuthApiFactory>
 
         Assert.True(result.TryGetValue(out var summary, out _));
         Assert.NotNull(summary.LastSleep);
+        Assert.Equal(sleepEventId, summary.LastSleep.EventId);
         Assert.False(summary.LastSleep.IsActive);
         Assert.Equal(55, summary.LastSleep.DurationMinutes);
     }
@@ -57,6 +64,12 @@ public class EventServiceTests : IClassFixture<AuthApiFactory>
         var (userId, babyId) = await CreateUserWithBabyAsync();
         var start = DateTimeOffset.UtcNow.AddMinutes(-30);
         await SeedEventAsync(babyId, userId, EventType.Sleep, start, null, "{}");
+        using var verifyScope = _factory.Services.CreateScope();
+        var verifyDb = verifyScope.ServiceProvider.GetRequiredService<AppDbContext>();
+        var sleepEventId = await verifyDb.Events
+            .Where(ev => ev.BabyId == babyId && ev.Type == EventType.Sleep)
+            .Select(ev => ev.Id)
+            .SingleAsync(TestContext.Current.CancellationToken);
         using var scope = _factory.Services.CreateScope();
         var service = scope.ServiceProvider.GetRequiredService<IEventService>();
 
@@ -64,6 +77,7 @@ public class EventServiceTests : IClassFixture<AuthApiFactory>
 
         Assert.True(result.TryGetValue(out var summary, out _));
         Assert.True(summary.LastSleep!.IsActive);
+        Assert.Equal(sleepEventId, summary.LastSleep.EventId);
         Assert.Null(summary.LastSleep.DurationMinutes);
     }
 
@@ -295,6 +309,164 @@ public class EventServiceTests : IClassFixture<AuthApiFactory>
         var validation = Assert.IsType<ValidationException>(error);
         Assert.NotNull(validation.Failures);
         Assert.True(validation.Failures.ContainsKey("amountMl"));
+    }
+
+    [Fact]
+    public async Task StartSleepAsync_Should_PersistOpenSleepEvent()
+    {
+        var (userId, babyId) = await CreateUserWithBabyAsync();
+        var expectedStart = _factory.TimeProvider.GetUtcNow();
+        using var scope = _factory.Services.CreateScope();
+        var service = scope.ServiceProvider.GetRequiredService<IEventService>();
+
+        var result = await service.StartSleepAsync(userId, babyId, TestContext.Current.CancellationToken);
+
+        Assert.True(result.TryGetValue(out var record, out _));
+        Assert.Equal(EventType.Sleep, record.Type);
+        Assert.Equal(expectedStart, record.StartTime);
+        Assert.Null(record.EndTime);
+        var detail = Assert.IsType<SleepDetailRecord>(record.Detail);
+        Assert.True(detail.IsActive);
+    }
+
+    [Fact]
+    public async Task StartSleepAsync_Should_ReturnConflict_WhenAlreadyActive()
+    {
+        var (userId, babyId) = await CreateUserWithBabyAsync();
+        using var scope = _factory.Services.CreateScope();
+        var service = scope.ServiceProvider.GetRequiredService<IEventService>();
+
+        var first = await service.StartSleepAsync(userId, babyId, TestContext.Current.CancellationToken);
+        var second = await service.StartSleepAsync(userId, babyId, TestContext.Current.CancellationToken);
+
+        Assert.True(first.TryGetValue(out _, out _));
+        Assert.False(second.TryGetValue(out _, out var error));
+        _ = Assert.IsType<ConflictException>(error);
+
+        using var verifyScope = _factory.Services.CreateScope();
+        var db = verifyScope.ServiceProvider.GetRequiredService<AppDbContext>();
+        var activeCount = await db.Events.CountAsync(
+            ev => ev.BabyId == babyId && ev.Type == EventType.Sleep && ev.EndTime == null && ev.DeletedAt == null,
+            TestContext.Current.CancellationToken);
+        Assert.Equal(1, activeCount);
+    }
+
+    [Fact]
+    public async Task StartSleepAsync_Should_ReturnNotFound_ForUnknownBaby()
+    {
+        var (userId, _) = await CreateUserWithBabyAsync();
+        using var scope = _factory.Services.CreateScope();
+        var service = scope.ServiceProvider.GetRequiredService<IEventService>();
+
+        var result = await service.StartSleepAsync(userId, Guid.NewGuid(), TestContext.Current.CancellationToken);
+
+        Assert.False(result.TryGetValue(out _, out var error));
+        _ = Assert.IsType<NotFoundException>(error);
+    }
+
+    [Fact]
+    public async Task StartSleepAsync_Should_ReturnForbidden_ForBabyInAnotherHousehold()
+    {
+        var (_, babyId) = await CreateUserWithBabyAsync();
+        var (outsiderId, _) = await CreateUserWithBabyAsync();
+        using var scope = _factory.Services.CreateScope();
+        var service = scope.ServiceProvider.GetRequiredService<IEventService>();
+
+        var result = await service.StartSleepAsync(outsiderId, babyId, TestContext.Current.CancellationToken);
+
+        Assert.False(result.TryGetValue(out _, out var error));
+        _ = Assert.IsType<ForbiddenException>(error);
+    }
+
+    [Fact]
+    public async Task StopSleepAsync_Should_CloseActiveSleepEvent()
+    {
+        var (userId, babyId) = await CreateUserWithBabyAsync();
+        var expectedEnd = _factory.TimeProvider.GetUtcNow();
+        using var scope = _factory.Services.CreateScope();
+        var service = scope.ServiceProvider.GetRequiredService<IEventService>();
+
+        var started = await service.StartSleepAsync(userId, babyId, TestContext.Current.CancellationToken);
+        Assert.True(started.TryGetValue(out var activeEvent, out _));
+
+        var stopped = await service.StopSleepAsync(userId, activeEvent.Id, TestContext.Current.CancellationToken);
+
+        Assert.True(stopped.TryGetValue(out var record, out _));
+        Assert.Equal(activeEvent.Id, record.Id);
+        Assert.Equal(expectedEnd, record.EndTime);
+        var detail = Assert.IsType<SleepDetailRecord>(record.Detail);
+        Assert.False(detail.IsActive);
+    }
+
+    [Fact]
+    public async Task StopSleepAsync_Should_ReturnNotFound_ForUnknownEvent()
+    {
+        var (userId, _) = await CreateUserWithBabyAsync();
+        using var scope = _factory.Services.CreateScope();
+        var service = scope.ServiceProvider.GetRequiredService<IEventService>();
+
+        var result = await service.StopSleepAsync(userId, Guid.NewGuid(), TestContext.Current.CancellationToken);
+
+        Assert.False(result.TryGetValue(out _, out var error));
+        _ = Assert.IsType<NotFoundException>(error);
+    }
+
+    [Fact]
+    public async Task StopSleepAsync_Should_ReturnNotFound_ForNonSleepEvent()
+    {
+        var (userId, babyId) = await CreateUserWithBabyAsync();
+        var bottleAt = new DateTimeOffset(2026, 7, 3, 12, 0, 0, TimeSpan.Zero);
+        await SeedEventAsync(babyId, userId, EventType.Feed, bottleAt, bottleAt, SerializeBottleFeedData(new BottleFeedData(90)));
+        using var scope = _factory.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+        var bottleEventId = await db.Events
+            .Where(ev => ev.BabyId == babyId && ev.Type == EventType.Feed)
+            .Select(ev => ev.Id)
+            .SingleAsync(TestContext.Current.CancellationToken);
+        var service = scope.ServiceProvider.GetRequiredService<IEventService>();
+
+        var result = await service.StopSleepAsync(userId, bottleEventId, TestContext.Current.CancellationToken);
+
+        Assert.False(result.TryGetValue(out _, out var error));
+        _ = Assert.IsType<NotFoundException>(error);
+    }
+
+    [Fact]
+    public async Task StopSleepAsync_Should_ReturnConflict_WhenSleepAlreadyClosed()
+    {
+        var (userId, babyId) = await CreateUserWithBabyAsync();
+        var start = new DateTimeOffset(2026, 7, 3, 10, 0, 0, TimeSpan.Zero);
+        await SeedEventAsync(babyId, userId, EventType.Sleep, start, start.AddMinutes(30), "{}");
+        using var scope = _factory.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+        var eventId = await db.Events
+            .Where(ev => ev.BabyId == babyId && ev.Type == EventType.Sleep)
+            .Select(ev => ev.Id)
+            .SingleAsync(TestContext.Current.CancellationToken);
+        var service = scope.ServiceProvider.GetRequiredService<IEventService>();
+
+        var result = await service.StopSleepAsync(userId, eventId, TestContext.Current.CancellationToken);
+
+        Assert.False(result.TryGetValue(out _, out var error));
+        _ = Assert.IsType<ConflictException>(error);
+    }
+
+    [Fact]
+    public async Task StopSleepAsync_Should_ReturnForbidden_ForEventInAnotherHousehold()
+    {
+        var (userId, babyId) = await CreateUserWithBabyAsync();
+        var (outsiderId, _) = await CreateUserWithBabyAsync();
+        using var setupScope = _factory.Services.CreateScope();
+        var setupService = setupScope.ServiceProvider.GetRequiredService<IEventService>();
+        var started = await setupService.StartSleepAsync(userId, babyId, TestContext.Current.CancellationToken);
+        Assert.True(started.TryGetValue(out var sleepEvent, out _));
+
+        using var outsiderScope = _factory.Services.CreateScope();
+        var outsiderService = outsiderScope.ServiceProvider.GetRequiredService<IEventService>();
+        var result = await outsiderService.StopSleepAsync(outsiderId, sleepEvent.Id, TestContext.Current.CancellationToken);
+
+        Assert.False(result.TryGetValue(out _, out var error));
+        _ = Assert.IsType<ForbiddenException>(error);
     }
 
     [Fact]
