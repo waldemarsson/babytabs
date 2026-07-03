@@ -60,7 +60,7 @@ public sealed class MagicLinkTokenService(
         var now = timeProvider.GetUtcNow();
         if (token is null || token.IsConsumed || token.IsExpired(now))
         {
-            return ServiceError.Unauthorized("The login link is invalid or has expired.");
+            return new UnauthorizedException("The login link is invalid or has expired.");
         }
 
         token.ConsumedAt = now;
