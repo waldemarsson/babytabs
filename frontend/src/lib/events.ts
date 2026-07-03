@@ -21,6 +21,7 @@ export type FeedSummary =
 	| { kind: 'bottle'; at: string; amountMl: number }
 	| {
 			kind: 'breastfeed';
+			eventId: string | null;
 			at: string;
 			isActive: boolean;
 			leftMinutes: number;
