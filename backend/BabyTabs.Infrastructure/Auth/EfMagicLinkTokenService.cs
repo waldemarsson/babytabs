@@ -9,11 +9,12 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
 
 /// <summary>
-/// Issues and validates single-use magic-link login tokens.
-/// Raw tokens are cryptographically random and only ever exist client-side and in transit;
-/// the DB stores just their SHA-256 hash, so no one who reads the DB can log in as a user.
+/// EF Core-backed <see cref="IMagicLinkTokenService"/>: issues and validates single-use
+/// magic-link login tokens against <see cref="AppDbContext"/>. Raw tokens are cryptographically
+/// random and only ever exist client-side and in transit; the DB stores just their SHA-256 hash,
+/// so no one who reads the DB can log in as a user.
 /// </summary>
-public sealed class MagicLinkTokenService(
+public sealed class EfMagicLinkTokenService(
     AppDbContext db,
     TimeProvider timeProvider,
     IOptions<MagicLinkOptions> options) : IMagicLinkTokenService
