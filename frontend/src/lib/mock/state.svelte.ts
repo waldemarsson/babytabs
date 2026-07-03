@@ -3,6 +3,8 @@
 // eventually return so swapping this module for real fetch calls is a contained change.
 // Persisted to localStorage purely so a page refresh during dev doesn't lose progress.
 
+import { SvelteDate } from 'svelte/reactivity';
+
 export type AvatarColor = 'sage' | 'peach' | 'blue' | 'lavender';
 
 export interface Baby {
@@ -266,14 +268,14 @@ export function undoLastEvent(): void {
 }
 
 export function logDiaper(diaperType: DiaperType): void {
-	const at = new Date().toISOString();
+	const at = new SvelteDate().toISOString();
 	mock.today.lastDiaper = { diaperType, at };
 	addEvent({ kind: 'diaper', diaperType }, at);
 	persist();
 }
 
 export function logBottle(amountMl: number): void {
-	const at = new Date().toISOString();
+	const at = new SvelteDate().toISOString();
 	const detail: EventDetail = { kind: 'bottle', amountMl };
 	mock.today.lastFeed = { detail, at };
 	addEvent(detail, at);
@@ -281,7 +283,7 @@ export function logBottle(amountMl: number): void {
 }
 
 export function startSleep(): void {
-	mock.today.sleepingSince = new Date().toISOString();
+	mock.today.sleepingSince = new SvelteDate().toISOString();
 	mock.today.awakeSince = null;
 	persist();
 }
@@ -296,10 +298,10 @@ export function stopSleep(): StopSleepResult {
 	const startedAt = mock.today.sleepingSince;
 	if (!startedAt) throw new Error('No active sleep session.');
 
-	const endedAt = new Date().toISOString();
+	const endedAt = new SvelteDate().toISOString();
 	const durationMinutes = Math.max(
 		1,
-		Math.round((new Date(endedAt).getTime() - new Date(startedAt).getTime()) / 60_000)
+		Math.round((new SvelteDate(endedAt).getTime() - new SvelteDate(startedAt).getTime()) / 60_000)
 	);
 
 	mock.today.lastSleep = { durationMinutes, endedAt };
@@ -312,7 +314,7 @@ export function stopSleep(): StopSleepResult {
 }
 
 export function startBreastfeed(side: BreastSide): void {
-	const now = new Date().toISOString();
+	const now = new SvelteDate().toISOString();
 	mock.today.activeBreastfeed = { segments: [{ side, startedAt: now, endedAt: null }] };
 	persist();
 }
@@ -322,7 +324,7 @@ export function switchBreastfeedSide(): void {
 	const current = active?.segments[active.segments.length - 1];
 	if (!active || !current) return;
 
-	const now = new Date().toISOString();
+	const now = new SvelteDate().toISOString();
 	current.endedAt = now;
 	const nextSide: BreastSide = current.side === 'L' ? 'R' : 'L';
 	active.segments = [...active.segments, { side: nextSide, startedAt: now, endedAt: null }];
@@ -346,7 +348,7 @@ export function finishBreastfeed(): FinishBreastfeedResult {
 
 	const nowMs = Date.now();
 	const last = active.segments[active.segments.length - 1];
-	if (last && !last.endedAt) last.endedAt = new Date(nowMs).toISOString();
+	if (last && !last.endedAt) last.endedAt = new SvelteDate(nowMs).toISOString();
 
 	const totalFor = (side: BreastSide) =>
 		Math.round(
@@ -357,7 +359,7 @@ export function finishBreastfeed(): FinishBreastfeedResult {
 	const leftMinutes = totalFor('L');
 	const rightMinutes = totalFor('R');
 	const durationMinutes = leftMinutes + rightMinutes;
-	const at = new Date(nowMs).toISOString();
+	const at = new SvelteDate(nowMs).toISOString();
 	const startingSide = active.segments[0]?.side ?? 'L';
 
 	const detail: EventDetail = { kind: 'breastfeed', durationMinutes, leftMinutes, rightMinutes };

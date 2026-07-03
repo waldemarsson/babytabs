@@ -2,11 +2,13 @@
 	import { goto } from '$app/navigation';
 	import { resolve } from '$app/paths';
 	import Avatar from '$lib/components/Avatar.svelte';
+	import OfflineBanner from '$lib/components/OfflineBanner.svelte';
 	import QuickActionButton from '$lib/components/QuickActionButton.svelte';
 	import SleepIcon from '$lib/components/icons/SleepIcon.svelte';
 	import MoonIcon from '$lib/components/icons/MoonIcon.svelte';
 	import BottleIcon from '$lib/components/icons/BottleIcon.svelte';
 	import DiaperIcon from '$lib/components/icons/DiaperIcon.svelte';
+	import BreastIcon from '$lib/components/icons/BreastIcon.svelte';
 	import {
 		formatClockTime,
 		formatDiaperType,
@@ -18,14 +20,14 @@
 		greeting
 	} from '$lib/format';
 	import { getMe, logout, needsOnboarding } from '$lib/auth';
-	import { mock, hasCompletedOnboarding, getActiveBaby } from '$lib/mock/state.svelte';
+	import { mock, hasCompletedOnboarding, getActiveBaby, startSleep } from '$lib/mock/state.svelte';
+	import { isOnline } from '$lib/online.svelte';
 	import { t } from '$lib/i18n/state.svelte';
 
 	type Status = 'loading' | 'ready';
 
 	let status: Status = $state('loading');
 	let now = $state(new Date());
-	let online = $state(true);
 
 	$effect(() => {
 		getMe()
@@ -52,18 +54,7 @@
 		return () => clearInterval(id);
 	});
 
-	$effect(() => {
-		online = navigator.onLine;
-		const goOnline = () => (online = true);
-		const goOffline = () => (online = false);
-		window.addEventListener('online', goOnline);
-		window.addEventListener('offline', goOffline);
-		return () => {
-			window.removeEventListener('online', goOnline);
-			window.removeEventListener('offline', goOffline);
-		};
-	});
-
+	const online = $derived(isOnline());
 	const baby = $derived(getActiveBaby());
 	const today = $derived(mock.today);
 	const hasEvents = $derived(today.events.length > 0);
@@ -86,25 +77,25 @@
 		await logout();
 		goto(resolve('/login'));
 	}
+
+	function handleSleepAction() {
+		if (!today.sleepingSince) startSleep();
+		goto(resolve('/log/sleep'));
+	}
+
+	function handleFeedAction() {
+		goto(resolve(today.activeBreastfeed ? '/log/feed/breastfeed' : '/log/feed'));
+	}
+
+	function handleDiaperAction() {
+		goto(resolve('/log/diaper'));
+	}
 </script>
 
 {#if status === 'ready' && baby}
 	<div class="screen today">
 		{#if !online}
-			<div class="offline-banner">
-				<svg width="16" height="16" viewBox="0 0 16 16">
-					<path
-						d="M1 5.5C4 2.5 12 2.5 15 5.5M3.5 8C5.5 6 10.5 6 12.5 8M6 10.5C7 9.5 9 9.5 10 10.5"
-						stroke="var(--color-danger)"
-						stroke-width="1.6"
-						fill="none"
-						stroke-linecap="round"
-					/>
-					<circle cx="8" cy="13" r="1.1" fill="var(--color-danger)" />
-					<path d="M1 1l14 14" stroke="var(--color-danger)" stroke-width="1.6" />
-				</svg>
-				<span>{t().common.offlineBanner}</span>
-			</div>
+			<OfflineBanner />
 		{/if}
 
 		<div class="header">
@@ -186,20 +177,27 @@
 		{/if}
 
 		<div class="quick-actions">
-			<QuickActionButton label={t().today.actions.startSleep} primary={online} disabled={!online}>
+			<QuickActionButton
+				label={today.sleepingSince ? t().log.sleep.stop : t().today.actions.startSleep}
+				primary={online || !!today.sleepingSince}
+				disabled={!online && !today.sleepingSince}
+				onclick={handleSleepAction}
+			>
 				{#snippet icon()}
 					<MoonIcon
 						size={18}
-						color={online ? 'var(--color-sage-text-on)' : 'var(--color-text-secondary)'}
+						color={online || today.sleepingSince
+							? 'var(--color-sage-text-on)'
+							: 'var(--color-text-secondary)'}
 					/>
 				{/snippet}
 			</QuickActionButton>
-			<QuickActionButton label={t().today.actions.feed}>
+			<QuickActionButton label={t().today.actions.feed} onclick={handleFeedAction}>
 				{#snippet icon()}
 					<BottleIcon size={18} />
 				{/snippet}
 			</QuickActionButton>
-			<QuickActionButton label={t().today.actions.diaper}>
+			<QuickActionButton label={t().today.actions.diaper} onclick={handleDiaperAction}>
 				{#snippet icon()}
 					<DiaperIcon size={18} />
 				{/snippet}
@@ -219,7 +217,9 @@
 							<div class="timeline-icon" style:background={eventIconBackground(event.detail.kind)}>
 								{#if event.detail.kind === 'sleep'}
 									<SleepIcon size={12} />
-								{:else if event.detail.kind === 'bottle' || event.detail.kind === 'breastfeed'}
+								{:else if event.detail.kind === 'breastfeed'}
+									<BreastIcon size={12} />
+								{:else if event.detail.kind === 'bottle'}
 									<BottleIcon size={12} />
 								{:else}
 									<DiaperIcon size={11} strokeWidth={1.8} />
@@ -244,22 +244,6 @@
 	.today {
 		padding: 60px 20px 40px;
 		gap: 16px;
-	}
-
-	.offline-banner {
-		background: rgba(201, 119, 107, 0.14);
-		border: 1px solid rgba(201, 119, 107, 0.35);
-		border-radius: 16px;
-		padding: 12px 14px;
-		display: flex;
-		align-items: center;
-		gap: 10px;
-	}
-
-	.offline-banner span {
-		font-size: 12.5px;
-		color: #e0b3ac;
-		line-height: 1.4;
 	}
 
 	.header {
