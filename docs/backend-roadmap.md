@@ -69,7 +69,7 @@ which resets on reload and never touches the server) into the real product descr
 | R3 — Diaper endpoint + wire diaper flow | ✅ done |
 | R4 — Bottle endpoint + wire bottle flow | ✅ done |
 | R5 — Sleep start/stop + wire sleep flow | ✅ done |
-| R6 — Breastfeed start/switch/finish + recommendation + wire breastfeed flow | ⬜ not started |
+| R6 — Breastfeed start/switch/finish + recommendation + wire breastfeed flow | ✅ done |
 | R7 — Edit/delete events | ⬜ not started |
 | R8 — "Who logged it" attribution in timeline/Today responses | ⬜ not started |
 | R9 — PWA (manifest, service worker, install, icons) | ⬜ not started |
