@@ -1,5 +1,6 @@
 <script lang="ts">
-	import { getMe, logout, type MeResponse } from '$lib/auth';
+	import { goto } from '$app/navigation';
+	import { getMe, logout, needsOnboarding, type MeResponse } from '$lib/auth';
 
 	type Status = 'loading' | 'ok' | 'error';
 
@@ -19,7 +20,14 @@
 			});
 
 		getMe()
-			.then((result) => (me = result))
+			.then((result) => {
+				if (result && needsOnboarding(result)) {
+					goto('/onboarding');
+					return;
+				}
+
+				me = result;
+			})
 			.catch(() => (me = null));
 	});
 
