@@ -2,8 +2,9 @@ namespace BabyTabs.Api.IntegrationTests;
 
 using System.Net;
 using System.Net.Http.Json;
-using System.Text.Json;
 using BabyTabs.Api.Auth;
+using BabyTabs.Api.Babies;
+using BabyTabs.Api.Events;
 using BabyTabs.Domain.Events;
 using BabyTabs.Infrastructure.Persistence;
 using Microsoft.Extensions.DependencyInjection;
@@ -20,14 +21,14 @@ public class EventEndpointsTests : IClassFixture<AuthApiFactory>
     {
         var (client, babyId) = await SignInWithBabyAsync();
 
-        var response = await client.GetAsync($"/api/v1/babies/{babyId}/today");
+        var response = await client.GetAsync($"/api/v1/babies/{babyId}/today", TestContext.Current.CancellationToken);
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
-        using var json = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
-        Assert.Equal(JsonValueKind.Null, json.RootElement.GetProperty("lastSleep").ValueKind);
-        Assert.Equal(JsonValueKind.Null, json.RootElement.GetProperty("lastFeed").ValueKind);
-        Assert.Equal(JsonValueKind.Null, json.RootElement.GetProperty("lastDiaper").ValueKind);
-        Assert.Equal(JsonValueKind.Null, json.RootElement.GetProperty("suggestedNextBreastSide").ValueKind);
+        var body = await response.Content.ReadFromJsonAsync<TodayResponse>(AuthApiFactory.JsonOptions, TestContext.Current.CancellationToken);
+        Assert.Null(body!.LastSleep);
+        Assert.Null(body.LastFeed);
+        Assert.Null(body.LastDiaper);
+        Assert.Null(body.SuggestedNextBreastSide);
     }
 
     [Fact]
@@ -38,14 +39,13 @@ public class EventEndpointsTests : IClassFixture<AuthApiFactory>
         await SeedEventAsync(babyId, EventType.Diaper, now.AddMinutes(-10), now.AddMinutes(-10), """{"pee":true,"poop":false}""");
         await SeedEventAsync(babyId, EventType.Feed, now.AddMinutes(-5), now.AddMinutes(-5), """{"feedType":"bottle","amountMl":90}""");
 
-        var response = await client.GetAsync($"/api/v1/babies/{babyId}/today");
+        var response = await client.GetAsync($"/api/v1/babies/{babyId}/today", TestContext.Current.CancellationToken);
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
-        using var json = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
-        Assert.Equal("pee", json.RootElement.GetProperty("lastDiaper").GetProperty("diaperType").GetString());
-        var lastFeed = json.RootElement.GetProperty("lastFeed");
-        Assert.Equal("bottle", lastFeed.GetProperty("kind").GetString());
-        Assert.Equal(90, lastFeed.GetProperty("amountMl").GetInt32());
+        var body = await response.Content.ReadFromJsonAsync<TodayResponse>(AuthApiFactory.JsonOptions, TestContext.Current.CancellationToken);
+        Assert.Equal("pee", body!.LastDiaper!.DiaperType);
+        var lastFeed = Assert.IsType<BottleFeedSummaryResponse>(body.LastFeed);
+        Assert.Equal(90, lastFeed.AmountMl);
     }
 
     [Fact]
@@ -53,7 +53,7 @@ public class EventEndpointsTests : IClassFixture<AuthApiFactory>
     {
         var (client, _) = await SignInWithBabyAsync();
 
-        var response = await client.GetAsync($"/api/v1/babies/{Guid.NewGuid()}/today");
+        var response = await client.GetAsync($"/api/v1/babies/{Guid.NewGuid()}/today", TestContext.Current.CancellationToken);
 
         Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
     }
@@ -64,7 +64,7 @@ public class EventEndpointsTests : IClassFixture<AuthApiFactory>
         var (_, babyId) = await SignInWithBabyAsync();
         var (outsider, _) = await SignInWithBabyAsync();
 
-        var response = await outsider.GetAsync($"/api/v1/babies/{babyId}/today");
+        var response = await outsider.GetAsync($"/api/v1/babies/{babyId}/today", TestContext.Current.CancellationToken);
 
         Assert.Equal(HttpStatusCode.Forbidden, response.StatusCode);
     }
@@ -74,7 +74,7 @@ public class EventEndpointsTests : IClassFixture<AuthApiFactory>
     {
         var client = _factory.CreateClient();
 
-        var response = await client.GetAsync($"/api/v1/babies/{Guid.NewGuid()}/today");
+        var response = await client.GetAsync($"/api/v1/babies/{Guid.NewGuid()}/today", TestContext.Current.CancellationToken);
 
         Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
     }
@@ -84,10 +84,10 @@ public class EventEndpointsTests : IClassFixture<AuthApiFactory>
     {
         var (client, babyId) = await SignInWithBabyAsync();
 
-        var response = await client.GetAsync($"/api/v1/babies/{babyId}/events?date=2026-07-02");
+        var response = await client.GetAsync($"/api/v1/babies/{babyId}/events?date=2026-07-02", TestContext.Current.CancellationToken);
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
-        var body = await response.Content.ReadFromJsonAsync<JsonElement[]>();
+        var body = await response.Content.ReadFromJsonAsync<EventResponse[]>(AuthApiFactory.JsonOptions, TestContext.Current.CancellationToken);
         Assert.Empty(body!);
     }
 
@@ -99,16 +99,16 @@ public class EventEndpointsTests : IClassFixture<AuthApiFactory>
         await SeedEventAsync(babyId, EventType.Diaper, day.AddHours(10), day.AddHours(10), """{"pee":true,"poop":false}""");
         await SeedEventAsync(babyId, EventType.Diaper, day.AddHours(15), day.AddHours(15), """{"pee":false,"poop":true}""");
 
-        var response = await client.GetAsync($"/api/v1/babies/{babyId}/events?date=2026-07-02");
+        var response = await client.GetAsync($"/api/v1/babies/{babyId}/events?date=2026-07-02", TestContext.Current.CancellationToken);
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
-        using var json = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
-        var events = json.RootElement.EnumerateArray().ToList();
-        Assert.Equal(2, events.Count);
-        Assert.Equal("poop", events[0].GetProperty("detail").GetProperty("diaperType").GetString());
-        Assert.Equal("pee", events[1].GetProperty("detail").GetProperty("diaperType").GetString());
-        Assert.Equal("diaper", events[0].GetProperty("type").GetString());
-        Assert.Equal("diaper", events[0].GetProperty("detail").GetProperty("kind").GetString());
+        var events = await response.Content.ReadFromJsonAsync<EventResponse[]>(AuthApiFactory.JsonOptions, TestContext.Current.CancellationToken);
+        Assert.Equal(2, events!.Length);
+        var firstDetail = Assert.IsType<DiaperDetailResponse>(events[0].Detail);
+        var secondDetail = Assert.IsType<DiaperDetailResponse>(events[1].Detail);
+        Assert.Equal("poop", firstDetail.DiaperType);
+        Assert.Equal("pee", secondDetail.DiaperType);
+        Assert.Equal(EventType.Diaper, events[0].Type);
     }
 
     [Fact]
@@ -119,9 +119,9 @@ public class EventEndpointsTests : IClassFixture<AuthApiFactory>
         await SeedEventAsync(babyId, EventType.Diaper, dayStart.AddSeconds(-1), dayStart.AddSeconds(-1), """{"pee":true,"poop":false}""");
         await SeedEventAsync(babyId, EventType.Diaper, dayStart.AddDays(1), dayStart.AddDays(1), """{"pee":true,"poop":false}""");
 
-        var response = await client.GetAsync($"/api/v1/babies/{babyId}/events?date=2026-07-02");
+        var response = await client.GetAsync($"/api/v1/babies/{babyId}/events?date=2026-07-02", TestContext.Current.CancellationToken);
 
-        var body = await response.Content.ReadFromJsonAsync<JsonElement[]>();
+        var body = await response.Content.ReadFromJsonAsync<EventResponse[]>(AuthApiFactory.JsonOptions, TestContext.Current.CancellationToken);
         Assert.Empty(body!);
     }
 
@@ -130,7 +130,7 @@ public class EventEndpointsTests : IClassFixture<AuthApiFactory>
     {
         var (client, babyId) = await SignInWithBabyAsync();
 
-        var response = await client.GetAsync($"/api/v1/babies/{babyId}/events?date=not-a-date");
+        var response = await client.GetAsync($"/api/v1/babies/{babyId}/events?date=not-a-date", TestContext.Current.CancellationToken);
 
         Assert.Equal(HttpStatusCode.UnprocessableEntity, response.StatusCode);
     }
@@ -140,7 +140,7 @@ public class EventEndpointsTests : IClassFixture<AuthApiFactory>
     {
         var (client, babyId) = await SignInWithBabyAsync();
 
-        var response = await client.GetAsync($"/api/v1/babies/{babyId}/events");
+        var response = await client.GetAsync($"/api/v1/babies/{babyId}/events", TestContext.Current.CancellationToken);
 
         Assert.Equal(HttpStatusCode.UnprocessableEntity, response.StatusCode);
     }
@@ -150,7 +150,7 @@ public class EventEndpointsTests : IClassFixture<AuthApiFactory>
     {
         var client = _factory.CreateClient();
 
-        var response = await client.GetAsync($"/api/v1/babies/{Guid.NewGuid()}/events?date=2026-07-02");
+        var response = await client.GetAsync($"/api/v1/babies/{Guid.NewGuid()}/events?date=2026-07-02", TestContext.Current.CancellationToken);
 
         Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
     }
@@ -174,7 +174,7 @@ public class EventEndpointsTests : IClassFixture<AuthApiFactory>
             avatarColor = "sage"
         });
         Assert.Equal(HttpStatusCode.OK, createBaby.StatusCode);
-        var baby = await createBaby.Content.ReadFromJsonAsync<BabyResponseBody>();
+        var baby = await createBaby.Content.ReadFromJsonAsync<BabyResponse>(AuthApiFactory.JsonOptions);
 
         return (client, baby!.Id);
     }
@@ -205,6 +205,4 @@ public class EventEndpointsTests : IClassFixture<AuthApiFactory>
         });
         _ = await db.SaveChangesAsync();
     }
-
-    private sealed record BabyResponseBody(Guid Id, string Name, string BirthDate, string AvatarColor);
 }

@@ -20,20 +20,20 @@ public class UserServiceTests : IClassFixture<AuthApiFactory>
     {
         var email = $"user-service-{Guid.NewGuid()}@example.com";
         var client = _factory.CreateClient();
-        _ = await client.PostAsJsonAsync("/api/v1/auth/request-link", new RequestLinkRequest(email));
+        _ = await client.PostAsJsonAsync("/api/v1/auth/request-link", new RequestLinkRequest(email), TestContext.Current.CancellationToken);
 
         using var scope = _factory.Services.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
         var service = scope.ServiceProvider.GetRequiredService<IUserService>();
-        var user = await db.Users.SingleAsync(u => u.Email == email);
+        var user = await db.Users.SingleAsync(u => u.Email == email, TestContext.Current.CancellationToken);
 
-        var result = await service.UpdateNameAsync(user.Id, "Baby Tabs");
+        var result = await service.UpdateNameAsync(user.Id, "Baby Tabs", TestContext.Current.CancellationToken);
 
         Assert.True(result.TryGetValue(out var updated, out var error));
         Assert.Null(error);
         Assert.Equal("Baby Tabs", updated.Name);
 
-        var persisted = await db.Users.SingleAsync(u => u.Id == user.Id);
+        var persisted = await db.Users.SingleAsync(u => u.Id == user.Id, TestContext.Current.CancellationToken);
         Assert.Equal("Baby Tabs", persisted.Name);
     }
 
@@ -43,7 +43,7 @@ public class UserServiceTests : IClassFixture<AuthApiFactory>
         using var scope = _factory.Services.CreateScope();
         var service = scope.ServiceProvider.GetRequiredService<IUserService>();
 
-        var result = await service.UpdateNameAsync(Guid.NewGuid(), "Missing User");
+        var result = await service.UpdateNameAsync(Guid.NewGuid(), "Missing User", TestContext.Current.CancellationToken);
 
         Assert.False(result.TryGetValue(out _, out var error));
         var notFound = Assert.IsType<NotFoundException>(error);
@@ -55,14 +55,14 @@ public class UserServiceTests : IClassFixture<AuthApiFactory>
     {
         var email = $"user-service-trim-{Guid.NewGuid()}@example.com";
         var client = _factory.CreateClient();
-        _ = await client.PostAsJsonAsync("/api/v1/auth/request-link", new RequestLinkRequest(email));
+        _ = await client.PostAsJsonAsync("/api/v1/auth/request-link", new RequestLinkRequest(email), TestContext.Current.CancellationToken);
 
         using var scope = _factory.Services.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
         var service = scope.ServiceProvider.GetRequiredService<IUserService>();
-        var user = await db.Users.SingleAsync(u => u.Email == email);
+        var user = await db.Users.SingleAsync(u => u.Email == email, TestContext.Current.CancellationToken);
 
-        var result = await service.UpdateNameAsync(user.Id, "  Baby Tabs  ");
+        var result = await service.UpdateNameAsync(user.Id, "  Baby Tabs  ", TestContext.Current.CancellationToken);
 
         Assert.True(result.TryGetValue(out var updated, out _));
         Assert.Equal("Baby Tabs", updated.Name);
@@ -73,14 +73,14 @@ public class UserServiceTests : IClassFixture<AuthApiFactory>
     {
         var email = $"user-service-getbyid-{Guid.NewGuid()}@example.com";
         var client = _factory.CreateClient();
-        _ = await client.PostAsJsonAsync("/api/v1/auth/request-link", new RequestLinkRequest(email));
+        _ = await client.PostAsJsonAsync("/api/v1/auth/request-link", new RequestLinkRequest(email), TestContext.Current.CancellationToken);
 
         using var scope = _factory.Services.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
         var service = scope.ServiceProvider.GetRequiredService<IUserService>();
-        var user = await db.Users.SingleAsync(u => u.Email == email);
+        var user = await db.Users.SingleAsync(u => u.Email == email, TestContext.Current.CancellationToken);
 
-        var found = await service.GetByIdAsync(user.Id);
+        var found = await service.GetByIdAsync(user.Id, TestContext.Current.CancellationToken);
 
         Assert.NotNull(found);
         Assert.Equal(email, found.Email);
@@ -92,7 +92,7 @@ public class UserServiceTests : IClassFixture<AuthApiFactory>
         using var scope = _factory.Services.CreateScope();
         var service = scope.ServiceProvider.GetRequiredService<IUserService>();
 
-        var found = await service.GetByIdAsync(Guid.NewGuid());
+        var found = await service.GetByIdAsync(Guid.NewGuid(), TestContext.Current.CancellationToken);
 
         Assert.Null(found);
     }

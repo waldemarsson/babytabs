@@ -1,5 +1,7 @@
 namespace BabyTabs.Api.IntegrationTests;
 
+using System.Text.Json;
+using System.Text.Json.Serialization;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.TestHost;
@@ -18,6 +20,18 @@ public class AuthApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
     private readonly PostgreSqlContainer _container = new PostgreSqlBuilder("postgres:16-alpine")
         .Build();
 
+    /// <summary>
+    /// Client-side mirror of the API's <c>AddHttpJsonOptions</c> enum converter registration
+    /// (see <c>ServiceCollectionExtensions</c>). <c>HttpContent.ReadFromJsonAsync&lt;T&gt;()</c>
+    /// doesn't know about the server's configured options by default, so any test deserializing
+    /// a response containing an enum (e.g. <c>AvatarColor</c>, <c>EventType</c>) must pass this
+    /// explicitly or the read throws a <see cref="JsonException"/>.
+    /// </summary>
+    public static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web)
+    {
+        Converters = { new JsonStringEnumConverter(JsonNamingPolicy.CamelCase) }
+    };
+
     public FakeTimeProvider TimeProvider { get; } = new(DateTimeOffset.UtcNow);
 
     /// <summary>
@@ -26,9 +40,14 @@ public class AuthApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
     /// </summary>
     protected virtual int MagicLinkPermitLimit => 10_000;
 
-    public async Task InitializeAsync() => await _container.StartAsync();
+    public async ValueTask InitializeAsync() => await _container.StartAsync();
 
-    async Task IAsyncLifetime.DisposeAsync() => await _container.DisposeAsync();
+    public override async ValueTask DisposeAsync()
+    {
+        await _container.DisposeAsync();
+        await base.DisposeAsync();
+        GC.SuppressFinalize(this);
+    }
 
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {

@@ -24,7 +24,7 @@ public class EventServiceTests : IClassFixture<AuthApiFactory>
         using var scope = _factory.Services.CreateScope();
         var service = scope.ServiceProvider.GetRequiredService<IEventService>();
 
-        var result = await service.GetTodayAsync(userId, babyId);
+        var result = await service.GetTodayAsync(userId, babyId, TestContext.Current.CancellationToken);
 
         Assert.True(result.TryGetValue(out var summary, out _));
         Assert.Null(summary.LastSleep);
@@ -43,7 +43,7 @@ public class EventServiceTests : IClassFixture<AuthApiFactory>
         using var scope = _factory.Services.CreateScope();
         var service = scope.ServiceProvider.GetRequiredService<IEventService>();
 
-        var result = await service.GetTodayAsync(userId, babyId);
+        var result = await service.GetTodayAsync(userId, babyId, TestContext.Current.CancellationToken);
 
         Assert.True(result.TryGetValue(out var summary, out _));
         Assert.NotNull(summary.LastSleep);
@@ -60,7 +60,7 @@ public class EventServiceTests : IClassFixture<AuthApiFactory>
         using var scope = _factory.Services.CreateScope();
         var service = scope.ServiceProvider.GetRequiredService<IEventService>();
 
-        var result = await service.GetTodayAsync(userId, babyId);
+        var result = await service.GetTodayAsync(userId, babyId, TestContext.Current.CancellationToken);
 
         Assert.True(result.TryGetValue(out var summary, out _));
         Assert.True(summary.LastSleep!.IsActive);
@@ -76,7 +76,7 @@ public class EventServiceTests : IClassFixture<AuthApiFactory>
         using var scope = _factory.Services.CreateScope();
         var service = scope.ServiceProvider.GetRequiredService<IEventService>();
 
-        var result = await service.GetTodayAsync(userId, babyId);
+        var result = await service.GetTodayAsync(userId, babyId, TestContext.Current.CancellationToken);
 
         Assert.True(result.TryGetValue(out var summary, out _));
         var bottle = Assert.IsType<BottleFeedSummary>(summary.LastFeed);
@@ -97,7 +97,7 @@ public class EventServiceTests : IClassFixture<AuthApiFactory>
         using var scope = _factory.Services.CreateScope();
         var service = scope.ServiceProvider.GetRequiredService<IEventService>();
 
-        var result = await service.GetTodayAsync(userId, babyId);
+        var result = await service.GetTodayAsync(userId, babyId, TestContext.Current.CancellationToken);
 
         Assert.True(result.TryGetValue(out var summary, out _));
         var breast = Assert.IsType<BreastFeedSummary>(summary.LastFeed);
@@ -117,7 +117,7 @@ public class EventServiceTests : IClassFixture<AuthApiFactory>
         using var scope = _factory.Services.CreateScope();
         var service = scope.ServiceProvider.GetRequiredService<IEventService>();
 
-        var result = await service.GetTodayAsync(userId, babyId);
+        var result = await service.GetTodayAsync(userId, babyId, TestContext.Current.CancellationToken);
 
         Assert.True(result.TryGetValue(out var summary, out _));
         var breast = Assert.IsType<BreastFeedSummary>(summary.LastFeed);
@@ -140,7 +140,7 @@ public class EventServiceTests : IClassFixture<AuthApiFactory>
         using var scope = _factory.Services.CreateScope();
         var service = scope.ServiceProvider.GetRequiredService<IEventService>();
 
-        var result = await service.GetTodayAsync(userId, babyId);
+        var result = await service.GetTodayAsync(userId, babyId, TestContext.Current.CancellationToken);
 
         Assert.True(result.TryGetValue(out var summary, out _));
         Assert.Equal(expected, summary.LastDiaper!.DiaperType);
@@ -169,7 +169,7 @@ public class EventServiceTests : IClassFixture<AuthApiFactory>
         using var scope = _factory.Services.CreateScope();
         var service = scope.ServiceProvider.GetRequiredService<IEventService>();
 
-        var result = await service.GetTodayAsync(userId, babyId);
+        var result = await service.GetTodayAsync(userId, babyId, TestContext.Current.CancellationToken);
 
         Assert.True(result.TryGetValue(out var summary, out _));
         Assert.Equal(new DiaperCounts(5, 3, 2, 1), summary.DiaperCounts);
@@ -183,7 +183,7 @@ public class EventServiceTests : IClassFixture<AuthApiFactory>
         using var scope = _factory.Services.CreateScope();
         var service = scope.ServiceProvider.GetRequiredService<IEventService>();
 
-        var result = await service.LogDiaperAsync(userId, babyId, pee: true, poop: false, changedAt: null, notes: "wet through");
+        var result = await service.LogDiaperAsync(userId, babyId, pee: true, poop: false, changedAt: null, notes: "wet through", TestContext.Current.CancellationToken);
 
         Assert.True(result.TryGetValue(out var record, out _));
         Assert.Equal(EventType.Diaper, record.Type);
@@ -194,7 +194,7 @@ public class EventServiceTests : IClassFixture<AuthApiFactory>
 
         using var verifyScope = _factory.Services.CreateScope();
         var db = verifyScope.ServiceProvider.GetRequiredService<AppDbContext>();
-        var persisted = await db.Events.SingleAsync(existing => existing.Id == record.Id);
+        var persisted = await db.Events.SingleAsync(existing => existing.Id == record.Id, TestContext.Current.CancellationToken);
         Assert.Equal("wet through", persisted.Notes);
         Assert.Equal(userId, persisted.CreatedByUserId);
     }
@@ -207,7 +207,7 @@ public class EventServiceTests : IClassFixture<AuthApiFactory>
         using var scope = _factory.Services.CreateScope();
         var service = scope.ServiceProvider.GetRequiredService<IEventService>();
 
-        var result = await service.LogDiaperAsync(userId, babyId, pee: false, poop: true, changedAt, notes: null);
+        var result = await service.LogDiaperAsync(userId, babyId, pee: false, poop: true, changedAt, notes: null, TestContext.Current.CancellationToken);
 
         Assert.True(result.TryGetValue(out var record, out _));
         Assert.Equal(changedAt, record.StartTime);
@@ -221,7 +221,7 @@ public class EventServiceTests : IClassFixture<AuthApiFactory>
         using var scope = _factory.Services.CreateScope();
         var service = scope.ServiceProvider.GetRequiredService<IEventService>();
 
-        var result = await service.LogDiaperAsync(userId, Guid.NewGuid(), true, false, null, null);
+        var result = await service.LogDiaperAsync(userId, Guid.NewGuid(), true, false, null, null, TestContext.Current.CancellationToken);
 
         Assert.False(result.TryGetValue(out _, out var error));
         _ = Assert.IsType<NotFoundException>(error);
@@ -235,7 +235,7 @@ public class EventServiceTests : IClassFixture<AuthApiFactory>
         using var scope = _factory.Services.CreateScope();
         var service = scope.ServiceProvider.GetRequiredService<IEventService>();
 
-        var result = await service.LogDiaperAsync(outsiderId, babyId, true, false, null, null);
+        var result = await service.LogDiaperAsync(outsiderId, babyId, true, false, null, null, TestContext.Current.CancellationToken);
 
         Assert.False(result.TryGetValue(out _, out var error));
         _ = Assert.IsType<ForbiddenException>(error);
@@ -249,7 +249,7 @@ public class EventServiceTests : IClassFixture<AuthApiFactory>
         using var scope = _factory.Services.CreateScope();
         var service = scope.ServiceProvider.GetRequiredService<IEventService>();
 
-        var result = await service.LogBottleAsync(userId, babyId, amountMl: 90, fedAt: null, notes: "full feed");
+        var result = await service.LogBottleAsync(userId, babyId, amountMl: 90, fedAt: null, notes: "full feed", TestContext.Current.CancellationToken);
 
         Assert.True(result.TryGetValue(out var record, out _));
         Assert.Equal(EventType.Feed, record.Type);
@@ -260,7 +260,7 @@ public class EventServiceTests : IClassFixture<AuthApiFactory>
 
         using var verifyScope = _factory.Services.CreateScope();
         var db = verifyScope.ServiceProvider.GetRequiredService<AppDbContext>();
-        var persisted = await db.Events.SingleAsync(existing => existing.Id == record.Id);
+        var persisted = await db.Events.SingleAsync(existing => existing.Id == record.Id, TestContext.Current.CancellationToken);
         Assert.Equal("full feed", persisted.Notes);
         Assert.Equal(userId, persisted.CreatedByUserId);
     }
@@ -273,7 +273,7 @@ public class EventServiceTests : IClassFixture<AuthApiFactory>
         using var scope = _factory.Services.CreateScope();
         var service = scope.ServiceProvider.GetRequiredService<IEventService>();
 
-        var result = await service.LogBottleAsync(userId, babyId, amountMl: 90, fedAt, notes: null);
+        var result = await service.LogBottleAsync(userId, babyId, amountMl: 90, fedAt, notes: null, TestContext.Current.CancellationToken);
 
         Assert.True(result.TryGetValue(out var record, out _));
         Assert.Equal(fedAt, record.StartTime);
@@ -289,7 +289,7 @@ public class EventServiceTests : IClassFixture<AuthApiFactory>
         using var scope = _factory.Services.CreateScope();
         var service = scope.ServiceProvider.GetRequiredService<IEventService>();
 
-        var result = await service.LogBottleAsync(userId, babyId, amountMl, null, null);
+        var result = await service.LogBottleAsync(userId, babyId, amountMl, null, null, TestContext.Current.CancellationToken);
 
         Assert.False(result.TryGetValue(out _, out var error));
         var validation = Assert.IsType<ValidationException>(error);
@@ -304,7 +304,7 @@ public class EventServiceTests : IClassFixture<AuthApiFactory>
         using var scope = _factory.Services.CreateScope();
         var service = scope.ServiceProvider.GetRequiredService<IEventService>();
 
-        var result = await service.GetTodayAsync(userId, Guid.NewGuid());
+        var result = await service.GetTodayAsync(userId, Guid.NewGuid(), TestContext.Current.CancellationToken);
 
         Assert.False(result.TryGetValue(out _, out var error));
         _ = Assert.IsType<NotFoundException>(error);
@@ -318,7 +318,7 @@ public class EventServiceTests : IClassFixture<AuthApiFactory>
         using var scope = _factory.Services.CreateScope();
         var service = scope.ServiceProvider.GetRequiredService<IEventService>();
 
-        var result = await service.GetTodayAsync(outsiderId, babyId);
+        var result = await service.GetTodayAsync(outsiderId, babyId, TestContext.Current.CancellationToken);
 
         Assert.False(result.TryGetValue(out _, out var error));
         _ = Assert.IsType<ForbiddenException>(error);
@@ -335,7 +335,7 @@ public class EventServiceTests : IClassFixture<AuthApiFactory>
         using var scope = _factory.Services.CreateScope();
         var service = scope.ServiceProvider.GetRequiredService<IEventService>();
 
-        var result = await service.GetEventsForDateAsync(userId, babyId, new DateOnly(2026, 7, 2));
+        var result = await service.GetEventsForDateAsync(userId, babyId, new DateOnly(2026, 7, 2), TestContext.Current.CancellationToken);
 
         Assert.True(result.TryGetValue(out var events, out _));
         Assert.Equal(3, events.Count);
@@ -354,7 +354,7 @@ public class EventServiceTests : IClassFixture<AuthApiFactory>
         using var scope = _factory.Services.CreateScope();
         var service = scope.ServiceProvider.GetRequiredService<IEventService>();
 
-        var result = await service.GetEventsForDateAsync(userId, babyId, new DateOnly(2026, 7, 2));
+        var result = await service.GetEventsForDateAsync(userId, babyId, new DateOnly(2026, 7, 2), TestContext.Current.CancellationToken);
 
         Assert.True(result.TryGetValue(out var events, out _));
         Assert.Empty(events);
@@ -376,7 +376,7 @@ public class EventServiceTests : IClassFixture<AuthApiFactory>
         using var scope = _factory.Services.CreateScope();
         var service = scope.ServiceProvider.GetRequiredService<IEventService>();
 
-        var result = await service.GetEventsForDateAsync(userId, babyId, new DateOnly(2026, 7, 2));
+        var result = await service.GetEventsForDateAsync(userId, babyId, new DateOnly(2026, 7, 2), TestContext.Current.CancellationToken);
 
         Assert.True(result.TryGetValue(out var events, out _));
         Assert.Empty(events);

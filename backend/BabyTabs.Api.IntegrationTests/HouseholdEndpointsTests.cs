@@ -3,6 +3,7 @@ namespace BabyTabs.Api.IntegrationTests;
 using System.Net;
 using System.Net.Http.Json;
 using BabyTabs.Api.Auth;
+using BabyTabs.Api.Households;
 
 /// <summary>HTTP integration tests for <c>/api/v1/households/*</c> endpoints.</summary>
 public class HouseholdEndpointsTests : IClassFixture<AuthApiFactory>
@@ -17,7 +18,7 @@ public class HouseholdEndpointsTests : IClassFixture<AuthApiFactory>
         var clientA = await SignInAsync();
         var created = await PostWithCsrfAsync(clientA, "/api/v1/households", body: new { });
         Assert.Equal(HttpStatusCode.OK, created.StatusCode);
-        var householdA = await created.Content.ReadFromJsonAsync<HouseholdResponseBody>();
+        var householdA = await created.Content.ReadFromJsonAsync<HouseholdResponse>(AuthApiFactory.JsonOptions, TestContext.Current.CancellationToken);
 
         var addBaby = await PostWithCsrfAsync(clientA, "/api/v1/babies", new
         {
@@ -27,19 +28,19 @@ public class HouseholdEndpointsTests : IClassFixture<AuthApiFactory>
         });
         Assert.Equal(HttpStatusCode.OK, addBaby.StatusCode);
 
-        var currentA = await clientA.GetAsync("/api/v1/households/current");
+        var currentA = await clientA.GetAsync("/api/v1/households/current", TestContext.Current.CancellationToken);
         Assert.Equal(HttpStatusCode.OK, currentA.StatusCode);
-        var currentAHousehold = await currentA.Content.ReadFromJsonAsync<HouseholdResponseBody>();
+        var currentAHousehold = await currentA.Content.ReadFromJsonAsync<HouseholdResponse>(AuthApiFactory.JsonOptions, TestContext.Current.CancellationToken);
         var baby = Assert.Single(currentAHousehold!.Babies);
 
         var clientB = await SignInAsync();
         var join = await PostWithCsrfAsync(clientB, "/api/v1/households/join", new { code = householdA!.InviteCode });
         Assert.Equal(HttpStatusCode.OK, join.StatusCode);
-        var joinedHousehold = await join.Content.ReadFromJsonAsync<HouseholdResponseBody>();
+        var joinedHousehold = await join.Content.ReadFromJsonAsync<HouseholdResponse>(AuthApiFactory.JsonOptions, TestContext.Current.CancellationToken);
 
-        var currentB = await clientB.GetAsync("/api/v1/households/current");
+        var currentB = await clientB.GetAsync("/api/v1/households/current", TestContext.Current.CancellationToken);
         Assert.Equal(HttpStatusCode.OK, currentB.StatusCode);
-        var currentBHousehold = await currentB.Content.ReadFromJsonAsync<HouseholdResponseBody>();
+        var currentBHousehold = await currentB.Content.ReadFromJsonAsync<HouseholdResponse>(AuthApiFactory.JsonOptions, TestContext.Current.CancellationToken);
 
         Assert.Equal(householdA.Id, joinedHousehold!.Id);
         Assert.Equal(householdA.Id, currentBHousehold!.Id);
@@ -65,7 +66,7 @@ public class HouseholdEndpointsTests : IClassFixture<AuthApiFactory>
     {
         var client = await SignInAsync();
 
-        var response = await client.GetAsync("/api/v1/households/current");
+        var response = await client.GetAsync("/api/v1/households/current", TestContext.Current.CancellationToken);
 
         Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
     }
@@ -85,7 +86,7 @@ public class HouseholdEndpointsTests : IClassFixture<AuthApiFactory>
     {
         var inviter = await SignInAsync();
         var create = await PostWithCsrfAsync(inviter, "/api/v1/households", new { });
-        var household = await create.Content.ReadFromJsonAsync<HouseholdResponseBody>();
+        var household = await create.Content.ReadFromJsonAsync<HouseholdResponse>(AuthApiFactory.JsonOptions, TestContext.Current.CancellationToken);
 
         var joiner = await SignInAsync();
         var ownHousehold = await PostWithCsrfAsync(joiner, "/api/v1/households", new { });
@@ -101,11 +102,11 @@ public class HouseholdEndpointsTests : IClassFixture<AuthApiFactory>
     {
         var owner = await SignInAsync();
         var created = await PostWithCsrfAsync(owner, "/api/v1/households", new { });
-        var household = await created.Content.ReadFromJsonAsync<HouseholdResponseBody>();
+        var household = await created.Content.ReadFromJsonAsync<HouseholdResponse>(AuthApiFactory.JsonOptions, TestContext.Current.CancellationToken);
 
         var rotated = await PostWithCsrfAsync(owner, "/api/v1/households/invite", body: new { });
         Assert.Equal(HttpStatusCode.OK, rotated.StatusCode);
-        var rotatedBody = await rotated.Content.ReadFromJsonAsync<InviteCodeResponseBody>();
+        var rotatedBody = await rotated.Content.ReadFromJsonAsync<InviteCodeResponse>(TestContext.Current.CancellationToken);
 
         var oldCodeClient = await SignInAsync();
         var joinWithOldCode = await PostWithCsrfAsync(oldCodeClient, "/api/v1/households/join", new
@@ -129,7 +130,7 @@ public class HouseholdEndpointsTests : IClassFixture<AuthApiFactory>
     {
         var owner = await SignInAsync();
         var created = await PostWithCsrfAsync(owner, "/api/v1/households", new { });
-        var household = await created.Content.ReadFromJsonAsync<HouseholdResponseBody>();
+        var household = await created.Content.ReadFromJsonAsync<HouseholdResponse>(AuthApiFactory.JsonOptions, TestContext.Current.CancellationToken);
 
         var member = await SignInAsync();
         var joined = await PostWithCsrfAsync(member, "/api/v1/households/join", new { code = household!.InviteCode });
@@ -145,9 +146,9 @@ public class HouseholdEndpointsTests : IClassFixture<AuthApiFactory>
     {
         var client = await SignInAsync();
 
-        var create = await client.PostAsJsonAsync("/api/v1/households", new { });
-        var join = await client.PostAsJsonAsync("/api/v1/households/join", new { code = "ABCD-EFGH" });
-        var rotate = await client.PostAsJsonAsync("/api/v1/households/invite", new { });
+        var create = await client.PostAsJsonAsync("/api/v1/households", new { }, TestContext.Current.CancellationToken);
+        var join = await client.PostAsJsonAsync("/api/v1/households/join", new { code = "ABCD-EFGH" }, TestContext.Current.CancellationToken);
+        var rotate = await client.PostAsJsonAsync("/api/v1/households/invite", new { }, TestContext.Current.CancellationToken);
 
         Assert.Equal(HttpStatusCode.BadRequest, create.StatusCode);
         Assert.Equal(HttpStatusCode.BadRequest, join.StatusCode);
@@ -178,16 +179,4 @@ public class HouseholdEndpointsTests : IClassFixture<AuthApiFactory>
         request.Headers.Add("X-CSRF-TOKEN", antiforgery!.Token);
         return await client.SendAsync(request);
     }
-
-    private sealed record InviteCodeResponseBody(string InviteCode);
-
-    private sealed record HouseholdResponseBody(
-        Guid Id,
-        string InviteCode,
-        IReadOnlyList<MemberResponseBody> Members,
-        IReadOnlyList<BabyResponseBody> Babies);
-
-    private sealed record MemberResponseBody(Guid UserId, string? Name, bool IsAdmin);
-
-    private sealed record BabyResponseBody(Guid Id, string Name, string BirthDate, string AvatarColor);
 }
