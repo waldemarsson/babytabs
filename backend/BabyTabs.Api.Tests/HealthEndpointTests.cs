@@ -1,16 +1,15 @@
 namespace BabyTabs.Api.Tests;
 
 using System.Net;
-using Microsoft.AspNetCore.Mvc.Testing;
 
 /// <summary>
 /// Smoke tests for the SPA host + <c>/api/health</c> seam.
 /// </summary>
-public class HealthEndpointTests : IClassFixture<WebApplicationFactory<Program>>
+public class HealthEndpointTests : IClassFixture<AuthApiFactory>
 {
-    private readonly WebApplicationFactory<Program> _factory;
+    private readonly AuthApiFactory _factory;
 
-    public HealthEndpointTests(WebApplicationFactory<Program> factory) => _factory = factory;
+    public HealthEndpointTests(AuthApiFactory factory) => _factory = factory;
 
     /// <summary>Health endpoint returns 200 with the expected status body.</summary>
     [Fact]
