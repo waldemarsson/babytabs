@@ -21,7 +21,7 @@
 	} from '$lib/format';
 	import { getMe, logout, needsOnboarding } from '$lib/auth';
 	import { getCurrentHousehold, type HouseholdBaby } from '$lib/households';
-	import { getEvents, getToday } from '$lib/events';
+	import { deleteEvent, getEvents, getToday } from '$lib/events';
 	import { mock, seedTodayFromServer } from '$lib/mock/state.svelte';
 	import { startSleep, stopSleep } from '$lib/sleep';
 	import { isOnline } from '$lib/online.svelte';
@@ -36,6 +36,12 @@
 	let activeSleepStartedAt = $state<string | null>(null);
 	let sleepActionPending = $state(false);
 	let sleepActionError = $state('');
+	let deleteConfirmEventId = $state<string | null>(null);
+	let deletePendingEventId = $state<string | null>(null);
+	let deleteActionError = $state('');
+	let longPressTrackingEventId = $state<string | null>(null);
+	let longPressTimer: ReturnType<typeof setTimeout> | null = null;
+	const LONG_PRESS_MS = 500;
 
 	$effect(() => {
 		getMe()
@@ -64,16 +70,10 @@
 						status = 'ready';
 
 						if (baby) {
-							const activeBaby = baby;
-							Promise.all([getToday(activeBaby.id), getEvents(activeBaby.id, todayUtcDateString())])
-								.then(([todayResponse, events]) => {
-									seedTodayFromServer(todayResponse, events);
-									syncActiveSleepState(todayResponse);
-								})
-								.catch(() => {
-									// Real Today/timeline fetch failed (transient network/server error) —
-									// leave existing mock state as-is rather than blanking the screen.
-								});
+							refreshTodayAndTimeline().catch(() => {
+								// Real Today/timeline fetch failed (transient network/server error) —
+								// leave existing mock state as-is rather than blanking the screen.
+							});
 						}
 					})
 					.catch(() => goto(resolve('/login')));
@@ -95,6 +95,16 @@
 
 		activeSleepStartedAt = null;
 		activeSleepEventId = null;
+	}
+
+	async function refreshTodayAndTimeline(options?: { allowEmptyEvents?: boolean }): Promise<void> {
+		if (!baby) return;
+		const [todayResponse, events] = await Promise.all([
+			getToday(baby.id),
+			getEvents(baby.id, todayUtcDateString())
+		]);
+		seedTodayFromServer(todayResponse, events, options);
+		syncActiveSleepState(todayResponse);
 	}
 
 	$effect(() => {
@@ -140,12 +150,7 @@
 
 			if (!activeSleepEventId) return;
 			await stopSleep(activeSleepEventId);
-			const [todayResponse, events] = await Promise.all([
-				getToday(baby.id),
-				getEvents(baby.id, todayUtcDateString())
-			]);
-			seedTodayFromServer(todayResponse, events);
-			syncActiveSleepState(todayResponse);
+			await refreshTodayAndTimeline();
 		} catch (err) {
 			sleepActionError = err instanceof Error ? err.message : String(err);
 		} finally {
@@ -160,6 +165,72 @@
 	function handleDiaperAction() {
 		goto(resolve('/log/diaper'));
 	}
+
+	function clearLongPressTimer(): void {
+		if (longPressTimer) {
+			clearTimeout(longPressTimer);
+			longPressTimer = null;
+		}
+	}
+
+	function handleTimelineRowPointerDown(eventId: string): void {
+		if (deletePendingEventId) return;
+		clearLongPressTimer();
+		longPressTrackingEventId = eventId;
+		longPressTimer = setTimeout(() => {
+			if (longPressTrackingEventId !== eventId) return;
+			deleteConfirmEventId = eventId;
+			deleteActionError = '';
+			longPressTrackingEventId = null;
+			longPressTimer = null;
+		}, LONG_PRESS_MS);
+	}
+
+	function cancelTimelineRowLongPress(eventId: string): void {
+		if (longPressTrackingEventId !== eventId) return;
+		longPressTrackingEventId = null;
+		clearLongPressTimer();
+	}
+
+	function cancelDeleteConfirm(): void {
+		deleteConfirmEventId = null;
+		deleteActionError = '';
+	}
+
+	async function confirmDeleteEvent(eventId: string): Promise<void> {
+		if (!baby || deletePendingEventId) return;
+		deletePendingEventId = eventId;
+		deleteActionError = '';
+		try {
+			await deleteEvent(eventId);
+			deleteConfirmEventId = null;
+			await refreshTodayAndTimeline({ allowEmptyEvents: true });
+		} catch (err) {
+			deleteActionError = err instanceof Error ? err.message : String(err);
+		} finally {
+			deletePendingEventId = null;
+		}
+	}
+
+	$effect(() => {
+		return () => clearLongPressTimer();
+	});
+
+	$effect(() => {
+		const handlePointerDown = (event: PointerEvent) => {
+			const activeDeleteId = deleteConfirmEventId;
+			if (!activeDeleteId) return;
+			const target = event.target;
+			if (!(target instanceof Element)) return;
+			const activeRow = document.querySelector(`[data-event-id="${activeDeleteId}"]`);
+			if (activeRow instanceof Element && !activeRow.contains(target)) {
+				cancelDeleteConfirm();
+			}
+		};
+
+		window.addEventListener('pointerdown', handlePointerDown);
+		return () => window.removeEventListener('pointerdown', handlePointerDown);
+	});
 </script>
 
 {#if status === 'ready' && baby}
@@ -323,7 +394,15 @@
 				</div>
 				<div class="timeline-list">
 					{#each today.events as event (event.id)}
-						<div class="timeline-row">
+						<div
+							class="timeline-row"
+							role="listitem"
+							data-event-id={event.id}
+							onpointerdown={() => handleTimelineRowPointerDown(event.id)}
+							onpointerup={() => cancelTimelineRowLongPress(event.id)}
+							onpointerleave={() => cancelTimelineRowLongPress(event.id)}
+							onpointercancel={() => cancelTimelineRowLongPress(event.id)}
+						>
 							<span class="timeline-time">{formatClockTime(event.at)}</span>
 							<div class="timeline-icon" style:background={eventIconBackground(event.detail.kind)}>
 								{#if event.detail.kind === 'sleep'}
@@ -336,17 +415,46 @@
 									<DiaperIcon size={11} strokeWidth={1.8} />
 								{/if}
 							</div>
-							<span class="timeline-description">{formatEventDescription(event.detail)}</span>
-							<Avatar
-								initial={event.loggedByInitial}
-								size={22}
-								background="#34383c"
-								fontSize={10.5}
-							/>
+							{#if deleteConfirmEventId === event.id}
+								<div class="timeline-confirm">
+									<span class="timeline-confirm-label">{t().today.timeline.confirmDeletePrompt}</span>
+									<div class="timeline-confirm-actions">
+										<button
+											type="button"
+											class="timeline-confirm-button"
+											onclick={cancelDeleteConfirm}
+											disabled={deletePendingEventId === event.id}
+										>
+											{t().today.timeline.cancelDelete}
+										</button>
+										<button
+											type="button"
+											class="timeline-confirm-button danger"
+											onclick={() => confirmDeleteEvent(event.id)}
+											disabled={deletePendingEventId === event.id}
+										>
+											{deletePendingEventId === event.id
+												? t().today.timeline.deleting
+												: t().today.timeline.confirmDelete}
+										</button>
+									</div>
+								</div>
+							{:else}
+								<span class="timeline-description">{formatEventDescription(event.detail)}</span>
+								<Avatar
+									initial={event.loggedByInitial}
+									size={22}
+									background="#34383c"
+									fontSize={10.5}
+								/>
+							{/if}
 						</div>
 					{/each}
 				</div>
 			</div>
+		{/if}
+		{#if deleteActionError}
+			<p role="alert" class="error">{deleteActionError}</p>
 		{/if}
 	</div>
 {/if}
@@ -611,6 +719,9 @@
 		gap: 12px;
 		padding: 10px 0;
 		border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+		user-select: none;
+		-webkit-user-select: none;
+		touch-action: manipulation;
 	}
 
 	.timeline-row:last-child {
@@ -638,6 +749,45 @@
 		font-size: 14.5px;
 		color: #e5e3df;
 		flex: 1;
+	}
+
+	.timeline-confirm {
+		flex: 1;
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		gap: 10px;
+	}
+
+	.timeline-confirm-label {
+		font-size: 13px;
+		color: var(--color-text-secondary);
+	}
+
+	.timeline-confirm-actions {
+		display: flex;
+		gap: 8px;
+	}
+
+	.timeline-confirm-button {
+		border: 1px solid rgba(255, 255, 255, 0.2);
+		background: transparent;
+		color: var(--color-text-primary);
+		border-radius: var(--radius-pill);
+		padding: 4px 10px;
+		font-size: 12px;
+		font-weight: 600;
+		cursor: pointer;
+	}
+
+	.timeline-confirm-button:disabled {
+		opacity: 0.6;
+		cursor: default;
+	}
+
+	.timeline-confirm-button.danger {
+		border-color: var(--color-danger);
+		color: var(--color-danger);
 	}
 
 	.error {

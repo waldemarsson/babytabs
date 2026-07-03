@@ -1,4 +1,4 @@
-import { parseErrorMessage } from '$lib/auth';
+import { getAntiforgeryToken, parseErrorMessage } from '$lib/auth';
 
 const API = '/api/v1';
 
@@ -80,4 +80,18 @@ export async function getEvents(babyId: string, date: string): Promise<EventResp
 		throw new Error(await parseErrorMessage(res));
 	}
 	return res.json();
+}
+
+export async function deleteEvent(eventId: string): Promise<void> {
+	const csrfToken = await getAntiforgeryToken();
+	const res = await fetch(`${API}/events/${eventId}`, {
+		method: 'DELETE',
+		headers: {
+			'Content-Type': 'application/json',
+			'X-CSRF-TOKEN': csrfToken
+		}
+	});
+	if (!res.ok) {
+		throw new Error(await parseErrorMessage(res));
+	}
 }
