@@ -14,10 +14,13 @@ which resets on reload and never touches the server) into the real product descr
   shipped and verified. Auth (`backend/BabyTabs.Api/Auth/AuthEndpoints.cs` — magic-link
   request/verify/me/logout) is also real and working end-to-end. Nothing in this roadmap should
   touch foundation or auth except to build on top of them.
-- **Starting point:** `backend/BabyTabs.Domain` currently only has `Auth/` (User,
-  MagicLinkToken). No Household, Baby, or Event entities/tables exist yet. The frontend's
-  household/baby onboarding and all 4 quick-action flows are fully built UI-wise but wired to
-  the mock module, not `fetch`.
+- **Starting point (current state after R1):** `backend/BabyTabs.Domain` has `Auth/` (User,
+  MagicLinkToken) and `Households/` (Household, HouseholdMember, Baby, AvatarColor,
+  HouseholdSnapshot, InviteCodeGenerator). The Household and Baby tables exist in Postgres. The
+  frontend's household/baby onboarding screens (`/onboarding/**`) are wired to real endpoints
+  via `$lib/households.ts` and `$lib/babies.ts`. The 4 quick-action log flows (sleep, feed,
+  diaper, breastfeed) and the Today/timeline views are still backed by the mock module — those
+  are the remaining R2–R6 targets.
 
 ## Fixed decisions (apply to every task)
 - Keep the mock module's UI/UX exactly as built (`docs/mvp.md` §5–§10 shapes match what's
@@ -61,17 +64,18 @@ which resets on reload and never touches the server) into the real product descr
 
 | Task | Status |
 |------|--------|
-| R1 — Household & Baby domain + onboarding wiring | ⬜ not started |
+| R1 — Household & Baby domain + onboarding wiring | ✅ done |
 | R2 — Generic events table + Today/timeline read endpoints | ⬜ not started |
 | R3 — Diaper endpoint + wire diaper flow | ⬜ not started |
 | R4 — Bottle endpoint + wire bottle flow | ⬜ not started |
 | R5 — Sleep start/stop + wire sleep flow | ⬜ not started |
 | R6 — Breastfeed start/switch/finish + recommendation + wire breastfeed flow | ⬜ not started |
 | R7 — Edit/delete events | ⬜ not started |
-| R8 — Household invite/join completion + "who logged it" | ⬜ not started |
+| R8 — "Who logged it" attribution in timeline/Today responses | ⬜ not started |
 | R9 — PWA (manifest, service worker, install, icons) | ⬜ not started |
 | R10 — Dark mode & accessibility audit | ⬜ not started |
 | R11 — Remove mock module + full MVP acceptance pass | ⬜ not started |
+| R12 — Playwright e2e test suite (deferred from R1) | ⬜ not started |
 
 Update this table (and nowhere else) as tasks complete — it's the persistent source of truth
 for progress, survives devcontainer rebuilds and new sessions since it's committed to git.
@@ -191,16 +195,13 @@ timeline entry (e.g., long-press/swipe or a small delete icon) — no full edit 
 resurface after reload; deleted events are excluded from diaper counts, last-feed, last-sleep,
 and breast recommendation calculations.
 
-### R8 — Household invite/join completion + "who logged it" · depends: R1, R2
-**Goal:** two real parents can share one baby and see each other's activity, per §5.1/§20.
+### R8 — "Who logged it" attribution in timeline/Today responses · depends: R1, R2
+**Goal:** show who logged each event in shared household timelines, per §20.
 **Reference:** `mvp.md` §5.1 (Household Sharing), §20 (Acceptance: "Who logged each event?").
-**Deliverable:** finish the invite flow started in R1 — generate a shareable invite
-link/code, redeem it via `households/join`, confirm both members see the same household/baby.
-Add `created_by_user_id` → display name resolution in the Today/timeline responses (e.g. "Pee ·
-logged by Anna"). Wire `routes/onboarding/invite/+page.svelte` and `routes/onboarding/join/+page.svelte`
-off mock onto the real flow if R1 only stubbed them.
-**Gate:** two separate user accounts (two sessions/browsers) can join the same household, add a
-baby once, and each see the other's logged events in the shared timeline with correct attribution.
+**Deliverable:** add `created_by_user_id` → display-name resolution in Today/timeline responses
+(e.g. "Pee · logged by Anna"), and surface that attribution in the timeline UI for each event.
+**Gate:** shared-household timeline entries render the correct logger attribution for two separate
+members after both have added events.
 
 ### R9 — PWA (manifest, service worker, install, icons) · depends: R1 (needs a real app to install)
 **Goal:** installable app shell, per §17.2.
@@ -238,3 +239,14 @@ this time covering all §20 acceptance bullets with two real household members a
 **Gate:** `dotnet test`, `npm run lint`/`format:check`/`check` all green; zero references to
 `$lib/mock` remain; a live two-user browser session can answer every §20 bullet correctly from
 real Postgres data after a full page reload / new session.
+
+### R12 — Playwright e2e test suite · depends: R1
+**Goal:** repo-committed browser regression coverage instead of ad-hoc scratch scripts per feature.
+**Reference:** deferred from R1 discussion — R1's live two-user onboarding verification (login →
+create/join household → shared Today) was done with a throwaway script, not saved to the repo.
+**Deliverable:** add `@playwright/test` to `frontend/`, a CI-friendly config (headless, runs against
+the built SPA + local Postgres), and port the two-user onboarding flow (login, create household, add
+baby, invite code, join via code, shared Today, reload persistence) as the first committed spec.
+Document how to run it locally (README or `frontend/README.md`).
+**Gate:** `npx playwright test` passes locally and the spec is checked into `frontend/e2e/` (or
+equivalent), covering at minimum the R1 two-user onboarding path.
