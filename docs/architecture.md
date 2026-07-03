@@ -71,7 +71,7 @@ ever created or committed; CI/CD authenticate via short-lived OIDC-exchanged tok
 - `app` — the same single-container image (or a dev-mode equivalent), with
   `ConnectionStrings__Default` pointed at the compose Postgres service.
 
-One command: `docker compose up` → `curl localhost:<port>/api/health` returns `200` (default
+One command: `docker compose up` → `curl localhost:<port>/api/v1/health/ready` returns `200` (default
 ASP.NET Core health-check response), and the backend can reach the compose Postgres.
 `.devcontainer/` remains
 the editor/codespace entry point and is untouched by this work; it may optionally shell out to
@@ -91,7 +91,7 @@ compose for a full-stack dev loop.
 3. Build the single Dockerfile image.
 4. Push to Artifact Registry `babytabs`, tagged with the commit SHA and `latest`.
 5. `gcloud run deploy babytabs --image <sha-tag>` — swaps the running revision's image only; Cloud Run service config (env vars, secrets, scaling) remains Terraform-owned and is applied separately.
-6. `scripts/smoke.sh "https://$APP_DOMAIN"` — curls `/api/health` with up to 10 retries at 5-second intervals; fails the job (non-zero, no suppression) if the endpoint never returns HTTP 200. Targets the production custom domain, not the Cloud Run `*.run.app` URL.
+6. `scripts/smoke.sh "https://$APP_DOMAIN"` — curls `/api/v1/health/ready` with up to 10 retries at 5-second intervals; fails the job (non-zero, no suppression) if the endpoint never returns HTTP 200. Targets the production custom domain, not the Cloud Run `*.run.app` URL.
 
 ```
 PR / push to main ──> ci.yml (build+test+tf validate, no cloud auth)
@@ -99,7 +99,7 @@ CI passes on main ──> deploy.yml (workflow_run)
    checkout validated commit → auth (WIF)
    → build image → push (Artifact Registry, SHA + latest tags)
    → gcloud run deploy (image swap, no terraform)
-   → scripts/smoke.sh (curl /api/health, ≤10 retries, fail job if no 200)
+   → scripts/smoke.sh (curl /api/v1/health/ready, ≤10 retries, fail job if no 200)
 ```
 
 ## 5. Cost note — Neon
@@ -111,9 +111,12 @@ tier, so the runtime stack no longer carries a Cloud SQL standing-cost component
 
 ## 6. Stable contracts (recap)
 
-- Health check: `GET /api/health` → `200` (ASP.NET Core `MapHealthChecks` default response:
-  plain-text status, e.g. `Healthy`).
-- Routing: `/api/*` → backend; all other paths → SPA `index.html` fallback.
+- Health checks (versioned, split by concern):
+  - `GET /api/v1/health/live` → `200` liveness (process up).
+  - `GET /api/v1/health/ready` → `200` readiness (DB reachable). Used by the deploy smoke check.
+  - Both use the ASP.NET Core `MapHealthChecks` default response (plain-text status, e.g. `Healthy`).
+- Routing: all API routes are versioned under `/api/v1/*`; the SPA fallback guards on the `/api`
+  prefix, so any unmatched `/api/*` route 404s and all other paths serve `index.html`.
 - Container listens on `$PORT` (Cloud Run injects `8080`).
 - Backend DB config key: `ConnectionStrings__Default` (Secret Manager in prod, compose env
   locally).

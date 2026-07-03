@@ -8,7 +8,7 @@
 	let me: MeResponse | null = $state(null);
 
 	$effect(() => {
-		fetch('/api/health')
+		fetch('/api/v1/health/live')
 			.then(async (res) => {
 				detail = await res.text();
 				status = res.ok ? 'ok' : 'error';

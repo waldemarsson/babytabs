@@ -1,23 +1,43 @@
 namespace BabyTabs.Api.Extensions;
 
+using Asp.Versioning;
 using BabyTabs.Api.Auth;
+using Microsoft.AspNetCore.Diagnostics.HealthChecks;
 
 /// <summary>
-/// Maps the <c>/api/*</c> endpoints and the SPA fallback.
+/// Maps the versioned <c>/api/v{version}/*</c> endpoints and the SPA fallback.
 /// </summary>
 public static class EndpointRouteBuilderExtensions
 {
     /// <summary>
-    /// Maps <c>GET /api/health</c> (backed by <see cref="Microsoft.Extensions.Diagnostics.HealthChecks.IHealthCheck"/>,
-    /// default response writer: plain-text status, 200 when healthy), <c>/api/auth/*</c>
-    /// (magic-link signup/login) and the SPA fallback: any other <c>/api/*</c> route 404s,
-    /// everything else serves <c>index.html</c> for client-side routing.
+    /// Maps the v1 API surface — health probes (<c>/health/live</c>, <c>/health/ready</c>) and
+    /// <c>/auth/*</c> (magic-link signup/login) — under <c>/api/v1</c>, plus the SPA fallback:
+    /// any other <c>/api/*</c> route 404s, everything else serves <c>index.html</c> for
+    /// client-side routing.
     /// </summary>
     public static IEndpointRouteBuilder MapApi(this IEndpointRouteBuilder endpoints)
     {
-        _ = endpoints.MapHealthChecks("/api/health");
+        var versionSet = endpoints
+            .NewApiVersionSet()
+            .HasApiVersion(new ApiVersion(1))
+            .ReportApiVersions()
+            .Build();
 
-        _ = endpoints.MapAuthEndpoints();
+        var v1 = endpoints
+            .MapGroup(ApiRoutes.VersionedApiPrefix)
+            .WithApiVersionSet(versionSet)
+            .HasApiVersion(new ApiVersion(1));
+
+        _ = v1.MapHealthChecks("/health/live", new HealthCheckOptions
+        {
+            Predicate = registration => registration.Tags.Contains("live"),
+        });
+        _ = v1.MapHealthChecks("/health/ready", new HealthCheckOptions
+        {
+            Predicate = registration => registration.Tags.Contains("ready"),
+        });
+
+        _ = v1.MapAuthEndpoints();
 
         _ = endpoints.MapFallback(HandleFallbackAsync);
 
@@ -26,7 +46,7 @@ public static class EndpointRouteBuilderExtensions
 
     private static async Task HandleFallbackAsync(HttpContext context)
     {
-        if (context.Request.Path.StartsWithSegments("/api"))
+        if (context.Request.Path.StartsWithSegments(ApiRoutes.ApiPrefix))
         {
             context.Response.StatusCode = StatusCodes.Status404NotFound;
             return;

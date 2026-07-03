@@ -1,9 +1,9 @@
-namespace BabyTabs.Api.Tests;
+namespace BabyTabs.Api.IntegrationTests;
 
 using System.Net;
 
 /// <summary>
-/// Smoke tests for the SPA host + <c>/api/health</c> seam.
+/// Smoke tests for the SPA host + <c>/api/v1/health/*</c> seam.
 /// </summary>
 public class HealthEndpointTests : IClassFixture<AuthApiFactory>
 {
@@ -11,13 +11,26 @@ public class HealthEndpointTests : IClassFixture<AuthApiFactory>
 
     public HealthEndpointTests(AuthApiFactory factory) => _factory = factory;
 
-    /// <summary>Health endpoint returns 200 with the expected status body.</summary>
+    /// <summary>Liveness probe returns 200 with the expected status body.</summary>
     [Fact]
-    public async Task HealthReturnsOkStatus()
+    public async Task LiveProbeReturnsOkStatus()
     {
         var client = _factory.CreateClient();
 
-        var response = await client.GetAsync("/api/health");
+        var response = await client.GetAsync("/api/v1/health/live");
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        var body = await response.Content.ReadAsStringAsync();
+        Assert.Equal("Healthy", body);
+    }
+
+    /// <summary>Readiness probe returns 200 once the database is reachable.</summary>
+    [Fact]
+    public async Task ReadyProbeReturnsOkStatus()
+    {
+        var client = _factory.CreateClient();
+
+        var response = await client.GetAsync("/api/v1/health/ready");
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         var body = await response.Content.ReadAsStringAsync();

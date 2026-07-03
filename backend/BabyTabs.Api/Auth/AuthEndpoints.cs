@@ -2,38 +2,55 @@ namespace BabyTabs.Api.Auth;
 
 using System.ComponentModel.DataAnnotations;
 using System.Security.Claims;
+using BabyTabs.Api.Http;
+using BabyTabs.Domain.Auth;
+using BabyTabs.Domain.Common;
+using Microsoft.AspNetCore.Antiforgery;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.Cookies;
 
-/// <summary>Maps the <c>/api/auth/*</c> endpoints backing passwordless (magic-link) login.</summary>
+/// <summary>Maps the <c>/auth/*</c> endpoints backing passwordless (magic-link) login.</summary>
 public static class AuthEndpoints
 {
+    /// <summary>Maps the magic-link auth endpoints onto the supplied (versioned) route group.</summary>
     public static IEndpointRouteBuilder MapAuthEndpoints(this IEndpointRouteBuilder endpoints)
     {
-        var group = endpoints.MapGroup("/api/auth");
+        var group = endpoints.MapGroup("/auth");
 
-        _ = group.MapPost("/request-link", (RequestLinkRequest request, MagicLinkTokenService tokenService, HttpRequest httpRequest, CancellationToken cancellationToken) =>
-            RequestLinkAsync(request, tokenService, httpRequest, cancellationToken));
-        _ = group.MapPost("/verify", (VerifyRequest request, MagicLinkTokenService tokenService, HttpContext httpContext, CancellationToken cancellationToken) =>
-            VerifyAsync(request, tokenService, httpContext, cancellationToken));
-        _ = group.MapPost("/logout", (HttpContext httpContext, CancellationToken cancellationToken) => LogoutAsync(httpContext));
-        _ = group.MapGet("/me", (ClaimsPrincipal user) => Me(user));
+        _ = group.MapGet("/antiforgery", GetAntiforgeryToken);
+
+        _ = group.MapPost("/request-link", RequestLinkAsync)
+            .RequireRateLimiting(RateLimitPolicies.MagicLinkRequest);
+
+        _ = group.MapPost("/verify", VerifyAsync);
+
+        _ = group.MapPost("/logout", (Delegate)LogoutAsync)
+            .AddEndpointFilter<AntiforgeryEndpointFilter>()
+            .RequireAuthorization();
+
+        _ = group.MapGet("/me", Me)
+            .RequireAuthorization();
 
         return endpoints;
     }
 
+    private static IResult GetAntiforgeryToken(HttpContext httpContext, IAntiforgery antiforgery)
+    {
+        // Sets the (HttpOnly) antiforgery cookie and returns the matching request token for the
+        // SPA to echo back in the X-CSRF-TOKEN header on state-changing requests.
+        var tokens = antiforgery.GetAndStoreTokens(httpContext);
+        return Results.Ok(new AntiforgeryTokenResponse(tokens.RequestToken!));
+    }
+
     private static async Task<IResult> RequestLinkAsync(
         RequestLinkRequest request,
-        MagicLinkTokenService tokenService,
+        IMagicLinkTokenService tokenService,
         HttpRequest httpRequest,
         CancellationToken cancellationToken)
     {
         if (!TryValidateEmail(request.Email, out var validationError))
         {
-            return Results.ValidationProblem(new Dictionary<string, string[]>
-            {
-                ["email"] = [validationError!],
-            });
+            return ServiceError.Validation("email", validationError!).ToProblem();
         }
 
         var rawToken = await tokenService.IssueTokenAsync(request.Email, cancellationToken);
@@ -48,33 +65,29 @@ public static class AuthEndpoints
 
     private static async Task<IResult> VerifyAsync(
         VerifyRequest request,
-        MagicLinkTokenService tokenService,
+        IMagicLinkTokenService tokenService,
         HttpContext httpContext,
         CancellationToken cancellationToken)
     {
         if (string.IsNullOrWhiteSpace(request.Token))
         {
-            return Results.ValidationProblem(new Dictionary<string, string[]>
+            return ServiceError.Validation("token", "Token is required.").ToProblem();
+        }
+
+        var result = await tokenService.ConsumeTokenAsync(request.Token, cancellationToken);
+
+        return await result.ToHttpResultAsync(async user =>
+        {
+            var claims = new List<Claim>
             {
-                ["token"] = ["Token is required."],
-            });
-        }
+                new(ClaimTypes.NameIdentifier, user.Id.ToString()),
+                new(ClaimTypes.Email, user.Email),
+            };
+            var identity = new ClaimsIdentity(claims, CookieAuthenticationDefaults.AuthenticationScheme);
+            await httpContext.SignInAsync(CookieAuthenticationDefaults.AuthenticationScheme, new ClaimsPrincipal(identity));
 
-        var user = await tokenService.ConsumeTokenAsync(request.Token, cancellationToken);
-        if (user is null)
-        {
-            return Results.Unauthorized();
-        }
-
-        var claims = new List<Claim>
-        {
-            new(ClaimTypes.NameIdentifier, user.Id.ToString()),
-            new(ClaimTypes.Email, user.Email),
-        };
-        var identity = new ClaimsIdentity(claims, CookieAuthenticationDefaults.AuthenticationScheme);
-        await httpContext.SignInAsync(CookieAuthenticationDefaults.AuthenticationScheme, new ClaimsPrincipal(identity));
-
-        return Results.Ok(new MeResponse(user.Email));
+            return Results.Ok(new MeResponse(user.Email));
+        });
     }
 
     private static async Task<IResult> LogoutAsync(HttpContext httpContext)
@@ -108,10 +121,23 @@ public static class AuthEndpoints
     }
 }
 
+/// <summary>Request body for <c>POST /auth/request-link</c>.</summary>
+/// <param name="Email">The email address to issue a magic link for.</param>
 public record RequestLinkRequest(string Email);
 
+/// <summary>Response body for <c>POST /auth/request-link</c> (MVP: token returned inline).</summary>
+/// <param name="Token">The raw magic-link token.</param>
+/// <param name="MagicLink">A ready-to-use verification link containing the token.</param>
 public record RequestLinkResponse(string Token, string MagicLink);
 
+/// <summary>Request body for <c>POST /auth/verify</c>.</summary>
+/// <param name="Token">The raw magic-link token to exchange for a session.</param>
 public record VerifyRequest(string Token);
 
+/// <summary>Identity payload for the current session.</summary>
+/// <param name="Email">The authenticated user's email.</param>
 public record MeResponse(string Email);
+
+/// <summary>Response body for <c>GET /auth/antiforgery</c>.</summary>
+/// <param name="Token">The antiforgery request token to send in the X-CSRF-TOKEN header.</param>
+public record AntiforgeryTokenResponse(string Token);

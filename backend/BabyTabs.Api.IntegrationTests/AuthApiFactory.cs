@@ -1,4 +1,4 @@
-namespace BabyTabs.Api.Tests;
+namespace BabyTabs.Api.IntegrationTests;
 
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
@@ -15,11 +15,16 @@ using Testcontainers.PostgreSql;
 /// </summary>
 public class AuthApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
 {
-    private readonly PostgreSqlContainer _container = new PostgreSqlBuilder()
-        .WithImage("postgres:16-alpine")
+    private readonly PostgreSqlContainer _container = new PostgreSqlBuilder("postgres:16-alpine")
         .Build();
 
     public FakeTimeProvider TimeProvider { get; } = new(DateTimeOffset.UtcNow);
+
+    /// <summary>
+    /// Magic-link rate-limit permit ceiling. Defaults high so the shared client IP doesn't get
+    /// throttled across the suite; the dedicated rate-limit test lowers it.
+    /// </summary>
+    protected virtual int MagicLinkPermitLimit => 10_000;
 
     public async Task InitializeAsync() => await _container.StartAsync();
 
@@ -27,10 +32,15 @@ public class AuthApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
 
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
+        // Force Development so the auth cookie's SecurePolicy relaxes to SameAsRequest and the
+        // test client (plain http) can round-trip the session cookie.
+        _ = builder.UseEnvironment("Development");
+
         _ = builder.ConfigureAppConfiguration((context, config) =>
             _ = config.AddInMemoryCollection(new Dictionary<string, string?>
             {
                 ["ConnectionStrings:Default"] = _container.GetConnectionString(),
+                ["RateLimit:MagicLink:PermitLimit"] = MagicLinkPermitLimit.ToString(System.Globalization.CultureInfo.InvariantCulture),
             }));
 
         _ = builder.ConfigureTestServices(services =>

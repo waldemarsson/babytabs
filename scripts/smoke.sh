@@ -8,7 +8,7 @@ if [ "$#" -ne 1 ] || [ -z "$1" ]; then
 fi
 
 base_url="${1%/}"
-health_url="${base_url}/api/health"
+health_url="${base_url}/api/v1/health/ready"
 
 max_attempts=10
 attempt=1
