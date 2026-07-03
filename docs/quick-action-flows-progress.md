@@ -1,8 +1,7 @@
-# Quick-action flows — in-progress
+# Quick-action flows — done
 
-Building the Diaper/Bottle/Sleep/Breastfeed logging flows (design handoff Round 2) and wiring
-them to Today's quick-action buttons. Tracked as tasks #7–#15 in this session; re-create with
-`TaskCreate` if starting a fresh session and the task list is gone.
+Built the Diaper/Bottle/Sleep/Breastfeed logging flows (design handoff Round 2) and wired them to
+Today's quick-action buttons. Tracked as tasks #7–#15 in this session.
 
 ## Status
 
@@ -10,24 +9,30 @@ them to Today's quick-action buttons. Tracked as tasks #7–#15 in this session;
 | - | --- | --- |
 | 7 | Extend mock state: sleep/breastfeed sessions, log/undo functions | done |
 | 8 | Extend format.ts + i18n dictionary for log flows | done |
-| 9 | Extract shared components: OfflineBanner, LogScreenHeader, SavedConfirmation, BreastIcon | **partial** — only `BreastIcon.svelte` built |
-| 10 | Add `$lib/online.svelte.ts`, wire via root layout | not started |
-| 11 | Wire Today's quick-action buttons + swap breastfeed timeline icon to BreastIcon | not started |
-| 12 | Build `/log/diaper` and `/log/feed/bottle` routes | not started |
-| 13 | Build `/log/feed` (type picker) and `/log/feed/breastfeed` routes | not started |
-| 14 | Build `/log/sleep` route | not started |
-| 15 | Lint, format, type-check, drive all 4 flows end-to-end in browser | not started |
+| 9 | Extract shared components: OfflineBanner, LogScreenHeader, SavedConfirmation, BreastIcon | done |
+| 10 | Add `$lib/online.svelte.ts`, wire via root layout | done |
+| 11 | Wire Today's quick-action buttons + swap breastfeed timeline icon to BreastIcon | done |
+| 12 | Build `/log/diaper` and `/log/feed/bottle` routes | done |
+| 13 | Build `/log/feed` (type picker) and `/log/feed/breastfeed` routes | done |
+| 14 | Build `/log/sleep` route | done |
+| 15 | Lint, format, type-check, drive all 4 flows end-to-end in browser | done |
 
-Last commit: `965096d` "wip(frontend): mock-state + i18n groundwork for quick-action flows" (local
-only, not pushed).
+All four flows were driven end-to-end in a real browser (Playwright + Chromium, against the
+built SPA served by the .NET backend on a local Postgres) covering sign-up → onboarding →
+Today → diaper/bottle/breastfeed/sleep → saved → back to Today, with the resulting timeline
+entries and "last X" cards verified on screen. `npm run lint`, `npm run format:check`, and
+`npm run check` all pass with zero errors/warnings.
 
-## Known issue — fix first
+## Resolved issue
 
-`npm run lint` fails with 10 `svelte/prefer-svelte-reactivity` errors in
-`frontend/src/lib/mock/state.svelte.ts`: the new session functions (`startSleep`, `stopSleep`,
-`startBreastfeed`, `switchBreastfeedSide`, `finishBreastfeed`, etc.) use plain `new Date()` /
-`Date.now()` where this project's lint config wants `SvelteDate`. `npm run check` passes;
-`npm run format` is clean.
+`npm run lint`'s 10 `svelte/prefer-svelte-reactivity` errors in
+`frontend/src/lib/mock/state.svelte.ts` (plain `new Date()` inside exported functions, where the
+rule requires `SvelteDate`) were fixed by importing `SvelteDate` from `svelte/reactivity` and
+using it in place of `new Date()` in `logDiaper`, `logBottle`, `startSleep`, `stopSleep`,
+`startBreastfeed`, `switchBreastfeedSide`, and `finishBreastfeed`. The rule only flags `new Date()`
+written inside a top-level `export`ed function body (verified from the rule's source), which is
+why `seedDemoToday`'s and the non-exported `segmentMinutes`'s plain `Date` usage were never
+flagged and didn't need changing.
 
 ## What's already built (tasks 7–8)
 
