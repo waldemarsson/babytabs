@@ -5,7 +5,8 @@
 	import BreastIcon from '$lib/components/icons/BreastIcon.svelte';
 	import BottleIcon from '$lib/components/icons/BottleIcon.svelte';
 	import { getMe, needsOnboarding } from '$lib/auth';
-	import { hasCompletedOnboarding, getActiveBaby, mock } from '$lib/mock/state.svelte';
+	import { getToday } from '$lib/events';
+	import { hasCompletedOnboarding, getActiveBaby } from '$lib/mock/state.svelte';
 	import { t } from '$lib/i18n/state.svelte';
 
 	type Status = 'loading' | 'ready';
@@ -14,7 +15,7 @@
 
 	$effect(() => {
 		getMe()
-			.then((result) => {
+			.then(async (result) => {
 				if (!result) {
 					goto(resolve('/login'));
 					return;
@@ -27,7 +28,14 @@
 					goto(resolve('/onboarding/household'));
 					return;
 				}
-				if (mock.today.activeBreastfeed) {
+				const baby = getActiveBaby();
+				if (!baby) {
+					goto(resolve('/'));
+					return;
+				}
+
+				const today = await getToday(baby.id);
+				if (today.lastFeed?.kind === 'breastfeed' && today.lastFeed.isActive) {
 					goto(resolve('/log/feed/breastfeed'));
 					return;
 				}

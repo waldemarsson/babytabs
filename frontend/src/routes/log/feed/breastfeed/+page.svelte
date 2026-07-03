@@ -5,29 +5,35 @@
 	import SavedConfirmation from '$lib/components/SavedConfirmation.svelte';
 	import { getMe, needsOnboarding } from '$lib/auth';
 	import {
-		hasCompletedOnboarding,
-		getActiveBaby,
-		mock,
 		startBreastfeed,
 		switchBreastfeedSide,
 		finishBreastfeed,
-		type BreastSide,
-		type BreastfeedSegment,
-		type FinishBreastfeedResult
-	} from '$lib/mock/state.svelte';
+		type BreastSessionResponse,
+		type BreastSide
+	} from '$lib/breastfeed';
+	import { getToday } from '$lib/events';
+	import { hasCompletedOnboarding, getActiveBaby } from '$lib/mock/state.svelte';
 	import { formatDuration, formatTimer, sortedBreastSides } from '$lib/format';
 	import { isOnline } from '$lib/online.svelte';
 	import { t } from '$lib/i18n/state.svelte';
 
 	type Status = 'loading' | 'ready';
+	type Step = 'side' | 'active' | 'saved';
+	type SavedBreastfeed = { durationMinutes: number; leftMinutes: number; rightMinutes: number };
 
 	let status: Status = $state('loading');
 	let now = $state(new Date());
-	let saved: FinishBreastfeedResult | null = $state(null);
+	let suggestedSide: BreastSide = $state('left');
+	let session = $state<BreastSessionResponse | null>(null);
+	let saved = $state<SavedBreastfeed | null>(null);
+	let errorMessage = $state('');
+	let startPending = $state(false);
+	let switchPending = $state(false);
+	let finishPending = $state(false);
 
 	$effect(() => {
 		getMe()
-			.then((result) => {
+			.then(async (result) => {
 				if (!result) {
 					goto(resolve('/login'));
 					return;
@@ -39,6 +45,31 @@
 				if (!hasCompletedOnboarding()) {
 					goto(resolve('/onboarding/household'));
 					return;
+				}
+
+				const baby = getActiveBaby();
+				if (!baby) {
+					goto(resolve('/'));
+					return;
+				}
+
+				const today = await getToday(baby.id);
+				suggestedSide = today.suggestedNextBreastSide ?? 'left';
+				if (
+					today.lastFeed?.kind === 'breastfeed' &&
+					today.lastFeed.isActive &&
+					today.lastFeed.eventId &&
+					today.lastFeed.currentSide &&
+					today.lastFeed.currentSideStartedAt
+				) {
+					session = {
+						eventId: today.lastFeed.eventId,
+						isActive: today.lastFeed.isActive,
+						leftMinutes: today.lastFeed.leftMinutes,
+						rightMinutes: today.lastFeed.rightMinutes,
+						currentSide: today.lastFeed.currentSide,
+						currentSideStartedAt: today.lastFeed.currentSideStartedAt
+					};
 				}
 				status = 'ready';
 			})
@@ -52,33 +83,30 @@
 
 	const baby = $derived(getActiveBaby());
 	const online = $derived(isOnline());
-	const active = $derived(mock.today.activeBreastfeed);
-	const step = $derived(saved ? 'saved' : active ? 'active' : 'side');
-
-	function segmentMinutes(segment: BreastfeedSegment, nowMs: number): number {
-		const endMs = segment.endedAt ? new Date(segment.endedAt).getTime() : nowMs;
-		return (endMs - new Date(segment.startedAt).getTime()) / 60_000;
-	}
+	const step = $derived.by<Step>(() => (saved ? 'saved' : session ? 'active' : 'side'));
 
 	function sideLabel(side: BreastSide): string {
-		return side === 'L' ? t().today.breast.left : t().today.breast.right;
+		return side === 'left' ? t().today.breast.left : t().today.breast.right;
 	}
 
-	const currentSegment = $derived(active?.segments[active.segments.length - 1] ?? null);
 	const currentSideElapsedMs = $derived(
-		currentSegment ? now.getTime() - new Date(currentSegment.startedAt).getTime() : 0
+		session?.currentSideStartedAt
+			? now.getTime() - new Date(session.currentSideStartedAt).getTime()
+			: 0
 	);
 
 	const sideTotals = $derived.by(() => {
-		if (!active) return { left: 0, right: 0 };
-		const nowMs = now.getTime();
-		let left = 0;
-		let right = 0;
-		for (const segment of active.segments) {
-			if (segment.side === 'L') left += segmentMinutes(segment, nowMs);
-			else right += segmentMinutes(segment, nowMs);
+		if (!session) return { left: 0, right: 0 };
+		const activeMinutes = Math.round(currentSideElapsedMs / 60_000);
+		let left = session.leftMinutes;
+		let right = session.rightMinutes;
+
+		if (session.currentSide === 'left') {
+			left += activeMinutes;
+		} else if (session.currentSide === 'right') {
+			right += activeMinutes;
 		}
-		return { left: Math.round(left), right: Math.round(right) };
+		return { left, right };
 	});
 
 	const totalMinutes = $derived(sideTotals.left + sideTotals.right);
@@ -88,20 +116,58 @@
 			sideTotals.left,
 			sideTotals.right
 		);
-		const firstSide: BreastSide = firstLabel === t().today.breast.leftAbbr ? 'L' : 'R';
-		const secondSide: BreastSide = firstSide === 'L' ? 'R' : 'L';
+		const firstSide: BreastSide = firstLabel === t().today.breast.leftAbbr ? 'left' : 'right';
+		const secondSide: BreastSide = firstSide === 'left' ? 'right' : 'left';
 		return [
 			{ side: firstSide, minutes: firstMinutes },
 			{ side: secondSide, minutes: secondMinutes }
 		];
 	});
 
-	function handleStart(side: BreastSide) {
-		startBreastfeed(side);
+	async function handleStart(side: BreastSide) {
+		if (!baby || startPending) return;
+		startPending = true;
+		errorMessage = '';
+		try {
+			session = await startBreastfeed(baby.id, side);
+		} catch (err) {
+			errorMessage = err instanceof Error ? err.message : String(err);
+		} finally {
+			startPending = false;
+		}
 	}
 
-	function handleFinish() {
-		saved = finishBreastfeed();
+	async function handleSwitch() {
+		if (!session || switchPending) return;
+		switchPending = true;
+		errorMessage = '';
+		try {
+			session = await switchBreastfeedSide(session.eventId);
+		} catch (err) {
+			errorMessage = err instanceof Error ? err.message : String(err);
+		} finally {
+			switchPending = false;
+		}
+	}
+
+	async function handleFinish() {
+		if (!session || finishPending) return;
+		finishPending = true;
+		errorMessage = '';
+		try {
+			const finished = await finishBreastfeed(session.eventId);
+			if (finished.detail.kind !== 'breastfeed') return;
+			saved = {
+				durationMinutes: finished.detail.durationMinutes,
+				leftMinutes: finished.detail.leftMinutes,
+				rightMinutes: finished.detail.rightMinutes
+			};
+			session = null;
+		} catch (err) {
+			errorMessage = err instanceof Error ? err.message : String(err);
+		} finally {
+			finishPending = false;
+		}
 	}
 
 	function handleBackToToday() {
@@ -115,34 +181,53 @@
 			<div class="title">{t().log.breastfeed.sideTitle}</div>
 			<div class="suggestion-banner">
 				{t().log.breastfeed.suggestedStartBefore}<span class="emphasis"
-					>{sideLabel(mock.today.suggestedBreastSide)}</span
+					>{sideLabel(suggestedSide)}</span
 				>
 			</div>
 			<div class="start-buttons">
-				{#if mock.today.suggestedBreastSide === 'L'}
-					<button class="start-btn primary" disabled={!online} onclick={() => handleStart('L')}>
+				{#if suggestedSide === 'left'}
+					<button
+						class="start-btn primary"
+						disabled={!online || startPending}
+						onclick={() => handleStart('left')}
+					>
 						{t().log.breastfeed.startLeft}
 					</button>
-					<button class="start-btn" disabled={!online} onclick={() => handleStart('R')}>
+					<button
+						class="start-btn"
+						disabled={!online || startPending}
+						onclick={() => handleStart('right')}
+					>
 						{t().log.breastfeed.startRight}
 					</button>
 				{:else}
-					<button class="start-btn primary" disabled={!online} onclick={() => handleStart('R')}>
+					<button
+						class="start-btn primary"
+						disabled={!online || startPending}
+						onclick={() => handleStart('right')}
+					>
 						{t().log.breastfeed.startRight}
 					</button>
-					<button class="start-btn" disabled={!online} onclick={() => handleStart('L')}>
+					<button
+						class="start-btn"
+						disabled={!online || startPending}
+						onclick={() => handleStart('left')}
+					>
 						{t().log.breastfeed.startLeft}
 					</button>
 				{/if}
 			</div>
-		{:else if step === 'active' && currentSegment}
+			{#if errorMessage}
+				<p role="alert" class="error">{errorMessage}</p>
+			{/if}
+		{:else if step === 'active' && session}
 			<div class="title">{t().log.breastfeed.activeTitle}</div>
 			<div class="subtitle">{t().log.breastfeed.total(formatDuration(totalMinutes * 60_000))}</div>
 
 			<div class="current-side-card">
 				<div class="current-side-label">{t().log.breastfeed.currentSideLabel}</div>
 				<div class="current-side-value">
-					{sideLabel(currentSegment.side)} · {formatTimer(currentSideElapsedMs)}
+					{sideLabel(session.currentSide ?? 'left')} · {formatTimer(currentSideElapsedMs)}
 				</div>
 			</div>
 
@@ -158,11 +243,22 @@
 
 			<div class="spacer"></div>
 			<div class="bottom-row">
-				<button class="switch-btn" onclick={switchBreastfeedSide}>
-					{t().log.breastfeed.switchTo(sideLabel(currentSegment.side === 'L' ? 'R' : 'L'))}
+				<button
+					class="switch-btn"
+					disabled={!online || switchPending || finishPending}
+					onclick={handleSwitch}
+				>
+					{t().log.breastfeed.switchTo(
+						sideLabel(session.currentSide === 'left' ? 'right' : 'left')
+					)}
 				</button>
-				<Button disabled={!online} onclick={handleFinish}>{t().log.breastfeed.finish}</Button>
+				<Button disabled={!online || switchPending || finishPending} onclick={handleFinish}>
+					{t().log.breastfeed.finish}
+				</Button>
 			</div>
+			{#if errorMessage}
+				<p role="alert" class="error">{errorMessage}</p>
+			{/if}
 		{:else if step === 'saved' && saved}
 			<SavedConfirmation
 				accentColor="var(--color-sage)"
@@ -312,5 +408,16 @@
 		font-weight: 700;
 		color: var(--color-text-primary);
 		cursor: pointer;
+	}
+
+	.switch-btn:disabled {
+		opacity: 0.6;
+		cursor: default;
+	}
+
+	.error {
+		margin: 0;
+		font-size: 13px;
+		color: var(--color-danger);
 	}
 </style>
