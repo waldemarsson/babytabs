@@ -115,8 +115,37 @@ tier, so the runtime stack no longer carries a Cloud SQL standing-cost component
   - `GET /api/v1/health/live` → `200` liveness (process up).
   - `GET /api/v1/health/ready` → `200` readiness (DB reachable). Used by the deploy smoke check.
   - Both use the ASP.NET Core `MapHealthChecks` default response (plain-text status, e.g. `Healthy`).
+- Auth endpoints (all under `/api/v1/auth/*`):
+  - `GET /auth/antiforgery` — issues a CSRF request token (sets the HttpOnly antiforgery cookie; returns `{ token }` for the SPA to echo in `X-CSRF-TOKEN`).
+  - `POST /auth/request-link` — issues a magic-link token for the given email address (creates the account on first use). **Only the newest unconsumed token per email is valid** — requesting a new link silently deletes all prior unconsumed tokens for that address. MVP: the raw token and full verification URL are returned in the response body (no email sent yet).
+  - `POST /auth/verify` — exchanges a magic-link token for a signed-in session (sets the auth cookie); returns `{ email, name }`.
+  - `POST /auth/logout` — ends the current session. Requires CSRF token (`X-CSRF-TOKEN` header).
+  - `GET /auth/me` — returns `{ email, name }` for the current session (`name` is `null` until the user completes onboarding). `401` when no session.
+  - `PATCH /auth/me` — sets the authenticated user's display name (`{ name }`); trims whitespace; rejects empty/whitespace-only values. Requires CSRF token. Returns updated `{ email, name }`.
 - Routing: all API routes are versioned under `/api/v1/*`; the SPA fallback guards on the `/api`
   prefix, so any unmatched `/api/*` route 404s and all other paths serve `index.html`.
 - Container listens on `$PORT` (Cloud Run injects `8080`).
 - Backend DB config key: `ConnectionStrings__Default` (Secret Manager in prod, compose env
   locally).
+
+## 7. Backend layer boundary
+
+`AppDbContext` (`BabyTabs.Infrastructure`) is `internal sealed` — the `BabyTabs.Api` project
+cannot reference it directly and the compiler enforces this.
+
+**Adding new database-touching behavior:** define the method on a domain service interface in
+`BabyTabs.Domain`, implement it in `BabyTabs.Infrastructure` (injecting `AppDbContext`), register
+the implementation in `BabyTabs.Infrastructure.DependencyInjection`, and inject the interface in
+the Api endpoint handler. The Api layer only ever depends on the domain interface.
+
+**Infrastructure concerns that cross the boundary** (startup/health, not domain behavior) have
+thin public wrappers in `BabyTabs.Infrastructure`:
+
+| Type | Namespace | Used by Api in |
+|---|---|---|
+| `DatabaseMigrationExtensions.MigrateDatabase(IServiceProvider)` | `BabyTabs.Infrastructure.Extensions` | `Program.cs` startup |
+| `IDatabaseHealthChecker` / `EfDatabaseHealthChecker` | `BabyTabs.Infrastructure.Persistence` | `DatabaseReadyHealthCheck` |
+
+**Integration tests** (`BabyTabs.Api.IntegrationTests`) receive an `[InternalsVisibleTo]` grant
+from `BabyTabs.Infrastructure.csproj` so test helpers can seed data directly through
+`AppDbContext`. No other project has this grant.
