@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { page } from '$app/state';
 	import { goto } from '$app/navigation';
-	import { verifyMagicLink } from '$lib/auth';
+	import { needsOnboarding, verifyMagicLink } from '$lib/auth';
 
 	type Status = 'verifying' | 'success' | 'error';
 
@@ -18,9 +18,9 @@
 		}
 
 		verifyMagicLink(token)
-			.then(() => {
+			.then((me) => {
 				status = 'success';
-				goto('/');
+				goto(needsOnboarding(me) ? '/onboarding' : '/');
 			})
 			.catch((err) => {
 				errorMessage = err instanceof Error ? err.message : String(err);

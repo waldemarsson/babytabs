@@ -11,6 +11,7 @@ export interface RequestLinkResponse {
 
 export interface MeResponse {
 	email: string;
+	name: string | null;
 }
 
 async function parseErrorMessage(res: Response): Promise<string> {
@@ -90,4 +91,26 @@ export async function logout(): Promise<void> {
 	if (!res.ok) {
 		throw new Error(await parseErrorMessage(res));
 	}
+}
+
+/** Sets the signed-in user's display name. CSRF-protected like logout. */
+export async function updateName(name: string): Promise<MeResponse> {
+	const csrfToken = await getAntiforgeryToken();
+	const res = await fetch(`${API}/auth/me`, {
+		method: 'PATCH',
+		headers: {
+			'Content-Type': 'application/json',
+			'X-CSRF-TOKEN': csrfToken
+		},
+		body: JSON.stringify({ name })
+	});
+	if (!res.ok) {
+		throw new Error(await parseErrorMessage(res));
+	}
+	return res.json();
+}
+
+/** True when a signed-in user still needs to complete onboarding. */
+export function needsOnboarding(me: MeResponse): boolean {
+	return me.name === null;
 }
