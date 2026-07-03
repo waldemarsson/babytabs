@@ -14,11 +14,12 @@ public sealed record TodaySummary(
     DiaperCounts DiaperCounts);
 
 /// <summary>Read-model projection of the latest sleep event.</summary>
+/// <param name="EventId">The event id for the latest sleep row, used by clients that need to mutate the active session.</param>
 /// <param name="IsActive">Whether the sleep session is still ongoing (<c>EndTime</c> is null).</param>
 /// <param name="StartedAt">Sleep start timestamp.</param>
 /// <param name="EndedAt">Sleep end timestamp, or <see langword="null"/> while active.</param>
 /// <param name="DurationMinutes">Elapsed/total minutes; <see langword="null"/> while active (frontend renders live elapsed time from <see cref="StartedAt"/> instead).</param>
-public sealed record SleepSummary(bool IsActive, DateTimeOffset StartedAt, DateTimeOffset? EndedAt, int? DurationMinutes);
+public sealed record SleepSummary(Guid? EventId, bool IsActive, DateTimeOffset StartedAt, DateTimeOffset? EndedAt, int? DurationMinutes);
 
 /// <summary>Read-model projection of the latest diaper event.</summary>
 /// <param name="DiaperType">One of <c>"pee"</c>, <c>"poop"</c>, <c>"both"</c>, <c>"nothing"</c>.</param>

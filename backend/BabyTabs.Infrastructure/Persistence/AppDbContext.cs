@@ -94,6 +94,10 @@ internal sealed class AppDbContext(DbContextOptions<AppDbContext> options) : DbC
                 .OnDelete(DeleteBehavior.Cascade);
             _ = entity.HasIndex(e => new { e.BabyId, e.StartTime });
             _ = entity.HasIndex(e => new { e.BabyId, e.Type, e.StartTime });
+            _ = entity.HasIndex(e => e.BabyId)
+                .HasDatabaseName("IX_Events_BabyId_ActiveSleep")
+                .IsUnique()
+                .HasFilter("\"Type\" = 'sleep' AND \"EndTime\" IS NULL AND \"DeletedAt\" IS NULL");
         });
     }
 }

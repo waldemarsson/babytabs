@@ -37,4 +37,10 @@ public interface IEventService
         DateTimeOffset? fedAt,
         string? notes,
         CancellationToken ct = default);
+
+    /// <summary>Starts a sleep session (mvp.md §6.1), creating an open sleep event.</summary>
+    public Task<Result<EventRecord>> StartSleepAsync(Guid userId, Guid babyId, CancellationToken ct = default);
+
+    /// <summary>Stops an active sleep session by id, setting its end timestamp to server time.</summary>
+    public Task<Result<EventRecord>> StopSleepAsync(Guid userId, Guid eventId, CancellationToken ct = default);
 }

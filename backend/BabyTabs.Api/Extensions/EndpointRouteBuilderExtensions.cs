@@ -8,6 +8,7 @@ using BabyTabs.Api.Diapers;
 using BabyTabs.Api.Events;
 using BabyTabs.Api.Feeds;
 using BabyTabs.Api.Households;
+using BabyTabs.Api.Sleep;
 using Microsoft.AspNetCore.Diagnostics.HealthChecks;
 
 /// <summary>
@@ -50,6 +51,7 @@ public static class EndpointRouteBuilderExtensions
         _ = v1.MapEventsEndpoints();
         _ = v1.MapDiaperEndpoints();
         _ = v1.MapBottleEndpoints();
+        _ = v1.MapSleepEndpoints();
 
         _ = endpoints.MapFallback(HandleFallbackAsync);
 
