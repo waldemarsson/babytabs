@@ -3,7 +3,13 @@
 // runtime template-parsing needed; params are just interpolated via a JS template literal).
 export const en = {
 	common: {
-		loading: 'Loading…'
+		loading: 'Loading…',
+		back: 'Back',
+		save: 'Save',
+		undo: 'Undo',
+		backToToday: 'Back to Today',
+		justNow: 'just now',
+		offlineBanner: "You're offline. Reconnect to start or stop timers."
 	},
 	duration: {
 		minutes: (n: number) => `${n} min`,
@@ -91,7 +97,6 @@ export const en = {
 			afternoon: 'Good afternoon',
 			evening: 'Good evening'
 		},
-		offlineBanner: "You're offline. Reconnect to start or stop timers.",
 		accountAria: 'Account',
 		hero: {
 			awakeTitle: (babyName: string) => `${babyName} is awake`,
@@ -123,9 +128,19 @@ export const en = {
 			heading: 'Today',
 			seeAll: 'See all',
 			slept: (duration: string) => `Slept ${duration}`,
-			breastfeed: (duration: string, left: number, right: number) =>
-				`Breastfed ${duration} · L${left}/R${right}`,
-			breastfeedShort: (left: number, right: number) => `Breast · L${left}/R${right}`,
+			breastfeed: (
+				duration: string,
+				firstLabel: string,
+				firstMin: number,
+				secondLabel: string,
+				secondMin: number
+			) => `Breastfed ${duration} · ${firstLabel}${firstMin}/${secondLabel}${secondMin}`,
+			breastfeedShort: (
+				firstLabel: string,
+				firstMin: number,
+				secondLabel: string,
+				secondMin: number
+			) => `Breast · ${firstLabel}${firstMin}/${secondLabel}${secondMin}`,
 			bottle: (amountMl: number) => `Bottle ${amountMl} ml`,
 			diaper: (typeLabel: string) => `Diaper · ${typeLabel}`
 		},
@@ -134,6 +149,51 @@ export const en = {
 			poop: 'Poop',
 			both: 'Both',
 			nothing: 'Nothing'
+		}
+	},
+	log: {
+		nowContext: (babyName: string) => `${babyName} · now`,
+		diaper: {
+			title: 'Log diaper',
+			addNote: 'Add note',
+			noteLabel: 'Note',
+			savedTitle: 'Diaper logged',
+			saved: (typeLabel: string) => `${typeLabel} · ${en.common.justNow}`
+		},
+		feed: {
+			title: 'Log feed',
+			breastTitle: 'Breast',
+			breastSubtitle: 'Track left/right, switch sides',
+			bottleTitle: 'Bottle',
+			bottleSubtitle: 'Log an amount in ml'
+		},
+		bottle: {
+			title: 'Log bottle',
+			customAmount: 'Custom amount',
+			customAmountLabel: 'Amount (ml)',
+			savedTitle: 'Bottle logged',
+			saved: (amountMl: number) => `${amountMl} ml · ${en.common.justNow}`
+		},
+		breastfeed: {
+			sideTitle: 'Start breastfeeding',
+			suggestedStartBefore: 'Suggested start: ',
+			startLeft: 'Start Left',
+			startRight: 'Start Right',
+			activeTitle: 'Breastfeeding',
+			total: (duration: string) => `Total ${duration}`,
+			currentSideLabel: 'Current side',
+			sessionTitle: 'This session',
+			switchTo: (sideLabel: string) => `Switch to ${sideLabel}`,
+			finish: 'Finish',
+			savedTitle: 'Feed logged'
+		},
+		sleep: {
+			activeTitle: (babyName: string) => `${babyName} is sleeping`,
+			startedAgo: (duration: string) => `Started ${duration} ago`,
+			stop: 'Stop sleep',
+			savedTitle: 'Nap logged',
+			saved: (duration: string, startClock: string, endClock: string) =>
+				`${duration} · ${startClock}–${endClock}`
 		}
 	}
 };

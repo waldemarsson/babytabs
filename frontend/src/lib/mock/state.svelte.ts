@@ -22,6 +22,7 @@ export interface Household {
 	id: string;
 	inviteCode: string;
 	members: HouseholdMember[];
+	currentUserId: string;
 }
 
 export type DiaperType = 'pee' | 'poop' | 'both' | 'nothing';
@@ -43,12 +44,26 @@ export interface TimelineEvent {
 	loggedByInitial: string;
 }
 
+export type BreastSide = 'L' | 'R';
+
+export interface BreastfeedSegment {
+	side: BreastSide;
+	startedAt: string;
+	endedAt: string | null;
+}
+
+export interface ActiveBreastfeed {
+	segments: BreastfeedSegment[];
+}
+
 interface TodaySnapshot {
 	awakeSince: string | null;
+	sleepingSince: string | null;
+	activeBreastfeed: ActiveBreastfeed | null;
 	lastSleep: { durationMinutes: number; endedAt: string } | null;
 	lastFeed: { detail: FeedDetail; at: string } | null;
 	lastDiaper: { diaperType: DiaperType; at: string } | null;
-	suggestedBreastSide: 'L' | 'R';
+	suggestedBreastSide: BreastSide;
 	events: TimelineEvent[];
 }
 
@@ -64,6 +79,8 @@ const STORAGE_KEY = 'babytabs-mock-v1';
 function emptyToday(): TodaySnapshot {
 	return {
 		awakeSince: null,
+		sleepingSince: null,
+		activeBreastfeed: null,
 		lastSleep: null,
 		lastFeed: null,
 		lastDiaper: null,
@@ -114,10 +131,12 @@ export function getActiveBaby(): Baby | null {
 }
 
 export function createHousehold(currentUserName: string): void {
+	const currentUserId = randomId();
 	mock.household = {
 		id: randomId(),
 		inviteCode: randomCode(),
-		members: [{ id: randomId(), name: currentUserName, isAdmin: true }]
+		members: [{ id: currentUserId, name: currentUserName, isAdmin: true }],
+		currentUserId
 	};
 	persist();
 }
@@ -125,18 +144,28 @@ export function createHousehold(currentUserName: string): void {
 /** Mock join: any code is accepted and seeds a household as if a partner already set one up. */
 export function joinHousehold(code: string, currentUserName: string): void {
 	const babyId = randomId();
+	const currentUserId = randomId();
 	mock.household = {
 		id: randomId(),
 		inviteCode: code.toUpperCase(),
 		members: [
 			{ id: randomId(), name: 'Partner', isAdmin: true },
-			{ id: randomId(), name: currentUserName, isAdmin: false }
-		]
+			{ id: currentUserId, name: currentUserName, isAdmin: false }
+		],
+		currentUserId
 	};
 	mock.babies = [{ id: babyId, name: 'Elsa', birthDate: '2026-06-14', avatarColor: 'sage' }];
 	mock.activeBabyId = babyId;
 	mock.today = seedDemoToday();
 	persist();
+}
+
+/** Initial of the signed-in user, for attributing newly-logged events; '?' if unavailable. */
+export function getCurrentUserInitial(): string {
+	const household = mock.household;
+	if (!household) return '?';
+	const member = household.members.find((m) => m.id === household.currentUserId);
+	return member?.name[0]?.toUpperCase() ?? '?';
 }
 
 /** Seeds a self-consistent "today" snapshot matching the design's example numbers, anchored to now. */
@@ -147,6 +176,8 @@ function seedDemoToday(): TodaySnapshot {
 
 	return {
 		awakeSince,
+		sleepingSince: null,
+		activeBreastfeed: null,
 		lastSleep: { durationMinutes: 55, endedAt: awakeSince },
 		lastFeed: {
 			detail: { kind: 'breastfeed', durationMinutes: 18, leftMinutes: 10, rightMinutes: 8 },
@@ -189,4 +220,162 @@ export function addBaby(name: string, birthDate: string, avatarColor: AvatarColo
 	mock.activeBabyId = baby.id;
 	mock.today = seedDemoToday();
 	persist();
+}
+
+function addEvent(detail: EventDetail, at: string): void {
+	mock.today.events = [
+		{ id: randomId(), at, detail, loggedByInitial: getCurrentUserInitial() },
+		...mock.today.events
+	];
+}
+
+/** Rebuilds the lastSleep/lastFeed/lastDiaper snapshot fields from the events list — used after an
+ *  undo removes the most recent event, so the "last X" cards fall back to the next most recent. */
+function recomputeLastSnapshotsFromEvents(): void {
+	const sleepEvent = mock.today.events.find(
+		(e): e is TimelineEvent & { detail: Extract<EventDetail, { kind: 'sleep' }> } =>
+			e.detail.kind === 'sleep'
+	);
+	const feedEvent = mock.today.events.find(
+		(e): e is TimelineEvent & { detail: FeedDetail } =>
+			e.detail.kind === 'bottle' || e.detail.kind === 'breastfeed'
+	);
+	const diaperEvent = mock.today.events.find(
+		(e): e is TimelineEvent & { detail: Extract<EventDetail, { kind: 'diaper' }> } =>
+			e.detail.kind === 'diaper'
+	);
+
+	mock.today.lastSleep = sleepEvent
+		? { durationMinutes: sleepEvent.detail.durationMinutes, endedAt: sleepEvent.at }
+		: null;
+	mock.today.lastFeed = feedEvent ? { detail: feedEvent.detail, at: feedEvent.at } : null;
+	mock.today.lastDiaper = diaperEvent
+		? { diaperType: diaperEvent.detail.diaperType, at: diaperEvent.at }
+		: null;
+}
+
+/** Removes the most recently logged event and rebuilds the "last X" cards from what remains.
+ *  Only offered from the Diaper/Bottle saved screens — undoing a stopped timer (Sleep/Breastfeed)
+ *  would also need to restore the session it ended, which isn't a plain-data revert; those flows
+ *  offer an "Edit" affordance instead once the timeline/edit-event screen exists. */
+export function undoLastEvent(): void {
+	const [, ...rest] = mock.today.events;
+	mock.today.events = rest;
+	recomputeLastSnapshotsFromEvents();
+	persist();
+}
+
+export function logDiaper(diaperType: DiaperType): void {
+	const at = new Date().toISOString();
+	mock.today.lastDiaper = { diaperType, at };
+	addEvent({ kind: 'diaper', diaperType }, at);
+	persist();
+}
+
+export function logBottle(amountMl: number): void {
+	const at = new Date().toISOString();
+	const detail: EventDetail = { kind: 'bottle', amountMl };
+	mock.today.lastFeed = { detail, at };
+	addEvent(detail, at);
+	persist();
+}
+
+export function startSleep(): void {
+	mock.today.sleepingSince = new Date().toISOString();
+	mock.today.awakeSince = null;
+	persist();
+}
+
+export interface StopSleepResult {
+	durationMinutes: number;
+	startedAt: string;
+	endedAt: string;
+}
+
+export function stopSleep(): StopSleepResult {
+	const startedAt = mock.today.sleepingSince;
+	if (!startedAt) throw new Error('No active sleep session.');
+
+	const endedAt = new Date().toISOString();
+	const durationMinutes = Math.max(
+		1,
+		Math.round((new Date(endedAt).getTime() - new Date(startedAt).getTime()) / 60_000)
+	);
+
+	mock.today.lastSleep = { durationMinutes, endedAt };
+	mock.today.sleepingSince = null;
+	mock.today.awakeSince = endedAt;
+	addEvent({ kind: 'sleep', durationMinutes }, endedAt);
+	persist();
+
+	return { durationMinutes, startedAt, endedAt };
+}
+
+export function startBreastfeed(side: BreastSide): void {
+	const now = new Date().toISOString();
+	mock.today.activeBreastfeed = { segments: [{ side, startedAt: now, endedAt: null }] };
+	persist();
+}
+
+export function switchBreastfeedSide(): void {
+	const active = mock.today.activeBreastfeed;
+	const current = active?.segments[active.segments.length - 1];
+	if (!active || !current) return;
+
+	const now = new Date().toISOString();
+	current.endedAt = now;
+	const nextSide: BreastSide = current.side === 'L' ? 'R' : 'L';
+	active.segments = [...active.segments, { side: nextSide, startedAt: now, endedAt: null }];
+	persist();
+}
+
+function segmentMinutes(segment: BreastfeedSegment, nowMs: number): number {
+	const endMs = segment.endedAt ? new Date(segment.endedAt).getTime() : nowMs;
+	return (endMs - new Date(segment.startedAt).getTime()) / 60_000;
+}
+
+export interface FinishBreastfeedResult {
+	durationMinutes: number;
+	leftMinutes: number;
+	rightMinutes: number;
+}
+
+export function finishBreastfeed(): FinishBreastfeedResult {
+	const active = mock.today.activeBreastfeed;
+	if (!active) throw new Error('No active breastfeed session.');
+
+	const nowMs = Date.now();
+	const last = active.segments[active.segments.length - 1];
+	if (last && !last.endedAt) last.endedAt = new Date(nowMs).toISOString();
+
+	const totalFor = (side: BreastSide) =>
+		Math.round(
+			active.segments
+				.filter((s) => s.side === side)
+				.reduce((sum, s) => sum + segmentMinutes(s, nowMs), 0)
+		);
+	const leftMinutes = totalFor('L');
+	const rightMinutes = totalFor('R');
+	const durationMinutes = leftMinutes + rightMinutes;
+	const at = new Date(nowMs).toISOString();
+	const startingSide = active.segments[0]?.side ?? 'L';
+
+	const detail: EventDetail = { kind: 'breastfeed', durationMinutes, leftMinutes, rightMinutes };
+	mock.today.lastFeed = { detail, at };
+	addEvent(detail, at);
+
+	// Recommend the side with less total time; tie-break to the opposite of the starting side
+	// (product doc §8.4).
+	mock.today.suggestedBreastSide =
+		leftMinutes === rightMinutes
+			? startingSide === 'L'
+				? 'R'
+				: 'L'
+			: leftMinutes < rightMinutes
+				? 'L'
+				: 'R';
+	mock.today.activeBreastfeed = null;
+	persist();
+
+	return { durationMinutes, leftMinutes, rightMinutes };
 }
