@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { goto } from '$app/navigation';
+	import { resolve } from '$app/paths';
 	import { getMe, needsOnboarding } from '$lib/auth';
 	import { createHousehold, hasCompletedOnboarding } from '$lib/mock/state.svelte';
 
@@ -12,30 +13,30 @@
 		getMe()
 			.then((me) => {
 				if (!me) {
-					goto('/login');
+					goto(resolve('/login'));
 					return;
 				}
 				if (needsOnboarding(me)) {
-					goto('/onboarding');
+					goto(resolve('/onboarding'));
 					return;
 				}
 				if (hasCompletedOnboarding()) {
-					goto('/');
+					goto(resolve('/'));
 					return;
 				}
 				userName = me.name ?? '';
 				status = 'ready';
 			})
-			.catch(() => goto('/login'));
+			.catch(() => goto(resolve('/login')));
 	});
 
 	function chooseCreate() {
 		createHousehold(userName);
-		goto('/onboarding/baby');
+		goto(resolve('/onboarding/baby'));
 	}
 
 	function chooseJoin() {
-		goto('/onboarding/join');
+		goto(resolve('/onboarding/join'));
 	}
 </script>
 
@@ -73,7 +74,16 @@
 			<button class="option-row" onclick={chooseJoin}>
 				<div class="option-icon peach">
 					<svg width="20" height="20" viewBox="0 0 20 20">
-						<rect x="3" y="3" width="14" height="14" rx="4" fill="none" stroke="var(--color-peach)" stroke-width="2" />
+						<rect
+							x="3"
+							y="3"
+							width="14"
+							height="14"
+							rx="4"
+							fill="none"
+							stroke="var(--color-peach)"
+							stroke-width="2"
+						/>
 					</svg>
 				</div>
 				<div class="option-text">

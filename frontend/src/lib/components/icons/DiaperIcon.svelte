@@ -9,5 +9,14 @@
 </script>
 
 <svg width={size} height={size} viewBox="0 0 18 18">
-	<rect x="2" y="5" width="14" height="10" rx="5" fill="none" stroke={color} stroke-width={strokeWidth} />
+	<rect
+		x="2"
+		y="5"
+		width="14"
+		height="10"
+		rx="5"
+		fill="none"
+		stroke={color}
+		stroke-width={strokeWidth}
+	/>
 </svg>

@@ -9,7 +9,13 @@
 		children: Snippet;
 	}
 
-	let { variant = 'primary', type = 'button', disabled = false, onclick, children }: Props = $props();
+	let {
+		variant = 'primary',
+		type = 'button',
+		disabled = false,
+		onclick,
+		children
+	}: Props = $props();
 </script>
 
 <button {type} class={variant} {disabled} {onclick}>

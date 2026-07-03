@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { goto } from '$app/navigation';
+	import { resolve } from '$app/paths';
 	import Button from '$lib/components/Button.svelte';
 	import { getMe, needsOnboarding } from '$lib/auth';
 	import { hasCompletedOnboarding, joinHousehold } from '$lib/mock/state.svelte';
@@ -17,21 +18,21 @@
 		getMe()
 			.then((me) => {
 				if (!me) {
-					goto('/login');
+					goto(resolve('/login'));
 					return;
 				}
 				if (needsOnboarding(me)) {
-					goto('/onboarding');
+					goto(resolve('/onboarding'));
 					return;
 				}
 				if (hasCompletedOnboarding()) {
-					goto('/');
+					goto(resolve('/'));
 					return;
 				}
 				userName = me.name ?? '';
 				status = 'ready';
 			})
-			.catch(() => goto('/login'));
+			.catch(() => goto(resolve('/login')));
 	});
 
 	const code = $derived(chars.join(''));
@@ -68,7 +69,7 @@
 		event.preventDefault();
 		if (!complete) return;
 		joinHousehold(code, userName);
-		goto('/');
+		goto(resolve('/'));
 	}
 </script>
 
