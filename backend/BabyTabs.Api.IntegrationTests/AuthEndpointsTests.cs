@@ -56,6 +56,7 @@ public class AuthEndpointsTests : IClassFixture<AuthApiFactory>
         Assert.Equal(HttpStatusCode.OK, meResponse.StatusCode);
         var me = await meResponse.Content.ReadFromJsonAsync<MeResponse>();
         Assert.Equal(email, me!.Email);
+        Assert.Null(me.Name);
     }
 
     /// <summary>A token that was never issued is rejected.</summary>
@@ -83,6 +84,66 @@ public class AuthEndpointsTests : IClassFixture<AuthApiFactory>
 
         Assert.Equal(HttpStatusCode.OK, first.StatusCode);
         Assert.Equal(HttpStatusCode.Unauthorized, second.StatusCode);
+    }
+
+    /// <summary>Issuing a newer token for the same email invalidates the older unconsumed one.</summary>
+    [Fact]
+    public async Task Verify_Should_ReturnUnauthorized_When_TokenWasSupersededByNewerIssuance()
+    {
+        var email = $"superseded-{Guid.NewGuid()}@example.com";
+        var client = _factory.CreateClient();
+
+        var firstLinkResponse = await client.PostAsJsonAsync("/api/v1/auth/request-link", new RequestLinkRequest(email));
+        var firstToken = (await firstLinkResponse.Content.ReadFromJsonAsync<RequestLinkResponse>())!.Token;
+
+        var secondLinkResponse = await client.PostAsJsonAsync("/api/v1/auth/request-link", new RequestLinkRequest(email));
+        var secondToken = (await secondLinkResponse.Content.ReadFromJsonAsync<RequestLinkResponse>())!.Token;
+
+        Assert.NotEqual(firstToken, secondToken);
+
+        var verifyOlder = await client.PostAsJsonAsync("/api/v1/auth/verify", new VerifyRequest(firstToken));
+
+        Assert.Equal(HttpStatusCode.Unauthorized, verifyOlder.StatusCode);
+    }
+
+    /// <summary>After reissuing a token, the newest token still verifies successfully.</summary>
+    [Fact]
+    public async Task Verify_Should_SignIn_When_UsingNewestTokenAfterReissue()
+    {
+        var email = $"newest-{Guid.NewGuid()}@example.com";
+        var client = _factory.CreateClient();
+
+        var firstLinkResponse = await client.PostAsJsonAsync("/api/v1/auth/request-link", new RequestLinkRequest(email));
+        var firstToken = (await firstLinkResponse.Content.ReadFromJsonAsync<RequestLinkResponse>())!.Token;
+
+        var secondLinkResponse = await client.PostAsJsonAsync("/api/v1/auth/request-link", new RequestLinkRequest(email));
+        var secondToken = (await secondLinkResponse.Content.ReadFromJsonAsync<RequestLinkResponse>())!.Token;
+
+        Assert.NotEqual(firstToken, secondToken);
+
+        var verifyNewest = await client.PostAsJsonAsync("/api/v1/auth/verify", new VerifyRequest(secondToken));
+
+        Assert.Equal(HttpStatusCode.OK, verifyNewest.StatusCode);
+        var meResponse = await client.GetAsync("/api/v1/auth/me");
+        Assert.Equal(HttpStatusCode.OK, meResponse.StatusCode);
+        var me = await meResponse.Content.ReadFromJsonAsync<MeResponse>();
+        Assert.Equal(email, me!.Email);
+    }
+
+    /// <summary>A first-ever request for a brand-new email has no prior tokens to delete, so the
+    /// issued token verifies normally.</summary>
+    [Fact]
+    public async Task Verify_Should_SignIn_When_EmailHasNoPriorTokens()
+    {
+        var email = $"first-ever-{Guid.NewGuid()}@example.com";
+        var client = _factory.CreateClient();
+
+        var linkResponse = await client.PostAsJsonAsync("/api/v1/auth/request-link", new RequestLinkRequest(email));
+        var token = (await linkResponse.Content.ReadFromJsonAsync<RequestLinkResponse>())!.Token;
+
+        var verifyResponse = await client.PostAsJsonAsync("/api/v1/auth/verify", new VerifyRequest(token));
+
+        Assert.Equal(HttpStatusCode.OK, verifyResponse.StatusCode);
     }
 
     /// <summary>Tokens expire after their TTL (15 min); an expired token is rejected.</summary>
@@ -146,5 +207,90 @@ public class AuthEndpointsTests : IClassFixture<AuthApiFactory>
         var logoutResponse = await client.PostAsync("/api/v1/auth/logout", content: null);
 
         Assert.Equal(HttpStatusCode.BadRequest, logoutResponse.StatusCode);
+    }
+
+    /// <summary><c>PATCH /auth/me</c> updates and returns the authenticated user's name.</summary>
+    [Fact]
+    public async Task UpdateMe_Should_ReturnUpdatedProfile_When_NameIsValid()
+    {
+        var email = $"patch-me-{Guid.NewGuid()}@example.com";
+        var client = _factory.CreateClient();
+        var token = await RequestAndVerifyAsync(client, email);
+
+        Assert.False(string.IsNullOrWhiteSpace(token));
+
+        var antiforgery = await client.GetFromJsonAsync<AntiforgeryTokenResponse>("/api/v1/auth/antiforgery");
+        using var patchRequest = new HttpRequestMessage(HttpMethod.Patch, "/api/v1/auth/me")
+        {
+            Content = JsonContent.Create(new UpdateNameRequest("Baby Tabs"))
+        };
+        patchRequest.Headers.Add("X-CSRF-TOKEN", antiforgery!.Token);
+
+        var patchResponse = await client.SendAsync(patchRequest);
+
+        Assert.Equal(HttpStatusCode.OK, patchResponse.StatusCode);
+        var me = await patchResponse.Content.ReadFromJsonAsync<MeResponse>();
+        Assert.Equal(email, me!.Email);
+        Assert.Equal("Baby Tabs", me.Name);
+    }
+
+    /// <summary><c>PATCH /auth/me</c> rejects empty/whitespace names with a validation problem.</summary>
+    [Fact]
+    public async Task UpdateMe_Should_ReturnValidationProblem_When_NameIsWhitespace()
+    {
+        var email = $"patch-invalid-{Guid.NewGuid()}@example.com";
+        var client = _factory.CreateClient();
+        _ = await RequestAndVerifyAsync(client, email);
+
+        var antiforgery = await client.GetFromJsonAsync<AntiforgeryTokenResponse>("/api/v1/auth/antiforgery");
+        using var patchRequest = new HttpRequestMessage(HttpMethod.Patch, "/api/v1/auth/me")
+        {
+            Content = JsonContent.Create(new UpdateNameRequest("   "))
+        };
+        patchRequest.Headers.Add("X-CSRF-TOKEN", antiforgery!.Token);
+
+        var patchResponse = await client.SendAsync(patchRequest);
+
+        Assert.Equal(HttpStatusCode.UnprocessableEntity, patchResponse.StatusCode);
+        var problem = await patchResponse.Content.ReadFromJsonAsync<ValidationProblemDetails>();
+        Assert.True(problem!.Errors.ContainsKey("name"));
+    }
+
+    /// <summary><c>PATCH /auth/me</c> requires an authenticated session.</summary>
+    [Fact]
+    public async Task UpdateMe_Should_ReturnUnauthorized_When_NoSession()
+    {
+        var client = _factory.CreateClient();
+        var antiforgery = await client.GetFromJsonAsync<AntiforgeryTokenResponse>("/api/v1/auth/antiforgery");
+        using var patchRequest = new HttpRequestMessage(HttpMethod.Patch, "/api/v1/auth/me")
+        {
+            Content = JsonContent.Create(new UpdateNameRequest("Baby Tabs"))
+        };
+        patchRequest.Headers.Add("X-CSRF-TOKEN", antiforgery!.Token);
+
+        var patchResponse = await client.SendAsync(patchRequest);
+
+        Assert.Equal(HttpStatusCode.Unauthorized, patchResponse.StatusCode);
+    }
+
+    /// <summary><c>PATCH /auth/me</c> without a CSRF token is rejected by antiforgery validation.</summary>
+    [Fact]
+    public async Task UpdateMe_Should_ReturnBadRequest_When_NoAntiforgeryToken()
+    {
+        var email = $"patch-csrf-{Guid.NewGuid()}@example.com";
+        var client = _factory.CreateClient();
+        _ = await RequestAndVerifyAsync(client, email);
+
+        var patchResponse = await client.PatchAsJsonAsync("/api/v1/auth/me", new UpdateNameRequest("Baby Tabs"));
+
+        Assert.Equal(HttpStatusCode.BadRequest, patchResponse.StatusCode);
+    }
+
+    private static async Task<string> RequestAndVerifyAsync(HttpClient client, string email)
+    {
+        var linkResponse = await client.PostAsJsonAsync("/api/v1/auth/request-link", new RequestLinkRequest(email));
+        var token = (await linkResponse.Content.ReadFromJsonAsync<RequestLinkResponse>())!.Token;
+        _ = await client.PostAsJsonAsync("/api/v1/auth/verify", new VerifyRequest(token));
+        return token;
     }
 }
