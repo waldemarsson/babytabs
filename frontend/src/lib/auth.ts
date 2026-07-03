@@ -1,6 +1,8 @@
-// Thin wrapper around the /api/auth/* endpoints (magic-link signup/login).
+// Thin wrapper around the /api/v1/auth/* endpoints (magic-link signup/login).
 // Same-origin single-container deploy (see docs/architecture.md), so the browser's default
 // same-origin cookie handling is enough — no credentials: 'include' needed.
+
+const API = '/api/v1';
 
 export interface RequestLinkResponse {
 	token: string;
@@ -26,9 +28,19 @@ async function parseErrorMessage(res: Response): Promise<string> {
 	return `Request failed (${res.status}).`;
 }
 
+/** Fetches an antiforgery request token to echo back on CSRF-protected (cookie-auth) mutations. */
+async function getAntiforgeryToken(): Promise<string> {
+	const res = await fetch(`${API}/auth/antiforgery`);
+	if (!res.ok) {
+		throw new Error(await parseErrorMessage(res));
+	}
+	const body = (await res.json()) as { token: string };
+	return body.token;
+}
+
 /** Requests a magic link for the given email; creates the account if it doesn't exist yet. */
 export async function requestMagicLink(email: string): Promise<RequestLinkResponse> {
-	const res = await fetch('/api/auth/request-link', {
+	const res = await fetch(`${API}/auth/request-link`, {
 		method: 'POST',
 		headers: { 'Content-Type': 'application/json' },
 		body: JSON.stringify({ email })
@@ -43,7 +55,7 @@ export async function requestMagicLink(email: string): Promise<RequestLinkRespon
 
 /** Exchanges a raw magic-link token for a signed-in session (sets the auth cookie). */
 export async function verifyMagicLink(token: string): Promise<MeResponse> {
-	const res = await fetch('/api/auth/verify', {
+	const res = await fetch(`${API}/auth/verify`, {
 		method: 'POST',
 		headers: { 'Content-Type': 'application/json' },
 		body: JSON.stringify({ token })
@@ -58,7 +70,7 @@ export async function verifyMagicLink(token: string): Promise<MeResponse> {
 
 /** Returns the signed-in user's email, or null if there's no active session. */
 export async function getMe(): Promise<MeResponse | null> {
-	const res = await fetch('/api/auth/me');
+	const res = await fetch(`${API}/auth/me`);
 	if (res.status === 401) {
 		return null;
 	}
@@ -68,9 +80,13 @@ export async function getMe(): Promise<MeResponse | null> {
 	return res.json();
 }
 
-/** Ends the current session. */
+/** Ends the current session. CSRF-protected: sends the antiforgery token in the X-CSRF-TOKEN header. */
 export async function logout(): Promise<void> {
-	const res = await fetch('/api/auth/logout', { method: 'POST' });
+	const csrfToken = await getAntiforgeryToken();
+	const res = await fetch(`${API}/auth/logout`, {
+		method: 'POST',
+		headers: { 'X-CSRF-TOKEN': csrfToken }
+	});
 	if (!res.ok) {
 		throw new Error(await parseErrorMessage(res));
 	}

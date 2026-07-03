@@ -1,10 +1,11 @@
-namespace BabyTabs.Api.Tests;
+namespace BabyTabs.Api.IntegrationTests;
 
 using System.Net;
 using System.Net.Http.Json;
 using BabyTabs.Api.Auth;
+using Microsoft.AspNetCore.Mvc;
 
-/// <summary>Integration tests for the magic-link signup/login flow (<c>/api/auth/*</c>).</summary>
+/// <summary>Integration tests for the magic-link signup/login flow (<c>/api/v1/auth/*</c>).</summary>
 public class AuthEndpointsTests : IClassFixture<AuthApiFactory>
 {
     private readonly AuthApiFactory _factory;
@@ -17,7 +18,7 @@ public class AuthEndpointsTests : IClassFixture<AuthApiFactory>
     {
         var client = _factory.CreateClient();
 
-        var response = await client.PostAsJsonAsync("/api/auth/request-link", new RequestLinkRequest($"new-{Guid.NewGuid()}@example.com"));
+        var response = await client.PostAsJsonAsync("/api/v1/auth/request-link", new RequestLinkRequest($"new-{Guid.NewGuid()}@example.com"));
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         var body = await response.Content.ReadFromJsonAsync<RequestLinkResponse>();
@@ -31,9 +32,11 @@ public class AuthEndpointsTests : IClassFixture<AuthApiFactory>
     {
         var client = _factory.CreateClient();
 
-        var response = await client.PostAsJsonAsync("/api/auth/request-link", new RequestLinkRequest("not-an-email"));
+        var response = await client.PostAsJsonAsync("/api/v1/auth/request-link", new RequestLinkRequest("not-an-email"));
 
-        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        Assert.Equal(HttpStatusCode.UnprocessableEntity, response.StatusCode);
+        var problem = await response.Content.ReadFromJsonAsync<ValidationProblemDetails>();
+        Assert.True(problem!.Errors.ContainsKey("email"));
     }
 
     /// <summary>Full happy path: request a link, verify it, then use the resulting cookie session.</summary>
@@ -43,13 +46,13 @@ public class AuthEndpointsTests : IClassFixture<AuthApiFactory>
         var email = $"verify-{Guid.NewGuid()}@example.com";
         var client = _factory.CreateClient();
 
-        var linkResponse = await client.PostAsJsonAsync("/api/auth/request-link", new RequestLinkRequest(email));
+        var linkResponse = await client.PostAsJsonAsync("/api/v1/auth/request-link", new RequestLinkRequest(email));
         var token = (await linkResponse.Content.ReadFromJsonAsync<RequestLinkResponse>())!.Token;
 
-        var verifyResponse = await client.PostAsJsonAsync("/api/auth/verify", new VerifyRequest(token));
+        var verifyResponse = await client.PostAsJsonAsync("/api/v1/auth/verify", new VerifyRequest(token));
         Assert.Equal(HttpStatusCode.OK, verifyResponse.StatusCode);
 
-        var meResponse = await client.GetAsync("/api/auth/me");
+        var meResponse = await client.GetAsync("/api/v1/auth/me");
         Assert.Equal(HttpStatusCode.OK, meResponse.StatusCode);
         var me = await meResponse.Content.ReadFromJsonAsync<MeResponse>();
         Assert.Equal(email, me!.Email);
@@ -61,7 +64,7 @@ public class AuthEndpointsTests : IClassFixture<AuthApiFactory>
     {
         var client = _factory.CreateClient();
 
-        var response = await client.PostAsJsonAsync("/api/auth/verify", new VerifyRequest("not-a-real-token"));
+        var response = await client.PostAsJsonAsync("/api/v1/auth/verify", new VerifyRequest("not-a-real-token"));
 
         Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
     }
@@ -72,11 +75,11 @@ public class AuthEndpointsTests : IClassFixture<AuthApiFactory>
     {
         var email = $"replay-{Guid.NewGuid()}@example.com";
         var client = _factory.CreateClient();
-        var linkResponse = await client.PostAsJsonAsync("/api/auth/request-link", new RequestLinkRequest(email));
+        var linkResponse = await client.PostAsJsonAsync("/api/v1/auth/request-link", new RequestLinkRequest(email));
         var token = (await linkResponse.Content.ReadFromJsonAsync<RequestLinkResponse>())!.Token;
 
-        var first = await client.PostAsJsonAsync("/api/auth/verify", new VerifyRequest(token));
-        var second = await client.PostAsJsonAsync("/api/auth/verify", new VerifyRequest(token));
+        var first = await client.PostAsJsonAsync("/api/v1/auth/verify", new VerifyRequest(token));
+        var second = await client.PostAsJsonAsync("/api/v1/auth/verify", new VerifyRequest(token));
 
         Assert.Equal(HttpStatusCode.OK, first.StatusCode);
         Assert.Equal(HttpStatusCode.Unauthorized, second.StatusCode);
@@ -88,41 +91,60 @@ public class AuthEndpointsTests : IClassFixture<AuthApiFactory>
     {
         var email = $"expired-{Guid.NewGuid()}@example.com";
         var client = _factory.CreateClient();
-        var linkResponse = await client.PostAsJsonAsync("/api/auth/request-link", new RequestLinkRequest(email));
+        var linkResponse = await client.PostAsJsonAsync("/api/v1/auth/request-link", new RequestLinkRequest(email));
         var token = (await linkResponse.Content.ReadFromJsonAsync<RequestLinkResponse>())!.Token;
 
         _factory.TimeProvider.Advance(TimeSpan.FromMinutes(16));
 
-        var response = await client.PostAsJsonAsync("/api/auth/verify", new VerifyRequest(token));
+        var response = await client.PostAsJsonAsync("/api/v1/auth/verify", new VerifyRequest(token));
 
         Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
     }
 
-    /// <summary>Without a session, <c>/api/auth/me</c> is unauthorized.</summary>
+    /// <summary>Without a session, <c>/api/v1/auth/me</c> is unauthorized.</summary>
     [Fact]
     public async Task MeWithoutSessionReturnsUnauthorized()
     {
         var client = _factory.CreateClient();
 
-        var response = await client.GetAsync("/api/auth/me");
+        var response = await client.GetAsync("/api/v1/auth/me");
 
         Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
     }
 
-    /// <summary>Logging out clears the session so <c>/api/auth/me</c> stops working.</summary>
+    /// <summary>Logging out clears the session so <c>/api/v1/auth/me</c> stops working.</summary>
     [Fact]
     public async Task LogoutClearsSession()
     {
         var email = $"logout-{Guid.NewGuid()}@example.com";
         var client = _factory.CreateClient();
-        var linkResponse = await client.PostAsJsonAsync("/api/auth/request-link", new RequestLinkRequest(email));
+        var linkResponse = await client.PostAsJsonAsync("/api/v1/auth/request-link", new RequestLinkRequest(email));
         var token = (await linkResponse.Content.ReadFromJsonAsync<RequestLinkResponse>())!.Token;
-        _ = await client.PostAsJsonAsync("/api/auth/verify", new VerifyRequest(token));
+        _ = await client.PostAsJsonAsync("/api/v1/auth/verify", new VerifyRequest(token));
 
-        var logoutResponse = await client.PostAsync("/api/auth/logout", content: null);
+        // Logout is CSRF-protected: fetch a request token and echo it back in the header.
+        var antiforgery = await client.GetFromJsonAsync<AntiforgeryTokenResponse>("/api/v1/auth/antiforgery");
+        using var logoutRequest = new HttpRequestMessage(HttpMethod.Post, "/api/v1/auth/logout");
+        logoutRequest.Headers.Add("X-CSRF-TOKEN", antiforgery!.Token);
+        var logoutResponse = await client.SendAsync(logoutRequest);
         Assert.Equal(HttpStatusCode.OK, logoutResponse.StatusCode);
 
-        var meResponse = await client.GetAsync("/api/auth/me");
+        var meResponse = await client.GetAsync("/api/v1/auth/me");
         Assert.Equal(HttpStatusCode.Unauthorized, meResponse.StatusCode);
+    }
+
+    /// <summary>Logout without a CSRF token is rejected (antiforgery filter).</summary>
+    [Fact]
+    public async Task LogoutWithoutAntiforgeryTokenReturnsBadRequest()
+    {
+        var email = $"csrf-{Guid.NewGuid()}@example.com";
+        var client = _factory.CreateClient();
+        var linkResponse = await client.PostAsJsonAsync("/api/v1/auth/request-link", new RequestLinkRequest(email));
+        var token = (await linkResponse.Content.ReadFromJsonAsync<RequestLinkResponse>())!.Token;
+        _ = await client.PostAsJsonAsync("/api/v1/auth/verify", new VerifyRequest(token));
+
+        var logoutResponse = await client.PostAsync("/api/v1/auth/logout", content: null);
+
+        Assert.Equal(HttpStatusCode.BadRequest, logoutResponse.StatusCode);
     }
 }

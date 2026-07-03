@@ -1,0 +1,39 @@
+namespace BabyTabs.Infrastructure;
+
+using BabyTabs.Domain.Auth;
+using BabyTabs.Infrastructure.Auth;
+using BabyTabs.Infrastructure.Persistence;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.DependencyInjection;
+
+/// <summary>Registers the infrastructure layer: persistence, options, and data-backed services.</summary>
+public static class DependencyInjection
+{
+    /// <summary>Adds EF Core (Postgres), magic-link options, and the magic-link token service.</summary>
+    public static IServiceCollection AddInfrastructure(
+        this IServiceCollection services,
+        IConfiguration configuration)
+    {
+        // Resolve the connection string per DbContext instance (not captured up front) so test
+        // hosts (WebApplicationFactory) can override configuration after the host is built.
+        _ = services.AddDbContext<AppDbContext>((serviceProvider, options) =>
+            options.UseNpgsql(
+                serviceProvider.GetRequiredService<IConfiguration>().GetConnectionString("Default"),
+                npgsql => npgsql.EnableRetryOnFailure(
+                    maxRetryCount: 5,
+                    maxRetryDelay: TimeSpan.FromSeconds(10),
+                    errorCodesToAdd: null)));
+
+        _ = services
+            .AddOptions<MagicLinkOptions>()
+            .Bind(configuration.GetSection(MagicLinkOptions.SectionKey))
+            .ValidateDataAnnotations()
+            .ValidateOnStart();
+
+        _ = services.AddSingleton(TimeProvider.System);
+        _ = services.AddScoped<IMagicLinkTokenService, MagicLinkTokenService>();
+
+        return services;
+    }
+}

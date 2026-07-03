@@ -1,31 +1,111 @@
 namespace BabyTabs.Api.Extensions;
 
-using BabyTabs.Api.Auth;
+using System.Text.Json.Serialization;
+using System.Threading.RateLimiting;
+using Asp.Versioning;
 using BabyTabs.Api.HealthChecks;
+using BabyTabs.Api.Http;
+using BabyTabs.Infrastructure;
 using Microsoft.AspNetCore.Authentication.Cookies;
-using Microsoft.EntityFrameworkCore;
-using Microsoft.Extensions.Configuration;
+using Microsoft.AspNetCore.HttpOverrides;
+using Microsoft.AspNetCore.ResponseCompression;
+using Microsoft.Extensions.Options;
 
 /// <summary>
-/// Registers services backing the <c>/api/*</c> seam (health checks, magic-link auth; grows as
-/// real endpoints land).
+/// Registers services backing the <c>/api/*</c> seam (API defaults, error handling, security,
+/// health checks, versioning, OpenAPI and magic-link auth).
 /// </summary>
 public static class ServiceCollectionExtensions
 {
     /// <summary>Adds the services the API layer depends on.</summary>
-    public static IServiceCollection AddApi(this IServiceCollection services)
+    public static IServiceCollection AddApi(
+        this IServiceCollection services,
+        IConfiguration configuration,
+        IHostEnvironment environment)
+    {
+        _ = services.AddInfrastructure(configuration);
+
+        AddApiDefaults(services);
+        AddErrorHandling(services);
+        AddSecurity(services, environment);
+        AddHealthChecks(services);
+        AddVersioningAndDocs(services);
+
+        return services;
+    }
+
+    private static void AddRateLimiting(IServiceCollection services)
     {
         _ = services
-            .AddHealthChecks()
-            .AddCheck<ApiHealthCheck>("api", tags: ["live"]);
+            .AddOptions<RateLimitOptions>()
+            .BindConfiguration(RateLimitOptions.SectionKey)
+            .ValidateDataAnnotations()
+            .ValidateOnStart();
 
-        // Resolve the connection string from IConfiguration at DbContext-creation time (not
-        // captured up front) so test hosts (WebApplicationFactory) can override it after
-        // Program.cs has already run past WebApplication.CreateBuilder.
-        _ = services.AddDbContext<AppDbContext>((serviceProvider, options) =>
-            options.UseNpgsql(serviceProvider.GetRequiredService<IConfiguration>().GetConnectionString("Default")));
-        _ = services.AddSingleton(TimeProvider.System);
-        _ = services.AddScoped<MagicLinkTokenService>();
+        // Shed abusive traffic on the unauthenticated magic-link request endpoint.
+        _ = services.AddRateLimiter(options =>
+        {
+            options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
+            _ = options.AddPolicy(RateLimitPolicies.MagicLinkRequest, httpContext =>
+            {
+                var limits = httpContext.RequestServices
+                    .GetRequiredService<IOptions<RateLimitOptions>>().Value;
+                return RateLimitPartition.GetFixedWindowLimiter(
+                    partitionKey: httpContext.Connection.RemoteIpAddress?.ToString() ?? "unknown",
+                    factory: _ => new FixedWindowRateLimiterOptions
+                    {
+                        PermitLimit = limits.PermitLimit,
+                        Window = TimeSpan.FromSeconds(limits.WindowSeconds),
+                        QueueLimit = limits.QueueLimit,
+                    });
+            });
+        });
+    }
+
+    private static void AddApiDefaults(IServiceCollection services)
+    {
+        // Lowercase REST URIs.
+        _ = services.Configure<RouteOptions>(options => options.LowercaseUrls = true);
+        _ = services.AddHttpContextAccessor();
+
+        // Serialize enums as strings so clients never see magic numbers.
+        _ = services.ConfigureHttpJsonOptions(options =>
+            options.SerializerOptions.Converters.Add(new JsonStringEnumConverter()));
+
+        // Compress JSON + static assets (BREACH-safe: responses never mix secrets with
+        // attacker-reflected content).
+        _ = services.AddResponseCompression(options =>
+        {
+            options.EnableForHttps = true;
+            options.Providers.Add<BrotliCompressionProvider>();
+            options.Providers.Add<GzipCompressionProvider>();
+        });
+    }
+
+    private static void AddErrorHandling(IServiceCollection services)
+    {
+        _ = services.AddExceptionHandler<GlobalExceptionHandler>();
+        _ = services.AddProblemDetails(options =>
+            options.CustomizeProblemDetails = context =>
+            {
+                var request = context.HttpContext.Request;
+                context.ProblemDetails.Instance = $"{request.Method} {request.Path}";
+
+                // Prefer the distributed-trace id so errors correlate across services.
+                var traceId = System.Diagnostics.Activity.Current?.Id ?? context.HttpContext.TraceIdentifier;
+                context.ProblemDetails.Extensions["traceId"] = traceId;
+            });
+    }
+
+    private static void AddSecurity(IServiceCollection services, IHostEnvironment environment)
+    {
+        // Trust the Cloud Run TLS edge so request scheme/host reflect the original HTTPS request.
+        _ = services.Configure<ForwardedHeadersOptions>(options =>
+        {
+            options.ForwardedHeaders = ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto;
+            options.KnownIPNetworks.Clear();
+            options.KnownProxies.Clear();
+        });
 
         _ = services
             .AddAuthentication(CookieAuthenticationDefaults.AuthenticationScheme)
@@ -33,6 +113,12 @@ public static class ServiceCollectionExtensions
             {
                 options.Cookie.HttpOnly = true;
                 options.Cookie.SameSite = SameSiteMode.Lax;
+
+                // Secure in every real deployment; relaxed locally so http://localhost dev works.
+                options.Cookie.SecurePolicy = environment.IsDevelopment()
+                    ? CookieSecurePolicy.SameAsRequest
+                    : CookieSecurePolicy.Always;
+
                 options.ExpireTimeSpan = TimeSpan.FromDays(30);
                 options.SlidingExpiration = true;
 
@@ -51,6 +137,30 @@ public static class ServiceCollectionExtensions
             });
         _ = services.AddAuthorization();
 
-        return services;
+        // CSRF defense-in-depth for cookie-authenticated, state-changing endpoints.
+        _ = services.AddAntiforgery(options => options.HeaderName = Antiforgery.HeaderName);
+        _ = services.AddScoped<AntiforgeryEndpointFilter>();
+
+        AddRateLimiting(services);
+    }
+
+    private static void AddHealthChecks(IServiceCollection services) =>
+        _ = services
+            .AddHealthChecks()
+            .AddCheck<ApiHealthCheck>("api", tags: ["live"])
+            .AddCheck<DatabaseReadyHealthCheck>("database", tags: ["ready"]);
+
+    private static void AddVersioningAndDocs(IServiceCollection services)
+    {
+        _ = services
+            .AddApiVersioning(options =>
+            {
+                options.DefaultApiVersion = new ApiVersion(1);
+                options.AssumeDefaultVersionWhenUnspecified = true;
+                options.ReportApiVersions = true;
+                options.ApiVersionReader = new UrlSegmentApiVersionReader();
+            });
+
+        _ = services.AddOpenApi();
     }
 }

@@ -3,7 +3,7 @@ using Microsoft.EntityFrameworkCore.Migrations;
 
 #nullable disable
 
-namespace BabyTabs.Api.Migrations
+namespace BabyTabs.Infrastructure.Migrations
 {
     /// <inheritdoc />
     public partial class InitialAuth : Migration

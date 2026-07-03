@@ -47,7 +47,7 @@ Variables); these are not Terraform outputs but are required by `deploy.yml`:
 
 - `GCP_PROJECT_ID` — your GCP project id.
 - `APP_DOMAIN` — the production custom domain (e.g. `baby.kaktus.nu`); consumed by the
-  post-deploy smoke-check step to curl `https://<APP_DOMAIN>/api/health`.
+  post-deploy smoke-check step to curl `https://<APP_DOMAIN>/api/v1/health/ready`.
 
 ## Budget alerting
 

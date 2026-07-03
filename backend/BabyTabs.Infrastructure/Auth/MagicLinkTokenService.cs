@@ -1,21 +1,26 @@
-namespace BabyTabs.Api.Auth;
+namespace BabyTabs.Infrastructure.Auth;
 
 using System.Security.Cryptography;
 using System.Text;
+using BabyTabs.Domain.Auth;
+using BabyTabs.Domain.Common;
+using BabyTabs.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Options;
 
 /// <summary>
 /// Issues and validates single-use magic-link login tokens.
 /// Raw tokens are cryptographically random and only ever exist client-side and in transit;
 /// the DB stores just their SHA-256 hash, so no one who reads the DB can log in as a user.
 /// </summary>
-public class MagicLinkTokenService(AppDbContext db, TimeProvider timeProvider)
+public sealed class MagicLinkTokenService(
+    AppDbContext db,
+    TimeProvider timeProvider,
+    IOptions<MagicLinkOptions> options) : IMagicLinkTokenService
 {
-    private static readonly TimeSpan TokenLifetime = TimeSpan.FromMinutes(15);
+    private readonly TimeSpan _tokenLifetime = options.Value.TokenLifetime;
 
-    /// <summary>Finds the user by (normalized) email, creating an account if none exists yet,
-    /// then issues a fresh raw token for it. Returns the raw token — caller decides how to
-    /// deliver it (MVP: return to the client to display; later: email it).</summary>
+    /// <inheritdoc />
     public async Task<string> IssueTokenAsync(string email, CancellationToken cancellationToken = default)
     {
         var normalizedEmail = Normalize(email);
@@ -35,7 +40,7 @@ public class MagicLinkTokenService(AppDbContext db, TimeProvider timeProvider)
             UserId = user.Id,
             User = user,
             TokenHash = Hash(rawToken),
-            ExpiresAt = now + TokenLifetime,
+            ExpiresAt = now + _tokenLifetime,
             CreatedAt = now,
         });
 
@@ -44,10 +49,8 @@ public class MagicLinkTokenService(AppDbContext db, TimeProvider timeProvider)
         return rawToken;
     }
 
-    /// <summary>Validates a raw token: must exist, be unexpired, and unconsumed. Marks it
-    /// consumed on success so it cannot be replayed. Returns the associated user, or null if
-    /// the token is invalid/expired/already used.</summary>
-    public async Task<User?> ConsumeTokenAsync(string rawToken, CancellationToken cancellationToken = default)
+    /// <inheritdoc />
+    public async Task<Result<User>> ConsumeTokenAsync(string rawToken, CancellationToken cancellationToken = default)
     {
         var tokenHash = Hash(rawToken);
         var token = await db.MagicLinkTokens
@@ -57,13 +60,13 @@ public class MagicLinkTokenService(AppDbContext db, TimeProvider timeProvider)
         var now = timeProvider.GetUtcNow();
         if (token is null || token.IsConsumed || token.IsExpired(now))
         {
-            return null;
+            return ServiceError.Unauthorized("The login link is invalid or has expired.");
         }
 
         token.ConsumedAt = now;
         _ = await db.SaveChangesAsync(cancellationToken);
 
-        return token.User;
+        return token.User!;
     }
 
     private static string Normalize(string email) => email.Trim().ToLowerInvariant();

@@ -1,12 +1,15 @@
-namespace BabyTabs.Api.Auth;
+namespace BabyTabs.Infrastructure.Persistence;
 
+using BabyTabs.Domain.Auth;
 using Microsoft.EntityFrameworkCore;
 
 /// <summary>EF Core context backing the magic-link auth feature (accounts + login tokens).</summary>
 public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(options)
 {
+    /// <summary>Accounts.</summary>
     public DbSet<User> Users => Set<User>();
 
+    /// <summary>Outstanding and spent magic-link login tokens.</summary>
     public DbSet<MagicLinkToken> MagicLinkTokens => Set<MagicLinkToken>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)

@@ -4,6 +4,9 @@
     <File Path="Directory.Build.props" />
     <File Path="global.json" />
   </Folder>
-  <Project Path="BabyTabs.Api.Tests/BabyTabs.Api.Tests.csproj" />
+  <Project Path="BabyTabs.Api.IntegrationTests/BabyTabs.Api.IntegrationTests.csproj" />
   <Project Path="BabyTabs.Api/BabyTabs.Api.csproj" />
+  <Project Path="BabyTabs.Domain.Tests/BabyTabs.Domain.Tests.csproj" />
+  <Project Path="BabyTabs.Domain/BabyTabs.Domain.csproj" />
+  <Project Path="BabyTabs.Infrastructure/BabyTabs.Infrastructure.csproj" />
 </Solution>

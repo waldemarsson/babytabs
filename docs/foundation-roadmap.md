@@ -22,9 +22,11 @@ say **"start planning on T3"** (or any `Tn`) and that task's row below is the br
 - Cost-minimizing; preserve existing `docs/` and `.devcontainer/`.
 
 ## Stable contracts (shared across tasks — keep these names)
-- Health: `GET /api/health` → `200` (ASP.NET Core default health-check response, plain-text
-  status body; used by smoke check).
-- Routing: `/api/*` = backend; everything else falls through to SPA `index.html`.
+- Health: versioned + split — `GET /api/v1/health/live` (liveness) and `GET /api/v1/health/ready`
+  (readiness, DB reachable) → `200` (ASP.NET Core default health-check response, plain-text status
+  body; smoke check uses `/ready`).
+- Routing: all API routes are versioned under `/api/v1/*`; the SPA fallback guards on the `/api`
+  prefix, so unmatched `/api/*` 404s and everything else falls through to SPA `index.html`.
 - Container: listens on env `PORT` (Cloud Run `8080`); one port serves SPA + API.
 - DB: backend reads `ConnectionStrings__Default` (Secret Manager in prod, compose locally).
 - GCP/Terraform names: Artifact Registry `babytabs`, Cloud Run `babytabs`, secret
