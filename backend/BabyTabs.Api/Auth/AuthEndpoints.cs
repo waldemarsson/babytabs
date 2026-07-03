@@ -31,6 +31,10 @@ public static class AuthEndpoints
         _ = group.MapGet("/me", Me)
             .RequireAuthorization();
 
+        _ = group.MapPatch("/me", UpdateMeAsync)
+            .AddEndpointFilter<AntiforgeryEndpointFilter>()
+            .RequireAuthorization();
+
         return endpoints;
     }
 
@@ -86,7 +90,7 @@ public static class AuthEndpoints
             var identity = new ClaimsIdentity(claims, CookieAuthenticationDefaults.AuthenticationScheme);
             await httpContext.SignInAsync(CookieAuthenticationDefaults.AuthenticationScheme, new ClaimsPrincipal(identity));
 
-            return Results.Ok(new MeResponse(user.Email));
+            return Results.Ok(new MeResponse(user.Email, user.Name));
         });
     }
 
@@ -96,10 +100,36 @@ public static class AuthEndpoints
         return Results.Ok();
     }
 
-    private static IResult Me(ClaimsPrincipal user)
+    private static async Task<IResult> Me(ClaimsPrincipal user, IUserService userService, CancellationToken cancellationToken)
     {
-        var email = user.FindFirstValue(ClaimTypes.Email);
-        return email is null ? Results.Unauthorized() : Results.Ok(new MeResponse(email));
+        if (!TryGetUserId(user, out var userId))
+        {
+            return Results.Unauthorized();
+        }
+
+        var me = await userService.GetByIdAsync(userId, cancellationToken);
+        return me is null ? Results.Unauthorized() : Results.Ok(new MeResponse(me.Email, me.Name));
+    }
+
+    private static async Task<IResult> UpdateMeAsync(
+        UpdateNameRequest request,
+        ClaimsPrincipal user,
+        IUserService userService,
+        CancellationToken cancellationToken)
+    {
+        if (!TryGetUserId(user, out var userId))
+        {
+            return Results.Unauthorized();
+        }
+
+        if (!TryValidateName(request.Name, out var validationError))
+        {
+            return Domain.Common.ValidationException.ForField("name", validationError!).ToProblem();
+        }
+
+        var result = await userService.UpdateNameAsync(userId, request.Name, cancellationToken);
+        return await result.ToHttpResultAsync(updatedUser =>
+            Task.FromResult<IResult>(Results.Ok(new MeResponse(updatedUser.Email, updatedUser.Name))));
     }
 
     private static bool TryValidateEmail(string email, out string? error)
@@ -119,6 +149,21 @@ public static class AuthEndpoints
         error = null;
         return true;
     }
+
+    private static bool TryValidateName(string name, out string? error)
+    {
+        if (string.IsNullOrWhiteSpace(name))
+        {
+            error = "Name is required.";
+            return false;
+        }
+
+        error = null;
+        return true;
+    }
+
+    private static bool TryGetUserId(ClaimsPrincipal user, out Guid userId) =>
+        Guid.TryParse(user.FindFirstValue(ClaimTypes.NameIdentifier), out userId);
 }
 
 /// <summary>Request body for <c>POST /auth/request-link</c>.</summary>
@@ -136,7 +181,12 @@ public record VerifyRequest(string Token);
 
 /// <summary>Identity payload for the current session.</summary>
 /// <param name="Email">The authenticated user's email.</param>
-public record MeResponse(string Email);
+/// <param name="Name">The authenticated user's display name, if completed onboarding.</param>
+public record MeResponse(string Email, string? Name);
+
+/// <summary>Request body for <c>PATCH /auth/me</c>.</summary>
+/// <param name="Name">The display name to persist for the authenticated user.</param>
+public record UpdateNameRequest(string Name);
 
 /// <summary>Response body for <c>GET /auth/antiforgery</c>.</summary>
 /// <param name="Token">The antiforgery request token to send in the X-CSRF-TOKEN header.</param>

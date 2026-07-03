@@ -1,6 +1,5 @@
 using BabyTabs.Api.Extensions;
-using BabyTabs.Infrastructure.Persistence;
-using Microsoft.EntityFrameworkCore;
+using BabyTabs.Infrastructure.Extensions;
 using Scalar.AspNetCore;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -18,11 +17,7 @@ app.UseForwardedHeaders();
 
 // Single prod environment, no staging: applying migrations on startup is the simplest correct
 // choice (no separate migration step/pipeline to keep in sync).
-using (var scope = app.Services.CreateScope())
-{
-    var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
-    db.Database.Migrate();
-}
+app.Services.MigrateDatabase();
 
 if (!app.Environment.IsDevelopment())
 {
