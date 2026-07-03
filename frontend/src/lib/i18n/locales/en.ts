@@ -115,6 +115,13 @@ export const en = {
 			leftAbbr: 'L',
 			rightAbbr: 'R'
 		},
+		diaperSummary: {
+			heading: 'Diapers today',
+			total: (n: number) => `${n} total`,
+			pee: (n: number) => `${n} pee`,
+			poop: (n: number) => `${n} poop`,
+			nothing: (n: number) => `${n} nothing`
+		},
 		actions: {
 			startSleep: 'Start sleep',
 			feed: 'Feed',

@@ -21,7 +21,8 @@
 	} from '$lib/format';
 	import { getMe, logout, needsOnboarding } from '$lib/auth';
 	import { getCurrentHousehold, type HouseholdBaby } from '$lib/households';
-	import { mock, startSleep } from '$lib/mock/state.svelte';
+	import { getEvents, getToday } from '$lib/events';
+	import { mock, seedTodayFromServer, startSleep } from '$lib/mock/state.svelte';
 	import { isOnline } from '$lib/online.svelte';
 	import { t } from '$lib/i18n/state.svelte';
 
@@ -56,11 +57,26 @@
 
 						baby = household.babies[household.babies.length - 1] ?? null;
 						status = 'ready';
+
+						if (baby) {
+							const activeBaby = baby;
+							Promise.all([getToday(activeBaby.id), getEvents(activeBaby.id, todayUtcDateString())])
+								.then(([todayResponse, events]) => seedTodayFromServer(todayResponse, events))
+								.catch(() => {
+									// Real Today/timeline fetch failed (transient network/server error) —
+									// leave existing mock state as-is rather than blanking the screen.
+								});
+						}
 					})
 					.catch(() => goto(resolve('/login')));
 			})
 			.catch(() => goto(resolve('/login')));
 	});
+
+	/** UTC calendar date, matching the backend's day-boundary convention for `/events?date=`. */
+	function todayUtcDateString(): string {
+		return new Date().toISOString().slice(0, 10);
+	}
 
 	$effect(() => {
 		const id = setInterval(() => (now = new Date()), 30_000);
@@ -120,7 +136,7 @@
 			</button>
 		</div>
 
-		{#if hasEvents && today.awakeSince}
+		{#if today.awakeSince}
 			<div class="hero-card">
 				<div class="hero-row">
 					<div class="hero-badge">
@@ -146,7 +162,9 @@
 					</div>
 				{/if}
 			</div>
+		{/if}
 
+		{#if hasEvents}
 			<div class="stat-row">
 				{#if today.lastFeed}
 					<div class="stat-card">
@@ -164,6 +182,26 @@
 				{/if}
 			</div>
 
+			{#if today.diaperCounts.total > 0}
+				<div class="diaper-summary-card">
+					<div class="diaper-summary-heading">{t().today.diaperSummary.heading}</div>
+					<div class="diaper-summary-stats">
+						<span class="diaper-summary-total"
+							>{t().today.diaperSummary.total(today.diaperCounts.total)}</span
+						>
+						<span class="diaper-summary-detail"
+							>{t().today.diaperSummary.pee(today.diaperCounts.pee)}</span
+						>
+						<span class="diaper-summary-detail"
+							>{t().today.diaperSummary.poop(today.diaperCounts.poop)}</span
+						>
+						<span class="diaper-summary-detail"
+							>{t().today.diaperSummary.nothing(today.diaperCounts.nothing)}</span
+						>
+					</div>
+				</div>
+			{/if}
+
 			<div class="breast-banner">
 				<div>
 					<div class="breast-label">{t().today.breast.suggestedLabel}</div>
@@ -180,7 +218,9 @@
 					</div>
 				</div>
 			</div>
-		{:else}
+		{/if}
+
+		{#if !today.awakeSince && !hasEvents}
 			<div class="empty-card">
 				<SleepIcon size={34} color="rgba(143,184,168,0.5)" />
 				<div class="empty-title">{t().today.empty.title}</div>
@@ -370,6 +410,40 @@
 
 	.stat-time {
 		font-size: 12.5px;
+		color: var(--color-text-secondary);
+	}
+
+	.diaper-summary-card {
+		background: var(--color-surface-alt);
+		border-radius: 20px;
+		padding: 15px;
+		display: flex;
+		flex-direction: column;
+		gap: 8px;
+	}
+
+	.diaper-summary-heading {
+		font-size: 10.5px;
+		font-weight: 700;
+		letter-spacing: 0.06em;
+		text-transform: uppercase;
+		color: var(--color-text-tertiary);
+	}
+
+	.diaper-summary-stats {
+		display: flex;
+		gap: 14px;
+		flex-wrap: wrap;
+	}
+
+	.diaper-summary-total {
+		font-size: 15px;
+		font-weight: 700;
+		color: var(--color-text-primary);
+	}
+
+	.diaper-summary-detail {
+		font-size: 13px;
 		color: var(--color-text-secondary);
 	}
 

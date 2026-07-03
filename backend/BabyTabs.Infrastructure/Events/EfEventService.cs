@@ -1,0 +1,305 @@
+namespace BabyTabs.Infrastructure.Events;
+
+using System.Text.Json;
+using BabyTabs.Domain.Common;
+using BabyTabs.Domain.Events;
+using BabyTabs.Domain.Households;
+using BabyTabs.Infrastructure.Persistence;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Logging;
+
+/// <summary>EF Core-backed implementation of <see cref="IEventService"/>.</summary>
+internal sealed class EfEventService(AppDbContext db, TimeProvider timeProvider, ILogger<EfEventService> logger)
+    : IEventService
+{
+    /// <summary>Bound on how many recent completed feeds to pull before filtering to breastfeeds
+    /// in memory — avoids fighting EF/Npgsql JSON-path LINQ translation for a query this
+    /// infrequent and this small at newborn-tracking data volumes.</summary>
+    private const int RecentCompletedFeedLookback = 50;
+
+    /// <inheritdoc />
+    public async Task<Result<TodaySummary>> GetTodayAsync(Guid userId, Guid babyId, CancellationToken ct = default)
+    {
+        var authorized = await ResolveAuthorizedBabyAsync(userId, babyId, ct);
+        if (!authorized.TryGetValue(out _, out var authError))
+        {
+            return authError;
+        }
+
+        var lastSleepEvent = await db.Events
+            .Where(e => e.BabyId == babyId && e.Type == EventType.Sleep && e.DeletedAt == null)
+            .OrderByDescending(e => e.StartTime)
+            .FirstOrDefaultAsync(ct);
+
+        var lastFeedEvent = await db.Events
+            .Where(e => e.BabyId == babyId && e.Type == EventType.Feed && e.DeletedAt == null)
+            .OrderByDescending(e => e.StartTime)
+            .FirstOrDefaultAsync(ct);
+
+        var lastDiaperEvent = await db.Events
+            .Where(e => e.BabyId == babyId && e.Type == EventType.Diaper && e.DeletedAt == null)
+            .OrderByDescending(e => e.StartTime)
+            .FirstOrDefaultAsync(ct);
+
+        var recentCompletedFeeds = await db.Events
+            .Where(e => e.BabyId == babyId && e.Type == EventType.Feed && e.EndTime != null && e.DeletedAt == null)
+            .OrderByDescending(e => e.StartTime)
+            .Take(RecentCompletedFeedLookback)
+            .ToListAsync(ct);
+        var lastCompletedBreastfeedEvent = recentCompletedFeeds
+            .FirstOrDefault(e => EventDataParsing.TryGetFeedType(e.Data, logger) == "breast");
+        var lastCompletedBreastData = lastCompletedBreastfeedEvent is null
+            ? null
+            : EventDataParsing.TryDeserialize<BreastFeedData>(lastCompletedBreastfeedEvent.Data, logger);
+
+        var diaperCounts = await ComputeDiaperCountsAsync(babyId, ct);
+
+        return new TodaySummary(
+            MapSleep(lastSleepEvent),
+            MapFeed(lastFeedEvent),
+            MapDiaper(lastDiaperEvent),
+            BreastRecommendation.Recommend(lastCompletedBreastData),
+            diaperCounts);
+    }
+
+    /// <inheritdoc />
+    public async Task<Result<IReadOnlyList<EventRecord>>> GetEventsForDateAsync(
+        Guid userId,
+        Guid babyId,
+        DateOnly forDate,
+        CancellationToken ct = default)
+    {
+        var authorized = await ResolveAuthorizedBabyAsync(userId, babyId, ct);
+        if (!authorized.TryGetValue(out _, out var authError))
+        {
+            return authError;
+        }
+
+        // `forDate` is treated as a UTC calendar day for MVP: Baby has no timezone field and
+        // mvp.md doesn't specify one, and every other timestamp in this app is stored/compared
+        // as UTC. A household's local midnight can diverge from this by a few hours — an
+        // accepted simplification, not a bug.
+        var (dayStart, dayEnd) = UtcDayRange(forDate);
+
+        var events = await db.Events
+            .Where(e => e.BabyId == babyId && e.DeletedAt == null && e.StartTime >= dayStart && e.StartTime < dayEnd)
+            .OrderByDescending(e => e.StartTime)
+            .ToListAsync(ct);
+
+        var now = timeProvider.GetUtcNow();
+        return events.Select(e => MapEventRecord(e, now)).ToList();
+    }
+
+    /// <inheritdoc />
+    public async Task<Result<EventRecord>> LogDiaperAsync(
+        Guid userId,
+        Guid babyId,
+        bool pee,
+        bool poop,
+        DateTimeOffset? changedAt,
+        string? notes,
+        CancellationToken ct = default)
+    {
+        var authorized = await ResolveAuthorizedBabyAsync(userId, babyId, ct);
+        if (!authorized.TryGetValue(out _, out var authError))
+        {
+            return authError;
+        }
+
+        var timestamp = changedAt ?? timeProvider.GetUtcNow();
+        var diaperEvent = new BabyEvent
+        {
+            BabyId = babyId,
+            Type = EventType.Diaper,
+            StartTime = timestamp,
+            EndTime = timestamp,
+            CreatedByUserId = userId,
+            Notes = notes,
+            Data = JsonSerializer.Serialize(new DiaperData(pee, poop), JsonSerializerOptions.Web)
+        };
+        _ = db.Events.Add(diaperEvent);
+        _ = await db.SaveChangesAsync(ct);
+
+        return MapEventRecord(diaperEvent, timeProvider.GetUtcNow());
+    }
+
+    private static (DateTimeOffset Start, DateTimeOffset End) UtcDayRange(DateOnly date)
+    {
+        var start = new DateTimeOffset(date.ToDateTime(TimeOnly.MinValue), TimeSpan.Zero);
+        return (start, start.AddDays(1));
+    }
+
+    private async Task<DiaperCounts> ComputeDiaperCountsAsync(Guid babyId, CancellationToken ct)
+    {
+        var today = DateOnly.FromDateTime(timeProvider.GetUtcNow().UtcDateTime);
+        var (dayStart, dayEnd) = UtcDayRange(today);
+
+        var diaperEvents = await db.Events
+            .Where(e => e.BabyId == babyId && e.Type == EventType.Diaper && e.DeletedAt == null
+                && e.StartTime >= dayStart && e.StartTime < dayEnd)
+            .ToListAsync(ct);
+
+        var pee = 0;
+        var poop = 0;
+        var nothing = 0;
+        foreach (var diaperEvent in diaperEvents)
+        {
+            var data = EventDataParsing.TryDeserialize<DiaperData>(diaperEvent.Data, logger) ?? new DiaperData(false, false);
+            if (data.Pee)
+            {
+                pee++;
+            }
+
+            if (data.Poop)
+            {
+                poop++;
+            }
+
+            if (!data.Pee && !data.Poop)
+            {
+                nothing++;
+            }
+        }
+
+        return new DiaperCounts(diaperEvents.Count, pee, poop, nothing);
+    }
+
+    private async Task<Result<Baby>> ResolveAuthorizedBabyAsync(Guid userId, Guid babyId, CancellationToken ct)
+    {
+        var baby = await db.Babies.SingleOrDefaultAsync(existing => existing.Id == babyId, ct);
+        if (baby is null)
+        {
+            return new NotFoundException($"Baby '{babyId}' was not found.");
+        }
+
+        var isMember = await db.HouseholdMembers
+            .AnyAsync(member => member.UserId == userId && member.HouseholdId == baby.HouseholdId, ct);
+        if (!isMember)
+        {
+            return new ForbiddenException("You are not a member of this baby's household.");
+        }
+
+        return baby;
+    }
+
+    private static SleepSummary? MapSleep(BabyEvent? sleepEvent)
+    {
+        if (sleepEvent is null)
+        {
+            return null;
+        }
+
+        var isActive = sleepEvent.EndTime is null;
+        var durationMinutes = isActive
+            ? (int?)null
+            : (int)Math.Round((sleepEvent.EndTime!.Value - sleepEvent.StartTime).TotalMinutes);
+        return new SleepSummary(isActive, sleepEvent.StartTime, sleepEvent.EndTime, durationMinutes);
+    }
+
+    private DiaperSummary? MapDiaper(BabyEvent? diaperEvent)
+    {
+        if (diaperEvent is null)
+        {
+            return null;
+        }
+
+        var data = EventDataParsing.TryDeserialize<DiaperData>(diaperEvent.Data, logger) ?? new DiaperData(false, false);
+        return new DiaperSummary(DiaperTypeLabel(data), diaperEvent.StartTime);
+    }
+
+    private FeedSummary? MapFeed(BabyEvent? feedEvent)
+    {
+        if (feedEvent is null)
+        {
+            return null;
+        }
+
+        var feedType = EventDataParsing.TryGetFeedType(feedEvent.Data, logger);
+        if (feedType == "bottle")
+        {
+            var bottle = EventDataParsing.TryDeserialize<BottleFeedData>(feedEvent.Data, logger);
+            return bottle is null ? null : new BottleFeedSummary(feedEvent.StartTime, bottle.AmountMl);
+        }
+
+        var breast = EventDataParsing.TryDeserialize<BreastFeedData>(feedEvent.Data, logger);
+        return breast is null ? null : MapBreastFeedSummary(feedEvent, breast);
+    }
+
+    private static BreastFeedSummary MapBreastFeedSummary(BabyEvent feedEvent, BreastFeedData data)
+    {
+        var isActive = feedEvent.EndTime is null;
+        var currentSegment = isActive ? data.Segments.LastOrDefault(s => s.EndedAt is null) : null;
+
+        return new BreastFeedSummary(
+            feedEvent.StartTime,
+            isActive,
+            ClosedSegmentMinutes(data.Segments, "left"),
+            ClosedSegmentMinutes(data.Segments, "right"),
+            currentSegment?.Side,
+            currentSegment?.StartedAt);
+    }
+
+    /// <summary>Sums only closed segments (excludes the still-open one, if any) so the Today card
+    /// never reports a number that goes stale between requests — the frontend renders the active
+    /// segment's elapsed time itself from <see cref="BreastFeedSummary.CurrentSideStartedAt"/>.</summary>
+    private static int ClosedSegmentMinutes(IReadOnlyList<BreastSegment> segments, string side) =>
+        (int)Math.Round(segments
+            .Where(s => s.Side == side && s.EndedAt is not null)
+            .Sum(s => (s.EndedAt!.Value - s.StartedAt).TotalMinutes));
+
+    private EventRecord MapEventRecord(BabyEvent ev, DateTimeOffset now) =>
+        new(ev.Id, ev.Type, ev.StartTime, ev.EndTime, ev.Notes, MapDetail(ev, now));
+
+    private EventDetailRecord MapDetail(BabyEvent ev, DateTimeOffset now) => ev.Type switch
+    {
+        EventType.Sleep => MapSleepDetail(ev, now),
+        EventType.Diaper => MapDiaperDetail(ev),
+        EventType.Feed => MapFeedDetail(ev, now),
+        _ => throw new NotSupportedException($"Unhandled event type '{ev.Type}'.")
+    };
+
+    private static SleepDetailRecord MapSleepDetail(BabyEvent ev, DateTimeOffset now)
+    {
+        var isActive = ev.EndTime is null;
+        var durationMinutes = (int)Math.Round(((ev.EndTime ?? now) - ev.StartTime).TotalMinutes);
+        return new SleepDetailRecord(durationMinutes, isActive);
+    }
+
+    private DiaperDetailRecord MapDiaperDetail(BabyEvent ev)
+    {
+        var data = EventDataParsing.TryDeserialize<DiaperData>(ev.Data, logger) ?? new DiaperData(false, false);
+        return new DiaperDetailRecord(DiaperTypeLabel(data));
+    }
+
+    private EventDetailRecord MapFeedDetail(BabyEvent ev, DateTimeOffset now)
+    {
+        var feedType = EventDataParsing.TryGetFeedType(ev.Data, logger);
+        if (feedType == "bottle")
+        {
+            var bottle = EventDataParsing.TryDeserialize<BottleFeedData>(ev.Data, logger);
+            return new BottleDetailRecord(bottle?.AmountMl ?? 0);
+        }
+
+        var breast = EventDataParsing.TryDeserialize<BreastFeedData>(ev.Data, logger) ?? new BreastFeedData([]);
+        var isActive = ev.EndTime is null;
+        var leftMinutes = SegmentMinutesIncludingOpen(breast.Segments, "left", now);
+        var rightMinutes = SegmentMinutesIncludingOpen(breast.Segments, "right", now);
+        return new BreastfeedDetailRecord(leftMinutes + rightMinutes, leftMinutes, rightMinutes, isActive);
+    }
+
+    /// <summary>Sums all segments for a side, treating a still-open segment as running until
+    /// <paramref name="now"/> — unlike the Today card, a timeline entry is a flat snapshot that
+    /// can't render a live-ticking sub-value, so it reports "elapsed so far" instead.</summary>
+    private static int SegmentMinutesIncludingOpen(IReadOnlyList<BreastSegment> segments, string side, DateTimeOffset now) =>
+        (int)Math.Round(segments
+            .Where(s => s.Side == side)
+            .Sum(s => ((s.EndedAt ?? now) - s.StartedAt).TotalMinutes));
+
+    private static string DiaperTypeLabel(DiaperData data) => (data.Pee, data.Poop) switch
+    {
+        (true, true) => "both",
+        (true, false) => "pee",
+        (false, true) => "poop",
+        (false, false) => "nothing"
+    };
+}

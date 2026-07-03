@@ -4,22 +4,20 @@
 	import LogScreenHeader from '$lib/components/LogScreenHeader.svelte';
 	import SavedConfirmation from '$lib/components/SavedConfirmation.svelte';
 	import { getMe, needsOnboarding } from '$lib/auth';
-	import {
-		hasCompletedOnboarding,
-		getActiveBaby,
-		logDiaper,
-		undoLastEvent,
-		type DiaperType
-	} from '$lib/mock/state.svelte';
+	import { getCurrentHousehold, type HouseholdBaby } from '$lib/households';
+	import { diaperTypeToBooleans, logDiaper } from '$lib/diapers';
+	import type { DiaperType } from '$lib/mock/state.svelte';
 	import { formatDiaperType } from '$lib/format';
 	import { t } from '$lib/i18n/state.svelte';
 
-	type Status = 'loading' | 'ready';
+	type Status = 'loading' | 'ready' | 'saving' | 'error';
 
 	let status: Status = $state('loading');
+	let baby: HouseholdBaby | null = $state(null);
 	let savedType: DiaperType | null = $state(null);
 	let noteOpen = $state(false);
 	let note = $state('');
+	let errorMessage = $state('');
 
 	$effect(() => {
 		getMe()
@@ -32,25 +30,41 @@
 					goto(resolve('/onboarding'));
 					return;
 				}
-				if (!hasCompletedOnboarding()) {
-					goto(resolve('/onboarding/household'));
-					return;
-				}
-				status = 'ready';
+
+				getCurrentHousehold()
+					.then((household) => {
+						if (!household) {
+							goto(resolve('/onboarding/household'));
+							return;
+						}
+						if (household.babies.length === 0) {
+							goto(resolve('/onboarding/baby'));
+							return;
+						}
+
+						baby = household.babies[household.babies.length - 1] ?? null;
+						status = 'ready';
+					})
+					.catch(() => goto(resolve('/login')));
 			})
 			.catch(() => goto(resolve('/login')));
 	});
 
-	const baby = $derived(getActiveBaby());
+	async function handleLog(diaperType: DiaperType) {
+		if (!baby || status === 'saving') return;
+		status = 'saving';
+		errorMessage = '';
+		const { pee, poop } = diaperTypeToBooleans(diaperType);
+		const trimmedNote = noteOpen ? note.trim() : '';
 
-	function handleLog(diaperType: DiaperType) {
-		logDiaper(diaperType);
-		savedType = diaperType;
-	}
-
-	function handleUndo() {
-		undoLastEvent();
-		goto(resolve('/'));
+		try {
+			await logDiaper(baby.id, pee, poop, trimmedNote || undefined);
+			savedType = diaperType;
+			status = 'ready';
+		} catch (err) {
+			errorMessage = err instanceof Error ? err.message : String(err);
+			status = 'error';
+		}
 	}
 
 	function handleBackToToday() {
@@ -58,7 +72,7 @@
 	}
 </script>
 
-{#if status === 'ready' && baby}
+{#if status !== 'loading' && baby}
 	<div class="screen" class:saved-screen={savedType}>
 		{#if savedType}
 			<SavedConfirmation
@@ -66,7 +80,6 @@
 				tintBackground="rgba(143,184,168,0.18)"
 				title={t().log.diaper.savedTitle}
 				subtitle={t().log.diaper.saved(formatDiaperType(savedType))}
-				secondaryAction={{ label: t().common.undo, onclick: handleUndo }}
 				onBackToToday={handleBackToToday}
 			/>
 		{:else}
@@ -76,26 +89,26 @@
 				onback={handleBackToToday}
 			/>
 			<div class="grid">
-				<button class="tile" onclick={() => handleLog('pee')}>
+				<button class="tile" disabled={status === 'saving'} onclick={() => handleLog('pee')}>
 					<svg width="26" height="26" viewBox="0 0 26 26">
 						<circle cx="13" cy="13" r="10" fill="var(--color-diaper-pee)" />
 					</svg>
 					<span>{t().today.diaperType.pee}</span>
 				</button>
-				<button class="tile" onclick={() => handleLog('poop')}>
+				<button class="tile" disabled={status === 'saving'} onclick={() => handleLog('poop')}>
 					<svg width="26" height="26" viewBox="0 0 26 26">
 						<circle cx="13" cy="13" r="10" fill="var(--color-diaper-poop)" />
 					</svg>
 					<span>{t().today.diaperType.poop}</span>
 				</button>
-				<button class="tile" onclick={() => handleLog('both')}>
+				<button class="tile" disabled={status === 'saving'} onclick={() => handleLog('both')}>
 					<svg width="26" height="26" viewBox="0 0 26 26">
 						<circle cx="10" cy="13" r="8" fill="var(--color-diaper-pee)" />
 						<circle cx="16" cy="13" r="8" fill="var(--color-diaper-poop)" opacity="0.9" />
 					</svg>
 					<span>{t().today.diaperType.both}</span>
 				</button>
-				<button class="tile" onclick={() => handleLog('nothing')}>
+				<button class="tile" disabled={status === 'saving'} onclick={() => handleLog('nothing')}>
 					<svg width="26" height="26" viewBox="0 0 26 26">
 						<circle
 							cx="13"
@@ -109,10 +122,13 @@
 					<span>{t().today.diaperType.nothing}</span>
 				</button>
 			</div>
+			{#if status === 'error'}
+				<p role="alert" class="error">{errorMessage}</p>
+			{/if}
 			{#if noteOpen}
 				<label class="note-field">
 					<span class="note-label">{t().log.diaper.noteLabel}</span>
-					<input type="text" bind:value={note} />
+					<input type="text" bind:value={note} disabled={status === 'saving'} />
 				</label>
 			{:else}
 				<button class="add-note" onclick={() => (noteOpen = true)}>
@@ -151,10 +167,21 @@
 		cursor: pointer;
 	}
 
+	.tile:disabled {
+		opacity: 0.6;
+		cursor: not-allowed;
+	}
+
 	.tile span {
 		font-size: 15px;
 		font-weight: 700;
 		color: var(--color-text-primary);
+	}
+
+	.error {
+		font-size: 13px;
+		color: var(--color-danger);
+		margin: 0;
 	}
 
 	.add-note {

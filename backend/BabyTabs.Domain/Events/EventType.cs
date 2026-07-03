@@ -1,0 +1,15 @@
+namespace BabyTabs.Domain.Events;
+
+/// <summary>Discriminates the kind of a logged <see cref="BabyEvent"/>. Stored lowercase in Postgres
+/// (see the EF conversion in <c>AppDbContext</c>) per the events-table stable contract.</summary>
+public enum EventType
+{
+    /// <summary>A sleep session (nap or overnight).</summary>
+    Sleep,
+
+    /// <summary>A feed — bottle or breastfeeding, discriminated by <c>data.feedType</c>.</summary>
+    Feed,
+
+    /// <summary>A diaper change.</summary>
+    Diaper
+}

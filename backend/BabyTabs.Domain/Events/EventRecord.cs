@@ -1,0 +1,39 @@
+namespace BabyTabs.Domain.Events;
+
+/// <summary>Read-model projection of a single timeline entry (mvp.md §13.2 example).</summary>
+/// <param name="Id">Event id.</param>
+/// <param name="Type">Event kind.</param>
+/// <param name="StartTime">Start timestamp.</param>
+/// <param name="EndTime">End timestamp; <see langword="null"/> if still active.</param>
+/// <param name="Notes">Optional free-text note.</param>
+/// <param name="Detail">Type-specific display detail.</param>
+public sealed record EventRecord(
+    Guid Id,
+    EventType Type,
+    DateTimeOffset StartTime,
+    DateTimeOffset? EndTime,
+    string? Notes,
+    EventDetailRecord Detail);
+
+/// <summary>Base type for a timeline entry's type-specific display detail.</summary>
+public abstract record EventDetailRecord;
+
+/// <summary>Sleep timeline detail.</summary>
+/// <param name="DurationMinutes">Elapsed/total minutes.</param>
+/// <param name="IsActive">Whether the sleep session is still ongoing.</param>
+public sealed record SleepDetailRecord(int DurationMinutes, bool IsActive) : EventDetailRecord;
+
+/// <summary>Bottle feed timeline detail.</summary>
+/// <param name="AmountMl">Bottle amount in milliliters.</param>
+public sealed record BottleDetailRecord(int AmountMl) : EventDetailRecord;
+
+/// <summary>Breastfeed timeline detail.</summary>
+/// <param name="DurationMinutes">Total elapsed/session minutes across both sides.</param>
+/// <param name="LeftMinutes">Minutes on the left side.</param>
+/// <param name="RightMinutes">Minutes on the right side.</param>
+/// <param name="IsActive">Whether the session is still ongoing.</param>
+public sealed record BreastfeedDetailRecord(int DurationMinutes, int LeftMinutes, int RightMinutes, bool IsActive) : EventDetailRecord;
+
+/// <summary>Diaper timeline detail.</summary>
+/// <param name="DiaperType">One of <c>"pee"</c>, <c>"poop"</c>, <c>"both"</c>, <c>"nothing"</c>.</param>
+public sealed record DiaperDetailRecord(string DiaperType) : EventDetailRecord;

@@ -1,0 +1,81 @@
+import { parseErrorMessage } from '$lib/auth';
+
+const API = '/api/v1';
+
+export type BreastSideName = 'left' | 'right';
+
+export interface SleepSummary {
+	isActive: boolean;
+	startedAt: string;
+	endedAt: string | null;
+	durationMinutes: number | null;
+}
+
+export interface DiaperSummary {
+	diaperType: 'pee' | 'poop' | 'both' | 'nothing';
+	at: string;
+}
+
+export type FeedSummary =
+	| { kind: 'bottle'; at: string; amountMl: number }
+	| {
+			kind: 'breastfeed';
+			at: string;
+			isActive: boolean;
+			leftMinutes: number;
+			rightMinutes: number;
+			currentSide: BreastSideName | null;
+			currentSideStartedAt: string | null;
+	  };
+
+export interface DiaperCounts {
+	total: number;
+	pee: number;
+	poop: number;
+	nothing: number;
+}
+
+export interface TodayResponse {
+	lastSleep: SleepSummary | null;
+	lastFeed: FeedSummary | null;
+	lastDiaper: DiaperSummary | null;
+	suggestedNextBreastSide: BreastSideName | null;
+	diaperCounts: DiaperCounts;
+}
+
+export type EventDetailResponse =
+	| { kind: 'sleep'; durationMinutes: number; isActive: boolean }
+	| { kind: 'bottle'; amountMl: number }
+	| {
+			kind: 'breastfeed';
+			durationMinutes: number;
+			leftMinutes: number;
+			rightMinutes: number;
+			isActive: boolean;
+	  }
+	| { kind: 'diaper'; diaperType: 'pee' | 'poop' | 'both' | 'nothing' };
+
+export interface EventResponse {
+	id: string;
+	type: 'sleep' | 'feed' | 'diaper';
+	startTime: string;
+	endTime: string | null;
+	notes: string | null;
+	detail: EventDetailResponse;
+}
+
+export async function getToday(babyId: string): Promise<TodayResponse> {
+	const res = await fetch(`${API}/babies/${babyId}/today`);
+	if (!res.ok) {
+		throw new Error(await parseErrorMessage(res));
+	}
+	return res.json();
+}
+
+export async function getEvents(babyId: string, date: string): Promise<EventResponse[]> {
+	const res = await fetch(`${API}/babies/${babyId}/events?date=${date}`);
+	if (!res.ok) {
+		throw new Error(await parseErrorMessage(res));
+	}
+	return res.json();
+}

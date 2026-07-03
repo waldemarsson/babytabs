@@ -65,8 +65,8 @@ which resets on reload and never touches the server) into the real product descr
 | Task | Status |
 |------|--------|
 | R1 — Household & Baby domain + onboarding wiring | ✅ done |
-| R2 — Generic events table + Today/timeline read endpoints | ⬜ not started |
-| R3 — Diaper endpoint + wire diaper flow | ⬜ not started |
+| R2 — Generic events table + Today/timeline read endpoints | ✅ done |
+| R3 — Diaper endpoint + wire diaper flow | ✅ done |
 | R4 — Bottle endpoint + wire bottle flow | ⬜ not started |
 | R5 — Sleep start/stop + wire sleep flow | ⬜ not started |
 | R6 — Breastfeed start/switch/finish + recommendation + wire breastfeed flow | ⬜ not started |
