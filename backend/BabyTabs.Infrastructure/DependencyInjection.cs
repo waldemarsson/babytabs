@@ -32,7 +32,7 @@ public static class DependencyInjection
             .ValidateOnStart();
 
         _ = services.AddSingleton(TimeProvider.System);
-        _ = services.AddScoped<IMagicLinkTokenService, MagicLinkTokenService>();
+        _ = services.AddScoped<IMagicLinkTokenService, EfMagicLinkTokenService>();
 
         return services;
     }
