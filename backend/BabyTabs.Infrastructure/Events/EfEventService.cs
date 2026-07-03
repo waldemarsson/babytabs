@@ -7,6 +7,7 @@ using BabyTabs.Domain.Households;
 using BabyTabs.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
+using Npgsql;
 
 /// <summary>EF Core-backed implementation of <see cref="IEventService"/>.</summary>
 internal sealed class EfEventService(AppDbContext db, TimeProvider timeProvider, ILogger<EfEventService> logger)
@@ -160,6 +161,71 @@ internal sealed class EfEventService(AppDbContext db, TimeProvider timeProvider,
         return MapEventRecord(bottleEvent, timeProvider.GetUtcNow());
     }
 
+    /// <inheritdoc />
+    public async Task<Result<EventRecord>> StartSleepAsync(Guid userId, Guid babyId, CancellationToken ct = default)
+    {
+        var authorized = await ResolveAuthorizedBabyAsync(userId, babyId, ct);
+        if (!authorized.TryGetValue(out _, out var authError))
+        {
+            return authError;
+        }
+
+        var startedAt = timeProvider.GetUtcNow();
+        var sleepEvent = new BabyEvent
+        {
+            BabyId = babyId,
+            Type = EventType.Sleep,
+            StartTime = startedAt,
+            CreatedByUserId = userId,
+            Data = "{}"
+        };
+        _ = db.Events.Add(sleepEvent);
+
+        try
+        {
+            _ = await db.SaveChangesAsync(ct);
+        }
+        catch (DbUpdateException exception) when (IsActiveSleepUniqueViolation(exception))
+        {
+            return new ConflictException("An active sleep session already exists for this baby.");
+        }
+
+        return MapEventRecord(sleepEvent, timeProvider.GetUtcNow());
+    }
+
+    /// <inheritdoc />
+    public async Task<Result<EventRecord>> StopSleepAsync(Guid userId, Guid eventId, CancellationToken ct = default)
+    {
+        var sleepEvent = await db.Events.SingleOrDefaultAsync(ev => ev.Id == eventId && ev.DeletedAt == null, ct);
+        if (sleepEvent is null)
+        {
+            return new NotFoundException($"Sleep event '{eventId}' was not found.");
+        }
+
+        var authorized = await ResolveAuthorizedBabyAsync(userId, sleepEvent.BabyId, ct);
+        if (!authorized.TryGetValue(out _, out var authError))
+        {
+            return authError;
+        }
+
+        if (sleepEvent.Type != EventType.Sleep)
+        {
+            return new NotFoundException($"Sleep event '{eventId}' was not found.");
+        }
+
+        if (sleepEvent.EndTime is not null)
+        {
+            return new ConflictException("Sleep session is already stopped.");
+        }
+
+        var endedAt = timeProvider.GetUtcNow();
+        db.Entry(sleepEvent).Property(ev => ev.EndTime).CurrentValue = endedAt;
+        db.Entry(sleepEvent).Property(ev => ev.UpdatedAt).CurrentValue = endedAt;
+        _ = await db.SaveChangesAsync(ct);
+
+        return MapEventRecord(sleepEvent, timeProvider.GetUtcNow());
+    }
+
     private static (DateTimeOffset Start, DateTimeOffset End) UtcDayRange(DateOnly date)
     {
         var start = new DateTimeOffset(date.ToDateTime(TimeOnly.MinValue), TimeSpan.Zero);
@@ -230,7 +296,7 @@ internal sealed class EfEventService(AppDbContext db, TimeProvider timeProvider,
         var durationMinutes = isActive
             ? (int?)null
             : (int)Math.Round((sleepEvent.EndTime!.Value - sleepEvent.StartTime).TotalMinutes);
-        return new SleepSummary(isActive, sleepEvent.StartTime, sleepEvent.EndTime, durationMinutes);
+        return new SleepSummary(sleepEvent.Id, isActive, sleepEvent.StartTime, sleepEvent.EndTime, durationMinutes);
     }
 
     private DiaperSummary? MapDiaper(BabyEvent? diaperEvent)
@@ -331,6 +397,13 @@ internal sealed class EfEventService(AppDbContext db, TimeProvider timeProvider,
         (int)Math.Round(segments
             .Where(s => s.Side == side)
             .Sum(s => ((s.EndedAt ?? now) - s.StartedAt).TotalMinutes));
+
+    private static bool IsActiveSleepUniqueViolation(DbUpdateException exception) =>
+        exception.InnerException is PostgresException
+        {
+            SqlState: PostgresErrorCodes.UniqueViolation,
+            ConstraintName: "IX_Events_BabyId_ActiveSleep"
+        };
 
     private static string DiaperTypeLabel(DiaperData data) => (data.Pee, data.Poop) switch
     {

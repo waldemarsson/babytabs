@@ -118,6 +118,11 @@ namespace BabyTabs.Infrastructure.Migrations
 
                     b.HasKey("Id");
 
+                    b.HasIndex("BabyId")
+                        .IsUnique()
+                        .HasDatabaseName("IX_Events_BabyId_ActiveSleep")
+                        .HasFilter("\"Type\" = 'sleep' AND \"EndTime\" IS NULL AND \"DeletedAt\" IS NULL");
+
                     b.HasIndex("BabyId", "StartTime");
 
                     b.HasIndex("BabyId", "Type", "StartTime");

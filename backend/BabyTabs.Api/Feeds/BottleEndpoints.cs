@@ -29,7 +29,7 @@ public static class BottleEndpoints
         IEventService eventService,
         CancellationToken cancellationToken)
     {
-        if (!TryGetUserId(user, out var userId))
+        if (!user.TryGetUserId(out var userId))
         {
             return Results.Unauthorized();
         }
@@ -49,9 +49,6 @@ public static class BottleEndpoints
         return await result.ToHttpResultAsync(record =>
             Task.FromResult(Results.Ok(EventEndpoints.ToEventResponse(record))));
     }
-
-    private static bool TryGetUserId(ClaimsPrincipal user, out Guid userId) =>
-        Guid.TryParse(user.FindFirstValue(ClaimTypes.NameIdentifier), out userId);
 }
 
 /// <summary>Request body for <c>POST /babies/{babyId}/feeds/bottle</c>.</summary>

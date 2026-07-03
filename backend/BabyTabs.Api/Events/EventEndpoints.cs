@@ -30,7 +30,7 @@ public static class EventEndpoints
         IEventService eventService,
         CancellationToken cancellationToken)
     {
-        if (!TryGetUserId(user, out var userId))
+        if (!user.TryGetUserId(out var userId))
         {
             return Results.Unauthorized();
         }
@@ -46,7 +46,7 @@ public static class EventEndpoints
         IEventService eventService,
         CancellationToken cancellationToken)
     {
-        if (!TryGetUserId(user, out var userId))
+        if (!user.TryGetUserId(out var userId))
         {
             return Results.Unauthorized();
         }
@@ -66,6 +66,7 @@ public static class EventEndpoints
             summary.LastSleep is null
                 ? null
                 : new SleepSummaryResponse(
+                    summary.LastSleep.EventId,
                     summary.LastSleep.IsActive,
                     summary.LastSleep.StartedAt,
                     summary.LastSleep.EndedAt,
@@ -113,9 +114,6 @@ public static class EventEndpoints
         DiaperDetailRecord diaper => new DiaperDetailResponse(diaper.DiaperType),
         _ => throw new NotSupportedException($"Unhandled event detail type '{detail.GetType().Name}'.")
     };
-
-    private static bool TryGetUserId(ClaimsPrincipal user, out Guid userId) =>
-        Guid.TryParse(user.FindFirstValue(ClaimTypes.NameIdentifier), out userId);
 }
 
 /// <summary>Response body for <c>GET /babies/{babyId}/today</c> (mvp.md §13, §16).</summary>
@@ -139,11 +137,17 @@ public record TodayResponse(
 public record DiaperCountsResponse(int Total, int Pee, int Poop, int Nothing);
 
 /// <summary>Latest sleep event payload.</summary>
+/// <param name="EventId">The event id for the latest sleep row, or <see langword="null"/> when unavailable.</param>
 /// <param name="IsActive">Whether the sleep session is still ongoing.</param>
 /// <param name="StartedAt">Sleep start timestamp.</param>
 /// <param name="EndedAt">Sleep end timestamp, or <see langword="null"/> while active.</param>
 /// <param name="DurationMinutes"><see langword="null"/> while active — the frontend renders live elapsed time from <paramref name="StartedAt"/>.</param>
-public record SleepSummaryResponse(bool IsActive, DateTimeOffset StartedAt, DateTimeOffset? EndedAt, int? DurationMinutes);
+public record SleepSummaryResponse(
+    Guid? EventId,
+    bool IsActive,
+    DateTimeOffset StartedAt,
+    DateTimeOffset? EndedAt,
+    int? DurationMinutes);
 
 /// <summary>Latest diaper event payload.</summary>
 /// <param name="DiaperType">One of <c>"pee"</c>, <c>"poop"</c>, <c>"both"</c>, <c>"nothing"</c>.</param>
