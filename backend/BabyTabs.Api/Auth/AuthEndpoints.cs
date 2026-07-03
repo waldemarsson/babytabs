@@ -4,7 +4,6 @@ using System.ComponentModel.DataAnnotations;
 using System.Security.Claims;
 using BabyTabs.Api.Http;
 using BabyTabs.Domain.Auth;
-using BabyTabs.Domain.Common;
 using Microsoft.AspNetCore.Antiforgery;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.Cookies;
@@ -50,7 +49,7 @@ public static class AuthEndpoints
     {
         if (!TryValidateEmail(request.Email, out var validationError))
         {
-            return ServiceError.Validation("email", validationError!).ToProblem();
+            return BabyTabs.Domain.Common.ValidationException.ForField("email", validationError!).ToProblem();
         }
 
         var rawToken = await tokenService.IssueTokenAsync(request.Email, cancellationToken);
@@ -71,7 +70,7 @@ public static class AuthEndpoints
     {
         if (string.IsNullOrWhiteSpace(request.Token))
         {
-            return ServiceError.Validation("token", "Token is required.").ToProblem();
+            return BabyTabs.Domain.Common.ValidationException.ForField("token", "Token is required.").ToProblem();
         }
 
         var result = await tokenService.ConsumeTokenAsync(request.Token, cancellationToken);

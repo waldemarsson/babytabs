@@ -13,8 +13,8 @@ public interface IMagicLinkTokenService
 
     /// <summary>
     /// Validates a raw token (must exist, be unexpired, and unconsumed) and marks it consumed so
-    /// it cannot be replayed. Returns the associated user, or an <see cref="ErrorCode.Unauthorized"/>
-    /// error when the token is invalid/expired/already used.
+    /// it cannot be replayed. Returns the associated user, or an <see cref="UnauthorizedException"/>
+    /// when the token is invalid/expired/already used.
     /// </summary>
     public Task<Result<User>> ConsumeTokenAsync(string rawToken, CancellationToken cancellationToken = default);
 }
