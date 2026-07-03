@@ -1,6 +1,7 @@
 namespace BabyTabs.Infrastructure.Persistence;
 
 using BabyTabs.Domain.Auth;
+using BabyTabs.Domain.Events;
 using BabyTabs.Domain.Households;
 using Microsoft.EntityFrameworkCore;
 
@@ -21,6 +22,9 @@ internal sealed class AppDbContext(DbContextOptions<AppDbContext> options) : DbC
 
     /// <summary>Babies.</summary>
     public DbSet<Baby> Babies => Set<Baby>();
+
+    /// <summary>Logged baby-care events (sleep, feed, diaper).</summary>
+    public DbSet<BabyEvent> Events => Set<BabyEvent>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -71,6 +75,25 @@ internal sealed class AppDbContext(DbContextOptions<AppDbContext> options) : DbC
                 .WithMany()
                 .HasForeignKey(baby => baby.HouseholdId)
                 .OnDelete(DeleteBehavior.Cascade);
+        });
+
+        _ = modelBuilder.Entity<BabyEvent>(entity =>
+        {
+            // Stored lowercase (`sleep`/`feed`/`diaper`) per the events-table stable contract —
+            // not the default enum-to-string behavior, since hand-seeded/manually-inserted SQL
+            // rows must round-trip through this exact casing.
+            _ = entity.Property(e => e.Type)
+                .HasConversion(
+                    type => type.ToString().ToLowerInvariant(),
+                    value => Enum.Parse<EventType>(value, ignoreCase: true));
+            _ = entity.Property(e => e.Data).HasColumnType("jsonb").IsRequired();
+            _ = entity
+                .HasOne(e => e.Baby)
+                .WithMany()
+                .HasForeignKey(e => e.BabyId)
+                .OnDelete(DeleteBehavior.Cascade);
+            _ = entity.HasIndex(e => new { e.BabyId, e.StartTime });
+            _ = entity.HasIndex(e => new { e.BabyId, e.Type, e.StartTime });
         });
     }
 }

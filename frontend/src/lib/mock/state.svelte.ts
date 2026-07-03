@@ -4,6 +4,12 @@
 // Persisted to localStorage purely so a page refresh during dev doesn't lose progress.
 
 import { SvelteDate } from 'svelte/reactivity';
+import type {
+	EventDetailResponse,
+	EventResponse,
+	FeedSummary as ServerFeedSummary,
+	TodayResponse
+} from '$lib/events';
 
 export type AvatarColor = 'sage' | 'peach' | 'blue' | 'lavender';
 
@@ -58,6 +64,13 @@ export interface ActiveBreastfeed {
 	segments: BreastfeedSegment[];
 }
 
+export interface DiaperCounts {
+	total: number;
+	pee: number;
+	poop: number;
+	nothing: number;
+}
+
 interface TodaySnapshot {
 	awakeSince: string | null;
 	sleepingSince: string | null;
@@ -66,6 +79,7 @@ interface TodaySnapshot {
 	lastFeed: { detail: FeedDetail; at: string } | null;
 	lastDiaper: { diaperType: DiaperType; at: string } | null;
 	suggestedBreastSide: BreastSide;
+	diaperCounts: DiaperCounts;
 	events: TimelineEvent[];
 }
 
@@ -87,6 +101,7 @@ function emptyToday(): TodaySnapshot {
 		lastFeed: null,
 		lastDiaper: null,
 		suggestedBreastSide: 'R',
+		diaperCounts: { total: 0, pee: 0, poop: 0, nothing: 0 },
 		events: []
 	};
 }
@@ -187,6 +202,7 @@ function seedDemoToday(): TodaySnapshot {
 		},
 		lastDiaper: { diaperType: 'pee', at: new Date(now - minutes(65)).toISOString() },
 		suggestedBreastSide: 'R',
+		diaperCounts: { total: 1, pee: 1, poop: 0, nothing: 0 },
 		events: [
 			{
 				id: randomId(),
@@ -380,4 +396,96 @@ export function finishBreastfeed(): FinishBreastfeedResult {
 	persist();
 
 	return { durationMinutes, leftMinutes, rightMinutes };
+}
+
+// --- Server sync (R2+) ---------------------------------------------------------------------
+// The Today screen now reads from the real backend (`$lib/events`), while quick actions still
+// write to this mock module until R3-R6 replace each one with a real endpoint (see
+// docs/backend-roadmap.md). `seedTodayFromServer` is the bridge: it maps the real read-side
+// response onto this module's existing `TodaySnapshot` shape so `+page.svelte` keeps rendering
+// from a single `mock.today` object rather than merging two sources of truth at render time.
+
+function toFeedDetail(feed: ServerFeedSummary): FeedDetail | null {
+	if (feed.kind === 'bottle') {
+		return { kind: 'bottle', amountMl: feed.amountMl };
+	}
+	if (feed.isActive) {
+		// An active breastfeed session is rendered through `activeBreastfeed` instead, which
+		// stays mock-write-owned until R6 wires the real breastfeed endpoints.
+		return null;
+	}
+	return {
+		kind: 'breastfeed',
+		durationMinutes: feed.leftMinutes + feed.rightMinutes,
+		leftMinutes: feed.leftMinutes,
+		rightMinutes: feed.rightMinutes
+	};
+}
+
+function toEventDetail(detail: EventDetailResponse): EventDetail {
+	switch (detail.kind) {
+		case 'sleep':
+			return { kind: 'sleep', durationMinutes: detail.durationMinutes };
+		case 'bottle':
+			return { kind: 'bottle', amountMl: detail.amountMl };
+		case 'breastfeed':
+			return {
+				kind: 'breastfeed',
+				durationMinutes: detail.durationMinutes,
+				leftMinutes: detail.leftMinutes,
+				rightMinutes: detail.rightMinutes
+			};
+		case 'diaper':
+			return { kind: 'diaper', diaperType: detail.diaperType };
+	}
+}
+
+/** Seeds the Today screen's read-only fields (last sleep/feed/diaper, suggested breast side, and
+ *  the event timeline) from the real backend. `awakeSince`/`sleepingSince`/`activeBreastfeed` are
+ *  deliberately left untouched — no real write endpoint exists for sleep/breastfeed until R5/R6
+ *  land, so those stay mock-write-owned until then.
+ *
+ *  Guards against wiping in-session mock demo progress: since no real writes exist yet during
+ *  R2-R5, the server keeps returning empty data even after a mock quick action has been used —
+ *  skip seeding when the server has nothing and there's local state that would otherwise be lost.
+ *  Once a given write vertical goes real, the server list stops being empty and the "prefer real
+ *  data" branch below takes over on its own; this function needs no changes at each R3-R6 step. */
+export function seedTodayFromServer(today: TodayResponse, events: EventResponse[]): void {
+	if (events.length === 0 && mock.today.events.length > 0) {
+		return;
+	}
+
+	if (today.lastSleep && !today.lastSleep.isActive) {
+		mock.today.lastSleep = {
+			durationMinutes: today.lastSleep.durationMinutes ?? 0,
+			endedAt: today.lastSleep.endedAt ?? today.lastSleep.startedAt
+		};
+	} else if (!today.lastSleep) {
+		mock.today.lastSleep = null;
+	}
+
+	if (today.lastFeed) {
+		const detail = toFeedDetail(today.lastFeed);
+		if (detail) {
+			mock.today.lastFeed = { detail, at: today.lastFeed.at };
+		}
+	} else {
+		mock.today.lastFeed = null;
+	}
+
+	mock.today.lastDiaper = today.lastDiaper;
+	mock.today.diaperCounts = today.diaperCounts;
+
+	if (today.suggestedNextBreastSide) {
+		mock.today.suggestedBreastSide = today.suggestedNextBreastSide === 'left' ? 'L' : 'R';
+	}
+
+	mock.today.events = events.map((event) => ({
+		id: event.id,
+		at: event.startTime,
+		detail: toEventDetail(event.detail),
+		loggedByInitial: '?'
+	}));
+
+	persist();
 }

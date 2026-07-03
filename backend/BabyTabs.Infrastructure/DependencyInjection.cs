@@ -1,8 +1,10 @@
 namespace BabyTabs.Infrastructure;
 
 using BabyTabs.Domain.Auth;
+using BabyTabs.Domain.Events;
 using BabyTabs.Domain.Households;
 using BabyTabs.Infrastructure.Auth;
+using BabyTabs.Infrastructure.Events;
 using BabyTabs.Infrastructure.Extensions;
 using BabyTabs.Infrastructure.Households;
 using BabyTabs.Infrastructure.Persistence;
@@ -34,6 +36,7 @@ public static class DependencyInjection
         _ = services.AddScoped<IMagicLinkTokenService, EfMagicLinkTokenService>();
         _ = services.AddScoped<IUserService, EfUserService>();
         _ = services.AddScoped<IHouseholdService, EfHouseholdService>();
+        _ = services.AddScoped<IEventService, EfEventService>();
         _ = services.AddScoped<IDatabaseHealthChecker, EfDatabaseHealthChecker>();
 
         return services;

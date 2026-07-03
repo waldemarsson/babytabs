@@ -1,0 +1,378 @@
+namespace BabyTabs.Api.IntegrationTests;
+
+using System.Net.Http.Json;
+using System.Text.Json;
+using BabyTabs.Api.Auth;
+using BabyTabs.Domain.Common;
+using BabyTabs.Domain.Events;
+using BabyTabs.Domain.Households;
+using BabyTabs.Infrastructure.Persistence;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
+
+/// <summary>Integration tests for <see cref="IEventService"/> backed by EF Core + Postgres.</summary>
+public class EventServiceTests : IClassFixture<AuthApiFactory>
+{
+    private readonly AuthApiFactory _factory;
+
+    public EventServiceTests(AuthApiFactory factory) => _factory = factory;
+
+    [Fact]
+    public async Task GetTodayAsync_Should_ReturnAllNull_ForBabyWithNoEvents()
+    {
+        var (userId, babyId) = await CreateUserWithBabyAsync();
+        using var scope = _factory.Services.CreateScope();
+        var service = scope.ServiceProvider.GetRequiredService<IEventService>();
+
+        var result = await service.GetTodayAsync(userId, babyId);
+
+        Assert.True(result.TryGetValue(out var summary, out _));
+        Assert.Null(summary.LastSleep);
+        Assert.Null(summary.LastFeed);
+        Assert.Null(summary.LastDiaper);
+        Assert.Null(summary.SuggestedNextBreastSide);
+        Assert.Equal(new DiaperCounts(0, 0, 0, 0), summary.DiaperCounts);
+    }
+
+    [Fact]
+    public async Task GetTodayAsync_Should_ReturnCompletedSleepSummary()
+    {
+        var (userId, babyId) = await CreateUserWithBabyAsync();
+        var start = DateTimeOffset.UtcNow.AddHours(-2);
+        await SeedEventAsync(babyId, userId, EventType.Sleep, start, start.AddMinutes(55), "{}");
+        using var scope = _factory.Services.CreateScope();
+        var service = scope.ServiceProvider.GetRequiredService<IEventService>();
+
+        var result = await service.GetTodayAsync(userId, babyId);
+
+        Assert.True(result.TryGetValue(out var summary, out _));
+        Assert.NotNull(summary.LastSleep);
+        Assert.False(summary.LastSleep!.IsActive);
+        Assert.Equal(55, summary.LastSleep.DurationMinutes);
+    }
+
+    [Fact]
+    public async Task GetTodayAsync_Should_ReturnActiveSleepSummary_WithNullDuration()
+    {
+        var (userId, babyId) = await CreateUserWithBabyAsync();
+        var start = DateTimeOffset.UtcNow.AddMinutes(-30);
+        await SeedEventAsync(babyId, userId, EventType.Sleep, start, null, "{}");
+        using var scope = _factory.Services.CreateScope();
+        var service = scope.ServiceProvider.GetRequiredService<IEventService>();
+
+        var result = await service.GetTodayAsync(userId, babyId);
+
+        Assert.True(result.TryGetValue(out var summary, out _));
+        Assert.True(summary.LastSleep!.IsActive);
+        Assert.Null(summary.LastSleep.DurationMinutes);
+    }
+
+    [Fact]
+    public async Task GetTodayAsync_Should_ReturnBottleFeedSummary()
+    {
+        var (userId, babyId) = await CreateUserWithBabyAsync();
+        var at = DateTimeOffset.UtcNow.AddMinutes(-15);
+        await SeedEventAsync(babyId, userId, EventType.Feed, at, at, SerializeBottleFeedData(new BottleFeedData(90)));
+        using var scope = _factory.Services.CreateScope();
+        var service = scope.ServiceProvider.GetRequiredService<IEventService>();
+
+        var result = await service.GetTodayAsync(userId, babyId);
+
+        Assert.True(result.TryGetValue(out var summary, out _));
+        var bottle = Assert.IsType<BottleFeedSummary>(summary.LastFeed);
+        Assert.Equal(90, bottle.AmountMl);
+    }
+
+    [Fact]
+    public async Task GetTodayAsync_Should_ReturnBreastFeedSummary_AndRecommendation_ForCompletedSession()
+    {
+        var (userId, babyId) = await CreateUserWithBabyAsync();
+        var start = DateTimeOffset.UtcNow.AddHours(-1);
+        var data = new BreastFeedData(
+        [
+            new BreastSegment("left", start, start.AddMinutes(12)),
+            new BreastSegment("right", start.AddMinutes(12), start.AddMinutes(16))
+        ]);
+        await SeedEventAsync(babyId, userId, EventType.Feed, start, start.AddMinutes(16), SerializeBreastFeedData(data));
+        using var scope = _factory.Services.CreateScope();
+        var service = scope.ServiceProvider.GetRequiredService<IEventService>();
+
+        var result = await service.GetTodayAsync(userId, babyId);
+
+        Assert.True(result.TryGetValue(out var summary, out _));
+        var breast = Assert.IsType<BreastFeedSummary>(summary.LastFeed);
+        Assert.False(breast.IsActive);
+        Assert.Equal(12, breast.LeftMinutes);
+        Assert.Equal(4, breast.RightMinutes);
+        Assert.Equal("right", summary.SuggestedNextBreastSide);
+    }
+
+    [Fact]
+    public async Task GetTodayAsync_Should_ExcludeActiveBreastfeedSession_FromRecommendation()
+    {
+        var (userId, babyId) = await CreateUserWithBabyAsync();
+        var start = DateTimeOffset.UtcNow.AddMinutes(-5);
+        var data = new BreastFeedData([new BreastSegment("left", start, null)]);
+        await SeedEventAsync(babyId, userId, EventType.Feed, start, null, SerializeBreastFeedData(data));
+        using var scope = _factory.Services.CreateScope();
+        var service = scope.ServiceProvider.GetRequiredService<IEventService>();
+
+        var result = await service.GetTodayAsync(userId, babyId);
+
+        Assert.True(result.TryGetValue(out var summary, out _));
+        var breast = Assert.IsType<BreastFeedSummary>(summary.LastFeed);
+        Assert.True(breast.IsActive);
+        Assert.Equal("left", breast.CurrentSide);
+        _ = Assert.NotNull(breast.CurrentSideStartedAt);
+        Assert.Null(summary.SuggestedNextBreastSide);
+    }
+
+    [Theory]
+    [InlineData(true, false, "pee")]
+    [InlineData(false, true, "poop")]
+    [InlineData(true, true, "both")]
+    [InlineData(false, false, "nothing")]
+    public async Task GetTodayAsync_Should_MapDiaperTypeCorrectly(bool pee, bool poop, string expected)
+    {
+        var (userId, babyId) = await CreateUserWithBabyAsync();
+        var at = DateTimeOffset.UtcNow.AddMinutes(-20);
+        await SeedEventAsync(babyId, userId, EventType.Diaper, at, at, SerializeDiaperData(new DiaperData(pee, poop)));
+        using var scope = _factory.Services.CreateScope();
+        var service = scope.ServiceProvider.GetRequiredService<IEventService>();
+
+        var result = await service.GetTodayAsync(userId, babyId);
+
+        Assert.True(result.TryGetValue(out var summary, out _));
+        Assert.Equal(expected, summary.LastDiaper!.DiaperType);
+    }
+
+    [Fact]
+    public async Task GetTodayAsync_Should_ComputeDiaperCounts_PerSection16_4Rules()
+    {
+        var (userId, babyId) = await CreateUserWithBabyAsync();
+        // Anchored at UTC noon (not real "now") so subtracting a few hours can never cross a day
+        // boundary and flake depending on what time of day the suite happens to run.
+        var now = _factory.TimeProvider.GetUtcNow();
+        var todayNoon = new DateTimeOffset(now.Year, now.Month, now.Day, 12, 0, 0, TimeSpan.Zero);
+
+        await SeedEventAsync(babyId, userId, EventType.Diaper, todayNoon.AddHours(-3), todayNoon.AddHours(-3), SerializeDiaperData(new DiaperData(true, false)));
+        await SeedEventAsync(babyId, userId, EventType.Diaper, todayNoon.AddHours(-2), todayNoon.AddHours(-2), SerializeDiaperData(new DiaperData(true, false)));
+        await SeedEventAsync(babyId, userId, EventType.Diaper, todayNoon.AddHours(-1), todayNoon.AddHours(-1), SerializeDiaperData(new DiaperData(false, true)));
+        await SeedEventAsync(babyId, userId, EventType.Diaper, todayNoon.AddMinutes(-30), todayNoon.AddMinutes(-30), SerializeDiaperData(new DiaperData(true, true)));
+        await SeedEventAsync(babyId, userId, EventType.Diaper, todayNoon.AddMinutes(-10), todayNoon.AddMinutes(-10), SerializeDiaperData(new DiaperData(false, false)));
+        // Excluded: yesterday, and a soft-deleted row from today.
+        await SeedEventAsync(babyId, userId, EventType.Diaper, todayNoon.AddDays(-1), todayNoon.AddDays(-1), SerializeDiaperData(new DiaperData(true, false)));
+        await SeedEventAsync(
+            babyId, userId, EventType.Diaper, todayNoon.AddMinutes(-5), todayNoon.AddMinutes(-5),
+            SerializeDiaperData(new DiaperData(true, false)), deletedAt: DateTimeOffset.UtcNow);
+
+        using var scope = _factory.Services.CreateScope();
+        var service = scope.ServiceProvider.GetRequiredService<IEventService>();
+
+        var result = await service.GetTodayAsync(userId, babyId);
+
+        Assert.True(result.TryGetValue(out var summary, out _));
+        Assert.Equal(new DiaperCounts(5, 3, 2, 1), summary.DiaperCounts);
+    }
+
+    [Fact]
+    public async Task LogDiaperAsync_Should_PersistEvent_AndDefaultChangedAtToNow()
+    {
+        var (userId, babyId) = await CreateUserWithBabyAsync();
+        var expectedTimestamp = _factory.TimeProvider.GetUtcNow();
+        using var scope = _factory.Services.CreateScope();
+        var service = scope.ServiceProvider.GetRequiredService<IEventService>();
+
+        var result = await service.LogDiaperAsync(userId, babyId, pee: true, poop: false, changedAt: null, notes: "wet through");
+
+        Assert.True(result.TryGetValue(out var record, out _));
+        Assert.Equal(EventType.Diaper, record.Type);
+        Assert.Equal(expectedTimestamp, record.StartTime);
+        Assert.Equal(expectedTimestamp, record.EndTime);
+        var detail = Assert.IsType<DiaperDetailRecord>(record.Detail);
+        Assert.Equal("pee", detail.DiaperType);
+
+        using var verifyScope = _factory.Services.CreateScope();
+        var db = verifyScope.ServiceProvider.GetRequiredService<AppDbContext>();
+        var persisted = await db.Events.SingleAsync(existing => existing.Id == record.Id);
+        Assert.Equal("wet through", persisted.Notes);
+        Assert.Equal(userId, persisted.CreatedByUserId);
+    }
+
+    [Fact]
+    public async Task LogDiaperAsync_Should_HonorExplicitChangedAt()
+    {
+        var (userId, babyId) = await CreateUserWithBabyAsync();
+        var changedAt = new DateTimeOffset(2026, 6, 20, 8, 0, 0, TimeSpan.Zero);
+        using var scope = _factory.Services.CreateScope();
+        var service = scope.ServiceProvider.GetRequiredService<IEventService>();
+
+        var result = await service.LogDiaperAsync(userId, babyId, pee: false, poop: true, changedAt, notes: null);
+
+        Assert.True(result.TryGetValue(out var record, out _));
+        Assert.Equal(changedAt, record.StartTime);
+        Assert.Equal(changedAt, record.EndTime);
+    }
+
+    [Fact]
+    public async Task LogDiaperAsync_Should_ReturnNotFound_ForUnknownBaby()
+    {
+        var (userId, _) = await CreateUserWithBabyAsync();
+        using var scope = _factory.Services.CreateScope();
+        var service = scope.ServiceProvider.GetRequiredService<IEventService>();
+
+        var result = await service.LogDiaperAsync(userId, Guid.NewGuid(), true, false, null, null);
+
+        Assert.False(result.TryGetValue(out _, out var error));
+        _ = Assert.IsType<NotFoundException>(error);
+    }
+
+    [Fact]
+    public async Task LogDiaperAsync_Should_ReturnForbidden_ForBabyInAnotherHousehold()
+    {
+        var (_, babyId) = await CreateUserWithBabyAsync();
+        var (outsiderId, _) = await CreateUserWithBabyAsync();
+        using var scope = _factory.Services.CreateScope();
+        var service = scope.ServiceProvider.GetRequiredService<IEventService>();
+
+        var result = await service.LogDiaperAsync(outsiderId, babyId, true, false, null, null);
+
+        Assert.False(result.TryGetValue(out _, out var error));
+        _ = Assert.IsType<ForbiddenException>(error);
+    }
+
+    [Fact]
+    public async Task GetTodayAsync_Should_ReturnNotFound_ForUnknownBaby()
+    {
+        var (userId, _) = await CreateUserWithBabyAsync();
+        using var scope = _factory.Services.CreateScope();
+        var service = scope.ServiceProvider.GetRequiredService<IEventService>();
+
+        var result = await service.GetTodayAsync(userId, Guid.NewGuid());
+
+        Assert.False(result.TryGetValue(out _, out var error));
+        _ = Assert.IsType<NotFoundException>(error);
+    }
+
+    [Fact]
+    public async Task GetTodayAsync_Should_ReturnForbidden_ForBabyInAnotherHousehold()
+    {
+        var (_, babyId) = await CreateUserWithBabyAsync();
+        var (outsiderId, _) = await CreateUserWithBabyAsync();
+        using var scope = _factory.Services.CreateScope();
+        var service = scope.ServiceProvider.GetRequiredService<IEventService>();
+
+        var result = await service.GetTodayAsync(outsiderId, babyId);
+
+        Assert.False(result.TryGetValue(out _, out var error));
+        _ = Assert.IsType<ForbiddenException>(error);
+    }
+
+    [Fact]
+    public async Task GetEventsForDateAsync_Should_ReturnEventsOrderedDescending_AcrossMixedTypes()
+    {
+        var (userId, babyId) = await CreateUserWithBabyAsync();
+        var day = new DateTimeOffset(2026, 7, 2, 0, 0, 0, TimeSpan.Zero);
+        await SeedEventAsync(babyId, userId, EventType.Diaper, day.AddHours(8), day.AddHours(8), SerializeDiaperData(new DiaperData(true, false)));
+        await SeedEventAsync(babyId, userId, EventType.Sleep, day.AddHours(10), day.AddHours(11), "{}");
+        await SeedEventAsync(babyId, userId, EventType.Feed, day.AddHours(12), day.AddHours(12), SerializeBottleFeedData(new BottleFeedData(90)));
+        using var scope = _factory.Services.CreateScope();
+        var service = scope.ServiceProvider.GetRequiredService<IEventService>();
+
+        var result = await service.GetEventsForDateAsync(userId, babyId, new DateOnly(2026, 7, 2));
+
+        Assert.True(result.TryGetValue(out var events, out _));
+        Assert.Equal(3, events.Count);
+        Assert.Equal(EventType.Feed, events[0].Type);
+        Assert.Equal(EventType.Sleep, events[1].Type);
+        Assert.Equal(EventType.Diaper, events[2].Type);
+    }
+
+    [Fact]
+    public async Task GetEventsForDateAsync_Should_ExcludeEventsOutsideUtcDayBoundary()
+    {
+        var (userId, babyId) = await CreateUserWithBabyAsync();
+        var dayStart = new DateTimeOffset(2026, 7, 2, 0, 0, 0, TimeSpan.Zero);
+        await SeedEventAsync(babyId, userId, EventType.Diaper, dayStart.AddSeconds(-1), dayStart.AddSeconds(-1), SerializeDiaperData(new DiaperData(true, false)));
+        await SeedEventAsync(babyId, userId, EventType.Diaper, dayStart.AddDays(1), dayStart.AddDays(1), SerializeDiaperData(new DiaperData(true, false)));
+        using var scope = _factory.Services.CreateScope();
+        var service = scope.ServiceProvider.GetRequiredService<IEventService>();
+
+        var result = await service.GetEventsForDateAsync(userId, babyId, new DateOnly(2026, 7, 2));
+
+        Assert.True(result.TryGetValue(out var events, out _));
+        Assert.Empty(events);
+    }
+
+    [Fact]
+    public async Task GetEventsForDateAsync_Should_ExcludeSoftDeletedEvents()
+    {
+        var (userId, babyId) = await CreateUserWithBabyAsync();
+        var at = new DateTimeOffset(2026, 7, 2, 9, 0, 0, TimeSpan.Zero);
+        await SeedEventAsync(
+            babyId,
+            userId,
+            EventType.Diaper,
+            at,
+            at,
+            SerializeDiaperData(new DiaperData(true, false)),
+            deletedAt: DateTimeOffset.UtcNow);
+        using var scope = _factory.Services.CreateScope();
+        var service = scope.ServiceProvider.GetRequiredService<IEventService>();
+
+        var result = await service.GetEventsForDateAsync(userId, babyId, new DateOnly(2026, 7, 2));
+
+        Assert.True(result.TryGetValue(out var events, out _));
+        Assert.Empty(events);
+    }
+
+    private async Task<(Guid UserId, Guid BabyId)> CreateUserWithBabyAsync()
+    {
+        var email = $"event-service-{Guid.NewGuid()}@example.com";
+        var client = _factory.CreateClient();
+        var response = await client.PostAsJsonAsync("/api/v1/auth/request-link", new RequestLinkRequest(email));
+        Assert.True(response.IsSuccessStatusCode);
+
+        using var scope = _factory.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+        var user = await db.Users.SingleAsync(existing => existing.Email == email);
+
+        var householdService = scope.ServiceProvider.GetRequiredService<IHouseholdService>();
+        var household = await householdService.CreateHouseholdAsync(user.Id);
+        Assert.True(household.TryGetValue(out _, out _));
+        var baby = await householdService.AddBabyAsync(user.Id, "Elsa", new DateOnly(2026, 6, 14), AvatarColor.Sage);
+        Assert.True(baby.TryGetValue(out var babyRecord, out _));
+
+        return (user.Id, babyRecord.Id);
+    }
+
+    private async Task SeedEventAsync(
+        Guid babyId,
+        Guid userId,
+        EventType type,
+        DateTimeOffset startTime,
+        DateTimeOffset? endTime,
+        string data,
+        DateTimeOffset? deletedAt = null)
+    {
+        using var scope = _factory.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+        _ = db.Events.Add(new BabyEvent
+        {
+            BabyId = babyId,
+            Type = type,
+            StartTime = startTime,
+            EndTime = endTime,
+            CreatedByUserId = userId,
+            Data = data,
+            DeletedAt = deletedAt
+        });
+        _ = await db.SaveChangesAsync();
+    }
+
+    private static string SerializeDiaperData(DiaperData data) => JsonSerializer.Serialize(data, JsonSerializerOptions.Web);
+
+    private static string SerializeBottleFeedData(BottleFeedData data) => JsonSerializer.Serialize(data, JsonSerializerOptions.Web);
+
+    private static string SerializeBreastFeedData(BreastFeedData data) => JsonSerializer.Serialize(data, JsonSerializerOptions.Web);
+}

@@ -1,0 +1,221 @@
+namespace BabyTabs.Api.Events;
+
+using System.Security.Claims;
+using System.Text.Json.Serialization;
+using BabyTabs.Api.Http;
+using BabyTabs.Domain.Common;
+using BabyTabs.Domain.Events;
+
+/// <summary>Maps the event log's read endpoints — Today summary and day timeline — under
+/// <c>/babies/{babyId}</c>. Per-type write endpoints live in their own files (diaper in
+/// <c>DiaperEndpoints</c>, R4-R6 to follow) but share this file's response DTOs.</summary>
+public static class EventEndpoints
+{
+    /// <summary>Registers the event endpoint group.</summary>
+    public static IEndpointRouteBuilder MapEventsEndpoints(this IEndpointRouteBuilder endpoints)
+    {
+        var group = endpoints
+            .MapGroup("/babies/{babyId:guid}")
+            .RequireAuthorization();
+
+        _ = group.MapGet("/today", GetTodayAsync);
+        _ = group.MapGet("/events", GetEventsAsync);
+
+        return endpoints;
+    }
+
+    private static async Task<IResult> GetTodayAsync(
+        Guid babyId,
+        ClaimsPrincipal user,
+        IEventService eventService,
+        CancellationToken cancellationToken)
+    {
+        if (!TryGetUserId(user, out var userId))
+        {
+            return Results.Unauthorized();
+        }
+
+        var result = await eventService.GetTodayAsync(userId, babyId, cancellationToken);
+        return await result.ToHttpResultAsync(summary => Task.FromResult(Results.Ok(ToTodayResponse(summary))));
+    }
+
+    private static async Task<IResult> GetEventsAsync(
+        Guid babyId,
+        string? date,
+        ClaimsPrincipal user,
+        IEventService eventService,
+        CancellationToken cancellationToken)
+    {
+        if (!TryGetUserId(user, out var userId))
+        {
+            return Results.Unauthorized();
+        }
+
+        if (!DateOnly.TryParseExact(date, "yyyy-MM-dd", out var parsedDate))
+        {
+            return ValidationException.ForField("date", "date must be formatted as YYYY-MM-DD.").ToProblem();
+        }
+
+        var result = await eventService.GetEventsForDateAsync(userId, babyId, parsedDate, cancellationToken);
+        return await result.ToHttpResultAsync(events =>
+            Task.FromResult(Results.Ok(events.Select(ToEventResponse).ToList())));
+    }
+
+    private static TodayResponse ToTodayResponse(TodaySummary summary) =>
+        new(
+            summary.LastSleep is null
+                ? null
+                : new SleepSummaryResponse(
+                    summary.LastSleep.IsActive,
+                    summary.LastSleep.StartedAt,
+                    summary.LastSleep.EndedAt,
+                    summary.LastSleep.DurationMinutes),
+            ToFeedSummaryResponse(summary.LastFeed),
+            summary.LastDiaper is null
+                ? null
+                : new DiaperSummaryResponse(summary.LastDiaper.DiaperType, summary.LastDiaper.At),
+            summary.SuggestedNextBreastSide,
+            new DiaperCountsResponse(
+                summary.DiaperCounts.Total,
+                summary.DiaperCounts.Pee,
+                summary.DiaperCounts.Poop,
+                summary.DiaperCounts.Nothing));
+
+    private static FeedSummaryResponse? ToFeedSummaryResponse(FeedSummary? feed) => feed switch
+    {
+        null => null,
+        BottleFeedSummary bottle => new BottleFeedSummaryResponse(bottle.At, bottle.AmountMl),
+        BreastFeedSummary breast => new BreastFeedSummaryResponse(
+            breast.At,
+            breast.IsActive,
+            breast.LeftMinutes,
+            breast.RightMinutes,
+            breast.CurrentSide,
+            breast.CurrentSideStartedAt),
+        _ => throw new NotSupportedException($"Unhandled feed summary type '{feed.GetType().Name}'.")
+    };
+
+    /// <summary>Maps a domain <see cref="EventRecord"/> onto its wire shape. Internal (not
+    /// private) so other write endpoints in this project — e.g. <c>DiaperEndpoints</c> — can
+    /// reuse this mapping for their POST responses instead of duplicating it.</summary>
+    internal static EventResponse ToEventResponse(EventRecord record) =>
+        new(record.Id, record.Type, record.StartTime, record.EndTime, record.Notes, ToEventDetailResponse(record.Detail));
+
+    private static EventDetailResponse ToEventDetailResponse(EventDetailRecord detail) => detail switch
+    {
+        SleepDetailRecord sleep => new SleepDetailResponse(sleep.DurationMinutes, sleep.IsActive),
+        BottleDetailRecord bottle => new BottleDetailResponse(bottle.AmountMl),
+        BreastfeedDetailRecord breastfeed => new BreastfeedDetailResponse(
+            breastfeed.DurationMinutes,
+            breastfeed.LeftMinutes,
+            breastfeed.RightMinutes,
+            breastfeed.IsActive),
+        DiaperDetailRecord diaper => new DiaperDetailResponse(diaper.DiaperType),
+        _ => throw new NotSupportedException($"Unhandled event detail type '{detail.GetType().Name}'.")
+    };
+
+    private static bool TryGetUserId(ClaimsPrincipal user, out Guid userId) =>
+        Guid.TryParse(user.FindFirstValue(ClaimTypes.NameIdentifier), out userId);
+}
+
+/// <summary>Response body for <c>GET /babies/{babyId}/today</c> (mvp.md §13, §16).</summary>
+/// <param name="LastSleep">The latest sleep event, completed or active.</param>
+/// <param name="LastFeed">The latest feed event (bottle or breastfeed), completed or active.</param>
+/// <param name="LastDiaper">The latest diaper event.</param>
+/// <param name="SuggestedNextBreastSide">Recommended next breastfeeding side (<c>"left"</c>/<c>"right"</c>), or <see langword="null"/> with no prior session.</param>
+/// <param name="DiaperCounts">Today's diaper tallies (§16.4).</param>
+public record TodayResponse(
+    SleepSummaryResponse? LastSleep,
+    FeedSummaryResponse? LastFeed,
+    DiaperSummaryResponse? LastDiaper,
+    string? SuggestedNextBreastSide,
+    DiaperCountsResponse DiaperCounts);
+
+/// <summary>Today's diaper tallies.</summary>
+/// <param name="Total">All diaper events logged today.</param>
+/// <param name="Pee">Diapers where pee was true (includes "both").</param>
+/// <param name="Poop">Diapers where poop was true (includes "both").</param>
+/// <param name="Nothing">Diapers where neither pee nor poop was true.</param>
+public record DiaperCountsResponse(int Total, int Pee, int Poop, int Nothing);
+
+/// <summary>Latest sleep event payload.</summary>
+/// <param name="IsActive">Whether the sleep session is still ongoing.</param>
+/// <param name="StartedAt">Sleep start timestamp.</param>
+/// <param name="EndedAt">Sleep end timestamp, or <see langword="null"/> while active.</param>
+/// <param name="DurationMinutes"><see langword="null"/> while active — the frontend renders live elapsed time from <paramref name="StartedAt"/>.</param>
+public record SleepSummaryResponse(bool IsActive, DateTimeOffset StartedAt, DateTimeOffset? EndedAt, int? DurationMinutes);
+
+/// <summary>Latest diaper event payload.</summary>
+/// <param name="DiaperType">One of <c>"pee"</c>, <c>"poop"</c>, <c>"both"</c>, <c>"nothing"</c>.</param>
+/// <param name="At">When the diaper was changed.</param>
+public record DiaperSummaryResponse(string DiaperType, DateTimeOffset At);
+
+/// <summary>Base type for the latest feed event payload, discriminated by <c>kind</c>.</summary>
+/// <param name="At">Feed start timestamp.</param>
+[JsonPolymorphic(TypeDiscriminatorPropertyName = "kind")]
+[JsonDerivedType(typeof(BottleFeedSummaryResponse), "bottle")]
+[JsonDerivedType(typeof(BreastFeedSummaryResponse), "breastfeed")]
+public abstract record FeedSummaryResponse(DateTimeOffset At);
+
+/// <summary>A completed bottle feed.</summary>
+/// <param name="At">Feed timestamp (instant event).</param>
+/// <param name="AmountMl">Bottle amount in milliliters.</param>
+public record BottleFeedSummaryResponse(DateTimeOffset At, int AmountMl) : FeedSummaryResponse(At);
+
+/// <summary>A breastfeeding session, completed or active.</summary>
+/// <param name="At">Session start timestamp.</param>
+/// <param name="IsActive">Whether the session is still ongoing.</param>
+/// <param name="LeftMinutes">Total minutes on the left side across closed segments so far.</param>
+/// <param name="RightMinutes">Total minutes on the right side across closed segments so far.</param>
+/// <param name="CurrentSide">The side currently active, or <see langword="null"/> when not active.</param>
+/// <param name="CurrentSideStartedAt">When the active segment started, so the frontend can render live elapsed time.</param>
+public record BreastFeedSummaryResponse(
+    DateTimeOffset At,
+    bool IsActive,
+    int LeftMinutes,
+    int RightMinutes,
+    string? CurrentSide,
+    DateTimeOffset? CurrentSideStartedAt) : FeedSummaryResponse(At);
+
+/// <summary>A single timeline entry (mvp.md §13.2 example).</summary>
+/// <param name="Id">Event id.</param>
+/// <param name="Type">Event kind.</param>
+/// <param name="StartTime">Start timestamp.</param>
+/// <param name="EndTime">End timestamp; <see langword="null"/> if still active.</param>
+/// <param name="Notes">Optional free-text note.</param>
+/// <param name="Detail">Type-specific display detail.</param>
+public record EventResponse(
+    Guid Id,
+    EventType Type,
+    DateTimeOffset StartTime,
+    DateTimeOffset? EndTime,
+    string? Notes,
+    EventDetailResponse Detail);
+
+/// <summary>Base type for a timeline entry's type-specific display detail, discriminated by <c>kind</c>.</summary>
+[JsonPolymorphic(TypeDiscriminatorPropertyName = "kind")]
+[JsonDerivedType(typeof(SleepDetailResponse), "sleep")]
+[JsonDerivedType(typeof(BottleDetailResponse), "bottle")]
+[JsonDerivedType(typeof(BreastfeedDetailResponse), "breastfeed")]
+[JsonDerivedType(typeof(DiaperDetailResponse), "diaper")]
+public abstract record EventDetailResponse;
+
+/// <summary>Sleep timeline detail.</summary>
+/// <param name="DurationMinutes">Elapsed/total minutes.</param>
+/// <param name="IsActive">Whether the sleep session is still ongoing.</param>
+public record SleepDetailResponse(int DurationMinutes, bool IsActive) : EventDetailResponse;
+
+/// <summary>Bottle feed timeline detail.</summary>
+/// <param name="AmountMl">Bottle amount in milliliters.</param>
+public record BottleDetailResponse(int AmountMl) : EventDetailResponse;
+
+/// <summary>Breastfeed timeline detail.</summary>
+/// <param name="DurationMinutes">Total elapsed/session minutes across both sides.</param>
+/// <param name="LeftMinutes">Minutes on the left side.</param>
+/// <param name="RightMinutes">Minutes on the right side.</param>
+/// <param name="IsActive">Whether the session is still ongoing.</param>
+public record BreastfeedDetailResponse(int DurationMinutes, int LeftMinutes, int RightMinutes, bool IsActive) : EventDetailResponse;
+
+/// <summary>Diaper timeline detail.</summary>
+/// <param name="DiaperType">One of <c>"pee"</c>, <c>"poop"</c>, <c>"both"</c>, <c>"nothing"</c>.</param>
+public record DiaperDetailResponse(string DiaperType) : EventDetailResponse;
