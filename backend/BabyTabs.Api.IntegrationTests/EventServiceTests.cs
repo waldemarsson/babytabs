@@ -830,6 +830,126 @@ public class EventServiceTests : IClassFixture<AuthApiFactory>
     }
 
     [Fact]
+    public async Task DeleteEventAsync_Should_SoftDeleteEvent_AndExcludeItFromReadModels()
+    {
+        var (userId, babyId) = await CreateUserWithBabyAsync();
+        var now = _factory.TimeProvider.GetUtcNow();
+        var changedAt = new DateTimeOffset(now.Year, now.Month, now.Day, 12, 0, 0, TimeSpan.Zero);
+        var eventId = await SeedEventAndGetIdAsync(
+            babyId,
+            userId,
+            EventType.Diaper,
+            changedAt,
+            changedAt,
+            SerializeDiaperData(new DiaperData(true, false)));
+        using var scope = _factory.Services.CreateScope();
+        var service = scope.ServiceProvider.GetRequiredService<IEventService>();
+        var expectedDeletedAt = _factory.TimeProvider.GetUtcNow();
+
+        var deleteResult = await service.DeleteEventAsync(userId, eventId, TestContext.Current.CancellationToken);
+
+        Assert.True(deleteResult.TryGetValue(out var deleted, out _));
+        Assert.True(deleted);
+        var dateResult = await service.GetEventsForDateAsync(
+            userId,
+            babyId,
+            DateOnly.FromDateTime(changedAt.UtcDateTime),
+            TestContext.Current.CancellationToken);
+        Assert.True(dateResult.TryGetValue(out var dayEvents, out _));
+        Assert.Empty(dayEvents);
+        var todayResult = await service.GetTodayAsync(userId, babyId, TestContext.Current.CancellationToken);
+        Assert.True(todayResult.TryGetValue(out var summary, out _));
+        Assert.Null(summary.LastDiaper);
+        Assert.Equal(new DiaperCounts(0, 0, 0, 0), summary.DiaperCounts);
+
+        using var verifyScope = _factory.Services.CreateScope();
+        var db = verifyScope.ServiceProvider.GetRequiredService<AppDbContext>();
+        var persisted = await db.Events.SingleAsync(ev => ev.Id == eventId, TestContext.Current.CancellationToken);
+        _ = Assert.NotNull(persisted.DeletedAt);
+        Assert.True((persisted.DeletedAt.Value - expectedDeletedAt).Duration() < TimeSpan.FromMilliseconds(1));
+        Assert.True((persisted.UpdatedAt - expectedDeletedAt).Duration() < TimeSpan.FromMilliseconds(1));
+    }
+
+    [Fact]
+    public async Task DeleteEventAsync_Should_ReturnNotFound_ForUnknownEvent()
+    {
+        var (userId, _) = await CreateUserWithBabyAsync();
+        using var scope = _factory.Services.CreateScope();
+        var service = scope.ServiceProvider.GetRequiredService<IEventService>();
+
+        var result = await service.DeleteEventAsync(userId, Guid.NewGuid(), TestContext.Current.CancellationToken);
+
+        Assert.False(result.TryGetValue(out _, out var error));
+        _ = Assert.IsType<NotFoundException>(error);
+    }
+
+    [Fact]
+    public async Task DeleteEventAsync_Should_ReturnForbidden_ForEventInAnotherHousehold()
+    {
+        var (userId, babyId) = await CreateUserWithBabyAsync();
+        var (outsiderId, _) = await CreateUserWithBabyAsync();
+        var eventId = await SeedEventAndGetIdAsync(
+            babyId,
+            userId,
+            EventType.Feed,
+            new DateTimeOffset(2026, 7, 3, 12, 0, 0, TimeSpan.Zero),
+            new DateTimeOffset(2026, 7, 3, 12, 0, 0, TimeSpan.Zero),
+            SerializeBottleFeedData(new BottleFeedData(90)));
+        using var scope = _factory.Services.CreateScope();
+        var service = scope.ServiceProvider.GetRequiredService<IEventService>();
+
+        var result = await service.DeleteEventAsync(outsiderId, eventId, TestContext.Current.CancellationToken);
+
+        Assert.False(result.TryGetValue(out _, out var error));
+        _ = Assert.IsType<ForbiddenException>(error);
+    }
+
+    [Fact]
+    public async Task DeleteEventAsync_Should_ReturnNotFound_ForAlreadyDeletedEvent()
+    {
+        var (userId, babyId) = await CreateUserWithBabyAsync();
+        var eventId = await SeedEventAndGetIdAsync(
+            babyId,
+            userId,
+            EventType.Sleep,
+            new DateTimeOffset(2026, 7, 3, 10, 0, 0, TimeSpan.Zero),
+            new DateTimeOffset(2026, 7, 3, 10, 30, 0, TimeSpan.Zero),
+            "{}",
+            deletedAt: DateTimeOffset.UtcNow);
+        using var scope = _factory.Services.CreateScope();
+        var service = scope.ServiceProvider.GetRequiredService<IEventService>();
+
+        var result = await service.DeleteEventAsync(userId, eventId, TestContext.Current.CancellationToken);
+
+        Assert.False(result.TryGetValue(out _, out var error));
+        _ = Assert.IsType<NotFoundException>(error);
+    }
+
+    [Fact]
+    public async Task DeleteEventAsync_Should_RecomputeLastFeedToNull_WhenDeletingOnlyBottleEventToday()
+    {
+        var (userId, babyId) = await CreateUserWithBabyAsync();
+        var now = _factory.TimeProvider.GetUtcNow();
+        var fedAt = new DateTimeOffset(now.Year, now.Month, now.Day, 12, 0, 0, TimeSpan.Zero);
+        var eventId = await SeedEventAndGetIdAsync(
+            babyId,
+            userId,
+            EventType.Feed,
+            fedAt,
+            fedAt,
+            SerializeBottleFeedData(new BottleFeedData(120)));
+        using var scope = _factory.Services.CreateScope();
+        var service = scope.ServiceProvider.GetRequiredService<IEventService>();
+
+        var deleted = await service.DeleteEventAsync(userId, eventId, TestContext.Current.CancellationToken);
+        Assert.True(deleted.TryGetValue(out _, out _));
+        var today = await service.GetTodayAsync(userId, babyId, TestContext.Current.CancellationToken);
+
+        Assert.True(today.TryGetValue(out var summary, out _));
+        Assert.Null(summary.LastFeed);
+    }
+
+    [Fact]
     public async Task GetTodayAsync_Should_ReturnNotFound_ForUnknownBaby()
     {
         var (userId, _) = await CreateUserWithBabyAsync();
@@ -942,10 +1062,20 @@ public class EventServiceTests : IClassFixture<AuthApiFactory>
         DateTimeOffset? endTime,
         string data,
         DateTimeOffset? deletedAt = null)
+        => _ = await SeedEventAndGetIdAsync(babyId, userId, type, startTime, endTime, data, deletedAt);
+
+    private async Task<Guid> SeedEventAndGetIdAsync(
+        Guid babyId,
+        Guid userId,
+        EventType type,
+        DateTimeOffset startTime,
+        DateTimeOffset? endTime,
+        string data,
+        DateTimeOffset? deletedAt = null)
     {
         using var scope = _factory.Services.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
-        _ = db.Events.Add(new BabyEvent
+        var seeded = new BabyEvent
         {
             BabyId = babyId,
             Type = type,
@@ -954,8 +1084,10 @@ public class EventServiceTests : IClassFixture<AuthApiFactory>
             CreatedByUserId = userId,
             Data = data,
             DeletedAt = deletedAt
-        });
+        };
+        _ = db.Events.Add(seeded);
         _ = await db.SaveChangesAsync();
+        return seeded.Id;
     }
 
     private static string SerializeDiaperData(DiaperData data) => JsonSerializer.Serialize(data, JsonSerializerOptions.Web);
