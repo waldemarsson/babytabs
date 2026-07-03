@@ -9,7 +9,7 @@ using Microsoft.EntityFrameworkCore.Design;
 /// <c>ConnectionStrings__Default</c> when present, else a local placeholder — design time only,
 /// never used at runtime.
 /// </summary>
-public sealed class AppDbContextFactory : IDesignTimeDbContextFactory<AppDbContext>
+internal sealed class AppDbContextFactory : IDesignTimeDbContextFactory<AppDbContext>
 {
     /// <inheritdoc />
     public AppDbContext CreateDbContext(string[] args)

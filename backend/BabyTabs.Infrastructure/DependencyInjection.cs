@@ -30,6 +30,8 @@ public static class DependencyInjection
 
         _ = services.AddSingleton(TimeProvider.System);
         _ = services.AddScoped<IMagicLinkTokenService, EfMagicLinkTokenService>();
+        _ = services.AddScoped<IUserService, EfUserService>();
+        _ = services.AddScoped<IDatabaseHealthChecker, EfDatabaseHealthChecker>();
 
         return services;
     }
