@@ -3,6 +3,7 @@ namespace BabyTabs.Api.Extensions;
 using System.Text.Json.Serialization;
 using System.Threading.RateLimiting;
 using Asp.Versioning;
+using BabyTabs.Api.Constants;
 using BabyTabs.Api.HealthChecks;
 using BabyTabs.Api.Http;
 using BabyTabs.Infrastructure;
@@ -138,7 +139,7 @@ public static class ServiceCollectionExtensions
         _ = services.AddAuthorization();
 
         // CSRF defense-in-depth for cookie-authenticated, state-changing endpoints.
-        _ = services.AddAntiforgery(options => options.HeaderName = Antiforgery.HeaderName);
+        _ = services.AddAntiforgery(options => options.HeaderName = AntiforgeryConstants.HeaderName);
         _ = services.AddScoped<AntiforgeryEndpointFilter>();
 
         AddRateLimiting(services);

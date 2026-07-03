@@ -2,6 +2,7 @@ namespace BabyTabs.Api.Extensions;
 
 using Asp.Versioning;
 using BabyTabs.Api.Auth;
+using BabyTabs.Api.Constants;
 using Microsoft.AspNetCore.Diagnostics.HealthChecks;
 
 /// <summary>
