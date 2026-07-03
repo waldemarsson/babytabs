@@ -47,7 +47,7 @@ public class EventServiceTests : IClassFixture<AuthApiFactory>
 
         Assert.True(result.TryGetValue(out var summary, out _));
         Assert.NotNull(summary.LastSleep);
-        Assert.False(summary.LastSleep!.IsActive);
+        Assert.False(summary.LastSleep.IsActive);
         Assert.Equal(55, summary.LastSleep.DurationMinutes);
     }
 
@@ -239,6 +239,62 @@ public class EventServiceTests : IClassFixture<AuthApiFactory>
 
         Assert.False(result.TryGetValue(out _, out var error));
         _ = Assert.IsType<ForbiddenException>(error);
+    }
+
+    [Fact]
+    public async Task LogBottleAsync_Should_PersistEvent_AndDefaultFedAtToNow()
+    {
+        var (userId, babyId) = await CreateUserWithBabyAsync();
+        var expectedTimestamp = _factory.TimeProvider.GetUtcNow();
+        using var scope = _factory.Services.CreateScope();
+        var service = scope.ServiceProvider.GetRequiredService<IEventService>();
+
+        var result = await service.LogBottleAsync(userId, babyId, amountMl: 90, fedAt: null, notes: "full feed");
+
+        Assert.True(result.TryGetValue(out var record, out _));
+        Assert.Equal(EventType.Feed, record.Type);
+        Assert.Equal(expectedTimestamp, record.StartTime);
+        Assert.Equal(expectedTimestamp, record.EndTime);
+        var detail = Assert.IsType<BottleDetailRecord>(record.Detail);
+        Assert.Equal(90, detail.AmountMl);
+
+        using var verifyScope = _factory.Services.CreateScope();
+        var db = verifyScope.ServiceProvider.GetRequiredService<AppDbContext>();
+        var persisted = await db.Events.SingleAsync(existing => existing.Id == record.Id);
+        Assert.Equal("full feed", persisted.Notes);
+        Assert.Equal(userId, persisted.CreatedByUserId);
+    }
+
+    [Fact]
+    public async Task LogBottleAsync_Should_HonorExplicitFedAt()
+    {
+        var (userId, babyId) = await CreateUserWithBabyAsync();
+        var fedAt = new DateTimeOffset(2026, 6, 20, 8, 0, 0, TimeSpan.Zero);
+        using var scope = _factory.Services.CreateScope();
+        var service = scope.ServiceProvider.GetRequiredService<IEventService>();
+
+        var result = await service.LogBottleAsync(userId, babyId, amountMl: 90, fedAt, notes: null);
+
+        Assert.True(result.TryGetValue(out var record, out _));
+        Assert.Equal(fedAt, record.StartTime);
+        Assert.Equal(fedAt, record.EndTime);
+    }
+
+    [Theory]
+    [InlineData(0)]
+    [InlineData(-1)]
+    public async Task LogBottleAsync_Should_ReturnValidationError_WhenAmountIsNotPositive(int amountMl)
+    {
+        var (userId, babyId) = await CreateUserWithBabyAsync();
+        using var scope = _factory.Services.CreateScope();
+        var service = scope.ServiceProvider.GetRequiredService<IEventService>();
+
+        var result = await service.LogBottleAsync(userId, babyId, amountMl, null, null);
+
+        Assert.False(result.TryGetValue(out _, out var error));
+        var validation = Assert.IsType<ValidationException>(error);
+        Assert.NotNull(validation.Failures);
+        Assert.True(validation.Failures.ContainsKey("amountMl"));
     }
 
     [Fact]

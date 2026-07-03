@@ -27,4 +27,14 @@ public interface IEventService
         DateTimeOffset? changedAt,
         string? notes,
         CancellationToken ct = default);
+
+    /// <summary>Logs a bottle feed (mvp.md §9.2, §15.5). Defaults <paramref name="fedAt"/> to
+    /// the server's current time when not supplied.</summary>
+    public Task<Result<EventRecord>> LogBottleAsync(
+        Guid userId,
+        Guid babyId,
+        int amountMl,
+        DateTimeOffset? fedAt,
+        string? notes,
+        CancellationToken ct = default);
 }
