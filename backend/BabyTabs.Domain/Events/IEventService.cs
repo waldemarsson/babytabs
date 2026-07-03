@@ -44,6 +44,10 @@ public interface IEventService
     /// <summary>Stops an active sleep session by id, setting its end timestamp to server time.</summary>
     public Task<Result<EventRecord>> StopSleepAsync(Guid userId, Guid eventId, CancellationToken ct = default);
 
+    /// <summary>Soft-deletes an event by id (sets <c>DeletedAt</c>), making it disappear from all
+    /// read paths.</summary>
+    public Task<Result<bool>> DeleteEventAsync(Guid userId, Guid eventId, CancellationToken ct = default);
+
     /// <summary>Returns the recommended next breastfeeding side (<c>"left"</c>/<c>"right"</c>),
     /// or <see langword="null"/> when no completed breastfeed sessions exist.</summary>
     public Task<Result<BreastRecommendationResult>> GetBreastRecommendationAsync(

@@ -14,12 +14,16 @@ public static class EventEndpoints
     /// <summary>Registers the event endpoint group.</summary>
     public static IEndpointRouteBuilder MapEventsEndpoints(this IEndpointRouteBuilder endpoints)
     {
-        var group = endpoints
+        var readGroup = endpoints
             .MapGroup("/babies/{babyId:guid}")
             .RequireAuthorization();
 
-        _ = group.MapGet("/today", GetTodayAsync);
-        _ = group.MapGet("/events", GetEventsAsync);
+        _ = readGroup.MapGet("/today", GetTodayAsync);
+        _ = readGroup.MapGet("/events", GetEventsAsync);
+
+        var mutationGroup = endpoints.MapGroup(string.Empty).RequireAuthorization();
+        _ = mutationGroup.MapDelete("/events/{eventId:guid}", DeleteEventAsync)
+            .AddEndpointFilter<AntiforgeryEndpointFilter>();
 
         return endpoints;
     }
@@ -59,6 +63,21 @@ public static class EventEndpoints
         var result = await eventService.GetEventsForDateAsync(userId, babyId, parsedDate, cancellationToken);
         return await result.ToHttpResultAsync(events =>
             Task.FromResult(Results.Ok(events.Select(ToEventResponse).ToList())));
+    }
+
+    private static async Task<IResult> DeleteEventAsync(
+        Guid eventId,
+        ClaimsPrincipal user,
+        IEventService eventService,
+        CancellationToken cancellationToken)
+    {
+        if (!user.TryGetUserId(out var userId))
+        {
+            return Results.Unauthorized();
+        }
+
+        var result = await eventService.DeleteEventAsync(userId, eventId, cancellationToken);
+        return await result.ToHttpResultAsync(_ => Task.FromResult(Results.NoContent()));
     }
 
     private static TodayResponse ToTodayResponse(TodaySummary summary) =>

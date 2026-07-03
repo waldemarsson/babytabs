@@ -157,6 +157,33 @@ public class EventEndpointsTests : IClassFixture<AuthApiFactory>
         Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
     }
 
+    [Fact]
+    public async Task DeleteEvent_Should_ReturnNoContent_AndExcludeEventFromTodayAndDateEvents()
+    {
+        var (client, babyId) = await SignInWithBabyAsync();
+        var timestamp = new DateTimeOffset(2026, 7, 2, 10, 0, 0, TimeSpan.Zero);
+        var eventId = await SeedEventAsync(
+            babyId,
+            EventType.Diaper,
+            timestamp,
+            timestamp,
+            """{"pee":true,"poop":false}""");
+
+        var delete = await DeleteWithCsrfAsync(client, $"/api/v1/events/{eventId}");
+
+        Assert.Equal(HttpStatusCode.NoContent, delete.StatusCode);
+        var today = await client.GetAsync($"/api/v1/babies/{babyId}/today", TestContext.Current.CancellationToken);
+        Assert.Equal(HttpStatusCode.OK, today.StatusCode);
+        var todayBody = await today.Content.ReadFromJsonAsync<TodayResponse>(AuthApiFactory.JsonOptions, TestContext.Current.CancellationToken);
+        Assert.Null(todayBody!.LastDiaper);
+        Assert.Equal(0, todayBody.DiaperCounts.Total);
+
+        var events = await client.GetAsync($"/api/v1/babies/{babyId}/events?date=2026-07-02", TestContext.Current.CancellationToken);
+        Assert.Equal(HttpStatusCode.OK, events.StatusCode);
+        var eventsBody = await events.Content.ReadFromJsonAsync<EventResponse[]>(AuthApiFactory.JsonOptions, TestContext.Current.CancellationToken);
+        Assert.Empty(eventsBody!);
+    }
+
     private async Task<(HttpClient Client, Guid BabyId)> SignInWithBabyAsync()
     {
         var email = $"event-endpoint-{Guid.NewGuid()}@example.com";
@@ -181,13 +208,25 @@ public class EventEndpointsTests : IClassFixture<AuthApiFactory>
         return (client, baby!.Id);
     }
 
-    private static async Task<HttpResponseMessage> PostWithCsrfAsync(HttpClient client, string path, object body)
+    private static Task<HttpResponseMessage> PostWithCsrfAsync(HttpClient client, string path, object body) =>
+        SendWithCsrfAsync(client, HttpMethod.Post, path, body);
+
+    private static Task<HttpResponseMessage> DeleteWithCsrfAsync(HttpClient client, string path) =>
+        SendWithCsrfAsync(client, HttpMethod.Delete, path);
+
+    private static async Task<HttpResponseMessage> SendWithCsrfAsync(
+        HttpClient client,
+        HttpMethod method,
+        string path,
+        object? body = null)
     {
         var antiforgery = await client.GetFromJsonAsync<AntiforgeryTokenResponse>("/api/v1/auth/antiforgery");
-        using var request = new HttpRequestMessage(HttpMethod.Post, path)
+        using var request = new HttpRequestMessage(method, path);
+        if (body is not null)
         {
-            Content = JsonContent.Create(body)
-        };
+            request.Content = JsonContent.Create(body);
+        }
+
         request.Headers.Add("X-CSRF-TOKEN", antiforgery!.Token);
         return await client.SendAsync(request);
     }

@@ -218,6 +218,29 @@ internal sealed class EfEventService(AppDbContext db, TimeProvider timeProvider,
     }
 
     /// <inheritdoc />
+    public async Task<Result<bool>> DeleteEventAsync(Guid userId, Guid eventId, CancellationToken ct = default)
+    {
+        var existingEvent = await db.Events.SingleOrDefaultAsync(ev => ev.Id == eventId && ev.DeletedAt == null, ct);
+        if (existingEvent is null)
+        {
+            return new NotFoundException($"Event '{eventId}' was not found.");
+        }
+
+        var authorized = await ResolveAuthorizedBabyAsync(userId, existingEvent.BabyId, ct);
+        if (!authorized.TryGetValue(out _, out var authError))
+        {
+            return authError;
+        }
+
+        var deletedAt = timeProvider.GetUtcNow();
+        db.Entry(existingEvent).Property(ev => ev.DeletedAt).CurrentValue = deletedAt;
+        db.Entry(existingEvent).Property(ev => ev.UpdatedAt).CurrentValue = deletedAt;
+        _ = await db.SaveChangesAsync(ct);
+
+        return true;
+    }
+
+    /// <inheritdoc />
     public async Task<Result<BreastRecommendationResult>> GetBreastRecommendationAsync(
         Guid userId,
         Guid babyId,
