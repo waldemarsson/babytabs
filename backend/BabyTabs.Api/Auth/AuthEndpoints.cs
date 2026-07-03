@@ -50,7 +50,7 @@ public static class AuthEndpoints
     {
         if (!TryValidateEmail(request.Email, out var validationError))
         {
-            return BabyTabs.Domain.Common.ValidationException.ForField("email", validationError!).ToProblem();
+            return Domain.Common.ValidationException.ForField("email", validationError!).ToProblem();
         }
 
         var rawToken = await tokenService.IssueTokenAsync(request.Email, cancellationToken);
@@ -71,7 +71,7 @@ public static class AuthEndpoints
     {
         if (string.IsNullOrWhiteSpace(request.Token))
         {
-            return BabyTabs.Domain.Common.ValidationException.ForField("token", "Token is required.").ToProblem();
+            return Domain.Common.ValidationException.ForField("token", "Token is required.").ToProblem();
         }
 
         var result = await tokenService.ConsumeTokenAsync(request.Token, cancellationToken);
@@ -81,7 +81,7 @@ public static class AuthEndpoints
             var claims = new List<Claim>
             {
                 new(ClaimTypes.NameIdentifier, user.Id.ToString()),
-                new(ClaimTypes.Email, user.Email),
+                new(ClaimTypes.Email, user.Email)
             };
             var identity = new ClaimsIdentity(claims, CookieAuthenticationDefaults.AuthenticationScheme);
             await httpContext.SignInAsync(CookieAuthenticationDefaults.AuthenticationScheme, new ClaimsPrincipal(identity));

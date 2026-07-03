@@ -42,7 +42,7 @@ public sealed class EfMagicLinkTokenService(
             User = user,
             TokenHash = Hash(rawToken),
             ExpiresAt = now + _tokenLifetime,
-            CreatedAt = now,
+            CreatedAt = now
         });
 
         _ = await db.SaveChangesAsync(cancellationToken);

@@ -31,11 +31,11 @@ public static class EndpointRouteBuilderExtensions
 
         _ = v1.MapHealthChecks("/health/live", new HealthCheckOptions
         {
-            Predicate = registration => registration.Tags.Contains("live"),
+            Predicate = registration => registration.Tags.Contains("live")
         });
         _ = v1.MapHealthChecks("/health/ready", new HealthCheckOptions
         {
-            Predicate = registration => registration.Tags.Contains("ready"),
+            Predicate = registration => registration.Tags.Contains("ready")
         });
 
         _ = v1.MapAuthEndpoints();

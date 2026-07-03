@@ -71,7 +71,7 @@ public readonly struct Result<TValue>
     public bool IsSuccess => _inner.IsSuccess;
 
     /// <summary>Implicitly lifts a value into a successful result.</summary>
-    public static implicit operator Result<TValue>(TValue value) => new((Result<TValue, DomainException>)value);
+    public static implicit operator Result<TValue>(TValue value) => new(value);
 
     /// <summary>Implicitly lifts a <see cref="DomainException"/> into a failed result.</summary>
     public static implicit operator Result<TValue>(DomainException error) => new((Result<TValue, DomainException>)error);

@@ -40,7 +40,7 @@ public class AuthApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
             _ = config.AddInMemoryCollection(new Dictionary<string, string?>
             {
                 ["ConnectionStrings:Default"] = _container.GetConnectionString(),
-                ["RateLimit:MagicLink:PermitLimit"] = MagicLinkPermitLimit.ToString(System.Globalization.CultureInfo.InvariantCulture),
+                ["RateLimit:MagicLink:PermitLimit"] = MagicLinkPermitLimit.ToString(System.Globalization.CultureInfo.InvariantCulture)
             }));
 
         _ = builder.ConfigureTestServices(services =>
