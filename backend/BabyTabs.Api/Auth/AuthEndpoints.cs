@@ -88,7 +88,15 @@ public static class AuthEndpoints
                 new(ClaimTypes.Email, user.Email)
             };
             var identity = new ClaimsIdentity(claims, CookieAuthenticationDefaults.AuthenticationScheme);
-            await httpContext.SignInAsync(CookieAuthenticationDefaults.AuthenticationScheme, new ClaimsPrincipal(identity));
+
+            // IsPersistent: without it the cookie has no Max-Age/Expires and browsers drop it
+            // on close, even though the auth ticket (ExpireTimeSpan, 30 days) is still valid
+            // server-side. Persistent + sliding expiration keeps users signed in across sessions.
+            var properties = new AuthenticationProperties { IsPersistent = true };
+            await httpContext.SignInAsync(
+                CookieAuthenticationDefaults.AuthenticationScheme,
+                new ClaimsPrincipal(identity),
+                properties);
 
             return Results.Ok(new MeResponse(user.Email, user.Name));
         });

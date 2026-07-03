@@ -115,6 +115,9 @@ public static class ServiceCollectionExtensions
             .AddAuthentication(CookieAuthenticationDefaults.AuthenticationScheme)
             .AddCookie(options =>
             {
+                // Default (".AspNetCore.Cookies") advertises the stack to anyone poking at
+                // Set-Cookie headers; use an app-specific name instead.
+                options.Cookie.Name = "babytabs_auth";
                 options.Cookie.HttpOnly = true;
                 options.Cookie.SameSite = SameSiteMode.Lax;
 
