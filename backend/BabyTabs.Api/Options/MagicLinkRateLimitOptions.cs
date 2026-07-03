@@ -1,4 +1,4 @@
-namespace BabyTabs.Api;
+namespace BabyTabs.Api.Options;
 
 using System.ComponentModel.DataAnnotations;
 
@@ -6,7 +6,7 @@ using System.ComponentModel.DataAnnotations;
 /// Tunable settings for the magic-link request rate limiter, bound from the
 /// <c>RateLimit:MagicLink</c> config section.
 /// </summary>
-public sealed class RateLimitOptions
+public sealed class MagicLinkRateLimitOptions
 {
     /// <summary>Configuration section these options bind to.</summary>
     public const string SectionKey = "RateLimit:MagicLink";

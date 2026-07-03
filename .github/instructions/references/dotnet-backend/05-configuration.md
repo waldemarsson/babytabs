@@ -3,6 +3,7 @@
 Use `IOptions<T>` with a validated wrapper (`AddAndValidateOptions`) for all config sections.
 
 - Define a typed options class per section with `SectionKey` constant.
+- Place options classes in a dedicated `Options/` folder (e.g. `Options/MagicLinkRateLimitOptions.cs`), namespaced accordingly (`MyApp.Api.Options`) — not loose in the project root. One class per file, mirroring the `Constants/` convention.
 - Validate on startup — fail fast if required config is missing rather than NullReferenceExceptions at runtime.
 - Never inject `IConfiguration` directly into services. Only inject typed options.
 

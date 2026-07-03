@@ -2,6 +2,7 @@ namespace BabyTabs.Infrastructure;
 
 using BabyTabs.Domain.Auth;
 using BabyTabs.Infrastructure.Auth;
+using BabyTabs.Infrastructure.Extensions;
 using BabyTabs.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
@@ -25,11 +26,7 @@ public static class DependencyInjection
                     maxRetryDelay: TimeSpan.FromSeconds(10),
                     errorCodesToAdd: null)));
 
-        _ = services
-            .AddOptions<MagicLinkOptions>()
-            .Bind(configuration.GetSection(MagicLinkOptions.SectionKey))
-            .ValidateDataAnnotations()
-            .ValidateOnStart();
+        _ = services.AddAndValidateOptions<MagicLinkOptions>(configuration, MagicLinkOptions.SectionKey);
 
         _ = services.AddSingleton(TimeProvider.System);
         _ = services.AddScoped<IMagicLinkTokenService, EfMagicLinkTokenService>();
