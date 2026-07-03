@@ -11,6 +11,12 @@
           "Asp.Versioning.Abstractions": "10.0.0"
         }
       },
+      "Google.Cloud.Logging.Console": {
+        "type": "Direct",
+        "requested": "[1.6.0, )",
+        "resolved": "1.6.0",
+        "contentHash": "2lrAv2iNC6seiFS3aRz5vsYHxlT4vI/TuholmVapApep2aUsPo8SepabCnDp1LD19ZHzsxUrlH9l/L7VdKpaig=="
+      },
       "Microsoft.AspNetCore.OpenApi": {
         "type": "Direct",
         "requested": "[10.0.9, )",

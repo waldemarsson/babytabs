@@ -178,6 +178,14 @@
           "Docker.DotNet.Enhanced.Handler.Abstractions": "4.3.3"
         }
       },
+      "Google.Cloud.Logging.Console": {
+        "type": "Transitive",
+        "resolved": "1.6.0",
+        "contentHash": "2lrAv2iNC6seiFS3aRz5vsYHxlT4vI/TuholmVapApep2aUsPo8SepabCnDp1LD19ZHzsxUrlH9l/L7VdKpaig==",
+        "dependencies": {
+          "Microsoft.Extensions.Logging.Console": "8.0.1"
+        }
+      },
       "Microsoft.AspNetCore.OpenApi": {
         "type": "Transitive",
         "resolved": "10.0.9",
@@ -633,6 +641,7 @@
           "Asp.Versioning.Http": "[10.0.0, )",
           "BabyTabs.Domain": "[1.0.0, )",
           "BabyTabs.Infrastructure": "[1.0.0, )",
+          "Google.Cloud.Logging.Console": "[1.6.0, )",
           "Microsoft.AspNetCore.OpenApi": "[10.0.9, )",
           "Microsoft.OpenApi": "[2.9.0, )",
           "Scalar.AspNetCore": "[2.16.9, )"
