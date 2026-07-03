@@ -1,7 +1,9 @@
 <script lang="ts">
 	import { page } from '$app/state';
 	import { goto } from '$app/navigation';
+	import Button from '$lib/components/Button.svelte';
 	import { needsOnboarding, verifyMagicLink } from '$lib/auth';
+	import { hasCompletedOnboarding } from '$lib/mock/state.svelte';
 
 	type Status = 'verifying' | 'success' | 'error';
 
@@ -20,7 +22,11 @@
 		verifyMagicLink(token)
 			.then((me) => {
 				status = 'success';
-				goto(needsOnboarding(me) ? '/onboarding' : '/');
+				if (needsOnboarding(me)) {
+					goto('/onboarding');
+				} else {
+					goto(hasCompletedOnboarding() ? '/' : '/onboarding/household');
+				}
 			})
 			.catch((err) => {
 				errorMessage = err instanceof Error ? err.message : String(err);
@@ -29,13 +35,40 @@
 	});
 </script>
 
-<h1>Signing you in…</h1>
+<div class="screen">
+	<div class="content">
+		{#if status === 'verifying'}
+			<p class="status">Signing you in…</p>
+		{:else if status === 'success'}
+			<p class="status">Signed in! Redirecting…</p>
+		{:else}
+			<p role="alert" class="error">{errorMessage}</p>
+			<Button variant="text" onclick={() => goto('/login')}>Request a new link</Button>
+		{/if}
+	</div>
+</div>
 
-{#if status === 'verifying'}
-	<p>Verifying your link…</p>
-{:else if status === 'success'}
-	<p>Signed in! Redirecting…</p>
-{:else}
-	<p role="alert">{errorMessage}</p>
-	<p><a href="/login">Request a new link</a></p>
-{/if}
+<style>
+	.content {
+		flex: 1;
+		display: flex;
+		flex-direction: column;
+		align-items: center;
+		justify-content: center;
+		gap: 16px;
+		padding: 0 28px;
+		text-align: center;
+	}
+
+	.status {
+		font-size: 15px;
+		color: var(--color-text-secondary);
+		margin: 0;
+	}
+
+	.error {
+		font-size: 14.5px;
+		color: var(--color-danger);
+		margin: 0;
+	}
+</style>
