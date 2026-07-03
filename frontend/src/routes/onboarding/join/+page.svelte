@@ -4,6 +4,7 @@
 	import Button from '$lib/components/Button.svelte';
 	import { getMe, needsOnboarding } from '$lib/auth';
 	import { hasCompletedOnboarding, joinHousehold } from '$lib/mock/state.svelte';
+	import { t } from '$lib/i18n/state.svelte';
 
 	type Status = 'loading' | 'ready';
 
@@ -77,8 +78,8 @@
 	<div class="screen">
 		<form class="content" onsubmit={submit}>
 			<div class="copy">
-				<h1>Join your household</h1>
-				<p>Enter the code your partner shared with you.</p>
+				<h1>{t().onboarding.join.title}</h1>
+				<p>{t().onboarding.join.subtitle}</p>
 			</div>
 
 			<div class="code-boxes">
@@ -98,7 +99,7 @@
 			</div>
 
 			<div class="spacer"></div>
-			<Button type="submit" disabled={!complete}>Join household</Button>
+			<Button type="submit" disabled={!complete}>{t().onboarding.join.submit}</Button>
 		</form>
 	</div>
 {/if}

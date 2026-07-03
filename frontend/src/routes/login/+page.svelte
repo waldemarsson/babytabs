@@ -2,6 +2,7 @@
 	import Button from '$lib/components/Button.svelte';
 	import TextField from '$lib/components/TextField.svelte';
 	import { requestMagicLink } from '$lib/auth';
+	import { t } from '$lib/i18n/state.svelte';
 
 	type Screen = 'form' | 'sent';
 
@@ -75,18 +76,20 @@
 				</svg>
 			</div>
 			<div class="copy">
-				<h1>Check your email</h1>
+				<h1>{t().auth.checkEmail.title}</h1>
 				<p>
-					We sent a magic link to <span class="emphasis">{email}</span>. Tap it on this device to
-					continue.
+					{t().auth.checkEmail.bodyBefore}<span class="emphasis">{email}</span>{t().auth.checkEmail
+						.bodyAfter}
 				</p>
 			</div>
 			<div class="resend">
 				<Button variant="text" onclick={resend} disabled={busy}>
-					{busy ? 'Resending…' : 'Resend link'}
+					{busy ? t().auth.checkEmail.resending : t().auth.checkEmail.resend}
 				</Button>
 			</div>
-			<Button variant="text-muted" onclick={useDifferentEmail}>Use a different email</Button>
+			<Button variant="text-muted" onclick={useDifferentEmail}
+				>{t().auth.checkEmail.useDifferentEmail}</Button
+			>
 
 			{#if errorMessage}
 				<p role="alert" class="error">{errorMessage}</p>
@@ -95,23 +98,24 @@
 			{#if magicLink}
 				<!-- MVP-only: magic links are shown here instead of emailed until sending is wired up. -->
 				<p class="dev-link">
-					Dev mode — link isn't emailed yet: <a href={magicLink} rel="external">{magicLink}</a>
+					{t().auth.checkEmail.devNoticePrefix}
+					<a href={magicLink} rel="external">{magicLink}</a>
 				</p>
 			{/if}
 		</div>
 	{:else}
 		<form class="content" onsubmit={submit}>
-			<img src="/icon.png" alt="BabyTabs icon" class="app-icon" />
+			<img src="/icon.png" alt={t().auth.signIn.iconAlt} class="app-icon" />
 			<div class="copy">
-				<h1>Sign in to BabyTabs</h1>
-				<p>We'll email you a magic link — no password needed.</p>
+				<h1>{t().auth.signIn.title}</h1>
+				<p>{t().auth.signIn.subtitle}</p>
 			</div>
 			<div class="field-wrap">
 				<TextField
 					id="email"
-					label="Email"
+					label={t().auth.signIn.emailLabel}
 					type="email"
-					placeholder="you@email.com"
+					placeholder={t().auth.signIn.emailPlaceholder}
 					required
 					bind:value={email}
 					disabled={busy}
@@ -119,7 +123,7 @@
 				/>
 			</div>
 			<Button type="submit" disabled={busy || !email}>
-				{busy ? 'Sending…' : 'Send magic link'}
+				{busy ? t().auth.signIn.submitting : t().auth.signIn.submit}
 			</Button>
 			{#if errorMessage}
 				<p role="alert" class="error">{errorMessage}</p>

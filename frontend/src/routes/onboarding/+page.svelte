@@ -5,6 +5,7 @@
 	import TextField from '$lib/components/TextField.svelte';
 	import { getMe, needsOnboarding, updateName } from '$lib/auth';
 	import { hasCompletedOnboarding } from '$lib/mock/state.svelte';
+	import { t } from '$lib/i18n/state.svelte';
 
 	type Status = 'loading' | 'idle' | 'saving' | 'error';
 
@@ -51,7 +52,7 @@
 <div class="screen">
 	{#if status === 'loading'}
 		<div class="loading">
-			<p>Loading…</p>
+			<p>{t().common.loading}</p>
 		</div>
 	{:else}
 		<!-- Form stays visible for 'idle', 'saving', and 'error' alike: on 'error' the user retries
@@ -59,13 +60,13 @@
 		     below), no separate reset step needed. -->
 		<form class="content" onsubmit={submit}>
 			<div class="copy">
-				<h1>What should we call you?</h1>
-				<p>This appears next to things you log, so your partner knows who did what.</p>
+				<h1>{t().onboarding.name.title}</h1>
+				<p>{t().onboarding.name.subtitle}</p>
 			</div>
 			<div class="field-wrap">
 				<TextField
 					id="name"
-					label="First name"
+					label={t().onboarding.name.fieldLabel}
 					required
 					bind:value={name}
 					disabled={status === 'saving'}
@@ -79,7 +80,7 @@
 
 			<div class="spacer"></div>
 			<Button type="submit" disabled={status === 'saving' || !name.trim()}>
-				{status === 'saving' ? 'Saving…' : 'Continue'}
+				{status === 'saving' ? t().onboarding.name.submitting : t().onboarding.name.submit}
 			</Button>
 		</form>
 	{/if}

@@ -5,6 +5,7 @@
 	import Button from '$lib/components/Button.svelte';
 	import { needsOnboarding, verifyMagicLink } from '$lib/auth';
 	import { hasCompletedOnboarding } from '$lib/mock/state.svelte';
+	import { t } from '$lib/i18n/state.svelte';
 
 	type Status = 'verifying' | 'success' | 'error';
 
@@ -16,7 +17,7 @@
 
 		if (!token) {
 			status = 'error';
-			errorMessage = 'Missing token.';
+			errorMessage = t().auth.verify.missingToken;
 			return;
 		}
 
@@ -39,12 +40,14 @@
 <div class="screen">
 	<div class="content">
 		{#if status === 'verifying'}
-			<p class="status">Signing you in…</p>
+			<p class="status">{t().auth.verify.verifying}</p>
 		{:else if status === 'success'}
-			<p class="status">Signed in! Redirecting…</p>
+			<p class="status">{t().auth.verify.success}</p>
 		{:else}
 			<p role="alert" class="error">{errorMessage}</p>
-			<Button variant="text" onclick={() => goto(resolve('/login'))}>Request a new link</Button>
+			<Button variant="text" onclick={() => goto(resolve('/login'))}
+				>{t().auth.verify.requestNewLink}</Button
+			>
 		{/if}
 	</div>
 </div>

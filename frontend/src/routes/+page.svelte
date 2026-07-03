@@ -9,13 +9,17 @@
 	import DiaperIcon from '$lib/components/icons/DiaperIcon.svelte';
 	import {
 		formatClockTime,
+		formatDiaperType,
 		formatDuration,
 		formatElapsedSince,
+		formatEventDescription,
+		formatFeedSummary,
 		formatRelativeTime,
 		greeting
 	} from '$lib/format';
 	import { getMe, logout, needsOnboarding } from '$lib/auth';
 	import { mock, hasCompletedOnboarding, getActiveBaby } from '$lib/mock/state.svelte';
+	import { t } from '$lib/i18n/state.svelte';
 
 	type Status = 'loading' | 'ready';
 
@@ -64,8 +68,8 @@
 	const today = $derived(mock.today);
 	const hasEvents = $derived(today.events.length > 0);
 
-	function eventIconBackground(type: string): string {
-		switch (type) {
+	function eventIconBackground(kind: string): string {
+		switch (kind) {
 			case 'bottle':
 			case 'breastfeed':
 				return 'rgba(227,160,114,0.18)';
@@ -99,7 +103,7 @@
 					<circle cx="8" cy="13" r="1.1" fill="var(--color-danger)" />
 					<path d="M1 1l14 14" stroke="var(--color-danger)" stroke-width="1.6" />
 				</svg>
-				<span>You're offline. Reconnect to start or stop timers.</span>
+				<span>{t().today.offlineBanner}</span>
 			</div>
 		{/if}
 
@@ -108,7 +112,7 @@
 				<div class="greeting">{greeting(now)}</div>
 				<div class="baby-name">{baby.name}</div>
 			</div>
-			<button class="avatar-button" onclick={handleAvatarClick} aria-label="Account">
+			<button class="avatar-button" onclick={handleAvatarClick} aria-label={t().today.accountAria}>
 				<Avatar initial={baby.name[0]?.toUpperCase() ?? '?'} size={36} />
 			</button>
 		</div>
@@ -120,17 +124,20 @@
 						<SleepIcon size={18} />
 					</div>
 					<div>
-						<div class="hero-title">{baby.name} is awake</div>
-						<div class="hero-subtitle">Awake for {formatElapsedSince(today.awakeSince, now)}</div>
+						<div class="hero-title">{t().today.hero.awakeTitle(baby.name)}</div>
+						<div class="hero-subtitle">
+							{t().today.hero.awakeSubtitle(formatElapsedSince(today.awakeSince, now))}
+						</div>
 					</div>
 				</div>
 				{#if today.lastSleep}
 					<div class="hero-divider"></div>
 					<div class="hero-meta">
-						<span class="muted">Last sleep</span>
+						<span class="muted">{t().today.hero.lastSleepLabel}</span>
 						<span class="emphasis">
-							{formatDuration(today.lastSleep.durationMinutes * 60_000)} nap · ended {formatClockTime(
-								today.lastSleep.endedAt
+							{t().today.hero.lastSleepSummary(
+								formatDuration(today.lastSleep.durationMinutes * 60_000),
+								formatClockTime(today.lastSleep.endedAt)
 							)}
 						</span>
 					</div>
@@ -140,15 +147,15 @@
 			<div class="stat-row">
 				{#if today.lastFeed}
 					<div class="stat-card">
-						<div class="stat-label">Last feed</div>
-						<div class="stat-value">{today.lastFeed.summary}</div>
+						<div class="stat-label">{t().today.stats.lastFeedLabel}</div>
+						<div class="stat-value">{formatFeedSummary(today.lastFeed.detail)}</div>
 						<div class="stat-time">{formatRelativeTime(today.lastFeed.at, now)}</div>
 					</div>
 				{/if}
 				{#if today.lastDiaper}
 					<div class="stat-card">
-						<div class="stat-label">Last diaper</div>
-						<div class="stat-value">{today.lastDiaper.summary}</div>
+						<div class="stat-label">{t().today.stats.lastDiaperLabel}</div>
+						<div class="stat-value">{formatDiaperType(today.lastDiaper.diaperType)}</div>
 						<div class="stat-time">{formatRelativeTime(today.lastDiaper.at, now)}</div>
 					</div>
 				{/if}
@@ -156,24 +163,30 @@
 
 			<div class="breast-banner">
 				<div>
-					<div class="breast-label">Suggested next breast</div>
-					<div class="breast-value">{today.suggestedBreastSide === 'R' ? 'Right' : 'Left'}</div>
+					<div class="breast-label">{t().today.breast.suggestedLabel}</div>
+					<div class="breast-value">
+						{today.suggestedBreastSide === 'R' ? t().today.breast.right : t().today.breast.left}
+					</div>
 				</div>
 				<div class="breast-toggle">
-					<div class="side-chip" class:selected={today.suggestedBreastSide === 'L'}>L</div>
-					<div class="side-chip" class:selected={today.suggestedBreastSide === 'R'}>R</div>
+					<div class="side-chip" class:selected={today.suggestedBreastSide === 'L'}>
+						{t().today.breast.leftAbbr}
+					</div>
+					<div class="side-chip" class:selected={today.suggestedBreastSide === 'R'}>
+						{t().today.breast.rightAbbr}
+					</div>
 				</div>
 			</div>
 		{:else}
 			<div class="empty-card">
 				<SleepIcon size={34} color="rgba(143,184,168,0.5)" />
-				<div class="empty-title">Nothing logged yet today</div>
-				<div class="empty-subtitle">Tap a quick action below to get started.</div>
+				<div class="empty-title">{t().today.empty.title}</div>
+				<div class="empty-subtitle">{t().today.empty.subtitle}</div>
 			</div>
 		{/if}
 
 		<div class="quick-actions">
-			<QuickActionButton label="Start sleep" primary={online} disabled={!online}>
+			<QuickActionButton label={t().today.actions.startSleep} primary={online} disabled={!online}>
 				{#snippet icon()}
 					<MoonIcon
 						size={18}
@@ -181,12 +194,12 @@
 					/>
 				{/snippet}
 			</QuickActionButton>
-			<QuickActionButton label="Feed">
+			<QuickActionButton label={t().today.actions.feed}>
 				{#snippet icon()}
 					<BottleIcon size={18} />
 				{/snippet}
 			</QuickActionButton>
-			<QuickActionButton label="Diaper">
+			<QuickActionButton label={t().today.actions.diaper}>
 				{#snippet icon()}
 					<DiaperIcon size={18} />
 				{/snippet}
@@ -196,23 +209,23 @@
 		{#if hasEvents}
 			<div class="timeline">
 				<div class="timeline-header">
-					<span class="timeline-title">Today</span>
-					<span class="timeline-see-all">See all</span>
+					<span class="timeline-title">{t().today.timeline.heading}</span>
+					<span class="timeline-see-all">{t().today.timeline.seeAll}</span>
 				</div>
 				<div class="timeline-list">
 					{#each today.events as event (event.id)}
 						<div class="timeline-row">
 							<span class="timeline-time">{formatClockTime(event.at)}</span>
-							<div class="timeline-icon" style:background={eventIconBackground(event.type)}>
-								{#if event.type === 'sleep'}
+							<div class="timeline-icon" style:background={eventIconBackground(event.detail.kind)}>
+								{#if event.detail.kind === 'sleep'}
 									<SleepIcon size={12} />
-								{:else if event.type === 'bottle' || event.type === 'breastfeed'}
+								{:else if event.detail.kind === 'bottle' || event.detail.kind === 'breastfeed'}
 									<BottleIcon size={12} />
 								{:else}
 									<DiaperIcon size={11} strokeWidth={1.8} />
 								{/if}
 							</div>
-							<span class="timeline-description">{event.description}</span>
+							<span class="timeline-description">{formatEventDescription(event.detail)}</span>
 							<Avatar
 								initial={event.loggedByInitial}
 								size={22}

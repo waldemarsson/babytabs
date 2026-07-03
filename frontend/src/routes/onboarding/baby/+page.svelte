@@ -5,6 +5,7 @@
 	import TextField from '$lib/components/TextField.svelte';
 	import { getMe, needsOnboarding } from '$lib/auth';
 	import { addBaby, hasCompletedOnboarding, mock, type AvatarColor } from '$lib/mock/state.svelte';
+	import { t } from '$lib/i18n/state.svelte';
 
 	type Status = 'loading' | 'ready';
 
@@ -41,7 +42,7 @@
 	const dateError = $derived.by(() => {
 		const candidate = new Date(year, month - 1, day);
 		if (candidate.getTime() > today.getTime()) {
-			return "Birth date can't be in the future.";
+			return t().onboarding.baby.birthDateFutureError;
 		}
 		return null;
 	});
@@ -89,18 +90,24 @@
 	<div class="screen">
 		<form class="content" onsubmit={submit}>
 			<div class="copy">
-				<h1>Add your baby</h1>
-				<p>You can add more babies later.</p>
+				<h1>{t().onboarding.baby.title}</h1>
+				<p>{t().onboarding.baby.subtitle}</p>
 			</div>
 
 			<div class="avatar-preview" style:background={swatchColor}>
 				{name.trim()[0]?.toUpperCase() ?? '?'}
 			</div>
 
-			<TextField id="baby-name" label="Baby's name" bind:value={name} required autocomplete="off" />
+			<TextField
+				id="baby-name"
+				label={t().onboarding.baby.nameLabel}
+				bind:value={name}
+				required
+				autocomplete="off"
+			/>
 
 			<div class="field">
-				<span class="field-label">Birth date</span>
+				<span class="field-label">{t().onboarding.baby.birthDateLabel}</span>
 				<div class="birthdate" class:invalid={dateError !== null}>
 					<select class="segment" bind:value={day}>
 						{#each days as d (d)}
@@ -124,7 +131,7 @@
 			</div>
 
 			<div class="field">
-				<span class="field-label">Avatar color</span>
+				<span class="field-label">{t().onboarding.baby.avatarColorLabel}</span>
 				<div class="swatches">
 					{#each AVATAR_COLORS as c (c.value)}
 						<button
@@ -133,7 +140,7 @@
 							class:selected={avatarColor === c.value}
 							style:background={c.hex}
 							style:box-shadow={avatarColor === c.value ? `0 0 0 3px ${c.ring}` : 'none'}
-							aria-label={c.value}
+							aria-label={t().onboarding.baby.avatarColorNames[c.value]}
 							onclick={() => (avatarColor = c.value)}
 						></button>
 					{/each}
@@ -141,7 +148,7 @@
 			</div>
 
 			<div class="spacer"></div>
-			<Button type="submit" disabled={!valid}>Add baby</Button>
+			<Button type="submit" disabled={!valid}>{t().onboarding.baby.submit}</Button>
 		</form>
 	</div>
 {/if}

@@ -4,11 +4,12 @@
 	import Button from '$lib/components/Button.svelte';
 	import { getMe, needsOnboarding } from '$lib/auth';
 	import { hasCompletedOnboarding, mock } from '$lib/mock/state.svelte';
+	import { t } from '$lib/i18n/state.svelte';
 
 	type Status = 'loading' | 'ready';
 
 	let status: Status = $state('loading');
-	let copyLabel = $state('Copy code');
+	let copied = $state(false);
 
 	$effect(() => {
 		getMe()
@@ -30,13 +31,18 @@
 			.catch(() => goto(resolve('/login')));
 	});
 
-	const babyName = $derived(mock.babies[mock.babies.length - 1]?.name ?? 'your baby');
+	const babyName = $derived(
+		mock.babies[mock.babies.length - 1]?.name ?? t().onboarding.invite.defaultBabyName
+	);
 	const inviteCode = $derived(mock.household?.inviteCode ?? '');
+	const copyLabel = $derived(
+		copied ? t().onboarding.invite.copied : t().onboarding.invite.copyCode
+	);
 
 	async function shareCode() {
 		if (navigator.share) {
 			try {
-				await navigator.share({ title: 'BabyTabs invite code', text: inviteCode });
+				await navigator.share({ title: t().onboarding.invite.shareTitle, text: inviteCode });
 				return;
 			} catch {
 				// user cancelled the share sheet — fall through to clipboard
@@ -47,8 +53,8 @@
 
 	async function copyCode() {
 		await navigator.clipboard.writeText(inviteCode);
-		copyLabel = 'Copied!';
-		setTimeout(() => (copyLabel = 'Copy code'), 1500);
+		copied = true;
+		setTimeout(() => (copied = false), 1500);
 	}
 
 	function skip() {
@@ -60,18 +66,18 @@
 	<div class="screen">
 		<div class="content">
 			<div class="copy">
-				<h1>Invite your partner</h1>
-				<p>Share this code so they can join {babyName}'s timeline.</p>
+				<h1>{t().onboarding.invite.title}</h1>
+				<p>{t().onboarding.invite.subtitle(babyName)}</p>
 			</div>
 
 			<div class="code-card">
-				<div class="code-label">Invite code</div>
+				<div class="code-label">{t().onboarding.invite.codeLabel}</div>
 				<div class="code-value">{inviteCode}</div>
 			</div>
 
-			<Button onclick={shareCode}>Share code</Button>
+			<Button onclick={shareCode}>{t().onboarding.invite.shareCode}</Button>
 			<Button variant="text" onclick={copyCode}>{copyLabel}</Button>
-			<Button variant="text-muted" onclick={skip}>Skip for now</Button>
+			<Button variant="text-muted" onclick={skip}>{t().onboarding.invite.skip}</Button>
 		</div>
 	</div>
 {/if}
