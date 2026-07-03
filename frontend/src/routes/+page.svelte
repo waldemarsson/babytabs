@@ -103,7 +103,7 @@
 					<circle cx="8" cy="13" r="1.1" fill="var(--color-danger)" />
 					<path d="M1 1l14 14" stroke="var(--color-danger)" stroke-width="1.6" />
 				</svg>
-				<span>{t().today.offlineBanner}</span>
+				<span>{t().common.offlineBanner}</span>
 			</div>
 		{/if}
 

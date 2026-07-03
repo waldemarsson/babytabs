@@ -39,9 +39,32 @@ export function formatDiaperType(type: DiaperType): string {
 	return t().today.diaperType[type];
 }
 
+/** Formats an elapsed duration as "MM:SS" for a live-ticking timer (the current-side card on the
+ *  active breastfeed screen) — digits and a colon only, so no locale key is needed. */
+export function formatTimer(ms: number): string {
+	const totalSeconds = Math.max(0, Math.round(ms / 1000));
+	const minutes = Math.floor(totalSeconds / 60);
+	const seconds = totalSeconds % 60;
+	return `${String(minutes).padStart(2, '0')}:${String(seconds).padStart(2, '0')}`;
+}
+
+/** Orders a breastfeed's two sides by descending minutes (matches both the design's "L10/R8" and
+ *  "R9/L8" examples — the side with more time always comes first). */
+export function sortedBreastSides(
+	leftMinutes: number,
+	rightMinutes: number
+): [firstLabel: string, firstMinutes: number, secondLabel: string, secondMinutes: number] {
+	const breast = t().today.breast;
+	return leftMinutes >= rightMinutes
+		? [breast.leftAbbr, leftMinutes, breast.rightAbbr, rightMinutes]
+		: [breast.rightAbbr, rightMinutes, breast.leftAbbr, leftMinutes];
+}
+
 export function formatFeedSummary(detail: FeedDetail): string {
 	if (detail.kind === 'bottle') return t().today.timeline.bottle(detail.amountMl);
-	return t().today.timeline.breastfeedShort(detail.leftMinutes, detail.rightMinutes);
+	return t().today.timeline.breastfeedShort(
+		...sortedBreastSides(detail.leftMinutes, detail.rightMinutes)
+	);
 }
 
 export function formatEventDescription(detail: EventDetail): string {
@@ -53,8 +76,7 @@ export function formatEventDescription(detail: EventDetail): string {
 		case 'breastfeed':
 			return t().today.timeline.breastfeed(
 				formatDuration(detail.durationMinutes * 60_000),
-				detail.leftMinutes,
-				detail.rightMinutes
+				...sortedBreastSides(detail.leftMinutes, detail.rightMinutes)
 			);
 		case 'diaper':
 			return t().today.timeline.diaper(formatDiaperType(detail.diaperType));
