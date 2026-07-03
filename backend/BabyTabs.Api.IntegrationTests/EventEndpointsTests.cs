@@ -36,13 +36,15 @@ public class EventEndpointsTests : IClassFixture<AuthApiFactory>
     {
         var (client, babyId) = await SignInWithBabyAsync();
         var now = DateTimeOffset.UtcNow;
-        await SeedEventAsync(babyId, EventType.Diaper, now.AddMinutes(-10), now.AddMinutes(-10), """{"pee":true,"poop":false}""");
-        await SeedEventAsync(babyId, EventType.Feed, now.AddMinutes(-5), now.AddMinutes(-5), """{"feedType":"bottle","amountMl":90}""");
+        var sleepEventId = await SeedEventAsync(babyId, EventType.Sleep, now.AddMinutes(-30), now.AddMinutes(-5), "{}");
+        _ = await SeedEventAsync(babyId, EventType.Diaper, now.AddMinutes(-10), now.AddMinutes(-10), """{"pee":true,"poop":false}""");
+        _ = await SeedEventAsync(babyId, EventType.Feed, now.AddMinutes(-5), now.AddMinutes(-5), """{"feedType":"bottle","amountMl":90}""");
 
         var response = await client.GetAsync($"/api/v1/babies/{babyId}/today", TestContext.Current.CancellationToken);
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         var body = await response.Content.ReadFromJsonAsync<TodayResponse>(AuthApiFactory.JsonOptions, TestContext.Current.CancellationToken);
+        Assert.Equal(sleepEventId, body!.LastSleep!.EventId);
         Assert.Equal("pee", body!.LastDiaper!.DiaperType);
         var lastFeed = Assert.IsType<BottleFeedSummaryResponse>(body.LastFeed);
         Assert.Equal(90, lastFeed.AmountMl);
@@ -96,8 +98,8 @@ public class EventEndpointsTests : IClassFixture<AuthApiFactory>
     {
         var (client, babyId) = await SignInWithBabyAsync();
         var day = new DateTimeOffset(2026, 7, 2, 0, 0, 0, TimeSpan.Zero);
-        await SeedEventAsync(babyId, EventType.Diaper, day.AddHours(10), day.AddHours(10), """{"pee":true,"poop":false}""");
-        await SeedEventAsync(babyId, EventType.Diaper, day.AddHours(15), day.AddHours(15), """{"pee":false,"poop":true}""");
+        _ = await SeedEventAsync(babyId, EventType.Diaper, day.AddHours(10), day.AddHours(10), """{"pee":true,"poop":false}""");
+        _ = await SeedEventAsync(babyId, EventType.Diaper, day.AddHours(15), day.AddHours(15), """{"pee":false,"poop":true}""");
 
         var response = await client.GetAsync($"/api/v1/babies/{babyId}/events?date=2026-07-02", TestContext.Current.CancellationToken);
 
@@ -116,8 +118,8 @@ public class EventEndpointsTests : IClassFixture<AuthApiFactory>
     {
         var (client, babyId) = await SignInWithBabyAsync();
         var dayStart = new DateTimeOffset(2026, 7, 2, 0, 0, 0, TimeSpan.Zero);
-        await SeedEventAsync(babyId, EventType.Diaper, dayStart.AddSeconds(-1), dayStart.AddSeconds(-1), """{"pee":true,"poop":false}""");
-        await SeedEventAsync(babyId, EventType.Diaper, dayStart.AddDays(1), dayStart.AddDays(1), """{"pee":true,"poop":false}""");
+        _ = await SeedEventAsync(babyId, EventType.Diaper, dayStart.AddSeconds(-1), dayStart.AddSeconds(-1), """{"pee":true,"poop":false}""");
+        _ = await SeedEventAsync(babyId, EventType.Diaper, dayStart.AddDays(1), dayStart.AddDays(1), """{"pee":true,"poop":false}""");
 
         var response = await client.GetAsync($"/api/v1/babies/{babyId}/events?date=2026-07-02", TestContext.Current.CancellationToken);
 
@@ -190,11 +192,11 @@ public class EventEndpointsTests : IClassFixture<AuthApiFactory>
         return await client.SendAsync(request);
     }
 
-    private async Task SeedEventAsync(Guid babyId, EventType type, DateTimeOffset startTime, DateTimeOffset? endTime, string data)
+    private async Task<Guid> SeedEventAsync(Guid babyId, EventType type, DateTimeOffset startTime, DateTimeOffset? endTime, string data)
     {
         using var scope = _factory.Services.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
-        _ = db.Events.Add(new BabyEvent
+        var seeded = new BabyEvent
         {
             BabyId = babyId,
             Type = type,
@@ -202,7 +204,9 @@ public class EventEndpointsTests : IClassFixture<AuthApiFactory>
             EndTime = endTime,
             CreatedByUserId = Guid.NewGuid(),
             Data = data
-        });
+        };
+        _ = db.Events.Add(seeded);
         _ = await db.SaveChangesAsync();
+        return seeded.Id;
     }
 }
