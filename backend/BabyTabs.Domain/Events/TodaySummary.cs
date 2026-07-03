@@ -44,6 +44,8 @@ public abstract record FeedSummary(DateTimeOffset At);
 public sealed record BottleFeedSummary(DateTimeOffset At, int AmountMl) : FeedSummary(At);
 
 /// <summary>A breastfeeding session, completed or active.</summary>
+/// <param name="EventId">The event id for this breastfeed session, used by clients that need to
+/// switch/finish an active session.</param>
 /// <param name="At">Session start timestamp.</param>
 /// <param name="IsActive">Whether the session is still ongoing.</param>
 /// <param name="LeftMinutes">Total minutes on the left side across closed segments so far.</param>
@@ -51,6 +53,7 @@ public sealed record BottleFeedSummary(DateTimeOffset At, int AmountMl) : FeedSu
 /// <param name="CurrentSide">The side currently active, or <see langword="null"/> when not active.</param>
 /// <param name="CurrentSideStartedAt">When the active segment started, so the frontend can render live elapsed time; <see langword="null"/> when not active.</param>
 public sealed record BreastFeedSummary(
+    Guid? EventId,
     DateTimeOffset At,
     bool IsActive,
     int LeftMinutes,
