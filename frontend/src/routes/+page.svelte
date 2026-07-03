@@ -417,7 +417,9 @@
 							</div>
 							{#if deleteConfirmEventId === event.id}
 								<div class="timeline-confirm">
-									<span class="timeline-confirm-label">{t().today.timeline.confirmDeletePrompt}</span>
+									<span class="timeline-confirm-label"
+										>{t().today.timeline.confirmDeletePrompt}</span
+									>
 									<div class="timeline-confirm-actions">
 										<button
 											type="button"
