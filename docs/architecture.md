@@ -122,6 +122,15 @@ tier, so the runtime stack no longer carries a Cloud SQL standing-cost component
   - `POST /auth/logout` — ends the current session. Requires CSRF token (`X-CSRF-TOKEN` header).
   - `GET /auth/me` — returns `{ email, name }` for the current session (`name` is `null` until the user completes onboarding). `401` when no session.
   - `PATCH /auth/me` — sets the authenticated user's display name (`{ name }`); trims whitespace; rejects empty/whitespace-only values. Requires CSRF token. Returns updated `{ email, name }`.
+- Household endpoints (all under `/api/v1/households/*`, require auth + CSRF where mutating):
+  - `POST /households` — creates a new household for the current user; `409` if the user already belongs to one. Returns `HouseholdResponse` (id, inviteCode, members, babies).
+  - `GET /households/current` — returns the current user's household snapshot (`HouseholdResponse`); `404` if none.
+  - `POST /households/invite` — rotates the invite code (admin-only); returns `{ inviteCode }`. Invite codes have the form `XXXX-XXXX` (8 alphanumeric characters, hyphen-separated).
+  - `POST /households/join` — joins a household by invite code (`{ code }`); `409` if already a member, `404` if code unknown. TOCTOU-safe (serialized under a DB-level unique constraint). Returns `HouseholdResponse`.
+- Baby endpoints (all under `/api/v1/babies/*`, require auth + CSRF where mutating):
+  - `POST /babies` — adds a baby to the current user's household (`{ name, birthDate, avatarColor }`). Returns `BabyResponse` (id, name, birthDate, avatarColor).
+  - `GET /babies/{babyId}` — returns `BabyResponse` for a baby the current user can access; `403` if the baby belongs to a different household.
+- **JSON enum serialization:** all enum-typed fields in API responses and requests serialize as **camelCase strings** (e.g. `AvatarColor.Sage` → `"sage"`). This is a global convention — apply it to any new enum added to the API surface.
 - Routing: all API routes are versioned under `/api/v1/*`; the SPA fallback guards on the `/api`
   prefix, so any unmatched `/api/*` route 404s and all other paths serve `index.html`.
 - Container listens on `$PORT` (Cloud Run injects `8080`).
