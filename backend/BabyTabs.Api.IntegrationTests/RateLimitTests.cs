@@ -28,7 +28,7 @@ public class RateLimitTests : IClassFixture<RateLimitedAuthApiFactory>
         {
             var response = await client.PostAsJsonAsync(
                 "/api/v1/auth/request-link",
-                new RequestLinkRequest($"rl-{Guid.NewGuid()}@example.com"));
+                new RequestLinkRequest($"rl-{Guid.NewGuid()}@example.com"), TestContext.Current.CancellationToken);
 
             if (response.StatusCode == HttpStatusCode.TooManyRequests)
             {

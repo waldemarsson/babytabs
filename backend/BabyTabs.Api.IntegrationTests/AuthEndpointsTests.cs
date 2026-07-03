@@ -18,10 +18,10 @@ public class AuthEndpointsTests : IClassFixture<AuthApiFactory>
     {
         var client = _factory.CreateClient();
 
-        var response = await client.PostAsJsonAsync("/api/v1/auth/request-link", new RequestLinkRequest($"new-{Guid.NewGuid()}@example.com"));
+        var response = await client.PostAsJsonAsync("/api/v1/auth/request-link", new RequestLinkRequest($"new-{Guid.NewGuid()}@example.com"), TestContext.Current.CancellationToken);
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
-        var body = await response.Content.ReadFromJsonAsync<RequestLinkResponse>();
+        var body = await response.Content.ReadFromJsonAsync<RequestLinkResponse>(TestContext.Current.CancellationToken);
         Assert.False(string.IsNullOrWhiteSpace(body!.Token));
         Assert.Contains(body.Token, body.MagicLink);
     }
@@ -32,10 +32,10 @@ public class AuthEndpointsTests : IClassFixture<AuthApiFactory>
     {
         var client = _factory.CreateClient();
 
-        var response = await client.PostAsJsonAsync("/api/v1/auth/request-link", new RequestLinkRequest("not-an-email"));
+        var response = await client.PostAsJsonAsync("/api/v1/auth/request-link", new RequestLinkRequest("not-an-email"), TestContext.Current.CancellationToken);
 
         Assert.Equal(HttpStatusCode.UnprocessableEntity, response.StatusCode);
-        var problem = await response.Content.ReadFromJsonAsync<ValidationProblemDetails>();
+        var problem = await response.Content.ReadFromJsonAsync<ValidationProblemDetails>(TestContext.Current.CancellationToken);
         Assert.True(problem!.Errors.ContainsKey("email"));
     }
 
@@ -46,15 +46,15 @@ public class AuthEndpointsTests : IClassFixture<AuthApiFactory>
         var email = $"verify-{Guid.NewGuid()}@example.com";
         var client = _factory.CreateClient();
 
-        var linkResponse = await client.PostAsJsonAsync("/api/v1/auth/request-link", new RequestLinkRequest(email));
-        var token = (await linkResponse.Content.ReadFromJsonAsync<RequestLinkResponse>())!.Token;
+        var linkResponse = await client.PostAsJsonAsync("/api/v1/auth/request-link", new RequestLinkRequest(email), TestContext.Current.CancellationToken);
+        var token = (await linkResponse.Content.ReadFromJsonAsync<RequestLinkResponse>(TestContext.Current.CancellationToken))!.Token;
 
-        var verifyResponse = await client.PostAsJsonAsync("/api/v1/auth/verify", new VerifyRequest(token));
+        var verifyResponse = await client.PostAsJsonAsync("/api/v1/auth/verify", new VerifyRequest(token), TestContext.Current.CancellationToken);
         Assert.Equal(HttpStatusCode.OK, verifyResponse.StatusCode);
 
-        var meResponse = await client.GetAsync("/api/v1/auth/me");
+        var meResponse = await client.GetAsync("/api/v1/auth/me", TestContext.Current.CancellationToken);
         Assert.Equal(HttpStatusCode.OK, meResponse.StatusCode);
-        var me = await meResponse.Content.ReadFromJsonAsync<MeResponse>();
+        var me = await meResponse.Content.ReadFromJsonAsync<MeResponse>(TestContext.Current.CancellationToken);
         Assert.Equal(email, me!.Email);
         Assert.Null(me.Name);
     }
@@ -65,7 +65,7 @@ public class AuthEndpointsTests : IClassFixture<AuthApiFactory>
     {
         var client = _factory.CreateClient();
 
-        var response = await client.PostAsJsonAsync("/api/v1/auth/verify", new VerifyRequest("not-a-real-token"));
+        var response = await client.PostAsJsonAsync("/api/v1/auth/verify", new VerifyRequest("not-a-real-token"), TestContext.Current.CancellationToken);
 
         Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
     }
@@ -76,11 +76,11 @@ public class AuthEndpointsTests : IClassFixture<AuthApiFactory>
     {
         var email = $"replay-{Guid.NewGuid()}@example.com";
         var client = _factory.CreateClient();
-        var linkResponse = await client.PostAsJsonAsync("/api/v1/auth/request-link", new RequestLinkRequest(email));
-        var token = (await linkResponse.Content.ReadFromJsonAsync<RequestLinkResponse>())!.Token;
+        var linkResponse = await client.PostAsJsonAsync("/api/v1/auth/request-link", new RequestLinkRequest(email), TestContext.Current.CancellationToken);
+        var token = (await linkResponse.Content.ReadFromJsonAsync<RequestLinkResponse>(TestContext.Current.CancellationToken))!.Token;
 
-        var first = await client.PostAsJsonAsync("/api/v1/auth/verify", new VerifyRequest(token));
-        var second = await client.PostAsJsonAsync("/api/v1/auth/verify", new VerifyRequest(token));
+        var first = await client.PostAsJsonAsync("/api/v1/auth/verify", new VerifyRequest(token), TestContext.Current.CancellationToken);
+        var second = await client.PostAsJsonAsync("/api/v1/auth/verify", new VerifyRequest(token), TestContext.Current.CancellationToken);
 
         Assert.Equal(HttpStatusCode.OK, first.StatusCode);
         Assert.Equal(HttpStatusCode.Unauthorized, second.StatusCode);
@@ -93,15 +93,15 @@ public class AuthEndpointsTests : IClassFixture<AuthApiFactory>
         var email = $"superseded-{Guid.NewGuid()}@example.com";
         var client = _factory.CreateClient();
 
-        var firstLinkResponse = await client.PostAsJsonAsync("/api/v1/auth/request-link", new RequestLinkRequest(email));
-        var firstToken = (await firstLinkResponse.Content.ReadFromJsonAsync<RequestLinkResponse>())!.Token;
+        var firstLinkResponse = await client.PostAsJsonAsync("/api/v1/auth/request-link", new RequestLinkRequest(email), TestContext.Current.CancellationToken);
+        var firstToken = (await firstLinkResponse.Content.ReadFromJsonAsync<RequestLinkResponse>(TestContext.Current.CancellationToken))!.Token;
 
-        var secondLinkResponse = await client.PostAsJsonAsync("/api/v1/auth/request-link", new RequestLinkRequest(email));
-        var secondToken = (await secondLinkResponse.Content.ReadFromJsonAsync<RequestLinkResponse>())!.Token;
+        var secondLinkResponse = await client.PostAsJsonAsync("/api/v1/auth/request-link", new RequestLinkRequest(email), TestContext.Current.CancellationToken);
+        var secondToken = (await secondLinkResponse.Content.ReadFromJsonAsync<RequestLinkResponse>(TestContext.Current.CancellationToken))!.Token;
 
         Assert.NotEqual(firstToken, secondToken);
 
-        var verifyOlder = await client.PostAsJsonAsync("/api/v1/auth/verify", new VerifyRequest(firstToken));
+        var verifyOlder = await client.PostAsJsonAsync("/api/v1/auth/verify", new VerifyRequest(firstToken), TestContext.Current.CancellationToken);
 
         Assert.Equal(HttpStatusCode.Unauthorized, verifyOlder.StatusCode);
     }
@@ -113,20 +113,20 @@ public class AuthEndpointsTests : IClassFixture<AuthApiFactory>
         var email = $"newest-{Guid.NewGuid()}@example.com";
         var client = _factory.CreateClient();
 
-        var firstLinkResponse = await client.PostAsJsonAsync("/api/v1/auth/request-link", new RequestLinkRequest(email));
-        var firstToken = (await firstLinkResponse.Content.ReadFromJsonAsync<RequestLinkResponse>())!.Token;
+        var firstLinkResponse = await client.PostAsJsonAsync("/api/v1/auth/request-link", new RequestLinkRequest(email), TestContext.Current.CancellationToken);
+        var firstToken = (await firstLinkResponse.Content.ReadFromJsonAsync<RequestLinkResponse>(TestContext.Current.CancellationToken))!.Token;
 
-        var secondLinkResponse = await client.PostAsJsonAsync("/api/v1/auth/request-link", new RequestLinkRequest(email));
-        var secondToken = (await secondLinkResponse.Content.ReadFromJsonAsync<RequestLinkResponse>())!.Token;
+        var secondLinkResponse = await client.PostAsJsonAsync("/api/v1/auth/request-link", new RequestLinkRequest(email), TestContext.Current.CancellationToken);
+        var secondToken = (await secondLinkResponse.Content.ReadFromJsonAsync<RequestLinkResponse>(TestContext.Current.CancellationToken))!.Token;
 
         Assert.NotEqual(firstToken, secondToken);
 
-        var verifyNewest = await client.PostAsJsonAsync("/api/v1/auth/verify", new VerifyRequest(secondToken));
+        var verifyNewest = await client.PostAsJsonAsync("/api/v1/auth/verify", new VerifyRequest(secondToken), TestContext.Current.CancellationToken);
 
         Assert.Equal(HttpStatusCode.OK, verifyNewest.StatusCode);
-        var meResponse = await client.GetAsync("/api/v1/auth/me");
+        var meResponse = await client.GetAsync("/api/v1/auth/me", TestContext.Current.CancellationToken);
         Assert.Equal(HttpStatusCode.OK, meResponse.StatusCode);
-        var me = await meResponse.Content.ReadFromJsonAsync<MeResponse>();
+        var me = await meResponse.Content.ReadFromJsonAsync<MeResponse>(TestContext.Current.CancellationToken);
         Assert.Equal(email, me!.Email);
     }
 
@@ -138,10 +138,10 @@ public class AuthEndpointsTests : IClassFixture<AuthApiFactory>
         var email = $"first-ever-{Guid.NewGuid()}@example.com";
         var client = _factory.CreateClient();
 
-        var linkResponse = await client.PostAsJsonAsync("/api/v1/auth/request-link", new RequestLinkRequest(email));
-        var token = (await linkResponse.Content.ReadFromJsonAsync<RequestLinkResponse>())!.Token;
+        var linkResponse = await client.PostAsJsonAsync("/api/v1/auth/request-link", new RequestLinkRequest(email), TestContext.Current.CancellationToken);
+        var token = (await linkResponse.Content.ReadFromJsonAsync<RequestLinkResponse>(TestContext.Current.CancellationToken))!.Token;
 
-        var verifyResponse = await client.PostAsJsonAsync("/api/v1/auth/verify", new VerifyRequest(token));
+        var verifyResponse = await client.PostAsJsonAsync("/api/v1/auth/verify", new VerifyRequest(token), TestContext.Current.CancellationToken);
 
         Assert.Equal(HttpStatusCode.OK, verifyResponse.StatusCode);
     }
@@ -152,12 +152,12 @@ public class AuthEndpointsTests : IClassFixture<AuthApiFactory>
     {
         var email = $"expired-{Guid.NewGuid()}@example.com";
         var client = _factory.CreateClient();
-        var linkResponse = await client.PostAsJsonAsync("/api/v1/auth/request-link", new RequestLinkRequest(email));
-        var token = (await linkResponse.Content.ReadFromJsonAsync<RequestLinkResponse>())!.Token;
+        var linkResponse = await client.PostAsJsonAsync("/api/v1/auth/request-link", new RequestLinkRequest(email), TestContext.Current.CancellationToken);
+        var token = (await linkResponse.Content.ReadFromJsonAsync<RequestLinkResponse>(TestContext.Current.CancellationToken))!.Token;
 
         _factory.TimeProvider.Advance(TimeSpan.FromMinutes(16));
 
-        var response = await client.PostAsJsonAsync("/api/v1/auth/verify", new VerifyRequest(token));
+        var response = await client.PostAsJsonAsync("/api/v1/auth/verify", new VerifyRequest(token), TestContext.Current.CancellationToken);
 
         Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
     }
@@ -168,7 +168,7 @@ public class AuthEndpointsTests : IClassFixture<AuthApiFactory>
     {
         var client = _factory.CreateClient();
 
-        var response = await client.GetAsync("/api/v1/auth/me");
+        var response = await client.GetAsync("/api/v1/auth/me", TestContext.Current.CancellationToken);
 
         Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
     }
@@ -179,18 +179,18 @@ public class AuthEndpointsTests : IClassFixture<AuthApiFactory>
     {
         var email = $"logout-{Guid.NewGuid()}@example.com";
         var client = _factory.CreateClient();
-        var linkResponse = await client.PostAsJsonAsync("/api/v1/auth/request-link", new RequestLinkRequest(email));
-        var token = (await linkResponse.Content.ReadFromJsonAsync<RequestLinkResponse>())!.Token;
-        _ = await client.PostAsJsonAsync("/api/v1/auth/verify", new VerifyRequest(token));
+        var linkResponse = await client.PostAsJsonAsync("/api/v1/auth/request-link", new RequestLinkRequest(email), TestContext.Current.CancellationToken);
+        var token = (await linkResponse.Content.ReadFromJsonAsync<RequestLinkResponse>(TestContext.Current.CancellationToken))!.Token;
+        _ = await client.PostAsJsonAsync("/api/v1/auth/verify", new VerifyRequest(token), TestContext.Current.CancellationToken);
 
         // Logout is CSRF-protected: fetch a request token and echo it back in the header.
-        var antiforgery = await client.GetFromJsonAsync<AntiforgeryTokenResponse>("/api/v1/auth/antiforgery");
+        var antiforgery = await client.GetFromJsonAsync<AntiforgeryTokenResponse>("/api/v1/auth/antiforgery", TestContext.Current.CancellationToken);
         using var logoutRequest = new HttpRequestMessage(HttpMethod.Post, "/api/v1/auth/logout");
         logoutRequest.Headers.Add("X-CSRF-TOKEN", antiforgery!.Token);
-        var logoutResponse = await client.SendAsync(logoutRequest);
+        var logoutResponse = await client.SendAsync(logoutRequest, TestContext.Current.CancellationToken);
         Assert.Equal(HttpStatusCode.OK, logoutResponse.StatusCode);
 
-        var meResponse = await client.GetAsync("/api/v1/auth/me");
+        var meResponse = await client.GetAsync("/api/v1/auth/me", TestContext.Current.CancellationToken);
         Assert.Equal(HttpStatusCode.Unauthorized, meResponse.StatusCode);
     }
 
@@ -200,11 +200,11 @@ public class AuthEndpointsTests : IClassFixture<AuthApiFactory>
     {
         var email = $"csrf-{Guid.NewGuid()}@example.com";
         var client = _factory.CreateClient();
-        var linkResponse = await client.PostAsJsonAsync("/api/v1/auth/request-link", new RequestLinkRequest(email));
-        var token = (await linkResponse.Content.ReadFromJsonAsync<RequestLinkResponse>())!.Token;
-        _ = await client.PostAsJsonAsync("/api/v1/auth/verify", new VerifyRequest(token));
+        var linkResponse = await client.PostAsJsonAsync("/api/v1/auth/request-link", new RequestLinkRequest(email), TestContext.Current.CancellationToken);
+        var token = (await linkResponse.Content.ReadFromJsonAsync<RequestLinkResponse>(TestContext.Current.CancellationToken))!.Token;
+        _ = await client.PostAsJsonAsync("/api/v1/auth/verify", new VerifyRequest(token), TestContext.Current.CancellationToken);
 
-        var logoutResponse = await client.PostAsync("/api/v1/auth/logout", content: null);
+        var logoutResponse = await client.PostAsync("/api/v1/auth/logout", content: null, TestContext.Current.CancellationToken);
 
         Assert.Equal(HttpStatusCode.BadRequest, logoutResponse.StatusCode);
     }
@@ -219,17 +219,17 @@ public class AuthEndpointsTests : IClassFixture<AuthApiFactory>
 
         Assert.False(string.IsNullOrWhiteSpace(token));
 
-        var antiforgery = await client.GetFromJsonAsync<AntiforgeryTokenResponse>("/api/v1/auth/antiforgery");
+        var antiforgery = await client.GetFromJsonAsync<AntiforgeryTokenResponse>("/api/v1/auth/antiforgery", TestContext.Current.CancellationToken);
         using var patchRequest = new HttpRequestMessage(HttpMethod.Patch, "/api/v1/auth/me")
         {
             Content = JsonContent.Create(new UpdateNameRequest("Baby Tabs"))
         };
         patchRequest.Headers.Add("X-CSRF-TOKEN", antiforgery!.Token);
 
-        var patchResponse = await client.SendAsync(patchRequest);
+        var patchResponse = await client.SendAsync(patchRequest, TestContext.Current.CancellationToken);
 
         Assert.Equal(HttpStatusCode.OK, patchResponse.StatusCode);
-        var me = await patchResponse.Content.ReadFromJsonAsync<MeResponse>();
+        var me = await patchResponse.Content.ReadFromJsonAsync<MeResponse>(TestContext.Current.CancellationToken);
         Assert.Equal(email, me!.Email);
         Assert.Equal("Baby Tabs", me.Name);
     }
@@ -242,17 +242,17 @@ public class AuthEndpointsTests : IClassFixture<AuthApiFactory>
         var client = _factory.CreateClient();
         _ = await RequestAndVerifyAsync(client, email);
 
-        var antiforgery = await client.GetFromJsonAsync<AntiforgeryTokenResponse>("/api/v1/auth/antiforgery");
+        var antiforgery = await client.GetFromJsonAsync<AntiforgeryTokenResponse>("/api/v1/auth/antiforgery", TestContext.Current.CancellationToken);
         using var patchRequest = new HttpRequestMessage(HttpMethod.Patch, "/api/v1/auth/me")
         {
             Content = JsonContent.Create(new UpdateNameRequest("   "))
         };
         patchRequest.Headers.Add("X-CSRF-TOKEN", antiforgery!.Token);
 
-        var patchResponse = await client.SendAsync(patchRequest);
+        var patchResponse = await client.SendAsync(patchRequest, TestContext.Current.CancellationToken);
 
         Assert.Equal(HttpStatusCode.UnprocessableEntity, patchResponse.StatusCode);
-        var problem = await patchResponse.Content.ReadFromJsonAsync<ValidationProblemDetails>();
+        var problem = await patchResponse.Content.ReadFromJsonAsync<ValidationProblemDetails>(TestContext.Current.CancellationToken);
         Assert.True(problem!.Errors.ContainsKey("name"));
     }
 
@@ -261,14 +261,14 @@ public class AuthEndpointsTests : IClassFixture<AuthApiFactory>
     public async Task UpdateMe_Should_ReturnUnauthorized_When_NoSession()
     {
         var client = _factory.CreateClient();
-        var antiforgery = await client.GetFromJsonAsync<AntiforgeryTokenResponse>("/api/v1/auth/antiforgery");
+        var antiforgery = await client.GetFromJsonAsync<AntiforgeryTokenResponse>("/api/v1/auth/antiforgery", TestContext.Current.CancellationToken);
         using var patchRequest = new HttpRequestMessage(HttpMethod.Patch, "/api/v1/auth/me")
         {
             Content = JsonContent.Create(new UpdateNameRequest("Baby Tabs"))
         };
         patchRequest.Headers.Add("X-CSRF-TOKEN", antiforgery!.Token);
 
-        var patchResponse = await client.SendAsync(patchRequest);
+        var patchResponse = await client.SendAsync(patchRequest, TestContext.Current.CancellationToken);
 
         Assert.Equal(HttpStatusCode.Unauthorized, patchResponse.StatusCode);
     }
@@ -281,7 +281,7 @@ public class AuthEndpointsTests : IClassFixture<AuthApiFactory>
         var client = _factory.CreateClient();
         _ = await RequestAndVerifyAsync(client, email);
 
-        var patchResponse = await client.PatchAsJsonAsync("/api/v1/auth/me", new UpdateNameRequest("Baby Tabs"));
+        var patchResponse = await client.PatchAsJsonAsync("/api/v1/auth/me", new UpdateNameRequest("Baby Tabs"), TestContext.Current.CancellationToken);
 
         Assert.Equal(HttpStatusCode.BadRequest, patchResponse.StatusCode);
     }

@@ -17,10 +17,10 @@ public class HealthEndpointTests : IClassFixture<AuthApiFactory>
     {
         var client = _factory.CreateClient();
 
-        var response = await client.GetAsync("/api/v1/health/live");
+        var response = await client.GetAsync("/api/v1/health/live", TestContext.Current.CancellationToken);
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
-        var body = await response.Content.ReadAsStringAsync();
+        var body = await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken);
         Assert.Equal("Healthy", body);
     }
 
@@ -30,10 +30,10 @@ public class HealthEndpointTests : IClassFixture<AuthApiFactory>
     {
         var client = _factory.CreateClient();
 
-        var response = await client.GetAsync("/api/v1/health/ready");
+        var response = await client.GetAsync("/api/v1/health/ready", TestContext.Current.CancellationToken);
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
-        var body = await response.Content.ReadAsStringAsync();
+        var body = await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken);
         Assert.Equal("Healthy", body);
     }
 
@@ -43,7 +43,7 @@ public class HealthEndpointTests : IClassFixture<AuthApiFactory>
     {
         var client = _factory.CreateClient();
 
-        var response = await client.GetAsync("/api/unknown");
+        var response = await client.GetAsync("/api/unknown", TestContext.Current.CancellationToken);
 
         Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
     }
@@ -54,7 +54,7 @@ public class HealthEndpointTests : IClassFixture<AuthApiFactory>
     {
         var client = _factory.CreateClient();
 
-        var response = await client.GetAsync("/x/y");
+        var response = await client.GetAsync("/x/y", TestContext.Current.CancellationToken);
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         Assert.Equal("text/html", response.Content.Headers.ContentType?.MediaType);

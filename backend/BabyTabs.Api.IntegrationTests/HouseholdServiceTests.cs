@@ -22,8 +22,8 @@ public class HouseholdServiceTests : IClassFixture<AuthApiFactory>
         using var scope = _factory.Services.CreateScope();
         var service = scope.ServiceProvider.GetRequiredService<IHouseholdService>();
 
-        var created = await service.CreateHouseholdAsync(userId);
-        var second = await service.CreateHouseholdAsync(userId);
+        var created = await service.CreateHouseholdAsync(userId, TestContext.Current.CancellationToken);
+        var second = await service.CreateHouseholdAsync(userId, TestContext.Current.CancellationToken);
 
         Assert.True(created.TryGetValue(out var snapshot, out _));
         var onlyMember = Assert.Single(snapshot.Members);
@@ -40,7 +40,7 @@ public class HouseholdServiceTests : IClassFixture<AuthApiFactory>
         using var scope = _factory.Services.CreateScope();
         var service = scope.ServiceProvider.GetRequiredService<IHouseholdService>();
 
-        var result = await service.GetCurrentHouseholdAsync(userId);
+        var result = await service.GetCurrentHouseholdAsync(userId, TestContext.Current.CancellationToken);
 
         Assert.False(result.TryGetValue(out _, out var error));
         _ = Assert.IsType<NotFoundException>(error);
@@ -54,12 +54,12 @@ public class HouseholdServiceTests : IClassFixture<AuthApiFactory>
         using var scope = _factory.Services.CreateScope();
         var service = scope.ServiceProvider.GetRequiredService<IHouseholdService>();
 
-        var created = await service.CreateHouseholdAsync(ownerId);
+        var created = await service.CreateHouseholdAsync(ownerId, TestContext.Current.CancellationToken);
         Assert.True(created.TryGetValue(out var ownerSnapshot, out _));
-        var addBaby = await service.AddBabyAsync(ownerId, "Elsa", new DateOnly(2026, 6, 14), AvatarColor.Sage);
+        var addBaby = await service.AddBabyAsync(ownerId, "Elsa", new DateOnly(2026, 6, 14), AvatarColor.Sage, TestContext.Current.CancellationToken);
         Assert.True(addBaby.TryGetValue(out _, out _));
 
-        var joined = await service.JoinHouseholdAsync(joinerId, ownerSnapshot.InviteCode.ToLowerInvariant());
+        var joined = await service.JoinHouseholdAsync(joinerId, ownerSnapshot.InviteCode.ToLowerInvariant(), TestContext.Current.CancellationToken);
 
         Assert.True(joined.TryGetValue(out var joinedSnapshot, out _));
         Assert.Equal(ownerSnapshot.Id, joinedSnapshot.Id);
@@ -77,13 +77,13 @@ public class HouseholdServiceTests : IClassFixture<AuthApiFactory>
         using var scope = _factory.Services.CreateScope();
         var service = scope.ServiceProvider.GetRequiredService<IHouseholdService>();
 
-        var missingCode = await service.JoinHouseholdAsync(joinerId, "NOPE-NOPE");
-        var ownerHousehold = await service.CreateHouseholdAsync(ownerId);
+        var missingCode = await service.JoinHouseholdAsync(joinerId, "NOPE-NOPE", TestContext.Current.CancellationToken);
+        var ownerHousehold = await service.CreateHouseholdAsync(ownerId, TestContext.Current.CancellationToken);
         Assert.True(ownerHousehold.TryGetValue(out _, out _));
-        var ownHousehold = await service.CreateHouseholdAsync(joinerId);
-        var ownerSnapshot = await service.GetCurrentHouseholdAsync(ownerId);
+        var ownHousehold = await service.CreateHouseholdAsync(joinerId, TestContext.Current.CancellationToken);
+        var ownerSnapshot = await service.GetCurrentHouseholdAsync(ownerId, TestContext.Current.CancellationToken);
         Assert.True(ownerSnapshot.TryGetValue(out var household, out _));
-        var alreadyMember = await service.JoinHouseholdAsync(joinerId, household.InviteCode);
+        var alreadyMember = await service.JoinHouseholdAsync(joinerId, household.InviteCode, TestContext.Current.CancellationToken);
 
         Assert.False(missingCode.TryGetValue(out _, out var missingError));
         _ = Assert.IsType<NotFoundException>(missingError);
@@ -101,13 +101,13 @@ public class HouseholdServiceTests : IClassFixture<AuthApiFactory>
         using var scope = _factory.Services.CreateScope();
         var service = scope.ServiceProvider.GetRequiredService<IHouseholdService>();
 
-        var created = await service.CreateHouseholdAsync(ownerId);
+        var created = await service.CreateHouseholdAsync(ownerId, TestContext.Current.CancellationToken);
         Assert.True(created.TryGetValue(out var household, out _));
         var oldCode = household.InviteCode;
-        var rotated = await service.RotateInviteCodeAsync(ownerId);
+        var rotated = await service.RotateInviteCodeAsync(ownerId, TestContext.Current.CancellationToken);
         Assert.True(rotated.TryGetValue(out var newCode, out _));
-        var joinOld = await service.JoinHouseholdAsync(joinerByOldCodeId, oldCode);
-        var joinNew = await service.JoinHouseholdAsync(joinerByNewCodeId, newCode);
+        var joinOld = await service.JoinHouseholdAsync(joinerByOldCodeId, oldCode, TestContext.Current.CancellationToken);
+        var joinNew = await service.JoinHouseholdAsync(joinerByNewCodeId, newCode, TestContext.Current.CancellationToken);
 
         Assert.NotEqual(oldCode, newCode);
         Assert.False(joinOld.TryGetValue(out _, out var oldJoinError));
@@ -123,15 +123,15 @@ public class HouseholdServiceTests : IClassFixture<AuthApiFactory>
         using var scope = _factory.Services.CreateScope();
         var service = scope.ServiceProvider.GetRequiredService<IHouseholdService>();
 
-        var created = await service.CreateHouseholdAsync(ownerId);
+        var created = await service.CreateHouseholdAsync(ownerId, TestContext.Current.CancellationToken);
         Assert.True(created.TryGetValue(out _, out _));
-        var added = await service.AddBabyAsync(ownerId, " Nova ", new DateOnly(2026, 1, 7), AvatarColor.Blue);
-        var snapshot = await service.GetCurrentHouseholdAsync(ownerId);
+        var added = await service.AddBabyAsync(ownerId, " Nova ", new DateOnly(2026, 1, 7), AvatarColor.Blue, TestContext.Current.CancellationToken);
+        var snapshot = await service.GetCurrentHouseholdAsync(ownerId, TestContext.Current.CancellationToken);
         var withoutHousehold = await service.AddBabyAsync(
             noHouseholdUserId,
             "Noah",
             new DateOnly(2026, 1, 7),
-            AvatarColor.Blue);
+            AvatarColor.Blue, TestContext.Current.CancellationToken);
 
         Assert.True(added.TryGetValue(out var baby, out _));
         Assert.Equal("Nova", baby.Name);
@@ -149,16 +149,16 @@ public class HouseholdServiceTests : IClassFixture<AuthApiFactory>
         using var scope = _factory.Services.CreateScope();
         var service = scope.ServiceProvider.GetRequiredService<IHouseholdService>();
 
-        var ownerHousehold = await service.CreateHouseholdAsync(ownerId);
-        var otherHousehold = await service.CreateHouseholdAsync(otherId);
+        var ownerHousehold = await service.CreateHouseholdAsync(ownerId, TestContext.Current.CancellationToken);
+        var otherHousehold = await service.CreateHouseholdAsync(otherId, TestContext.Current.CancellationToken);
         Assert.True(ownerHousehold.TryGetValue(out _, out _));
         Assert.True(otherHousehold.TryGetValue(out _, out _));
-        var added = await service.AddBabyAsync(ownerId, "Mio", new DateOnly(2026, 3, 9), AvatarColor.Peach);
+        var added = await service.AddBabyAsync(ownerId, "Mio", new DateOnly(2026, 3, 9), AvatarColor.Peach, TestContext.Current.CancellationToken);
         Assert.True(added.TryGetValue(out var baby, out _));
 
-        var ownHousehold = await service.GetBabyAsync(ownerId, baby.Id);
-        var forbidden = await service.GetBabyAsync(otherId, baby.Id);
-        var missing = await service.GetBabyAsync(ownerId, Guid.NewGuid());
+        var ownHousehold = await service.GetBabyAsync(ownerId, baby.Id, TestContext.Current.CancellationToken);
+        var forbidden = await service.GetBabyAsync(otherId, baby.Id, TestContext.Current.CancellationToken);
+        var missing = await service.GetBabyAsync(ownerId, Guid.NewGuid(), TestContext.Current.CancellationToken);
 
         Assert.True(ownHousehold.TryGetValue(out var found, out _));
         Assert.Equal(baby.Id, found.Id);
@@ -176,10 +176,10 @@ public class HouseholdServiceTests : IClassFixture<AuthApiFactory>
         using var scope = _factory.Services.CreateScope();
         var service = scope.ServiceProvider.GetRequiredService<IHouseholdService>();
 
-        var created = await service.CreateHouseholdAsync(ownerId);
+        var created = await service.CreateHouseholdAsync(ownerId, TestContext.Current.CancellationToken);
         Assert.True(created.TryGetValue(out var household, out _));
-        var first = await service.JoinHouseholdAsync(joinerId, household.InviteCode);
-        var second = await service.JoinHouseholdAsync(joinerId, household.InviteCode);
+        var first = await service.JoinHouseholdAsync(joinerId, household.InviteCode, TestContext.Current.CancellationToken);
+        var second = await service.JoinHouseholdAsync(joinerId, household.InviteCode, TestContext.Current.CancellationToken);
 
         Assert.True(first.TryGetValue(out _, out _));
         Assert.False(second.TryGetValue(out _, out var secondError));

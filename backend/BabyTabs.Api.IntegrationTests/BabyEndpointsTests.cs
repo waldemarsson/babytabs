@@ -2,8 +2,9 @@ namespace BabyTabs.Api.IntegrationTests;
 
 using System.Net;
 using System.Net.Http.Json;
-using System.Text.Json;
 using BabyTabs.Api.Auth;
+using BabyTabs.Api.Babies;
+using BabyTabs.Domain.Households;
 using Microsoft.AspNetCore.Mvc;
 
 /// <summary>HTTP integration tests for <c>/api/v1/babies/*</c> endpoints.</summary>
@@ -41,7 +42,7 @@ public class BabyEndpointsTests : IClassFixture<AuthApiFactory>
         });
 
         Assert.Equal(HttpStatusCode.UnprocessableEntity, response.StatusCode);
-        var problem = await response.Content.ReadFromJsonAsync<ValidationProblemDetails>();
+        var problem = await response.Content.ReadFromJsonAsync<ValidationProblemDetails>(TestContext.Current.CancellationToken);
         Assert.True(problem!.Errors.ContainsKey("name"));
     }
 
@@ -57,16 +58,13 @@ public class BabyEndpointsTests : IClassFixture<AuthApiFactory>
             avatarColor = "sage"
         });
         Assert.Equal(HttpStatusCode.OK, create.StatusCode);
-        var createBody = await create.Content.ReadAsStringAsync();
-        using var createJson = JsonDocument.Parse(createBody);
-        Assert.Equal("sage", createJson.RootElement.GetProperty("avatarColor").GetString());
-        var createdBabyId = createJson.RootElement.GetProperty("id").GetGuid();
+        var createdBaby = await create.Content.ReadFromJsonAsync<BabyResponse>(AuthApiFactory.JsonOptions, TestContext.Current.CancellationToken);
+        Assert.Equal(AvatarColor.Sage, createdBaby!.AvatarColor);
 
-        var get = await client.GetAsync($"/api/v1/babies/{createdBabyId}");
+        var get = await client.GetAsync($"/api/v1/babies/{createdBaby.Id}", TestContext.Current.CancellationToken);
         Assert.Equal(HttpStatusCode.OK, get.StatusCode);
-        var getBody = await get.Content.ReadAsStringAsync();
-        using var getJson = JsonDocument.Parse(getBody);
-        Assert.Equal("sage", getJson.RootElement.GetProperty("avatarColor").GetString());
+        var fetchedBaby = await get.Content.ReadFromJsonAsync<BabyResponse>(AuthApiFactory.JsonOptions, TestContext.Current.CancellationToken);
+        Assert.Equal(AvatarColor.Sage, fetchedBaby!.AvatarColor);
     }
 
     [Fact]
@@ -74,7 +72,7 @@ public class BabyEndpointsTests : IClassFixture<AuthApiFactory>
     {
         var client = await SignInWithHouseholdAsync();
 
-        var response = await client.GetAsync($"/api/v1/babies/{Guid.NewGuid()}");
+        var response = await client.GetAsync($"/api/v1/babies/{Guid.NewGuid()}", TestContext.Current.CancellationToken);
 
         Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
     }
@@ -89,10 +87,10 @@ public class BabyEndpointsTests : IClassFixture<AuthApiFactory>
             birthDate = "2026-06-14",
             avatarColor = "sage"
         });
-        var baby = await createBaby.Content.ReadFromJsonAsync<BabyResponseBody>();
+        var baby = await createBaby.Content.ReadFromJsonAsync<BabyResponse>(AuthApiFactory.JsonOptions, TestContext.Current.CancellationToken);
 
         var outsider = await SignInWithHouseholdAsync();
-        var response = await outsider.GetAsync($"/api/v1/babies/{baby!.Id}");
+        var response = await outsider.GetAsync($"/api/v1/babies/{baby!.Id}", TestContext.Current.CancellationToken);
 
         Assert.Equal(HttpStatusCode.Forbidden, response.StatusCode);
     }
@@ -107,7 +105,7 @@ public class BabyEndpointsTests : IClassFixture<AuthApiFactory>
             name = "Elsa",
             birthDate = "2026-06-14",
             avatarColor = "sage"
-        });
+        }, TestContext.Current.CancellationToken);
 
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
     }
@@ -144,6 +142,4 @@ public class BabyEndpointsTests : IClassFixture<AuthApiFactory>
         request.Headers.Add("X-CSRF-TOKEN", antiforgery!.Token);
         return await client.SendAsync(request);
     }
-
-    private sealed record BabyResponseBody(Guid Id, string Name, string BirthDate, string AvatarColor);
 }

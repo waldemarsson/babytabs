@@ -3,8 +3,11 @@ namespace BabyTabs.Api.IntegrationTests;
 using System.Net;
 using System.Net.Http.Json;
 using System.Text;
-using System.Text.Json;
 using BabyTabs.Api.Auth;
+using BabyTabs.Api.Babies;
+using BabyTabs.Api.Events;
+using BabyTabs.Domain.Events;
+using Microsoft.AspNetCore.Mvc;
 
 /// <summary>HTTP integration tests for <c>POST /api/v1/babies/{babyId}/feeds/bottle</c>.</summary>
 public class BottleEndpointsTests : IClassFixture<AuthApiFactory>
@@ -22,24 +25,24 @@ public class BottleEndpointsTests : IClassFixture<AuthApiFactory>
         var post = await PostWithCsrfAsync(client, $"/api/v1/babies/{babyId}/feeds/bottle", new { amountMl = 90 });
 
         Assert.Equal(HttpStatusCode.OK, post.StatusCode);
-        using var postJson = JsonDocument.Parse(await post.Content.ReadAsStringAsync());
-        Assert.Equal("feed", postJson.RootElement.GetProperty("type").GetString());
-        Assert.Equal("bottle", postJson.RootElement.GetProperty("detail").GetProperty("kind").GetString());
-        Assert.Equal(90, postJson.RootElement.GetProperty("detail").GetProperty("amountMl").GetInt32());
-        Assert.Equal(expectedTimestamp, postJson.RootElement.GetProperty("startTime").GetDateTimeOffset());
-        Assert.Equal(expectedTimestamp, postJson.RootElement.GetProperty("endTime").GetDateTimeOffset());
+        var postBody = await post.Content.ReadFromJsonAsync<EventResponse>(AuthApiFactory.JsonOptions, TestContext.Current.CancellationToken);
+        Assert.Equal(EventType.Feed, postBody!.Type);
+        var bottleDetail = Assert.IsType<BottleDetailResponse>(postBody.Detail);
+        Assert.Equal(90, bottleDetail.AmountMl);
+        Assert.Equal(expectedTimestamp, postBody.StartTime);
+        Assert.Equal(expectedTimestamp, postBody.EndTime);
 
-        var today = await client.GetAsync($"/api/v1/babies/{babyId}/today");
-        using var todayJson = JsonDocument.Parse(await today.Content.ReadAsStringAsync());
-        Assert.Equal("bottle", todayJson.RootElement.GetProperty("lastFeed").GetProperty("kind").GetString());
-        Assert.Equal(90, todayJson.RootElement.GetProperty("lastFeed").GetProperty("amountMl").GetInt32());
+        var today = await client.GetAsync($"/api/v1/babies/{babyId}/today", TestContext.Current.CancellationToken);
+        var todayBody = await today.Content.ReadFromJsonAsync<TodayResponse>(AuthApiFactory.JsonOptions, TestContext.Current.CancellationToken);
+        var lastFeed = Assert.IsType<BottleFeedSummaryResponse>(todayBody!.LastFeed);
+        Assert.Equal(90, lastFeed.AmountMl);
 
         var utcToday = DateTime.UtcNow.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture);
-        var events = await client.GetAsync($"/api/v1/babies/{babyId}/events?date={utcToday}");
-        var eventList = await events.Content.ReadFromJsonAsync<JsonElement[]>();
-        _ = Assert.Single(eventList!);
-        Assert.Equal("bottle", eventList![0].GetProperty("detail").GetProperty("kind").GetString());
-        Assert.Equal(90, eventList[0].GetProperty("detail").GetProperty("amountMl").GetInt32());
+        var events = await client.GetAsync($"/api/v1/babies/{babyId}/events?date={utcToday}", TestContext.Current.CancellationToken);
+        var eventList = await events.Content.ReadFromJsonAsync<EventResponse[]>(AuthApiFactory.JsonOptions, TestContext.Current.CancellationToken);
+        var singleEvent = Assert.Single(eventList!);
+        var eventDetail = Assert.IsType<BottleDetailResponse>(singleEvent.Detail);
+        Assert.Equal(90, eventDetail.AmountMl);
     }
 
     [Fact]
@@ -54,13 +57,9 @@ public class BottleEndpointsTests : IClassFixture<AuthApiFactory>
             new { amountMl = 90, fedAt });
 
         Assert.Equal(HttpStatusCode.OK, post.StatusCode);
-        using var postJson = JsonDocument.Parse(await post.Content.ReadAsStringAsync());
-        Assert.Equal(
-            DateTimeOffset.Parse(fedAt, System.Globalization.CultureInfo.InvariantCulture),
-            postJson.RootElement.GetProperty("startTime").GetDateTimeOffset());
-        Assert.Equal(
-            DateTimeOffset.Parse(fedAt, System.Globalization.CultureInfo.InvariantCulture),
-            postJson.RootElement.GetProperty("endTime").GetDateTimeOffset());
+        var postBody = await post.Content.ReadFromJsonAsync<EventResponse>(AuthApiFactory.JsonOptions, TestContext.Current.CancellationToken);
+        Assert.Equal(DateTimeOffset.Parse(fedAt, System.Globalization.CultureInfo.InvariantCulture), postBody!.StartTime);
+        Assert.Equal(DateTimeOffset.Parse(fedAt, System.Globalization.CultureInfo.InvariantCulture), postBody.EndTime);
     }
 
     [Fact]
@@ -74,8 +73,8 @@ public class BottleEndpointsTests : IClassFixture<AuthApiFactory>
             new { amountMl = 120, notes = "formula top-up" });
 
         Assert.Equal(HttpStatusCode.OK, post.StatusCode);
-        using var postJson = JsonDocument.Parse(await post.Content.ReadAsStringAsync());
-        Assert.Equal("formula top-up", postJson.RootElement.GetProperty("notes").GetString());
+        var postBody = await post.Content.ReadFromJsonAsync<EventResponse>(AuthApiFactory.JsonOptions, TestContext.Current.CancellationToken);
+        Assert.Equal("formula top-up", postBody!.Notes);
     }
 
     [Theory]
@@ -91,10 +90,8 @@ public class BottleEndpointsTests : IClassFixture<AuthApiFactory>
             new { amountMl });
 
         Assert.Equal(HttpStatusCode.UnprocessableEntity, response.StatusCode);
-        using var body = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
-        Assert.Equal(
-            "amountMl must be greater than 0.",
-            body.RootElement.GetProperty("errors").GetProperty("amountMl")[0].GetString());
+        var problem = await response.Content.ReadFromJsonAsync<ValidationProblemDetails>(TestContext.Current.CancellationToken);
+        Assert.Equal("amountMl must be greater than 0.", problem!.Errors["amountMl"][0]);
     }
 
     [Fact]
@@ -105,17 +102,15 @@ public class BottleEndpointsTests : IClassFixture<AuthApiFactory>
         var response = await PostWithCsrfAsync(client, $"/api/v1/babies/{babyId}/feeds/bottle", new { });
 
         Assert.Equal(HttpStatusCode.UnprocessableEntity, response.StatusCode);
-        using var body = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
-        Assert.Equal(
-            "amountMl must be greater than 0.",
-            body.RootElement.GetProperty("errors").GetProperty("amountMl")[0].GetString());
+        var problem = await response.Content.ReadFromJsonAsync<ValidationProblemDetails>(TestContext.Current.CancellationToken);
+        Assert.Equal("amountMl must be greater than 0.", problem!.Errors["amountMl"][0]);
     }
 
     [Fact]
     public async Task PostBottle_Should_ReturnBadRequest_WhenAmountIsNotNumeric()
     {
         var (client, babyId) = await SignInWithBabyAsync();
-        var antiforgery = await client.GetFromJsonAsync<AntiforgeryTokenResponse>("/api/v1/auth/antiforgery");
+        var antiforgery = await client.GetFromJsonAsync<AntiforgeryTokenResponse>("/api/v1/auth/antiforgery", TestContext.Current.CancellationToken);
 
         using var request = new HttpRequestMessage(HttpMethod.Post, $"/api/v1/babies/{babyId}/feeds/bottle")
         {
@@ -123,7 +118,7 @@ public class BottleEndpointsTests : IClassFixture<AuthApiFactory>
         };
         request.Headers.Add("X-CSRF-TOKEN", antiforgery!.Token);
 
-        var response = await client.SendAsync(request);
+        var response = await client.SendAsync(request, TestContext.Current.CancellationToken);
 
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
     }
@@ -132,7 +127,7 @@ public class BottleEndpointsTests : IClassFixture<AuthApiFactory>
     public async Task PostBottle_Should_ReturnBadRequest_WhenFedAtIsMalformed()
     {
         var (client, babyId) = await SignInWithBabyAsync();
-        var antiforgery = await client.GetFromJsonAsync<AntiforgeryTokenResponse>("/api/v1/auth/antiforgery");
+        var antiforgery = await client.GetFromJsonAsync<AntiforgeryTokenResponse>("/api/v1/auth/antiforgery", TestContext.Current.CancellationToken);
 
         using var request = new HttpRequestMessage(HttpMethod.Post, $"/api/v1/babies/{babyId}/feeds/bottle")
         {
@@ -140,7 +135,7 @@ public class BottleEndpointsTests : IClassFixture<AuthApiFactory>
         };
         request.Headers.Add("X-CSRF-TOKEN", antiforgery!.Token);
 
-        var response = await client.SendAsync(request);
+        var response = await client.SendAsync(request, TestContext.Current.CancellationToken);
 
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
     }
@@ -171,7 +166,7 @@ public class BottleEndpointsTests : IClassFixture<AuthApiFactory>
     {
         var client = _factory.CreateClient();
 
-        var response = await client.PostAsJsonAsync($"/api/v1/babies/{Guid.NewGuid()}/feeds/bottle", new { amountMl = 90 });
+        var response = await client.PostAsJsonAsync($"/api/v1/babies/{Guid.NewGuid()}/feeds/bottle", new { amountMl = 90 }, TestContext.Current.CancellationToken);
 
         Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
     }
@@ -181,7 +176,7 @@ public class BottleEndpointsTests : IClassFixture<AuthApiFactory>
     {
         var (client, babyId) = await SignInWithBabyAsync();
 
-        var response = await client.PostAsJsonAsync($"/api/v1/babies/{babyId}/feeds/bottle", new { amountMl = 90 });
+        var response = await client.PostAsJsonAsync($"/api/v1/babies/{babyId}/feeds/bottle", new { amountMl = 90 }, TestContext.Current.CancellationToken);
 
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
     }
@@ -205,7 +200,7 @@ public class BottleEndpointsTests : IClassFixture<AuthApiFactory>
             avatarColor = "sage"
         });
         Assert.Equal(HttpStatusCode.OK, createBaby.StatusCode);
-        var baby = await createBaby.Content.ReadFromJsonAsync<BabyResponseBody>();
+        var baby = await createBaby.Content.ReadFromJsonAsync<BabyResponse>(AuthApiFactory.JsonOptions);
 
         return (client, baby!.Id);
     }
@@ -220,6 +215,4 @@ public class BottleEndpointsTests : IClassFixture<AuthApiFactory>
         request.Headers.Add("X-CSRF-TOKEN", antiforgery!.Token);
         return await client.SendAsync(request);
     }
-
-    private sealed record BabyResponseBody(Guid Id, string Name, string BirthDate, string AvatarColor);
 }
