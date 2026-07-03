@@ -1,6 +1,7 @@
 namespace BabyTabs.Infrastructure.Persistence;
 
 using BabyTabs.Domain.Auth;
+using BabyTabs.Domain.Households;
 using Microsoft.EntityFrameworkCore;
 
 /// <summary>EF Core context backing the magic-link auth feature (accounts + login tokens).</summary>
@@ -11,6 +12,15 @@ internal sealed class AppDbContext(DbContextOptions<AppDbContext> options) : DbC
 
     /// <summary>Outstanding and spent magic-link login tokens.</summary>
     public DbSet<MagicLinkToken> MagicLinkTokens => Set<MagicLinkToken>();
+
+    /// <summary>Households.</summary>
+    public DbSet<Household> Households => Set<Household>();
+
+    /// <summary>Household memberships.</summary>
+    public DbSet<HouseholdMember> HouseholdMembers => Set<HouseholdMember>();
+
+    /// <summary>Babies.</summary>
+    public DbSet<Baby> Babies => Set<Baby>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -27,6 +37,39 @@ internal sealed class AppDbContext(DbContextOptions<AppDbContext> options) : DbC
                 .HasOne(t => t.User)
                 .WithMany()
                 .HasForeignKey(t => t.UserId)
+                .OnDelete(DeleteBehavior.Cascade);
+        });
+
+        _ = modelBuilder.Entity<Household>(entity =>
+        {
+            _ = entity.Property(h => h.InviteCode).IsRequired();
+            _ = entity.HasIndex(h => h.InviteCode).IsUnique();
+        });
+
+        _ = modelBuilder.Entity<HouseholdMember>(entity =>
+        {
+            _ = entity.HasIndex(member => member.UserId).IsUnique();
+            _ = entity.HasIndex(member => new { member.HouseholdId, member.UserId }).IsUnique();
+            _ = entity
+                .HasOne(member => member.Household)
+                .WithMany()
+                .HasForeignKey(member => member.HouseholdId)
+                .OnDelete(DeleteBehavior.Cascade);
+            _ = entity
+                .HasOne<User>()
+                .WithMany()
+                .HasForeignKey(member => member.UserId)
+                .OnDelete(DeleteBehavior.NoAction);
+        });
+
+        _ = modelBuilder.Entity<Baby>(entity =>
+        {
+            _ = entity.Property(baby => baby.Name).IsRequired();
+            _ = entity.Property(baby => baby.AvatarColor).HasConversion<string>();
+            _ = entity
+                .HasOne(baby => baby.Household)
+                .WithMany()
+                .HasForeignKey(baby => baby.HouseholdId)
                 .OnDelete(DeleteBehavior.Cascade);
         });
     }

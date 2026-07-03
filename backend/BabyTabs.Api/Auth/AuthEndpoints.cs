@@ -137,7 +137,7 @@ public static class AuthEndpoints
 
         var result = await userService.UpdateNameAsync(userId, request.Name, cancellationToken);
         return await result.ToHttpResultAsync(updatedUser =>
-            Task.FromResult<IResult>(Results.Ok(new MeResponse(updatedUser.Email, updatedUser.Name))));
+            Task.FromResult(Results.Ok(new MeResponse(updatedUser.Email, updatedUser.Name))));
     }
 
     private static bool TryValidateEmail(string email, out string? error)
