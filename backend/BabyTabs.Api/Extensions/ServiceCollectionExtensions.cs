@@ -139,7 +139,7 @@ public static class ServiceCollectionExtensions
         _ = services.AddAuthorization();
 
         // CSRF defense-in-depth for cookie-authenticated, state-changing endpoints.
-        _ = services.AddAntiforgery(options => options.HeaderName = AntiforgeryConstants.HeaderName);
+        _ = services.AddAntiforgery(options => options.HeaderName = Antiforgery.HeaderName);
         _ = services.AddScoped<AntiforgeryEndpointFilter>();
 
         AddRateLimiting(services);
