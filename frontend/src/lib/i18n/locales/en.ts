@@ -134,6 +134,10 @@ export const en = {
 		timeline: {
 			heading: 'Today',
 			seeAll: 'See all',
+			confirmDeletePrompt: 'Delete this event?',
+			confirmDelete: 'Delete',
+			cancelDelete: 'Cancel',
+			deleting: 'Deleting…',
 			slept: (duration: string) => `Slept ${duration}`,
 			breastfeed: (
 				duration: string,

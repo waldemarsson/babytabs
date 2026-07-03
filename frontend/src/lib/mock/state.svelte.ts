@@ -419,8 +419,12 @@ function toEventDetail(detail: EventDetailResponse): EventDetail {
  *  skip seeding when the server has nothing and there's local state that would otherwise be lost.
  *  Once a given write vertical goes real, the server list stops being empty and the "prefer real
  *  data" branch below takes over on its own; this function needs no changes at each R3-R6 step. */
-export function seedTodayFromServer(today: TodayResponse, events: EventResponse[]): void {
-	if (events.length === 0 && mock.today.events.length > 0) {
+export function seedTodayFromServer(
+	today: TodayResponse,
+	events: EventResponse[],
+	options?: { allowEmptyEvents?: boolean }
+): void {
+	if (!options?.allowEmptyEvents && events.length === 0 && mock.today.events.length > 0) {
 		return;
 	}
 
