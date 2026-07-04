@@ -21,8 +21,8 @@
 	} from '$lib/format';
 	import { getMe, logout, needsOnboarding } from '$lib/auth';
 	import { getCurrentHousehold, type HouseholdBaby } from '$lib/households';
-	import { deleteEvent, getEvents, getToday } from '$lib/events';
-	import { mock, seedTodayFromServer } from '$lib/mock/state.svelte';
+	import { deleteEvent, getEvents, getToday, type EventResponse } from '$lib/events';
+	import { mock, seedTodayFromServer, type DiaperType } from '$lib/mock/state.svelte';
 	import { startSleep, stopSleep } from '$lib/sleep';
 	import { isOnline } from '$lib/online.svelte';
 	import { t } from '$lib/i18n/state.svelte';
@@ -41,6 +41,7 @@
 	let deleteActionError = $state('');
 	let longPressTrackingEventId = $state<string | null>(null);
 	let longPressTimer: ReturnType<typeof setTimeout> | null = null;
+	let eventsById: Record<string, EventResponse> = $state({});
 	const LONG_PRESS_MS = 500;
 
 	$effect(() => {
@@ -103,6 +104,7 @@
 			getToday(baby.id),
 			getEvents(baby.id, todayUtcDateString())
 		]);
+		eventsById = Object.fromEntries(events.map((event) => [event.id, event]));
 		seedTodayFromServer(todayResponse, events, options);
 		syncActiveSleepState(todayResponse);
 	}
@@ -174,7 +176,7 @@
 	}
 
 	function handleTimelineRowPointerDown(eventId: string): void {
-		if (deletePendingEventId) return;
+		if (deletePendingEventId || deleteConfirmEventId) return;
 		clearLongPressTimer();
 		longPressTrackingEventId = eventId;
 		longPressTimer = setTimeout(() => {
@@ -190,6 +192,63 @@
 		if (longPressTrackingEventId !== eventId) return;
 		longPressTrackingEventId = null;
 		clearLongPressTimer();
+	}
+
+	function diaperTypeToFlags(diaperType: DiaperType): { pee: boolean; poop: boolean } {
+		switch (diaperType) {
+			case 'pee':
+				return { pee: true, poop: false };
+			case 'poop':
+				return { pee: false, poop: true };
+			case 'both':
+				return { pee: true, poop: true };
+			case 'nothing':
+				return { pee: false, poop: false };
+		}
+	}
+
+	function handleTimelineRowPointerUp(eventId: string, kind: string): void {
+		const wasTrackingLongPress = longPressTrackingEventId === eventId;
+		cancelTimelineRowLongPress(eventId);
+		if (!wasTrackingLongPress || deletePendingEventId || deleteConfirmEventId) return;
+		const event = eventsById[eventId];
+		if (!event) return;
+
+		if (kind === 'diaper' && event.detail.kind === 'diaper') {
+			const { pee, poop } = diaperTypeToFlags(event.detail.diaperType);
+			const query = new URLSearchParams({
+				pee: String(pee),
+				poop: String(poop),
+				notes: event.notes ?? ''
+			});
+			goto(resolve(`/log/diaper/${eventId}?${query.toString()}`));
+			return;
+		}
+
+		if (kind === 'bottle' && event.detail.kind === 'bottle') {
+			const query = new URLSearchParams({
+				kind: event.detail.kind,
+				amountMl: String(event.detail.amountMl),
+				notes: event.notes ?? ''
+			});
+			goto(resolve(`/log/feed/${eventId}?${query.toString()}`));
+			return;
+		}
+
+		if (kind === 'sleep' && event.detail.kind === 'sleep') {
+			if (!event.endTime) {
+				goto(resolve('/log/sleep'));
+				return;
+			}
+
+			const query = new URLSearchParams({
+				kind: event.detail.kind,
+				startTime: event.startTime,
+				endTime: event.endTime,
+				notes: event.notes ?? ''
+			});
+			goto(resolve(`/log/sleep/${eventId}?${query.toString()}`));
+		}
 	}
 
 	function cancelDeleteConfirm(): void {
@@ -399,7 +458,7 @@
 							role="listitem"
 							data-event-id={event.id}
 							onpointerdown={() => handleTimelineRowPointerDown(event.id)}
-							onpointerup={() => cancelTimelineRowLongPress(event.id)}
+							onpointerup={() => handleTimelineRowPointerUp(event.id, event.detail.kind)}
 							onpointerleave={() => cancelTimelineRowLongPress(event.id)}
 							onpointercancel={() => cancelTimelineRowLongPress(event.id)}
 						>

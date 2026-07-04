@@ -83,6 +83,31 @@ export async function getEvents(babyId: string, date: string): Promise<EventResp
 	return res.json();
 }
 
+export interface EditEventRequest {
+	startTime?: string;
+	endTime?: string;
+	notes?: string;
+	pee?: boolean;
+	poop?: boolean;
+	amountMl?: number;
+}
+
+export async function editEvent(eventId: string, request: EditEventRequest): Promise<EventResponse> {
+	const csrfToken = await getAntiforgeryToken();
+	const res = await fetch(`${API}/events/${eventId}`, {
+		method: 'PATCH',
+		headers: {
+			'Content-Type': 'application/json',
+			'X-CSRF-TOKEN': csrfToken
+		},
+		body: JSON.stringify(request)
+	});
+	if (!res.ok) {
+		throw new Error(await parseErrorMessage(res));
+	}
+	return res.json();
+}
+
 export async function deleteEvent(eventId: string): Promise<void> {
 	const csrfToken = await getAntiforgeryToken();
 	const res = await fetch(`${API}/events/${eventId}`, {

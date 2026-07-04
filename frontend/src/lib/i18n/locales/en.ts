@@ -166,6 +166,7 @@ export const en = {
 		nowContext: (babyName: string) => `${babyName} · now`,
 		diaper: {
 			title: 'Log diaper',
+			editTitle: 'Edit diaper',
 			addNote: 'Add note',
 			noteLabel: 'Note',
 			savedTitle: 'Diaper logged',
@@ -180,8 +181,10 @@ export const en = {
 		},
 		bottle: {
 			title: 'Log bottle',
+			editTitle: 'Edit bottle',
 			customAmount: 'Custom amount',
 			customAmountLabel: 'Amount (ml)',
+			noteLabel: 'Note',
 			savedTitle: 'Bottle logged',
 			saved: (amountMl: number) => `${amountMl} ml · ${en.common.justNow}`
 		},
@@ -199,6 +202,9 @@ export const en = {
 			savedTitle: 'Feed logged'
 		},
 		sleep: {
+			editTitle: 'Edit sleep',
+			startTimeLabel: 'Start time',
+			endTimeLabel: 'End time',
 			activeTitle: (babyName: string) => `${babyName} is sleeping`,
 			startedAgo: (duration: string) => `Started ${duration} ago`,
 			stop: 'Stop sleep',
