@@ -457,7 +457,7 @@ export function seedTodayFromServer(
 		id: event.id,
 		at: event.startTime,
 		detail: toEventDetail(event.detail),
-		loggedByInitial: '?'
+		loggedByInitial: event.loggedByName?.[0]?.toUpperCase() ?? '?'
 	}));
 
 	persist();
