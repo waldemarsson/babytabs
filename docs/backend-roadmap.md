@@ -70,7 +70,7 @@ which resets on reload and never touches the server) into the real product descr
 | R4 — Bottle endpoint + wire bottle flow | ✅ done |
 | R5 — Sleep start/stop + wire sleep flow | ✅ done |
 | R6 — Breastfeed start/switch/finish + recommendation + wire breastfeed flow | ✅ done |
-| R7 — Edit/delete events | 🔶 partial — delete shipped; PATCH/edit pending |
+| R7 — Edit/delete events | ✅ done |
 | R8 — "Who logged it" attribution in timeline/Today responses | ✅ done — timeline attribution shipped; Today summary cards out of scope (UI never showed attribution there) |
 | R9 — PWA (manifest, service worker, install, icons) | ⬜ not started |
 | R10 — Dark mode & accessibility audit | ⬜ not started |
@@ -188,18 +188,20 @@ computed from server timestamps.
 **Deliverable:** `PATCH /api/v1/events/{eventId}` (time, bottle amount, diaper booleans, notes —
 soft validation per event type), `DELETE /api/v1/events/{eventId}` (soft delete via
 `deleted_at`, excluded from all reads). For breastfeeding, per §14's fallback, delete+recreate is
-acceptable instead of full segment editing if that's simpler. Minimal UI: a way to delete a
-timeline entry (e.g., long-press/swipe or a small delete icon) — no full edit form is required by
-§14 for MVP, but at least deletion must be reachable from the UI, not just curl-able.
+the supported path — breastfeed events are delete-only (no edit form). Minimal UI: long-press
+(500 ms) on a timeline row reveals a confirm/cancel delete affordance; tapping a diaper, bottle,
+or sleep row opens a type-specific prefilled edit form (`log/diaper/[eventId]`,
+`log/feed/[eventId]`, `log/sleep/[eventId]`).
 **Gate:** deleting a timeline entry removes it from Today/timeline immediately and doesn't
 resurface after reload; deleted events are excluded from diaper counts, last-feed, last-sleep,
-and breast recommendation calculations.
+and breast recommendation calculations; editing an event updates the relevant Today summary
+fields immediately without a manual reload.
 
-**Status note (partial):** `DELETE /api/v1/events/{eventId}` shipped (soft-delete via
-`deleted_at`, 204/404/403; excluded from all read paths). Today-screen timeline rows support
-long-press (500 ms) to reveal a confirm/cancel affordance that calls the delete endpoint and
-refreshes Today + timeline. `PATCH /api/v1/events/{eventId}` (time, amount, diaper booleans,
-notes editing) is not yet implemented.
+**Status:** fully shipped. `DELETE` (soft-delete, 204/404/403) and `PATCH` (edits
+`startTime`/`endTime` for sleep, `amountMl` for bottle, `pee`/`poop` for diaper, `notes` for
+all — validates legal fields per event type, 422 for illegal fields or breastfeed events, sets
+`UpdatedAt` on every write) both live. Frontend has per-type edit pages for diaper/bottle/sleep
+reached by tapping a timeline row; breastfeed rows remain long-press-delete only.
 
 ### R8 — "Who logged it" attribution in timeline/Today responses · depends: R1, R2
 **Goal:** show who logged each event in shared household timelines, per §20.
