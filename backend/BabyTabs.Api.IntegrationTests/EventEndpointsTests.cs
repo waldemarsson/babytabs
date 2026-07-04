@@ -5,8 +5,10 @@ using System.Net.Http.Json;
 using BabyTabs.Api.Auth;
 using BabyTabs.Api.Babies;
 using BabyTabs.Api.Events;
+using BabyTabs.Api.Households;
 using BabyTabs.Domain.Events;
 using BabyTabs.Infrastructure.Persistence;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 
 /// <summary>HTTP integration tests for <c>/api/v1/babies/{babyId}/today</c> and <c>/events</c>.</summary>
@@ -114,6 +116,56 @@ public class EventEndpointsTests : IClassFixture<AuthApiFactory>
     }
 
     [Fact]
+    public async Task GetEvents_Should_ReturnDistinctLoggedByNames_ForDifferentCreators()
+    {
+        var (ownerClient, ownerUserId) = await SignInAsync("timeline-owner");
+        await SetMyNameAsync(ownerClient, "Alice");
+        var household = await PostWithCsrfAsync(ownerClient, "/api/v1/households", new { });
+        var householdBody = await household.Content.ReadFromJsonAsync<HouseholdResponse>(AuthApiFactory.JsonOptions, TestContext.Current.CancellationToken);
+
+        var (partnerClient, _) = await SignInAsync("timeline-partner");
+        await SetMyNameAsync(partnerClient, "Bob");
+        var join = await PostWithCsrfAsync(partnerClient, "/api/v1/households/join", new { code = householdBody!.InviteCode });
+        Assert.Equal(HttpStatusCode.OK, join.StatusCode);
+
+        var createBaby = await PostWithCsrfAsync(ownerClient, "/api/v1/babies", new
+        {
+            name = "Elsa",
+            birthDate = "2026-06-14",
+            avatarColor = "sage"
+        });
+        var baby = await createBaby.Content.ReadFromJsonAsync<BabyResponse>(AuthApiFactory.JsonOptions, TestContext.Current.CancellationToken);
+
+        var first = await PostWithCsrfAsync(
+            ownerClient,
+            $"/api/v1/babies/{baby!.Id}/diapers",
+            new { pee = true, poop = false, changedAt = "2026-07-02T08:00:00Z" });
+        Assert.Equal(HttpStatusCode.OK, first.StatusCode);
+
+        var second = await PostWithCsrfAsync(
+            partnerClient,
+            $"/api/v1/babies/{baby.Id}/diapers",
+            new { pee = false, poop = true, changedAt = "2026-07-02T09:00:00Z" });
+        Assert.Equal(HttpStatusCode.OK, second.StatusCode);
+
+        var response = await ownerClient.GetAsync($"/api/v1/babies/{baby.Id}/events?date=2026-07-02", TestContext.Current.CancellationToken);
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        var events = await response.Content.ReadFromJsonAsync<EventResponse[]>(AuthApiFactory.JsonOptions, TestContext.Current.CancellationToken);
+        Assert.Equal(2, events!.Length);
+        Assert.Contains(events, ev => ev.LoggedByName == "Alice");
+        Assert.Contains(events, ev => ev.LoggedByName == "Bob");
+        Assert.DoesNotContain(events, ev => ev.LoggedByName == null);
+
+        using var scope = _factory.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+        var ownerCreatedCount = await db.Events.CountAsync(
+            ev => ev.BabyId == baby.Id && ev.CreatedByUserId == ownerUserId,
+            TestContext.Current.CancellationToken);
+        Assert.Equal(1, ownerCreatedCount);
+    }
+
+    [Fact]
     public async Task GetEvents_Should_ExcludeEventsOutsideUtcDayBoundary()
     {
         var (client, babyId) = await SignInWithBabyAsync();
@@ -125,6 +177,42 @@ public class EventEndpointsTests : IClassFixture<AuthApiFactory>
 
         var body = await response.Content.ReadFromJsonAsync<EventResponse[]>(AuthApiFactory.JsonOptions, TestContext.Current.CancellationToken);
         Assert.Empty(body!);
+    }
+
+    [Fact]
+    public async Task GetEvents_Should_ReturnNullLoggedByName_WhenCreatorUserDoesNotResolve()
+    {
+        var (client, babyId) = await SignInWithBabyAsync();
+        var day = new DateTimeOffset(2026, 7, 2, 0, 0, 0, TimeSpan.Zero);
+        _ = await SeedEventAsync(babyId, EventType.Diaper, day.AddHours(10), day.AddHours(10), """{"pee":true,"poop":false}""");
+
+        var response = await client.GetAsync($"/api/v1/babies/{babyId}/events?date=2026-07-02", TestContext.Current.CancellationToken);
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        var events = await response.Content.ReadFromJsonAsync<EventResponse[]>(AuthApiFactory.JsonOptions, TestContext.Current.CancellationToken);
+        var only = Assert.Single(events!);
+        Assert.Null(only.LoggedByName);
+    }
+
+    [Fact]
+    public async Task GetEvents_Should_ReturnNullLoggedByName_WhenCreatorNameIsNull()
+    {
+        var (client, babyId, userId) = await SignInWithBabyAndUserAsync();
+        var at = new DateTimeOffset(2026, 7, 2, 9, 0, 0, TimeSpan.Zero);
+        _ = await SeedEventAsync(
+            babyId,
+            EventType.Diaper,
+            at,
+            at,
+            """{"pee":true,"poop":false}""",
+            createdByUserId: userId);
+
+        var response = await client.GetAsync($"/api/v1/babies/{babyId}/events?date=2026-07-02", TestContext.Current.CancellationToken);
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        var events = await response.Content.ReadFromJsonAsync<EventResponse[]>(AuthApiFactory.JsonOptions, TestContext.Current.CancellationToken);
+        var only = Assert.Single(events!);
+        Assert.Null(only.LoggedByName);
     }
 
     [Fact]
@@ -186,6 +274,12 @@ public class EventEndpointsTests : IClassFixture<AuthApiFactory>
 
     private async Task<(HttpClient Client, Guid BabyId)> SignInWithBabyAsync()
     {
+        var (client, babyId, _) = await SignInWithBabyAndUserAsync();
+        return (client, babyId);
+    }
+
+    private async Task<(HttpClient Client, Guid BabyId, Guid UserId)> SignInWithBabyAndUserAsync()
+    {
         var email = $"event-endpoint-{Guid.NewGuid()}@example.com";
         var client = _factory.CreateClient();
         var requestLink = await client.PostAsJsonAsync("/api/v1/auth/request-link", new RequestLinkRequest(email));
@@ -205,11 +299,39 @@ public class EventEndpointsTests : IClassFixture<AuthApiFactory>
         Assert.Equal(HttpStatusCode.OK, createBaby.StatusCode);
         var baby = await createBaby.Content.ReadFromJsonAsync<BabyResponse>(AuthApiFactory.JsonOptions);
 
-        return (client, baby!.Id);
+        using var scope = _factory.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+        var user = await db.Users.SingleAsync(existing => existing.Email == email, TestContext.Current.CancellationToken);
+
+        return (client, baby!.Id, user.Id);
+    }
+
+    private async Task<(HttpClient Client, Guid UserId)> SignInAsync(string emailPrefix)
+    {
+        var email = $"{emailPrefix}-{Guid.NewGuid()}@example.com";
+        var client = _factory.CreateClient();
+        var requestLink = await client.PostAsJsonAsync("/api/v1/auth/request-link", new RequestLinkRequest(email), TestContext.Current.CancellationToken);
+        var token = (await requestLink.Content.ReadFromJsonAsync<RequestLinkResponse>(cancellationToken: TestContext.Current.CancellationToken))!.Token;
+        var verify = await client.PostAsJsonAsync("/api/v1/auth/verify", new VerifyRequest(token), TestContext.Current.CancellationToken);
+        Assert.Equal(HttpStatusCode.OK, verify.StatusCode);
+
+        using var scope = _factory.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+        var user = await db.Users.SingleAsync(existing => existing.Email == email, TestContext.Current.CancellationToken);
+        return (client, user.Id);
+    }
+
+    private static async Task SetMyNameAsync(HttpClient client, string name)
+    {
+        var response = await PatchWithCsrfAsync(client, "/api/v1/auth/me", new { name });
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
     }
 
     private static Task<HttpResponseMessage> PostWithCsrfAsync(HttpClient client, string path, object body) =>
         SendWithCsrfAsync(client, HttpMethod.Post, path, body);
+
+    private static Task<HttpResponseMessage> PatchWithCsrfAsync(HttpClient client, string path, object body) =>
+        SendWithCsrfAsync(client, HttpMethod.Patch, path, body);
 
     private static Task<HttpResponseMessage> DeleteWithCsrfAsync(HttpClient client, string path) =>
         SendWithCsrfAsync(client, HttpMethod.Delete, path);
@@ -231,7 +353,13 @@ public class EventEndpointsTests : IClassFixture<AuthApiFactory>
         return await client.SendAsync(request);
     }
 
-    private async Task<Guid> SeedEventAsync(Guid babyId, EventType type, DateTimeOffset startTime, DateTimeOffset? endTime, string data)
+    private async Task<Guid> SeedEventAsync(
+        Guid babyId,
+        EventType type,
+        DateTimeOffset startTime,
+        DateTimeOffset? endTime,
+        string data,
+        Guid? createdByUserId = null)
     {
         using var scope = _factory.Services.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
@@ -241,7 +369,7 @@ public class EventEndpointsTests : IClassFixture<AuthApiFactory>
             Type = type,
             StartTime = startTime,
             EndTime = endTime,
-            CreatedByUserId = Guid.NewGuid(),
+            CreatedByUserId = createdByUserId ?? Guid.NewGuid(),
             Data = data
         };
         _ = db.Events.Add(seeded);
