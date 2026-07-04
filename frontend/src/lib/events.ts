@@ -92,7 +92,10 @@ export interface EditEventRequest {
 	amountMl?: number;
 }
 
-export async function editEvent(eventId: string, request: EditEventRequest): Promise<EventResponse> {
+export async function editEvent(
+	eventId: string,
+	request: EditEventRequest
+): Promise<EventResponse> {
 	const csrfToken = await getAntiforgeryToken();
 	const res = await fetch(`${API}/events/${eventId}`, {
 		method: 'PATCH',
