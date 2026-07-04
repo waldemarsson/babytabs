@@ -131,6 +131,7 @@ tier, so the runtime stack no longer carries a Cloud SQL standing-cost component
   - `POST /babies` — adds a baby to the current user's household (`{ name, birthDate, avatarColor }`). Returns `BabyResponse` (id, name, birthDate, avatarColor).
   - `GET /babies/{babyId}` — returns `BabyResponse` for a baby the current user can access; `403` if the baby belongs to a different household.
 - **JSON enum serialization:** all enum-typed fields in API responses and requests serialize as **camelCase strings** (e.g. `AvatarColor.Sage` → `"sage"`). This is a global convention — apply it to any new enum added to the API surface.
+- **PATCH partial-update semantics** (first established by `PATCH /api/v1/events/{eventId}`): every request field is optional; `null` or omitted means "leave unchanged". `notes` is the one exception where an explicit empty string `""` clears the field (there is no separate "was this field provided" tracking — keeps DTOs as plain records). Apply this same convention to any future PATCH endpoint in this codebase.
 - Routing: all API routes are versioned under `/api/v1/*`; the SPA fallback guards on the `/api`
   prefix, so any unmatched `/api/*` route 404s and all other paths serve `index.html`.
 - Container listens on `$PORT` (Cloud Run injects `8080`).
