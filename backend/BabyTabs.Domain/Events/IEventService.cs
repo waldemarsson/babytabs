@@ -48,6 +48,20 @@ public interface IEventService
     /// read paths.</summary>
     public Task<Result<bool>> DeleteEventAsync(Guid userId, Guid eventId, CancellationToken ct = default);
 
+    /// <summary>Edits mutable event fields by id. Any <see langword="null"/> parameter leaves that
+    /// field unchanged; <paramref name="notes"/> explicitly clears when set to
+    /// <see cref="string.Empty"/>.</summary>
+    public Task<Result<EventRecord>> EditEventAsync(
+        Guid userId,
+        Guid eventId,
+        DateTimeOffset? startTime,
+        DateTimeOffset? endTime,
+        string? notes,
+        bool? pee,
+        bool? poop,
+        int? amountMl,
+        CancellationToken ct = default);
+
     /// <summary>Returns the recommended next breastfeeding side (<c>"left"</c>/<c>"right"</c>),
     /// or <see langword="null"/> when no completed breastfeed sessions exist.</summary>
     public Task<Result<BreastRecommendationResult>> GetBreastRecommendationAsync(

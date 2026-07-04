@@ -247,6 +247,106 @@ internal sealed class EfEventService(AppDbContext db, TimeProvider timeProvider,
     }
 
     /// <inheritdoc />
+    public async Task<Result<EventRecord>> EditEventAsync(
+        Guid userId,
+        Guid eventId,
+        DateTimeOffset? startTime,
+        DateTimeOffset? endTime,
+        string? notes,
+        bool? pee,
+        bool? poop,
+        int? amountMl,
+        CancellationToken ct = default)
+    {
+        var existingEvent = await db.Events.SingleOrDefaultAsync(ev => ev.Id == eventId && ev.DeletedAt == null, ct);
+        if (existingEvent is null)
+        {
+            return new NotFoundException($"Event '{eventId}' was not found.");
+        }
+
+        var authorized = await ResolveAuthorizedBabyAsync(userId, existingEvent.BabyId, ct);
+        if (!authorized.TryGetValue(out _, out var authError))
+        {
+            return authError;
+        }
+
+        var illegalField = FindIllegalField(existingEvent.Type, startTime, endTime, pee, poop, amountMl);
+        if (illegalField is not null)
+        {
+            return ValidationException.ForField(
+                illegalField,
+                $"{illegalField} is not editable for {existingEvent.Type.ToString().ToLowerInvariant()} events.");
+        }
+
+        if (existingEvent.Type == EventType.Feed)
+        {
+            var feedType = EventDataParsing.TryGetFeedType(existingEvent.Data, logger);
+            if (feedType != "bottle")
+            {
+                return new ValidationException("Breastfeed events are not editable. Delete and log a new event.");
+            }
+
+            if (amountMl is <= 0)
+            {
+                return ValidationException.ForField("amountMl", "amountMl must be greater than 0.");
+            }
+
+            if (amountMl.HasValue)
+            {
+                db.Entry(existingEvent).Property(ev => ev.Data).CurrentValue =
+                    JsonSerializer.Serialize(new BottleFeedData(amountMl.Value), JsonSerializerOptions.Web);
+            }
+        }
+
+        if (existingEvent.Type == EventType.Diaper && (pee.HasValue || poop.HasValue))
+        {
+            var currentData = EventDataParsing.TryDeserialize<DiaperData>(existingEvent.Data, logger) ?? new DiaperData(false, false);
+            var updatedData = currentData with
+            {
+                Pee = pee ?? currentData.Pee,
+                Poop = poop ?? currentData.Poop
+            };
+            db.Entry(existingEvent).Property(ev => ev.Data).CurrentValue = JsonSerializer.Serialize(updatedData, JsonSerializerOptions.Web);
+        }
+
+        if (existingEvent.Type == EventType.Sleep)
+        {
+            if (existingEvent.EndTime is null && endTime.HasValue)
+            {
+                return ValidationException.ForField("endTime", "Active sleep sessions must be stopped via stop sleep.");
+            }
+
+            var effectiveStart = startTime ?? existingEvent.StartTime;
+            var effectiveEnd = endTime ?? existingEvent.EndTime;
+            if (effectiveEnd is not null && effectiveEnd.Value < effectiveStart)
+            {
+                return ValidationException.ForField("endTime", "endTime must be greater than or equal to startTime.");
+            }
+
+            if (startTime.HasValue)
+            {
+                db.Entry(existingEvent).Property(ev => ev.StartTime).CurrentValue = startTime.Value;
+            }
+
+            if (endTime.HasValue)
+            {
+                db.Entry(existingEvent).Property(ev => ev.EndTime).CurrentValue = endTime.Value;
+            }
+        }
+
+        if (notes is not null)
+        {
+            db.Entry(existingEvent).Property(ev => ev.Notes).CurrentValue = notes;
+        }
+
+        var updatedAt = timeProvider.GetUtcNow();
+        db.Entry(existingEvent).Property(ev => ev.UpdatedAt).CurrentValue = updatedAt;
+        _ = await db.SaveChangesAsync(ct);
+
+        return await MapEventRecordWithLoggedByNameAsync(existingEvent, timeProvider.GetUtcNow(), ct);
+    }
+
+    /// <inheritdoc />
     public async Task<Result<BreastRecommendationResult>> GetBreastRecommendationAsync(
         Guid userId,
         Guid babyId,
@@ -554,6 +654,40 @@ internal sealed class EfEventService(AppDbContext db, TimeProvider timeProvider,
     }
 
     private static bool IsBreastSide(string side) => side is "left" or "right";
+
+    private static string? FindIllegalField(
+        EventType eventType,
+        DateTimeOffset? startTime,
+        DateTimeOffset? endTime,
+        bool? pee,
+        bool? poop,
+        int? amountMl) => eventType switch
+        {
+            EventType.Diaper => startTime.HasValue
+                ? "startTime"
+                : endTime.HasValue
+                    ? "endTime"
+                    : amountMl.HasValue
+                        ? "amountMl"
+                        : null,
+            EventType.Feed => startTime.HasValue
+                ? "startTime"
+                : endTime.HasValue
+                    ? "endTime"
+                    : pee.HasValue
+                        ? "pee"
+                        : poop.HasValue
+                            ? "poop"
+                            : null,
+            EventType.Sleep => amountMl.HasValue
+                ? "amountMl"
+                : pee.HasValue
+                    ? "pee"
+                    : poop.HasValue
+                        ? "poop"
+                        : null,
+            _ => null
+        };
 
     /// <summary>Sums only closed segments (excludes the still-open one, if any) so the Today card
     /// never reports a number that goes stale between requests — the frontend renders the active
