@@ -139,13 +139,21 @@
 					</svg>
 					<span>{t().today.diaperType.pee}</span>
 				</button>
-				<button class="tile" class:selected={selected === 'poop'} onclick={() => (selected = 'poop')}>
+				<button
+					class="tile"
+					class:selected={selected === 'poop'}
+					onclick={() => (selected = 'poop')}
+				>
 					<svg width="26" height="26" viewBox="0 0 26 26">
 						<circle cx="13" cy="13" r="10" fill="var(--color-diaper-poop)" />
 					</svg>
 					<span>{t().today.diaperType.poop}</span>
 				</button>
-				<button class="tile" class:selected={selected === 'both'} onclick={() => (selected = 'both')}>
+				<button
+					class="tile"
+					class:selected={selected === 'both'}
+					onclick={() => (selected = 'both')}
+				>
 					<svg width="26" height="26" viewBox="0 0 26 26">
 						<circle cx="10" cy="13" r="8" fill="var(--color-diaper-pee)" />
 						<circle cx="16" cy="13" r="8" fill="var(--color-diaper-poop)" opacity="0.9" />
