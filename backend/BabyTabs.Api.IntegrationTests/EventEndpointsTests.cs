@@ -8,6 +8,7 @@ using BabyTabs.Api.Events;
 using BabyTabs.Api.Households;
 using BabyTabs.Domain.Events;
 using BabyTabs.Infrastructure.Persistence;
+using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -270,6 +271,161 @@ public class EventEndpointsTests : IClassFixture<AuthApiFactory>
         Assert.Equal(HttpStatusCode.OK, events.StatusCode);
         var eventsBody = await events.Content.ReadFromJsonAsync<EventResponse[]>(AuthApiFactory.JsonOptions, TestContext.Current.CancellationToken);
         Assert.Empty(eventsBody!);
+    }
+
+    [Fact]
+    public async Task PatchEvent_Should_ReturnOk_AndReflectUpdatedFieldsInTodayAndEvents()
+    {
+        var (client, babyId) = await SignInWithBabyAsync();
+        var fedAt = new DateTimeOffset(2026, 7, 2, 10, 0, 0, TimeSpan.Zero);
+        var eventId = await SeedEventAsync(
+            babyId,
+            EventType.Feed,
+            fedAt,
+            fedAt,
+            """{"feedType":"bottle","amountMl":90}""");
+
+        var patch = await PatchWithCsrfAsync(client, $"/api/v1/events/{eventId}", new { amountMl = 120, notes = "edited" });
+
+        Assert.Equal(HttpStatusCode.OK, patch.StatusCode);
+        var updated = await patch.Content.ReadFromJsonAsync<EventResponse>(AuthApiFactory.JsonOptions, TestContext.Current.CancellationToken);
+        Assert.Equal("edited", updated!.Notes);
+        var detail = Assert.IsType<BottleDetailResponse>(updated.Detail);
+        Assert.Equal(120, detail.AmountMl);
+
+        var today = await client.GetAsync($"/api/v1/babies/{babyId}/today", TestContext.Current.CancellationToken);
+        Assert.Equal(HttpStatusCode.OK, today.StatusCode);
+        var todayBody = await today.Content.ReadFromJsonAsync<TodayResponse>(AuthApiFactory.JsonOptions, TestContext.Current.CancellationToken);
+        var lastFeed = Assert.IsType<BottleFeedSummaryResponse>(todayBody!.LastFeed);
+        Assert.Equal(120, lastFeed.AmountMl);
+
+        var events = await client.GetAsync($"/api/v1/babies/{babyId}/events?date=2026-07-02", TestContext.Current.CancellationToken);
+        Assert.Equal(HttpStatusCode.OK, events.StatusCode);
+        var eventsBody = await events.Content.ReadFromJsonAsync<EventResponse[]>(AuthApiFactory.JsonOptions, TestContext.Current.CancellationToken);
+        var updatedEvent = Assert.Single(eventsBody!);
+        Assert.Equal("edited", updatedEvent.Notes);
+        var updatedDetail = Assert.IsType<BottleDetailResponse>(updatedEvent.Detail);
+        Assert.Equal(120, updatedDetail.AmountMl);
+    }
+
+    [Fact]
+    public async Task PatchEvent_Should_ReturnValidationProblem_ForIllegalField()
+    {
+        var (client, babyId) = await SignInWithBabyAsync();
+        var changedAt = new DateTimeOffset(2026, 7, 2, 10, 0, 0, TimeSpan.Zero);
+        var eventId = await SeedEventAsync(
+            babyId,
+            EventType.Diaper,
+            changedAt,
+            changedAt,
+            """{"pee":true,"poop":false}""");
+
+        var patch = await PatchWithCsrfAsync(client, $"/api/v1/events/{eventId}", new { amountMl = 30 });
+
+        Assert.Equal(HttpStatusCode.UnprocessableEntity, patch.StatusCode);
+        var problem = await patch.Content.ReadFromJsonAsync<ValidationProblemDetails>(cancellationToken: TestContext.Current.CancellationToken);
+        Assert.NotNull(problem);
+        Assert.True(problem.Errors.ContainsKey("amountMl"));
+    }
+
+    [Fact]
+    public async Task PatchEvent_Should_ReturnValidationProblem_ForBreastfeedEvent()
+    {
+        var (client, babyId) = await SignInWithBabyAsync();
+        var start = new DateTimeOffset(2026, 7, 2, 8, 0, 0, TimeSpan.Zero);
+        var eventId = await SeedEventAsync(
+            babyId,
+            EventType.Feed,
+            start,
+            start.AddMinutes(10),
+            """{"feedType":"breast","segments":[{"side":"left","startedAt":"2026-07-02T08:00:00Z","endedAt":"2026-07-02T08:10:00Z"}]}""");
+
+        var patch = await PatchWithCsrfAsync(client, $"/api/v1/events/{eventId}", new { notes = "edit" });
+
+        Assert.Equal(HttpStatusCode.UnprocessableEntity, patch.StatusCode);
+    }
+
+    [Fact]
+    public async Task PatchEvent_Should_ReturnValidationProblem_WhenEditingEndTimeForActiveSleep()
+    {
+        var (client, babyId) = await SignInWithBabyAsync();
+        var start = new DateTimeOffset(2026, 7, 2, 8, 0, 0, TimeSpan.Zero);
+        var eventId = await SeedEventAsync(babyId, EventType.Sleep, start, null, "{}");
+
+        var patch = await PatchWithCsrfAsync(client, $"/api/v1/events/{eventId}", new { endTime = "2026-07-02T08:15:00Z" });
+
+        Assert.Equal(HttpStatusCode.UnprocessableEntity, patch.StatusCode);
+        var problem = await patch.Content.ReadFromJsonAsync<ValidationProblemDetails>(cancellationToken: TestContext.Current.CancellationToken);
+        Assert.NotNull(problem);
+        Assert.True(problem.Errors.ContainsKey("endTime"));
+    }
+
+    [Fact]
+    public async Task PatchEvent_Should_SucceedForEmptyBody_AndOnlyBumpUpdatedAt()
+    {
+        var (client, babyId) = await SignInWithBabyAsync();
+        var at = new DateTimeOffset(2026, 7, 2, 10, 0, 0, TimeSpan.Zero);
+        var eventId = await SeedEventAsync(
+            babyId,
+            EventType.Diaper,
+            at,
+            at,
+            """{"pee":true,"poop":false}""");
+
+        using var beforeScope = _factory.Services.CreateScope();
+        var beforeDb = beforeScope.ServiceProvider.GetRequiredService<AppDbContext>();
+        var before = await beforeDb.Events.SingleAsync(ev => ev.Id == eventId, TestContext.Current.CancellationToken);
+        var expectedUpdatedAt = _factory.TimeProvider.GetUtcNow();
+
+        var patch = await PatchWithCsrfAsync(client, $"/api/v1/events/{eventId}", new { });
+
+        Assert.Equal(HttpStatusCode.OK, patch.StatusCode);
+        var updated = await patch.Content.ReadFromJsonAsync<EventResponse>(AuthApiFactory.JsonOptions, TestContext.Current.CancellationToken);
+        Assert.NotNull(updated);
+        Assert.Equal(before.StartTime, updated.StartTime);
+        Assert.Equal(before.EndTime, updated.EndTime);
+        Assert.Equal(before.Notes, updated.Notes);
+
+        using var verifyScope = _factory.Services.CreateScope();
+        var db = verifyScope.ServiceProvider.GetRequiredService<AppDbContext>();
+        var persisted = await db.Events.SingleAsync(ev => ev.Id == eventId, TestContext.Current.CancellationToken);
+        Assert.Equal(before.StartTime, persisted.StartTime);
+        Assert.Equal(before.EndTime, persisted.EndTime);
+        Assert.Equal(before.Notes, persisted.Notes);
+        Assert.True((persisted.UpdatedAt - expectedUpdatedAt).Duration() < TimeSpan.FromMilliseconds(1));
+    }
+
+    [Fact]
+    public async Task PatchEvent_Should_ReturnNotFoundForbiddenAndDeletedErrors()
+    {
+        var (client, babyId, userId) = await SignInWithBabyAndUserAsync();
+        var (outsider, _) = await SignInWithBabyAsync();
+        var at = new DateTimeOffset(2026, 7, 2, 10, 0, 0, TimeSpan.Zero);
+        var eventId = await SeedEventAsync(
+            babyId,
+            EventType.Diaper,
+            at,
+            at,
+            """{"pee":true,"poop":false}""",
+            createdByUserId: userId);
+
+        var unknown = await PatchWithCsrfAsync(client, $"/api/v1/events/{Guid.NewGuid()}", new { notes = "x" });
+        Assert.Equal(HttpStatusCode.NotFound, unknown.StatusCode);
+
+        var forbidden = await PatchWithCsrfAsync(outsider, $"/api/v1/events/{eventId}", new { notes = "x" });
+        Assert.Equal(HttpStatusCode.Forbidden, forbidden.StatusCode);
+
+        var deletedAt = DateTimeOffset.UtcNow;
+        using (var scope = _factory.Services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+            var existing = await db.Events.SingleAsync(ev => ev.Id == eventId, TestContext.Current.CancellationToken);
+            db.Entry(existing).Property(ev => ev.DeletedAt).CurrentValue = deletedAt;
+            _ = await db.SaveChangesAsync(TestContext.Current.CancellationToken);
+        }
+
+        var deleted = await PatchWithCsrfAsync(client, $"/api/v1/events/{eventId}", new { notes = "x" });
+        Assert.Equal(HttpStatusCode.NotFound, deleted.StatusCode);
     }
 
     private async Task<(HttpClient Client, Guid BabyId)> SignInWithBabyAsync()

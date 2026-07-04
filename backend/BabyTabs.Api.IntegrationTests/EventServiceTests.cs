@@ -950,6 +950,432 @@ public class EventServiceTests : IClassFixture<AuthApiFactory>
     }
 
     [Fact]
+    public async Task EditEventAsync_Should_UpdateDiaperFields_AndRecomputeTodayCounts()
+    {
+        var (userId, babyId) = await CreateUserWithBabyAsync();
+        var now = _factory.TimeProvider.GetUtcNow();
+        var changedAt = new DateTimeOffset(now.Year, now.Month, now.Day, 9, 0, 0, TimeSpan.Zero);
+        var eventId = await SeedEventAndGetIdAsync(
+            babyId,
+            userId,
+            EventType.Diaper,
+            changedAt,
+            changedAt,
+            SerializeDiaperData(new DiaperData(true, false)));
+        var expectedUpdatedAt = _factory.TimeProvider.GetUtcNow();
+        using var scope = _factory.Services.CreateScope();
+        var service = scope.ServiceProvider.GetRequiredService<IEventService>();
+
+        var result = await service.EditEventAsync(
+            userId,
+            eventId,
+            null,
+            null,
+            string.Empty,
+            false,
+            false,
+            null,
+            TestContext.Current.CancellationToken);
+
+        Assert.True(result.TryGetValue(out var updated, out _));
+        Assert.Equal(string.Empty, updated.Notes);
+        var detail = Assert.IsType<DiaperDetailRecord>(updated.Detail);
+        Assert.Equal("nothing", detail.DiaperType);
+
+        var today = await service.GetTodayAsync(userId, babyId, TestContext.Current.CancellationToken);
+        Assert.True(today.TryGetValue(out var summary, out _));
+        Assert.Equal("nothing", summary.LastDiaper!.DiaperType);
+        Assert.Equal(new DiaperCounts(1, 0, 0, 1), summary.DiaperCounts);
+
+        using var verifyScope = _factory.Services.CreateScope();
+        var db = verifyScope.ServiceProvider.GetRequiredService<AppDbContext>();
+        var persisted = await db.Events.SingleAsync(ev => ev.Id == eventId, TestContext.Current.CancellationToken);
+        Assert.True((persisted.UpdatedAt - expectedUpdatedAt).Duration() < TimeSpan.FromMilliseconds(1));
+        Assert.Null(persisted.DeletedAt);
+    }
+
+    [Fact]
+    public async Task EditEventAsync_Should_UpdateBottleAmountAndNotes_AndReflectInToday()
+    {
+        var (userId, babyId) = await CreateUserWithBabyAsync();
+        var fedAt = new DateTimeOffset(2026, 7, 3, 10, 0, 0, TimeSpan.Zero);
+        var eventId = await SeedEventAndGetIdAsync(
+            babyId,
+            userId,
+            EventType.Feed,
+            fedAt,
+            fedAt,
+            SerializeBottleFeedData(new BottleFeedData(90)));
+        using var scope = _factory.Services.CreateScope();
+        var service = scope.ServiceProvider.GetRequiredService<IEventService>();
+
+        var result = await service.EditEventAsync(
+            userId,
+            eventId,
+            null,
+            null,
+            "after nap",
+            null,
+            null,
+            120,
+            TestContext.Current.CancellationToken);
+
+        Assert.True(result.TryGetValue(out var updated, out _));
+        Assert.Equal("after nap", updated.Notes);
+        var detail = Assert.IsType<BottleDetailRecord>(updated.Detail);
+        Assert.Equal(120, detail.AmountMl);
+
+        var today = await service.GetTodayAsync(userId, babyId, TestContext.Current.CancellationToken);
+        Assert.True(today.TryGetValue(out var summary, out _));
+        var bottle = Assert.IsType<BottleFeedSummary>(summary.LastFeed);
+        Assert.Equal(120, bottle.AmountMl);
+    }
+
+    [Theory]
+    [InlineData(0)]
+    [InlineData(-1)]
+    public async Task EditEventAsync_Should_ReturnValidationError_WhenBottleAmountIsNotPositive(int amountMl)
+    {
+        var (userId, babyId) = await CreateUserWithBabyAsync();
+        var fedAt = new DateTimeOffset(2026, 7, 3, 10, 0, 0, TimeSpan.Zero);
+        var eventId = await SeedEventAndGetIdAsync(
+            babyId,
+            userId,
+            EventType.Feed,
+            fedAt,
+            fedAt,
+            SerializeBottleFeedData(new BottleFeedData(90)));
+        using var scope = _factory.Services.CreateScope();
+        var service = scope.ServiceProvider.GetRequiredService<IEventService>();
+
+        var result = await service.EditEventAsync(
+            userId,
+            eventId,
+            null,
+            null,
+            null,
+            null,
+            null,
+            amountMl,
+            TestContext.Current.CancellationToken);
+
+        Assert.False(result.TryGetValue(out _, out var error));
+        var validation = Assert.IsType<ValidationException>(error);
+        Assert.NotNull(validation.Failures);
+        Assert.True(validation.Failures.ContainsKey("amountMl"));
+
+        using var verifyScope = _factory.Services.CreateScope();
+        var db = verifyScope.ServiceProvider.GetRequiredService<AppDbContext>();
+        var persisted = await db.Events.SingleAsync(ev => ev.Id == eventId, TestContext.Current.CancellationToken);
+        var data = JsonSerializer.Deserialize<BottleFeedData>(persisted.Data, JsonSerializerOptions.Web);
+        Assert.Equal(90, data!.AmountMl);
+    }
+
+    [Fact]
+    public async Task EditEventAsync_Should_UpdateCompletedSleepTimes_AndDuration()
+    {
+        var (userId, babyId) = await CreateUserWithBabyAsync();
+        var start = new DateTimeOffset(2026, 7, 3, 8, 0, 0, TimeSpan.Zero);
+        var eventId = await SeedEventAndGetIdAsync(babyId, userId, EventType.Sleep, start, start.AddMinutes(60), "{}");
+        var updatedStart = start.AddMinutes(10);
+        var updatedEnd = start.AddMinutes(70);
+        using var scope = _factory.Services.CreateScope();
+        var service = scope.ServiceProvider.GetRequiredService<IEventService>();
+
+        var result = await service.EditEventAsync(
+            userId,
+            eventId,
+            updatedStart,
+            updatedEnd,
+            null,
+            null,
+            null,
+            null,
+            TestContext.Current.CancellationToken);
+
+        Assert.True(result.TryGetValue(out var updated, out _));
+        Assert.Equal(updatedStart, updated.StartTime);
+        Assert.Equal(updatedEnd, updated.EndTime);
+        var detail = Assert.IsType<SleepDetailRecord>(updated.Detail);
+        Assert.Equal(60, detail.DurationMinutes);
+
+        var today = await service.GetTodayAsync(userId, babyId, TestContext.Current.CancellationToken);
+        Assert.True(today.TryGetValue(out var summary, out _));
+        Assert.Equal(60, summary.LastSleep!.DurationMinutes);
+    }
+
+    [Fact]
+    public async Task EditEventAsync_Should_ReturnValidationError_WhenSleepEndBeforeStart()
+    {
+        var (userId, babyId) = await CreateUserWithBabyAsync();
+        var start = new DateTimeOffset(2026, 7, 3, 8, 0, 0, TimeSpan.Zero);
+        var eventId = await SeedEventAndGetIdAsync(babyId, userId, EventType.Sleep, start, start.AddMinutes(60), "{}");
+        using var scope = _factory.Services.CreateScope();
+        var service = scope.ServiceProvider.GetRequiredService<IEventService>();
+
+        var result = await service.EditEventAsync(
+            userId,
+            eventId,
+            start.AddMinutes(30),
+            start.AddMinutes(20),
+            null,
+            null,
+            null,
+            null,
+            TestContext.Current.CancellationToken);
+
+        Assert.False(result.TryGetValue(out _, out var error));
+        var validation = Assert.IsType<ValidationException>(error);
+        Assert.NotNull(validation.Failures);
+        Assert.True(validation.Failures.ContainsKey("endTime"));
+    }
+
+    [Fact]
+    public async Task EditEventAsync_Should_RejectEditingEndTime_ForActiveSleepSession()
+    {
+        var (userId, babyId) = await CreateUserWithBabyAsync();
+        var start = new DateTimeOffset(2026, 7, 3, 8, 0, 0, TimeSpan.Zero);
+        var eventId = await SeedEventAndGetIdAsync(babyId, userId, EventType.Sleep, start, null, "{}");
+        using var scope = _factory.Services.CreateScope();
+        var service = scope.ServiceProvider.GetRequiredService<IEventService>();
+
+        var result = await service.EditEventAsync(
+            userId,
+            eventId,
+            null,
+            start.AddMinutes(10),
+            null,
+            null,
+            null,
+            null,
+            TestContext.Current.CancellationToken);
+
+        Assert.False(result.TryGetValue(out _, out var error));
+        var validation = Assert.IsType<ValidationException>(error);
+        Assert.NotNull(validation.Failures);
+        Assert.True(validation.Failures.ContainsKey("endTime"));
+    }
+
+    [Fact]
+    public async Task EditEventAsync_Should_AllowEditingStartTime_ForActiveSleepSession()
+    {
+        var (userId, babyId) = await CreateUserWithBabyAsync();
+        var start = new DateTimeOffset(2026, 7, 3, 8, 0, 0, TimeSpan.Zero);
+        var eventId = await SeedEventAndGetIdAsync(babyId, userId, EventType.Sleep, start, null, "{}");
+        var updatedStart = start.AddMinutes(-15);
+        using var scope = _factory.Services.CreateScope();
+        var service = scope.ServiceProvider.GetRequiredService<IEventService>();
+
+        var result = await service.EditEventAsync(
+            userId,
+            eventId,
+            updatedStart,
+            null,
+            null,
+            null,
+            null,
+            null,
+            TestContext.Current.CancellationToken);
+
+        Assert.True(result.TryGetValue(out var updated, out _));
+        Assert.Equal(updatedStart, updated.StartTime);
+        Assert.Null(updated.EndTime);
+    }
+
+    [Fact]
+    public async Task EditEventAsync_Should_ReturnValidationError_ForFieldIllegalForEventType()
+    {
+        var (userId, babyId) = await CreateUserWithBabyAsync();
+        var at = new DateTimeOffset(2026, 7, 3, 12, 0, 0, TimeSpan.Zero);
+        var diaperId = await SeedEventAndGetIdAsync(
+            babyId,
+            userId,
+            EventType.Diaper,
+            at,
+            at,
+            SerializeDiaperData(new DiaperData(true, false)));
+        using var scope = _factory.Services.CreateScope();
+        var service = scope.ServiceProvider.GetRequiredService<IEventService>();
+
+        var result = await service.EditEventAsync(
+            userId,
+            diaperId,
+            null,
+            null,
+            null,
+            null,
+            null,
+            45,
+            TestContext.Current.CancellationToken);
+
+        Assert.False(result.TryGetValue(out _, out var error));
+        var validation = Assert.IsType<ValidationException>(error);
+        Assert.NotNull(validation.Failures);
+        Assert.True(validation.Failures.ContainsKey("amountMl"));
+    }
+
+    [Fact]
+    public async Task EditEventAsync_Should_ReturnValidationError_ForBreastfeedEvent()
+    {
+        var (userId, babyId) = await CreateUserWithBabyAsync();
+        var start = new DateTimeOffset(2026, 7, 3, 12, 0, 0, TimeSpan.Zero);
+        var data = new BreastFeedData([new BreastSegment("left", start, start.AddMinutes(12))]);
+        var eventId = await SeedEventAndGetIdAsync(
+            babyId,
+            userId,
+            EventType.Feed,
+            start,
+            start.AddMinutes(12),
+            SerializeBreastFeedData(data));
+        using var scope = _factory.Services.CreateScope();
+        var service = scope.ServiceProvider.GetRequiredService<IEventService>();
+
+        var result = await service.EditEventAsync(
+            userId,
+            eventId,
+            null,
+            null,
+            "cannot edit",
+            null,
+            null,
+            null,
+            TestContext.Current.CancellationToken);
+
+        Assert.False(result.TryGetValue(out _, out var error));
+        _ = Assert.IsType<ValidationException>(error);
+    }
+
+    [Fact]
+    public async Task EditEventAsync_Should_ReturnNotFound_ForUnknownEvent()
+    {
+        var (userId, _) = await CreateUserWithBabyAsync();
+        using var scope = _factory.Services.CreateScope();
+        var service = scope.ServiceProvider.GetRequiredService<IEventService>();
+
+        var result = await service.EditEventAsync(
+            userId,
+            Guid.NewGuid(),
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            TestContext.Current.CancellationToken);
+
+        Assert.False(result.TryGetValue(out _, out var error));
+        _ = Assert.IsType<NotFoundException>(error);
+    }
+
+    [Fact]
+    public async Task EditEventAsync_Should_ReturnForbidden_ForEventInAnotherHousehold()
+    {
+        var (userId, babyId) = await CreateUserWithBabyAsync();
+        var (outsiderId, _) = await CreateUserWithBabyAsync();
+        var at = new DateTimeOffset(2026, 7, 3, 12, 0, 0, TimeSpan.Zero);
+        var eventId = await SeedEventAndGetIdAsync(
+            babyId,
+            userId,
+            EventType.Diaper,
+            at,
+            at,
+            SerializeDiaperData(new DiaperData(true, false)));
+        using var scope = _factory.Services.CreateScope();
+        var service = scope.ServiceProvider.GetRequiredService<IEventService>();
+
+        var result = await service.EditEventAsync(
+            outsiderId,
+            eventId,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            TestContext.Current.CancellationToken);
+
+        Assert.False(result.TryGetValue(out _, out var error));
+        _ = Assert.IsType<ForbiddenException>(error);
+    }
+
+    [Fact]
+    public async Task EditEventAsync_Should_ReturnNotFound_ForAlreadyDeletedEvent()
+    {
+        var (userId, babyId) = await CreateUserWithBabyAsync();
+        var at = new DateTimeOffset(2026, 7, 3, 12, 0, 0, TimeSpan.Zero);
+        var eventId = await SeedEventAndGetIdAsync(
+            babyId,
+            userId,
+            EventType.Diaper,
+            at,
+            at,
+            SerializeDiaperData(new DiaperData(true, false)),
+            deletedAt: DateTimeOffset.UtcNow);
+        using var scope = _factory.Services.CreateScope();
+        var service = scope.ServiceProvider.GetRequiredService<IEventService>();
+
+        var result = await service.EditEventAsync(
+            userId,
+            eventId,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            TestContext.Current.CancellationToken);
+
+        Assert.False(result.TryGetValue(out _, out var error));
+        _ = Assert.IsType<NotFoundException>(error);
+    }
+
+    [Fact]
+    public async Task EditEventAsync_Should_SucceedForEmptyPatch_AndOnlyBumpUpdatedAt()
+    {
+        var (userId, babyId) = await CreateUserWithBabyAsync();
+        var at = new DateTimeOffset(2026, 7, 3, 12, 0, 0, TimeSpan.Zero);
+        var eventId = await SeedEventAndGetIdAsync(
+            babyId,
+            userId,
+            EventType.Diaper,
+            at,
+            at,
+            SerializeDiaperData(new DiaperData(true, false)));
+        using var beforeScope = _factory.Services.CreateScope();
+        var beforeDb = beforeScope.ServiceProvider.GetRequiredService<AppDbContext>();
+        var before = await beforeDb.Events.SingleAsync(ev => ev.Id == eventId, TestContext.Current.CancellationToken);
+        var expectedUpdatedAt = _factory.TimeProvider.GetUtcNow();
+        using var scope = _factory.Services.CreateScope();
+        var service = scope.ServiceProvider.GetRequiredService<IEventService>();
+
+        var result = await service.EditEventAsync(
+            userId,
+            eventId,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            TestContext.Current.CancellationToken);
+
+        Assert.True(result.TryGetValue(out var updated, out _));
+        Assert.Equal(before.StartTime, updated.StartTime);
+        Assert.Equal(before.EndTime, updated.EndTime);
+        Assert.Equal(before.Notes, updated.Notes);
+        var detail = Assert.IsType<DiaperDetailRecord>(updated.Detail);
+        Assert.Equal("pee", detail.DiaperType);
+
+        using var verifyScope = _factory.Services.CreateScope();
+        var db = verifyScope.ServiceProvider.GetRequiredService<AppDbContext>();
+        var persisted = await db.Events.SingleAsync(ev => ev.Id == eventId, TestContext.Current.CancellationToken);
+        Assert.Equal(before.StartTime, persisted.StartTime);
+        Assert.Equal(before.EndTime, persisted.EndTime);
+        Assert.Equal(before.Notes, persisted.Notes);
+        Assert.True((persisted.UpdatedAt - expectedUpdatedAt).Duration() < TimeSpan.FromMilliseconds(1));
+    }
+
+    [Fact]
     public async Task GetTodayAsync_Should_ReturnNotFound_ForUnknownBaby()
     {
         var (userId, _) = await CreateUserWithBabyAsync();
