@@ -64,6 +64,7 @@ export interface EventResponse {
 	endTime: string | null;
 	notes: string | null;
 	detail: EventDetailResponse;
+	loggedByName: string | null;
 }
 
 export async function getToday(babyId: string): Promise<TodayResponse> {

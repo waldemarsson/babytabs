@@ -71,7 +71,7 @@ which resets on reload and never touches the server) into the real product descr
 | R5 — Sleep start/stop + wire sleep flow | ✅ done |
 | R6 — Breastfeed start/switch/finish + recommendation + wire breastfeed flow | ✅ done |
 | R7 — Edit/delete events | 🔶 partial — delete shipped; PATCH/edit pending |
-| R8 — "Who logged it" attribution in timeline/Today responses | ⬜ not started |
+| R8 — "Who logged it" attribution in timeline/Today responses | ✅ done — timeline attribution shipped; Today summary cards out of scope (UI never showed attribution there) |
 | R9 — PWA (manifest, service worker, install, icons) | ⬜ not started |
 | R10 — Dark mode & accessibility audit | ⬜ not started |
 | R11 — Remove mock module + full MVP acceptance pass | ⬜ not started |
