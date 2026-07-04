@@ -73,13 +73,19 @@ internal sealed class EfEventService(AppDbContext db, TimeProvider timeProvider,
         // accepted simplification, not a bug.
         var (dayStart, dayEnd) = UtcDayRange(forDate);
 
-        var events = await db.Events
-            .Where(e => e.BabyId == babyId && e.DeletedAt == null && e.StartTime >= dayStart && e.StartTime < dayEnd)
-            .OrderByDescending(e => e.StartTime)
+        var eventsWithLoggedByNames = await (
+            from ev in db.Events
+            where ev.BabyId == babyId && ev.DeletedAt == null && ev.StartTime >= dayStart && ev.StartTime < dayEnd
+            join user in db.Users on ev.CreatedByUserId equals user.Id into users
+            from user in users.DefaultIfEmpty()
+            orderby ev.StartTime descending
+            select new { Event = ev, user.Name })
             .ToListAsync(ct);
 
         var now = timeProvider.GetUtcNow();
-        return events.Select(e => MapEventRecord(e, now)).ToList();
+        return eventsWithLoggedByNames
+            .Select(e => MapEventRecord(e.Event, now, e.Name))
+            .ToList();
     }
 
     /// <inheritdoc />
@@ -112,7 +118,7 @@ internal sealed class EfEventService(AppDbContext db, TimeProvider timeProvider,
         _ = db.Events.Add(diaperEvent);
         _ = await db.SaveChangesAsync(ct);
 
-        return MapEventRecord(diaperEvent, timeProvider.GetUtcNow());
+        return await MapEventRecordWithLoggedByNameAsync(diaperEvent, timeProvider.GetUtcNow(), ct);
     }
 
     /// <inheritdoc />
@@ -149,7 +155,7 @@ internal sealed class EfEventService(AppDbContext db, TimeProvider timeProvider,
         _ = db.Events.Add(bottleEvent);
         _ = await db.SaveChangesAsync(ct);
 
-        return MapEventRecord(bottleEvent, timeProvider.GetUtcNow());
+        return await MapEventRecordWithLoggedByNameAsync(bottleEvent, timeProvider.GetUtcNow(), ct);
     }
 
     /// <inheritdoc />
@@ -181,7 +187,7 @@ internal sealed class EfEventService(AppDbContext db, TimeProvider timeProvider,
             return new ConflictException("An active sleep session already exists for this baby.");
         }
 
-        return MapEventRecord(sleepEvent, timeProvider.GetUtcNow());
+        return await MapEventRecordWithLoggedByNameAsync(sleepEvent, timeProvider.GetUtcNow(), ct);
     }
 
     /// <inheritdoc />
@@ -214,7 +220,7 @@ internal sealed class EfEventService(AppDbContext db, TimeProvider timeProvider,
         db.Entry(sleepEvent).Property(ev => ev.UpdatedAt).CurrentValue = endedAt;
         _ = await db.SaveChangesAsync(ct);
 
-        return MapEventRecord(sleepEvent, timeProvider.GetUtcNow());
+        return await MapEventRecordWithLoggedByNameAsync(sleepEvent, timeProvider.GetUtcNow(), ct);
     }
 
     /// <inheritdoc />
@@ -366,7 +372,7 @@ internal sealed class EfEventService(AppDbContext db, TimeProvider timeProvider,
         db.Entry(resolved.Event).Property(ev => ev.UpdatedAt).CurrentValue = endedAt;
         _ = await db.SaveChangesAsync(ct);
 
-        return MapEventRecord(resolved.Event, timeProvider.GetUtcNow());
+        return await MapEventRecordWithLoggedByNameAsync(resolved.Event, timeProvider.GetUtcNow(), ct);
     }
 
     private static (DateTimeOffset Start, DateTimeOffset End) UtcDayRange(DateOnly date)
@@ -557,8 +563,20 @@ internal sealed class EfEventService(AppDbContext db, TimeProvider timeProvider,
             .Where(s => s.Side == side && s.EndedAt is not null)
             .Sum(s => (s.EndedAt!.Value - s.StartedAt).TotalMinutes));
 
-    private EventRecord MapEventRecord(BabyEvent ev, DateTimeOffset now) =>
-        new(ev.Id, ev.Type, ev.StartTime, ev.EndTime, ev.Notes, MapDetail(ev, now));
+    private async Task<EventRecord> MapEventRecordWithLoggedByNameAsync(BabyEvent ev, DateTimeOffset now, CancellationToken ct)
+    {
+        var loggedByName = await ResolveLoggedByNameAsync(ev.CreatedByUserId, ct);
+        return MapEventRecord(ev, now, loggedByName);
+    }
+
+    private async Task<string?> ResolveLoggedByNameAsync(Guid createdByUserId, CancellationToken ct) =>
+        await db.Users
+            .Where(user => user.Id == createdByUserId)
+            .Select(user => user.Name)
+            .SingleOrDefaultAsync(ct);
+
+    private EventRecord MapEventRecord(BabyEvent ev, DateTimeOffset now, string? loggedByName) =>
+        new(ev.Id, ev.Type, ev.StartTime, ev.EndTime, ev.Notes, MapDetail(ev, now), loggedByName);
 
     private EventDetailRecord MapDetail(BabyEvent ev, DateTimeOffset now) => ev.Type switch
     {
