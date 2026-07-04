@@ -120,7 +120,14 @@ public static class EventEndpoints
     /// private) so other write endpoints in this project — e.g. <c>DiaperEndpoints</c> — can
     /// reuse this mapping for their POST responses instead of duplicating it.</summary>
     internal static EventResponse ToEventResponse(EventRecord record) =>
-        new(record.Id, record.Type, record.StartTime, record.EndTime, record.Notes, ToEventDetailResponse(record.Detail));
+        new(
+            record.Id,
+            record.Type,
+            record.StartTime,
+            record.EndTime,
+            record.Notes,
+            ToEventDetailResponse(record.Detail),
+            record.LoggedByName);
 
     private static EventDetailResponse ToEventDetailResponse(EventDetailRecord detail) => detail switch
     {
@@ -210,13 +217,15 @@ public record BreastFeedSummaryResponse(
 /// <param name="EndTime">End timestamp; <see langword="null"/> if still active.</param>
 /// <param name="Notes">Optional free-text note.</param>
 /// <param name="Detail">Type-specific display detail.</param>
+/// <param name="LoggedByName">Display name of the user who created the event, when available.</param>
 public record EventResponse(
     Guid Id,
     EventType Type,
     DateTimeOffset StartTime,
     DateTimeOffset? EndTime,
     string? Notes,
-    EventDetailResponse Detail);
+    EventDetailResponse Detail,
+    string? LoggedByName);
 
 /// <summary>Base type for a timeline entry's type-specific display detail, discriminated by <c>kind</c>.</summary>
 [JsonPolymorphic(TypeDiscriminatorPropertyName = "kind")]

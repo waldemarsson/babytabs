@@ -7,13 +7,15 @@ namespace BabyTabs.Domain.Events;
 /// <param name="EndTime">End timestamp; <see langword="null"/> if still active.</param>
 /// <param name="Notes">Optional free-text note.</param>
 /// <param name="Detail">Type-specific display detail.</param>
+/// <param name="LoggedByName">Display name of the user who created the event, when available.</param>
 public sealed record EventRecord(
     Guid Id,
     EventType Type,
     DateTimeOffset StartTime,
     DateTimeOffset? EndTime,
     string? Notes,
-    EventDetailRecord Detail);
+    EventDetailRecord Detail,
+    string? LoggedByName);
 
 /// <summary>Base type for a timeline entry's type-specific display detail.</summary>
 public abstract record EventDetailRecord;
