@@ -59,6 +59,19 @@ public class DiaperEndpointsTests : IClassFixture<AuthApiFactory>
     }
 
     [Fact]
+    public async Task PostDiapers_Should_ReturnLoggedByName_ForActingUser()
+    {
+        var (client, babyId) = await SignInWithBabyAsync();
+        await SetMyNameAsync(client, "Maya");
+
+        var post = await PostWithCsrfAsync(client, $"/api/v1/babies/{babyId}/diapers", new { pee = true, poop = false });
+
+        Assert.Equal(HttpStatusCode.OK, post.StatusCode);
+        var postBody = await post.Content.ReadFromJsonAsync<EventResponse>(AuthApiFactory.JsonOptions, TestContext.Current.CancellationToken);
+        Assert.Equal("Maya", postBody!.LoggedByName);
+    }
+
+    [Fact]
     public async Task PostDiapers_Should_HonorExplicitChangedAt()
     {
         var (client, babyId) = await SignInWithBabyAsync();
@@ -148,5 +161,17 @@ public class DiaperEndpointsTests : IClassFixture<AuthApiFactory>
         };
         request.Headers.Add("X-CSRF-TOKEN", antiforgery!.Token);
         return await client.SendAsync(request);
+    }
+
+    private static async Task SetMyNameAsync(HttpClient client, string name)
+    {
+        var antiforgery = await client.GetFromJsonAsync<AntiforgeryTokenResponse>("/api/v1/auth/antiforgery");
+        using var request = new HttpRequestMessage(HttpMethod.Patch, "/api/v1/auth/me")
+        {
+            Content = JsonContent.Create(new { name })
+        };
+        request.Headers.Add("X-CSRF-TOKEN", antiforgery!.Token);
+        var response = await client.SendAsync(request);
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
     }
 }
