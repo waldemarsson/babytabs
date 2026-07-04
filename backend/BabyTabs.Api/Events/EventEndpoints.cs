@@ -24,6 +24,8 @@ public static class EventEndpoints
         var mutationGroup = endpoints.MapGroup(string.Empty).RequireAuthorization();
         _ = mutationGroup.MapDelete("/events/{eventId:guid}", DeleteEventAsync)
             .AddEndpointFilter<AntiforgeryEndpointFilter>();
+        _ = mutationGroup.MapPatch("/events/{eventId:guid}", EditEventAsync)
+            .AddEndpointFilter<AntiforgeryEndpointFilter>();
 
         return endpoints;
     }
@@ -78,6 +80,32 @@ public static class EventEndpoints
 
         var result = await eventService.DeleteEventAsync(userId, eventId, cancellationToken);
         return await result.ToHttpResultAsync(_ => Task.FromResult(Results.NoContent()));
+    }
+
+    private static async Task<IResult> EditEventAsync(
+        Guid eventId,
+        EditEventRequest request,
+        ClaimsPrincipal user,
+        IEventService eventService,
+        CancellationToken cancellationToken)
+    {
+        if (!user.TryGetUserId(out var userId))
+        {
+            return Results.Unauthorized();
+        }
+
+        var result = await eventService.EditEventAsync(
+            userId,
+            eventId,
+            request.StartTime,
+            request.EndTime,
+            request.Notes,
+            request.Pee,
+            request.Poop,
+            request.AmountMl,
+            cancellationToken);
+        return await result.ToHttpResultAsync(record =>
+            Task.FromResult(Results.Ok(ToEventResponse(record))));
     }
 
     private static TodayResponse ToTodayResponse(TodaySummary summary) =>
@@ -254,3 +282,18 @@ public record BreastfeedDetailResponse(int DurationMinutes, int LeftMinutes, int
 /// <summary>Diaper timeline detail.</summary>
 /// <param name="DiaperType">One of <c>"pee"</c>, <c>"poop"</c>, <c>"both"</c>, <c>"nothing"</c>.</param>
 public record DiaperDetailResponse(string DiaperType) : EventDetailResponse;
+
+/// <summary>Request body for <c>PATCH /events/{eventId}</c>.</summary>
+/// <param name="StartTime">New start time for sleep events; <see langword="null"/> leaves unchanged.</param>
+/// <param name="EndTime">New end time for completed sleep events; <see langword="null"/> leaves unchanged.</param>
+/// <param name="Notes">Updated notes; <see cref="string.Empty"/> clears the value.</param>
+/// <param name="Pee">Updated diaper pee value for diaper events; <see langword="null"/> leaves unchanged.</param>
+/// <param name="Poop">Updated diaper poop value for diaper events; <see langword="null"/> leaves unchanged.</param>
+/// <param name="AmountMl">Updated bottle amount for bottle-feed events; <see langword="null"/> leaves unchanged.</param>
+public record EditEventRequest(
+    DateTimeOffset? StartTime,
+    DateTimeOffset? EndTime,
+    string? Notes,
+    bool? Pee,
+    bool? Poop,
+    int? AmountMl);
