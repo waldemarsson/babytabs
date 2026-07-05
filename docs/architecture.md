@@ -159,3 +159,29 @@ thin public wrappers in `BabyTabs.Infrastructure`:
 **Integration tests** (`BabyTabs.Api.IntegrationTests`) receive an `[InternalsVisibleTo]` grant
 from `BabyTabs.Infrastructure.csproj` so test helpers can seed data directly through
 `AppDbContext`. No other project has this grant.
+
+## 8. PWA — manifest, service worker, icons
+
+**Approach:** manual `frontend/static/manifest.json` + `frontend/static/sw.js`; no Vite PWA
+plugin. The service worker is registered in `app.html`.
+
+**Cache strategy:**
+- *Cache-first* for all app-shell assets (HTML, JS, CSS discovered from `/` and `/index.html`
+  at install time via `Promise.allSettled` — individual asset failures don't abort the install).
+- *Network-only* for every request matching `/api/**` — cached API responses would serve stale
+  data, which is worse than a network error.
+- *Navigation fallback* to `/` for offline document navigations (SPA routing).
+
+**⚠ Deploy requirement — bump `CACHE_NAME` on every deploy:** `sw.js` uses the constant
+`CACHE_NAME = 'babytabs-shell-v1'`. Old caches are deleted on `activate` only when the name
+differs from the current install. If `CACHE_NAME` is not changed between deploys, users with an
+active SW will continue serving stale shell assets from the previous deploy. Increment the
+version suffix (`-v1`, `-v2`, …) in `sw.js` for every production deployment. A TODO in `sw.js`
+tracks automating this in CI/CD.
+
+**Icon regeneration (`sips` — macOS only):** the icon set (`icon-192.png`, `icon-512.png`,
+`icon-512-maskable.png` in `frontend/static/icons/`) was generated from `frontend/static/icon.png`
+using the macOS-built-in `sips` tool. `sips` is not available on Linux/CI. To regenerate icons
+on a non-macOS machine use any equivalent tool (e.g. `sharp`, ImageMagick `convert`, or Squoosh)
+to resize `icon.png` to 192×192 and 512×512; use the 512×512 output for both the `any` and
+`maskable` icon entries in `manifest.json`.
