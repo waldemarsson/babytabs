@@ -72,7 +72,7 @@ which resets on reload and never touches the server) into the real product descr
 | R6 — Breastfeed start/switch/finish + recommendation + wire breastfeed flow | ✅ done |
 | R7 — Edit/delete events | ✅ done |
 | R8 — "Who logged it" attribution in timeline/Today responses | ✅ done — timeline attribution shipped; Today summary cards out of scope (UI never showed attribution there) |
-| R9 — PWA (manifest, service worker, install, icons) | ⬜ not started |
+| R9 — PWA (manifest, service worker, install, icons) | ✅ done — manifest, app-shell SW (`babytabs-shell-v1`), icons (192/512/512-maskable), SW registered in `app.html`; see `docs/architecture.md` §8 for deploy and icon-regeneration notes |
 | R10 — Dark mode & accessibility audit | ⬜ not started |
 | R11 — Remove mock module + full MVP acceptance pass | ⬜ not started |
 | R12 — Playwright e2e test suite (deferred from R1) | ⬜ not started |
