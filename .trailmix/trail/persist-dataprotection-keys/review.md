@@ -1,0 +1,38 @@
+---
+slug: persist-dataprotection-keys
+waypoint: review
+status: approved
+updated: 2026-07-07
+---
+Strengths: The fix is correctly scoped and matches the plan almost line-for-line — package/`FrameworkReference` in `BabyTabs.Infrastructure.csproj:10,23`, `IDataProtectionKeyContext` + `DbSet<DataProtectionKey>` on `AppDbContext.cs:31-32`, single `AddDataProtection().PersistKeysToDbContext<AppDbContext>().SetApplicationName("BabyTabs")` registration in `DependencyInjection.cs:37-40`, and a migration whose schema matches Microsoft's canonical `DataProtectionKey` model exactly (no missing index — the built-in EF Core store does an unfiltered full-table read, so none is needed). The architecture boundary is respected: `AppDbContext` stays `internal`, `InternalsVisibleTo` list is unchanged, and the DI registration correctly lives in `Infrastructure` rather than poking a hole for `BabyTabs.Api`. The new integration test is a genuinely strong proof, not a false-positive: two independent `WebApplicationFactory<Program>` hosts sharing one Testcontainers Postgres, with a deliberate step to delete the ephemeral local-disk key fallback so the test can't accidentally pass via same-OS-user file sharing instead of the DB. Verified independently: `dotnet build BabyTabs.slnx` is clean (0 warnings/errors), and `dotnet test --filter DataProtectionKeyPersistenceTests` passes 2/2 against real Testcontainers Postgres. The `packages.lock.json` diff confirms the four removed `PackageReference`s (`Configuration.Abstractions`, `DependencyInjection.Abstractions`, `Options.ConfigurationExtensions`, `Options.DataAnnotations`) simply moved off NuGet-restore accounting onto the `Microsoft.AspNetCore.App` shared framework — nothing silently broke, and `OptionsExtensions.cs`/`MagicLinkOptions` (which use exactly those namespaces) still compile. The out-of-scope encryption gap is still explicitly called out in `spec-plan.md`'s "Out of scope" section, not silently dropped.
+
+HIGH: none found.
+
+MEDIUM:
+- M1 · `backend/BabyTabs.Api.IntegrationTests/DataProtectionKeyPersistenceTests.cs:50,88-96` · Test deletes the real, shared `~/.aspnet/DataProtection-Keys` directory on the host machine to defend against a false-positive → this is a global, non-test-scoped side effect: on a developer's machine it can invalidate any other locally-running ASP.NET Core app's ephemeral key ring (unrelated logouts), and under xUnit v3's default parallel test-collection execution (no `CollectionBehavior`/`DisableTestParallelization` found in this project) it's a latent test-isolation violation if this ever regresses back to file-based fallback for another concurrently-running factory → scope the isolation to the test process instead of the shared directory (e.g., override `HOME`/`UserProfile` or content-root to a per-test temp dir for both factories rather than deleting real global state).
+- M2 · `backend/BabyTabs.Infrastructure/DependencyInjection.cs:37-40` (is `SetApplicationName` sufficient?) · `SetApplicationName("BabyTabs")` only pins the app discriminator used to isolate/derive purposes for a *shared* key store — it does nothing to prevent multiple instances that boot concurrently against an *empty* `DataProtectionKeys` table from each independently deciding "no valid default key" and inserting their own new key row (no locking/upsert in the EF Core store; a known, accepted characteristic of `EFDataProtectionKeyRepository`). The framework self-heals this via unprotect-failure-triggered cache refresh, so it's transient and not a regression of the reported bug (which requires an *already-populated* key table, the steady-state case this fix correctly solves) → not a blocker, but neither the plan's Verification section nor the new tests exercise or document this first-boot race; worth a one-line note in code so it isn't rediscovered as a surprise during the very first production rollout.
+- M3 · `backend/BabyTabs.Api.IntegrationTests/DataProtectionKeyPersistenceTests.cs:65-82` · `DataProtectionKeys_Should_HaveAtLeastOneRow_When_ACookieHasBeenIssued` queries `AppDbContext.DataProtectionKeys` directly, which conflicts with this repo's documented testing convention of testing client-visible behavior rather than internal state. The deviation is reasonable here (the mechanism is otherwise unobservable via HTTP) but isn't flagged anywhere in the diff — add a one-line comment acknowledging and justifying it.
+
+**Outcomes (all applied on branch `fix/persist-dataprotection-keys`):**
+- M1 — fixed. The destructive `~/.aspnet/DataProtection-Keys` deletion was replaced with a scoped `HOME` env-var redirect to a per-test temp directory for the second host only, restored in a `finally`. No shared host state is touched.
+- M2 — fixed. Added a code comment at the `AddDataProtection()` registration in `DependencyInjection.cs` documenting the first-boot concurrent-key-insertion race as expected/self-healing (no locking implemented — out of scope by design).
+- M3 — fixed. Added an XML `<remarks>` block on the test acknowledging the deviation from the "test client-visible behavior" convention and why it's justified.
+
+Re-verified after fixes: `dotnet build BabyTabs.slnx` — 0 warnings/errors. `dotnet test` full solution — Domain.Tests 21/21, IntegrationTests 184/184, all green.
+
+LOW:
+- L1 · `.trailmix/trail/persist-dataprotection-keys/spec-plan.md:52-58` · At-rest encryption of the key ring remains unaddressed (by design, explicitly scoped out) — confirmed still called out in the plan, not swept under the rug; recommend filing a tracked follow-up (issue/ticket) so the gap survives beyond this planning doc.
+- L2 · `backend/BabyTabs.Infrastructure/BabyTabs.Infrastructure.csproj:23` · Adding `FrameworkReference Include="Microsoft.AspNetCore.App"` gives this previously framework-agnostic persistence/business-logic project a dependency on the full ASP.NET Core shared framework. Necessary and well-commented for this fix, but worth being aware of as a (minor, likely permanent) widening of `Infrastructure`'s dependency surface.
+
+Spec compliance:
+- [x] Package `Microsoft.AspNetCore.DataProtection.EntityFrameworkCore` + `FrameworkReference` added to `BabyTabs.Infrastructure.csproj`
+- [x] `AppDbContext` implements `IDataProtectionKeyContext` + exposes `DbSet<DataProtectionKey>`
+- [x] New EF Core migration creates `DataProtectionKeys` table with correct schema (matches library defaults, no missing index)
+- [x] `AddDataProtection().PersistKeysToDbContext<AppDbContext>().SetApplicationName("BabyTabs")` registered exactly once, inside `AddInfrastructure`
+- [x] `AppDbContext` stays `internal`; DI registration deliberately kept out of `BabyTabs.Api` per the stated architecture-boundary rationale
+- [x] Migration applies cleanly / integration suite (real Testcontainers Postgres) passes — verified directly (`dotnet build`, `dotnet test`)
+- [x] Automated test proves cross-instance cookie validity (stronger substitute for the plan's manual restart-test), with a defensive step against a same-OS-user false positive
+- [x] Encryption-gap follow-up explicitly still flagged in the plan, not silently dropped
+- [ ] Concurrent-boot key-creation race (M2) — not documented or tested, though self-healing and out of the reported bug's reproduction path
+
+Verdict: With fixes — core fix is correct and directly resolves the reported bug (build + new integration tests independently verified green); recommend fixing M1 (destructive shared-directory side effect in tests) before merge, and at least documenting M2 (first-boot concurrent key-creation race) so it isn't mistaken for a regression later. M3/LOW items are polish, not blockers.
