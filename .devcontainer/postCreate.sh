@@ -7,15 +7,21 @@ echo "🔧 Running post-create setup..."
 echo ""
 
 # ── Prepare Copilot bind-mount directories ────────────────────────────────────
-for dir in "$HOME/.copilot/skills" "$HOME/.copilot/agents" "$HOME/.copilot/extensions" "$HOME/.copilot/workflow" "$HOME/.agents" "$HOME/.agents/skills"; do
+for dir in "$HOME/.copilot/skills" "$HOME/.copilot/agents" "$HOME/.copilot/extensions" "$HOME/.copilot/workflow" \
+    "$HOME/.copilot/installed-plugins" "$HOME/.copilot/plugin-data" "$HOME/.copilot/instructions" \
+    "$HOME/.copilot/prompts" "$HOME/.copilot/commands" "$HOME/.copilot/hooks" \
+    "$HOME/.agents" "$HOME/.agents/skills"; do
     mkdir -p "$dir"
 done
-for dir in "$HOME/.copilot/skills" "$HOME/.copilot/agents" "$HOME/.copilot/extensions" "$HOME/.copilot/workflow" "$HOME/.agents/skills"; do
+for dir in "$HOME/.copilot/skills" "$HOME/.copilot/agents" "$HOME/.copilot/extensions" "$HOME/.copilot/workflow" \
+    "$HOME/.copilot/installed-plugins" "$HOME/.copilot/plugin-data" "$HOME/.copilot/instructions" \
+    "$HOME/.copilot/prompts" "$HOME/.copilot/commands" "$HOME/.copilot/hooks" "$HOME/.agents/skills"; do
     if [ ! -w "$dir" ]; then
         echo "⚠️  $dir is not writable by $(whoami); fix host ownership instead of changing from inside the container"
     fi
 done
 echo "✅ Copilot directories ready"
+# (No Claude directory prep needed — ~/.claude is bind-mounted as a whole.)
 
 # ── Set yolo aliases for Claude and CoPilot ───────────────────────────────────
 
@@ -28,17 +34,19 @@ grep -q 'yoloclaude' "$HOME/.bashrc" 2>/dev/null \
 
 
 # ── Fix volume ownership ──────────────────────────────────────────────────────
+# .claude and .copilot's bind-mounted subdirs (skills, agents, etc.) are direct host
+# binds — never chown -R paths containing those, it would rewrite ownership on your
+# actual host files. Only fix the .copilot directory entry itself (Docker may have
+# auto-created it as root before the container started) and the true named volumes.
 echo "🔑 Fixing volume ownership..."
 sudo mkdir -p \
     "$HOME/.nuget/packages" \
     "$HOME/.npm" \
-    "$HOME/.claude" \
     "$HOME/.copilot"
+sudo chown vscode:vscode "$HOME/.copilot"
 sudo chown -R vscode:vscode \
     "$HOME/.nuget" \
     "$HOME/.npm" \
-    "$HOME/.claude" \
-    "$HOME/.copilot" \
     2>/dev/null || true
 echo "   ✅ Done"
 
@@ -92,6 +100,10 @@ echo "  Copilot skills : $(ls "$HOME/.copilot/skills" 2>/dev/null | wc -l) file(
 echo "  Copilot agents : $(ls "$HOME/.copilot/agents" 2>/dev/null | wc -l) file(s)"
 echo "  Copilot exts   : $(ls "$HOME/.copilot/extensions" 2>/dev/null | wc -l) file(s)"
 echo "  Copilot wkflow : $(ls "$HOME/.copilot/workflow" 2>/dev/null | wc -l) file(s)"
+echo "  Copilot plugins: $(ls "$HOME/.copilot/installed-plugins" 2>/dev/null | wc -l) file(s)"
+echo "  Claude agents  : $(ls "$HOME/.claude/agents" 2>/dev/null | wc -l) file(s)"
+echo "  Claude commands: $(ls "$HOME/.claude/commands" 2>/dev/null | wc -l) file(s)"
+echo "  Claude plugins : $(ls "$HOME/.claude/plugins/marketplaces" 2>/dev/null | wc -l) marketplace(s)"
 echo "══════════════════════════════════════════════════════════"
 echo ""
 echo "📋 Quick Start"
