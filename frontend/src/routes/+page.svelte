@@ -343,7 +343,8 @@
 			<QuickActionButton
 				label={activeSleepStartedAt ? t().log.sleep.stop : t().today.actions.startSleep}
 				primary={online || !!activeSleepStartedAt}
-				disabled={sleepActionPending || (!online && !activeSleepStartedAt)}
+				disabled={!online && !activeSleepStartedAt}
+				pending={sleepActionPending}
 				onclick={handleSleepAction}
 			>
 				{#snippet icon()}

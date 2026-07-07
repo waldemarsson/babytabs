@@ -172,7 +172,11 @@
 				<p role="alert" class="error">{errorMessage}</p>
 			{/if}
 			<div class="spacer"></div>
-			<Button disabled={!amountToSave || status === 'saving'} onclick={handleSave}>
+			<Button
+				disabled={!amountToSave || status === 'saving'}
+				pending={status === 'saving'}
+				onclick={handleSave}
+			>
 				{t().common.save}
 			</Button>
 		{/if}

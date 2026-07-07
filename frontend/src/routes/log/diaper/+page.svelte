@@ -3,6 +3,7 @@
 	import { resolve } from '$app/paths';
 	import LogScreenHeader from '$lib/components/LogScreenHeader.svelte';
 	import SavedConfirmation from '$lib/components/SavedConfirmation.svelte';
+	import Spinner from '$lib/components/Spinner.svelte';
 	import { getMe, needsOnboarding } from '$lib/auth';
 	import { getCurrentHousehold, type HouseholdBaby } from '$lib/households';
 	import { diaperTypeToBooleans, logDiaper } from '$lib/diapers';
@@ -15,6 +16,7 @@
 	let status: Status = $state('loading');
 	let baby: HouseholdBaby | null = $state(null);
 	let savedType: DiaperType | null = $state(null);
+	let savingType: DiaperType | null = $state(null);
 	let noteOpen = $state(false);
 	let note = $state('');
 	let errorMessage = $state('');
@@ -53,6 +55,7 @@
 	async function handleLog(diaperType: DiaperType) {
 		if (!baby || status === 'saving') return;
 		status = 'saving';
+		savingType = diaperType;
 		errorMessage = '';
 		const { pee, poop } = diaperTypeToBooleans(diaperType);
 		const trimmedNote = noteOpen ? note.trim() : '';
@@ -64,6 +67,8 @@
 		} catch (err) {
 			errorMessage = err instanceof Error ? err.message : String(err);
 			status = 'error';
+		} finally {
+			savingType = null;
 		}
 	}
 
@@ -73,7 +78,7 @@
 
 	$effect(() => {
 		if (!savedType) return;
-		const id = setTimeout(handleBackToToday, 2000);
+		const id = setTimeout(handleBackToToday, 1000);
 		return () => clearTimeout(id);
 	});
 </script>
@@ -96,35 +101,51 @@
 			/>
 			<div class="grid">
 				<button class="tile" disabled={status === 'saving'} onclick={() => handleLog('pee')}>
-					<svg width="26" height="26" viewBox="0 0 26 26">
-						<circle cx="13" cy="13" r="10" fill="var(--color-diaper-pee)" />
-					</svg>
+					{#if savingType === 'pee'}
+						<Spinner size={26} color="var(--color-diaper-pee)" />
+					{:else}
+						<svg width="26" height="26" viewBox="0 0 26 26">
+							<circle cx="13" cy="13" r="10" fill="var(--color-diaper-pee)" />
+						</svg>
+					{/if}
 					<span>{t().today.diaperType.pee}</span>
 				</button>
 				<button class="tile" disabled={status === 'saving'} onclick={() => handleLog('poop')}>
-					<svg width="26" height="26" viewBox="0 0 26 26">
-						<circle cx="13" cy="13" r="10" fill="var(--color-diaper-poop)" />
-					</svg>
+					{#if savingType === 'poop'}
+						<Spinner size={26} color="var(--color-diaper-poop)" />
+					{:else}
+						<svg width="26" height="26" viewBox="0 0 26 26">
+							<circle cx="13" cy="13" r="10" fill="var(--color-diaper-poop)" />
+						</svg>
+					{/if}
 					<span>{t().today.diaperType.poop}</span>
 				</button>
 				<button class="tile" disabled={status === 'saving'} onclick={() => handleLog('both')}>
-					<svg width="26" height="26" viewBox="0 0 26 26">
-						<circle cx="10" cy="13" r="8" fill="var(--color-diaper-pee)" />
-						<circle cx="16" cy="13" r="8" fill="var(--color-diaper-poop)" opacity="0.9" />
-					</svg>
+					{#if savingType === 'both'}
+						<Spinner size={26} color="var(--color-diaper-poop)" />
+					{:else}
+						<svg width="26" height="26" viewBox="0 0 26 26">
+							<circle cx="10" cy="13" r="8" fill="var(--color-diaper-pee)" />
+							<circle cx="16" cy="13" r="8" fill="var(--color-diaper-poop)" opacity="0.9" />
+						</svg>
+					{/if}
 					<span>{t().today.diaperType.both}</span>
 				</button>
 				<button class="tile" disabled={status === 'saving'} onclick={() => handleLog('nothing')}>
-					<svg width="26" height="26" viewBox="0 0 26 26">
-						<circle
-							cx="13"
-							cy="13"
-							r="10"
-							fill="none"
-							stroke="var(--color-text-disabled)"
-							stroke-width="2"
-						/>
-					</svg>
+					{#if savingType === 'nothing'}
+						<Spinner size={26} color="var(--color-text-disabled)" />
+					{:else}
+						<svg width="26" height="26" viewBox="0 0 26 26">
+							<circle
+								cx="13"
+								cy="13"
+								r="10"
+								fill="none"
+								stroke="var(--color-text-disabled)"
+								stroke-width="2"
+							/>
+						</svg>
+					{/if}
 					<span>{t().today.diaperType.nothing}</span>
 				</button>
 			</div>

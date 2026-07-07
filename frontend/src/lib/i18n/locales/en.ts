@@ -24,15 +24,13 @@ export const en = {
 			subtitle: "We'll email you a magic link — no password needed.",
 			emailLabel: 'Email',
 			emailPlaceholder: 'you@email.com',
-			submit: 'Send magic link',
-			submitting: 'Sending…'
+			submit: 'Send magic link'
 		},
 		checkEmail: {
 			title: 'Check your email',
 			bodyBefore: 'We sent a magic link to ',
 			bodyAfter: '. Tap it on this device to continue.',
 			resend: 'Resend link',
-			resending: 'Resending…',
 			useDifferentEmail: 'Use a different email',
 			devNoticePrefix: "Dev mode — link isn't emailed yet:"
 		},
@@ -48,8 +46,7 @@ export const en = {
 			title: 'What should we call you?',
 			subtitle: 'This appears next to things you log, so your partner knows who did what.',
 			fieldLabel: 'First name',
-			submit: 'Continue',
-			submitting: 'Saving…'
+			submit: 'Continue'
 		},
 		household: {
 			title: 'Set up your household',

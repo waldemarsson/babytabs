@@ -91,8 +91,12 @@
 			{/if}
 
 			<div class="spacer"></div>
-			<Button type="submit" disabled={status === 'saving' || !name.trim()}>
-				{status === 'saving' ? t().onboarding.name.submitting : t().onboarding.name.submit}
+			<Button
+				type="submit"
+				disabled={status === 'saving' || !name.trim()}
+				pending={status === 'saving'}
+			>
+				{t().onboarding.name.submit}
 			</Button>
 		</form>
 	{/if}

@@ -83,8 +83,8 @@
 				</p>
 			</div>
 			<div class="resend">
-				<Button variant="text" onclick={resend} disabled={busy}>
-					{busy ? t().auth.checkEmail.resending : t().auth.checkEmail.resend}
+				<Button variant="text" onclick={resend} disabled={busy} pending={busy}>
+					{t().auth.checkEmail.resend}
 				</Button>
 			</div>
 			<Button variant="text-muted" onclick={useDifferentEmail}
@@ -122,8 +122,8 @@
 					autocomplete="email"
 				/>
 			</div>
-			<Button type="submit" disabled={busy || !email}>
-				{busy ? t().auth.signIn.submitting : t().auth.signIn.submit}
+			<Button type="submit" disabled={busy || !email} pending={busy}>
+				{t().auth.signIn.submit}
 			</Button>
 			{#if errorMessage}
 				<p role="alert" class="error">{errorMessage}</p>
