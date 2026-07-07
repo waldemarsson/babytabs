@@ -9,6 +9,8 @@ FROM mcr.microsoft.com/devcontainers/base:noble
 #   bat     : syntax-highlighting cat (exposed as `bat`)
 #   jq      : structured-data (JSON) query
 #   tree    : directory tree view
+#   gh      : GitHub CLI (PR/issue creation), pulled straight from Ubuntu noble's
+#             universe repo — no need for GitHub's own apt repo/keyring on this release.
 # Note: on Debian/Ubuntu apt installs fd as `fdfind` and bat as `batcat` —
 # the symlinks below expose them under their canonical names.
 # ast-grep (npm) is installed in postCreate.sh, after the Node feature is on PATH.
@@ -19,6 +21,7 @@ RUN apt-get update \
         bat \
         jq \
         tree \
+        gh \
     && ln -s "$(which fdfind)" /usr/local/bin/fd \
     && ln -s "$(which batcat)" /usr/local/bin/bat \
     && apt-get clean \
