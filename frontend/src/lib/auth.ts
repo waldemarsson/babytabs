@@ -135,11 +135,11 @@ export async function verifyMagicLink(token: string): Promise<MeResponse> {
 		);
 	}
 
+	invalidateMeCache();
 	return res.json();
 }
 
-/** Returns the signed-in user's email, or null if there's no active session. */
-export async function getMe(): Promise<MeResponse | null> {
+async function fetchMe(): Promise<MeResponse | null> {
 	const res = await fetch(`${API}/auth/me`);
 	if (res.status === 401) {
 		return null;
@@ -150,12 +150,43 @@ export async function getMe(): Promise<MeResponse | null> {
 	return res.json();
 }
 
+// `requireOnboardedBaby()` (guard.ts) calls `getMe()` on every single page navigation — Today,
+// each log/* screen, every onboarding step — so an uncached version turns each navigation into an
+// extra ~150ms+ round trip on top of that page's own data fetch (see GCP timing logs: sleep
+// start/stop each carried a redundant /auth/me + /households/current pair). The signed-in
+// identity barely changes within a session, so cache it for a short window; short (not
+// indefinite, unlike `getAntiforgeryToken`) because `me` is real user data another tab/device
+// could change, not an impersonal token. Every mutation that can change it below invalidates the
+// cache immediately rather than waiting out the TTL.
+const ME_CACHE_TTL_MS = 60_000;
+let cachedMe: Promise<MeResponse | null> | null = null;
+let cachedMeAt = 0;
+
+/** Returns the signed-in user's email, or null if there's no active session. Cached for
+ *  `ME_CACHE_TTL_MS`; call `invalidateMeCache()` after any mutation that changes the result. */
+export function getMe(): Promise<MeResponse | null> {
+	if (!cachedMe || Date.now() - cachedMeAt > ME_CACHE_TTL_MS) {
+		cachedMeAt = Date.now();
+		cachedMe = fetchMe().catch((error: unknown) => {
+			cachedMe = null;
+			throw error;
+		});
+	}
+	return cachedMe;
+}
+
+/** Clears the cached `getMe()` result so the next call refetches. */
+export function invalidateMeCache(): void {
+	cachedMe = null;
+}
+
 /** Ends the current session. CSRF-protected: sends the antiforgery token in the X-CSRF-TOKEN header. */
 export async function logout(): Promise<void> {
 	const res = await csrfFetch(`${API}/auth/logout`, { method: 'POST' });
 	if (!res.ok) {
 		throw new Error(await parseErrorMessage(res));
 	}
+	invalidateMeCache();
 }
 
 /** Sets the signed-in user's display name. CSRF-protected like logout. */
@@ -168,6 +199,7 @@ export async function updateName(name: string): Promise<MeResponse> {
 	if (!res.ok) {
 		throw new Error(await parseErrorMessage(res));
 	}
+	invalidateMeCache();
 	return res.json();
 }
 

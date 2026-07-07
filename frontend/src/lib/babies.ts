@@ -1,5 +1,5 @@
 import { csrfFetch, parseErrorMessage } from '$lib/auth';
-import type { AvatarColor, HouseholdBaby } from '$lib/households';
+import { invalidateHouseholdCache, type AvatarColor, type HouseholdBaby } from '$lib/households';
 
 const API = '/api/v1';
 
@@ -16,5 +16,6 @@ export async function addBaby(
 	if (!res.ok) {
 		throw new Error(await parseErrorMessage(res));
 	}
+	invalidateHouseholdCache();
 	return res.json();
 }
