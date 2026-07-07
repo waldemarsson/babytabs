@@ -57,15 +57,12 @@
       "target": "/home/vscode/.npm",
       "type": "volume",
     },
-    {
-      "source": "devcontainer-claude-config-${devcontainerId}",
-      "target": "/home/vscode/.claude",
-      "type": "volume",
-    },
-    // Bind-mount Copilot skills/agents/extensions/workflow so host and container stay in sync.
+    // Bind-mount Copilot skills/agents/extensions/workflow/plugins/etc so host and container stay in sync.
+    // Deliberately excludes ~/.copilot/{config.json,data.db,session-state,chats,logs} —
+    // those hold credentials and other sessions' history and must never enter the container.
     // Run once on your Mac before first open:
-    //   mkdir -p ~/.copilot/skills ~/.copilot/agents ~/.copilot/extensions ~/.copilot/workflow ~/.agents/skills
-    //   touch ~/.copilot/copilot-instructions.md
+    //   mkdir -p ~/.copilot/{skills,agents,extensions,workflow,installed-plugins,plugin-data,instructions,prompts,commands,hooks} ~/.agents/skills
+    //   touch ~/.copilot/copilot-instructions.md ~/.copilot/hooks/hooks.json
     {
       "source": "${localEnv:HOME}/.copilot/skills",
       "target": "/home/vscode/.copilot/skills",
@@ -87,6 +84,36 @@
       "type": "bind",
     },
     {
+      "source": "${localEnv:HOME}/.copilot/installed-plugins",
+      "target": "/home/vscode/.copilot/installed-plugins",
+      "type": "bind",
+    },
+    {
+      "source": "${localEnv:HOME}/.copilot/plugin-data",
+      "target": "/home/vscode/.copilot/plugin-data",
+      "type": "bind",
+    },
+    {
+      "source": "${localEnv:HOME}/.copilot/instructions",
+      "target": "/home/vscode/.copilot/instructions",
+      "type": "bind",
+    },
+    {
+      "source": "${localEnv:HOME}/.copilot/prompts",
+      "target": "/home/vscode/.copilot/prompts",
+      "type": "bind",
+    },
+    {
+      "source": "${localEnv:HOME}/.copilot/commands",
+      "target": "/home/vscode/.copilot/commands",
+      "type": "bind",
+    },
+    {
+      "source": "${localEnv:HOME}/.copilot/hooks/hooks.json",
+      "target": "/home/vscode/.copilot/hooks/hooks.json",
+      "type": "bind",
+    },
+    {
       "source": "${localEnv:HOME}/.copilot/copilot-instructions.md",
       "target": "/home/vscode/.copilot/copilot-instructions.md",
       "type": "bind",
@@ -96,16 +123,27 @@
       "target": "/home/vscode/.agents/skills",
       "type": "bind",
     },
+    // Bind-mount the whole Claude Code config folder — reuses your host's authenticated
+    // session (subscription auth) so the container doesn't need a separate ANTHROPIC_API_KEY.
+    // This also syncs sessions/projects/history — acceptable here since this folder is hobby-project only.
+    // Target MUST match the host's absolute path: plugin metadata (installed_plugins.json,
+    // known_marketplaces.json) stores literal absolute paths like /Users/<you>/.claude/plugins/cache/...
+    // Mounting at /home/vscode/.claude instead breaks those lookups (plugin shows "cache miss").
+    {
+      "source": "${localEnv:HOME}/.claude",
+      "target": "${localEnv:HOME}/.claude",
+      "type": "bind",
+    },
   ],
   // ======================== Runtime ========================
   "remoteUser": "vscode",
   "containerEnv": {
-    // Claude
-    "ANTHROPIC_API_KEY": "${localEnv:ANTHROPIC_API_KEY}",
-    "CLAUDE_CONFIG_DIR": "/home/vscode/.claude",
+    // Claude auth comes from the bind-mounted ~/.claude (subscription session) — no API key needed.
+    // Must match the mount target above (host's absolute path) for plugin cache paths to resolve.
+    "CLAUDE_CONFIG_DIR": "${localEnv:HOME}/.claude",
     // GitHub Copilot
     "COPILOT_GITHUB_TOKEN": "${localEnv:GITHUB_ENTERPRISE_PAT}",
-    "COPILOT_GH_HOST": "${localEnv:GITHUB_ENTERPRISE_HOST}"
+    "COPILOT_GH_HOST": "${localEnv:GITHUB_ENTERPRISE_HOST}",
     // Editor for external prompt editing (Ctrl+G) and CLI tools that shell out to $EDITOR
     "EDITOR": "micro",
     "VISUAL": "micro",
