@@ -156,6 +156,15 @@ thin public wrappers in `BabyTabs.Infrastructure`:
 | `DatabaseMigrationExtensions.MigrateDatabase(IServiceProvider)` | `BabyTabs.Infrastructure.Extensions` | `Program.cs` startup |
 | `IDatabaseHealthChecker` / `EfDatabaseHealthChecker` | `BabyTabs.Infrastructure.Persistence` | `DatabaseReadyHealthCheck` |
 
+**Cross-cutting ASP.NET Core services with no Api-side surface** (e.g. Data Protection key-ring
+persistence) don't need a wrapper at all — register them inside `AddInfrastructure`, alongside
+the existing `AddDbContext<AppDbContext>` call, using `AppDbContext` directly (e.g.
+`services.AddDataProtection().PersistKeysToDbContext<AppDbContext>()`). `BabyTabs.Api` only ever
+calls `AddInfrastructure()` once at startup and never references the underlying type, so this
+doesn't need a public wrapper the way `IDatabaseHealthChecker` does. Follow this precedent for
+future ASP.NET Core cross-cutting concerns that plug into `AppDbContext` (e.g. output caching,
+session state) instead of poking a hole in the `internal` boundary for `BabyTabs.Api`.
+
 **Integration tests** (`BabyTabs.Api.IntegrationTests`) receive an `[InternalsVisibleTo]` grant
 from `BabyTabs.Infrastructure.csproj` so test helpers can seed data directly through
 `AppDbContext`. No other project has this grant.
