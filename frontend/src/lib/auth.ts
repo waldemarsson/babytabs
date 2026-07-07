@@ -9,9 +9,19 @@ export interface RequestLinkResponse {
 	magicLink: string;
 }
 
+export interface HouseholdSummary {
+	id: string;
+	memberCount: number;
+	babyCount: number;
+}
+
 export interface MeResponse {
+	id: string;
 	email: string;
 	name: string | null;
+	language: string;
+	timezone: string;
+	household: HouseholdSummary | null;
 }
 
 export async function parseErrorMessage(res: Response): Promise<string> {
@@ -189,12 +199,18 @@ export async function logout(): Promise<void> {
 	invalidateMeCache();
 }
 
-/** Sets the signed-in user's display name. CSRF-protected like logout. */
-export async function updateName(name: string): Promise<MeResponse> {
+/** Sets the signed-in user's whole profile (name, language, timezone together — the backend
+ *  treats `PATCH /auth/me` as a whole-profile replace, not a partial patch). CSRF-protected like
+ *  logout. */
+export async function updateMe(
+	name: string,
+	language: string,
+	timezone: string
+): Promise<MeResponse> {
 	const res = await csrfFetch(`${API}/auth/me`, {
 		method: 'PATCH',
 		headers: { 'Content-Type': 'application/json' },
-		body: JSON.stringify({ name })
+		body: JSON.stringify({ name, language, timezone })
 	});
 	if (!res.ok) {
 		throw new Error(await parseErrorMessage(res));

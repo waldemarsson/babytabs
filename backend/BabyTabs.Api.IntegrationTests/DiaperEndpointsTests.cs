@@ -168,7 +168,7 @@ public class DiaperEndpointsTests : IClassFixture<AuthApiFactory>
         var antiforgery = await client.GetFromJsonAsync<AntiforgeryTokenResponse>("/api/v1/auth/antiforgery");
         using var request = new HttpRequestMessage(HttpMethod.Patch, "/api/v1/auth/me")
         {
-            Content = JsonContent.Create(new { name })
+            Content = JsonContent.Create(new { name, language = "en", timezone = "UTC" })
         };
         request.Headers.Add("X-CSRF-TOKEN", antiforgery!.Token);
         var response = await client.SendAsync(request);

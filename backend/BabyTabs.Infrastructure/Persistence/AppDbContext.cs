@@ -37,6 +37,8 @@ internal sealed class AppDbContext(DbContextOptions<AppDbContext> options)
         {
             _ = entity.HasIndex(u => u.Email).IsUnique();
             _ = entity.Property(u => u.Email).IsRequired();
+            _ = entity.Property(u => u.Language).IsRequired().HasDefaultValue("en");
+            _ = entity.Property(u => u.Timezone).IsRequired().HasDefaultValue("UTC");
         });
 
         _ = modelBuilder.Entity<MagicLinkToken>(entity =>

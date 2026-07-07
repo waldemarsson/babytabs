@@ -3,6 +3,7 @@ namespace BabyTabs.Api.IntegrationTests;
 using System.Net.Http.Json;
 using BabyTabs.Api.Auth;
 using BabyTabs.Domain.Common;
+using BabyTabs.Domain.Events;
 using BabyTabs.Domain.Households;
 using BabyTabs.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
@@ -184,6 +185,255 @@ public class HouseholdServiceTests : IClassFixture<AuthApiFactory>
         Assert.True(first.TryGetValue(out _, out _));
         Assert.False(second.TryGetValue(out _, out var secondError));
         _ = Assert.IsType<ConflictException>(secondError);
+    }
+
+    [Fact]
+    public async Task LeaveHouseholdAsync_Should_ReturnConflict_When_CallerIsSoleMember()
+    {
+        var ownerId = await CreateUserAsync();
+        using var scope = _factory.Services.CreateScope();
+        var service = scope.ServiceProvider.GetRequiredService<IHouseholdService>();
+        var created = await service.CreateHouseholdAsync(ownerId, TestContext.Current.CancellationToken);
+        Assert.True(created.TryGetValue(out _, out _));
+
+        var result = await service.LeaveHouseholdAsync(ownerId, TestContext.Current.CancellationToken);
+
+        Assert.False(result.TryGetValue(out _, out var error));
+        _ = Assert.IsType<ConflictException>(error);
+    }
+
+    [Fact]
+    public async Task LeaveHouseholdAsync_Should_PromoteEarliestJoinedRemainingMember_When_AdminLeaves()
+    {
+        var ownerId = await CreateUserAsync();
+        var secondId = await CreateUserAsync();
+        var thirdId = await CreateUserAsync();
+        using var scope = _factory.Services.CreateScope();
+        var service = scope.ServiceProvider.GetRequiredService<IHouseholdService>();
+
+        var created = await service.CreateHouseholdAsync(ownerId, TestContext.Current.CancellationToken);
+        Assert.True(created.TryGetValue(out var household, out _));
+        var secondJoin = await service.JoinHouseholdAsync(secondId, household.InviteCode, TestContext.Current.CancellationToken);
+        Assert.True(secondJoin.TryGetValue(out _, out _));
+        var thirdJoin = await service.JoinHouseholdAsync(thirdId, household.InviteCode, TestContext.Current.CancellationToken);
+        Assert.True(thirdJoin.TryGetValue(out _, out _));
+
+        var left = await service.LeaveHouseholdAsync(ownerId, TestContext.Current.CancellationToken);
+        Assert.True(left.TryGetValue(out _, out _));
+
+        var snapshot = await service.GetCurrentHouseholdAsync(secondId, TestContext.Current.CancellationToken);
+        Assert.True(snapshot.TryGetValue(out var updated, out _));
+        Assert.Equal(2, updated.Members.Count);
+        Assert.DoesNotContain(updated.Members, member => member.UserId == ownerId);
+        var newAdmin = Assert.Single(updated.Members, member => member.IsAdmin);
+        Assert.Equal(secondId, newAdmin.UserId);
+    }
+
+    [Fact]
+    public async Task LeaveHouseholdAsync_Should_ReturnNotFound_When_CallerHasNoHousehold()
+    {
+        var userId = await CreateUserAsync();
+        using var scope = _factory.Services.CreateScope();
+        var service = scope.ServiceProvider.GetRequiredService<IHouseholdService>();
+
+        var result = await service.LeaveHouseholdAsync(userId, TestContext.Current.CancellationToken);
+
+        Assert.False(result.TryGetValue(out _, out var error));
+        _ = Assert.IsType<NotFoundException>(error);
+    }
+
+    [Fact]
+    public async Task RemoveMemberAsync_Should_ReturnForbidden_ForNonAdminCaller()
+    {
+        var ownerId = await CreateUserAsync();
+        var memberId = await CreateUserAsync();
+        using var scope = _factory.Services.CreateScope();
+        var service = scope.ServiceProvider.GetRequiredService<IHouseholdService>();
+
+        var created = await service.CreateHouseholdAsync(ownerId, TestContext.Current.CancellationToken);
+        Assert.True(created.TryGetValue(out var household, out _));
+        var joined = await service.JoinHouseholdAsync(memberId, household.InviteCode, TestContext.Current.CancellationToken);
+        Assert.True(joined.TryGetValue(out _, out _));
+
+        var result = await service.RemoveMemberAsync(memberId, ownerId, TestContext.Current.CancellationToken);
+
+        Assert.False(result.TryGetValue(out _, out var error));
+        _ = Assert.IsType<ForbiddenException>(error);
+    }
+
+    [Fact]
+    public async Task RemoveMemberAsync_Should_RemoveMember_ButKeepTheirLoggedEvents()
+    {
+        var ownerId = await CreateUserAsync();
+        var memberId = await CreateUserAsync();
+        using var scope = _factory.Services.CreateScope();
+        var service = scope.ServiceProvider.GetRequiredService<IHouseholdService>();
+        var eventService = scope.ServiceProvider.GetRequiredService<IEventService>();
+        var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+
+        var created = await service.CreateHouseholdAsync(ownerId, TestContext.Current.CancellationToken);
+        Assert.True(created.TryGetValue(out var household, out _));
+        var joined = await service.JoinHouseholdAsync(memberId, household.InviteCode, TestContext.Current.CancellationToken);
+        Assert.True(joined.TryGetValue(out _, out _));
+        var addBaby = await service.AddBabyAsync(ownerId, "Nova", new DateOnly(2026, 1, 1), AvatarColor.Blue, TestContext.Current.CancellationToken);
+        Assert.True(addBaby.TryGetValue(out var baby, out _));
+        var logged = await eventService.LogDiaperAsync(memberId, baby.Id, true, false, null, null, TestContext.Current.CancellationToken);
+        Assert.True(logged.TryGetValue(out var loggedEvent, out _));
+
+        var removed = await service.RemoveMemberAsync(ownerId, memberId, TestContext.Current.CancellationToken);
+        Assert.True(removed.TryGetValue(out _, out _));
+
+        var stillAMember = await db.HouseholdMembers.AnyAsync(member => member.UserId == memberId, TestContext.Current.CancellationToken);
+        Assert.False(stillAMember);
+        var eventStillExists = await db.Events.AnyAsync(e => e.Id == loggedEvent.Id, TestContext.Current.CancellationToken);
+        Assert.True(eventStillExists);
+    }
+
+    [Fact]
+    public async Task RemoveMemberAsync_Should_ReturnConflict_When_TargetIsCaller()
+    {
+        var ownerId = await CreateUserAsync();
+        using var scope = _factory.Services.CreateScope();
+        var service = scope.ServiceProvider.GetRequiredService<IHouseholdService>();
+        var created = await service.CreateHouseholdAsync(ownerId, TestContext.Current.CancellationToken);
+        Assert.True(created.TryGetValue(out _, out _));
+
+        var result = await service.RemoveMemberAsync(ownerId, ownerId, TestContext.Current.CancellationToken);
+
+        Assert.False(result.TryGetValue(out _, out var error));
+        _ = Assert.IsType<ConflictException>(error);
+    }
+
+    [Fact]
+    public async Task DeleteHouseholdAsync_Should_ReturnForbidden_ForNonAdmin()
+    {
+        var ownerId = await CreateUserAsync();
+        var memberId = await CreateUserAsync();
+        using var scope = _factory.Services.CreateScope();
+        var service = scope.ServiceProvider.GetRequiredService<IHouseholdService>();
+        var created = await service.CreateHouseholdAsync(ownerId, TestContext.Current.CancellationToken);
+        Assert.True(created.TryGetValue(out var household, out _));
+        var joined = await service.JoinHouseholdAsync(memberId, household.InviteCode, TestContext.Current.CancellationToken);
+        Assert.True(joined.TryGetValue(out _, out _));
+
+        var result = await service.DeleteHouseholdAsync(memberId, TestContext.Current.CancellationToken);
+
+        Assert.False(result.TryGetValue(out _, out var error));
+        _ = Assert.IsType<ForbiddenException>(error);
+    }
+
+    [Fact]
+    public async Task DeleteHouseholdAsync_Should_ReturnConflict_When_NotSoleMember()
+    {
+        var ownerId = await CreateUserAsync();
+        var memberId = await CreateUserAsync();
+        using var scope = _factory.Services.CreateScope();
+        var service = scope.ServiceProvider.GetRequiredService<IHouseholdService>();
+        var created = await service.CreateHouseholdAsync(ownerId, TestContext.Current.CancellationToken);
+        Assert.True(created.TryGetValue(out var household, out _));
+        var joined = await service.JoinHouseholdAsync(memberId, household.InviteCode, TestContext.Current.CancellationToken);
+        Assert.True(joined.TryGetValue(out _, out _));
+
+        var result = await service.DeleteHouseholdAsync(ownerId, TestContext.Current.CancellationToken);
+
+        Assert.False(result.TryGetValue(out _, out var error));
+        _ = Assert.IsType<ConflictException>(error);
+    }
+
+    [Fact]
+    public async Task DeleteHouseholdAsync_Should_CascadeDeleteBabies_When_AdminIsSoleMember()
+    {
+        var ownerId = await CreateUserAsync();
+        using var scope = _factory.Services.CreateScope();
+        var service = scope.ServiceProvider.GetRequiredService<IHouseholdService>();
+        var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+        var created = await service.CreateHouseholdAsync(ownerId, TestContext.Current.CancellationToken);
+        Assert.True(created.TryGetValue(out var household, out _));
+        var addBaby = await service.AddBabyAsync(ownerId, "Nova", new DateOnly(2026, 1, 1), AvatarColor.Blue, TestContext.Current.CancellationToken);
+        Assert.True(addBaby.TryGetValue(out var baby, out _));
+
+        var deleted = await service.DeleteHouseholdAsync(ownerId, TestContext.Current.CancellationToken);
+        Assert.True(deleted.TryGetValue(out _, out _));
+
+        var householdExists = await db.Households.AnyAsync(h => h.Id == household.Id, TestContext.Current.CancellationToken);
+        var babyExists = await db.Babies.AnyAsync(b => b.Id == baby.Id, TestContext.Current.CancellationToken);
+        var membershipExists = await db.HouseholdMembers.AnyAsync(member => member.UserId == ownerId, TestContext.Current.CancellationToken);
+        Assert.False(householdExists);
+        Assert.False(babyExists);
+        Assert.False(membershipExists);
+    }
+
+    [Fact]
+    public async Task UpdateBabyAsync_Should_UpdateAllFields_ForMember()
+    {
+        var ownerId = await CreateUserAsync();
+        using var scope = _factory.Services.CreateScope();
+        var service = scope.ServiceProvider.GetRequiredService<IHouseholdService>();
+        var created = await service.CreateHouseholdAsync(ownerId, TestContext.Current.CancellationToken);
+        Assert.True(created.TryGetValue(out _, out _));
+        var added = await service.AddBabyAsync(ownerId, "Nova", new DateOnly(2026, 1, 1), AvatarColor.Blue, TestContext.Current.CancellationToken);
+        Assert.True(added.TryGetValue(out var baby, out _));
+
+        var updated = await service.UpdateBabyAsync(ownerId, baby.Id, " Nova Updated ", new DateOnly(2026, 2, 2), AvatarColor.Peach, TestContext.Current.CancellationToken);
+
+        Assert.True(updated.TryGetValue(out var updatedBaby, out _));
+        Assert.Equal("Nova Updated", updatedBaby.Name);
+        Assert.Equal(new DateOnly(2026, 2, 2), updatedBaby.BirthDate);
+        Assert.Equal(AvatarColor.Peach, updatedBaby.AvatarColor);
+    }
+
+    [Fact]
+    public async Task UpdateBabyAsync_Should_ReturnForbidden_ForNonMember()
+    {
+        var ownerId = await CreateUserAsync();
+        var otherId = await CreateUserAsync();
+        using var scope = _factory.Services.CreateScope();
+        var service = scope.ServiceProvider.GetRequiredService<IHouseholdService>();
+        var created = await service.CreateHouseholdAsync(ownerId, TestContext.Current.CancellationToken);
+        Assert.True(created.TryGetValue(out _, out _));
+        var otherHousehold = await service.CreateHouseholdAsync(otherId, TestContext.Current.CancellationToken);
+        Assert.True(otherHousehold.TryGetValue(out _, out _));
+        var added = await service.AddBabyAsync(ownerId, "Nova", new DateOnly(2026, 1, 1), AvatarColor.Blue, TestContext.Current.CancellationToken);
+        Assert.True(added.TryGetValue(out var baby, out _));
+
+        var result = await service.UpdateBabyAsync(otherId, baby.Id, "Nova", new DateOnly(2026, 1, 1), AvatarColor.Blue, TestContext.Current.CancellationToken);
+
+        Assert.False(result.TryGetValue(out _, out var error));
+        _ = Assert.IsType<ForbiddenException>(error);
+    }
+
+    [Fact]
+    public async Task UpdateBabyAsync_Should_ReturnNotFound_ForUnknownBaby()
+    {
+        var ownerId = await CreateUserAsync();
+        using var scope = _factory.Services.CreateScope();
+        var service = scope.ServiceProvider.GetRequiredService<IHouseholdService>();
+        var created = await service.CreateHouseholdAsync(ownerId, TestContext.Current.CancellationToken);
+        Assert.True(created.TryGetValue(out _, out _));
+
+        var result = await service.UpdateBabyAsync(ownerId, Guid.NewGuid(), "Nova", new DateOnly(2026, 1, 1), AvatarColor.Blue, TestContext.Current.CancellationToken);
+
+        Assert.False(result.TryGetValue(out _, out var error));
+        _ = Assert.IsType<NotFoundException>(error);
+    }
+
+    [Fact]
+    public async Task RemoveBabyAsync_Should_RemoveBaby_AndThenGetReturnsNotFound()
+    {
+        var ownerId = await CreateUserAsync();
+        using var scope = _factory.Services.CreateScope();
+        var service = scope.ServiceProvider.GetRequiredService<IHouseholdService>();
+        var created = await service.CreateHouseholdAsync(ownerId, TestContext.Current.CancellationToken);
+        Assert.True(created.TryGetValue(out _, out _));
+        var added = await service.AddBabyAsync(ownerId, "Nova", new DateOnly(2026, 1, 1), AvatarColor.Blue, TestContext.Current.CancellationToken);
+        Assert.True(added.TryGetValue(out var baby, out _));
+
+        var removed = await service.RemoveBabyAsync(ownerId, baby.Id, TestContext.Current.CancellationToken);
+        Assert.True(removed.TryGetValue(out _, out _));
+
+        var getAfterRemove = await service.GetBabyAsync(ownerId, baby.Id, TestContext.Current.CancellationToken);
+        Assert.False(getAfterRemove.TryGetValue(out _, out var error));
+        _ = Assert.IsType<NotFoundException>(error);
     }
 
     private async Task<Guid> CreateUserAsync()

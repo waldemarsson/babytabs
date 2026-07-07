@@ -9,7 +9,12 @@ using Microsoft.EntityFrameworkCore;
 internal sealed class EfUserService(AppDbContext db) : IUserService
 {
     /// <inheritdoc />
-    public async Task<Result<User>> UpdateNameAsync(Guid userId, string name, CancellationToken ct = default)
+    public async Task<Result<User>> UpdateProfileAsync(
+        Guid userId,
+        string name,
+        string language,
+        string timezone,
+        CancellationToken ct = default)
     {
         var user = await db.Users.SingleOrDefaultAsync(existing => existing.Id == userId, ct);
         if (user is null)
@@ -18,6 +23,8 @@ internal sealed class EfUserService(AppDbContext db) : IUserService
         }
 
         user.Name = name.Trim();
+        user.Language = language.Trim();
+        user.Timezone = timezone.Trim();
         _ = await db.SaveChangesAsync(ct);
 
         return user;

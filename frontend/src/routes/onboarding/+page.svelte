@@ -3,9 +3,9 @@
 	import { resolve } from '$app/paths';
 	import Button from '$lib/components/Button.svelte';
 	import TextField from '$lib/components/TextField.svelte';
-	import { getMe, needsOnboarding, updateName } from '$lib/auth';
+	import { getMe, needsOnboarding, updateMe } from '$lib/auth';
 	import { getCurrentHousehold } from '$lib/households';
-	import { t } from '$lib/i18n/state.svelte';
+	import { getLocale, t } from '$lib/i18n/state.svelte';
 
 	type Status = 'loading' | 'idle' | 'saving' | 'error';
 
@@ -52,7 +52,11 @@
 		errorMessage = '';
 
 		try {
-			await updateName(name);
+			// UpdateMeRequest is a whole-profile replace (name+language+timezone together, no
+			// partial patch) — the signed-in locale (localStorage default) and the browser's IANA
+			// timezone become the server-persisted initial defaults for this first-login save.
+			const timezone = Intl.DateTimeFormat().resolvedOptions().timeZone;
+			await updateMe(name, getLocale(), timezone);
 			goto(resolve('/onboarding/household'));
 		} catch (err) {
 			errorMessage = err instanceof Error ? err.message : String(err);

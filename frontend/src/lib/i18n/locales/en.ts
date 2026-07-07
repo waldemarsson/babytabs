@@ -5,6 +5,7 @@ export const en = {
 	common: {
 		loading: 'Loading…',
 		back: 'Back',
+		cancel: 'Cancel',
 		save: 'Save',
 		undo: 'Undo',
 		backToToday: 'Back to Today',
@@ -207,6 +208,58 @@ export const en = {
 			savedTitle: 'Nap logged',
 			saved: (duration: string, startClock: string, endClock: string) =>
 				`${duration} · ${startClock}–${endClock}`
+		}
+	},
+	settings: {
+		home: {
+			title: 'Settings',
+			account: 'Account',
+			household: 'Household',
+			householdCount: (n: number) => `${n} members`,
+			babies: 'Babies',
+			babiesCount: (n: number) => `${n} babies`
+		},
+		account: {
+			title: 'Account',
+			nameLabel: 'Name',
+			emailLabel: 'Email',
+			verified: 'Verified',
+			languageLabel: 'Language',
+			timezoneLabel: 'Timezone',
+			saveChanges: 'Save changes',
+			logOut: 'Log out'
+		},
+		household: {
+			title: 'Household',
+			you: '(you)',
+			admin: 'Admin',
+			joined: (date: string) => `Joined ${date}`,
+			remove: 'Remove',
+			removeConfirmPrompt: (name: string) => `Remove ${name} from this household?`,
+			inviteCodeLabel: 'Invite code',
+			shareCode: 'Share code',
+			rotateCode: 'Rotate code',
+			leaveHousehold: 'Leave household',
+			leaveConfirmPrompt: 'Leave this household?',
+			leaveSoleMemberHelper: "You're the only member — delete the household instead of leaving.",
+			deleteHousehold: 'Delete household',
+			deleteHelper: "Only available when you're the sole member",
+			deleteConfirmPrompt: 'Delete this household? This removes all babies and cannot be undone.'
+		},
+		babies: {
+			title: 'Babies',
+			born: (date: string, age: string) => `Born ${date} · ${age}`,
+			addBaby: '+ Add baby',
+			ageNewborn: 'Newborn',
+			ageDays: (n: number) => `${n}d`,
+			ageWeeks: (n: number) => `${n}w`,
+			ageMonths: (n: number) => `${n}mo`
+		},
+		editBaby: {
+			title: 'Edit baby',
+			saveChanges: 'Save changes',
+			removeBaby: 'Remove baby',
+			removeConfirmPrompt: 'Remove this baby? This cannot be undone.'
 		}
 	}
 };
