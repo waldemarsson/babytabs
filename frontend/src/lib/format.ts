@@ -1,5 +1,5 @@
 import { getLocaleTag, t } from '$lib/i18n/state.svelte';
-import type { DiaperType, EventDetail, FeedDetail } from '$lib/mock/state.svelte';
+import type { DiaperType, EventDetail, FeedDetail } from '$lib/types';
 
 /** Formats a millisecond duration as "1h 24m" / "55 min" / "3h", matching the design's time labels. */
 export function formatDuration(ms: number): string {

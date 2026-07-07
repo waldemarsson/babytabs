@@ -34,5 +34,5 @@ code, 2-space for JSON/YAML.
 - Match the existing file style: tabs, single quotes, `interface Props` for component props,
   `camelCase` functions/variables, `PascalCase` component files.
 - `src/lib/index.ts` is the untouched SvelteKit scaffold placeholder, not a barrel file — import
-  directly from the specific module (`$lib/auth`, `$lib/format`, `$lib/mock/state.svelte`) rather
-  than routing new exports through it.
+  directly from the specific module (`$lib/auth`, `$lib/format`, `$lib/guard`) rather than routing
+  new exports through it.

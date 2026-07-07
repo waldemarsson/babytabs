@@ -9,7 +9,7 @@
 	import { editEvent } from '$lib/events';
 	import { formatDiaperType } from '$lib/format';
 	import { getCurrentHousehold, type HouseholdBaby } from '$lib/households';
-	import type { DiaperType } from '$lib/mock/state.svelte';
+	import type { DiaperType } from '$lib/types';
 	import { t } from '$lib/i18n/state.svelte';
 
 	type Status = 'loading' | 'ready' | 'saving' | 'saved' | 'error';

@@ -19,10 +19,12 @@
 		formatRelativeTime,
 		greeting
 	} from '$lib/format';
-	import { getMe, logout, needsOnboarding } from '$lib/auth';
-	import { getCurrentHousehold, type HouseholdBaby } from '$lib/households';
+	import { logout } from '$lib/auth';
+	import { requireOnboardedBaby } from '$lib/guard';
+	import type { HouseholdBaby } from '$lib/households';
 	import { deleteEvent, getEvents, getToday, type EventResponse } from '$lib/events';
-	import { mock, seedTodayFromServer, type DiaperType } from '$lib/mock/state.svelte';
+	import { buildTodayViewModel, type TodayViewModel } from '$lib/today-view-model';
+	import type { DiaperType } from '$lib/types';
 	import { startSleep, stopSleep } from '$lib/sleep';
 	import { isOnline } from '$lib/online.svelte';
 	import { t } from '$lib/i18n/state.svelte';
@@ -44,42 +46,32 @@
 	let eventsById: Record<string, EventResponse> = $state({});
 	const LONG_PRESS_MS = 500;
 
+	function emptyToday(): TodayViewModel {
+		return {
+			awakeSince: null,
+			activeBreastfeed: null,
+			lastSleep: null,
+			lastFeed: null,
+			lastDiaper: null,
+			suggestedBreastSide: 'R',
+			diaperCounts: { total: 0, pee: 0, poop: 0, nothing: 0 },
+			events: []
+		};
+	}
+
+	let today: TodayViewModel = $state(emptyToday());
+
 	$effect(() => {
-		getMe()
-			.then((result) => {
-				if (!result) {
-					goto(resolve('/login'));
-					return;
-				}
-				if (needsOnboarding(result)) {
-					goto(resolve('/onboarding'));
-					return;
-				}
+		requireOnboardedBaby().then((result) => {
+			if (!result) return;
+			baby = result;
+			status = 'ready';
 
-				getCurrentHousehold()
-					.then((household) => {
-						if (!household) {
-							goto(resolve('/onboarding/household'));
-							return;
-						}
-						if (household.babies.length === 0) {
-							goto(resolve('/onboarding/baby'));
-							return;
-						}
-
-						baby = household.babies[household.babies.length - 1] ?? null;
-						status = 'ready';
-
-						if (baby) {
-							refreshTodayAndTimeline().catch(() => {
-								// Real Today/timeline fetch failed (transient network/server error) —
-								// leave existing mock state as-is rather than blanking the screen.
-							});
-						}
-					})
-					.catch(() => goto(resolve('/login')));
-			})
-			.catch(() => goto(resolve('/login')));
+			refreshTodayAndTimeline().catch(() => {
+				// Real Today/timeline fetch failed (transient network/server error) —
+				// leave existing state as-is rather than blanking the screen.
+			});
+		});
 	});
 
 	/** UTC calendar date, matching the backend's day-boundary convention for `/events?date=`. */
@@ -98,14 +90,14 @@
 		activeSleepEventId = null;
 	}
 
-	async function refreshTodayAndTimeline(options?: { allowEmptyEvents?: boolean }): Promise<void> {
+	async function refreshTodayAndTimeline(): Promise<void> {
 		if (!baby) return;
 		const [todayResponse, events] = await Promise.all([
 			getToday(baby.id),
 			getEvents(baby.id, todayUtcDateString())
 		]);
 		eventsById = Object.fromEntries(events.map((event) => [event.id, event]));
-		seedTodayFromServer(todayResponse, events, options);
+		today = buildTodayViewModel(todayResponse, events);
 		syncActiveSleepState(todayResponse);
 	}
 
@@ -115,7 +107,6 @@
 	});
 
 	const online = $derived(isOnline());
-	const today = $derived(mock.today);
 	const hasEvents = $derived(today.events.length > 0);
 
 	function eventIconBackground(kind: string): string {
@@ -263,7 +254,7 @@
 		try {
 			await deleteEvent(eventId);
 			deleteConfirmEventId = null;
-			await refreshTodayAndTimeline({ allowEmptyEvents: true });
+			await refreshTodayAndTimeline();
 		} catch (err) {
 			deleteActionError = err instanceof Error ? err.message : String(err);
 		} finally {

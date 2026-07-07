@@ -3,7 +3,6 @@
 	import { resolve } from '$app/paths';
 	import Button from '$lib/components/Button.svelte';
 	import SavedConfirmation from '$lib/components/SavedConfirmation.svelte';
-	import { getMe, needsOnboarding } from '$lib/auth';
 	import {
 		startBreastfeed,
 		switchBreastfeedSide,
@@ -12,7 +11,8 @@
 		type BreastSide
 	} from '$lib/breastfeed';
 	import { getToday } from '$lib/events';
-	import { hasCompletedOnboarding, getActiveBaby } from '$lib/mock/state.svelte';
+	import { requireOnboardedBaby } from '$lib/guard';
+	import type { HouseholdBaby } from '$lib/households';
 	import { formatDuration, formatTimer, sortedBreastSides } from '$lib/format';
 	import { isOnline } from '$lib/online.svelte';
 	import { t } from '$lib/i18n/state.svelte';
@@ -23,6 +23,7 @@
 
 	let status: Status = $state('loading');
 	let now = $state(new Date());
+	let baby: HouseholdBaby | null = $state(null);
 	let suggestedSide: BreastSide = $state('left');
 	let session = $state<BreastSessionResponse | null>(null);
 	let saved = $state<SavedBreastfeed | null>(null);
@@ -32,28 +33,12 @@
 	let finishPending = $state(false);
 
 	$effect(() => {
-		getMe()
-			.then(async (result) => {
-				if (!result) {
-					goto(resolve('/login'));
-					return;
-				}
-				if (needsOnboarding(result)) {
-					goto(resolve('/onboarding'));
-					return;
-				}
-				if (!hasCompletedOnboarding()) {
-					goto(resolve('/onboarding/household'));
-					return;
-				}
+		requireOnboardedBaby().then(async (result) => {
+			if (!result) return;
+			baby = result;
 
-				const baby = getActiveBaby();
-				if (!baby) {
-					goto(resolve('/'));
-					return;
-				}
-
-				const today = await getToday(baby.id);
+			try {
+				const today = await getToday(result.id);
 				suggestedSide = today.suggestedNextBreastSide ?? 'left';
 				if (
 					today.lastFeed?.kind === 'breastfeed' &&
@@ -71,9 +56,12 @@
 						currentSideStartedAt: today.lastFeed.currentSideStartedAt
 					};
 				}
-				status = 'ready';
-			})
-			.catch(() => goto(resolve('/login')));
+			} catch {
+				goto(resolve('/login'));
+				return;
+			}
+			status = 'ready';
+		});
 	});
 
 	$effect(() => {
@@ -81,7 +69,6 @@
 		return () => clearInterval(id);
 	});
 
-	const baby = $derived(getActiveBaby());
 	const online = $derived(isOnline());
 	const step = $derived.by<Step>(() => (saved ? 'saved' : session ? 'active' : 'side'));
 
