@@ -91,6 +91,12 @@
 	function handleBack() {
 		goto(resolve('/log/feed'));
 	}
+
+	$effect(() => {
+		if (!savedAmount) return;
+		const id = setTimeout(handleBackToToday, 1000);
+		return () => clearTimeout(id);
+	});
 </script>
 
 {#if status !== 'loading' && baby}
@@ -137,7 +143,11 @@
 				<p role="alert" class="error">{errorMessage}</p>
 			{/if}
 			<div class="spacer"></div>
-			<Button disabled={!amountToSave || status === 'saving'} onclick={handleSave}>
+			<Button
+				disabled={!amountToSave || status === 'saving'}
+				pending={status === 'saving'}
+				onclick={handleSave}
+			>
 				{t().common.save}
 			</Button>
 		{/if}

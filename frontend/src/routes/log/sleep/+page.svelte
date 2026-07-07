@@ -102,7 +102,9 @@
 			{#if errorMessage}
 				<p role="alert" class="error">{errorMessage}</p>
 			{/if}
-			<Button disabled={!online || stopPending} onclick={handleStop}>{t().log.sleep.stop}</Button>
+			<Button disabled={!online || stopPending} pending={stopPending} onclick={handleStop}
+				>{t().log.sleep.stop}</Button
+			>
 		{:else if step === 'saved' && saved}
 			<SavedConfirmation
 				accentColor="var(--color-sage)"
