@@ -13,6 +13,11 @@ const LOCALE_TAGS: Record<Locale, string> = {
 	en: 'en-US'
 };
 
+/** All registered locale codes — used by the Account screen's language picker. */
+export function getAvailableLocales(): Locale[] {
+	return Object.keys(locales) as Locale[];
+}
+
 const STORAGE_KEY = 'babytabs-locale';
 
 function isLocale(value: string): value is Locale {

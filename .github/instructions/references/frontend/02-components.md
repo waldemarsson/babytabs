@@ -10,7 +10,7 @@ don't use inline object-literal prop types:
 ```svelte
 <script lang="ts">
 	interface Props {
-		variant?: 'primary' | 'text' | 'text-muted';
+		variant?: 'primary' | 'text' | 'text-muted' | 'danger';
 		disabled?: boolean;
 		onclick?: () => void;
 		children: Snippet;

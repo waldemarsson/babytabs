@@ -82,6 +82,48 @@ export function formatFeedSummary(detail: FeedDetail): string {
 	);
 }
 
+/** Formats a `YYYY-MM-DD` birth date as a locale-aware "Jun 14, 2026"-style string, for the
+ *  Babies list / Edit baby screens. */
+export function formatBirthDate(birthDate: string): string {
+	return new Date(`${birthDate}T00:00:00Z`).toLocaleDateString(getLocaleTag(), {
+		month: 'short',
+		day: 'numeric',
+		year: 'numeric',
+		timeZone: 'UTC'
+	});
+}
+
+/** Formats the elapsed age since a `YYYY-MM-DD` birth date as "5mo"/"3w"/"2d"/"Newborn" — coarser
+ *  than `formatDuration` (months/weeks/days, not hours/minutes), matching the Babies list card's
+ *  "Born {date} · {age}" copy. */
+export function formatBabyAge(birthDate: string, now: Date): string {
+	// Compare calendar dates rather than instants: `birthDate` is a plain Y-M-D calendar date with
+	// no timezone of its own, and `now` is a real instant whose local calendar date is what the
+	// viewer perceives as "today". Mapping both to UTC-midnight-of-their-calendar-day and diffing
+	// avoids the up-to-1-day drift that parsing `birthDate` as UTC-midnight but diffing against a
+	// local-time `now.getTime()` would introduce for viewers away from UTC.
+	const [birthYearStr, birthMonthStr, birthDayStr] = birthDate.split('-');
+	const birthUtcMidnight = Date.UTC(
+		Number(birthYearStr),
+		Number(birthMonthStr) - 1,
+		Number(birthDayStr)
+	);
+	const nowLocalMidnightAsUtc = Date.UTC(now.getFullYear(), now.getMonth(), now.getDate());
+	const totalDays = Math.max(
+		0,
+		Math.floor((nowLocalMidnightAsUtc - birthUtcMidnight) / 86_400_000)
+	);
+	if (totalDays === 0) return t().settings.babies.ageNewborn;
+
+	const months = Math.floor(totalDays / 30);
+	if (months >= 1) return t().settings.babies.ageMonths(months);
+
+	const weeks = Math.floor(totalDays / 7);
+	if (weeks >= 1) return t().settings.babies.ageWeeks(weeks);
+
+	return t().settings.babies.ageDays(totalDays);
+}
+
 export function formatEventDescription(detail: EventDetail): string {
 	switch (detail.kind) {
 		case 'sleep':
