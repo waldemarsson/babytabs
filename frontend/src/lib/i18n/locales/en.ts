@@ -109,7 +109,6 @@ export const en = {
 			lastDiaperLabel: 'Last diaper'
 		},
 		breast: {
-			suggestedLabel: 'Suggested next breast',
 			left: 'Left',
 			right: 'Right',
 			leftAbbr: 'L',

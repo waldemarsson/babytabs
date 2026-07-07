@@ -53,7 +53,6 @@
 			lastSleep: null,
 			lastFeed: null,
 			lastDiaper: null,
-			suggestedBreastSide: 'R',
 			diaperCounts: { total: 0, pee: 0, poop: 0, nothing: 0 },
 			events: []
 		};
@@ -137,7 +136,6 @@
 				const started = await startSleep(baby.id);
 				activeSleepStartedAt = started.startTime;
 				activeSleepEventId = started.id;
-				goto(resolve('/log/sleep'));
 				return;
 			}
 
@@ -341,6 +339,37 @@
 			</div>
 		{/if}
 
+		<div class="quick-actions">
+			<QuickActionButton
+				label={activeSleepStartedAt ? t().log.sleep.stop : t().today.actions.startSleep}
+				primary={online || !!activeSleepStartedAt}
+				disabled={sleepActionPending || (!online && !activeSleepStartedAt)}
+				onclick={handleSleepAction}
+			>
+				{#snippet icon()}
+					<MoonIcon
+						size={18}
+						color={online || activeSleepStartedAt
+							? 'var(--color-sage-text-on)'
+							: 'var(--color-text-secondary)'}
+					/>
+				{/snippet}
+			</QuickActionButton>
+			<QuickActionButton label={t().today.actions.feed} onclick={handleFeedAction}>
+				{#snippet icon()}
+					<BottleIcon size={18} />
+				{/snippet}
+			</QuickActionButton>
+			<QuickActionButton label={t().today.actions.diaper} onclick={handleDiaperAction}>
+				{#snippet icon()}
+					<DiaperIcon size={18} />
+				{/snippet}
+			</QuickActionButton>
+		</div>
+		{#if sleepActionError}
+			<p role="alert" class="error">{sleepActionError}</p>
+		{/if}
+
 		{#if hasEvents}
 			<div class="stat-row">
 				{#if today.lastFeed}
@@ -378,23 +407,6 @@
 					</div>
 				</div>
 			{/if}
-
-			<div class="breast-banner">
-				<div>
-					<div class="breast-label">{t().today.breast.suggestedLabel}</div>
-					<div class="breast-value">
-						{today.suggestedBreastSide === 'R' ? t().today.breast.right : t().today.breast.left}
-					</div>
-				</div>
-				<div class="breast-toggle">
-					<div class="side-chip" class:selected={today.suggestedBreastSide === 'L'}>
-						{t().today.breast.leftAbbr}
-					</div>
-					<div class="side-chip" class:selected={today.suggestedBreastSide === 'R'}>
-						{t().today.breast.rightAbbr}
-					</div>
-				</div>
-			</div>
 		{/if}
 
 		{#if !today.awakeSince && !hasEvents}
@@ -403,37 +415,6 @@
 				<div class="empty-title">{t().today.empty.title}</div>
 				<div class="empty-subtitle">{t().today.empty.subtitle}</div>
 			</div>
-		{/if}
-
-		<div class="quick-actions">
-			<QuickActionButton
-				label={activeSleepStartedAt ? t().log.sleep.stop : t().today.actions.startSleep}
-				primary={online || !!activeSleepStartedAt}
-				disabled={sleepActionPending || (!online && !activeSleepStartedAt)}
-				onclick={handleSleepAction}
-			>
-				{#snippet icon()}
-					<MoonIcon
-						size={18}
-						color={online || activeSleepStartedAt
-							? 'var(--color-sage-text-on)'
-							: 'var(--color-text-secondary)'}
-					/>
-				{/snippet}
-			</QuickActionButton>
-			<QuickActionButton label={t().today.actions.feed} onclick={handleFeedAction}>
-				{#snippet icon()}
-					<BottleIcon size={18} />
-				{/snippet}
-			</QuickActionButton>
-			<QuickActionButton label={t().today.actions.diaper} onclick={handleDiaperAction}>
-				{#snippet icon()}
-					<DiaperIcon size={18} />
-				{/snippet}
-			</QuickActionButton>
-		</div>
-		{#if sleepActionError}
-			<p role="alert" class="error">{sleepActionError}</p>
 		{/if}
 
 		{#if hasEvents}
@@ -664,53 +645,6 @@
 	.diaper-summary-detail {
 		font-size: 13px;
 		color: var(--color-text-secondary);
-	}
-
-	.breast-banner {
-		background: var(--color-sage-tint-bg);
-		border: 1px solid var(--color-sage-tint-border);
-		border-radius: 20px;
-		padding: 15px 16px;
-		display: flex;
-		align-items: center;
-		justify-content: space-between;
-	}
-
-	.breast-label {
-		font-size: 12px;
-		color: var(--color-text-secondary);
-		margin-bottom: 2px;
-	}
-
-	.breast-value {
-		font-size: 18px;
-		font-weight: 700;
-		color: var(--color-text-primary);
-	}
-
-	.breast-toggle {
-		display: flex;
-		gap: 8px;
-	}
-
-	.side-chip {
-		width: 34px;
-		height: 34px;
-		border-radius: 999px;
-		border: 1.5px solid #565b60;
-		display: flex;
-		align-items: center;
-		justify-content: center;
-		color: var(--color-text-secondary);
-		font-size: 13px;
-		font-weight: 700;
-	}
-
-	.side-chip.selected {
-		background: var(--color-sage);
-		border-color: var(--color-sage);
-		color: var(--color-sage-text-on);
-		font-weight: 800;
 	}
 
 	.empty-card {
