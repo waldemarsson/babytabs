@@ -1,16 +1,12 @@
-import { getAntiforgeryToken, parseErrorMessage } from '$lib/auth';
+import { csrfFetch, parseErrorMessage } from '$lib/auth';
 import type { EventResponse } from '$lib/events';
 
 const API = '/api/v1';
 
 export async function startSleep(babyId: string): Promise<EventResponse> {
-	const csrfToken = await getAntiforgeryToken();
-	const res = await fetch(`${API}/babies/${babyId}/sleep/start`, {
+	const res = await csrfFetch(`${API}/babies/${babyId}/sleep/start`, {
 		method: 'POST',
-		headers: {
-			'Content-Type': 'application/json',
-			'X-CSRF-TOKEN': csrfToken
-		},
+		headers: { 'Content-Type': 'application/json' },
 		body: JSON.stringify({})
 	});
 	if (!res.ok) {
@@ -20,13 +16,9 @@ export async function startSleep(babyId: string): Promise<EventResponse> {
 }
 
 export async function stopSleep(eventId: string): Promise<EventResponse> {
-	const csrfToken = await getAntiforgeryToken();
-	const res = await fetch(`${API}/events/${eventId}/sleep/stop`, {
+	const res = await csrfFetch(`${API}/events/${eventId}/sleep/stop`, {
 		method: 'POST',
-		headers: {
-			'Content-Type': 'application/json',
-			'X-CSRF-TOKEN': csrfToken
-		},
+		headers: { 'Content-Type': 'application/json' },
 		body: JSON.stringify({})
 	});
 	if (!res.ok) {

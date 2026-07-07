@@ -15,7 +15,13 @@ import { getCurrentHousehold, type HouseholdBaby } from '$lib/households';
  *  along the way redirects to `/login`, matching the page's previous inline behavior. */
 export async function requireOnboardedBaby(): Promise<HouseholdBaby | null> {
 	try {
-		const me = await getMe();
+		// getMe() and getCurrentHousehold() don't depend on each other's data, only on the
+		// routing decision made below once both resolve — fire them concurrently to turn 2
+		// sequential round trips into 1. Note this means a signed-out/mid-onboarding caller now
+		// implicitly relies on getCurrentHousehold()'s 401 rejecting into the catch block below
+		// rather than the old code's explicit "only called once signed-in" ordering — if
+		// getCurrentHousehold() ever stops rejecting on 401, this guard's signed-out path breaks.
+		const [me, household] = await Promise.all([getMe(), getCurrentHousehold()]);
 		if (!me) {
 			goto(resolve('/login'));
 			return null;
@@ -25,7 +31,6 @@ export async function requireOnboardedBaby(): Promise<HouseholdBaby | null> {
 			return null;
 		}
 
-		const household = await getCurrentHousehold();
 		if (!household) {
 			goto(resolve('/onboarding/household'));
 			return null;

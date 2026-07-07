@@ -1,4 +1,4 @@
-import { getAntiforgeryToken, parseErrorMessage } from '$lib/auth';
+import { csrfFetch, parseErrorMessage } from '$lib/auth';
 
 const API = '/api/v1';
 
@@ -96,13 +96,9 @@ export async function editEvent(
 	eventId: string,
 	request: EditEventRequest
 ): Promise<EventResponse> {
-	const csrfToken = await getAntiforgeryToken();
-	const res = await fetch(`${API}/events/${eventId}`, {
+	const res = await csrfFetch(`${API}/events/${eventId}`, {
 		method: 'PATCH',
-		headers: {
-			'Content-Type': 'application/json',
-			'X-CSRF-TOKEN': csrfToken
-		},
+		headers: { 'Content-Type': 'application/json' },
 		body: JSON.stringify(request)
 	});
 	if (!res.ok) {
@@ -112,13 +108,9 @@ export async function editEvent(
 }
 
 export async function deleteEvent(eventId: string): Promise<void> {
-	const csrfToken = await getAntiforgeryToken();
-	const res = await fetch(`${API}/events/${eventId}`, {
+	const res = await csrfFetch(`${API}/events/${eventId}`, {
 		method: 'DELETE',
-		headers: {
-			'Content-Type': 'application/json',
-			'X-CSRF-TOKEN': csrfToken
-		}
+		headers: { 'Content-Type': 'application/json' }
 	});
 	if (!res.ok) {
 		throw new Error(await parseErrorMessage(res));

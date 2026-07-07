@@ -1,4 +1,4 @@
-import { getAntiforgeryToken, parseErrorMessage } from '$lib/auth';
+import { csrfFetch, parseErrorMessage } from '$lib/auth';
 import type { EventResponse } from '$lib/events';
 import type { DiaperType } from '$lib/types';
 
@@ -23,13 +23,9 @@ export async function logDiaper(
 	poop: boolean,
 	notes?: string
 ): Promise<EventResponse> {
-	const csrfToken = await getAntiforgeryToken();
-	const res = await fetch(`${API}/babies/${babyId}/diapers`, {
+	const res = await csrfFetch(`${API}/babies/${babyId}/diapers`, {
 		method: 'POST',
-		headers: {
-			'Content-Type': 'application/json',
-			'X-CSRF-TOKEN': csrfToken
-		},
+		headers: { 'Content-Type': 'application/json' },
 		body: JSON.stringify({ pee, poop, notes: notes ?? null })
 	});
 	if (!res.ok) {
