@@ -3,10 +3,12 @@ namespace BabyTabs.Infrastructure.Persistence;
 using BabyTabs.Domain.Auth;
 using BabyTabs.Domain.Events;
 using BabyTabs.Domain.Households;
+using Microsoft.AspNetCore.DataProtection.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore;
 
 /// <summary>EF Core context backing the magic-link auth feature (accounts + login tokens).</summary>
-internal sealed class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(options)
+internal sealed class AppDbContext(DbContextOptions<AppDbContext> options)
+    : DbContext(options), IDataProtectionKeyContext
 {
     /// <summary>Accounts.</summary>
     public DbSet<User> Users => Set<User>();
@@ -25,6 +27,9 @@ internal sealed class AppDbContext(DbContextOptions<AppDbContext> options) : DbC
 
     /// <summary>Logged baby-care events (sleep, feed, diaper).</summary>
     public DbSet<BabyEvent> Events => Set<BabyEvent>();
+
+    /// <summary>Data Protection key ring, persisted so every instance shares the same keys.</summary>
+    public DbSet<DataProtectionKey> DataProtectionKeys => Set<DataProtectionKey>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {

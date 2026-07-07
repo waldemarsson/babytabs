@@ -35,6 +35,13 @@ public class AuthApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
     public FakeTimeProvider TimeProvider { get; } = new(DateTimeOffset.UtcNow);
 
     /// <summary>
+    /// Connection string of the Testcontainers Postgres backing this factory. Lets tests boot a
+    /// second, independent host pointed at the same database (e.g. to prove state persisted by
+    /// one host instance -- like Data Protection keys -- is visible to another).
+    /// </summary>
+    public string ConnectionString => _container.GetConnectionString();
+
+    /// <summary>
     /// Magic-link rate-limit permit ceiling. Defaults high so the shared client IP doesn't get
     /// throttled across the suite; the dedicated rate-limit test lowers it.
     /// </summary>
