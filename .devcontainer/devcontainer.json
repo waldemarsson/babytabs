@@ -144,10 +144,13 @@
     // GitHub Copilot
     "COPILOT_GITHUB_TOKEN": "${localEnv:GITHUB_ENTERPRISE_PAT}",
     "COPILOT_GH_HOST": "${localEnv:GITHUB_ENTERPRISE_HOST}",
-    // Fine-grained PAT scoped to this repo only (Contents: read/write) — lets `git push`
-    // work without mounting your SSH key. Wired into a git credential helper in
-    // postCreate.sh; never written to disk. Set on the host: export GITHUB_PRIVATE_REPOS_PAT=...
+    // Fine-grained PAT scoped to this repo only — lets `git push` and `gh` work without
+    // mounting your SSH key. Needs "Contents: read/write" for git push (wired into a git
+    // credential helper in postCreate.sh) and "Pull requests: read/write" for `gh pr create`
+    // (gh reads GH_TOKEN directly, no separate `gh auth login` needed). Never written to disk.
+    // Set on the host: export GITHUB_PRIVATE_REPOS_PAT=...
     "GIT_PAT": "${localEnv:GITHUB_PRIVATE_REPOS_PAT}",
+    "GH_TOKEN": "${localEnv:GITHUB_PRIVATE_REPOS_PAT}",
     // Editor for external prompt editing (Ctrl+G) and CLI tools that shell out to $EDITOR
     "EDITOR": "micro",
     "VISUAL": "micro",
