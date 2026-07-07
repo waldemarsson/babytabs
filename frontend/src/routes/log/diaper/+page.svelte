@@ -70,6 +70,12 @@
 	function handleBackToToday() {
 		goto(resolve('/'));
 	}
+
+	$effect(() => {
+		if (!savedType) return;
+		const id = setTimeout(handleBackToToday, 2000);
+		return () => clearTimeout(id);
+	});
 </script>
 
 {#if status !== 'loading' && baby}

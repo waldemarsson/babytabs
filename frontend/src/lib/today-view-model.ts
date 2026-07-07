@@ -12,7 +12,6 @@ import type {
 } from '$lib/events';
 import type {
 	ActiveBreastfeed,
-	BreastSide,
 	DiaperType,
 	EventDetail,
 	FeedDetail,
@@ -28,7 +27,6 @@ export interface TodayViewModel {
 	lastSleep: { durationMinutes: number; endedAt: string } | null;
 	lastFeed: { detail: FeedDetail; at: string } | null;
 	lastDiaper: { diaperType: DiaperType; at: string } | null;
-	suggestedBreastSide: BreastSide;
 	diaperCounts: DiaperCounts;
 	events: TimelineEvent[];
 }
@@ -68,8 +66,8 @@ function toEventDetail(detail: EventDetailResponse): EventDetail {
 	}
 }
 
-/** Builds the Today screen's read-only view-model (last sleep/feed/diaper, suggested breast side,
- *  diaper counts, and the event timeline) from a fresh `getToday`/`getEvents` response pair. Every
+/** Builds the Today screen's read-only view-model (last sleep/feed/diaper, diaper counts, and the
+ *  event timeline) from a fresh `getToday`/`getEvents` response pair. Every
  *  write path is real now, so a fresh server response — including a genuinely empty one — is
  *  always authoritative; unlike the old `seedTodayFromServer`, this never skips seeding to protect
  *  stale local state. */
@@ -90,7 +88,6 @@ export function buildTodayViewModel(today: TodayResponse, events: EventResponse[
 		lastSleep,
 		lastFeed: lastFeed ? { detail: lastFeed, at: today.lastFeed!.at } : null,
 		lastDiaper: today.lastDiaper,
-		suggestedBreastSide: today.suggestedNextBreastSide === 'left' ? 'L' : 'R',
 		diaperCounts: today.diaperCounts,
 		events: events.map((event) => ({
 			id: event.id,
