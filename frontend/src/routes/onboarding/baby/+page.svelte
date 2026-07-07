@@ -173,8 +173,8 @@
 			{/if}
 
 			<div class="spacer"></div>
-			<Button type="submit" disabled={!valid || status === 'saving'}>
-				{status === 'saving' ? t().common.loading : t().onboarding.baby.submit}
+			<Button type="submit" disabled={!valid || status === 'saving'} pending={status === 'saving'}>
+				{t().onboarding.baby.submit}
 			</Button>
 		</form>
 	</div>
