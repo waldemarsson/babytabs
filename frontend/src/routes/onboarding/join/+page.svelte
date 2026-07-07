@@ -126,8 +126,12 @@
 			{/if}
 
 			<div class="spacer"></div>
-			<Button type="submit" disabled={!complete || status === 'joining'}>
-				{status === 'joining' ? t().common.loading : t().onboarding.join.submit}
+			<Button
+				type="submit"
+				disabled={!complete || status === 'joining'}
+				pending={status === 'joining'}
+			>
+				{t().onboarding.join.submit}
 			</Button>
 		</form>
 	</div>

@@ -3,6 +3,7 @@
 	import { resolve } from '$app/paths';
 	import Button from '$lib/components/Button.svelte';
 	import SavedConfirmation from '$lib/components/SavedConfirmation.svelte';
+	import Spinner from '$lib/components/Spinner.svelte';
 	import {
 		startBreastfeed,
 		switchBreastfeedSide,
@@ -28,6 +29,7 @@
 	let session = $state<BreastSessionResponse | null>(null);
 	let saved = $state<SavedBreastfeed | null>(null);
 	let errorMessage = $state('');
+	let startingSide: BreastSide | null = $state(null);
 	let startPending = $state(false);
 	let switchPending = $state(false);
 	let finishPending = $state(false);
@@ -114,6 +116,7 @@
 	async function handleStart(side: BreastSide) {
 		if (!baby || startPending) return;
 		startPending = true;
+		startingSide = side;
 		errorMessage = '';
 		try {
 			session = await startBreastfeed(baby.id, side);
@@ -121,6 +124,7 @@
 			errorMessage = err instanceof Error ? err.message : String(err);
 		} finally {
 			startPending = false;
+			startingSide = null;
 		}
 	}
 
@@ -160,6 +164,12 @@
 	function handleBackToToday() {
 		goto(resolve('/'));
 	}
+
+	$effect(() => {
+		if (!saved) return;
+		const id = setTimeout(handleBackToToday, 1000);
+		return () => clearTimeout(id);
+	});
 </script>
 
 {#if status === 'ready' && baby}
@@ -178,14 +188,20 @@
 						disabled={!online || startPending}
 						onclick={() => handleStart('left')}
 					>
-						{t().log.breastfeed.startLeft}
+						<span class:sr-only={startingSide === 'left'}>{t().log.breastfeed.startLeft}</span>
+						{#if startingSide === 'left'}
+							<Spinner color="var(--color-sage-text-on)" />
+						{/if}
 					</button>
 					<button
 						class="start-btn"
 						disabled={!online || startPending}
 						onclick={() => handleStart('right')}
 					>
-						{t().log.breastfeed.startRight}
+						<span class:sr-only={startingSide === 'right'}>{t().log.breastfeed.startRight}</span>
+						{#if startingSide === 'right'}
+							<Spinner color="var(--color-text-primary)" />
+						{/if}
 					</button>
 				{:else}
 					<button
@@ -193,14 +209,20 @@
 						disabled={!online || startPending}
 						onclick={() => handleStart('right')}
 					>
-						{t().log.breastfeed.startRight}
+						<span class:sr-only={startingSide === 'right'}>{t().log.breastfeed.startRight}</span>
+						{#if startingSide === 'right'}
+							<Spinner color="var(--color-sage-text-on)" />
+						{/if}
 					</button>
 					<button
 						class="start-btn"
 						disabled={!online || startPending}
 						onclick={() => handleStart('left')}
 					>
-						{t().log.breastfeed.startLeft}
+						<span class:sr-only={startingSide === 'left'}>{t().log.breastfeed.startLeft}</span>
+						{#if startingSide === 'left'}
+							<Spinner color="var(--color-text-primary)" />
+						{/if}
 					</button>
 				{/if}
 			</div>
@@ -235,11 +257,20 @@
 					disabled={!online || switchPending || finishPending}
 					onclick={handleSwitch}
 				>
-					{t().log.breastfeed.switchTo(
-						sideLabel(session.currentSide === 'left' ? 'right' : 'left')
-					)}
+					<span class:sr-only={switchPending}>
+						{t().log.breastfeed.switchTo(
+							sideLabel(session.currentSide === 'left' ? 'right' : 'left')
+						)}
+					</span>
+					{#if switchPending}
+						<Spinner color="var(--color-text-primary)" />
+					{/if}
 				</button>
-				<Button disabled={!online || switchPending || finishPending} onclick={handleFinish}>
+				<Button
+					disabled={!online || switchPending || finishPending}
+					pending={finishPending}
+					onclick={handleFinish}
+				>
 					{t().log.breastfeed.finish}
 				</Button>
 			</div>
@@ -309,6 +340,9 @@
 		border: none;
 		border-radius: 20px;
 		padding: 20px;
+		display: flex;
+		align-items: center;
+		justify-content: center;
 		text-align: center;
 		font-size: 17px;
 		font-weight: 700;
@@ -390,6 +424,9 @@
 		border: none;
 		border-radius: 999px;
 		padding: 16px 0;
+		display: flex;
+		align-items: center;
+		justify-content: center;
 		text-align: center;
 		font-size: 15px;
 		font-weight: 700;

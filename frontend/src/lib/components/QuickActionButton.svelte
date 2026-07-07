@@ -1,19 +1,32 @@
 <script lang="ts">
 	import type { Snippet } from 'svelte';
+	import Spinner from './Spinner.svelte';
 
 	interface Props {
 		label: string;
 		primary?: boolean;
 		disabled?: boolean;
+		pending?: boolean;
 		onclick?: () => void;
 		icon: Snippet;
 	}
 
-	let { label, primary = false, disabled = false, onclick, icon }: Props = $props();
+	let {
+		label,
+		primary = false,
+		disabled = false,
+		pending = false,
+		onclick,
+		icon
+	}: Props = $props();
 </script>
 
-<button class:primary {disabled} {onclick}>
-	{@render icon()}
+<button class:primary class:pending disabled={disabled || pending} {onclick}>
+	{#if pending}
+		<Spinner color={primary ? 'var(--color-sage-text-on)' : 'var(--color-text-primary)'} />
+	{:else}
+		{@render icon()}
+	{/if}
 	<span>{label}</span>
 </button>
 
@@ -51,5 +64,9 @@
 
 	button:disabled span {
 		color: var(--color-text-secondary);
+	}
+
+	button.pending:disabled {
+		opacity: 0.85;
 	}
 </style>
