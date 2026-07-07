@@ -50,6 +50,13 @@ sudo chown -R vscode:vscode \
     2>/dev/null || true
 echo "   ✅ Done"
 
+# ── Git credentials via PAT (no SSH key mounted) ──────────────────────────────
+# GIT_PAT (containerEnv, see devcontainer.json) is a fine-grained token scoped to just this
+# repo. The helper reads it from the env at push/fetch time — never written to disk.
+echo "🔐 Configuring git credential helper..."
+git config --global credential.helper '!f() { echo username=x-access-token; echo password="$GIT_PAT"; }; f'
+echo "   ✅ Done"
+
 # ── Migrate Claude Code to native installer ───────────────────────────────────
 echo "🤖 Installing Claude Code (native)..."
 claude install 2>/dev/null || true
