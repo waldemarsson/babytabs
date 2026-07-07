@@ -31,14 +31,79 @@ export async function parseErrorMessage(res: Response): Promise<string> {
 	return `Request failed (${res.status}).`;
 }
 
-/** Fetches an antiforgery request token to echo back on CSRF-protected (cookie-auth) mutations. */
-export async function getAntiforgeryToken(): Promise<string> {
+// Cached for the lifetime of this SPA session (this app runs with `ssr = false`, so a module
+// singleton survives every client-side navigation, not just a single page) — the token doesn't
+// change between mutations, so fetching it once removes a full round trip from every single
+// write action. Caching the in-flight promise (not just the resolved value) means concurrent
+// callers before the first fetch resolves share one request instead of firing duplicates.
+let cachedAntiforgeryToken: Promise<string> | null = null;
+
+async function fetchAntiforgeryToken(): Promise<string> {
 	const res = await fetch(`${API}/auth/antiforgery`);
 	if (!res.ok) {
 		throw new Error(await parseErrorMessage(res));
 	}
 	const body = (await res.json()) as { token: string };
 	return body.token;
+}
+
+/** Fetches an antiforgery request token to echo back on CSRF-protected (cookie-auth) mutations.
+ *  Cached after the first successful fetch; call `invalidateAntiforgeryToken()` to force a
+ *  refetch on the next call. Prefer `csrfFetch` over calling this directly for mutations — it
+ *  handles the stale-token retry automatically. */
+export function getAntiforgeryToken(): Promise<string> {
+	if (!cachedAntiforgeryToken) {
+		// Clear the cache on failure too, so a transient fetch error doesn't poison every
+		// subsequent call with the same rejected promise.
+		cachedAntiforgeryToken = fetchAntiforgeryToken().catch((error: unknown) => {
+			cachedAntiforgeryToken = null;
+			throw error;
+		});
+	}
+	return cachedAntiforgeryToken;
+}
+
+/** Clears the cached antiforgery token so the next `getAntiforgeryToken()` call refetches it. */
+export function invalidateAntiforgeryToken(): void {
+	cachedAntiforgeryToken = null;
+}
+
+const ANTIFORGERY_FAILURE_DETAIL = 'Antiforgery token validation failed.';
+
+/** True if `res` is the `400` this app's `AntiforgeryEndpointFilter` returns when the request's
+ *  `X-CSRF-TOKEN` doesn't match the antiforgery cookie — e.g. a cached token gone stale after
+ *  the antiforgery cookie rotated (a Cloud Run cold start is a realistic trigger, since this app
+ *  scales to zero and doesn't persist a Data Protection key ring). Distinct from an ordinary
+ *  `400` validation failure, which never carries this `detail`. */
+async function isAntiforgeryFailure(res: Response): Promise<boolean> {
+	if (res.status !== 400) {
+		return false;
+	}
+	try {
+		const body = await res.clone().json();
+		return body?.detail === ANTIFORGERY_FAILURE_DETAIL;
+	} catch {
+		return false;
+	}
+}
+
+function fetchWithCsrfToken(url: string, init: RequestInit, token: string): Promise<Response> {
+	return fetch(url, { ...init, headers: { ...init.headers, 'X-CSRF-TOKEN': token } });
+}
+
+/** Fetch wrapper for CSRF-protected (cookie-auth) mutations: attaches the cached antiforgery
+ *  token, and if the server rejects it as stale, invalidates the cache and retries once with a
+ *  fresh token — so a stale cached token self-heals instead of leaving every write 400ing until
+ *  the user does a hard page reload. */
+export async function csrfFetch(url: string, init: RequestInit = {}): Promise<Response> {
+	const token = await getAntiforgeryToken();
+	const res = await fetchWithCsrfToken(url, init, token);
+	if (!(await isAntiforgeryFailure(res))) {
+		return res;
+	}
+	invalidateAntiforgeryToken();
+	const freshToken = await getAntiforgeryToken();
+	return fetchWithCsrfToken(url, init, freshToken);
 }
 
 /** Requests a magic link for the given email; creates the account if it doesn't exist yet. */
@@ -87,11 +152,7 @@ export async function getMe(): Promise<MeResponse | null> {
 
 /** Ends the current session. CSRF-protected: sends the antiforgery token in the X-CSRF-TOKEN header. */
 export async function logout(): Promise<void> {
-	const csrfToken = await getAntiforgeryToken();
-	const res = await fetch(`${API}/auth/logout`, {
-		method: 'POST',
-		headers: { 'X-CSRF-TOKEN': csrfToken }
-	});
+	const res = await csrfFetch(`${API}/auth/logout`, { method: 'POST' });
 	if (!res.ok) {
 		throw new Error(await parseErrorMessage(res));
 	}
@@ -99,13 +160,9 @@ export async function logout(): Promise<void> {
 
 /** Sets the signed-in user's display name. CSRF-protected like logout. */
 export async function updateName(name: string): Promise<MeResponse> {
-	const csrfToken = await getAntiforgeryToken();
-	const res = await fetch(`${API}/auth/me`, {
+	const res = await csrfFetch(`${API}/auth/me`, {
 		method: 'PATCH',
-		headers: {
-			'Content-Type': 'application/json',
-			'X-CSRF-TOKEN': csrfToken
-		},
+		headers: { 'Content-Type': 'application/json' },
 		body: JSON.stringify({ name })
 	});
 	if (!res.ok) {

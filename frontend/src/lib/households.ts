@@ -1,4 +1,4 @@
-import { getAntiforgeryToken, parseErrorMessage } from '$lib/auth';
+import { csrfFetch, parseErrorMessage } from '$lib/auth';
 
 const API = '/api/v1';
 
@@ -36,13 +36,9 @@ export async function getCurrentHousehold(): Promise<HouseholdResponse | null> {
 }
 
 export async function createHousehold(): Promise<HouseholdResponse> {
-	const csrfToken = await getAntiforgeryToken();
-	const res = await fetch(`${API}/households`, {
+	const res = await csrfFetch(`${API}/households`, {
 		method: 'POST',
-		headers: {
-			'Content-Type': 'application/json',
-			'X-CSRF-TOKEN': csrfToken
-		},
+		headers: { 'Content-Type': 'application/json' },
 		body: JSON.stringify({})
 	});
 	if (!res.ok) {
@@ -52,13 +48,9 @@ export async function createHousehold(): Promise<HouseholdResponse> {
 }
 
 export async function joinHousehold(code: string): Promise<HouseholdResponse> {
-	const csrfToken = await getAntiforgeryToken();
-	const res = await fetch(`${API}/households/join`, {
+	const res = await csrfFetch(`${API}/households/join`, {
 		method: 'POST',
-		headers: {
-			'Content-Type': 'application/json',
-			'X-CSRF-TOKEN': csrfToken
-		},
+		headers: { 'Content-Type': 'application/json' },
 		body: JSON.stringify({ code })
 	});
 	if (!res.ok) {
@@ -68,13 +60,9 @@ export async function joinHousehold(code: string): Promise<HouseholdResponse> {
 }
 
 export async function rotateInviteCode(): Promise<string> {
-	const csrfToken = await getAntiforgeryToken();
-	const res = await fetch(`${API}/households/invite`, {
+	const res = await csrfFetch(`${API}/households/invite`, {
 		method: 'POST',
-		headers: {
-			'Content-Type': 'application/json',
-			'X-CSRF-TOKEN': csrfToken
-		},
+		headers: { 'Content-Type': 'application/json' },
 		body: JSON.stringify({})
 	});
 	if (!res.ok) {

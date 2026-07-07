@@ -1,4 +1,4 @@
-import { getAntiforgeryToken, parseErrorMessage } from '$lib/auth';
+import { csrfFetch, parseErrorMessage } from '$lib/auth';
 import type { EventResponse } from '$lib/events';
 
 const API = '/api/v1';
@@ -8,13 +8,9 @@ export async function logBottle(
 	amountMl: number,
 	notes?: string
 ): Promise<EventResponse> {
-	const csrfToken = await getAntiforgeryToken();
-	const res = await fetch(`${API}/babies/${babyId}/feeds/bottle`, {
+	const res = await csrfFetch(`${API}/babies/${babyId}/feeds/bottle`, {
 		method: 'POST',
-		headers: {
-			'Content-Type': 'application/json',
-			'X-CSRF-TOKEN': csrfToken
-		},
+		headers: { 'Content-Type': 'application/json' },
 		body: JSON.stringify({ amountMl, notes: notes ?? null })
 	});
 	if (!res.ok) {

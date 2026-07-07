@@ -1,4 +1,4 @@
-import { getAntiforgeryToken, parseErrorMessage } from '$lib/auth';
+import { csrfFetch, parseErrorMessage } from '$lib/auth';
 import type { EventResponse } from '$lib/events';
 
 const API = '/api/v1';
@@ -18,13 +18,9 @@ export async function startBreastfeed(
 	babyId: string,
 	side: BreastSide
 ): Promise<BreastSessionResponse> {
-	const csrfToken = await getAntiforgeryToken();
-	const res = await fetch(`${API}/babies/${babyId}/feeds/breast/start`, {
+	const res = await csrfFetch(`${API}/babies/${babyId}/feeds/breast/start`, {
 		method: 'POST',
-		headers: {
-			'Content-Type': 'application/json',
-			'X-CSRF-TOKEN': csrfToken
-		},
+		headers: { 'Content-Type': 'application/json' },
 		body: JSON.stringify({ side })
 	});
 	if (!res.ok) {
@@ -34,13 +30,9 @@ export async function startBreastfeed(
 }
 
 export async function switchBreastfeedSide(eventId: string): Promise<BreastSessionResponse> {
-	const csrfToken = await getAntiforgeryToken();
-	const res = await fetch(`${API}/events/${eventId}/feeds/breast/switch`, {
+	const res = await csrfFetch(`${API}/events/${eventId}/feeds/breast/switch`, {
 		method: 'POST',
-		headers: {
-			'Content-Type': 'application/json',
-			'X-CSRF-TOKEN': csrfToken
-		},
+		headers: { 'Content-Type': 'application/json' },
 		body: JSON.stringify({})
 	});
 	if (!res.ok) {
@@ -50,13 +42,9 @@ export async function switchBreastfeedSide(eventId: string): Promise<BreastSessi
 }
 
 export async function finishBreastfeed(eventId: string): Promise<EventResponse> {
-	const csrfToken = await getAntiforgeryToken();
-	const res = await fetch(`${API}/events/${eventId}/feeds/breast/finish`, {
+	const res = await csrfFetch(`${API}/events/${eventId}/feeds/breast/finish`, {
 		method: 'POST',
-		headers: {
-			'Content-Type': 'application/json',
-			'X-CSRF-TOKEN': csrfToken
-		},
+		headers: { 'Content-Type': 'application/json' },
 		body: JSON.stringify({})
 	});
 	if (!res.ok) {

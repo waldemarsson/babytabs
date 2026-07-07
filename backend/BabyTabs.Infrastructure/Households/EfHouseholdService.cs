@@ -173,7 +173,7 @@ internal sealed class EfHouseholdService(AppDbContext db) : IHouseholdService
     /// <inheritdoc />
     public async Task<Result<BabyRecord>> GetBabyAsync(Guid userId, Guid babyId, CancellationToken ct = default)
     {
-        var baby = await db.Babies.SingleOrDefaultAsync(existing => existing.Id == babyId, ct);
+        var baby = await db.Babies.AsNoTracking().SingleOrDefaultAsync(existing => existing.Id == babyId, ct);
         if (baby is null)
         {
             return new NotFoundException($"Baby '{babyId}' was not found.");
@@ -191,15 +191,16 @@ internal sealed class EfHouseholdService(AppDbContext db) : IHouseholdService
 
     private async Task<HouseholdSnapshot> GetSnapshotByHouseholdIdAsync(Guid householdId, CancellationToken ct)
     {
-        var household = await db.Households.SingleAsync(existing => existing.Id == householdId, ct);
+        var household = await db.Households.AsNoTracking().SingleAsync(existing => existing.Id == householdId, ct);
         var members = await (
-            from membership in db.HouseholdMembers
+            from membership in db.HouseholdMembers.AsNoTracking()
             join user in db.Users on membership.UserId equals user.Id
             where membership.HouseholdId == householdId
             orderby membership.JoinedAt
             select new MemberRecord(membership.UserId, user.Name, membership.IsAdmin))
             .ToListAsync(ct);
         var babies = await db.Babies
+            .AsNoTracking()
             .Where(baby => baby.HouseholdId == householdId)
             .OrderBy(baby => baby.CreatedAt)
             .Select(baby => new BabyRecord(baby.Id, baby.Name, baby.BirthDate, baby.AvatarColor))

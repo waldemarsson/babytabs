@@ -1,4 +1,4 @@
-import { getAntiforgeryToken, parseErrorMessage } from '$lib/auth';
+import { csrfFetch, parseErrorMessage } from '$lib/auth';
 import type { AvatarColor, HouseholdBaby } from '$lib/households';
 
 const API = '/api/v1';
@@ -8,13 +8,9 @@ export async function addBaby(
 	birthDate: string,
 	avatarColor: AvatarColor
 ): Promise<HouseholdBaby> {
-	const csrfToken = await getAntiforgeryToken();
-	const res = await fetch(`${API}/babies`, {
+	const res = await csrfFetch(`${API}/babies`, {
 		method: 'POST',
-		headers: {
-			'Content-Type': 'application/json',
-			'X-CSRF-TOKEN': csrfToken
-		},
+		headers: { 'Content-Type': 'application/json' },
 		body: JSON.stringify({ name, birthDate, avatarColor })
 	});
 	if (!res.ok) {

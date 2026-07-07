@@ -28,16 +28,19 @@ internal sealed class EfEventService(AppDbContext db, TimeProvider timeProvider,
         }
 
         var lastSleepEvent = await db.Events
+            .AsNoTracking()
             .Where(e => e.BabyId == babyId && e.Type == EventType.Sleep && e.DeletedAt == null)
             .OrderByDescending(e => e.StartTime)
             .FirstOrDefaultAsync(ct);
 
         var lastFeedEvent = await db.Events
+            .AsNoTracking()
             .Where(e => e.BabyId == babyId && e.Type == EventType.Feed && e.DeletedAt == null)
             .OrderByDescending(e => e.StartTime)
             .FirstOrDefaultAsync(ct);
 
         var lastDiaperEvent = await db.Events
+            .AsNoTracking()
             .Where(e => e.BabyId == babyId && e.Type == EventType.Diaper && e.DeletedAt == null)
             .OrderByDescending(e => e.StartTime)
             .FirstOrDefaultAsync(ct);
@@ -74,7 +77,7 @@ internal sealed class EfEventService(AppDbContext db, TimeProvider timeProvider,
         var (dayStart, dayEnd) = UtcDayRange(forDate);
 
         var eventsWithLoggedByNames = await (
-            from ev in db.Events
+            from ev in db.Events.AsNoTracking()
             where ev.BabyId == babyId && ev.DeletedAt == null && ev.StartTime >= dayStart && ev.StartTime < dayEnd
             join user in db.Users on ev.CreatedByUserId equals user.Id into users
             from user in users.DefaultIfEmpty()
@@ -487,6 +490,7 @@ internal sealed class EfEventService(AppDbContext db, TimeProvider timeProvider,
         var (dayStart, dayEnd) = UtcDayRange(today);
 
         var diaperEvents = await db.Events
+            .AsNoTracking()
             .Where(e => e.BabyId == babyId && e.Type == EventType.Diaper && e.DeletedAt == null
                 && e.StartTime >= dayStart && e.StartTime < dayEnd)
             .ToListAsync(ct);
@@ -518,7 +522,7 @@ internal sealed class EfEventService(AppDbContext db, TimeProvider timeProvider,
 
     private async Task<Result<Baby>> ResolveAuthorizedBabyAsync(Guid userId, Guid babyId, CancellationToken ct)
     {
-        var baby = await db.Babies.SingleOrDefaultAsync(existing => existing.Id == babyId, ct);
+        var baby = await db.Babies.AsNoTracking().SingleOrDefaultAsync(existing => existing.Id == babyId, ct);
         if (baby is null)
         {
             return new NotFoundException($"Baby '{babyId}' was not found.");
@@ -595,6 +599,7 @@ internal sealed class EfEventService(AppDbContext db, TimeProvider timeProvider,
     private async Task<BreastFeedData?> GetLastCompletedBreastDataAsync(Guid babyId, CancellationToken ct)
     {
         var recentCompletedFeeds = await db.Events
+            .AsNoTracking()
             .Where(e => e.BabyId == babyId && e.Type == EventType.Feed && e.EndTime != null && e.DeletedAt == null)
             .OrderByDescending(e => e.StartTime)
             .Take(RecentCompletedFeedLookback)
