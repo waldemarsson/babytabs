@@ -20,6 +20,12 @@ public static class BabyEndpoints
 
         _ = group.MapGet("/{babyId:guid}", GetBabyAsync);
 
+        _ = group.MapPatch("/{babyId:guid}", UpdateBabyAsync)
+            .AddEndpointFilter<AntiforgeryEndpointFilter>();
+
+        _ = group.MapDelete("/{babyId:guid}", RemoveBabyAsync)
+            .AddEndpointFilter<AntiforgeryEndpointFilter>();
+
         return endpoints;
     }
 
@@ -71,6 +77,52 @@ public static class BabyEndpoints
                 baby.AvatarColor))));
     }
 
+    private static async Task<IResult> UpdateBabyAsync(
+        Guid babyId,
+        UpdateBabyRequest request,
+        ClaimsPrincipal user,
+        IHouseholdService householdService,
+        CancellationToken cancellationToken)
+    {
+        if (!TryGetUserId(user, out var userId))
+        {
+            return Results.Unauthorized();
+        }
+
+        if (string.IsNullOrWhiteSpace(request.Name))
+        {
+            return ValidationException.ForField("name", "Name is required.").ToProblem();
+        }
+
+        var result = await householdService.UpdateBabyAsync(
+            userId,
+            babyId,
+            request.Name,
+            request.BirthDate,
+            request.AvatarColor,
+            cancellationToken);
+        return await result.ToHttpResultAsync(baby => Task.FromResult(Results.Ok(new BabyResponse(
+                baby.Id,
+                baby.Name,
+                baby.BirthDate,
+                baby.AvatarColor))));
+    }
+
+    private static async Task<IResult> RemoveBabyAsync(
+        Guid babyId,
+        ClaimsPrincipal user,
+        IHouseholdService householdService,
+        CancellationToken cancellationToken)
+    {
+        if (!TryGetUserId(user, out var userId))
+        {
+            return Results.Unauthorized();
+        }
+
+        var result = await householdService.RemoveBabyAsync(userId, babyId, cancellationToken);
+        return await result.ToHttpResultAsync(_ => Task.FromResult(Results.Ok()));
+    }
+
     private static bool TryGetUserId(ClaimsPrincipal user, out Guid userId) =>
         Guid.TryParse(user.FindFirstValue(ClaimTypes.NameIdentifier), out userId);
 }
@@ -80,6 +132,12 @@ public static class BabyEndpoints
 /// <param name="BirthDate">Baby birth date.</param>
 /// <param name="AvatarColor">Baby avatar swatch.</param>
 public record AddBabyRequest(string Name, DateOnly BirthDate, AvatarColor AvatarColor);
+
+/// <summary>Request body for <c>PATCH /babies/{babyId}</c>.</summary>
+/// <param name="Name">Baby name.</param>
+/// <param name="BirthDate">Baby birth date.</param>
+/// <param name="AvatarColor">Baby avatar swatch.</param>
+public record UpdateBabyRequest(string Name, DateOnly BirthDate, AvatarColor AvatarColor);
 
 /// <summary>Response body for a baby read/mutation operation.</summary>
 /// <param name="Id">Baby id.</param>

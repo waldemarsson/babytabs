@@ -4,7 +4,8 @@ namespace BabyTabs.Domain.Households;
 /// <param name="UserId">User id for the member.</param>
 /// <param name="Name">Display name, if known.</param>
 /// <param name="IsAdmin">Whether this member is an admin.</param>
-public sealed record MemberRecord(Guid UserId, string? Name, bool IsAdmin);
+/// <param name="JoinedAt">UTC instant the member joined the household.</param>
+public sealed record MemberRecord(Guid UserId, string? Name, bool IsAdmin, DateTimeOffset JoinedAt);
 
 /// <summary>Read-model projection of a baby profile row.</summary>
 /// <param name="Id">Baby id.</param>
@@ -23,3 +24,9 @@ public sealed record HouseholdSnapshot(
     string InviteCode,
     IReadOnlyList<MemberRecord> Members,
     IReadOnlyList<BabyRecord> Babies);
+
+/// <summary>Lightweight household summary for routing/counts (no member/baby detail).</summary>
+/// <param name="Id">Household id.</param>
+/// <param name="MemberCount">Number of members in the household.</param>
+/// <param name="BabyCount">Number of babies in the household.</param>
+public sealed record HouseholdSummary(Guid Id, int MemberCount, int BabyCount);

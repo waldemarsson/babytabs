@@ -25,6 +25,15 @@ public static class HouseholdEndpoints
         _ = group.MapPost("/join", JoinHouseholdAsync)
             .AddEndpointFilter<AntiforgeryEndpointFilter>();
 
+        _ = group.MapPost("/leave", LeaveHouseholdAsync)
+            .AddEndpointFilter<AntiforgeryEndpointFilter>();
+
+        _ = group.MapDelete("/members/{userId:guid}", RemoveMemberAsync)
+            .AddEndpointFilter<AntiforgeryEndpointFilter>();
+
+        _ = group.MapDelete("/", DeleteHouseholdAsync)
+            .AddEndpointFilter<AntiforgeryEndpointFilter>();
+
         return endpoints;
     }
 
@@ -85,11 +94,54 @@ public static class HouseholdEndpoints
         return await result.ToHttpResultAsync(snapshot => Task.FromResult(Results.Ok(ToResponse(snapshot))));
     }
 
+    private static async Task<IResult> LeaveHouseholdAsync(
+        ClaimsPrincipal user,
+        IHouseholdService householdService,
+        CancellationToken cancellationToken)
+    {
+        if (!TryGetUserId(user, out var userId))
+        {
+            return Results.Unauthorized();
+        }
+
+        var result = await householdService.LeaveHouseholdAsync(userId, cancellationToken);
+        return await result.ToHttpResultAsync(_ => Task.FromResult(Results.Ok()));
+    }
+
+    private static async Task<IResult> RemoveMemberAsync(
+        Guid userId,
+        ClaimsPrincipal user,
+        IHouseholdService householdService,
+        CancellationToken cancellationToken)
+    {
+        if (!TryGetUserId(user, out var adminUserId))
+        {
+            return Results.Unauthorized();
+        }
+
+        var result = await householdService.RemoveMemberAsync(adminUserId, userId, cancellationToken);
+        return await result.ToHttpResultAsync(_ => Task.FromResult(Results.Ok()));
+    }
+
+    private static async Task<IResult> DeleteHouseholdAsync(
+        ClaimsPrincipal user,
+        IHouseholdService householdService,
+        CancellationToken cancellationToken)
+    {
+        if (!TryGetUserId(user, out var userId))
+        {
+            return Results.Unauthorized();
+        }
+
+        var result = await householdService.DeleteHouseholdAsync(userId, cancellationToken);
+        return await result.ToHttpResultAsync(_ => Task.FromResult(Results.Ok()));
+    }
+
     private static HouseholdResponse ToResponse(HouseholdSnapshot snapshot) =>
         new(
             snapshot.Id,
             snapshot.InviteCode,
-            [.. snapshot.Members.Select(member => new MemberResponse(member.UserId, member.Name, member.IsAdmin))],
+            [.. snapshot.Members.Select(member => new MemberResponse(member.UserId, member.Name, member.IsAdmin, member.JoinedAt))],
             [.. snapshot.Babies.Select(baby => new HouseholdBabyResponse(baby.Id, baby.Name, baby.BirthDate, baby.AvatarColor))]);
 
     private static bool TryGetUserId(ClaimsPrincipal user, out Guid userId) =>
@@ -119,7 +171,8 @@ public record InviteCodeResponse(string InviteCode);
 /// <param name="UserId">User id.</param>
 /// <param name="Name">Display name.</param>
 /// <param name="IsAdmin">Whether member is an admin.</param>
-public record MemberResponse(Guid UserId, string? Name, bool IsAdmin);
+/// <param name="JoinedAt">UTC instant the member joined the household.</param>
+public record MemberResponse(Guid UserId, string? Name, bool IsAdmin, DateTimeOffset JoinedAt);
 
 /// <summary>Baby payload as embedded in household responses.</summary>
 /// <param name="Id">Baby id.</param>

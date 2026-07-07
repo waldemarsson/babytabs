@@ -57,6 +57,9 @@ public class AuthEndpointsTests : IClassFixture<AuthApiFactory>
         var me = await meResponse.Content.ReadFromJsonAsync<MeResponse>(TestContext.Current.CancellationToken);
         Assert.Equal(email, me!.Email);
         Assert.Null(me.Name);
+        Assert.Equal("en", me.Language);
+        Assert.Equal("UTC", me.Timezone);
+        Assert.Null(me.Household);
     }
 
     /// <summary>A token that was never issued is rejected.</summary>
@@ -209,7 +212,7 @@ public class AuthEndpointsTests : IClassFixture<AuthApiFactory>
         Assert.Equal(HttpStatusCode.BadRequest, logoutResponse.StatusCode);
     }
 
-    /// <summary><c>PATCH /auth/me</c> updates and returns the authenticated user's name.</summary>
+    /// <summary><c>PATCH /auth/me</c> updates and returns the authenticated user's whole profile.</summary>
     [Fact]
     public async Task UpdateMe_Should_ReturnUpdatedProfile_When_NameIsValid()
     {
@@ -222,7 +225,7 @@ public class AuthEndpointsTests : IClassFixture<AuthApiFactory>
         var antiforgery = await client.GetFromJsonAsync<AntiforgeryTokenResponse>("/api/v1/auth/antiforgery", TestContext.Current.CancellationToken);
         using var patchRequest = new HttpRequestMessage(HttpMethod.Patch, "/api/v1/auth/me")
         {
-            Content = JsonContent.Create(new UpdateNameRequest("Baby Tabs"))
+            Content = JsonContent.Create(new UpdateMeRequest("Baby Tabs", "en", "Europe/Stockholm"))
         };
         patchRequest.Headers.Add("X-CSRF-TOKEN", antiforgery!.Token);
 
@@ -232,6 +235,8 @@ public class AuthEndpointsTests : IClassFixture<AuthApiFactory>
         var me = await patchResponse.Content.ReadFromJsonAsync<MeResponse>(TestContext.Current.CancellationToken);
         Assert.Equal(email, me!.Email);
         Assert.Equal("Baby Tabs", me.Name);
+        Assert.Equal("en", me.Language);
+        Assert.Equal("Europe/Stockholm", me.Timezone);
     }
 
     /// <summary><c>PATCH /auth/me</c> rejects empty/whitespace names with a validation problem.</summary>
@@ -245,7 +250,7 @@ public class AuthEndpointsTests : IClassFixture<AuthApiFactory>
         var antiforgery = await client.GetFromJsonAsync<AntiforgeryTokenResponse>("/api/v1/auth/antiforgery", TestContext.Current.CancellationToken);
         using var patchRequest = new HttpRequestMessage(HttpMethod.Patch, "/api/v1/auth/me")
         {
-            Content = JsonContent.Create(new UpdateNameRequest("   "))
+            Content = JsonContent.Create(new UpdateMeRequest("   ", "en", "UTC"))
         };
         patchRequest.Headers.Add("X-CSRF-TOKEN", antiforgery!.Token);
 
@@ -256,6 +261,50 @@ public class AuthEndpointsTests : IClassFixture<AuthApiFactory>
         Assert.True(problem!.Errors.ContainsKey("name"));
     }
 
+    /// <summary><c>PATCH /auth/me</c> rejects a language not in the registered locale set.</summary>
+    [Fact]
+    public async Task UpdateMe_Should_ReturnValidationProblem_When_LanguageIsInvalid()
+    {
+        var email = $"patch-invalid-lang-{Guid.NewGuid()}@example.com";
+        var client = _factory.CreateClient();
+        _ = await RequestAndVerifyAsync(client, email);
+
+        var antiforgery = await client.GetFromJsonAsync<AntiforgeryTokenResponse>("/api/v1/auth/antiforgery", TestContext.Current.CancellationToken);
+        using var patchRequest = new HttpRequestMessage(HttpMethod.Patch, "/api/v1/auth/me")
+        {
+            Content = JsonContent.Create(new UpdateMeRequest("Baby Tabs", "xx-not-a-locale", "UTC"))
+        };
+        patchRequest.Headers.Add("X-CSRF-TOKEN", antiforgery!.Token);
+
+        var patchResponse = await client.SendAsync(patchRequest, TestContext.Current.CancellationToken);
+
+        Assert.Equal(HttpStatusCode.UnprocessableEntity, patchResponse.StatusCode);
+        var problem = await patchResponse.Content.ReadFromJsonAsync<ValidationProblemDetails>(TestContext.Current.CancellationToken);
+        Assert.True(problem!.Errors.ContainsKey("language"));
+    }
+
+    /// <summary><c>PATCH /auth/me</c> rejects a timezone that isn't a recognized IANA name.</summary>
+    [Fact]
+    public async Task UpdateMe_Should_ReturnValidationProblem_When_TimezoneIsInvalid()
+    {
+        var email = $"patch-invalid-tz-{Guid.NewGuid()}@example.com";
+        var client = _factory.CreateClient();
+        _ = await RequestAndVerifyAsync(client, email);
+
+        var antiforgery = await client.GetFromJsonAsync<AntiforgeryTokenResponse>("/api/v1/auth/antiforgery", TestContext.Current.CancellationToken);
+        using var patchRequest = new HttpRequestMessage(HttpMethod.Patch, "/api/v1/auth/me")
+        {
+            Content = JsonContent.Create(new UpdateMeRequest("Baby Tabs", "en", "Not/A_Real_Zone"))
+        };
+        patchRequest.Headers.Add("X-CSRF-TOKEN", antiforgery!.Token);
+
+        var patchResponse = await client.SendAsync(patchRequest, TestContext.Current.CancellationToken);
+
+        Assert.Equal(HttpStatusCode.UnprocessableEntity, patchResponse.StatusCode);
+        var problem = await patchResponse.Content.ReadFromJsonAsync<ValidationProblemDetails>(TestContext.Current.CancellationToken);
+        Assert.True(problem!.Errors.ContainsKey("timezone"));
+    }
+
     /// <summary><c>PATCH /auth/me</c> requires an authenticated session.</summary>
     [Fact]
     public async Task UpdateMe_Should_ReturnUnauthorized_When_NoSession()
@@ -264,7 +313,7 @@ public class AuthEndpointsTests : IClassFixture<AuthApiFactory>
         var antiforgery = await client.GetFromJsonAsync<AntiforgeryTokenResponse>("/api/v1/auth/antiforgery", TestContext.Current.CancellationToken);
         using var patchRequest = new HttpRequestMessage(HttpMethod.Patch, "/api/v1/auth/me")
         {
-            Content = JsonContent.Create(new UpdateNameRequest("Baby Tabs"))
+            Content = JsonContent.Create(new UpdateMeRequest("Baby Tabs", "en", "UTC"))
         };
         patchRequest.Headers.Add("X-CSRF-TOKEN", antiforgery!.Token);
 
@@ -281,9 +330,44 @@ public class AuthEndpointsTests : IClassFixture<AuthApiFactory>
         var client = _factory.CreateClient();
         _ = await RequestAndVerifyAsync(client, email);
 
-        var patchResponse = await client.PatchAsJsonAsync("/api/v1/auth/me", new UpdateNameRequest("Baby Tabs"), TestContext.Current.CancellationToken);
+        var patchResponse = await client.PatchAsJsonAsync("/api/v1/auth/me", new UpdateMeRequest("Baby Tabs", "en", "UTC"), TestContext.Current.CancellationToken);
 
         Assert.Equal(HttpStatusCode.BadRequest, patchResponse.StatusCode);
+    }
+
+    /// <summary><c>GET /auth/me</c> reports household summary counts once a household + baby exist.</summary>
+    [Fact]
+    public async Task Me_Should_ReturnHouseholdSummary_When_HouseholdAndBabiesExist()
+    {
+        var email = $"me-household-{Guid.NewGuid()}@example.com";
+        var client = _factory.CreateClient();
+        _ = await RequestAndVerifyAsync(client, email);
+
+        var antiforgery = await client.GetFromJsonAsync<AntiforgeryTokenResponse>("/api/v1/auth/antiforgery", TestContext.Current.CancellationToken);
+        using var createHouseholdRequest = new HttpRequestMessage(HttpMethod.Post, "/api/v1/households")
+        {
+            Content = JsonContent.Create(new { })
+        };
+        createHouseholdRequest.Headers.Add("X-CSRF-TOKEN", antiforgery!.Token);
+        var createHouseholdResponse = await client.SendAsync(createHouseholdRequest, TestContext.Current.CancellationToken);
+        Assert.Equal(HttpStatusCode.OK, createHouseholdResponse.StatusCode);
+
+        var addBabyAntiforgery = await client.GetFromJsonAsync<AntiforgeryTokenResponse>("/api/v1/auth/antiforgery", TestContext.Current.CancellationToken);
+        using var addBabyRequest = new HttpRequestMessage(HttpMethod.Post, "/api/v1/babies")
+        {
+            Content = JsonContent.Create(new { name = "Elsa", birthDate = "2026-06-14", avatarColor = "sage" })
+        };
+        addBabyRequest.Headers.Add("X-CSRF-TOKEN", addBabyAntiforgery!.Token);
+        var addBabyResponse = await client.SendAsync(addBabyRequest, TestContext.Current.CancellationToken);
+        Assert.Equal(HttpStatusCode.OK, addBabyResponse.StatusCode);
+
+        var meResponse = await client.GetAsync("/api/v1/auth/me", TestContext.Current.CancellationToken);
+        Assert.Equal(HttpStatusCode.OK, meResponse.StatusCode);
+        var me = await meResponse.Content.ReadFromJsonAsync<MeResponse>(TestContext.Current.CancellationToken);
+
+        Assert.NotNull(me!.Household);
+        Assert.Equal(1, me.Household!.MemberCount);
+        Assert.Equal(1, me.Household.BabyCount);
     }
 
     private static async Task<string> RequestAndVerifyAsync(HttpClient client, string email)

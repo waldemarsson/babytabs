@@ -479,7 +479,7 @@ public class EventEndpointsTests : IClassFixture<AuthApiFactory>
 
     private static async Task SetMyNameAsync(HttpClient client, string name)
     {
-        var response = await PatchWithCsrfAsync(client, "/api/v1/auth/me", new { name });
+        var response = await PatchWithCsrfAsync(client, "/api/v1/auth/me", new { name, language = "en", timezone = "UTC" });
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
     }
 

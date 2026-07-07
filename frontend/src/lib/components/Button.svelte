@@ -3,10 +3,15 @@
 	import Spinner from './Spinner.svelte';
 
 	interface Props {
-		variant?: 'primary' | 'text' | 'text-muted';
+		variant?: 'primary' | 'text' | 'text-muted' | 'danger';
 		type?: 'button' | 'submit';
 		disabled?: boolean;
 		pending?: boolean;
+		/** Full-width block button vs. an inline auto-sized one. Defaults to `true` for
+		 *  `primary`/`danger` (the common case — form-submit/Leave/Delete-style buttons) and
+		 *  `false` otherwise; pass explicitly to override (e.g. a per-row "Remove" danger action
+		 *  that must stay inline within its row). */
+		fullWidth?: boolean;
 		onclick?: () => void;
 		children: Snippet;
 	}
@@ -16,12 +21,20 @@
 		type = 'button',
 		disabled = false,
 		pending = false,
+		fullWidth = variant === 'primary' || variant === 'danger',
 		onclick,
 		children
 	}: Props = $props();
 </script>
 
-<button {type} class={variant} class:pending disabled={disabled || pending} {onclick}>
+<button
+	{type}
+	class={variant}
+	class:pending
+	class:full-width={fullWidth}
+	disabled={disabled || pending}
+	{onclick}
+>
 	<span class:sr-only={pending}>
 		{@render children()}
 	</span>
@@ -46,8 +59,11 @@
 		cursor: default;
 	}
 
-	.primary {
+	.full-width {
 		width: 100%;
+	}
+
+	.primary {
 		background: var(--color-sage);
 		color: var(--color-sage-text-on);
 		border-radius: var(--radius-pill);
@@ -76,6 +92,27 @@
 	.text:disabled,
 	.text-muted:disabled {
 		opacity: 0.5;
+	}
+
+	.danger {
+		background: var(--color-danger-bg);
+		color: var(--color-danger);
+		border: 1.5px solid var(--color-danger-border);
+		border-radius: var(--radius-pill);
+		padding: 14px 0;
+		font-size: 14.5px;
+		font-weight: 700;
+	}
+
+	.danger:not(.full-width) {
+		padding: 8px 14px;
+		font-size: 13px;
+	}
+
+	.danger:disabled {
+		opacity: 0.5;
+		border-color: var(--color-surface-alt);
+		color: var(--color-text-tertiary);
 	}
 
 	button.pending:disabled {
