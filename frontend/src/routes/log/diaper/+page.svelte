@@ -6,7 +6,7 @@
 	import { getMe, needsOnboarding } from '$lib/auth';
 	import { getCurrentHousehold, type HouseholdBaby } from '$lib/households';
 	import { diaperTypeToBooleans, logDiaper } from '$lib/diapers';
-	import type { DiaperType } from '$lib/mock/state.svelte';
+	import type { DiaperType } from '$lib/types';
 	import { formatDiaperType } from '$lib/format';
 	import { t } from '$lib/i18n/state.svelte';
 

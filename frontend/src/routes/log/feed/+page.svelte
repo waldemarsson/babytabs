@@ -4,47 +4,34 @@
 	import LogScreenHeader from '$lib/components/LogScreenHeader.svelte';
 	import BreastIcon from '$lib/components/icons/BreastIcon.svelte';
 	import BottleIcon from '$lib/components/icons/BottleIcon.svelte';
-	import { getMe, needsOnboarding } from '$lib/auth';
 	import { getToday } from '$lib/events';
-	import { hasCompletedOnboarding, getActiveBaby } from '$lib/mock/state.svelte';
+	import { requireOnboardedBaby } from '$lib/guard';
+	import type { HouseholdBaby } from '$lib/households';
 	import { t } from '$lib/i18n/state.svelte';
 
 	type Status = 'loading' | 'ready';
 
 	let status: Status = $state('loading');
+	let baby: HouseholdBaby | null = $state(null);
 
 	$effect(() => {
-		getMe()
-			.then(async (result) => {
-				if (!result) {
-					goto(resolve('/login'));
-					return;
-				}
-				if (needsOnboarding(result)) {
-					goto(resolve('/onboarding'));
-					return;
-				}
-				if (!hasCompletedOnboarding()) {
-					goto(resolve('/onboarding/household'));
-					return;
-				}
-				const baby = getActiveBaby();
-				if (!baby) {
-					goto(resolve('/'));
-					return;
-				}
+		requireOnboardedBaby().then(async (result) => {
+			if (!result) return;
+			baby = result;
 
-				const today = await getToday(baby.id);
+			try {
+				const today = await getToday(result.id);
 				if (today.lastFeed?.kind === 'breastfeed' && today.lastFeed.isActive) {
 					goto(resolve('/log/feed/breastfeed'));
 					return;
 				}
-				status = 'ready';
-			})
-			.catch(() => goto(resolve('/login')));
+			} catch {
+				goto(resolve('/login'));
+				return;
+			}
+			status = 'ready';
+		});
 	});
-
-	const baby = $derived(getActiveBaby());
 
 	function handleBack() {
 		goto(resolve('/'));

@@ -12,7 +12,7 @@ outside `node_modules`). This means:
 ## Shared state modules
 
 Cross-component state lives in `.svelte.ts` files (only these can use runes outside `.svelte`
-files) — see `src/lib/mock/state.svelte.ts`. Pattern:
+files) — see `src/lib/i18n/state.svelte.ts`. Pattern:
 
 - Export a single `$state<T>(...)` object as the source of truth.
 - Export plain functions that mutate fields on that object directly (Svelte's proxy makes this
@@ -24,10 +24,11 @@ files) — see `src/lib/mock/state.svelte.ts`. Pattern:
   `typeof localStorage !== 'undefined'` guard (SSR-safety, even though this app is client-only) —
   see `persist()`/`loadInitial()` in `state.svelte.ts`.
 
-`src/lib/mock/state.svelte.ts` is a **temporary stand-in** for backend endpoints that don't exist
-yet (see `docs/foundation-roadmap.md`). It's deliberately shaped to match the real API's eventual
-response shape so swapping it for real `fetch` calls is a contained change — preserve that shape
-when extending it, and don't scatter mock-only logic into components.
+Not every screen needs a shared module, though: `today-view-model.ts` is a plain (non-`.svelte.ts`)
+module exporting a pure `buildTodayViewModel()` transform — the `$state` it feeds lives page-local
+in `src/routes/+page.svelte`, rebuilt fresh from each `getToday`/`getEvents` response, since nothing
+else reads or mutates it. Reach for a shared `.svelte.ts` module only when the state is genuinely
+cross-component (like the active locale).
 
 ## Effects
 

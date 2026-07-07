@@ -1,6 +1,7 @@
 // Runes-based i18n: a $state locale + a t() reader over the active dictionary. No external
-// library — same pattern as mock/state.svelte.ts (a $state source of truth plus plain functions).
-// Only 'en' exists today; adding a locale means adding a file under locales/ whose default export
+// library — a plain $state source of truth plus plain functions, same shape as this app's other
+// shared state modules. Only 'en' exists today; adding a locale means adding a file under locales/
+// whose default export
 // satisfies Dictionary and registering it below.
 import { en, type Dictionary } from './locales/en';
 

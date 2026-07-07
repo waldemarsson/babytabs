@@ -1,6 +1,6 @@
 import { getAntiforgeryToken, parseErrorMessage } from '$lib/auth';
 import type { EventResponse } from '$lib/events';
-import type { DiaperType } from '$lib/mock/state.svelte';
+import type { DiaperType } from '$lib/types';
 
 const API = '/api/v1';
 
