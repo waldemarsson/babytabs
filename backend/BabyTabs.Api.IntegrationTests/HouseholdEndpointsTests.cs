@@ -155,6 +155,85 @@ public class HouseholdEndpointsTests : IClassFixture<AuthApiFactory>
         Assert.Equal(HttpStatusCode.BadRequest, rotate.StatusCode);
     }
 
+    [Fact]
+    public async Task Leave_Should_ReturnConflict_ForSoleMember_AndSucceed_WhenOthersRemain()
+    {
+        var owner = await SignInAsync();
+        var created = await PostWithCsrfAsync(owner, "/api/v1/households", new { });
+        var household = await created.Content.ReadFromJsonAsync<HouseholdResponse>(AuthApiFactory.JsonOptions, TestContext.Current.CancellationToken);
+
+        var soleLeave = await PostWithCsrfAsync(owner, "/api/v1/households/leave", new { });
+        Assert.Equal(HttpStatusCode.Conflict, soleLeave.StatusCode);
+
+        var member = await SignInAsync();
+        var joined = await PostWithCsrfAsync(member, "/api/v1/households/join", new { code = household!.InviteCode });
+        Assert.Equal(HttpStatusCode.OK, joined.StatusCode);
+
+        var leave = await PostWithCsrfAsync(owner, "/api/v1/households/leave", new { });
+        Assert.Equal(HttpStatusCode.OK, leave.StatusCode);
+
+        var currentForMember = await member.GetAsync("/api/v1/households/current", TestContext.Current.CancellationToken);
+        var memberHousehold = await currentForMember.Content.ReadFromJsonAsync<HouseholdResponse>(AuthApiFactory.JsonOptions, TestContext.Current.CancellationToken);
+        var onlyMember = Assert.Single(memberHousehold!.Members);
+        Assert.True(onlyMember.IsAdmin);
+    }
+
+    [Fact]
+    public async Task RemoveMember_Should_ReturnForbidden_ForNonAdmin_AndSucceed_ForAdmin()
+    {
+        var owner = await SignInAsync();
+        var created = await PostWithCsrfAsync(owner, "/api/v1/households", new { });
+        var household = await created.Content.ReadFromJsonAsync<HouseholdResponse>(AuthApiFactory.JsonOptions, TestContext.Current.CancellationToken);
+
+        var member = await SignInAsync();
+        var joined = await PostWithCsrfAsync(member, "/api/v1/households/join", new { code = household!.InviteCode });
+        var joinedHousehold = await joined.Content.ReadFromJsonAsync<HouseholdResponse>(AuthApiFactory.JsonOptions, TestContext.Current.CancellationToken);
+        var ownerId = joinedHousehold!.Members.Single(m => m.IsAdmin).UserId;
+        var memberId = joinedHousehold.Members.Single(m => !m.IsAdmin).UserId;
+
+        var forbidden = await DeleteWithCsrfAsync(member, $"/api/v1/households/members/{ownerId}");
+        Assert.Equal(HttpStatusCode.Forbidden, forbidden.StatusCode);
+
+        var removed = await DeleteWithCsrfAsync(owner, $"/api/v1/households/members/{memberId}");
+        Assert.Equal(HttpStatusCode.OK, removed.StatusCode);
+
+        var currentForOwner = await owner.GetAsync("/api/v1/households/current", TestContext.Current.CancellationToken);
+        var ownerHousehold = await currentForOwner.Content.ReadFromJsonAsync<HouseholdResponse>(AuthApiFactory.JsonOptions, TestContext.Current.CancellationToken);
+        _ = Assert.Single(ownerHousehold!.Members);
+    }
+
+    [Fact]
+    public async Task DeleteHousehold_Should_ReturnConflict_WhenNotSoleMember_AndSucceed_WhenSoleAdmin()
+    {
+        var owner = await SignInAsync();
+        var created = await PostWithCsrfAsync(owner, "/api/v1/households", new { });
+        var household = await created.Content.ReadFromJsonAsync<HouseholdResponse>(AuthApiFactory.JsonOptions, TestContext.Current.CancellationToken);
+
+        var member = await SignInAsync();
+        var joined = await PostWithCsrfAsync(member, "/api/v1/households/join", new { code = household!.InviteCode });
+        Assert.Equal(HttpStatusCode.OK, joined.StatusCode);
+
+        var conflict = await DeleteWithCsrfAsync(owner, "/api/v1/households");
+        Assert.Equal(HttpStatusCode.Conflict, conflict.StatusCode);
+
+        var leftMember = await PostWithCsrfAsync(member, "/api/v1/households/leave", new { });
+        Assert.Equal(HttpStatusCode.OK, leftMember.StatusCode);
+
+        var deleted = await DeleteWithCsrfAsync(owner, "/api/v1/households");
+        Assert.Equal(HttpStatusCode.OK, deleted.StatusCode);
+
+        var currentAfterDelete = await owner.GetAsync("/api/v1/households/current", TestContext.Current.CancellationToken);
+        Assert.Equal(HttpStatusCode.NotFound, currentAfterDelete.StatusCode);
+    }
+
+    private static async Task<HttpResponseMessage> DeleteWithCsrfAsync(HttpClient client, string path)
+    {
+        var antiforgery = await client.GetFromJsonAsync<AntiforgeryTokenResponse>("/api/v1/auth/antiforgery");
+        using var request = new HttpRequestMessage(HttpMethod.Delete, path);
+        request.Headers.Add("X-CSRF-TOKEN", antiforgery!.Token);
+        return await client.SendAsync(request);
+    }
+
     private async Task<HttpClient> SignInAsync()
     {
         var email = $"household-endpoint-{Guid.NewGuid()}@example.com";

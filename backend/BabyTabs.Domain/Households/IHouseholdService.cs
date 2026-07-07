@@ -27,4 +27,48 @@ public interface IHouseholdService
 
     /// <summary>Returns a baby when the caller belongs to the owning household.</summary>
     public Task<Result<BabyRecord>> GetBabyAsync(Guid userId, Guid babyId, CancellationToken ct = default);
+
+    /// <summary>
+    /// Returns a lightweight household summary (member/baby counts) for the caller, or
+    /// <see langword="null"/> when the caller has no household. Used by <c>GET /auth/me</c> so
+    /// routing guards need only one request.
+    /// </summary>
+    public Task<HouseholdSummary?> GetHouseholdSummaryAsync(Guid userId, CancellationToken ct = default);
+
+    /// <summary>
+    /// Removes the caller's own membership from their household. Returns
+    /// <see cref="NotFoundException"/> when the caller has no household, or
+    /// <see cref="ConflictException"/> when the caller is the sole remaining member (they
+    /// must delete the household instead). When the caller was admin and other members remain,
+    /// the remaining member with the earliest <c>JoinedAt</c> is atomically promoted to admin.
+    /// </summary>
+    public Task<Result<bool>> LeaveHouseholdAsync(Guid userId, CancellationToken ct = default);
+
+    /// <summary>
+    /// Removes another member from the caller's household. Returns
+    /// <see cref="ForbiddenException"/> when the caller is not admin,
+    /// <see cref="NotFoundException"/> when <paramref name="targetUserId"/> is not a
+    /// member of the caller's household, or <see cref="ConflictException"/> when the
+    /// target is the caller themselves (use <see cref="LeaveHouseholdAsync"/> instead).
+    /// </summary>
+    public Task<Result<bool>> RemoveMemberAsync(Guid adminUserId, Guid targetUserId, CancellationToken ct = default);
+
+    /// <summary>
+    /// Deletes the caller's household along with its babies and membership row. Returns
+    /// <see cref="ForbiddenException"/> when the caller is not admin, or
+    /// <see cref="ConflictException"/> when the caller is not the sole remaining member.
+    /// </summary>
+    public Task<Result<bool>> DeleteHouseholdAsync(Guid userId, CancellationToken ct = default);
+
+    /// <summary>Updates a baby's profile fields. Same membership check as <see cref="GetBabyAsync"/>.</summary>
+    public Task<Result<BabyRecord>> UpdateBabyAsync(
+        Guid userId,
+        Guid babyId,
+        string name,
+        DateOnly birthDate,
+        AvatarColor avatarColor,
+        CancellationToken ct = default);
+
+    /// <summary>Removes a baby. Same membership check as <see cref="GetBabyAsync"/>.</summary>
+    public Task<Result<bool>> RemoveBabyAsync(Guid userId, Guid babyId, CancellationToken ct = default);
 }

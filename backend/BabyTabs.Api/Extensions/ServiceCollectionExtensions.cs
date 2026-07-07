@@ -28,6 +28,7 @@ public static class ServiceCollectionExtensions
         IHostEnvironment environment)
     {
         _ = services.AddInfrastructure(configuration);
+        _ = services.AddAndValidateOptions<SupportedLanguagesOptions>(configuration, SupportedLanguagesOptions.SectionKey);
 
         AddApiDefaults(services);
         AddErrorHandling(services);

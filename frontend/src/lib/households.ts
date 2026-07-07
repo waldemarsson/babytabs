@@ -1,4 +1,4 @@
-import { csrfFetch, parseErrorMessage } from '$lib/auth';
+import { csrfFetch, invalidateMeCache, parseErrorMessage } from '$lib/auth';
 
 const API = '/api/v1';
 
@@ -8,6 +8,7 @@ export interface Member {
 	userId: string;
 	name: string | null;
 	isAdmin: boolean;
+	joinedAt: string;
 }
 
 export interface HouseholdBaby {
@@ -72,6 +73,7 @@ export async function createHousehold(): Promise<HouseholdResponse> {
 		throw new Error(await parseErrorMessage(res));
 	}
 	invalidateHouseholdCache();
+	invalidateMeCache();
 	return res.json();
 }
 
@@ -85,6 +87,7 @@ export async function joinHousehold(code: string): Promise<HouseholdResponse> {
 		throw new Error(await parseErrorMessage(res));
 	}
 	invalidateHouseholdCache();
+	invalidateMeCache();
 	return res.json();
 }
 
@@ -100,4 +103,41 @@ export async function rotateInviteCode(): Promise<string> {
 	invalidateHouseholdCache();
 	const body = (await res.json()) as { inviteCode: string };
 	return body.inviteCode;
+}
+
+/** Leaves the caller's own household (auto-promotes the earliest-joined remaining member to
+ *  admin server-side if the caller was admin). CSRF-protected. */
+export async function leaveHousehold(): Promise<void> {
+	const res = await csrfFetch(`${API}/households/leave`, {
+		method: 'POST',
+		headers: { 'Content-Type': 'application/json' },
+		body: JSON.stringify({})
+	});
+	if (!res.ok) {
+		throw new Error(await parseErrorMessage(res));
+	}
+	invalidateHouseholdCache();
+	invalidateMeCache();
+}
+
+/** Removes another member from the caller's household (admin-only, enforced server-side).
+ *  CSRF-protected. */
+export async function removeMember(userId: string): Promise<void> {
+	const res = await csrfFetch(`${API}/households/members/${userId}`, { method: 'DELETE' });
+	if (!res.ok) {
+		throw new Error(await parseErrorMessage(res));
+	}
+	invalidateHouseholdCache();
+	invalidateMeCache();
+}
+
+/** Deletes the caller's household (and its babies) — only succeeds when the caller is admin and
+ *  the sole remaining member, enforced server-side. CSRF-protected. */
+export async function deleteHousehold(): Promise<void> {
+	const res = await csrfFetch(`${API}/households`, { method: 'DELETE' });
+	if (!res.ok) {
+		throw new Error(await parseErrorMessage(res));
+	}
+	invalidateHouseholdCache();
+	invalidateMeCache();
 }

@@ -110,6 +110,89 @@ public class BabyEndpointsTests : IClassFixture<AuthApiFactory>
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
     }
 
+    [Fact]
+    public async Task PatchBaby_Should_UpdateAllFields()
+    {
+        var client = await SignInWithHouseholdAsync();
+        var create = await PostWithCsrfAsync(client, "/api/v1/babies", new
+        {
+            name = "Elsa",
+            birthDate = "2026-06-14",
+            avatarColor = "sage"
+        });
+        var baby = await create.Content.ReadFromJsonAsync<BabyResponse>(AuthApiFactory.JsonOptions, TestContext.Current.CancellationToken);
+
+        var patch = await PatchWithCsrfAsync(client, $"/api/v1/babies/{baby!.Id}", new
+        {
+            name = "Elsa Updated",
+            birthDate = "2026-07-01",
+            avatarColor = "peach"
+        });
+
+        Assert.Equal(HttpStatusCode.OK, patch.StatusCode);
+        var updated = await patch.Content.ReadFromJsonAsync<BabyResponse>(AuthApiFactory.JsonOptions, TestContext.Current.CancellationToken);
+        Assert.Equal("Elsa Updated", updated!.Name);
+        Assert.Equal(new DateOnly(2026, 7, 1), updated.BirthDate);
+        Assert.Equal(AvatarColor.Peach, updated.AvatarColor);
+    }
+
+    [Fact]
+    public async Task PatchBaby_Should_ReturnForbidden_ForOtherHousehold()
+    {
+        var owner = await SignInWithHouseholdAsync();
+        var create = await PostWithCsrfAsync(owner, "/api/v1/babies", new
+        {
+            name = "Elsa",
+            birthDate = "2026-06-14",
+            avatarColor = "sage"
+        });
+        var baby = await create.Content.ReadFromJsonAsync<BabyResponse>(AuthApiFactory.JsonOptions, TestContext.Current.CancellationToken);
+
+        var outsider = await SignInWithHouseholdAsync();
+        var patch = await PatchWithCsrfAsync(outsider, $"/api/v1/babies/{baby!.Id}", new
+        {
+            name = "Elsa",
+            birthDate = "2026-06-14",
+            avatarColor = "sage"
+        });
+
+        Assert.Equal(HttpStatusCode.Forbidden, patch.StatusCode);
+    }
+
+    [Fact]
+    public async Task PatchBaby_Should_ReturnNotFound_ForUnknownId()
+    {
+        var client = await SignInWithHouseholdAsync();
+
+        var patch = await PatchWithCsrfAsync(client, $"/api/v1/babies/{Guid.NewGuid()}", new
+        {
+            name = "Elsa",
+            birthDate = "2026-06-14",
+            avatarColor = "sage"
+        });
+
+        Assert.Equal(HttpStatusCode.NotFound, patch.StatusCode);
+    }
+
+    [Fact]
+    public async Task DeleteBaby_Should_RemoveBaby_AndThenGetReturnsNotFound()
+    {
+        var client = await SignInWithHouseholdAsync();
+        var create = await PostWithCsrfAsync(client, "/api/v1/babies", new
+        {
+            name = "Elsa",
+            birthDate = "2026-06-14",
+            avatarColor = "sage"
+        });
+        var baby = await create.Content.ReadFromJsonAsync<BabyResponse>(AuthApiFactory.JsonOptions, TestContext.Current.CancellationToken);
+
+        var delete = await DeleteWithCsrfAsync(client, $"/api/v1/babies/{baby!.Id}");
+        Assert.Equal(HttpStatusCode.OK, delete.StatusCode);
+
+        var get = await client.GetAsync($"/api/v1/babies/{baby.Id}", TestContext.Current.CancellationToken);
+        Assert.Equal(HttpStatusCode.NotFound, get.StatusCode);
+    }
+
     private async Task<HttpClient> SignInAsync()
     {
         var email = $"baby-endpoint-{Guid.NewGuid()}@example.com";
@@ -139,6 +222,28 @@ public class BabyEndpointsTests : IClassFixture<AuthApiFactory>
         {
             Content = JsonContent.Create(body)
         };
+        request.Headers.Add("X-CSRF-TOKEN", antiforgery!.Token);
+        return await client.SendAsync(request);
+    }
+
+    private static async Task<HttpResponseMessage> PatchWithCsrfAsync(
+        HttpClient client,
+        string path,
+        object body)
+    {
+        var antiforgery = await client.GetFromJsonAsync<AntiforgeryTokenResponse>("/api/v1/auth/antiforgery");
+        using var request = new HttpRequestMessage(HttpMethod.Patch, path)
+        {
+            Content = JsonContent.Create(body)
+        };
+        request.Headers.Add("X-CSRF-TOKEN", antiforgery!.Token);
+        return await client.SendAsync(request);
+    }
+
+    private static async Task<HttpResponseMessage> DeleteWithCsrfAsync(HttpClient client, string path)
+    {
+        var antiforgery = await client.GetFromJsonAsync<AntiforgeryTokenResponse>("/api/v1/auth/antiforgery");
+        using var request = new HttpRequestMessage(HttpMethod.Delete, path);
         request.Headers.Add("X-CSRF-TOKEN", antiforgery!.Token);
         return await client.SendAsync(request);
     }
