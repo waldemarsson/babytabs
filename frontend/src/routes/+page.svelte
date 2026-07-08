@@ -44,6 +44,12 @@
 	let longPressTimer: ReturnType<typeof setTimeout> | null = null;
 	let eventsById: Record<string, EventResponse> = $state({});
 	const LONG_PRESS_MS = 500;
+	// A scroll/flick often keeps the touch over the same row the whole gesture (touch pointer
+	// events implicitly capture to their start element, so pointerleave never fires) — without
+	// this, any small drag-to-scroll that starts on a row reads as a tap and opens Edit.
+	const TAP_MOVE_TOLERANCE_PX = 10;
+	let pointerStartX = 0;
+	let pointerStartY = 0;
 
 	function emptyToday(): TodayViewModel {
 		return {
@@ -160,10 +166,12 @@
 		}
 	}
 
-	function handleTimelineRowPointerDown(eventId: string): void {
+	function handleTimelineRowPointerDown(eventId: string, event: PointerEvent): void {
 		if (deletePendingEventId || deleteConfirmEventId) return;
 		clearLongPressTimer();
 		longPressTrackingEventId = eventId;
+		pointerStartX = event.clientX;
+		pointerStartY = event.clientY;
 		longPressTimer = setTimeout(() => {
 			if (longPressTrackingEventId !== eventId) return;
 			deleteConfirmEventId = eventId;
@@ -171,6 +179,13 @@
 			longPressTrackingEventId = null;
 			longPressTimer = null;
 		}, LONG_PRESS_MS);
+	}
+
+	function handleTimelineRowPointerMove(eventId: string, event: PointerEvent): void {
+		if (longPressTrackingEventId !== eventId) return;
+		const dx = event.clientX - pointerStartX;
+		const dy = event.clientY - pointerStartY;
+		if (Math.hypot(dx, dy) > TAP_MOVE_TOLERANCE_PX) cancelTimelineRowLongPress(eventId);
 	}
 
 	function cancelTimelineRowLongPress(eventId: string): void {
@@ -426,7 +441,8 @@
 							class="timeline-row"
 							role="listitem"
 							data-event-id={event.id}
-							onpointerdown={() => handleTimelineRowPointerDown(event.id)}
+							onpointerdown={(e) => handleTimelineRowPointerDown(event.id, e)}
+							onpointermove={(e) => handleTimelineRowPointerMove(event.id, e)}
 							onpointerup={() => handleTimelineRowPointerUp(event.id, event.detail.kind)}
 							onpointerleave={() => cancelTimelineRowLongPress(event.id)}
 							onpointercancel={() => cancelTimelineRowLongPress(event.id)}
