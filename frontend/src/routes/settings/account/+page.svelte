@@ -2,6 +2,7 @@
 	import { goto } from '$app/navigation';
 	import { resolve } from '$app/paths';
 	import Avatar from '$lib/components/Avatar.svelte';
+	import BackButton from '$lib/components/BackButton.svelte';
 	import Button from '$lib/components/Button.svelte';
 	import TextField from '$lib/components/TextField.svelte';
 	import { getMe, logout, updateMe } from '$lib/auth';
@@ -72,11 +73,16 @@
 		await logout();
 		goto(resolve('/login'));
 	}
+
+	function goBack(): void {
+		goto(resolve('/settings'));
+	}
 </script>
 
 {#if status !== 'loading'}
 	<div class="screen">
 		<form class="content" onsubmit={submit}>
+			<BackButton onclick={goBack} />
 			<h1>{t().settings.account.title}</h1>
 
 			<Avatar initial={name[0]?.toUpperCase() ?? '?'} size={56} fontSize={20} />

@@ -3,6 +3,7 @@
 	import { resolve } from '$app/paths';
 	import Avatar from '$lib/components/Avatar.svelte';
 	import BabyForm from '$lib/components/BabyForm.svelte';
+	import BackButton from '$lib/components/BackButton.svelte';
 	import { requireOnboardedUser } from '$lib/guard';
 	import { addBaby } from '$lib/babies';
 	import { getCurrentHousehold, type AvatarColor, type HouseholdBaby } from '$lib/households';
@@ -55,6 +56,10 @@
 		goto(resolve(`/settings/babies/${babyId}`));
 	}
 
+	function goBack(): void {
+		goto(resolve('/settings'));
+	}
+
 	function openAddForm(): void {
 		newName = '';
 		newBirthDate = todayIsoDate();
@@ -89,6 +94,7 @@
 {#if status === 'ready'}
 	<div class="screen">
 		<div class="content">
+			<BackButton onclick={goBack} />
 			<h1>{t().settings.babies.title}</h1>
 
 			<div class="baby-list">
@@ -147,6 +153,7 @@
 {:else if status === 'error'}
 	<div class="screen">
 		<div class="content">
+			<BackButton onclick={goBack} />
 			<p role="alert" class="error">{errorMessage}</p>
 		</div>
 	</div>
