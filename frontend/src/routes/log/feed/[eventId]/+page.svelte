@@ -122,6 +122,12 @@
 	function handleBack() {
 		goto(resolve('/'));
 	}
+
+	$effect(() => {
+		if (status !== 'saved') return;
+		const id = setTimeout(handleBack, 1000);
+		return () => clearTimeout(id);
+	});
 </script>
 
 {#if status !== 'loading' && baby}
@@ -254,6 +260,8 @@
 		color: var(--color-text-primary);
 		border: 1.5px solid transparent;
 		width: 100%;
+		max-width: 100%;
+		min-width: 0;
 		box-sizing: border-box;
 	}
 

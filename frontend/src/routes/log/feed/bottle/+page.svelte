@@ -225,6 +225,8 @@
 		color: var(--color-text-primary);
 		border: 1.5px solid transparent;
 		width: 100%;
+		max-width: 100%;
+		min-width: 0;
 		box-sizing: border-box;
 	}
 

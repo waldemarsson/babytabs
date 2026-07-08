@@ -2,6 +2,7 @@
 	import { goto } from '$app/navigation';
 	import { resolve } from '$app/paths';
 	import Button from '$lib/components/Button.svelte';
+	import LogScreenHeader from '$lib/components/LogScreenHeader.svelte';
 	import SavedConfirmation from '$lib/components/SavedConfirmation.svelte';
 	import Spinner from '$lib/components/Spinner.svelte';
 	import {
@@ -165,6 +166,10 @@
 		goto(resolve('/'));
 	}
 
+	function handleBack() {
+		goto(resolve('/log/feed'));
+	}
+
 	$effect(() => {
 		if (!saved) return;
 		const id = setTimeout(handleBackToToday, 1000);
@@ -175,7 +180,11 @@
 {#if status === 'ready' && baby}
 	<div class="screen" class:saved-screen={step === 'saved'}>
 		{#if step === 'side'}
-			<div class="title">{t().log.breastfeed.sideTitle}</div>
+			<LogScreenHeader
+				babyName={baby.name}
+				title={t().log.breastfeed.sideTitle}
+				onback={handleBack}
+			/>
 			<div class="suggestion-banner">
 				{t().log.breastfeed.suggestedStartBefore}<span class="emphasis"
 					>{sideLabel(suggestedSide)}</span

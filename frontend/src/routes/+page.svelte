@@ -748,6 +748,10 @@
 		font-size: 14.5px;
 		color: #e5e3df;
 		flex: 1;
+		min-width: 0;
+		overflow: hidden;
+		text-overflow: ellipsis;
+		white-space: nowrap;
 	}
 
 	.timeline-confirm {
