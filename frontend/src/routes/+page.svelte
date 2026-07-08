@@ -19,7 +19,6 @@
 		formatRelativeTime,
 		greeting
 	} from '$lib/format';
-	import { logout } from '$lib/auth';
 	import { requireOnboardedBaby } from '$lib/guard';
 	import type { HouseholdBaby } from '$lib/households';
 	import { deleteEvent, getEvents, getToday, type EventResponse } from '$lib/events';
@@ -120,11 +119,8 @@
 		}
 	}
 
-	// Temporary: Settings (where sign-out belongs per the design) isn't built yet, so the header
-	// avatar doubles as sign-out until that screen exists.
-	async function handleAvatarClick() {
-		await logout();
-		goto(resolve('/login'));
+	function handleAvatarClick() {
+		goto(resolve('/settings'));
 	}
 
 	async function handleSleepAction() {
