@@ -2,6 +2,7 @@
 	import { goto } from '$app/navigation';
 	import { resolve } from '$app/paths';
 	import Avatar from '$lib/components/Avatar.svelte';
+	import BackButton from '$lib/components/BackButton.svelte';
 	import Button from '$lib/components/Button.svelte';
 	import { getMe } from '$lib/auth';
 	import { requireOnboardedUser } from '$lib/guard';
@@ -143,11 +144,16 @@
 			confirming = null;
 		}
 	}
+
+	function goBack(): void {
+		goto(resolve('/settings'));
+	}
 </script>
 
 {#if status === 'ready' && household}
 	<div class="screen">
 		<div class="content">
+			<BackButton onclick={goBack} />
 			<h1>{t().settings.household.title}</h1>
 
 			<div class="member-list">
@@ -281,6 +287,7 @@
 {:else if status === 'error'}
 	<div class="screen">
 		<div class="content">
+			<BackButton onclick={goBack} />
 			<p role="alert" class="error">{errorMessage}</p>
 		</div>
 	</div>

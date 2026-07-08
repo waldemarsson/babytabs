@@ -2,6 +2,7 @@
 	import { goto } from '$app/navigation';
 	import { resolve } from '$app/paths';
 	import Avatar from '$lib/components/Avatar.svelte';
+	import BackButton from '$lib/components/BackButton.svelte';
 	import { getMe, type MeResponse } from '$lib/auth';
 	import { requireOnboardedUser } from '$lib/guard';
 	import { t } from '$lib/i18n/state.svelte';
@@ -38,11 +39,16 @@
 	function goBabies(): void {
 		goto(resolve('/settings/babies'));
 	}
+
+	function goBack(): void {
+		goto(resolve('/'));
+	}
 </script>
 
 {#if status === 'ready' && me}
 	<div class="screen">
 		<div class="content">
+			<BackButton onclick={goBack} />
 			<h1>{t().settings.home.title}</h1>
 
 			<div class="identity-row">
@@ -113,6 +119,7 @@
 {:else if status === 'error'}
 	<div class="screen">
 		<div class="content">
+			<BackButton onclick={goBack} />
 			<p role="alert" class="error">{errorMessage}</p>
 		</div>
 	</div>

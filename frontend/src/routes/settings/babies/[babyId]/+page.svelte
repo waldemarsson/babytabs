@@ -3,6 +3,7 @@
 	import { goto } from '$app/navigation';
 	import { resolve } from '$app/paths';
 	import BabyForm from '$lib/components/BabyForm.svelte';
+	import BackButton from '$lib/components/BackButton.svelte';
 	import Button from '$lib/components/Button.svelte';
 	import { requireOnboardedUser } from '$lib/guard';
 	import { removeBaby, updateBaby } from '$lib/babies';
@@ -79,11 +80,16 @@
 			confirmingRemove = false;
 		}
 	}
+
+	function goBack(): void {
+		goto(resolve('/settings/babies'));
+	}
 </script>
 
 {#if status === 'ready' || status === 'saving'}
 	<div class="screen">
 		<div class="content">
+			<BackButton onclick={goBack} />
 			<h1>{t().settings.editBaby.title}</h1>
 
 			<BabyForm
@@ -123,6 +129,7 @@
 {:else if status === 'error'}
 	<div class="screen">
 		<div class="content">
+			<BackButton onclick={goBack} />
 			<p role="alert" class="error">{errorMessage}</p>
 		</div>
 	</div>
