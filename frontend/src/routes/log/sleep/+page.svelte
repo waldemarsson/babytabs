@@ -81,6 +81,12 @@
 	function handleBackToToday() {
 		goto(resolve('/'));
 	}
+
+	$effect(() => {
+		if (!saved) return;
+		const id = setTimeout(handleBackToToday, 1000);
+		return () => clearTimeout(id);
+	});
 </script>
 
 {#if status === 'ready' && baby}
