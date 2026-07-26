@@ -38,5 +38,7 @@ Deserialize responses into the API's real public response records (e.g. `EventRe
 ### Assertions
 Test the full HTTP response: status code, response body shape, ProblemDetails fields. Don't test internal state — test what the client sees.
 
+When asserting a `jsonb`-backed column (e.g. `BabyEvent.Data`) is unchanged, compare the deserialized value field-by-field — never as a raw stored JSON string. Postgres' `jsonb` type re-normalises key order (length-then-lexicographic) and whitespace on write, independent of application behavior, so a byte-for-byte string compare tests the driver, not your code.
+
 ---
 
