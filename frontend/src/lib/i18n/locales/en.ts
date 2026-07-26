@@ -128,6 +128,11 @@ export const en = {
 			title: 'Nothing logged yet today',
 			subtitle: 'Tap a quick action below to get started.'
 		},
+		refresh: {
+			pull: 'Pull to refresh',
+			release: 'Release to refresh',
+			refreshing: 'Refreshing…'
+		},
 		timeline: {
 			heading: 'Today',
 			seeAll: 'See all',
