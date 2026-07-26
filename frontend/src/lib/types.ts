@@ -19,6 +19,11 @@ export type FeedDetail = Extract<EventDetail, { kind: 'bottle' | 'breastfeed' }>
 export interface TimelineEvent {
 	id: string;
 	at: string; // ISO timestamp
+	// ISO end timestamp, or null while the event is still running. Only meaningful for the
+	// durational kinds (sleep/breastfeed) — the backend stores `EndTime == StartTime` for the
+	// instant kinds, so the timeline's time column decides range-vs-instant by `detail.kind`,
+	// never by this field being non-null (see format.ts's formatEventTime).
+	endedAt: string | null;
 	detail: EventDetail;
 	loggedByInitial: string;
 }

@@ -104,7 +104,16 @@ export const en = {
 		},
 		stats: {
 			lastFeedLabel: 'Last feed',
-			lastDiaperLabel: 'Last diaper'
+			lastDiaperLabel: 'Last diaper',
+			// The stat cards name the feed type in words: unlike a timeline row they carry no icon,
+			// so "90 ml" alone wouldn't say whether it was a bottle or a breast.
+			bottleSummary: (amountMl: number) => `Bottle ${amountMl} ml`,
+			breastSummary: (
+				firstLabel: string,
+				firstMin: number,
+				secondLabel: string,
+				secondMin: number
+			) => `Breast · ${firstLabel}${firstMin}/${secondLabel}${secondMin}`
 		},
 		breast: {
 			left: 'Left',
@@ -139,22 +148,23 @@ export const en = {
 			confirmDelete: 'Delete',
 			cancelDelete: 'Cancel',
 			deleting: 'Deleting…',
-			slept: (duration: string) => `Slept ${duration}`,
+			// Time column. A finished durational event shows both ends; one that is still running
+			// shows its start and an open-ended dash.
+			timeRange: (start: string, end: string) => `${start}–${end}`,
+			timeRangeOngoing: (start: string) => `${start} –`,
+			// A night sleep ends on the following calendar day, so "22:00–06:00" reads backwards
+			// without a rollover marker. Same convention airlines use for arrival times.
+			timeRangeNextDay: (range: string, days: number) => `${range}+${days}`,
+			// Details column. No event name here — the row's icon names the event, so repeating
+			// "Breastfed"/"Bottle"/"Diaper" in text would just cost width.
 			breastfeed: (
 				duration: string,
 				firstLabel: string,
 				firstMin: number,
 				secondLabel: string,
 				secondMin: number
-			) => `Breastfed ${duration} · ${firstLabel}${firstMin}/${secondLabel}${secondMin}`,
-			breastfeedShort: (
-				firstLabel: string,
-				firstMin: number,
-				secondLabel: string,
-				secondMin: number
-			) => `Breast · ${firstLabel}${firstMin}/${secondLabel}${secondMin}`,
-			bottle: (amountMl: number) => `Bottle ${amountMl} ml`,
-			diaper: (typeLabel: string) => `Diaper · ${typeLabel}`
+			) => `${duration} · ${firstLabel}${firstMin}/${secondLabel}${secondMin}`,
+			bottle: (amountMl: number) => `${amountMl} ml`
 		},
 		diaperType: {
 			pee: 'Pee',
