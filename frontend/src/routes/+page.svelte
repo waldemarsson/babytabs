@@ -142,12 +142,19 @@
 			refreshQuietly();
 		};
 
+		// `pageshow` also fires on a cold load — after the mount fetch is already in flight but
+		// before it resolves, so an unguarded handler would wipe the identity caches the guard
+		// had just populated and fire a duplicate Today/events pair. `persisted` is true only for
+		// the bfcache restore this is here to catch.
+		const refreshIfRestored = (event: PageTransitionEvent) => {
+			if (event.persisted) refreshIfStale();
+		};
+
 		document.addEventListener('visibilitychange', refreshIfStale);
-		// Covers bfcache restores, which don't always fire `visibilitychange`.
-		window.addEventListener('pageshow', refreshIfStale);
+		window.addEventListener('pageshow', refreshIfRestored);
 		return () => {
 			document.removeEventListener('visibilitychange', refreshIfStale);
-			window.removeEventListener('pageshow', refreshIfStale);
+			window.removeEventListener('pageshow', refreshIfRestored);
 		};
 	});
 

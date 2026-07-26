@@ -15,7 +15,42 @@ All four CI checks green from `frontend/`: `lint`, `check` (236 files, 0 errors)
 gesture or the resume trigger — the behaviour is verified manually only. That gap is pre-existing,
 not introduced here.
 
-## Findings
+## Findings — second pass (bug/breaking-change focus)
+
+### HIGH — fixed
+
+**`pageshow` fires on cold load, not just bfcache restores.** The handler was registered
+unguarded, so on every fresh load it ran after the mount fetch was already in flight but before it
+resolved (`lastFetchedAt` still `0`, so the 30s throttle let it through). Two consequences: it
+called `invalidateMeCache()` + `invalidateHouseholdCache()`, wiping the caches the route guard had
+just populated — reintroducing the redundant `/auth/me` + `/households/current` pair on the next
+navigation, the exact regression the first pass caught elsewhere — and, once `baby` was set, it
+fired a duplicate Today/events fetch on top of the mount one.
+
+Fixed by gating the `pageshow` handler on `event.persisted`, which is true only for the bfcache
+restore the listener exists to catch. `visibilitychange` doesn't fire on initial load, so it needed
+no equivalent guard. A first fetch that fails still leaves `lastFetchedAt` at `0`, so a later
+resume correctly refreshes.
+
+### MED — fixed
+
+**Pinch-zoom was blocked at the top of the page.** `handleTouchStart` required a single touch, but
+`handleTouchMove` did not — so a second finger landing mid-pull kept the gesture armed and kept
+calling `preventDefault()`, suppressing the pinch. The move handler now disarms when the touch
+count changes.
+
+### Breaking-change sweep — clear
+
+- `en.ts` is the only file under `locales/`, so added keys can't desynchronize a sibling dictionary
+  against `Dictionary = typeof en`.
+- No component in `src/` declares `overflow-y`/`overflow: auto|scroll`, so the new
+  `overscroll-behavior-y: contain` on `body` has no nested scroll container whose chaining it could
+  change. Its only effect is at the document level, which is the intent.
+- Stop-sleep and delete-event refetches are byte-identical to `main` after the first-pass fix.
+- The component's listeners are registered and torn down inside its own `$effect`, and it mounts
+  only on the Today route, so no other screen's touch handling is touched.
+
+## Findings — first pass
 
 ### HIGH — fixed during review
 
@@ -51,10 +86,19 @@ the indicator can't wedge. Deliberate per the plan's contract — the Today page
 
 ## Manual verification still owed
 
-Not yet done — needs a real device:
+Not yet done — needs a real device. Ordered by risk:
 
-1. Background/foreground the app after logging an event from another device; confirm Today updates.
-2. Pull down on Today; confirm the spinner tracks the finger, snaps back below threshold, and
+1. **iOS rubber-band vs. the indicator.** On iOS, dragging down at `scrollY: 0` starts the
+   overscroll bounce, and once the browser has committed to that scroll the `touchmove` can arrive
+   with `cancelable: false`, making our `preventDefault()` a silent no-op. If that happens the
+   bounce and the indicator both move and the pull looks doubled. Static analysis cannot settle
+   this. Remedy if it shows up: `overscroll-behavior-y: none` instead of `contain` — not applied
+   pre-emptively, since `none` also removes the bounce app-wide, a visible change to how every
+   screen feels.
+2. Background/foreground the app after logging an event from another device; confirm Today updates.
+3. Pull down on Today; confirm the spinner tracks the finger, snaps back below threshold, and
    refetches past it.
-3. Confirm a pull that starts on a timeline row does not open Edit.
-4. Confirm normal scrolling is unaffected once the page is scrolled down.
+4. Confirm a pull that starts on a timeline row does not open Edit. `.timeline-row` sets
+   `touch-action: manipulation`, which still permits panning, so `touchmove` stays cancelable there
+   — the pull should work from a row, and the row's own >10px cancel should suppress the tap.
+5. Confirm normal scrolling is unaffected once the page is scrolled down.

@@ -43,6 +43,14 @@
 	function handleTouchMove(event: TouchEvent): void {
 		if (!dragging) return;
 
+		// A second finger landing mid-pull means a pinch, not a pull — disarm rather than
+		// `preventDefault()` our way through it, which would block zooming at the top of the page.
+		if (event.touches.length !== 1) {
+			dragging = false;
+			pullDistance = 0;
+			return;
+		}
+
 		const delta = (event.touches[0]?.clientY ?? 0) - startY;
 		if (delta <= 0) {
 			// Upward movement — hand the gesture back so the page scrolls normally.
