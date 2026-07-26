@@ -79,6 +79,16 @@ public interface IEventService
     /// <summary>Switches an active breastfeeding session to the opposite side.</summary>
     public Task<Result<BreastFeedSummary>> SwitchBreastAsync(Guid userId, Guid eventId, CancellationToken ct = default);
 
+    /// <summary>Pauses an active breastfeeding session by closing its open segment; the event
+    /// stays active (<c>EndTime</c> remains <see langword="null"/>) so a later resume or finish
+    /// still applies. Returns a conflict when the session has no open segment (already paused).</summary>
+    public Task<Result<BreastFeedSummary>> PauseBreastAsync(Guid userId, Guid eventId, CancellationToken ct = default);
+
+    /// <summary>Resumes a paused breastfeeding session by appending a new open segment on the same
+    /// side as the last closed segment. Returns a conflict when the session already has an open
+    /// segment (not paused) or has no segment to resume on.</summary>
+    public Task<Result<BreastFeedSummary>> ResumeBreastAsync(Guid userId, Guid eventId, CancellationToken ct = default);
+
     /// <summary>Finishes an active breastfeeding session.</summary>
     public Task<Result<EventRecord>> FinishBreastAsync(Guid userId, Guid eventId, CancellationToken ct = default);
 }

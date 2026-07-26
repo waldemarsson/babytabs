@@ -113,6 +113,20 @@
 	const online = $derived(isOnline());
 	const hasEvents = $derived(today.events.length > 0);
 
+	function breastSideLabel(side: 'left' | 'right'): string {
+		return side === 'left' ? t().today.breast.left : t().today.breast.right;
+	}
+
+	const activeFeedLabel = $derived.by(() => {
+		const active = today.activeBreastfeed;
+		if (!active) return '';
+		if (active.isPaused) return t().today.activeFeed.paused(breastSideLabel(active.currentSide));
+		const elapsed = active.currentSideStartedAt
+			? formatElapsedSince(active.currentSideStartedAt, now)
+			: formatDuration(0);
+		return t().today.activeFeed.running(breastSideLabel(active.currentSide), elapsed);
+	});
+
 	function eventIconBackground(kind: string): string {
 		switch (kind) {
 			case 'bottle':
@@ -347,6 +361,13 @@
 						</span>
 					</div>
 				{/if}
+			</div>
+		{/if}
+
+		{#if today.activeBreastfeed}
+			<div class="active-feed-pill" class:paused={today.activeBreastfeed.isPaused}>
+				<BreastIcon size={14} />
+				<span>{activeFeedLabel}</span>
 			</div>
 		{/if}
 
@@ -680,6 +701,24 @@
 	.empty-subtitle {
 		font-size: 13.5px;
 		color: var(--color-text-secondary);
+	}
+
+	.active-feed-pill {
+		display: flex;
+		align-items: center;
+		gap: 8px;
+		align-self: flex-start;
+		background: var(--color-peach-tint-bg);
+		border: 1px solid var(--color-peach-tint-border);
+		border-radius: var(--radius-pill);
+		padding: 8px 14px;
+		font-size: 13px;
+		font-weight: 600;
+		color: var(--color-text-primary);
+	}
+
+	.active-feed-pill.paused {
+		opacity: 0.75;
 	}
 
 	.quick-actions {

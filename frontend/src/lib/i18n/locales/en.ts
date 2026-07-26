@@ -112,6 +112,10 @@ export const en = {
 			leftAbbr: 'L',
 			rightAbbr: 'R'
 		},
+		activeFeed: {
+			running: (sideLabel: string, elapsed: string) => `Feeding · ${sideLabel} · ${elapsed}`,
+			paused: (sideLabel: string) => `Feeding · ${sideLabel} · Paused`
+		},
 		diaperSummary: {
 			heading: 'Diapers today',
 			total: (n: number) => `${n} total`,
@@ -193,8 +197,11 @@ export const en = {
 			activeTitle: 'Breastfeeding',
 			total: (duration: string) => `Total ${duration}`,
 			currentSideLabel: 'Current side',
+			pausedLabel: 'Paused',
 			sessionTitle: 'This session',
 			switchTo: (sideLabel: string) => `Switch to ${sideLabel}`,
+			pause: 'Pause',
+			resume: 'Resume',
 			finish: 'Finish',
 			savedTitle: 'Feed logged'
 		},

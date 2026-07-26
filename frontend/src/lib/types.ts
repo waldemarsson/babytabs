@@ -2,6 +2,8 @@
 // Relocated from the now-retired `$lib/mock/state.svelte` (R11) — verbatim shapes, just moved so
 // they have a home independent of any mock/demo state.
 
+import type { BreastSideName } from '$lib/events';
+
 export type DiaperType = 'pee' | 'poop' | 'both' | 'nothing';
 
 // Structured event detail — kept as data, not pre-baked English, so display strings can be
@@ -21,14 +23,8 @@ export interface TimelineEvent {
 	loggedByInitial: string;
 }
 
-export type BreastSide = 'L' | 'R';
-
-export interface BreastfeedSegment {
-	side: BreastSide;
-	startedAt: string;
-	endedAt: string | null;
-}
-
 export interface ActiveBreastfeed {
-	segments: BreastfeedSegment[];
+	currentSide: BreastSideName;
+	currentSideStartedAt: string | null;
+	isPaused: boolean;
 }
