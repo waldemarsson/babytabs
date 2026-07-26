@@ -21,6 +21,12 @@ public static class BreastEndpoints
         _ = group.MapPost("/events/{eventId:guid}/feeds/breast/switch", SwitchBreastAsync)
             .AddEndpointFilter<AntiforgeryEndpointFilter>();
 
+        _ = group.MapPost("/events/{eventId:guid}/feeds/breast/pause", PauseBreastAsync)
+            .AddEndpointFilter<AntiforgeryEndpointFilter>();
+
+        _ = group.MapPost("/events/{eventId:guid}/feeds/breast/resume", ResumeBreastAsync)
+            .AddEndpointFilter<AntiforgeryEndpointFilter>();
+
         _ = group.MapPost("/events/{eventId:guid}/feeds/breast/finish", FinishBreastAsync)
             .AddEndpointFilter<AntiforgeryEndpointFilter>();
 
@@ -76,6 +82,38 @@ public static class BreastEndpoints
             Task.FromResult(Results.Ok(ToBreastSessionResponse(summary))));
     }
 
+    private static async Task<IResult> PauseBreastAsync(
+        Guid eventId,
+        ClaimsPrincipal user,
+        IEventService eventService,
+        CancellationToken cancellationToken)
+    {
+        if (!user.TryGetUserId(out var userId))
+        {
+            return Results.Unauthorized();
+        }
+
+        var result = await eventService.PauseBreastAsync(userId, eventId, cancellationToken);
+        return await result.ToHttpResultAsync(summary =>
+            Task.FromResult(Results.Ok(ToBreastSessionResponse(summary))));
+    }
+
+    private static async Task<IResult> ResumeBreastAsync(
+        Guid eventId,
+        ClaimsPrincipal user,
+        IEventService eventService,
+        CancellationToken cancellationToken)
+    {
+        if (!user.TryGetUserId(out var userId))
+        {
+            return Results.Unauthorized();
+        }
+
+        var result = await eventService.ResumeBreastAsync(userId, eventId, cancellationToken);
+        return await result.ToHttpResultAsync(summary =>
+            Task.FromResult(Results.Ok(ToBreastSessionResponse(summary))));
+    }
+
     private static async Task<IResult> FinishBreastAsync(
         Guid eventId,
         ClaimsPrincipal user,
@@ -99,7 +137,8 @@ public static class BreastEndpoints
             summary.LeftMinutes,
             summary.RightMinutes,
             summary.CurrentSide,
-            summary.CurrentSideStartedAt);
+            summary.CurrentSideStartedAt,
+            summary.IsPaused);
 }
 
 /// <summary>Request body for <c>POST /babies/{babyId}/feeds/breast/start</c>.</summary>
@@ -115,12 +154,16 @@ public sealed record BreastRecommendationResponse(string? Side);
 /// <param name="IsActive">Whether the session is still active.</param>
 /// <param name="LeftMinutes">Accumulated closed-segment minutes on the left side.</param>
 /// <param name="RightMinutes">Accumulated closed-segment minutes on the right side.</param>
-/// <param name="CurrentSide">Currently active side.</param>
-/// <param name="CurrentSideStartedAt">Current segment start time.</param>
+/// <param name="CurrentSide">The side the session is on while active, or <see langword="null"/> when
+/// not active.</param>
+/// <param name="CurrentSideStartedAt">Current open segment start time; <see langword="null"/> while
+/// paused or when not active.</param>
+/// <param name="IsPaused">Whether the session is active but currently paused (no open segment).</param>
 public sealed record BreastSessionResponse(
     Guid EventId,
     bool IsActive,
     int LeftMinutes,
     int RightMinutes,
     string? CurrentSide,
-    DateTimeOffset? CurrentSideStartedAt);
+    DateTimeOffset? CurrentSideStartedAt,
+    bool IsPaused);

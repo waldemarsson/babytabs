@@ -19,9 +19,9 @@ import type {
 } from '$lib/types';
 
 export interface TodayViewModel {
-	// Deliberately always null: no live write path has set either of these fields since R3–R6
-	// replaced the mock module's active-session writers (see plan's Risks) — carried over as
-	// currently-inert fields, not fixed here.
+	// Deliberately always null: no live write path has set this field since R3–R6 replaced the
+	// mock module's active-session writers — carried over as a currently-inert field, not fixed
+	// here.
 	awakeSince: string | null;
 	activeBreastfeed: ActiveBreastfeed | null;
 	lastSleep: { durationMinutes: number; endedAt: string } | null;
@@ -36,8 +36,8 @@ function toFeedDetail(feed: FeedSummary): FeedDetail | null {
 		return { kind: 'bottle', amountMl: feed.amountMl };
 	}
 	if (feed.isActive) {
-		// An active breastfeed session has no rendered "last feed" card of its own — the active
-		// session UI (still inert, see above) would own that instead.
+		// An active breastfeed session has no rendered "last feed" card of its own — the
+		// active-session indicator (`activeBreastfeed`, below) owns that instead.
 		return null;
 	}
 	return {
@@ -45,6 +45,17 @@ function toFeedDetail(feed: FeedSummary): FeedDetail | null {
 		durationMinutes: feed.leftMinutes + feed.rightMinutes,
 		leftMinutes: feed.leftMinutes,
 		rightMinutes: feed.rightMinutes
+	};
+}
+
+function toActiveBreastfeed(feed: FeedSummary | null): ActiveBreastfeed | null {
+	if (feed?.kind !== 'breastfeed' || !feed.isActive || !feed.currentSide) {
+		return null;
+	}
+	return {
+		currentSide: feed.currentSide,
+		currentSideStartedAt: feed.currentSideStartedAt,
+		isPaused: feed.isPaused
 	};
 }
 
@@ -66,6 +77,14 @@ function toEventDetail(detail: EventDetailResponse): EventDetail {
 	}
 }
 
+/** A still-running sleep/breastfeed has no end yet, so it reports `null` rather than the
+ *  `endTime` the server may already carry. Only the durational kinds declare `isActive`; the
+ *  instant kinds (bottle/diaper) fall through and keep their `endTime`, which the timeline
+ *  ignores anyway because it picks the time-column shape by kind. */
+function toEndedAt(event: EventResponse): string | null {
+	return 'isActive' in event.detail && event.detail.isActive ? null : event.endTime;
+}
+
 /** Builds the Today screen's read-only view-model (last sleep/feed/diaper, diaper counts, and the
  *  event timeline) from a fresh `getToday`/`getEvents` response pair. Every
  *  write path is real now, so a fresh server response — including a genuinely empty one — is
@@ -84,7 +103,7 @@ export function buildTodayViewModel(today: TodayResponse, events: EventResponse[
 
 	return {
 		awakeSince: null,
-		activeBreastfeed: null,
+		activeBreastfeed: toActiveBreastfeed(today.lastFeed),
 		lastSleep,
 		lastFeed: lastFeed ? { detail: lastFeed, at: today.lastFeed!.at } : null,
 		lastDiaper: today.lastDiaper,
@@ -92,6 +111,7 @@ export function buildTodayViewModel(today: TodayResponse, events: EventResponse[
 		events: events.map((event) => ({
 			id: event.id,
 			at: event.startTime,
+			endedAt: toEndedAt(event),
 			detail: toEventDetail(event.detail),
 			loggedByInitial: event.loggedByName?.[0]?.toUpperCase() ?? '?'
 		}))
