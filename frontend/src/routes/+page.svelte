@@ -16,6 +16,7 @@
 		formatDuration,
 		formatElapsedSince,
 		formatEventDescription,
+		formatEventTime,
 		formatFeedSummary,
 		formatRelativeTime,
 		greeting
@@ -165,6 +166,20 @@
 
 	const online = $derived(isOnline());
 	const hasEvents = $derived(today.events.length > 0);
+
+	function breastSideLabel(side: 'left' | 'right'): string {
+		return side === 'left' ? t().today.breast.left : t().today.breast.right;
+	}
+
+	const activeFeedLabel = $derived.by(() => {
+		const active = today.activeBreastfeed;
+		if (!active) return '';
+		if (active.isPaused) return t().today.activeFeed.paused(breastSideLabel(active.currentSide));
+		const elapsed = active.currentSideStartedAt
+			? formatElapsedSince(active.currentSideStartedAt, now)
+			: formatDuration(0);
+		return t().today.activeFeed.running(breastSideLabel(active.currentSide), elapsed);
+	});
 
 	function eventIconBackground(kind: string): string {
 		switch (kind) {
@@ -408,6 +423,13 @@
 				</div>
 			{/if}
 
+			{#if today.activeBreastfeed}
+				<div class="active-feed-pill" class:paused={today.activeBreastfeed.isPaused}>
+					<BreastIcon size={14} />
+					<span>{activeFeedLabel}</span>
+				</div>
+			{/if}
+
 			<div class="quick-actions">
 				<QuickActionButton
 					label={activeSleepStartedAt ? t().log.sleep.stop : t().today.actions.startSleep}
@@ -505,19 +527,19 @@
 								onpointerleave={() => cancelTimelineRowLongPress(event.id)}
 								onpointercancel={() => cancelTimelineRowLongPress(event.id)}
 							>
-								<span class="timeline-time">{formatClockTime(event.at)}</span>
+								<span class="timeline-time">{formatEventTime(event)}</span>
 								<div
 									class="timeline-icon"
 									style:background={eventIconBackground(event.detail.kind)}
 								>
 									{#if event.detail.kind === 'sleep'}
-										<SleepIcon size={12} />
+										<SleepIcon size={14} />
 									{:else if event.detail.kind === 'breastfeed'}
-										<BreastIcon size={12} />
+										<BreastIcon size={14} color="var(--color-peach)" />
 									{:else if event.detail.kind === 'bottle'}
-										<BottleIcon size={12} />
+										<BottleIcon size={14} />
 									{:else}
-										<DiaperIcon size={11} strokeWidth={1.8} />
+										<DiaperIcon size={14} />
 									{/if}
 								</div>
 								{#if deleteConfirmEventId === event.id}
@@ -744,6 +766,24 @@
 		color: var(--color-text-secondary);
 	}
 
+	.active-feed-pill {
+		display: flex;
+		align-items: center;
+		gap: 8px;
+		align-self: flex-start;
+		background: var(--color-peach-tint-bg);
+		border: 1px solid var(--color-peach-tint-border);
+		border-radius: var(--radius-pill);
+		padding: 8px 14px;
+		font-size: 13px;
+		font-weight: 600;
+		color: var(--color-text-primary);
+	}
+
+	.active-feed-pill.paused {
+		opacity: 0.75;
+	}
+
 	.quick-actions {
 		display: grid;
 		grid-template-columns: repeat(3, 1fr);
@@ -774,10 +814,13 @@
 		flex-direction: column;
 	}
 
+	/* Fixed columns, not flex: every row must put its start time and its icon on the same x, so the
+	   timeline reads as a table regardless of how long each row's details text is. */
 	.timeline-row {
-		display: flex;
+		display: grid;
+		grid-template-columns: 96px 26px minmax(0, 1fr) 22px;
 		align-items: center;
-		gap: 12px;
+		gap: 10px;
 		padding: 10px 0;
 		border-bottom: 1px solid rgba(255, 255, 255, 0.06);
 		user-select: none;
@@ -789,11 +832,13 @@
 		border-bottom: none;
 	}
 
+	/* 96px fits the widest label, "22:00–06:00+1" (a night sleep, ~84px in Inter at this size).
+	   Tabular figures keep the two clock times from shifting against each other as digits change. */
 	.timeline-time {
 		font-size: 12.5px;
 		color: var(--color-text-tertiary);
-		width: 42px;
-		flex-shrink: 0;
+		font-variant-numeric: tabular-nums;
+		white-space: nowrap;
 	}
 
 	.timeline-icon {
@@ -803,21 +848,21 @@
 		display: flex;
 		align-items: center;
 		justify-content: center;
-		flex-shrink: 0;
 	}
 
 	.timeline-description {
 		font-size: 14.5px;
 		color: #e5e3df;
-		flex: 1;
 		min-width: 0;
 		overflow: hidden;
 		text-overflow: ellipsis;
 		white-space: nowrap;
 	}
 
+	/* Replaces the description and the avatar both, so it has to span their two columns — under
+	   the grid an unspanned confirm block would squeeze into the description column alone. */
 	.timeline-confirm {
-		flex: 1;
+		grid-column: 3 / -1;
 		display: flex;
 		align-items: center;
 		justify-content: space-between;

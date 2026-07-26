@@ -8,11 +8,13 @@
 	import {
 		startBreastfeed,
 		switchBreastfeedSide,
+		pauseBreastfeed,
+		resumeBreastfeed,
 		finishBreastfeed,
 		type BreastSessionResponse,
 		type BreastSide
 	} from '$lib/breastfeed';
-	import { getToday } from '$lib/events';
+	import { getToday, type TodayResponse } from '$lib/events';
 	import { requireOnboardedBaby } from '$lib/guard';
 	import type { HouseholdBaby } from '$lib/households';
 	import { formatDuration, formatTimer, sortedBreastSides } from '$lib/format';
@@ -33,7 +35,40 @@
 	let startingSide: BreastSide | null = $state(null);
 	let startPending = $state(false);
 	let switchPending = $state(false);
+	let pausePending = $state(false);
+	let resumePending = $state(false);
 	let finishPending = $state(false);
+
+	function sessionFromToday(today: TodayResponse): BreastSessionResponse | null {
+		if (
+			today.lastFeed?.kind === 'breastfeed' &&
+			today.lastFeed.isActive &&
+			today.lastFeed.eventId
+		) {
+			return {
+				eventId: today.lastFeed.eventId,
+				isActive: today.lastFeed.isActive,
+				leftMinutes: today.lastFeed.leftMinutes,
+				rightMinutes: today.lastFeed.rightMinutes,
+				currentSide: today.lastFeed.currentSide,
+				currentSideStartedAt: today.lastFeed.currentSideStartedAt,
+				isPaused: today.lastFeed.isPaused
+			};
+		}
+		return null;
+	}
+
+	/** Refetches the session from the server so a conflicting change made elsewhere (e.g. a second
+	 *  device pausing the same session) can't leave this screen showing stale state. */
+	async function refreshSessionFromToday(): Promise<void> {
+		if (!baby) return;
+		try {
+			const today = await getToday(baby.id);
+			session = sessionFromToday(today);
+		} catch {
+			// Leave the current session state as-is; the user can retry the action.
+		}
+	}
 
 	$effect(() => {
 		requireOnboardedBaby().then(async (result) => {
@@ -43,22 +78,7 @@
 			try {
 				const today = await getToday(result.id);
 				suggestedSide = today.suggestedNextBreastSide ?? 'left';
-				if (
-					today.lastFeed?.kind === 'breastfeed' &&
-					today.lastFeed.isActive &&
-					today.lastFeed.eventId &&
-					today.lastFeed.currentSide &&
-					today.lastFeed.currentSideStartedAt
-				) {
-					session = {
-						eventId: today.lastFeed.eventId,
-						isActive: today.lastFeed.isActive,
-						leftMinutes: today.lastFeed.leftMinutes,
-						rightMinutes: today.lastFeed.rightMinutes,
-						currentSide: today.lastFeed.currentSide,
-						currentSideStartedAt: today.lastFeed.currentSideStartedAt
-					};
-				}
+				session = sessionFromToday(today);
 			} catch {
 				goto(resolve('/login'));
 				return;
@@ -74,6 +94,9 @@
 
 	const online = $derived(isOnline());
 	const step = $derived.by<Step>(() => (saved ? 'saved' : session ? 'active' : 'side'));
+	const anyActionPending = $derived(
+		switchPending || pausePending || resumePending || finishPending
+	);
 
 	function sideLabel(side: BreastSide): string {
 		return side === 'left' ? t().today.breast.left : t().today.breast.right;
@@ -100,6 +123,13 @@
 	});
 
 	const totalMinutes = $derived(sideTotals.left + sideTotals.right);
+
+	// While paused there's no open segment to tick — show the accumulated total banked on that
+	// side (a static duration) instead of the live per-segment timer, so the card doesn't just
+	// freeze at 0:00 and hide the minutes already logged there.
+	const currentSideBankedMinutes = $derived(
+		session?.currentSide === 'right' ? sideTotals.right : sideTotals.left
+	);
 
 	const breakdown = $derived.by(() => {
 		const [firstLabel, firstMinutes, , secondMinutes] = sortedBreastSides(
@@ -130,7 +160,7 @@
 	}
 
 	async function handleSwitch() {
-		if (!session || switchPending) return;
+		if (!session || anyActionPending) return;
 		switchPending = true;
 		errorMessage = '';
 		try {
@@ -142,8 +172,36 @@
 		}
 	}
 
+	async function handlePause() {
+		if (!session || anyActionPending) return;
+		pausePending = true;
+		errorMessage = '';
+		try {
+			session = await pauseBreastfeed(session.eventId);
+		} catch (err) {
+			errorMessage = err instanceof Error ? err.message : String(err);
+			await refreshSessionFromToday();
+		} finally {
+			pausePending = false;
+		}
+	}
+
+	async function handleResume() {
+		if (!session || anyActionPending) return;
+		resumePending = true;
+		errorMessage = '';
+		try {
+			session = await resumeBreastfeed(session.eventId);
+		} catch (err) {
+			errorMessage = err instanceof Error ? err.message : String(err);
+			await refreshSessionFromToday();
+		} finally {
+			resumePending = false;
+		}
+	}
+
 	async function handleFinish() {
-		if (!session || finishPending) return;
+		if (!session || anyActionPending) return;
 		finishPending = true;
 		errorMessage = '';
 		try {
@@ -242,10 +300,18 @@
 			<div class="title">{t().log.breastfeed.activeTitle}</div>
 			<div class="subtitle">{t().log.breastfeed.total(formatDuration(totalMinutes * 60_000))}</div>
 
-			<div class="current-side-card">
-				<div class="current-side-label">{t().log.breastfeed.currentSideLabel}</div>
+			<div class="current-side-card" class:paused={session.isPaused}>
+				<div class="current-side-label">
+					{session.isPaused ? t().log.breastfeed.pausedLabel : t().log.breastfeed.currentSideLabel}
+				</div>
 				<div class="current-side-value">
-					{sideLabel(session.currentSide ?? 'left')} · {formatTimer(currentSideElapsedMs)}
+					{#if session.isPaused}
+						{sideLabel(session.currentSide ?? 'left')} · {formatDuration(
+							currentSideBankedMinutes * 60_000
+						)}
+					{:else}
+						{sideLabel(session.currentSide ?? 'left')} · {formatTimer(currentSideElapsedMs)}
+					{/if}
 				</div>
 			</div>
 
@@ -260,23 +326,40 @@
 			</div>
 
 			<div class="spacer"></div>
+			<div class="pause-row">
+				{#if session.isPaused}
+					<Button
+						disabled={!online || anyActionPending}
+						pending={resumePending}
+						onclick={handleResume}
+					>
+						{t().log.breastfeed.resume}
+					</Button>
+				{:else}
+					<Button
+						disabled={!online || anyActionPending}
+						pending={pausePending}
+						onclick={handlePause}
+					>
+						{t().log.breastfeed.pause}
+					</Button>
+				{/if}
+			</div>
 			<div class="bottom-row">
-				<button
-					class="switch-btn"
-					disabled={!online || switchPending || finishPending}
-					onclick={handleSwitch}
-				>
-					<span class:sr-only={switchPending}>
-						{t().log.breastfeed.switchTo(
-							sideLabel(session.currentSide === 'left' ? 'right' : 'left')
-						)}
-					</span>
-					{#if switchPending}
-						<Spinner color="var(--color-text-primary)" />
-					{/if}
-				</button>
+				{#if !session.isPaused}
+					<button class="switch-btn" disabled={!online || anyActionPending} onclick={handleSwitch}>
+						<span class:sr-only={switchPending}>
+							{t().log.breastfeed.switchTo(
+								sideLabel(session.currentSide === 'left' ? 'right' : 'left')
+							)}
+						</span>
+						{#if switchPending}
+							<Spinner color="var(--color-text-primary)" />
+						{/if}
+					</button>
+				{/if}
 				<Button
-					disabled={!online || switchPending || finishPending}
+					disabled={!online || anyActionPending}
 					pending={finishPending}
 					onclick={handleFinish}
 				>
@@ -391,6 +474,15 @@
 		color: var(--color-text-primary);
 	}
 
+	.current-side-card.paused {
+		background: var(--color-peach-tint-bg);
+		border: 1px solid var(--color-peach-tint-border);
+	}
+
+	.current-side-card.paused .current-side-label {
+		color: var(--color-peach);
+	}
+
 	.breakdown-card {
 		background: var(--color-surface-alt);
 		border-radius: 18px;
@@ -417,6 +509,10 @@
 
 	.spacer {
 		flex: 1;
+	}
+
+	.pause-row :global(button) {
+		width: 100%;
 	}
 
 	.bottom-row {

@@ -140,7 +140,8 @@ public static class EventEndpoints
             breast.LeftMinutes,
             breast.RightMinutes,
             breast.CurrentSide,
-            breast.CurrentSideStartedAt),
+            breast.CurrentSideStartedAt,
+            breast.IsPaused),
         _ => throw new NotSupportedException($"Unhandled feed summary type '{feed.GetType().Name}'.")
     };
 
@@ -227,8 +228,11 @@ public record BottleFeedSummaryResponse(DateTimeOffset At, int AmountMl) : FeedS
 /// <param name="IsActive">Whether the session is still ongoing.</param>
 /// <param name="LeftMinutes">Total minutes on the left side across closed segments so far.</param>
 /// <param name="RightMinutes">Total minutes on the right side across closed segments so far.</param>
-/// <param name="CurrentSide">The side currently active, or <see langword="null"/> when not active.</param>
-/// <param name="CurrentSideStartedAt">When the active segment started, so the frontend can render live elapsed time.</param>
+/// <param name="CurrentSide">The side the session is on whenever <paramref name="IsActive"/> is
+/// <see langword="true"/>, or <see langword="null"/> when not active.</param>
+/// <param name="CurrentSideStartedAt">When the currently open segment started, so the frontend can
+/// render live elapsed time; <see langword="null"/> while paused or when not active.</param>
+/// <param name="IsPaused">Whether the session is active but currently paused (no open segment).</param>
 public record BreastFeedSummaryResponse(
     Guid? EventId,
     DateTimeOffset At,
@@ -236,7 +240,8 @@ public record BreastFeedSummaryResponse(
     int LeftMinutes,
     int RightMinutes,
     string? CurrentSide,
-    DateTimeOffset? CurrentSideStartedAt) : FeedSummaryResponse(At);
+    DateTimeOffset? CurrentSideStartedAt,
+    bool IsPaused) : FeedSummaryResponse(At);
 
 /// <summary>A single timeline entry (mvp.md §13.2 example).</summary>
 /// <param name="Id">Event id.</param>
