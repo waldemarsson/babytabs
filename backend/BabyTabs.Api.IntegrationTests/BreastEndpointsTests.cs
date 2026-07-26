@@ -73,10 +73,141 @@ public class BreastEndpointsTests : IClassFixture<AuthApiFactory>
         _ = Assert.NotNull(data.Segments[1].EndedAt);
     }
 
+    [Fact]
+    public async Task BreastfeedFlow_Should_PauseAndResume_AroundSwitch_AndExcludePauseFromTotals()
+    {
+        var (client, babyId) = await SignInWithBabyAsync();
+
+        var startResponse = await PostWithCsrfAsync(
+            client,
+            $"/api/v1/babies/{babyId}/feeds/breast/start",
+            new StartBreastRequest("left"));
+        Assert.Equal(HttpStatusCode.OK, startResponse.StatusCode);
+        var started = await startResponse.Content.ReadFromJsonAsync<BreastSessionResponse>(
+            AuthApiFactory.JsonOptions,
+            TestContext.Current.CancellationToken);
+
+        var pauseResponse = await PostWithCsrfAsync(
+            client,
+            $"/api/v1/events/{started!.EventId}/feeds/breast/pause",
+            new { });
+        Assert.Equal(HttpStatusCode.OK, pauseResponse.StatusCode);
+        var paused = await pauseResponse.Content.ReadFromJsonAsync<BreastSessionResponse>(
+            AuthApiFactory.JsonOptions,
+            TestContext.Current.CancellationToken);
+        Assert.True(paused!.IsActive);
+        Assert.True(paused.IsPaused);
+        Assert.Equal("left", paused.CurrentSide);
+        Assert.Null(paused.CurrentSideStartedAt);
+
+        var todayDuringPause = await client.GetAsync(
+            $"/api/v1/babies/{babyId}/today",
+            TestContext.Current.CancellationToken);
+        Assert.Equal(HttpStatusCode.OK, todayDuringPause.StatusCode);
+        var todayBody = await todayDuringPause.Content.ReadFromJsonAsync<TodayResponse>(
+            AuthApiFactory.JsonOptions,
+            TestContext.Current.CancellationToken);
+        var pausedFeed = Assert.IsType<BreastFeedSummaryResponse>(todayBody!.LastFeed);
+        Assert.True(pausedFeed.IsActive);
+        Assert.True(pausedFeed.IsPaused);
+
+        var resumeResponse = await PostWithCsrfAsync(
+            client,
+            $"/api/v1/events/{started.EventId}/feeds/breast/resume",
+            new { });
+        Assert.Equal(HttpStatusCode.OK, resumeResponse.StatusCode);
+        var resumed = await resumeResponse.Content.ReadFromJsonAsync<BreastSessionResponse>(
+            AuthApiFactory.JsonOptions,
+            TestContext.Current.CancellationToken);
+        Assert.True(resumed!.IsActive);
+        Assert.False(resumed.IsPaused);
+        Assert.Equal("left", resumed.CurrentSide);
+        _ = Assert.NotNull(resumed.CurrentSideStartedAt);
+
+        var finishResponse = await PostWithCsrfAsync(
+            client,
+            $"/api/v1/events/{started.EventId}/feeds/breast/finish",
+            new { });
+        Assert.Equal(HttpStatusCode.OK, finishResponse.StatusCode);
+        var finished = await finishResponse.Content.ReadFromJsonAsync<EventResponse>(
+            AuthApiFactory.JsonOptions,
+            TestContext.Current.CancellationToken);
+        var detail = Assert.IsType<BreastfeedDetailResponse>(finished!.Detail);
+        Assert.False(detail.IsActive);
+    }
+
+    [Fact]
+    public async Task FinishBreastEndpoint_Should_SucceedDirectlyFromPausedState_WithoutResume()
+    {
+        var (client, babyId) = await SignInWithBabyAsync();
+
+        var startResponse = await PostWithCsrfAsync(
+            client,
+            $"/api/v1/babies/{babyId}/feeds/breast/start",
+            new StartBreastRequest("left"));
+        Assert.Equal(HttpStatusCode.OK, startResponse.StatusCode);
+        var started = await startResponse.Content.ReadFromJsonAsync<BreastSessionResponse>(
+            AuthApiFactory.JsonOptions,
+            TestContext.Current.CancellationToken);
+
+        var pauseResponse = await PostWithCsrfAsync(
+            client,
+            $"/api/v1/events/{started!.EventId}/feeds/breast/pause",
+            new { });
+        Assert.Equal(HttpStatusCode.OK, pauseResponse.StatusCode);
+
+        var finishResponse = await PostWithCsrfAsync(
+            client,
+            $"/api/v1/events/{started.EventId}/feeds/breast/finish",
+            new { });
+
+        Assert.Equal(HttpStatusCode.OK, finishResponse.StatusCode);
+        var finished = await finishResponse.Content.ReadFromJsonAsync<EventResponse>(
+            AuthApiFactory.JsonOptions,
+            TestContext.Current.CancellationToken);
+        _ = Assert.NotNull(finished!.EndTime);
+        var detail = Assert.IsType<BreastfeedDetailResponse>(finished.Detail);
+        Assert.False(detail.IsActive);
+    }
+
+    [Fact]
+    public async Task PauseAndResume_Should_ReturnConflict_ForDoublePauseOrResumeWhileRunning()
+    {
+        var (client, babyId) = await SignInWithBabyAsync();
+
+        var startResponse = await PostWithCsrfAsync(
+            client,
+            $"/api/v1/babies/{babyId}/feeds/breast/start",
+            new StartBreastRequest("left"));
+        var started = await startResponse.Content.ReadFromJsonAsync<BreastSessionResponse>(
+            AuthApiFactory.JsonOptions,
+            TestContext.Current.CancellationToken);
+
+        var resumeWhileRunning = await PostWithCsrfAsync(
+            client,
+            $"/api/v1/events/{started!.EventId}/feeds/breast/resume",
+            new { });
+        Assert.Equal(HttpStatusCode.Conflict, resumeWhileRunning.StatusCode);
+
+        var pauseResponse = await PostWithCsrfAsync(
+            client,
+            $"/api/v1/events/{started.EventId}/feeds/breast/pause",
+            new { });
+        Assert.Equal(HttpStatusCode.OK, pauseResponse.StatusCode);
+
+        var doublePause = await PostWithCsrfAsync(
+            client,
+            $"/api/v1/events/{started.EventId}/feeds/breast/pause",
+            new { });
+        Assert.Equal(HttpStatusCode.Conflict, doublePause.StatusCode);
+    }
+
     [Theory]
     [InlineData("GET", "/api/v1/babies/{id}/feeds/breast/recommendation")]
     [InlineData("POST", "/api/v1/babies/{id}/feeds/breast/start")]
     [InlineData("POST", "/api/v1/events/{id}/feeds/breast/switch")]
+    [InlineData("POST", "/api/v1/events/{id}/feeds/breast/pause")]
+    [InlineData("POST", "/api/v1/events/{id}/feeds/breast/resume")]
     [InlineData("POST", "/api/v1/events/{id}/feeds/breast/finish")]
     public async Task BreastfeedEndpoints_Should_ReturnUnauthorized_WhenNotAuthenticated(string method, string pathTemplate)
     {
@@ -114,6 +245,18 @@ public class BreastEndpointsTests : IClassFixture<AuthApiFactory>
             TestContext.Current.CancellationToken);
         Assert.Equal(HttpStatusCode.BadRequest, switchResponse.StatusCode);
 
+        var pause = await client.PostAsJsonAsync(
+            $"/api/v1/events/{Guid.NewGuid()}/feeds/breast/pause",
+            new { },
+            TestContext.Current.CancellationToken);
+        Assert.Equal(HttpStatusCode.BadRequest, pause.StatusCode);
+
+        var resume = await client.PostAsJsonAsync(
+            $"/api/v1/events/{Guid.NewGuid()}/feeds/breast/resume",
+            new { },
+            TestContext.Current.CancellationToken);
+        Assert.Equal(HttpStatusCode.BadRequest, resume.StatusCode);
+
         var finish = await client.PostAsJsonAsync(
             $"/api/v1/events/{Guid.NewGuid()}/feeds/breast/finish",
             new { },
@@ -146,6 +289,18 @@ public class BreastEndpointsTests : IClassFixture<AuthApiFactory>
             new { });
         Assert.Equal(HttpStatusCode.Forbidden, switchForbidden.StatusCode);
 
+        var pauseForbidden = await PostWithCsrfAsync(
+            outsider,
+            $"/api/v1/events/{started.EventId}/feeds/breast/pause",
+            new { });
+        Assert.Equal(HttpStatusCode.Forbidden, pauseForbidden.StatusCode);
+
+        var resumeForbidden = await PostWithCsrfAsync(
+            outsider,
+            $"/api/v1/events/{started.EventId}/feeds/breast/resume",
+            new { });
+        Assert.Equal(HttpStatusCode.Forbidden, resumeForbidden.StatusCode);
+
         var finishForbidden = await PostWithCsrfAsync(
             outsider,
             $"/api/v1/events/{started.EventId}/feeds/breast/finish",
@@ -175,11 +330,49 @@ public class BreastEndpointsTests : IClassFixture<AuthApiFactory>
             new { });
         Assert.Equal(HttpStatusCode.NotFound, switchResponse.StatusCode);
 
+        var pause = await PostWithCsrfAsync(
+            client,
+            $"/api/v1/events/{Guid.NewGuid()}/feeds/breast/pause",
+            new { });
+        Assert.Equal(HttpStatusCode.NotFound, pause.StatusCode);
+
+        var resume = await PostWithCsrfAsync(
+            client,
+            $"/api/v1/events/{Guid.NewGuid()}/feeds/breast/resume",
+            new { });
+        Assert.Equal(HttpStatusCode.NotFound, resume.StatusCode);
+
         var finish = await PostWithCsrfAsync(
             client,
             $"/api/v1/events/{Guid.NewGuid()}/feeds/breast/finish",
             new { });
         Assert.Equal(HttpStatusCode.NotFound, finish.StatusCode);
+    }
+
+    [Fact]
+    public async Task PauseAndResume_Should_ReturnNotFound_ForSoftDeletedEvent()
+    {
+        var (client, babyId) = await SignInWithBabyAsync();
+        var start = new DateTimeOffset(2026, 7, 3, 10, 0, 0, TimeSpan.Zero);
+        await SeedFeedEventAsync(
+            babyId,
+            EventType.Feed,
+            start,
+            null,
+            new BreastFeedData([new BreastSegment("left", start, null)]),
+            deletedAt: start.AddMinutes(1));
+        using var scope = _factory.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+        var deletedEventId = await db.Events
+            .Where(ev => ev.BabyId == babyId && ev.StartTime == start)
+            .Select(ev => ev.Id)
+            .SingleAsync(TestContext.Current.CancellationToken);
+
+        var pause = await PostWithCsrfAsync(client, $"/api/v1/events/{deletedEventId}/feeds/breast/pause", new { });
+        Assert.Equal(HttpStatusCode.NotFound, pause.StatusCode);
+
+        var resume = await PostWithCsrfAsync(client, $"/api/v1/events/{deletedEventId}/feeds/breast/resume", new { });
+        Assert.Equal(HttpStatusCode.NotFound, resume.StatusCode);
     }
 
     [Fact]
@@ -299,11 +492,23 @@ public class BreastEndpointsTests : IClassFixture<AuthApiFactory>
         var switchBottle = await PostWithCsrfAsync(client, $"/api/v1/events/{bottleEventId}/feeds/breast/switch", new { });
         Assert.Equal(HttpStatusCode.Conflict, switchBottle.StatusCode);
 
+        var pauseBottle = await PostWithCsrfAsync(client, $"/api/v1/events/{bottleEventId}/feeds/breast/pause", new { });
+        Assert.Equal(HttpStatusCode.Conflict, pauseBottle.StatusCode);
+
+        var resumeBottle = await PostWithCsrfAsync(client, $"/api/v1/events/{bottleEventId}/feeds/breast/resume", new { });
+        Assert.Equal(HttpStatusCode.Conflict, resumeBottle.StatusCode);
+
         var finishBottle = await PostWithCsrfAsync(client, $"/api/v1/events/{bottleEventId}/feeds/breast/finish", new { });
         Assert.Equal(HttpStatusCode.Conflict, finishBottle.StatusCode);
 
         var switchFinished = await PostWithCsrfAsync(client, $"/api/v1/events/{finishedEventId}/feeds/breast/switch", new { });
         Assert.Equal(HttpStatusCode.Conflict, switchFinished.StatusCode);
+
+        var pauseFinished = await PostWithCsrfAsync(client, $"/api/v1/events/{finishedEventId}/feeds/breast/pause", new { });
+        Assert.Equal(HttpStatusCode.Conflict, pauseFinished.StatusCode);
+
+        var resumeFinished = await PostWithCsrfAsync(client, $"/api/v1/events/{finishedEventId}/feeds/breast/resume", new { });
+        Assert.Equal(HttpStatusCode.Conflict, resumeFinished.StatusCode);
 
         var finishFinished = await PostWithCsrfAsync(client, $"/api/v1/events/{finishedEventId}/feeds/breast/finish", new { });
         Assert.Equal(HttpStatusCode.Conflict, finishFinished.StatusCode);
@@ -349,7 +554,8 @@ public class BreastEndpointsTests : IClassFixture<AuthApiFactory>
         EventType type,
         DateTimeOffset startTime,
         DateTimeOffset? endTime,
-        TData data)
+        TData data,
+        DateTimeOffset? deletedAt = null)
         where TData : class
     {
         using var scope = _factory.Services.CreateScope();
@@ -370,7 +576,8 @@ public class BreastEndpointsTests : IClassFixture<AuthApiFactory>
             StartTime = startTime,
             EndTime = endTime,
             CreatedByUserId = userId,
-            Data = JsonSerializer.Serialize(data, JsonSerializerOptions.Web)
+            Data = JsonSerializer.Serialize(data, JsonSerializerOptions.Web),
+            DeletedAt = deletedAt
         });
         _ = await db.SaveChangesAsync(TestContext.Current.CancellationToken);
     }

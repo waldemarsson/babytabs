@@ -12,6 +12,7 @@ export interface BreastSessionResponse {
 	rightMinutes: number;
 	currentSide: BreastSide | null;
 	currentSideStartedAt: string | null;
+	isPaused: boolean;
 }
 
 export async function startBreastfeed(
@@ -31,6 +32,30 @@ export async function startBreastfeed(
 
 export async function switchBreastfeedSide(eventId: string): Promise<BreastSessionResponse> {
 	const res = await csrfFetch(`${API}/events/${eventId}/feeds/breast/switch`, {
+		method: 'POST',
+		headers: { 'Content-Type': 'application/json' },
+		body: JSON.stringify({})
+	});
+	if (!res.ok) {
+		throw new Error(await parseErrorMessage(res));
+	}
+	return res.json();
+}
+
+export async function pauseBreastfeed(eventId: string): Promise<BreastSessionResponse> {
+	const res = await csrfFetch(`${API}/events/${eventId}/feeds/breast/pause`, {
+		method: 'POST',
+		headers: { 'Content-Type': 'application/json' },
+		body: JSON.stringify({})
+	});
+	if (!res.ok) {
+		throw new Error(await parseErrorMessage(res));
+	}
+	return res.json();
+}
+
+export async function resumeBreastfeed(eventId: string): Promise<BreastSessionResponse> {
+	const res = await csrfFetch(`${API}/events/${eventId}/feeds/breast/resume`, {
 		method: 'POST',
 		headers: { 'Content-Type': 'application/json' },
 		body: JSON.stringify({})

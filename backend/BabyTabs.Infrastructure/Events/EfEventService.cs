@@ -415,9 +415,7 @@ internal sealed class EfEventService(AppDbContext db, TimeProvider timeProvider,
         }
 
         var switchedAt = timeProvider.GetUtcNow();
-        var currentSegmentIndex = resolved.Data.Segments
-            .Select((segment, index) => new { segment, index })
-            .LastOrDefault(item => item.segment.EndedAt is null)?.index;
+        var currentSegmentIndex = FindOpenSegmentIndex(resolved.Data.Segments);
         if (currentSegmentIndex is null)
         {
             return new ConflictException("Breastfeed session has no active segment to switch.");
@@ -448,6 +446,70 @@ internal sealed class EfEventService(AppDbContext db, TimeProvider timeProvider,
     }
 
     /// <inheritdoc />
+    public async Task<Result<BreastFeedSummary>> PauseBreastAsync(Guid userId, Guid eventId, CancellationToken ct = default)
+    {
+        var breastEventResult = await ResolveActiveBreastEventAsync(userId, eventId, ct);
+        if (!breastEventResult.TryGetValue(out var resolved, out var error))
+        {
+            return error;
+        }
+
+        var currentSegmentIndex = FindOpenSegmentIndex(resolved.Data.Segments);
+        if (currentSegmentIndex is null)
+        {
+            return resolved.Data.Segments.Count == 0
+                ? new ConflictException("Breastfeed session has no segments to pause.")
+                : new ConflictException("Breastfeed session is already paused.");
+        }
+
+        var pausedAt = timeProvider.GetUtcNow();
+        var currentSegment = resolved.Data.Segments[currentSegmentIndex.Value];
+        var updatedSegments = resolved.Data.Segments.ToList();
+        updatedSegments[currentSegmentIndex.Value] = currentSegment with { EndedAt = pausedAt };
+        var updatedData = resolved.Data with { Segments = updatedSegments };
+
+        db.Entry(resolved.Event).Property(ev => ev.Data).CurrentValue = JsonSerializer.Serialize(updatedData, JsonSerializerOptions.Web);
+        db.Entry(resolved.Event).Property(ev => ev.UpdatedAt).CurrentValue = pausedAt;
+        _ = await db.SaveChangesAsync(ct);
+
+        return MapBreastFeedSummary(resolved.Event, updatedData);
+    }
+
+    /// <inheritdoc />
+    public async Task<Result<BreastFeedSummary>> ResumeBreastAsync(Guid userId, Guid eventId, CancellationToken ct = default)
+    {
+        var breastEventResult = await ResolveActiveBreastEventAsync(userId, eventId, ct);
+        if (!breastEventResult.TryGetValue(out var resolved, out var error))
+        {
+            return error;
+        }
+
+        var hasOpenSegment = resolved.Data.Segments.Any(segment => segment.EndedAt is null);
+        if (hasOpenSegment)
+        {
+            return new ConflictException("Breastfeed session is not paused.");
+        }
+
+        var segments = resolved.Data.Segments;
+        var lastSegment = segments.Count > 0 ? segments[^1] : null;
+        if (lastSegment is null)
+        {
+            return new ConflictException("Breastfeed session has no segment to resume.");
+        }
+
+        var resumedAt = timeProvider.GetUtcNow();
+        var updatedSegments = resolved.Data.Segments.ToList();
+        updatedSegments.Add(new BreastSegment(lastSegment.Side, resumedAt));
+        var updatedData = resolved.Data with { Segments = updatedSegments };
+
+        db.Entry(resolved.Event).Property(ev => ev.Data).CurrentValue = JsonSerializer.Serialize(updatedData, JsonSerializerOptions.Web);
+        db.Entry(resolved.Event).Property(ev => ev.UpdatedAt).CurrentValue = resumedAt;
+        _ = await db.SaveChangesAsync(ct);
+
+        return MapBreastFeedSummary(resolved.Event, updatedData);
+    }
+
+    /// <inheritdoc />
     public async Task<Result<EventRecord>> FinishBreastAsync(Guid userId, Guid eventId, CancellationToken ct = default)
     {
         var breastEventResult = await ResolveActiveBreastEventAsync(userId, eventId, ct);
@@ -457,18 +519,18 @@ internal sealed class EfEventService(AppDbContext db, TimeProvider timeProvider,
         }
 
         var endedAt = timeProvider.GetUtcNow();
-        var currentSegmentIndex = resolved.Data.Segments
-            .Select((segment, index) => new { segment, index })
-            .LastOrDefault(item => item.segment.EndedAt is null)?.index;
-        if (currentSegmentIndex is null)
-        {
-            return new ConflictException("Breastfeed session has no active segment to finish.");
-        }
+        var currentSegmentIndex = FindOpenSegmentIndex(resolved.Data.Segments);
 
-        var currentSegment = resolved.Data.Segments[currentSegmentIndex.Value];
-        var updatedSegments = resolved.Data.Segments.ToList();
-        updatedSegments[currentSegmentIndex.Value] = currentSegment with { EndedAt = endedAt };
-        var updatedData = resolved.Data with { Segments = updatedSegments };
+        // A paused session (by definition) has no open segment; finishing from a paused state is
+        // valid — it simply sets EndTime without closing a segment that isn't open.
+        var updatedData = resolved.Data;
+        if (currentSegmentIndex is not null)
+        {
+            var currentSegment = resolved.Data.Segments[currentSegmentIndex.Value];
+            var updatedSegments = resolved.Data.Segments.ToList();
+            updatedSegments[currentSegmentIndex.Value] = currentSegment with { EndedAt = endedAt };
+            updatedData = resolved.Data with { Segments = updatedSegments };
+        }
 
         db.Entry(resolved.Event).Property(ev => ev.Data).CurrentValue = JsonSerializer.Serialize(updatedData, JsonSerializerOptions.Web);
         db.Entry(resolved.Event).Property(ev => ev.EndTime).CurrentValue = endedAt;
@@ -477,6 +539,13 @@ internal sealed class EfEventService(AppDbContext db, TimeProvider timeProvider,
 
         return await MapEventRecordWithLoggedByNameAsync(resolved.Event, timeProvider.GetUtcNow(), ct);
     }
+
+    /// <summary>Index of the last segment whose <see cref="BreastSegment.EndedAt"/> is still
+    /// <see langword="null"/> — the currently-open segment — or <see langword="null"/> when no
+    /// segment is open (the session is paused, or has no segments at all).</summary>
+    private static int? FindOpenSegmentIndex(IReadOnlyList<BreastSegment> segments) => segments
+        .Select((segment, index) => new { segment, index })
+        .LastOrDefault(item => item.segment.EndedAt is null)?.index;
 
     private static (DateTimeOffset Start, DateTimeOffset End) UtcDayRange(DateOnly date)
     {
@@ -584,7 +653,13 @@ internal sealed class EfEventService(AppDbContext db, TimeProvider timeProvider,
     private static BreastFeedSummary MapBreastFeedSummary(BabyEvent feedEvent, BreastFeedData data)
     {
         var isActive = feedEvent.EndTime is null;
-        var currentSegment = isActive ? data.Segments.LastOrDefault(s => s.EndedAt is null) : null;
+        // While running, the open segment carries both the side and its start time. While paused
+        // (active, but no open segment), the last segment still tells us which side the session is
+        // on, but there's no start time to report — that null is what freezes the client timer.
+        var openSegment = isActive ? data.Segments.LastOrDefault(s => s.EndedAt is null) : null;
+        var isPaused = isActive && openSegment is null && data.Segments.Count > 0;
+        var currentSideSegment = openSegment
+            ?? (isActive && data.Segments.Count > 0 ? data.Segments[^1] : null);
 
         return new BreastFeedSummary(
             feedEvent.Id,
@@ -592,8 +667,9 @@ internal sealed class EfEventService(AppDbContext db, TimeProvider timeProvider,
             isActive,
             ClosedSegmentMinutes(data.Segments, "left"),
             ClosedSegmentMinutes(data.Segments, "right"),
-            currentSegment?.Side,
-            currentSegment?.StartedAt);
+            currentSideSegment?.Side,
+            openSegment?.StartedAt,
+            isPaused);
     }
 
     private async Task<BreastFeedData?> GetLastCompletedBreastDataAsync(Guid babyId, CancellationToken ct)
