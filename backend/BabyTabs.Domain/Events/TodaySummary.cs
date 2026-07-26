@@ -50,8 +50,14 @@ public sealed record BottleFeedSummary(DateTimeOffset At, int AmountMl) : FeedSu
 /// <param name="IsActive">Whether the session is still ongoing.</param>
 /// <param name="LeftMinutes">Total minutes on the left side across closed segments so far.</param>
 /// <param name="RightMinutes">Total minutes on the right side across closed segments so far.</param>
-/// <param name="CurrentSide">The side currently active, or <see langword="null"/> when not active.</param>
-/// <param name="CurrentSideStartedAt">When the active segment started, so the frontend can render live elapsed time; <see langword="null"/> when not active.</param>
+/// <param name="CurrentSide">The side the session is on whenever <paramref name="IsActive"/> is
+/// <see langword="true"/> — the open segment's side while running, the last closed segment's side
+/// while paused; still <see langword="null"/> when not active.</param>
+/// <param name="CurrentSideStartedAt">When the currently open segment started, so the frontend can
+/// render live elapsed time; <see langword="null"/> while paused or when not active — this is what
+/// freezes the client timer during a pause.</param>
+/// <param name="IsPaused">Whether the session is active but has no open segment (mvp.md pause/resume).
+/// <see langword="false"/> when not active.</param>
 public sealed record BreastFeedSummary(
     Guid? EventId,
     DateTimeOffset At,
@@ -59,4 +65,5 @@ public sealed record BreastFeedSummary(
     int LeftMinutes,
     int RightMinutes,
     string? CurrentSide,
-    DateTimeOffset? CurrentSideStartedAt) : FeedSummary(At);
+    DateTimeOffset? CurrentSideStartedAt,
+    bool IsPaused) : FeedSummary(At);

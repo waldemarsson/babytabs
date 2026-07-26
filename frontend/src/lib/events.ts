@@ -28,6 +28,7 @@ export type FeedSummary =
 			rightMinutes: number;
 			currentSide: BreastSideName | null;
 			currentSideStartedAt: string | null;
+			isPaused: boolean;
 	  };
 
 export interface DiaperCounts {
