@@ -39,6 +39,24 @@ resume correctly refreshes.
 calling `preventDefault()`, suppressing the pinch. The move handler now disarms when the touch
 count changes.
 
+### LOW — known, unfixed
+
+**Concurrent refreshes can land out of order.** Nothing serializes `refreshTodayAndTimeline()`.
+Two triggers can overlap — e.g. backgrounding and foregrounding while the mount fetch is still in
+flight (`lastFetchedAt` is still `0`, so the throttle lets the resume through), or pulling while a
+resume refresh runs (the component's `refreshing` guard blocks a second *pull*, but a resume
+refresh doesn't set it). If the older response resolves last it overwrites `today`/`eventsById`
+with staler data. Self-corrects on the next refresh, and the window is a few hundred ms.
+
+Not fixed because the honest fix is a request-generation counter or an AbortController threaded
+through `getToday`/`getEvents`, which is more machinery than the symptom justifies. Worth doing if
+a "data flickered backwards" report ever appears.
+
+**A hung fetch pins the spinner indefinitely.** `onrefresh` has no timeout, so if a request never
+settles, `refreshing` stays true and the indicator spins forever. Pre-existing class of issue —
+no fetch in this codebase has a timeout — so fixing it here would be a local patch on a global
+gap.
+
 ### Breaking-change sweep — clear
 
 - `en.ts` is the only file under `locales/`, so added keys can't desynchronize a sibling dictionary
