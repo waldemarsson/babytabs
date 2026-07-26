@@ -77,6 +77,14 @@ function toEventDetail(detail: EventDetailResponse): EventDetail {
 	}
 }
 
+/** A still-running sleep/breastfeed has no end yet, so it reports `null` rather than the
+ *  `endTime` the server may already carry. Only the durational kinds declare `isActive`; the
+ *  instant kinds (bottle/diaper) fall through and keep their `endTime`, which the timeline
+ *  ignores anyway because it picks the time-column shape by kind. */
+function toEndedAt(event: EventResponse): string | null {
+	return 'isActive' in event.detail && event.detail.isActive ? null : event.endTime;
+}
+
 /** Builds the Today screen's read-only view-model (last sleep/feed/diaper, diaper counts, and the
  *  event timeline) from a fresh `getToday`/`getEvents` response pair. Every
  *  write path is real now, so a fresh server response — including a genuinely empty one — is
@@ -103,6 +111,7 @@ export function buildTodayViewModel(today: TodayResponse, events: EventResponse[
 		events: events.map((event) => ({
 			id: event.id,
 			at: event.startTime,
+			endedAt: toEndedAt(event),
 			detail: toEventDetail(event.detail),
 			loggedByInitial: event.loggedByName?.[0]?.toUpperCase() ?? '?'
 		}))
