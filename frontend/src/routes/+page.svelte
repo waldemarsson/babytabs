@@ -3,6 +3,7 @@
 	import { resolve } from '$app/paths';
 	import Avatar from '$lib/components/Avatar.svelte';
 	import OfflineBanner from '$lib/components/OfflineBanner.svelte';
+	import PullToRefresh from '$lib/components/PullToRefresh.svelte';
 	import QuickActionButton from '$lib/components/QuickActionButton.svelte';
 	import SleepIcon from '$lib/components/icons/SleepIcon.svelte';
 	import MoonIcon from '$lib/components/icons/MoonIcon.svelte';
@@ -20,8 +21,9 @@
 		formatRelativeTime,
 		greeting
 	} from '$lib/format';
+	import { invalidateMeCache } from '$lib/auth';
 	import { requireOnboardedBaby } from '$lib/guard';
-	import type { HouseholdBaby } from '$lib/households';
+	import { invalidateHouseholdCache, type HouseholdBaby } from '$lib/households';
 	import { deleteEvent, getEvents, getToday, type EventResponse } from '$lib/events';
 	import { buildTodayViewModel, type TodayViewModel } from '$lib/today-view-model';
 	import type { DiaperType } from '$lib/types';
@@ -66,16 +68,20 @@
 
 	let today: TodayViewModel = $state(emptyToday());
 
+	// An installed PWA resumes this document instead of reloading it, so without a resume trigger
+	// the screen keeps showing whatever was fetched when the app was last opened — stale as soon as
+	// the other caregiver logs anything. Throttled so rapid app-switching doesn't refetch on every
+	// flick; an explicit pull-to-refresh bypasses it entirely.
+	const RESUME_REFRESH_STALE_MS = 30_000;
+	let lastFetchedAt = 0;
+
 	$effect(() => {
 		requireOnboardedBaby().then((result) => {
 			if (!result) return;
 			baby = result;
 			status = 'ready';
 
-			refreshTodayAndTimeline().catch(() => {
-				// Real Today/timeline fetch failed (transient network/server error) —
-				// leave existing state as-is rather than blanking the screen.
-			});
+			refreshQuietly();
 		});
 	});
 
@@ -104,7 +110,54 @@
 		eventsById = Object.fromEntries(events.map((event) => [event.id, event]));
 		today = buildTodayViewModel(todayResponse, events);
 		syncActiveSleepState(todayResponse);
+		// Stamped here, not in `refresh()`, so every fetch path feeds the resume throttle — a
+		// stop-sleep or delete refetch is just as good as a resume refetch for freshness.
+		lastFetchedAt = Date.now();
 	}
+
+	/** Refetch plus a drop of the 60s identity/household caches (`getMe`/`getCurrentHousehold`).
+	 *  Only for resume and pull — those are the moments another caregiver's device may have changed
+	 *  the baby list. Mutation refetches deliberately stay on `refreshTodayAndTimeline()` so they
+	 *  don't reintroduce the redundant `/auth/me` + `/households/current` round trips the
+	 *  page-load-perf trail removed. */
+	async function refresh(): Promise<void> {
+		invalidateMeCache();
+		invalidateHouseholdCache();
+		await refreshTodayAndTimeline();
+	}
+
+	/** `refresh()` for the triggers that fire on their own (mount, resume, pull) rather than from a
+	 *  user action with its own error slot: a transient network failure leaves the last-known data
+	 *  on screen instead of blanking it or throwing an error banner over it. */
+	function refreshQuietly(): Promise<void> {
+		return refresh().catch(() => {});
+	}
+
+	$effect(() => {
+		const refreshIfStale = () => {
+			if (document.visibilityState !== 'visible') return;
+			if (Date.now() - lastFetchedAt <= RESUME_REFRESH_STALE_MS) return;
+			// Re-anchor the relative-time labels too, otherwise "2h ago" stays up to one interval
+			// tick behind on resume.
+			now = new Date();
+			refreshQuietly();
+		};
+
+		// `pageshow` also fires on a cold load — after the mount fetch is already in flight but
+		// before it resolves, so an unguarded handler would wipe the identity caches the guard
+		// had just populated and fire a duplicate Today/events pair. `persisted` is true only for
+		// the bfcache restore this is here to catch.
+		const refreshIfRestored = (event: PageTransitionEvent) => {
+			if (event.persisted) refreshIfStale();
+		};
+
+		document.addEventListener('visibilitychange', refreshIfStale);
+		window.addEventListener('pageshow', refreshIfRestored);
+		return () => {
+			document.removeEventListener('visibilitychange', refreshIfStale);
+			window.removeEventListener('pageshow', refreshIfRestored);
+		};
+	});
 
 	$effect(() => {
 		const id = setInterval(() => (now = new Date()), 30_000);
@@ -308,223 +361,232 @@
 </script>
 
 {#if status === 'ready' && baby}
-	<div class="screen today">
-		{#if !online}
-			<OfflineBanner />
-		{/if}
+	<PullToRefresh onrefresh={refreshQuietly}>
+		<div class="screen today">
+			{#if !online}
+				<OfflineBanner />
+			{/if}
 
-		<div class="header">
-			<div>
-				<div class="greeting">{greeting(now)}</div>
-				<div class="baby-name">{baby.name}</div>
+			<div class="header">
+				<div>
+					<div class="greeting">{greeting(now)}</div>
+					<div class="baby-name">{baby.name}</div>
+				</div>
+				<button
+					class="avatar-button"
+					onclick={handleAvatarClick}
+					aria-label={t().today.accountAria}
+				>
+					<Avatar initial={baby.name[0]?.toUpperCase() ?? '?'} size={36} />
+				</button>
 			</div>
-			<button class="avatar-button" onclick={handleAvatarClick} aria-label={t().today.accountAria}>
-				<Avatar initial={baby.name[0]?.toUpperCase() ?? '?'} size={36} />
-			</button>
-		</div>
 
-		{#if activeSleepStartedAt}
-			<div class="hero-card">
-				<div class="hero-row">
-					<div class="hero-badge">
-						<SleepIcon size={18} />
-					</div>
-					<div>
-						<div class="hero-title">{t().log.sleep.activeTitle(baby.name)}</div>
-						<div class="hero-subtitle">
-							{t().log.sleep.startedAgo(formatElapsedSince(activeSleepStartedAt, now))}
+			{#if activeSleepStartedAt}
+				<div class="hero-card">
+					<div class="hero-row">
+						<div class="hero-badge">
+							<SleepIcon size={18} />
+						</div>
+						<div>
+							<div class="hero-title">{t().log.sleep.activeTitle(baby.name)}</div>
+							<div class="hero-subtitle">
+								{t().log.sleep.startedAgo(formatElapsedSince(activeSleepStartedAt, now))}
+							</div>
 						</div>
 					</div>
 				</div>
-			</div>
-		{:else if today.awakeSince}
-			<div class="hero-card">
-				<div class="hero-row">
-					<div class="hero-badge">
-						<SleepIcon size={18} />
-					</div>
-					<div>
-						<div class="hero-title">{t().today.hero.awakeTitle(baby.name)}</div>
-						<div class="hero-subtitle">
-							{t().today.hero.awakeSubtitle(formatElapsedSince(today.awakeSince, now))}
+			{:else if today.awakeSince}
+				<div class="hero-card">
+					<div class="hero-row">
+						<div class="hero-badge">
+							<SleepIcon size={18} />
+						</div>
+						<div>
+							<div class="hero-title">{t().today.hero.awakeTitle(baby.name)}</div>
+							<div class="hero-subtitle">
+								{t().today.hero.awakeSubtitle(formatElapsedSince(today.awakeSince, now))}
+							</div>
 						</div>
 					</div>
+					{#if today.lastSleep}
+						<div class="hero-divider"></div>
+						<div class="hero-meta">
+							<span class="muted">{t().today.hero.lastSleepLabel}</span>
+							<span class="emphasis">
+								{t().today.hero.lastSleepSummary(
+									formatDuration(today.lastSleep.durationMinutes * 60_000),
+									formatClockTime(today.lastSleep.endedAt)
+								)}
+							</span>
+						</div>
+					{/if}
 				</div>
-				{#if today.lastSleep}
-					<div class="hero-divider"></div>
-					<div class="hero-meta">
-						<span class="muted">{t().today.hero.lastSleepLabel}</span>
-						<span class="emphasis">
-							{t().today.hero.lastSleepSummary(
-								formatDuration(today.lastSleep.durationMinutes * 60_000),
-								formatClockTime(today.lastSleep.endedAt)
-							)}
-						</span>
+			{/if}
+
+			{#if today.activeBreastfeed}
+				<div class="active-feed-pill" class:paused={today.activeBreastfeed.isPaused}>
+					<BreastIcon size={14} />
+					<span>{activeFeedLabel}</span>
+				</div>
+			{/if}
+
+			<div class="quick-actions">
+				<QuickActionButton
+					label={activeSleepStartedAt ? t().log.sleep.stop : t().today.actions.startSleep}
+					primary={online || !!activeSleepStartedAt}
+					disabled={!online && !activeSleepStartedAt}
+					pending={sleepActionPending}
+					onclick={handleSleepAction}
+				>
+					{#snippet icon()}
+						<MoonIcon
+							size={18}
+							color={online || activeSleepStartedAt
+								? 'var(--color-sage-text-on)'
+								: 'var(--color-text-secondary)'}
+						/>
+					{/snippet}
+				</QuickActionButton>
+				<QuickActionButton label={t().today.actions.feed} onclick={handleFeedAction}>
+					{#snippet icon()}
+						<BottleIcon size={18} />
+					{/snippet}
+				</QuickActionButton>
+				<QuickActionButton label={t().today.actions.diaper} onclick={handleDiaperAction}>
+					{#snippet icon()}
+						<DiaperIcon size={18} />
+					{/snippet}
+				</QuickActionButton>
+			</div>
+			{#if sleepActionError}
+				<p role="alert" class="error">{sleepActionError}</p>
+			{/if}
+
+			{#if hasEvents}
+				<div class="stat-row">
+					{#if today.lastFeed}
+						<div class="stat-card">
+							<div class="stat-label">{t().today.stats.lastFeedLabel}</div>
+							<div class="stat-value">{formatFeedSummary(today.lastFeed.detail)}</div>
+							<div class="stat-time">{formatRelativeTime(today.lastFeed.at, now)}</div>
+						</div>
+					{/if}
+					{#if today.lastDiaper}
+						<div class="stat-card">
+							<div class="stat-label">{t().today.stats.lastDiaperLabel}</div>
+							<div class="stat-value">{formatDiaperType(today.lastDiaper.diaperType)}</div>
+							<div class="stat-time">{formatRelativeTime(today.lastDiaper.at, now)}</div>
+						</div>
+					{/if}
+				</div>
+
+				{#if today.diaperCounts.total > 0}
+					<div class="diaper-summary-card">
+						<div class="diaper-summary-heading">{t().today.diaperSummary.heading}</div>
+						<div class="diaper-summary-stats">
+							<span class="diaper-summary-total"
+								>{t().today.diaperSummary.total(today.diaperCounts.total)}</span
+							>
+							<span class="diaper-summary-detail"
+								>{t().today.diaperSummary.pee(today.diaperCounts.pee)}</span
+							>
+							<span class="diaper-summary-detail"
+								>{t().today.diaperSummary.poop(today.diaperCounts.poop)}</span
+							>
+							<span class="diaper-summary-detail"
+								>{t().today.diaperSummary.nothing(today.diaperCounts.nothing)}</span
+							>
+						</div>
 					</div>
 				{/if}
-			</div>
-		{/if}
+			{/if}
 
-		{#if today.activeBreastfeed}
-			<div class="active-feed-pill" class:paused={today.activeBreastfeed.isPaused}>
-				<BreastIcon size={14} />
-				<span>{activeFeedLabel}</span>
-			</div>
-		{/if}
+			{#if !today.awakeSince && !hasEvents}
+				<div class="empty-card">
+					<SleepIcon size={34} color="rgba(143,184,168,0.5)" />
+					<div class="empty-title">{t().today.empty.title}</div>
+					<div class="empty-subtitle">{t().today.empty.subtitle}</div>
+				</div>
+			{/if}
 
-		<div class="quick-actions">
-			<QuickActionButton
-				label={activeSleepStartedAt ? t().log.sleep.stop : t().today.actions.startSleep}
-				primary={online || !!activeSleepStartedAt}
-				disabled={!online && !activeSleepStartedAt}
-				pending={sleepActionPending}
-				onclick={handleSleepAction}
-			>
-				{#snippet icon()}
-					<MoonIcon
-						size={18}
-						color={online || activeSleepStartedAt
-							? 'var(--color-sage-text-on)'
-							: 'var(--color-text-secondary)'}
-					/>
-				{/snippet}
-			</QuickActionButton>
-			<QuickActionButton label={t().today.actions.feed} onclick={handleFeedAction}>
-				{#snippet icon()}
-					<BottleIcon size={18} />
-				{/snippet}
-			</QuickActionButton>
-			<QuickActionButton label={t().today.actions.diaper} onclick={handleDiaperAction}>
-				{#snippet icon()}
-					<DiaperIcon size={18} />
-				{/snippet}
-			</QuickActionButton>
-		</div>
-		{#if sleepActionError}
-			<p role="alert" class="error">{sleepActionError}</p>
-		{/if}
-
-		{#if hasEvents}
-			<div class="stat-row">
-				{#if today.lastFeed}
-					<div class="stat-card">
-						<div class="stat-label">{t().today.stats.lastFeedLabel}</div>
-						<div class="stat-value">{formatFeedSummary(today.lastFeed.detail)}</div>
-						<div class="stat-time">{formatRelativeTime(today.lastFeed.at, now)}</div>
+			{#if hasEvents}
+				<div class="timeline">
+					<div class="timeline-header">
+						<span class="timeline-title">{t().today.timeline.heading}</span>
+						<span class="timeline-see-all">{t().today.timeline.seeAll}</span>
 					</div>
-				{/if}
-				{#if today.lastDiaper}
-					<div class="stat-card">
-						<div class="stat-label">{t().today.stats.lastDiaperLabel}</div>
-						<div class="stat-value">{formatDiaperType(today.lastDiaper.diaperType)}</div>
-						<div class="stat-time">{formatRelativeTime(today.lastDiaper.at, now)}</div>
-					</div>
-				{/if}
-			</div>
-
-			{#if today.diaperCounts.total > 0}
-				<div class="diaper-summary-card">
-					<div class="diaper-summary-heading">{t().today.diaperSummary.heading}</div>
-					<div class="diaper-summary-stats">
-						<span class="diaper-summary-total"
-							>{t().today.diaperSummary.total(today.diaperCounts.total)}</span
-						>
-						<span class="diaper-summary-detail"
-							>{t().today.diaperSummary.pee(today.diaperCounts.pee)}</span
-						>
-						<span class="diaper-summary-detail"
-							>{t().today.diaperSummary.poop(today.diaperCounts.poop)}</span
-						>
-						<span class="diaper-summary-detail"
-							>{t().today.diaperSummary.nothing(today.diaperCounts.nothing)}</span
-						>
+					<div class="timeline-list">
+						{#each today.events as event (event.id)}
+							<div
+								class="timeline-row"
+								role="listitem"
+								data-event-id={event.id}
+								onpointerdown={(e) => handleTimelineRowPointerDown(event.id, e)}
+								onpointermove={(e) => handleTimelineRowPointerMove(event.id, e)}
+								onpointerup={() => handleTimelineRowPointerUp(event.id, event.detail.kind)}
+								onpointerleave={() => cancelTimelineRowLongPress(event.id)}
+								onpointercancel={() => cancelTimelineRowLongPress(event.id)}
+							>
+								<span class="timeline-time">{formatEventTime(event)}</span>
+								<div
+									class="timeline-icon"
+									style:background={eventIconBackground(event.detail.kind)}
+								>
+									{#if event.detail.kind === 'sleep'}
+										<SleepIcon size={14} />
+									{:else if event.detail.kind === 'breastfeed'}
+										<BreastIcon size={14} color="var(--color-peach)" />
+									{:else if event.detail.kind === 'bottle'}
+										<BottleIcon size={14} />
+									{:else}
+										<DiaperIcon size={14} />
+									{/if}
+								</div>
+								{#if deleteConfirmEventId === event.id}
+									<div class="timeline-confirm">
+										<span class="timeline-confirm-label"
+											>{t().today.timeline.confirmDeletePrompt}</span
+										>
+										<div class="timeline-confirm-actions">
+											<button
+												type="button"
+												class="timeline-confirm-button"
+												onclick={cancelDeleteConfirm}
+												disabled={deletePendingEventId === event.id}
+											>
+												{t().today.timeline.cancelDelete}
+											</button>
+											<button
+												type="button"
+												class="timeline-confirm-button danger"
+												onclick={() => confirmDeleteEvent(event.id)}
+												disabled={deletePendingEventId === event.id}
+											>
+												{deletePendingEventId === event.id
+													? t().today.timeline.deleting
+													: t().today.timeline.confirmDelete}
+											</button>
+										</div>
+									</div>
+								{:else}
+									<span class="timeline-description">{formatEventDescription(event.detail)}</span>
+									<Avatar
+										initial={event.loggedByInitial}
+										size={22}
+										background="#34383c"
+										fontSize={10.5}
+									/>
+								{/if}
+							</div>
+						{/each}
 					</div>
 				</div>
 			{/if}
-		{/if}
-
-		{#if !today.awakeSince && !hasEvents}
-			<div class="empty-card">
-				<SleepIcon size={34} color="rgba(143,184,168,0.5)" />
-				<div class="empty-title">{t().today.empty.title}</div>
-				<div class="empty-subtitle">{t().today.empty.subtitle}</div>
-			</div>
-		{/if}
-
-		{#if hasEvents}
-			<div class="timeline">
-				<div class="timeline-header">
-					<span class="timeline-title">{t().today.timeline.heading}</span>
-					<span class="timeline-see-all">{t().today.timeline.seeAll}</span>
-				</div>
-				<div class="timeline-list">
-					{#each today.events as event (event.id)}
-						<div
-							class="timeline-row"
-							role="listitem"
-							data-event-id={event.id}
-							onpointerdown={(e) => handleTimelineRowPointerDown(event.id, e)}
-							onpointermove={(e) => handleTimelineRowPointerMove(event.id, e)}
-							onpointerup={() => handleTimelineRowPointerUp(event.id, event.detail.kind)}
-							onpointerleave={() => cancelTimelineRowLongPress(event.id)}
-							onpointercancel={() => cancelTimelineRowLongPress(event.id)}
-						>
-							<span class="timeline-time">{formatEventTime(event)}</span>
-							<div class="timeline-icon" style:background={eventIconBackground(event.detail.kind)}>
-								{#if event.detail.kind === 'sleep'}
-									<SleepIcon size={14} />
-								{:else if event.detail.kind === 'breastfeed'}
-									<BreastIcon size={14} color="var(--color-peach)" />
-								{:else if event.detail.kind === 'bottle'}
-									<BottleIcon size={14} />
-								{:else}
-									<DiaperIcon size={14} />
-								{/if}
-							</div>
-							{#if deleteConfirmEventId === event.id}
-								<div class="timeline-confirm">
-									<span class="timeline-confirm-label"
-										>{t().today.timeline.confirmDeletePrompt}</span
-									>
-									<div class="timeline-confirm-actions">
-										<button
-											type="button"
-											class="timeline-confirm-button"
-											onclick={cancelDeleteConfirm}
-											disabled={deletePendingEventId === event.id}
-										>
-											{t().today.timeline.cancelDelete}
-										</button>
-										<button
-											type="button"
-											class="timeline-confirm-button danger"
-											onclick={() => confirmDeleteEvent(event.id)}
-											disabled={deletePendingEventId === event.id}
-										>
-											{deletePendingEventId === event.id
-												? t().today.timeline.deleting
-												: t().today.timeline.confirmDelete}
-										</button>
-									</div>
-								</div>
-							{:else}
-								<span class="timeline-description">{formatEventDescription(event.detail)}</span>
-								<Avatar
-									initial={event.loggedByInitial}
-									size={22}
-									background="#34383c"
-									fontSize={10.5}
-								/>
-							{/if}
-						</div>
-					{/each}
-				</div>
-			</div>
-		{/if}
-		{#if deleteActionError}
-			<p role="alert" class="error">{deleteActionError}</p>
-		{/if}
-	</div>
+			{#if deleteActionError}
+				<p role="alert" class="error">{deleteActionError}</p>
+			{/if}
+		</div>
+	</PullToRefresh>
 {/if}
 
 <style>

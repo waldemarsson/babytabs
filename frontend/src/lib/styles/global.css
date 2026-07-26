@@ -51,6 +51,9 @@ body {
 
 body {
 	margin: 0;
+	/* Suppresses Android Chrome's built-in pull-to-refresh so it can't fire on top of the custom
+	   gesture in PullToRefresh.svelte (native PTR reloads the document; ours refetches in place). */
+	overscroll-behavior-y: contain;
 	background: var(--color-bg);
 	color: var(--color-text-primary);
 	font-family: var(--font-family);
