@@ -4,6 +4,10 @@ Operational instructions for applying the scaling change in `infra/cloud_run.tf`
 Written for a manual `terraform apply` from a workstation, because the CD pipeline
 does **not** run Terraform (see [Why CI won't do this for you](#why-ci-wont-do-this-for-you)).
 
+> Rolling this out for the first time? Start from
+> [`cloud-run-min-instances-rollout.md`](./cloud-run-min-instances-rollout.md), which sequences
+> the push/PR/merge steps around this procedure. Come back here for section 4 onward.
+
 ---
 
 ## 1. What changed and why
