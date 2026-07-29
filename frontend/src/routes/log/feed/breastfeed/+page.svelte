@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { goto } from '$app/navigation';
 	import { resolve } from '$app/paths';
+	import BreastStartButtons from '$lib/components/BreastStartButtons.svelte';
 	import Button from '$lib/components/Button.svelte';
 	import LogScreenHeader from '$lib/components/LogScreenHeader.svelte';
 	import SavedConfirmation from '$lib/components/SavedConfirmation.svelte';
@@ -11,6 +12,7 @@
 		pauseBreastfeed,
 		resumeBreastfeed,
 		finishBreastfeed,
+		takeStartedSession,
 		type BreastSessionResponse,
 		type BreastSide
 	} from '$lib/breastfeed';
@@ -74,6 +76,16 @@
 		requireOnboardedBaby().then(async (result) => {
 			if (!result) return;
 			baby = result;
+
+			// A session started on the Feed screen arrives already loaded, so skip the round trip that
+			// would only rediscover it. `suggestedSide` stays unread on this path — it renders in the
+			// side step, and a handed-off session lands us in the active step.
+			const handedOff = takeStartedSession();
+			if (handedOff) {
+				session = handedOff;
+				status = 'ready';
+				return;
+			}
 
 			try {
 				const today = await getToday(result.id);
@@ -243,56 +255,12 @@
 				title={t().log.breastfeed.sideTitle}
 				onback={handleBack}
 			/>
-			<div class="suggestion-banner">
-				{t().log.breastfeed.suggestedStartBefore}<span class="emphasis"
-					>{sideLabel(suggestedSide)}</span
-				>
-			</div>
-			<div class="start-buttons">
-				{#if suggestedSide === 'left'}
-					<button
-						class="start-btn primary"
-						disabled={!online || startPending}
-						onclick={() => handleStart('left')}
-					>
-						<span class:sr-only={startingSide === 'left'}>{t().log.breastfeed.startLeft}</span>
-						{#if startingSide === 'left'}
-							<Spinner color="var(--color-sage-text-on)" />
-						{/if}
-					</button>
-					<button
-						class="start-btn"
-						disabled={!online || startPending}
-						onclick={() => handleStart('right')}
-					>
-						<span class:sr-only={startingSide === 'right'}>{t().log.breastfeed.startRight}</span>
-						{#if startingSide === 'right'}
-							<Spinner color="var(--color-text-primary)" />
-						{/if}
-					</button>
-				{:else}
-					<button
-						class="start-btn primary"
-						disabled={!online || startPending}
-						onclick={() => handleStart('right')}
-					>
-						<span class:sr-only={startingSide === 'right'}>{t().log.breastfeed.startRight}</span>
-						{#if startingSide === 'right'}
-							<Spinner color="var(--color-sage-text-on)" />
-						{/if}
-					</button>
-					<button
-						class="start-btn"
-						disabled={!online || startPending}
-						onclick={() => handleStart('left')}
-					>
-						<span class:sr-only={startingSide === 'left'}>{t().log.breastfeed.startLeft}</span>
-						{#if startingSide === 'left'}
-							<Spinner color="var(--color-text-primary)" />
-						{/if}
-					</button>
-				{/if}
-			</div>
+			<BreastStartButtons
+				{suggestedSide}
+				{startingSide}
+				disabled={!online || startPending}
+				onstart={handleStart}
+			/>
 			{#if errorMessage}
 				<p role="alert" class="error">{errorMessage}</p>
 			{/if}
@@ -404,53 +372,6 @@
 		font-size: 14px;
 		color: var(--color-text-secondary);
 		margin-top: -10px;
-	}
-
-	.suggestion-banner {
-		background: var(--color-sage-tint-bg);
-		border: 1px solid var(--color-sage-tint-border);
-		border-radius: 18px;
-		padding: 14px 16px;
-		font-size: 14px;
-		color: #d7d5d0;
-	}
-
-	.suggestion-banner .emphasis {
-		font-weight: 800;
-		color: var(--color-text-primary);
-	}
-
-	.start-buttons {
-		display: flex;
-		flex-direction: column;
-		gap: 12px;
-		margin-top: 4px;
-	}
-
-	.start-btn {
-		background: var(--color-surface);
-		border: none;
-		border-radius: 20px;
-		padding: 20px;
-		display: flex;
-		align-items: center;
-		justify-content: center;
-		text-align: center;
-		font-size: 17px;
-		font-weight: 700;
-		color: var(--color-text-primary);
-		cursor: pointer;
-	}
-
-	.start-btn.primary {
-		background: var(--color-sage);
-		color: var(--color-sage-text-on);
-		font-weight: 800;
-	}
-
-	.start-btn:disabled {
-		opacity: 0.5;
-		cursor: default;
 	}
 
 	.current-side-card {

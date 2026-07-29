@@ -15,6 +15,22 @@ export interface BreastSessionResponse {
 	isPaused: boolean;
 }
 
+/** Hand-off slot for a session started on the Feed screen. Without it the breastfeed screen would
+ *  refetch `/today` on mount purely to rediscover a session this device created a moment ago.
+ *  Cleared on read, so a reload or a later visit falls back to the server rather than replaying a
+ *  stale session — and a full page load drops it anyway, this being module state. */
+let startedSession: BreastSessionResponse | null = null;
+
+export function stashStartedSession(session: BreastSessionResponse): void {
+	startedSession = session;
+}
+
+export function takeStartedSession(): BreastSessionResponse | null {
+	const session = startedSession;
+	startedSession = null;
+	return session;
+}
+
 export async function startBreastfeed(
 	babyId: string,
 	side: BreastSide

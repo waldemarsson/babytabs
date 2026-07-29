@@ -35,18 +35,20 @@ public sealed record DiaperSummary(string DiaperType, DateTimeOffset At);
 public sealed record DiaperCounts(int Total, int Pee, int Poop, int Nothing);
 
 /// <summary>Base type for the latest feed event, discriminated by concrete subtype (bottle vs. breastfeed).</summary>
-/// <param name="At">Feed start timestamp.</param>
+/// <param name="At">When the feed ended, so "last feed" is measured from the end of a session
+/// rather than its start; falls back to the start timestamp while the feed is still active.</param>
 public abstract record FeedSummary(DateTimeOffset At);
 
 /// <summary>A completed bottle feed.</summary>
-/// <param name="At">Feed timestamp (instant event).</param>
+/// <param name="At">Feed timestamp (instant event — start and end are the same).</param>
 /// <param name="AmountMl">Bottle amount in milliliters.</param>
 public sealed record BottleFeedSummary(DateTimeOffset At, int AmountMl) : FeedSummary(At);
 
 /// <summary>A breastfeeding session, completed or active.</summary>
 /// <param name="EventId">The event id for this breastfeed session, used by clients that need to
 /// switch/finish an active session.</param>
-/// <param name="At">Session start timestamp.</param>
+/// <param name="At">When the session ended; falls back to its start timestamp while it is still
+/// active (which is every summary the start/switch/pause/resume endpoints return).</param>
 /// <param name="IsActive">Whether the session is still ongoing.</param>
 /// <param name="LeftMinutes">Total minutes on the left side across closed segments so far.</param>
 /// <param name="RightMinutes">Total minutes on the right side across closed segments so far.</param>
