@@ -59,29 +59,36 @@ gap paid the full ~6s.
 
 ---
 
-## 3. ⚠️ Read this before running apply — `terraform.tfvars` will break production
+## 3. ⚠️ Read this before running apply — Terraform and CD both think they own the image
 
-Your local `infra/terraform.tfvars` currently contains:
+`infra/terraform.tfvars` (gitignored, so CI never sees it) now sets only `project_id`. With
+`var.image` empty, `local.image` resolves to the module default — the **`:latest`** tag.
 
-```hcl
-image = "us-docker.pkg.dev/cloudrun/container/hello"
-```
+Production does not run `:latest`. `deploy.yml` deploys by commit SHA
+(`babytabs:<sha>`), so Terraform will always see the live image as drift and try to move the
+service to `:latest`.
 
-That is Google's **placeholder "hello world" container**, left over from the first apply.
-The file is gitignored (`.gitignore:21`), so CI never sees it — but `terraform apply` reads
-`terraform.tfvars` automatically.
+**A bare `terraform apply` therefore rolls the service onto a revision you did not review.**
+Usually harmless — the pipeline pushes `:latest` and `:<sha>` from the same build, so the
+code is normally identical — but not if a deploy has landed since you last looked, and it
+creates an unnecessary revision either way.
 
-**A plain `terraform apply` from `infra/` will replace the running BabyTabs revision with the
-placeholder container and take the site down.** This is not hypothetical: it is what the
-current file resolves to. The mock-provider test run confirmed it, resolving the image to
-`us-docker.pkg.dev/cloudrun/container/hello`.
+The procedure below pins the image to whatever is *actually deployed* on every plan and
+apply. Do not skip the `-var` flag.
 
-The procedure below pins the image to whatever is *actually deployed* on every Terraform
-command, which sidesteps this entirely. Do not skip the `-var` flag.
+> **Historical note.** This file previously pinned
+> `image = "us-docker.pkg.dev/cloudrun/container/hello"` — Google's placeholder container,
+> left over from the first apply. A bare `terraform apply` would have replaced the running
+> service with a hello-world page. That line has been removed; if you are working from an
+> older checkout or a colleague's machine, check for it before applying.
 
-Optionally, fix the root cause afterwards — delete the `image` line from
-`infra/terraform.tfvars` so it falls back to the module default (`:latest`, which the deploy
-pipeline keeps current). Leaving it pinned to `hello` is a loaded gun for the next person.
+**The durable fix** (not yet applied) is to stop Terraform managing a field CD owns:
+> ```hcl
+> lifecycle {
+>   ignore_changes = [template[0].containers[0].image]
+> }
+> ```
+> With that in place the `-var` pinning in step 4 becomes unnecessary and plans go quiet.
 
 ---
 
@@ -123,18 +130,16 @@ was migrated long ago.
 ```bash
 terraform fmt -check -recursive .
 terraform validate
-terraform test -var 'image='
+terraform test
 ```
 
-`terraform test` must report **4 passed, 0 failed**.
+`terraform test` must report **4 passed, 0 failed**. The suite supplies its own
+`project_id = "mock-project"` (`tests/runtime_unit_test.tftest.hcl:51`) and needs no
+credentials or variable overrides.
 
-> Pass `-var 'image='` — without it the test suite picks up the `hello` pin from
-> `terraform.tfvars` and the image assertion fails with a confusing diff. CI runs these same
-> gates without a tfvars file present, so CI is unaffected.
->
-> `terraform fmt -check -recursive .` will also flag `terraform.tfvars` itself. That file is
-> gitignored and never reaches CI; either ignore the warning or run `terraform fmt
-> terraform.tfvars`.
+> If `terraform test` fails the image assertion with a diff mentioning
+> `cloudrun/container/hello`, your `terraform.tfvars` still carries the old `image` pin — see
+> the historical note in section 3. Remove that line.
 
 ### Step 4 — plan, and read it carefully
 
