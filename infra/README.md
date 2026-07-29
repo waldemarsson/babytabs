@@ -46,9 +46,14 @@ not expected to work in this offline environment.
 
 ## Cost note (Neon)
 
-Cloud Run still scales to zero (`min_instance_count = 0`), and the database is hosted in Neon
-outside this module using a connection string supplied out-of-band. Neon has its own free/scale-
-to-zero pricing model, so this module no longer carries a Cloud SQL standing-cost component.
+Cloud Run keeps one warm instance (`min_instance_count = 1`), so this module now carries a
+small standing cost — billed at the reduced idle rate, since CPU stays throttled between
+requests. This buys away ~34 cold starts/day at ~5-6s each; see
+`docs/runbook-cloud-run-min-instances.md` for the evidence and the rollback to `0`.
+
+The database is hosted in Neon outside this module using a connection string supplied
+out-of-band. Neon has its own free/scale-to-zero pricing model, so this module carries no
+Cloud SQL standing-cost component.
 
 ## Outputs and downstream consumers
 

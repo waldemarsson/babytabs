@@ -89,8 +89,8 @@ run "cloud_run_uses_secret_reference" {
   }
 
   assert {
-    condition     = google_cloud_run_v2_service.babytabs.template[0].scaling[0].min_instance_count == 0
-    error_message = "Cloud Run min_instance_count must be 0"
+    condition     = google_cloud_run_v2_service.babytabs.template[0].scaling[0].min_instance_count == 1
+    error_message = "Cloud Run min_instance_count must be 1 (one warm instance, no cold starts)"
   }
 
   assert {
