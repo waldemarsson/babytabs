@@ -171,14 +171,13 @@
 		return side === 'left' ? t().today.breast.left : t().today.breast.right;
 	}
 
-	const activeFeedLabel = $derived.by(() => {
+	/** Time-since on the *current side*, matching the breastfeed screen's own timer rather than the
+	 *  whole session. Empty while paused — there's no open segment ticking, so the card shows the
+	 *  paused label in this slot instead. */
+	const activeFeedElapsed = $derived.by(() => {
 		const active = today.activeBreastfeed;
-		if (!active) return '';
-		if (active.isPaused) return t().today.activeFeed.paused(breastSideLabel(active.currentSide));
-		const elapsed = active.currentSideStartedAt
-			? formatElapsedSince(active.currentSideStartedAt, now)
-			: formatDuration(0);
-		return t().today.activeFeed.running(breastSideLabel(active.currentSide), elapsed);
+		if (!active || active.isPaused || !active.currentSideStartedAt) return '';
+		return formatElapsedSince(active.currentSideStartedAt, now);
 	});
 
 	function eventIconBackground(kind: string): string {
@@ -423,13 +422,6 @@
 				</div>
 			{/if}
 
-			{#if today.activeBreastfeed}
-				<div class="active-feed-pill" class:paused={today.activeBreastfeed.isPaused}>
-					<BreastIcon size={14} />
-					<span>{activeFeedLabel}</span>
-				</div>
-			{/if}
-
 			<div class="quick-actions">
 				<QuickActionButton
 					label={activeSleepStartedAt ? t().log.sleep.stop : t().today.actions.startSleep}
@@ -462,9 +454,21 @@
 				<p role="alert" class="error">{sleepActionError}</p>
 			{/if}
 
-			{#if hasEvents}
+			<!-- A running session is current by definition, so it shows even on a day with no logged
+			     events yet — which is what a feed started before midnight looks like after it. -->
+			{#if hasEvents || today.activeBreastfeed}
 				<div class="stat-row">
-					{#if today.lastFeed}
+					{#if today.activeBreastfeed}
+						<div class="stat-card active-feed" class:paused={today.activeBreastfeed.isPaused}>
+							<div class="stat-label">{t().today.activeFeed.label}</div>
+							<div class="stat-value">
+								{t().today.activeFeed.summary(breastSideLabel(today.activeBreastfeed.currentSide))}
+							</div>
+							<div class="stat-time">
+								{activeFeedElapsed || t().today.activeFeed.paused}
+							</div>
+						</div>
+					{:else if today.lastFeed}
 						<div class="stat-card">
 							<div class="stat-label">{t().today.stats.lastFeedLabel}</div>
 							<div class="stat-value">{formatFeedSummary(today.lastFeed.detail)}</div>
@@ -479,29 +483,30 @@
 						</div>
 					{/if}
 				</div>
-
-				{#if today.diaperCounts.total > 0}
-					<div class="diaper-summary-card">
-						<div class="diaper-summary-heading">{t().today.diaperSummary.heading}</div>
-						<div class="diaper-summary-stats">
-							<span class="diaper-summary-total"
-								>{t().today.diaperSummary.total(today.diaperCounts.total)}</span
-							>
-							<span class="diaper-summary-detail"
-								>{t().today.diaperSummary.pee(today.diaperCounts.pee)}</span
-							>
-							<span class="diaper-summary-detail"
-								>{t().today.diaperSummary.poop(today.diaperCounts.poop)}</span
-							>
-							<span class="diaper-summary-detail"
-								>{t().today.diaperSummary.nothing(today.diaperCounts.nothing)}</span
-							>
-						</div>
-					</div>
-				{/if}
 			{/if}
 
-			{#if !today.awakeSince && !hasEvents}
+			<!-- `total` counts today's diapers only, so a non-zero tally already implies events today. -->
+			{#if today.diaperCounts.total > 0}
+				<div class="diaper-summary-card">
+					<div class="diaper-summary-heading">{t().today.diaperSummary.heading}</div>
+					<div class="diaper-summary-stats">
+						<span class="diaper-summary-total"
+							>{t().today.diaperSummary.total(today.diaperCounts.total)}</span
+						>
+						<span class="diaper-summary-detail"
+							>{t().today.diaperSummary.pee(today.diaperCounts.pee)}</span
+						>
+						<span class="diaper-summary-detail"
+							>{t().today.diaperSummary.poop(today.diaperCounts.poop)}</span
+						>
+						<span class="diaper-summary-detail"
+							>{t().today.diaperSummary.nothing(today.diaperCounts.nothing)}</span
+						>
+					</div>
+				</div>
+			{/if}
+
+			{#if !today.awakeSince && !hasEvents && !today.activeBreastfeed}
 				<div class="empty-card">
 					<SleepIcon size={34} color="rgba(143,184,168,0.5)" />
 					<div class="empty-title">{t().today.empty.title}</div>
@@ -691,6 +696,22 @@
 		gap: 5px;
 	}
 
+	/* Carries the peach tint the active-session pill used to own, so a running feed still reads as
+	   "happening now" rather than as just another finished-event card. The border is inside the
+	   card's box (global `box-sizing: border-box`), so it doesn't shift its neighbour's width. */
+	.stat-card.active-feed {
+		background: var(--color-peach-tint-bg);
+		border: 1px solid var(--color-peach-tint-border);
+	}
+
+	.stat-card.active-feed .stat-label {
+		color: var(--color-peach);
+	}
+
+	.stat-card.active-feed.paused {
+		opacity: 0.75;
+	}
+
 	.stat-label {
 		font-size: 10.5px;
 		font-weight: 700;
@@ -766,24 +787,6 @@
 		color: var(--color-text-secondary);
 	}
 
-	.active-feed-pill {
-		display: flex;
-		align-items: center;
-		gap: 8px;
-		align-self: flex-start;
-		background: var(--color-peach-tint-bg);
-		border: 1px solid var(--color-peach-tint-border);
-		border-radius: var(--radius-pill);
-		padding: 8px 14px;
-		font-size: 13px;
-		font-weight: 600;
-		color: var(--color-text-primary);
-	}
-
-	.active-feed-pill.paused {
-		opacity: 0.75;
-	}
-
 	.quick-actions {
 		display: grid;
 		grid-template-columns: repeat(3, 1fr);
@@ -809,18 +812,27 @@
 		color: var(--color-sage);
 	}
 
+	/* The grid lives here, on the list, so all rows share one set of column tracks and the time
+	   column can size to its own content (`auto`) while staying aligned across rows. A per-row grid
+	   would have to hard-code that width in px — and the right number depends on whether the
+	   remote-loaded Inter or a system fallback is rendering. */
+	/* The column gutter is declared here rather than on the row: in a subgridded axis the gutters
+	   come from the parent grid, and whether a subgrid's own `gap` may override that is the one
+	   part of the spec worth not betting on. Setting it on the parent is correct either way. */
 	.timeline-list {
-		display: flex;
-		flex-direction: column;
+		display: grid;
+		grid-template-columns: auto 26px minmax(0, 1fr) 22px;
+		column-gap: 8px;
 	}
 
-	/* Fixed columns, not flex: every row must put its start time and its icon on the same x, so the
-	   timeline reads as a table regardless of how long each row's details text is. */
+	/* `subgrid` keeps the row a real box — border, padding and pointer handlers all still work —
+	   while its columns come from the list above, so every row puts its start time and icon on the
+	   same x regardless of how long each row's details text is. */
 	.timeline-row {
 		display: grid;
-		grid-template-columns: 96px 26px minmax(0, 1fr) 22px;
+		grid-column: 1 / -1;
+		grid-template-columns: subgrid;
 		align-items: center;
-		gap: 10px;
 		padding: 10px 0;
 		border-bottom: 1px solid rgba(255, 255, 255, 0.06);
 		user-select: none;
@@ -832,8 +844,8 @@
 		border-bottom: none;
 	}
 
-	/* 96px fits the widest label, "22:00–06:00+1" (a night sleep, ~84px in Inter at this size).
-	   Tabular figures keep the two clock times from shifting against each other as digits change. */
+	/* Tabular figures keep the two clock times from shifting against each other as digits change,
+	   so the `auto` column above doesn't resize as the timeline updates. */
 	.timeline-time {
 		font-size: 12.5px;
 		color: var(--color-text-tertiary);
