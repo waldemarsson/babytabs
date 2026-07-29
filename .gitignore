@@ -35,3 +35,6 @@ crash.log
 .vscode/settings.json
 *.swp
 .nuget/
+
+# Terraform plan files (binary, environment-specific, may embed sensitive values)
+*.tfplan
