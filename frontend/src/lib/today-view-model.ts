@@ -36,8 +36,9 @@ function toFeedDetail(feed: FeedSummary): FeedDetail | null {
 		return { kind: 'bottle', amountMl: feed.amountMl };
 	}
 	if (feed.isActive) {
-		// An active breastfeed session has no rendered "last feed" card of its own — the
-		// active-session indicator (`activeBreastfeed`, below) owns that instead.
+		// A running session has no finished-feed summary to report: the Today page renders the
+		// "last feed" card from `activeBreastfeed` (below) instead, showing the live side and
+		// elapsed time in the same slot.
 		return null;
 	}
 	return {

@@ -143,7 +143,9 @@ export function formatEventDescription(detail: EventDetail): string {
 }
 
 /** The timeline's time column: `14:00–14:30` for a finished sleep/breastfeed, `14:00 –` for one
- *  still running, and a bare `14:00` for the instant kinds.
+ *  still running, and a bare `14:00` for the instant kinds. A range that crosses midnight
+ *  (`22:00–04:00`) gets no rollover marker — nothing in this app spans more than one night, so the
+ *  later time can only be the next morning.
  *
  *  The shape is chosen by `detail.kind`, never by whether `endedAt` is set: the backend stores
  *  `EndTime == StartTime` on bottle and diaper events, so keying off the timestamp would render
@@ -153,22 +155,5 @@ export function formatEventTime(event: TimelineEvent): string {
 	if (event.detail.kind === 'bottle' || event.detail.kind === 'diaper') return startedAt;
 	if (!event.endedAt) return t().today.timeline.timeRangeOngoing(startedAt);
 
-	const range = t().today.timeline.timeRange(startedAt, formatClockTime(event.endedAt));
-	const days = localDaysSpanned(event.at, event.endedAt);
-	return days > 0 ? t().today.timeline.timeRangeNextDay(range, days) : range;
-}
-
-/** How many local calendar days a range crosses — 1 for a 22:00→06:00 night sleep, 0 for one that
- *  starts and ends the same day.
- *
- *  The comparison has to be local, not UTC: both ends are printed by `formatClockTime`, which
- *  renders in the viewer's timezone, so a rollover the viewer can see is a local-midnight
- *  crossing. Comparing UTC dates instead would mark the wrong rows for anyone away from UTC.
- *  Returns 0 for a range that ends before it starts, so malformed data gets no marker. */
-function localDaysSpanned(startIso: string, endIso: string): number {
-	const start = new Date(startIso);
-	const end = new Date(endIso);
-	const startMidnight = new Date(start.getFullYear(), start.getMonth(), start.getDate()).getTime();
-	const endMidnight = new Date(end.getFullYear(), end.getMonth(), end.getDate()).getTime();
-	return Math.max(0, Math.round((endMidnight - startMidnight) / 86_400_000));
+	return t().today.timeline.timeRange(startedAt, formatClockTime(event.endedAt));
 }
