@@ -71,3 +71,14 @@ Controller actions should accept `CancellationToken cancellationToken` and pass 
 
 ---
 
+## Database Round Trips
+
+Postgres is an external managed service reached over the network, so every command costs tens of milliseconds regardless of how trivial the query is. On read paths the *number* of commands dominates the cost of any one of them. `EfEventService.GetTodayAsync` issues exactly three, and `TodayRoundTripTests` fails if that changes — don't unpick its `Concat` chains back into one-query-per-value for readability.
+
+Two translations make that collapse possible; both are worth reaching for on any new read path:
+
+- **`Concat` of `Take(n)` subqueries** becomes a single `UNION ALL`, so several "latest row per X" reads share one round trip. Split the results by a discriminator column (e.g. `Type`), **never** by position — `UNION ALL` guarantees no row order, and any "newest" semantics must be re-established in memory.
+- **`EF.Functions.JsonContains(e.Data, """{"key":"value"}""")`** translates to the `@>` operator and works against a `string` property mapped to `jsonb`. Filter a discriminator held inside a JSON column in SQL rather than over-fetching rows and testing them in memory — the latter needs an arbitrary row budget, and anything that falls outside it goes silently missing.
+
+---
+

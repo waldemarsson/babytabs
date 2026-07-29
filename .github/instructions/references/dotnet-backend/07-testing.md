@@ -40,5 +40,7 @@ Test the full HTTP response: status code, response body shape, ProblemDetails fi
 
 When asserting a `jsonb`-backed column (e.g. `BabyEvent.Data`) is unchanged, compare the deserialized value field-by-field — never as a raw stored JSON string. Postgres' `jsonb` type re-normalises key order (length-then-lexicographic) and whitespace on write, independent of application behavior, so a byte-for-byte string compare tests the driver, not your code.
 
+When asserting a `DateTimeOffset` that has round-tripped through Postgres, compare with a tolerance — `Assert.Equal(expected, actual, TimeSpan.FromMilliseconds(1))`. `timestamptz` stores microseconds while `DateTimeOffset` carries 100ns ticks, so an exact compare fails on truncation alone even when the code under test is correct. Pick a tolerance far smaller than the values you need to tell apart, so it can't mask the bug you're pinning.
+
 ---
 
