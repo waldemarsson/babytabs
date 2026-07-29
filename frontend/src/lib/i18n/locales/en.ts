@@ -121,9 +121,13 @@ export const en = {
 			leftAbbr: 'L',
 			rightAbbr: 'R'
 		},
+		// Rendered in the "last feed" stat card's slots while a session is running, in place of the
+		// finished-feed summary — same card, so an in-progress feed reads as the newest feed rather
+		// than as a separate widget.
 		activeFeed: {
-			running: (sideLabel: string, elapsed: string) => `Feeding · ${sideLabel} · ${elapsed}`,
-			paused: (sideLabel: string) => `Feeding · ${sideLabel} · Paused`
+			label: 'Feeding now',
+			summary: (sideLabel: string) => `Breast · ${sideLabel}`,
+			paused: 'Paused'
 		},
 		diaperSummary: {
 			heading: 'Diapers today',
@@ -157,9 +161,6 @@ export const en = {
 			// shows its start and an open-ended dash.
 			timeRange: (start: string, end: string) => `${start}–${end}`,
 			timeRangeOngoing: (start: string) => `${start} –`,
-			// A night sleep ends on the following calendar day, so "22:00–06:00" reads backwards
-			// without a rollover marker. Same convention airlines use for arrival times.
-			timeRangeNextDay: (range: string, days: number) => `${range}+${days}`,
 			// Details column. No event name here — the row's icon names the event, so repeating
 			// "Breastfed"/"Bottle"/"Diaper" in text would just cost width.
 			breastfeed: (
@@ -190,8 +191,6 @@ export const en = {
 		},
 		feed: {
 			title: 'Log feed',
-			breastTitle: 'Breast',
-			breastSubtitle: 'Track left/right, switch sides',
 			bottleTitle: 'Bottle',
 			bottleSubtitle: 'Log an amount in ml'
 		},

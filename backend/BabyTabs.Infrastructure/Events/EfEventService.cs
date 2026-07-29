@@ -13,10 +13,11 @@ using Npgsql;
 internal sealed class EfEventService(AppDbContext db, TimeProvider timeProvider, ILogger<EfEventService> logger)
     : IEventService
 {
-    /// <summary>Bound on how many recent completed feeds to pull before filtering to breastfeeds
-    /// in memory — avoids fighting EF/Npgsql JSON-path LINQ translation for a query this
-    /// infrequent and this small at newborn-tracking data volumes.</summary>
-    private const int RecentCompletedFeedLookback = 50;
+    /// <summary>How many recent completed breastfeeds to fetch when only the newest is wanted. This
+    /// is tolerance for malformed <c>data</c>, not a lookback window: the query already filters to
+    /// breastfeeds in SQL, so unrelated bottle feeds can never consume the budget, and losing the
+    /// recommendation would take this many consecutive corrupt rows.</summary>
+    private const int BreastRecommendationCandidates = 5;
 
     /// <inheritdoc />
     public async Task<Result<TodaySummary>> GetTodayAsync(Guid userId, Guid babyId, CancellationToken ct = default)
@@ -27,35 +28,40 @@ internal sealed class EfEventService(AppDbContext db, TimeProvider timeProvider,
             return authError;
         }
 
-        var lastSleepEvent = await db.Events
-            .AsNoTracking()
-            .Where(e => e.BabyId == babyId && e.Type == EventType.Sleep && e.DeletedAt == null)
-            .OrderByDescending(e => e.StartTime)
-            .FirstOrDefaultAsync(ct);
+        // Three round trips folded into one UNION ALL of single-row subqueries. Each operand is an
+        // index seek on IX_Events_BabyId_Type_StartTime, so this costs the same as the cheapest of
+        // the three did on its own — the saving is the two eliminated ~36ms network hops.
+        var latestEvents = await LatestOfTypeQuery(babyId, EventType.Sleep)
+            .Concat(LatestOfTypeQuery(babyId, EventType.Feed))
+            .Concat(LatestOfTypeQuery(babyId, EventType.Diaper))
+            .ToListAsync(ct);
 
-        var lastFeedEvent = await db.Events
-            .AsNoTracking()
-            .Where(e => e.BabyId == babyId && e.Type == EventType.Feed && e.DeletedAt == null)
-            .OrderByDescending(e => e.StartTime)
-            .FirstOrDefaultAsync(ct);
+        // Likewise for the two remaining reads. A UNION ALL guarantees no row order, so the halves
+        // are separated by Type — never by position. Diaper counts are order-independent tallies;
+        // the breast candidates re-sort themselves in PickLastCompletedBreastData, which is where
+        // "newest" is actually decided.
+        var supportingEvents = await LastCompletedBreastFeedsQuery(babyId)
+            .Concat(TodaysDiapersQuery(babyId))
+            .ToListAsync(ct);
 
-        var lastDiaperEvent = await db.Events
-            .AsNoTracking()
-            .Where(e => e.BabyId == babyId && e.Type == EventType.Diaper && e.DeletedAt == null)
-            .OrderByDescending(e => e.StartTime)
-            .FirstOrDefaultAsync(ct);
-
-        var lastCompletedBreastData = await GetLastCompletedBreastDataAsync(babyId, ct);
-
-        var diaperCounts = await ComputeDiaperCountsAsync(babyId, ct);
+        var lastCompletedBreastData = PickLastCompletedBreastData(supportingEvents.Where(e => e.Type == EventType.Feed));
+        var diaperCounts = ComputeDiaperCounts(supportingEvents.Where(e => e.Type == EventType.Diaper));
 
         return new TodaySummary(
-            MapSleep(lastSleepEvent),
-            MapFeed(lastFeedEvent),
-            MapDiaper(lastDiaperEvent),
+            MapSleep(latestEvents.Find(e => e.Type == EventType.Sleep)),
+            MapFeed(latestEvents.Find(e => e.Type == EventType.Feed)),
+            MapDiaper(latestEvents.Find(e => e.Type == EventType.Diaper)),
             BreastRecommendation.Recommend(lastCompletedBreastData),
             diaperCounts);
     }
+
+    /// <summary>The single most recent non-deleted event of one type, as a composable subquery so
+    /// several types can be fetched in one round trip via <see cref="Queryable.Concat"/>.</summary>
+    private IQueryable<BabyEvent> LatestOfTypeQuery(Guid babyId, EventType type) => db.Events
+        .AsNoTracking()
+        .Where(e => e.BabyId == babyId && e.Type == type && e.DeletedAt == null)
+        .OrderByDescending(e => e.StartTime)
+        .Take(1);
 
     /// <inheritdoc />
     public async Task<Result<IReadOnlyList<EventRecord>>> GetEventsForDateAsync(
@@ -553,22 +559,27 @@ internal sealed class EfEventService(AppDbContext db, TimeProvider timeProvider,
         return (start, start.AddDays(1));
     }
 
-    private async Task<DiaperCounts> ComputeDiaperCountsAsync(Guid babyId, CancellationToken ct)
+    /// <summary>Today's non-deleted diaper events, as a composable subquery.</summary>
+    private IQueryable<BabyEvent> TodaysDiapersQuery(Guid babyId)
     {
         var today = DateOnly.FromDateTime(timeProvider.GetUtcNow().UtcDateTime);
         var (dayStart, dayEnd) = UtcDayRange(today);
 
-        var diaperEvents = await db.Events
+        return db.Events
             .AsNoTracking()
             .Where(e => e.BabyId == babyId && e.Type == EventType.Diaper && e.DeletedAt == null
-                && e.StartTime >= dayStart && e.StartTime < dayEnd)
-            .ToListAsync(ct);
+                && e.StartTime >= dayStart && e.StartTime < dayEnd);
+    }
 
+    private DiaperCounts ComputeDiaperCounts(IEnumerable<BabyEvent> diaperEvents)
+    {
+        var total = 0;
         var pee = 0;
         var poop = 0;
         var nothing = 0;
         foreach (var diaperEvent in diaperEvents)
         {
+            total++;
             var data = EventDataParsing.TryDeserialize<DiaperData>(diaperEvent.Data, logger) ?? new DiaperData(false, false);
             if (data.Pee)
             {
@@ -586,25 +597,37 @@ internal sealed class EfEventService(AppDbContext db, TimeProvider timeProvider,
             }
         }
 
-        return new DiaperCounts(diaperEvents.Count, pee, poop, nothing);
+        return new DiaperCounts(total, pee, poop, nothing);
     }
 
+    /// <summary>Resolves the baby and the caller's membership in one round trip — this runs on every
+    /// <see cref="IEventService"/> method, so the correlated EXISTS is worth more than the two
+    /// separate queries it replaces. Membership is still evaluated after existence so a baby the
+    /// caller cannot see reports 404 before 403, unchanged.</summary>
     private async Task<Result<Baby>> ResolveAuthorizedBabyAsync(Guid userId, Guid babyId, CancellationToken ct)
     {
-        var baby = await db.Babies.AsNoTracking().SingleOrDefaultAsync(existing => existing.Id == babyId, ct);
-        if (baby is null)
+        var resolved = await db.Babies
+            .AsNoTracking()
+            .Where(existing => existing.Id == babyId)
+            .Select(existing => new
+            {
+                Baby = existing,
+                IsMember = db.HouseholdMembers
+                    .Any(member => member.UserId == userId && member.HouseholdId == existing.HouseholdId)
+            })
+            .SingleOrDefaultAsync(ct);
+
+        if (resolved is null)
         {
             return new NotFoundException($"Baby '{babyId}' was not found.");
         }
 
-        var isMember = await db.HouseholdMembers
-            .AnyAsync(member => member.UserId == userId && member.HouseholdId == baby.HouseholdId, ct);
-        if (!isMember)
+        if (!resolved.IsMember)
         {
             return new ForbiddenException("You are not a member of this baby's household.");
         }
 
-        return baby;
+        return resolved.Baby;
     }
 
     private static SleepSummary? MapSleep(BabyEvent? sleepEvent)
@@ -643,12 +666,20 @@ internal sealed class EfEventService(AppDbContext db, TimeProvider timeProvider,
         if (feedType == "bottle")
         {
             var bottle = EventDataParsing.TryDeserialize<BottleFeedData>(feedEvent.Data, logger);
-            return bottle is null ? null : new BottleFeedSummary(feedEvent.StartTime, bottle.AmountMl);
+            return bottle is null ? null : new BottleFeedSummary(FeedSummaryAt(feedEvent), bottle.AmountMl);
         }
 
         var breast = EventDataParsing.TryDeserialize<BreastFeedData>(feedEvent.Data, logger);
         return breast is null ? null : MapBreastFeedSummary(feedEvent, breast);
     }
+
+    /// <summary>When a feed summary reports it happened: the moment it <em>ended</em>, so the Today
+    /// card's "last feed" counts from the end of a 40-minute breastfeed rather than its start. Falls
+    /// back to the start while the session is still running — every summary the breast
+    /// start/switch/pause/resume endpoints return is active, so those are unaffected. Bottles store
+    /// <c>EndTime == StartTime</c>, so they read the same either way.</summary>
+    private static DateTimeOffset FeedSummaryAt(BabyEvent feedEvent) =>
+        feedEvent.EndTime ?? feedEvent.StartTime;
 
     private static BreastFeedSummary MapBreastFeedSummary(BabyEvent feedEvent, BreastFeedData data)
     {
@@ -663,7 +694,7 @@ internal sealed class EfEventService(AppDbContext db, TimeProvider timeProvider,
 
         return new BreastFeedSummary(
             feedEvent.Id,
-            feedEvent.StartTime,
+            FeedSummaryAt(feedEvent),
             isActive,
             ClosedSegmentMinutes(data.Segments, "left"),
             ClosedSegmentMinutes(data.Segments, "right"),
@@ -672,31 +703,31 @@ internal sealed class EfEventService(AppDbContext db, TimeProvider timeProvider,
             isPaused);
     }
 
-    private async Task<BreastFeedData?> GetLastCompletedBreastDataAsync(Guid babyId, CancellationToken ct)
-    {
-        var recentCompletedFeeds = await db.Events
-            .AsNoTracking()
-            .Where(e => e.BabyId == babyId && e.Type == EventType.Feed && e.EndTime != null && e.DeletedAt == null)
-            .OrderByDescending(e => e.StartTime)
-            .Take(RecentCompletedFeedLookback)
-            .ToListAsync(ct);
+    /// <summary>The most recent completed breastfeeds, as a composable subquery. The breast/bottle
+    /// discriminator is filtered in SQL via jsonb containment (<c>data @&gt; '{"feedType":"breast"}'</c>)
+    /// rather than by over-fetching recent feeds and testing the discriminator in memory: that older
+    /// approach needed a lookback over feeds of *any* kind, and enough consecutive bottle feeds since
+    /// the last breastfeed pushed it out of range, silently dropping the side recommendation.</summary>
+    private IQueryable<BabyEvent> LastCompletedBreastFeedsQuery(Guid babyId) => db.Events
+        .AsNoTracking()
+        .Where(e => e.BabyId == babyId && e.Type == EventType.Feed && e.EndTime != null && e.DeletedAt == null
+            && EF.Functions.JsonContains(e.Data, """{"feedType":"breast"}"""))
+        .OrderByDescending(e => e.StartTime)
+        .Take(BreastRecommendationCandidates);
 
-        foreach (var completedFeed in recentCompletedFeeds)
-        {
-            if (EventDataParsing.TryGetFeedType(completedFeed.Data, logger) != "breast")
-            {
-                continue;
-            }
+    /// <summary>The newest candidate whose data actually deserializes. Scanning past a malformed row
+    /// keeps <see cref="EventDataParsing"/>'s contract — one corrupt row degrades to an older session
+    /// rather than dropping the recommendation entirely.
+    ///
+    /// The re-sort is load-bearing: these rows reach us through a <c>UNION ALL</c>, which guarantees
+    /// no output order, so "newest" has to be re-established here rather than assumed from position.</summary>
+    private BreastFeedData? PickLastCompletedBreastData(IEnumerable<BabyEvent> candidates) => candidates
+        .OrderByDescending(completedFeed => completedFeed.StartTime)
+        .Select(completedFeed => EventDataParsing.TryDeserialize<BreastFeedData>(completedFeed.Data, logger))
+        .FirstOrDefault(data => data is not null);
 
-            var parsed = EventDataParsing.TryDeserialize<BreastFeedData>(completedFeed.Data, logger);
-            if (parsed is not null)
-            {
-                return parsed;
-            }
-        }
-
-        return null;
-    }
+    private async Task<BreastFeedData?> GetLastCompletedBreastDataAsync(Guid babyId, CancellationToken ct) =>
+        PickLastCompletedBreastData(await LastCompletedBreastFeedsQuery(babyId).ToListAsync(ct));
 
     private async Task<Result<(BabyEvent Event, BreastFeedData Data)>> ResolveActiveBreastEventAsync(
         Guid userId,
