@@ -122,6 +122,101 @@ public class EventServiceTests : IClassFixture<AuthApiFactory>
     }
 
     [Fact]
+    public async Task GetTodayAsync_Should_ReportFeedEndTime_AsLastFeedTimestamp_ForCompletedBreastfeed()
+    {
+        var (userId, babyId) = await CreateUserWithBabyAsync();
+        var start = DateTimeOffset.UtcNow.AddHours(-1);
+        var end = start.AddMinutes(30);
+        var data = new BreastFeedData([new BreastSegment("left", start, end)]);
+        await SeedEventAsync(babyId, userId, EventType.Feed, start, end, SerializeBreastFeedData(data));
+        using var scope = _factory.Services.CreateScope();
+        var service = scope.ServiceProvider.GetRequiredService<IEventService>();
+
+        var result = await service.GetTodayAsync(userId, babyId, TestContext.Current.CancellationToken);
+
+        Assert.True(result.TryGetValue(out var summary, out _));
+        var breast = Assert.IsType<BreastFeedSummary>(summary.LastFeed);
+        // "Last feed" counts from when the feed stopped, not when it started — a 30-minute session
+        // that just ended must not read as "30 min ago". Compared with a tolerance because Postgres
+        // `timestamptz` keeps microseconds while `DateTimeOffset` keeps 100ns ticks; the two
+        // candidate values are 30 minutes apart, so 1ms cannot blur them.
+        Assert.Equal(end, breast.At, TimeSpan.FromMilliseconds(1));
+    }
+
+    [Fact]
+    public async Task GetTodayAsync_Should_StillRecommendSide_WhenManyBottlesFollowTheLastBreastfeed()
+    {
+        var (userId, babyId) = await CreateUserWithBabyAsync();
+        var breastStart = DateTimeOffset.UtcNow.AddDays(-30);
+        var data = new BreastFeedData(
+        [
+            new BreastSegment("left", breastStart, breastStart.AddMinutes(20)),
+            new BreastSegment("right", breastStart.AddMinutes(20), breastStart.AddMinutes(24))
+        ]);
+        await SeedEventAsync(
+            babyId,
+            userId,
+            EventType.Feed,
+            breastStart,
+            breastStart.AddMinutes(24),
+            SerializeBreastFeedData(data));
+
+        // Bury it under more completed bottle feeds than the old fixed lookback window scanned.
+        await SeedEventsAsync(Enumerable.Range(1, 60).Select(hoursLater =>
+        {
+            var bottleAt = breastStart.AddHours(hoursLater);
+            return (EventType.Feed, bottleAt, (DateTimeOffset?)bottleAt, SerializeBottleFeedData(new BottleFeedData(90)));
+        }), babyId, userId);
+
+        using var scope = _factory.Services.CreateScope();
+        var service = scope.ServiceProvider.GetRequiredService<IEventService>();
+
+        var result = await service.GetTodayAsync(userId, babyId, TestContext.Current.CancellationToken);
+
+        Assert.True(result.TryGetValue(out var summary, out _));
+        Assert.Equal("right", summary.SuggestedNextBreastSide);
+    }
+
+    [Fact]
+    public async Task GetTodayAsync_Should_FallBackToOlderSession_WhenNewestBreastfeedDataIsMalformed()
+    {
+        var (userId, babyId) = await CreateUserWithBabyAsync();
+        var goodStart = DateTimeOffset.UtcNow.AddHours(-4);
+        var goodData = new BreastFeedData(
+        [
+            new BreastSegment("left", goodStart, goodStart.AddMinutes(20)),
+            new BreastSegment("right", goodStart.AddMinutes(20), goodStart.AddMinutes(24))
+        ]);
+        await SeedEventAsync(
+            babyId,
+            userId,
+            EventType.Feed,
+            goodStart,
+            goodStart.AddMinutes(24),
+            SerializeBreastFeedData(goodData));
+
+        // Valid jsonb carrying the right discriminator — so it passes the SQL filter — but a shape
+        // BreastFeedData cannot deserialize. One corrupt row must degrade to the previous session,
+        // not wipe the recommendation out.
+        var corruptStart = DateTimeOffset.UtcNow.AddHours(-1);
+        await SeedEventAsync(
+            babyId,
+            userId,
+            EventType.Feed,
+            corruptStart,
+            corruptStart.AddMinutes(10),
+            """{"feedType":"breast","segments":"oops"}""");
+
+        using var scope = _factory.Services.CreateScope();
+        var service = scope.ServiceProvider.GetRequiredService<IEventService>();
+
+        var result = await service.GetTodayAsync(userId, babyId, TestContext.Current.CancellationToken);
+
+        Assert.True(result.TryGetValue(out var summary, out _));
+        Assert.Equal("right", summary.SuggestedNextBreastSide);
+    }
+
+    [Fact]
     public async Task GetTodayAsync_Should_ExcludeActiveBreastfeedSession_FromRecommendation()
     {
         var (userId, babyId) = await CreateUserWithBabyAsync();
@@ -1796,6 +1891,27 @@ public class EventServiceTests : IClassFixture<AuthApiFactory>
         string data,
         DateTimeOffset? deletedAt = null)
         => _ = await SeedEventAndGetIdAsync(babyId, userId, type, startTime, endTime, data, deletedAt);
+
+    /// <summary>Seeds a batch of events in one scope and one round trip — for tests that need bulk
+    /// volume rather than distinct per-event setup.</summary>
+    private async Task SeedEventsAsync(
+        IEnumerable<(EventType Type, DateTimeOffset StartTime, DateTimeOffset? EndTime, string Data)> events,
+        Guid babyId,
+        Guid userId)
+    {
+        using var scope = _factory.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+        db.Events.AddRange(events.Select(seed => new BabyEvent
+        {
+            BabyId = babyId,
+            Type = seed.Type,
+            StartTime = seed.StartTime,
+            EndTime = seed.EndTime,
+            CreatedByUserId = userId,
+            Data = seed.Data
+        }));
+        _ = await db.SaveChangesAsync();
+    }
 
     private async Task<Guid> SeedEventAndGetIdAsync(
         Guid babyId,
