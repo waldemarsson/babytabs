@@ -8,7 +8,16 @@ the *sequence*, that one owns the *commands*.
 **This checklist is perishable.** Once the change is applied and verified, it has served its
 purpose; the runbook is the document worth keeping.
 
-Branch: `perf/cloud-run-min-instance` · 2 commits · not yet pushed at time of writing.
+Branch: `perf/cloud-run-min-instance`.
+
+> **Status: production is already fixed.** `min-instances = 1` was set manually in the Cloud
+> Console and a revision redeployed, so the cold-start problem is solved and Phase B is no
+> longer urgent. What remains is reconciliation — landing this branch so the repo matches
+> production and the setting survives the next `terraform apply`.
+>
+> That reconciliation is not optional. A `terraform apply` from a checkout without these
+> commits would revert `max_instance_count` from `3` to unbounded; see the runbook's
+> "Console drift" section.
 
 ---
 

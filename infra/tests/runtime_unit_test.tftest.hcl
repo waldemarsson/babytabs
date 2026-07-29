@@ -94,6 +94,11 @@ run "cloud_run_uses_secret_reference" {
   }
 
   assert {
+    condition     = google_cloud_run_v2_service.babytabs.template[0].scaling[0].max_instance_count == 3
+    error_message = "Cloud Run max_instance_count must stay capped at 3 — each instance holds an Npgsql pool against Neon's connection limit"
+  }
+
+  assert {
     condition     = google_cloud_run_v2_service.babytabs.template[0].containers[0].image == "europe-north1-docker.pkg.dev/mock-project/babytabs/babytabs:latest"
     error_message = "Cloud Run image should resolve to the default Artifact Registry image when var.image is empty"
   }

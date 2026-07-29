@@ -151,23 +151,47 @@ credentials or variable overrides.
 terraform plan -var "image=$LIVE_IMAGE" -out=minscale.tfplan
 ```
 
-**The plan must show exactly one resource changing, with exactly one attribute:**
+**Two results are acceptable:**
 
 ```
-~ resource "google_cloud_run_v2_service" "babytabs" {
-    ~ template {
-        ~ scaling {
-            ~ min_instance_count = 0 -> 1
+~ template {
+    ~ scaling {
+        ~ min_instance_count = 0 -> 1        # not yet applied
 ```
 
-Stop and investigate if you see any of these:
+or `Plan: 0 to add, 0 to change, 0 to destroy` — which means min-instances was already set
+out-of-band (Console or `gcloud run services update`) and Terraform agrees. **A no-op plan is
+success, not failure.** Verify with step 8 rather than forcing a change.
+
+Stop and investigate anything else:
 
 | Symptom | Meaning |
 |---|---|
 | `image` changing | `LIVE_IMAGE` was empty or wrong — go back to step 1 |
 | `google_cloud_run_domain_mapping` being replaced | would drop `baby.kaktus.nu` and force TLS re-provisioning (up to ~24h) |
 | Secret or IAM resources changing | out of scope for this change |
-| `Plan: 0 to add, 0 to change` | change already applied, or you're on the wrong branch |
+| **any attribute going `-> null`** | Console-set field this module doesn't declare — see below |
+| `- client = "cloud-console" -> null` | the service has been edited in the Console; expect drift |
+
+### Console drift — the failure mode this actually hit
+
+This service has been edited through the GCP Console, so the live config carries fields
+Terraform never declared. Terraform treats those as *removals*.
+
+The first real plan tried to delete `template.scaling.max_instance_count = 3`, which would
+have raised the ceiling to Cloud Run's default of **100 instances**. Each instance opens its
+own Npgsql pool against Neon, which enforces a connection limit — that apply would have
+traded occasional cold starts for connection exhaustion under load.
+
+`max_instance_count = 3` and the container `name` are now declared in `infra/cloud_run.tf`,
+and `terraform test` asserts the cap so CI catches its removal. If a future plan shows
+another `-> null`, do the same thing: **declare the value in the module, don't apply the
+deletion.**
+
+One removal is expected and benign — the top-level `scaling { }` block
+(`min_instance_count`/`manual_instance_count`, both `0`). Effective minimum comes from
+`template.scaling.min_instance_count`, so dropping the service-level block changes nothing.
+Confirm with step 8 after applying.
 
 ### Step 5 — apply the saved plan
 
