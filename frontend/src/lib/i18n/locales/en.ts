@@ -96,6 +96,7 @@ export const en = {
 			evening: 'Good evening'
 		},
 		accountAria: 'Account',
+		growthAria: 'Growth',
 		hero: {
 			awakeTitle: (babyName: string) => `${babyName} is awake`,
 			awakeSubtitle: (duration: string) => `Awake for ${duration}`,
@@ -229,6 +230,30 @@ export const en = {
 			savedTitle: 'Nap logged',
 			saved: (duration: string, startClock: string, endClock: string) =>
 				`${duration} · ${startClock}–${endClock}`
+		}
+	},
+	growth: {
+		title: 'Growth',
+		addWeight: '+ Add weight',
+		backToGrowth: 'Back to Growth',
+		// A space-grouped integer ("4 200 g"), not the browser's default locale grouping — grams
+		// throughout, including this label, per the weight-tracking spec's axis rule.
+		weightGrams: (grams: number) => `${grams.toString().replace(/\B(?=(\d{3})+(?!\d))/g, ' ')} g`,
+		empty: {
+			title: 'No weights yet',
+			subtitle: "Log your baby's weight to start tracking growth over time."
+		},
+		add: {
+			title: 'Log weight',
+			gramsLabel: 'Weight (g)',
+			dateLabel: 'Date',
+			savedTitle: 'Weight logged',
+			saved: (grams: number) => `${en.growth.weightGrams(grams)} · ${en.common.justNow}`
+		},
+		edit: {
+			title: 'Edit weight',
+			deleteWeight: 'Delete weight',
+			deleteConfirmPrompt: 'Delete this weight? This cannot be undone.'
 		}
 	},
 	settings: {

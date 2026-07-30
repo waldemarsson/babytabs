@@ -91,6 +91,8 @@ export interface EditEventRequest {
 	pee?: boolean;
 	poop?: boolean;
 	amountMl?: number;
+	measuredOn?: string;
+	grams?: number;
 }
 
 export async function editEvent(

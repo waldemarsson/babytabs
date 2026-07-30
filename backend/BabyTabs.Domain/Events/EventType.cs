@@ -11,5 +11,10 @@ public enum EventType
     Feed,
 
     /// <summary>A diaper change.</summary>
-    Diaper
+    Diaper,
+
+    /// <summary>A weight measurement (growth tracking) — <c>{"grams":N}</c> in <c>Data</c>, no
+    /// time component. Deliberately kept off the Today day timeline; see
+    /// <see cref="EventTypeSets"/>.</summary>
+    Weight
 }

@@ -5,7 +5,7 @@ created: 2026-07-30
 updated: 2026-07-30
 waypoint: discuss
 status: approved
-document: pending
+document: done
 ---
 
 # Weight tracking & growth chart — spec

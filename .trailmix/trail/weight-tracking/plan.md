@@ -3,6 +3,7 @@ slug: weight-tracking
 waypoint: plan
 status: approved
 updated: 2026-07-30
+tasks: T1:done T2:done T3:done T4:done T5:done T6:done T7:done
 ---
 
 # Plan: Weight tracking & growth chart
@@ -325,4 +326,14 @@ messages surface in the existing error style.
 - None. The status-code correction above is a flagged decision, not a question.
 
 ## Amendments
-- None
+- 2026-07-30 — T3's "both validate on the same rules as the write path" is narrowed for the edit
+  path: `EditEventAsync`'s weight branch validates `measuredOn` against the baby's birth date **only
+  when `measuredOn` was actually supplied**. Reason: revalidating the unchanged date against a
+  later-edited birth date made pre-existing weights permanently un-editable (even for a grams-only
+  typo fix), contradicting `spec.md`'s "existing rows are left alone" edge case. Raised as review
+  finding M2; resolution approved by the human at the review checkpoint. The write path is
+  unchanged — new weights still validate against the current birth date.
+- 2026-07-30 — M3 (T6/T7's "app runs and these states render" gates) is closed by verification in
+  production rather than a local click-through, per the human's decision at the review checkpoint.
+  AC13, AC14, AC16, AC17, AC18, and AC21 therefore merge verified by code inspection and
+  `svelte-check`/`npm run build` only.
