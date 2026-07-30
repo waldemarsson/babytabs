@@ -28,6 +28,6 @@ export default ts.config(
 		}
 	},
 	{
-		ignores: ['build/', '.svelte-kit/', 'design_handoff_babytabs/']
+		ignores: ['build/', '.svelte-kit/', 'coverage/', 'design_handoff_babytabs/']
 	}
 );
