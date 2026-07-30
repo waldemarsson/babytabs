@@ -11,9 +11,11 @@
 	let { onrefresh, children }: Props = $props();
 
 	// RESISTANCE rubber-bands the pull so it tracks the finger at half speed (a 1:1 pull feels
-	// loose); TRIGGER_PX is both the commit threshold and where the spinner rests while the
-	// refetch runs; MAX_PULL_PX caps how far the content can be pushed down.
+	// loose); ACTIVATION_PX is the dead zone the finger must clear before the pull takes the
+	// gesture over from the browser; TRIGGER_PX is both the commit threshold and where the spinner
+	// rests while the refetch runs; MAX_PULL_PX caps how far the content can be pushed down.
 	const RESISTANCE = 2;
+	const ACTIVATION_PX = 6;
 	const TRIGGER_PX = 70;
 	const MAX_PULL_PX = 90;
 
@@ -32,10 +34,29 @@
 				: t().today.refresh.pull
 	);
 
+	/** Whether every scroll container between `target` and the viewport is at its top.
+	 *
+	 *  `window.scrollY` alone answers this only while the viewport is the thing that scrolls, and
+	 *  that is a property of the page's CSS, not of this component: an inner `overflow-y: auto`
+	 *  pane, or a `body` turned into a scroll box (which is what `overflow-x: hidden` does to the
+	 *  vertical axis — see global.css), both scroll with `window.scrollY` pinned at 0. Reading it
+	 *  on its own would arm the pull at every scroll depth and `preventDefault()` the user's
+	 *  scroll-up. Walking the ancestors instead keeps the check true wherever the page scrolls.
+	 *
+	 *  A container that cannot scroll reports `scrollTop === 0`, so no capability test is needed. */
+	function atScrollTop(target: EventTarget | null): boolean {
+		for (let node = target instanceof Element ? target : null; node; node = node.parentElement) {
+			const { overflowY } = getComputedStyle(node);
+			if ((overflowY === 'auto' || overflowY === 'scroll') && node.scrollTop > 0) return false;
+		}
+		// `<= 0` rather than `=== 0`: iOS reports a negative offset while rubber-banding past the top.
+		return window.scrollY <= 0;
+	}
+
 	function handleTouchStart(event: TouchEvent): void {
 		// Arm only at the very top of the document: anywhere else a downward drag is an ordinary
 		// scroll and must be left entirely to the browser.
-		if (refreshing || event.touches.length !== 1 || window.scrollY > 0) return;
+		if (refreshing || event.touches.length !== 1 || !atScrollTop(event.target)) return;
 		dragging = true;
 		startY = event.touches[0]?.clientY ?? 0;
 	}
@@ -59,11 +80,28 @@
 			return;
 		}
 
+		// Dead zone. A downward drift of a pixel or two is the noise at the start of almost any
+		// gesture, including a flick meant to scroll down, and `preventDefault()` on that first
+		// move would cancel native scrolling for the whole touch — the browser offers that
+		// decision once and never revisits it. Stay out of the way until the finger has committed.
+		if (delta < ACTIVATION_PX) return;
+
+		// Clearing the dead zone doesn't mean the gesture is still ours: the browser may have
+		// claimed it as a scroll already, which it reports by marking the event uncancelable.
+		// `preventDefault()` would be a no-op plus a console warning, so concede instead.
+		if (!event.cancelable) {
+			dragging = false;
+			pullDistance = 0;
+			return;
+		}
+
 		// Suppresses the browser's own overscroll for the duration of the pull. Only reachable
 		// while armed and moving downward, so normal scrolling is never blocked. Requires the
 		// non-passive listener registered in the effect below.
 		event.preventDefault();
-		pullDistance = Math.min(delta / RESISTANCE, MAX_PULL_PX);
+		// Measured from the activation point rather than the touch origin, so engaging the pull
+		// doesn't snap the content down by the width of the dead zone.
+		pullDistance = Math.min((delta - ACTIVATION_PX) / RESISTANCE, MAX_PULL_PX);
 	}
 
 	async function handleTouchEnd(): Promise<void> {
