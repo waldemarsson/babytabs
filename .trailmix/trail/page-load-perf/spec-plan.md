@@ -1,8 +1,11 @@
 ---
 slug: page-load-perf
-waypoint: document
-status: document-skipped
+title: Fix sluggish page loads (~1s)
+created: 2026-07-07
 updated: 2026-07-07
+waypoint: spec-plan
+status: approved
+document: skipped
 ---
 
 # Spec + Plan: Fix sluggish page loads (~1s)

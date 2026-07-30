@@ -1,6 +1,10 @@
 ---
-status: approved
+slug: ui-fixes-batch
+title: UI fixes batch
+created: 2026-07-08
 updated: 2026-07-08
+waypoint: spec-plan
+status: approved
 document: skipped
 ---
 

@@ -2,9 +2,10 @@
 slug: today-refresh
 title: Refresh Today on app resume + pull-to-refresh
 created: 2026-07-26
-updated: 2026-07-26
+updated: 2026-07-30
 waypoint: spec-plan
 status: approved
+document: skipped
 ---
 
 ## Problem
