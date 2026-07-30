@@ -68,6 +68,13 @@ jobs:
         working-directory: frontend
         run: npm run check
 
+      # Before the build, so a logic failure reports without waiting on the slower step. Coverage
+      # is deliberately not run here: `npm run test:coverage` is a local tool, and there is no
+      # coverage threshold gating the build.
+      - name: Run frontend unit tests
+        working-directory: frontend
+        run: npm test
+
       - name: Build frontend
         working-directory: frontend
         run: npm run build
