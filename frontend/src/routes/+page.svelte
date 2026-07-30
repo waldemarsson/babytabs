@@ -10,6 +10,7 @@
 	import BottleIcon from '$lib/components/icons/BottleIcon.svelte';
 	import DiaperIcon from '$lib/components/icons/DiaperIcon.svelte';
 	import BreastIcon from '$lib/components/icons/BreastIcon.svelte';
+	import GrowthIcon from '$lib/components/icons/GrowthIcon.svelte';
 	import {
 		formatClockTime,
 		formatDiaperType,
@@ -196,6 +197,10 @@
 		goto(resolve('/settings'));
 	}
 
+	function handleGrowthClick() {
+		goto(resolve('/growth'));
+	}
+
 	async function handleSleepAction() {
 		if (!baby || sleepActionPending) return;
 		sleepActionPending = true;
@@ -371,13 +376,22 @@
 					<div class="greeting">{greeting(now)}</div>
 					<div class="baby-name">{baby.name}</div>
 				</div>
-				<button
-					class="avatar-button"
-					onclick={handleAvatarClick}
-					aria-label={t().today.accountAria}
-				>
-					<Avatar initial={baby.name[0]?.toUpperCase() ?? '?'} size={36} />
-				</button>
+				<div class="header-actions">
+					<button
+						class="growth-button"
+						onclick={handleGrowthClick}
+						aria-label={t().today.growthAria}
+					>
+						<GrowthIcon size={20} color="var(--color-text-secondary)" />
+					</button>
+					<button
+						class="avatar-button"
+						onclick={handleAvatarClick}
+						aria-label={t().today.accountAria}
+					>
+						<Avatar initial={baby.name[0]?.toUpperCase() ?? '?'} size={36} />
+					</button>
+				</div>
 			</div>
 
 			{#if activeSleepStartedAt}
@@ -618,11 +632,25 @@
 		color: var(--color-text-primary);
 	}
 
+	.header-actions {
+		display: flex;
+		align-items: center;
+		gap: 14px;
+	}
+
 	.avatar-button {
 		background: none;
 		border: none;
 		padding: 0;
 		cursor: pointer;
+	}
+
+	.growth-button {
+		background: none;
+		border: none;
+		padding: 4px;
+		cursor: pointer;
+		display: flex;
 	}
 
 	.hero-card {

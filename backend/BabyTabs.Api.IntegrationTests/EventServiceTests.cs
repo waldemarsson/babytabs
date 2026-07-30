@@ -1377,6 +1377,8 @@ public class EventServiceTests : IClassFixture<AuthApiFactory>
             false,
             false,
             null,
+            null,
+            null,
             TestContext.Current.CancellationToken);
 
         Assert.True(result.TryGetValue(out var updated, out _));
@@ -1420,6 +1422,8 @@ public class EventServiceTests : IClassFixture<AuthApiFactory>
             null,
             null,
             120,
+            null,
+            null,
             TestContext.Current.CancellationToken);
 
         Assert.True(result.TryGetValue(out var updated, out _));
@@ -1459,6 +1463,8 @@ public class EventServiceTests : IClassFixture<AuthApiFactory>
             null,
             null,
             amountMl,
+            null,
+            null,
             TestContext.Current.CancellationToken);
 
         Assert.False(result.TryGetValue(out _, out var error));
@@ -1489,6 +1495,8 @@ public class EventServiceTests : IClassFixture<AuthApiFactory>
             eventId,
             updatedStart,
             updatedEnd,
+            null,
+            null,
             null,
             null,
             null,
@@ -1524,6 +1532,8 @@ public class EventServiceTests : IClassFixture<AuthApiFactory>
             null,
             null,
             null,
+            null,
+            null,
             TestContext.Current.CancellationToken);
 
         Assert.False(result.TryGetValue(out _, out var error));
@@ -1550,6 +1560,8 @@ public class EventServiceTests : IClassFixture<AuthApiFactory>
             null,
             null,
             null,
+            null,
+            null,
             TestContext.Current.CancellationToken);
 
         Assert.False(result.TryGetValue(out _, out var error));
@@ -1572,6 +1584,8 @@ public class EventServiceTests : IClassFixture<AuthApiFactory>
             userId,
             eventId,
             updatedStart,
+            null,
+            null,
             null,
             null,
             null,
@@ -1608,6 +1622,8 @@ public class EventServiceTests : IClassFixture<AuthApiFactory>
             null,
             null,
             45,
+            null,
+            null,
             TestContext.Current.CancellationToken);
 
         Assert.False(result.TryGetValue(out _, out var error));
@@ -1641,6 +1657,8 @@ public class EventServiceTests : IClassFixture<AuthApiFactory>
             null,
             null,
             null,
+            null,
+            null,
             TestContext.Current.CancellationToken);
 
         Assert.False(result.TryGetValue(out _, out var error));
@@ -1657,6 +1675,8 @@ public class EventServiceTests : IClassFixture<AuthApiFactory>
         var result = await service.EditEventAsync(
             userId,
             Guid.NewGuid(),
+            null,
+            null,
             null,
             null,
             null,
@@ -1694,6 +1714,8 @@ public class EventServiceTests : IClassFixture<AuthApiFactory>
             null,
             null,
             null,
+            null,
+            null,
             TestContext.Current.CancellationToken);
 
         Assert.False(result.TryGetValue(out _, out var error));
@@ -1719,6 +1741,8 @@ public class EventServiceTests : IClassFixture<AuthApiFactory>
         var result = await service.EditEventAsync(
             userId,
             eventId,
+            null,
+            null,
             null,
             null,
             null,
@@ -1753,6 +1777,8 @@ public class EventServiceTests : IClassFixture<AuthApiFactory>
         var result = await service.EditEventAsync(
             userId,
             eventId,
+            null,
+            null,
             null,
             null,
             null,
@@ -1860,6 +1886,408 @@ public class EventServiceTests : IClassFixture<AuthApiFactory>
 
         Assert.True(result.TryGetValue(out var events, out _));
         Assert.Empty(events);
+    }
+
+    [Fact]
+    public async Task LogWeightAsync_Should_PersistEvent_WithUtcMidnightStartTime_NullEndTime_AndCreatedByUserId()
+    {
+        var (userId, babyId) = await CreateUserWithBabyAsync();
+        var measuredOn = new DateOnly(2026, 7, 1);
+        using var scope = _factory.Services.CreateScope();
+        var service = scope.ServiceProvider.GetRequiredService<IEventService>();
+
+        var result = await service.LogWeightAsync(userId, babyId, measuredOn, 4200, "checkup", TestContext.Current.CancellationToken);
+
+        Assert.True(result.TryGetValue(out var record, out _));
+        Assert.Equal(measuredOn, record.MeasuredOn);
+        Assert.Equal(4200, record.Grams);
+        Assert.Equal("checkup", record.Notes);
+
+        using var verifyScope = _factory.Services.CreateScope();
+        var db = verifyScope.ServiceProvider.GetRequiredService<AppDbContext>();
+        var persisted = await db.Events.SingleAsync(ev => ev.Id == record.Id, TestContext.Current.CancellationToken);
+        Assert.Equal(EventType.Weight, persisted.Type);
+        Assert.Equal(new DateTimeOffset(2026, 7, 1, 0, 0, 0, TimeSpan.Zero), persisted.StartTime);
+        Assert.Null(persisted.EndTime);
+        Assert.Equal(userId, persisted.CreatedByUserId);
+        var data = JsonSerializer.Deserialize<WeightData>(persisted.Data, JsonSerializerOptions.Web);
+        Assert.Equal(4200, data!.Grams);
+    }
+
+    [Theory]
+    [InlineData(200)]
+    [InlineData(30000)]
+    public async Task LogWeightAsync_Should_AcceptGramsAtBoundaries(int grams)
+    {
+        var (userId, babyId) = await CreateUserWithBabyAsync();
+        using var scope = _factory.Services.CreateScope();
+        var service = scope.ServiceProvider.GetRequiredService<IEventService>();
+
+        var result = await service.LogWeightAsync(userId, babyId, new DateOnly(2026, 7, 1), grams, null, TestContext.Current.CancellationToken);
+
+        Assert.True(result.TryGetValue(out var record, out _));
+        Assert.Equal(grams, record.Grams);
+    }
+
+    [Theory]
+    [InlineData(199)]
+    [InlineData(30001)]
+    public async Task LogWeightAsync_Should_RejectGramsOutsideBoundaries_NamingGrams(int grams)
+    {
+        var (userId, babyId) = await CreateUserWithBabyAsync();
+        using var scope = _factory.Services.CreateScope();
+        var service = scope.ServiceProvider.GetRequiredService<IEventService>();
+
+        var result = await service.LogWeightAsync(userId, babyId, new DateOnly(2026, 7, 1), grams, null, TestContext.Current.CancellationToken);
+
+        Assert.False(result.TryGetValue(out _, out var error));
+        var validation = Assert.IsType<ValidationException>(error);
+        Assert.NotNull(validation.Failures);
+        Assert.True(validation.Failures.ContainsKey("grams"));
+    }
+
+    [Fact]
+    public async Task LogWeightAsync_Should_AcceptMeasuredOn_AtBirthDate_AndToday()
+    {
+        var (userId, babyId) = await CreateUserWithBabyAsync();
+        var today = DateOnly.FromDateTime(_factory.TimeProvider.GetUtcNow().UtcDateTime);
+        using var scope = _factory.Services.CreateScope();
+        var service = scope.ServiceProvider.GetRequiredService<IEventService>();
+
+        var birthDateResult = await service.LogWeightAsync(userId, babyId, new DateOnly(2026, 6, 14), 3500, null, TestContext.Current.CancellationToken);
+        var todayResult = await service.LogWeightAsync(userId, babyId, today, 4000, null, TestContext.Current.CancellationToken);
+
+        Assert.True(birthDateResult.TryGetValue(out _, out _));
+        Assert.True(todayResult.TryGetValue(out _, out _));
+    }
+
+    [Fact]
+    public async Task LogWeightAsync_Should_RejectMeasuredOnInTheFuture_NamingMeasuredOn()
+    {
+        var (userId, babyId) = await CreateUserWithBabyAsync();
+        var tomorrow = DateOnly.FromDateTime(_factory.TimeProvider.GetUtcNow().UtcDateTime).AddDays(1);
+        using var scope = _factory.Services.CreateScope();
+        var service = scope.ServiceProvider.GetRequiredService<IEventService>();
+
+        var result = await service.LogWeightAsync(userId, babyId, tomorrow, 3500, null, TestContext.Current.CancellationToken);
+
+        Assert.False(result.TryGetValue(out _, out var error));
+        var validation = Assert.IsType<ValidationException>(error);
+        Assert.NotNull(validation.Failures);
+        Assert.True(validation.Failures.ContainsKey("measuredOn"));
+    }
+
+    [Fact]
+    public async Task LogWeightAsync_Should_RejectMeasuredOnBeforeBirthDate_NamingMeasuredOn()
+    {
+        var (userId, babyId) = await CreateUserWithBabyAsync();
+        using var scope = _factory.Services.CreateScope();
+        var service = scope.ServiceProvider.GetRequiredService<IEventService>();
+
+        var result = await service.LogWeightAsync(userId, babyId, new DateOnly(2026, 6, 13), 3500, null, TestContext.Current.CancellationToken);
+
+        Assert.False(result.TryGetValue(out _, out var error));
+        var validation = Assert.IsType<ValidationException>(error);
+        Assert.NotNull(validation.Failures);
+        Assert.True(validation.Failures.ContainsKey("measuredOn"));
+    }
+
+    [Fact]
+    public async Task LogWeightAsync_Should_ReturnNotFound_ForUnknownBaby()
+    {
+        var (userId, _) = await CreateUserWithBabyAsync();
+        using var scope = _factory.Services.CreateScope();
+        var service = scope.ServiceProvider.GetRequiredService<IEventService>();
+
+        var result = await service.LogWeightAsync(userId, Guid.NewGuid(), new DateOnly(2026, 7, 1), 3500, null, TestContext.Current.CancellationToken);
+
+        Assert.False(result.TryGetValue(out _, out var error));
+        _ = Assert.IsType<NotFoundException>(error);
+    }
+
+    [Fact]
+    public async Task LogWeightAsync_Should_ReturnForbidden_ForBabyInAnotherHousehold()
+    {
+        var (_, babyId) = await CreateUserWithBabyAsync();
+        var (outsiderId, _) = await CreateUserWithBabyAsync();
+        using var scope = _factory.Services.CreateScope();
+        var service = scope.ServiceProvider.GetRequiredService<IEventService>();
+
+        var result = await service.LogWeightAsync(outsiderId, babyId, new DateOnly(2026, 7, 1), 3500, null, TestContext.Current.CancellationToken);
+
+        Assert.False(result.TryGetValue(out _, out var error));
+        _ = Assert.IsType<ForbiddenException>(error);
+    }
+
+    [Fact]
+    public async Task GetWeightsAsync_Should_ReturnOldestFirst_BreakingSameDateTiesByCreatedAtThenId()
+    {
+        var (userId, babyId) = await CreateUserWithBabyAsync();
+        var baseCreatedAt = _factory.TimeProvider.GetUtcNow();
+        var laterId = await SeedWeightEventAsync(babyId, userId, new DateOnly(2026, 7, 10), 3800, baseCreatedAt);
+        var earlierId = await SeedWeightEventAsync(babyId, userId, new DateOnly(2026, 7, 1), 3500, baseCreatedAt.AddMinutes(-5));
+        // Same StartTime and same CreatedAt as "tieB" — only their Id differs (fixed, known-ordered
+        // Guids) so the third tie-break level is exercised deterministically.
+        var sameDateSameCreatedAt = new DateOnly(2026, 7, 5);
+        var tieCreatedAt = baseCreatedAt.AddMinutes(-2);
+        var tieLowId = await SeedWeightEventAsync(
+            babyId, userId, sameDateSameCreatedAt, 3600, tieCreatedAt, id: new Guid("00000000-0000-0000-0000-000000000001"));
+        var tieHighId = await SeedWeightEventAsync(
+            babyId, userId, sameDateSameCreatedAt, 3650, tieCreatedAt, id: new Guid("00000000-0000-0000-0000-000000000002"));
+        using var scope = _factory.Services.CreateScope();
+        var service = scope.ServiceProvider.GetRequiredService<IEventService>();
+
+        var result = await service.GetWeightsAsync(userId, babyId, TestContext.Current.CancellationToken);
+
+        Assert.True(result.TryGetValue(out var weights, out _));
+        Assert.Equal([earlierId, tieLowId, tieHighId, laterId], weights.Select(w => w.Id));
+    }
+
+    [Fact]
+    public async Task GetWeightsAsync_Should_ExcludeSoftDeletedWeights_AndOtherBabysWeights()
+    {
+        var (userId, babyId) = await CreateUserWithBabyAsync();
+        var (_, otherBabyId) = await CreateUserWithBabyAsync();
+        var visibleId = await SeedWeightEventAsync(babyId, userId, new DateOnly(2026, 7, 1), 3500, _factory.TimeProvider.GetUtcNow());
+        _ = await SeedWeightEventAsync(
+            babyId, userId, new DateOnly(2026, 7, 2), 3600, _factory.TimeProvider.GetUtcNow(), deletedAt: DateTimeOffset.UtcNow);
+        _ = await SeedWeightEventAsync(otherBabyId, userId, new DateOnly(2026, 7, 1), 3700, _factory.TimeProvider.GetUtcNow());
+        using var scope = _factory.Services.CreateScope();
+        var service = scope.ServiceProvider.GetRequiredService<IEventService>();
+
+        var result = await service.GetWeightsAsync(userId, babyId, TestContext.Current.CancellationToken);
+
+        Assert.True(result.TryGetValue(out var weights, out _));
+        var single = Assert.Single(weights);
+        Assert.Equal(visibleId, single.Id);
+    }
+
+    [Fact]
+    public async Task EditEventAsync_Should_MoveWeightStartTime_WhenMeasuredOnChanges()
+    {
+        var (userId, babyId) = await CreateUserWithBabyAsync();
+        using var scope = _factory.Services.CreateScope();
+        var service = scope.ServiceProvider.GetRequiredService<IEventService>();
+        var logged = await service.LogWeightAsync(userId, babyId, new DateOnly(2026, 7, 1), 3500, null, TestContext.Current.CancellationToken);
+        Assert.True(logged.TryGetValue(out var record, out _));
+
+        var result = await service.EditEventAsync(
+            userId, record.Id, null, null, null, null, null, null, new DateOnly(2026, 7, 5), null, TestContext.Current.CancellationToken);
+
+        Assert.True(result.TryGetValue(out var updated, out _));
+        Assert.Equal(new DateTimeOffset(2026, 7, 5, 0, 0, 0, TimeSpan.Zero), updated.StartTime);
+        var detail = Assert.IsType<WeightDetailRecord>(updated.Detail);
+        Assert.Equal(3500, detail.Grams);
+    }
+
+    [Fact]
+    public async Task EditEventAsync_Should_RewriteWeightData_WhenGramsChanges()
+    {
+        var (userId, babyId) = await CreateUserWithBabyAsync();
+        using var scope = _factory.Services.CreateScope();
+        var service = scope.ServiceProvider.GetRequiredService<IEventService>();
+        var logged = await service.LogWeightAsync(userId, babyId, new DateOnly(2026, 7, 1), 3500, null, TestContext.Current.CancellationToken);
+        Assert.True(logged.TryGetValue(out var record, out _));
+
+        var result = await service.EditEventAsync(
+            userId, record.Id, null, null, null, null, null, null, null, 3600, TestContext.Current.CancellationToken);
+
+        Assert.True(result.TryGetValue(out var updated, out _));
+        var detail = Assert.IsType<WeightDetailRecord>(updated.Detail);
+        Assert.Equal(3600, detail.Grams);
+
+        using var verifyScope = _factory.Services.CreateScope();
+        var db = verifyScope.ServiceProvider.GetRequiredService<AppDbContext>();
+        var persisted = await db.Events.SingleAsync(ev => ev.Id == record.Id, TestContext.Current.CancellationToken);
+        var data = JsonSerializer.Deserialize<WeightData>(persisted.Data, JsonSerializerOptions.Web);
+        Assert.Equal(3600, data!.Grams);
+    }
+
+    [Theory]
+    [InlineData(199)]
+    [InlineData(30001)]
+    public async Task EditEventAsync_Should_ValidateGramsBoundary_ForWeightEdit(int grams)
+    {
+        var (userId, babyId) = await CreateUserWithBabyAsync();
+        using var scope = _factory.Services.CreateScope();
+        var service = scope.ServiceProvider.GetRequiredService<IEventService>();
+        var logged = await service.LogWeightAsync(userId, babyId, new DateOnly(2026, 7, 1), 3500, null, TestContext.Current.CancellationToken);
+        Assert.True(logged.TryGetValue(out var record, out _));
+
+        var result = await service.EditEventAsync(
+            userId, record.Id, null, null, null, null, null, null, null, grams, TestContext.Current.CancellationToken);
+
+        Assert.False(result.TryGetValue(out _, out var error));
+        var validation = Assert.IsType<ValidationException>(error);
+        Assert.NotNull(validation.Failures);
+        Assert.True(validation.Failures.ContainsKey("grams"));
+    }
+
+    [Fact]
+    public async Task EditEventAsync_Should_ValidateMeasuredOnBoundary_ForWeightEdit()
+    {
+        var (userId, babyId) = await CreateUserWithBabyAsync();
+        using var scope = _factory.Services.CreateScope();
+        var service = scope.ServiceProvider.GetRequiredService<IEventService>();
+        var logged = await service.LogWeightAsync(userId, babyId, new DateOnly(2026, 7, 1), 3500, null, TestContext.Current.CancellationToken);
+        Assert.True(logged.TryGetValue(out var record, out _));
+
+        var result = await service.EditEventAsync(
+            userId, record.Id, null, null, null, null, null, null, new DateOnly(2026, 6, 1), null, TestContext.Current.CancellationToken);
+
+        Assert.False(result.TryGetValue(out _, out var error));
+        var validation = Assert.IsType<ValidationException>(error);
+        Assert.NotNull(validation.Failures);
+        Assert.True(validation.Failures.ContainsKey("measuredOn"));
+    }
+
+    [Theory]
+    [InlineData("startTime")]
+    [InlineData("endTime")]
+    [InlineData("pee")]
+    [InlineData("poop")]
+    [InlineData("amountMl")]
+    public async Task EditEventAsync_Should_RejectIllegalFields_ForWeight(string field)
+    {
+        var (userId, babyId) = await CreateUserWithBabyAsync();
+        using var scope = _factory.Services.CreateScope();
+        var service = scope.ServiceProvider.GetRequiredService<IEventService>();
+        var logged = await service.LogWeightAsync(userId, babyId, new DateOnly(2026, 7, 1), 3500, null, TestContext.Current.CancellationToken);
+        Assert.True(logged.TryGetValue(out var record, out _));
+        var now = _factory.TimeProvider.GetUtcNow();
+
+        var result = await service.EditEventAsync(
+            userId,
+            record.Id,
+            field == "startTime" ? now : null,
+            field == "endTime" ? now : null,
+            null,
+            field == "pee" ? true : null,
+            field == "poop" ? true : null,
+            field == "amountMl" ? 90 : null,
+            null,
+            null,
+            TestContext.Current.CancellationToken);
+
+        Assert.False(result.TryGetValue(out _, out var error));
+        var validation = Assert.IsType<ValidationException>(error);
+        Assert.NotNull(validation.Failures);
+        Assert.True(validation.Failures.ContainsKey(field));
+    }
+
+    [Theory]
+    [InlineData(EventType.Sleep)]
+    [InlineData(EventType.Feed)]
+    [InlineData(EventType.Diaper)]
+    public async Task EditEventAsync_Should_RejectMeasuredOnAndGrams_ForNonWeightKinds(EventType eventType)
+    {
+        var (userId, babyId) = await CreateUserWithBabyAsync();
+        var at = new DateTimeOffset(2026, 7, 3, 12, 0, 0, TimeSpan.Zero);
+        var data = eventType switch
+        {
+            EventType.Sleep => "{}",
+            EventType.Feed => SerializeBottleFeedData(new BottleFeedData(90)),
+            _ => SerializeDiaperData(new DiaperData(true, false))
+        };
+        var eventId = await SeedEventAndGetIdAsync(babyId, userId, eventType, at, at, data);
+        using var scope = _factory.Services.CreateScope();
+        var service = scope.ServiceProvider.GetRequiredService<IEventService>();
+
+        var measuredOnResult = await service.EditEventAsync(
+            userId, eventId, null, null, null, null, null, null, new DateOnly(2026, 7, 1), null, TestContext.Current.CancellationToken);
+        var gramsResult = await service.EditEventAsync(
+            userId, eventId, null, null, null, null, null, null, null, 3500, TestContext.Current.CancellationToken);
+
+        Assert.False(measuredOnResult.TryGetValue(out _, out var measuredOnError));
+        Assert.True(Assert.IsType<ValidationException>(measuredOnError).Failures!.ContainsKey("measuredOn"));
+        Assert.False(gramsResult.TryGetValue(out _, out var gramsError));
+        Assert.True(Assert.IsType<ValidationException>(gramsError).Failures!.ContainsKey("grams"));
+    }
+
+    [Fact]
+    public async Task ExistingWeights_Should_BeLeftAlone_WhenBirthDateEditedLater_ButNewWritesValidateAgainstIt()
+    {
+        var (userId, babyId) = await CreateUserWithBabyAsync();
+        using var scope = _factory.Services.CreateScope();
+        var service = scope.ServiceProvider.GetRequiredService<IEventService>();
+        var householdService = scope.ServiceProvider.GetRequiredService<IHouseholdService>();
+
+        // Logged while the birth date is still 2026-06-14.
+        var loggedBeforeMove = await service.LogWeightAsync(userId, babyId, new DateOnly(2026, 6, 20), 3200, null, TestContext.Current.CancellationToken);
+        Assert.True(loggedBeforeMove.TryGetValue(out var oldRecord, out _));
+
+        var updateBaby = await householdService.UpdateBabyAsync(
+            userId, babyId, "Elsa", new DateOnly(2026, 7, 1), AvatarColor.Sage, TestContext.Current.CancellationToken);
+        Assert.True(updateBaby.TryGetValue(out _, out _));
+
+        // The existing weight (dated before the new birth date) must still be readable, unchanged.
+        var weights = await service.GetWeightsAsync(userId, babyId, TestContext.Current.CancellationToken);
+        Assert.True(weights.TryGetValue(out var weightList, out _));
+        Assert.Contains(weightList, w => w.Id == oldRecord.Id && w.MeasuredOn == new DateOnly(2026, 6, 20));
+
+        // A brand-new write at that same old date is now rejected against the new birth date.
+        var newWrite = await service.LogWeightAsync(userId, babyId, new DateOnly(2026, 6, 20), 3300, null, TestContext.Current.CancellationToken);
+        Assert.False(newWrite.TryGetValue(out _, out var newWriteError));
+        Assert.True(Assert.IsType<ValidationException>(newWriteError).Failures!.ContainsKey("measuredOn"));
+    }
+
+    [Fact]
+    public async Task EditEventAsync_Should_AllowGramsOnlyEdit_ButRejectMeasuredOnEdit_ForWeightDatedBeforeAMovedBirthDate()
+    {
+        var (userId, babyId) = await CreateUserWithBabyAsync();
+        using var scope = _factory.Services.CreateScope();
+        var service = scope.ServiceProvider.GetRequiredService<IEventService>();
+        var householdService = scope.ServiceProvider.GetRequiredService<IHouseholdService>();
+
+        // Logged while the birth date is still 2026-06-14.
+        var logged = await service.LogWeightAsync(userId, babyId, new DateOnly(2026, 6, 20), 3200, null, TestContext.Current.CancellationToken);
+        Assert.True(logged.TryGetValue(out var record, out _));
+
+        // Birth date moves later than the weight's own date.
+        var updateBaby = await householdService.UpdateBabyAsync(
+            userId, babyId, "Elsa", new DateOnly(2026, 7, 1), AvatarColor.Sage, TestContext.Current.CancellationToken);
+        Assert.True(updateBaby.TryGetValue(out _, out _));
+
+        // A grams-only edit of the pre-existing (now pre-birth-date) weight still succeeds.
+        var gramsEdit = await service.EditEventAsync(
+            userId, record.Id, null, null, null, null, null, null, null, 3250, TestContext.Current.CancellationToken);
+        Assert.True(gramsEdit.TryGetValue(out var updated, out _));
+        var detail = Assert.IsType<WeightDetailRecord>(updated.Detail);
+        Assert.Equal(3250, detail.Grams);
+
+        // Explicitly editing measuredOn to a value before the new birth date is still rejected.
+        var measuredOnEdit = await service.EditEventAsync(
+            userId, record.Id, null, null, null, null, null, null, new DateOnly(2026, 6, 15), null, TestContext.Current.CancellationToken);
+        Assert.False(measuredOnEdit.TryGetValue(out _, out var measuredOnError));
+        Assert.True(Assert.IsType<ValidationException>(measuredOnError).Failures!.ContainsKey("measuredOn"));
+    }
+
+    private async Task<Guid> SeedWeightEventAsync(
+        Guid babyId,
+        Guid userId,
+        DateOnly measuredOn,
+        int grams,
+        DateTimeOffset createdAt,
+        Guid? id = null,
+        DateTimeOffset? deletedAt = null)
+    {
+        using var scope = _factory.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+        var seeded = new BabyEvent
+        {
+            Id = id ?? Guid.NewGuid(),
+            BabyId = babyId,
+            Type = EventType.Weight,
+            StartTime = new DateTimeOffset(measuredOn.ToDateTime(TimeOnly.MinValue), TimeSpan.Zero),
+            EndTime = null,
+            CreatedByUserId = userId,
+            CreatedAt = createdAt,
+            Data = JsonSerializer.Serialize(new WeightData(grams), JsonSerializerOptions.Web),
+            DeletedAt = deletedAt
+        };
+        _ = db.Events.Add(seeded);
+        _ = await db.SaveChangesAsync();
+        return seeded.Id;
     }
 
     private async Task<(Guid UserId, Guid BabyId)> CreateUserWithBabyAsync()

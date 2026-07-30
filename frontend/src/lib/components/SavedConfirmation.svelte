@@ -12,11 +12,22 @@
 		title: string;
 		subtitle: string;
 		secondaryAction?: SecondaryAction;
+		/** Label for the primary "back" action; defaults to "Back to Today" for the Today quick-action
+		 *  screens. Screens that return somewhere else on success (e.g. the growth screens, which
+		 *  return to `/growth`) pass their own label instead. */
+		backLabel?: string;
 		onBackToToday: () => void;
 	}
 
-	let { accentColor, tintBackground, title, subtitle, secondaryAction, onBackToToday }: Props =
-		$props();
+	let {
+		accentColor,
+		tintBackground,
+		title,
+		subtitle,
+		secondaryAction,
+		backLabel,
+		onBackToToday
+	}: Props = $props();
 </script>
 
 {#snippet checkmark()}
@@ -48,7 +59,7 @@
 			<span class="divider">·</span>
 		{/if}
 		<button class="action-link primary" onclick={onBackToToday}>
-			{t().common.backToToday}
+			{backLabel ?? t().common.backToToday}
 		</button>
 	</div>
 </div>

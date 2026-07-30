@@ -1,3 +1,10 @@
+---
+slug: ui-fixes-batch
+waypoint: review
+status: approved
+updated: 2026-07-08
+---
+
 # Review: ui-fixes-batch
 
 Strengths: all four fixes are minimal, correctly scoped to the exact lines the plan called
