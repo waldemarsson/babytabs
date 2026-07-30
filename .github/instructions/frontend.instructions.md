@@ -31,7 +31,7 @@ than guessing.
 | Component props, snippets, `$lib/components/*` | `references/frontend/02-components.md` |
 | `$state`/`$derived`/`$effect`, shared `.svelte.ts` state modules, data flow | `references/frontend/03-state-and-runes.md` |
 | CSS, design tokens, `global.css`, `design_handoff_babytabs/` | `references/frontend/04-styling.md` |
-| Lint/format/type-check tooling, naming, import order | `references/frontend/05-code-quality.md` |
+| Lint/format/type-check tooling, unit tests, naming, import order | `references/frontend/05-code-quality.md` |
 | Any user-facing string, translation keys, `$lib/i18n/*` | `references/frontend/06-i18n.md` |
 
 This applies to new files, edits to existing files, and code review/feedback on frontend changes.
