@@ -1,7 +1,7 @@
 # BabyTabs
 
-PWA for tracking baby sleep, feeding, and diapers. Single-container app: SvelteKit static
-frontend served by a .NET backend, deployed to Google Cloud Run.
+PWA for tracking baby sleep, feeding, diapers, and growth (weight). Single-container app:
+SvelteKit static frontend served by a .NET backend, deployed to Google Cloud Run.
 
 See [`docs/mvp.md`](./docs/mvp.md) for product scope and [`docs/architecture.md`](./docs/architecture.md)
 for the runtime/deploy design.

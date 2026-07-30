@@ -39,3 +39,8 @@ public sealed record BreastfeedDetailRecord(int DurationMinutes, int LeftMinutes
 /// <summary>Diaper timeline detail.</summary>
 /// <param name="DiaperType">One of <c>"pee"</c>, <c>"poop"</c>, <c>"both"</c>, <c>"nothing"</c>.</param>
 public sealed record DiaperDetailRecord(string DiaperType) : EventDetailRecord;
+
+/// <summary>Weight detail. Only ever reached via the generic <c>PATCH /events/{id}</c> response —
+/// weight never appears on the Today day timeline (see <see cref="EventTypeSets"/>).</summary>
+/// <param name="Grams">The measured weight in grams.</param>
+public sealed record WeightDetailRecord(int Grams) : EventDetailRecord;

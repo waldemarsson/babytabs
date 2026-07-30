@@ -103,6 +103,8 @@ public static class EventEndpoints
             request.Pee,
             request.Poop,
             request.AmountMl,
+            request.MeasuredOn,
+            request.Grams,
             cancellationToken);
         return await result.ToHttpResultAsync(record =>
             Task.FromResult(Results.Ok(ToEventResponse(record))));
@@ -168,6 +170,7 @@ public static class EventEndpoints
             breastfeed.RightMinutes,
             breastfeed.IsActive),
         DiaperDetailRecord diaper => new DiaperDetailResponse(diaper.DiaperType),
+        WeightDetailRecord weight => new WeightDetailResponse(weight.Grams),
         _ => throw new NotSupportedException($"Unhandled event detail type '{detail.GetType().Name}'.")
     };
 }
@@ -266,6 +269,7 @@ public record EventResponse(
 [JsonDerivedType(typeof(BottleDetailResponse), "bottle")]
 [JsonDerivedType(typeof(BreastfeedDetailResponse), "breastfeed")]
 [JsonDerivedType(typeof(DiaperDetailResponse), "diaper")]
+[JsonDerivedType(typeof(WeightDetailResponse), "weight")]
 public abstract record EventDetailResponse;
 
 /// <summary>Sleep timeline detail.</summary>
@@ -288,6 +292,11 @@ public record BreastfeedDetailResponse(int DurationMinutes, int LeftMinutes, int
 /// <param name="DiaperType">One of <c>"pee"</c>, <c>"poop"</c>, <c>"both"</c>, <c>"nothing"</c>.</param>
 public record DiaperDetailResponse(string DiaperType) : EventDetailResponse;
 
+/// <summary>Weight detail. Only ever reached via the <c>PATCH /events/{id}</c> response — weight
+/// never appears on the Today day timeline.</summary>
+/// <param name="Grams">The measured weight in grams.</param>
+public record WeightDetailResponse(int Grams) : EventDetailResponse;
+
 /// <summary>Request body for <c>PATCH /events/{eventId}</c>.</summary>
 /// <param name="StartTime">New start time for sleep events; <see langword="null"/> leaves unchanged.</param>
 /// <param name="EndTime">New end time for completed sleep events; <see langword="null"/> leaves unchanged.</param>
@@ -295,10 +304,14 @@ public record DiaperDetailResponse(string DiaperType) : EventDetailResponse;
 /// <param name="Pee">Updated diaper pee value for diaper events; <see langword="null"/> leaves unchanged.</param>
 /// <param name="Poop">Updated diaper poop value for diaper events; <see langword="null"/> leaves unchanged.</param>
 /// <param name="AmountMl">Updated bottle amount for bottle-feed events; <see langword="null"/> leaves unchanged.</param>
+/// <param name="MeasuredOn">Updated measurement date for weight events; <see langword="null"/> leaves unchanged.</param>
+/// <param name="Grams">Updated weight in grams for weight events; <see langword="null"/> leaves unchanged.</param>
 public record EditEventRequest(
     DateTimeOffset? StartTime,
     DateTimeOffset? EndTime,
     string? Notes,
     bool? Pee,
     bool? Poop,
-    int? AmountMl);
+    int? AmountMl,
+    DateOnly? MeasuredOn,
+    int? Grams);
