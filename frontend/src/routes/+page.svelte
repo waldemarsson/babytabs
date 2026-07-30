@@ -646,11 +646,17 @@
 	}
 
 	.growth-button {
-		background: none;
+		width: 36px;
+		height: 36px;
+		border-radius: var(--radius-pill);
+		background: var(--color-sage-tint-bg);
 		border: none;
-		padding: 4px;
+		padding: 0;
 		cursor: pointer;
 		display: flex;
+		align-items: center;
+		justify-content: center;
+		flex-shrink: 0;
 	}
 
 	.hero-card {
