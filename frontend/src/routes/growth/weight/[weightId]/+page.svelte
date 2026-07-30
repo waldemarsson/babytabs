@@ -18,10 +18,12 @@
 
 	let status: Status = $state('loading');
 	let baby: HouseholdBaby | null = $state(null);
-	let grams = $state('');
+	/** `bind:value` on `<input type="number">` coerces to a number (or `null` when empty), so this
+	 *  must never be typed as a string — calling a string method on it kills the whole effect. */
+	let grams: number | null = $state(null);
 	let measuredOn = $state('');
-	let initialGrams = 0;
-	let initialMeasuredOn = '';
+	let initialGrams = $state(0);
+	let initialMeasuredOn = $state('');
 	let savedGrams: number | null = $state(null);
 	let errorMessage = $state('');
 	let confirmingDelete = $state(false);
@@ -42,23 +44,22 @@
 
 			initialGrams = parsedGrams;
 			initialMeasuredOn = measuredOnParam;
-			grams = String(parsedGrams);
+			grams = parsedGrams;
 			measuredOn = measuredOnParam;
 			baby = result;
 			status = 'ready';
 		});
 	});
 
-	const parsedGrams = $derived(grams.trim() !== '' ? Number(grams) : null);
+	/** Nothing edited means an empty PATCH body, so Save stays disabled until something differs. */
+	const dirty = $derived(grams !== initialGrams || measuredOn !== initialMeasuredOn);
 	const canSave = $derived(
-		parsedGrams !== null &&
-			Number.isInteger(parsedGrams) &&
-			parsedGrams > 0 &&
-			measuredOn.trim() !== ''
+		grams !== null && Number.isInteger(grams) && grams > 0 && measuredOn.trim() !== '' && dirty
 	);
 
 	async function handleSave() {
-		if (!canSave || status === 'saving' || parsedGrams === null) return;
+		if (!canSave || status === 'saving' || grams === null) return;
+		const gramsToSave = grams;
 		status = 'saving';
 		errorMessage = '';
 		const weightId = page.params.weightId;
@@ -68,12 +69,12 @@
 		}
 
 		const request: { measuredOn?: string; grams?: number } = {};
-		if (parsedGrams !== initialGrams) request.grams = parsedGrams;
+		if (gramsToSave !== initialGrams) request.grams = gramsToSave;
 		if (measuredOn !== initialMeasuredOn) request.measuredOn = measuredOn;
 
 		try {
 			await editEvent(weightId, request);
-			savedGrams = parsedGrams;
+			savedGrams = gramsToSave;
 			status = 'saved';
 		} catch (err) {
 			errorMessage = err instanceof Error ? err.message : String(err);
@@ -219,6 +220,13 @@
 		min-width: 0;
 		box-sizing: border-box;
 		color-scheme: dark;
+	}
+
+	/* WebKit sizes date inputs from their intrinsic content and ignores the author width until
+	   appearance is reset, which pushed the control past the screen padding on iOS. */
+	.field input[type='date'] {
+		-webkit-appearance: none;
+		appearance: none;
 	}
 
 	.field input:focus {
