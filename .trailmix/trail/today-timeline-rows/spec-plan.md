@@ -1,8 +1,11 @@
 ---
 slug: today-timeline-rows
-waypoint: plan
-status: approved
+title: Today timeline row restructure
+created: 2026-07-26
 updated: 2026-07-26
+waypoint: spec-plan
+status: approved
+document: skipped
 tasks: T1:done T2:done T3:done T4:done T5:done
 ---
 
