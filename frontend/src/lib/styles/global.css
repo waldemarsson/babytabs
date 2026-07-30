@@ -46,14 +46,20 @@
 html,
 body {
 	height: 100%;
-	overflow-x: hidden;
+	/* `clip`, not `hidden`: pairing `overflow-x: hidden` with the default `overflow-y: visible`
+	   computes the vertical axis to `auto`, which turns `body` into a scroll box of its own and
+	   pins `window.scrollY` at 0 forever. `clip` is spec-compatible with `visible`, so the
+	   viewport stays the scroller while the horizontal axis is still clipped. */
+	overflow-x: clip;
+	/* Suppresses Android Chrome's built-in pull-to-refresh so it can't fire on top of the custom
+	   gesture in PullToRefresh.svelte (native PTR reloads the document; ours refetches in place).
+	   Must sit on `html` too: with `html` no longer `overflow: visible`, the viewport takes its
+	   overscroll behaviour from the root element and ignores `body`'s. */
+	overscroll-behavior-y: contain;
 }
 
 body {
 	margin: 0;
-	/* Suppresses Android Chrome's built-in pull-to-refresh so it can't fire on top of the custom
-	   gesture in PullToRefresh.svelte (native PTR reloads the document; ours refetches in place). */
-	overscroll-behavior-y: contain;
 	background: var(--color-bg);
 	color: var(--color-text-primary);
 	font-family: var(--font-family);
