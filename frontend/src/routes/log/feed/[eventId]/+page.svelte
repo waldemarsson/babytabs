@@ -18,7 +18,9 @@
 	let baby: HouseholdBaby | null = $state(null);
 	let selectedAmount: number | null = $state(null);
 	let customOpen = $state(false);
-	let customAmount = $state('');
+	/** `bind:value` on `<input type="number">` coerces to a number (or `null` when empty), so this
+	 *  must never be typed as a string — calling a string method on it kills the whole effect. */
+	let customAmount: number | null = $state(null);
 	let initialAmount = $state(0);
 	let note = $state('');
 	let initialNotes = $state('');
@@ -53,7 +55,7 @@
 					selectedAmount = parsedAmount;
 				} else {
 					customOpen = true;
-					customAmount = String(parsedAmount);
+					customAmount = parsedAmount;
 				}
 				initialNotes = page.url.searchParams.get('notes') ?? '';
 				note = initialNotes;
@@ -77,17 +79,16 @@
 			.catch(() => goto(resolve('/login')));
 	});
 
-	const parsedCustomAmount = $derived(
-		customOpen && customAmount.trim() !== '' ? Number(customAmount) : null
-	);
 	const amountToSave = $derived(
-		parsedCustomAmount !== null && parsedCustomAmount > 0 ? parsedCustomAmount : selectedAmount
+		customOpen && customAmount !== null && Number.isInteger(customAmount) && customAmount > 0
+			? customAmount
+			: selectedAmount
 	);
 
 	function selectPreset(amount: number) {
 		selectedAmount = amount;
 		customOpen = false;
-		customAmount = '';
+		customAmount = null;
 	}
 
 	function openCustom() {

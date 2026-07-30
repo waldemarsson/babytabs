@@ -19,7 +19,9 @@
 
 	let status: Status = $state('loading');
 	let baby: HouseholdBaby | null = $state(null);
-	let grams = $state('');
+	/** `bind:value` on `<input type="number">` coerces to a number (or `null` when empty), so this
+	 *  must never be typed as a string — calling a string method on it kills the whole effect. */
+	let grams: number | null = $state(null);
 	let measuredOn = $state(todayIsoDate());
 	let savedGrams: number | null = $state(null);
 	let errorMessage = $state('');
@@ -32,22 +34,18 @@
 		});
 	});
 
-	const parsedGrams = $derived(grams.trim() !== '' ? Number(grams) : null);
 	const canSave = $derived(
-		!!baby &&
-			parsedGrams !== null &&
-			Number.isInteger(parsedGrams) &&
-			parsedGrams > 0 &&
-			measuredOn.trim() !== ''
+		!!baby && grams !== null && Number.isInteger(grams) && grams > 0 && measuredOn.trim() !== ''
 	);
 
 	async function handleSave() {
-		if (!baby || !canSave || status === 'saving' || parsedGrams === null) return;
+		if (!baby || !canSave || status === 'saving' || grams === null) return;
+		const gramsToSave = grams;
 		status = 'saving';
 		errorMessage = '';
 		try {
-			await logWeight(baby.id, measuredOn, parsedGrams);
-			savedGrams = parsedGrams;
+			await logWeight(baby.id, measuredOn, gramsToSave);
+			savedGrams = gramsToSave;
 			status = 'ready';
 		} catch (err) {
 			errorMessage = err instanceof Error ? err.message : String(err);
@@ -152,6 +150,13 @@
 		min-width: 0;
 		box-sizing: border-box;
 		color-scheme: dark;
+	}
+
+	/* WebKit sizes date inputs from their intrinsic content and ignores the author width until
+	   appearance is reset, which pushed the control past the screen padding on iOS. */
+	.field input[type='date'] {
+		-webkit-appearance: none;
+		appearance: none;
 	}
 
 	.field input:focus {
