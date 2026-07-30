@@ -60,6 +60,27 @@ public interface IEventService
         bool? pee,
         bool? poop,
         int? amountMl,
+        DateOnly? measuredOn,
+        int? grams,
+        CancellationToken ct = default);
+
+    /// <summary>Logs a weight measurement (growth tracking). <paramref name="measuredOn"/> must
+    /// fall between the baby's birth date and today (inclusive); <paramref name="grams"/> must
+    /// fall within the 200–30000 g validation range.</summary>
+    public Task<Result<WeightRecord>> LogWeightAsync(
+        Guid userId,
+        Guid babyId,
+        DateOnly measuredOn,
+        int grams,
+        string? notes,
+        CancellationToken ct = default);
+
+    /// <summary>Returns all non-deleted weights for a baby, ordered oldest first (by
+    /// <see cref="BabyEvent.StartTime"/>, then <see cref="BabyEvent.CreatedAt"/>, then
+    /// <see cref="BabyEvent.Id"/> to keep the order stable across refetches).</summary>
+    public Task<Result<IReadOnlyList<WeightRecord>>> GetWeightsAsync(
+        Guid userId,
+        Guid babyId,
         CancellationToken ct = default);
 
     /// <summary>Returns the recommended next breastfeeding side (<c>"left"</c>/<c>"right"</c>),

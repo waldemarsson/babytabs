@@ -19,6 +19,14 @@ internal sealed class EfEventService(AppDbContext db, TimeProvider timeProvider,
     /// recommendation would take this many consecutive corrupt rows.</summary>
     private const int BreastRecommendationCandidates = 5;
 
+    /// <summary>Minimum accepted weight, in grams — rejects an obvious typo (e.g. <c>42</c>).
+    /// Input validation only; unrelated to the growth chart's y-axis scale (see
+    /// <c>weight-chart.ts</c> on the frontend).</summary>
+    private const int MinGrams = 200;
+
+    /// <summary>Maximum accepted weight, in grams — rejects an obvious typo (e.g. <c>420000</c>).</summary>
+    private const int MaxGrams = 30000;
+
     /// <inheritdoc />
     public async Task<Result<TodaySummary>> GetTodayAsync(Guid userId, Guid babyId, CancellationToken ct = default)
     {
@@ -85,6 +93,7 @@ internal sealed class EfEventService(AppDbContext db, TimeProvider timeProvider,
         var eventsWithLoggedByNames = await (
             from ev in db.Events.AsNoTracking()
             where ev.BabyId == babyId && ev.DeletedAt == null && ev.StartTime >= dayStart && ev.StartTime < dayEnd
+                && EventTypeSets.TimelineKinds.Contains(ev.Type)
             join user in db.Users on ev.CreatedByUserId equals user.Id into users
             from user in users.DefaultIfEmpty()
             orderby ev.StartTime descending
@@ -165,6 +174,71 @@ internal sealed class EfEventService(AppDbContext db, TimeProvider timeProvider,
         _ = await db.SaveChangesAsync(ct);
 
         return await MapEventRecordWithLoggedByNameAsync(bottleEvent, timeProvider.GetUtcNow(), ct);
+    }
+
+    /// <inheritdoc />
+    public async Task<Result<WeightRecord>> LogWeightAsync(
+        Guid userId,
+        Guid babyId,
+        DateOnly measuredOn,
+        int grams,
+        string? notes,
+        CancellationToken ct = default)
+    {
+        if (grams is < MinGrams or > MaxGrams)
+        {
+            return ValidationException.ForField("grams", $"grams must be between {MinGrams} and {MaxGrams}.");
+        }
+
+        var authorized = await ResolveAuthorizedBabyAsync(userId, babyId, ct);
+        if (!authorized.TryGetValue(out var baby, out var authError))
+        {
+            return authError;
+        }
+
+        var today = DateOnly.FromDateTime(timeProvider.GetUtcNow().UtcDateTime);
+        if (measuredOn > today || measuredOn < baby.BirthDate)
+        {
+            return ValidationException.ForField("measuredOn", "measuredOn must be between the baby's birth date and today.");
+        }
+
+        var weightEvent = new BabyEvent
+        {
+            BabyId = babyId,
+            Type = EventType.Weight,
+            StartTime = UtcMidnight(measuredOn),
+            EndTime = null,
+            CreatedByUserId = userId,
+            Notes = notes,
+            Data = JsonSerializer.Serialize(new WeightData(grams), JsonSerializerOptions.Web)
+        };
+        _ = db.Events.Add(weightEvent);
+        _ = await db.SaveChangesAsync(ct);
+
+        return await MapWeightRecordWithLoggedByNameAsync(weightEvent, ct);
+    }
+
+    /// <inheritdoc />
+    public async Task<Result<IReadOnlyList<WeightRecord>>> GetWeightsAsync(Guid userId, Guid babyId, CancellationToken ct = default)
+    {
+        var authorized = await ResolveAuthorizedBabyAsync(userId, babyId, ct);
+        if (!authorized.TryGetValue(out _, out var authError))
+        {
+            return authError;
+        }
+
+        var weightsWithLoggedByNames = await (
+            from ev in db.Events.AsNoTracking()
+            where ev.BabyId == babyId && ev.Type == EventType.Weight && ev.DeletedAt == null
+            join user in db.Users on ev.CreatedByUserId equals user.Id into users
+            from user in users.DefaultIfEmpty()
+            orderby ev.StartTime, ev.CreatedAt, ev.Id
+            select new { Event = ev, user.Name })
+            .ToListAsync(ct);
+
+        return weightsWithLoggedByNames
+            .Select(e => MapWeightRecord(e.Event, e.Name))
+            .ToList();
     }
 
     /// <inheritdoc />
@@ -265,6 +339,8 @@ internal sealed class EfEventService(AppDbContext db, TimeProvider timeProvider,
         bool? pee,
         bool? poop,
         int? amountMl,
+        DateOnly? measuredOn,
+        int? grams,
         CancellationToken ct = default)
     {
         var existingEvent = await db.Events.SingleOrDefaultAsync(ev => ev.Id == eventId && ev.DeletedAt == null, ct);
@@ -274,12 +350,12 @@ internal sealed class EfEventService(AppDbContext db, TimeProvider timeProvider,
         }
 
         var authorized = await ResolveAuthorizedBabyAsync(userId, existingEvent.BabyId, ct);
-        if (!authorized.TryGetValue(out _, out var authError))
+        if (!authorized.TryGetValue(out var baby, out var authError))
         {
             return authError;
         }
 
-        var illegalField = FindIllegalField(existingEvent.Type, startTime, endTime, pee, poop, amountMl);
+        var illegalField = FindIllegalField(existingEvent.Type, startTime, endTime, pee, poop, amountMl, measuredOn, grams);
         if (illegalField is not null)
         {
             return ValidationException.ForField(
@@ -340,6 +416,36 @@ internal sealed class EfEventService(AppDbContext db, TimeProvider timeProvider,
             if (endTime.HasValue)
             {
                 db.Entry(existingEvent).Property(ev => ev.EndTime).CurrentValue = endTime.Value;
+            }
+        }
+
+        if (existingEvent.Type == EventType.Weight)
+        {
+            var currentData = EventDataParsing.TryDeserialize<WeightData>(existingEvent.Data, logger) ?? new WeightData(0);
+            var effectiveGrams = grams ?? currentData.Grams;
+            if (effectiveGrams is < MinGrams or > MaxGrams)
+            {
+                return ValidationException.ForField("grams", $"grams must be between {MinGrams} and {MaxGrams}.");
+            }
+
+            if (measuredOn.HasValue)
+            {
+                var today = DateOnly.FromDateTime(timeProvider.GetUtcNow().UtcDateTime);
+                if (measuredOn.Value > today || measuredOn.Value < baby.BirthDate)
+                {
+                    return ValidationException.ForField("measuredOn", "measuredOn must be between the baby's birth date and today.");
+                }
+            }
+
+            if (grams.HasValue)
+            {
+                db.Entry(existingEvent).Property(ev => ev.Data).CurrentValue =
+                    JsonSerializer.Serialize(new WeightData(grams.Value), JsonSerializerOptions.Web);
+            }
+
+            if (measuredOn.HasValue)
+            {
+                db.Entry(existingEvent).Property(ev => ev.StartTime).CurrentValue = UtcMidnight(measuredOn.Value);
             }
         }
 
@@ -555,9 +661,13 @@ internal sealed class EfEventService(AppDbContext db, TimeProvider timeProvider,
 
     private static (DateTimeOffset Start, DateTimeOffset End) UtcDayRange(DateOnly date)
     {
-        var start = new DateTimeOffset(date.ToDateTime(TimeOnly.MinValue), TimeSpan.Zero);
+        var start = UtcMidnight(date);
         return (start, start.AddDays(1));
     }
+
+    /// <summary>UTC midnight on <paramref name="date"/> — where a weight's <c>StartTime</c> is
+    /// anchored, since a weight has no time-of-day component (AC1, AC15).</summary>
+    private static DateTimeOffset UtcMidnight(DateOnly date) => new(date.ToDateTime(TimeOnly.MinValue), TimeSpan.Zero);
 
     /// <summary>Today's non-deleted diaper events, as a composable subquery.</summary>
     private IQueryable<BabyEvent> TodaysDiapersQuery(Guid babyId)
@@ -767,13 +877,20 @@ internal sealed class EfEventService(AppDbContext db, TimeProvider timeProvider,
 
     private static bool IsBreastSide(string side) => side is "left" or "right";
 
+    /// <summary>The first field in <c>EditEventAsync</c>'s request that is not editable for
+    /// <paramref name="eventType"/>, or <see langword="null"/> when every supplied field is legal
+    /// for it. Every <see cref="EventType"/> member must be classified here — the default arm
+    /// throws rather than silently accepting an unclassified kind's illegal fields (a future
+    /// <see cref="EventType"/> must add its own arm, not fall through).</summary>
     private static string? FindIllegalField(
         EventType eventType,
         DateTimeOffset? startTime,
         DateTimeOffset? endTime,
         bool? pee,
         bool? poop,
-        int? amountMl) => eventType switch
+        int? amountMl,
+        DateOnly? measuredOn,
+        int? grams) => eventType switch
         {
             EventType.Diaper => startTime.HasValue
                 ? "startTime"
@@ -781,7 +898,11 @@ internal sealed class EfEventService(AppDbContext db, TimeProvider timeProvider,
                     ? "endTime"
                     : amountMl.HasValue
                         ? "amountMl"
-                        : null,
+                        : measuredOn.HasValue
+                            ? "measuredOn"
+                            : grams.HasValue
+                                ? "grams"
+                                : null,
             EventType.Feed => startTime.HasValue
                 ? "startTime"
                 : endTime.HasValue
@@ -790,15 +911,35 @@ internal sealed class EfEventService(AppDbContext db, TimeProvider timeProvider,
                         ? "pee"
                         : poop.HasValue
                             ? "poop"
-                            : null,
+                            : measuredOn.HasValue
+                                ? "measuredOn"
+                                : grams.HasValue
+                                    ? "grams"
+                                    : null,
             EventType.Sleep => amountMl.HasValue
                 ? "amountMl"
                 : pee.HasValue
                     ? "pee"
                     : poop.HasValue
                         ? "poop"
-                        : null,
-            _ => null
+                        : measuredOn.HasValue
+                            ? "measuredOn"
+                            : grams.HasValue
+                                ? "grams"
+                                : null,
+            EventType.Weight => startTime.HasValue
+                ? "startTime"
+                : endTime.HasValue
+                    ? "endTime"
+                    : pee.HasValue
+                        ? "pee"
+                        : poop.HasValue
+                            ? "poop"
+                            : amountMl.HasValue
+                                ? "amountMl"
+                                : null,
+            _ => throw new NotSupportedException(
+                $"Unhandled event type '{eventType}' in FindIllegalField — add an arm classifying which fields are legal to edit for it.")
         };
 
     /// <summary>Sums only closed segments (excludes the still-open one, if any) so the Today card
@@ -829,6 +970,7 @@ internal sealed class EfEventService(AppDbContext db, TimeProvider timeProvider,
         EventType.Sleep => MapSleepDetail(ev, now),
         EventType.Diaper => MapDiaperDetail(ev),
         EventType.Feed => MapFeedDetail(ev, now),
+        EventType.Weight => MapWeightDetail(ev),
         _ => throw new NotSupportedException($"Unhandled event type '{ev.Type}'.")
     };
 
@@ -859,6 +1001,24 @@ internal sealed class EfEventService(AppDbContext db, TimeProvider timeProvider,
         var leftMinutes = SegmentMinutesIncludingOpen(breast.Segments, "left", now);
         var rightMinutes = SegmentMinutesIncludingOpen(breast.Segments, "right", now);
         return new BreastfeedDetailRecord(leftMinutes + rightMinutes, leftMinutes, rightMinutes, isActive);
+    }
+
+    private WeightDetailRecord MapWeightDetail(BabyEvent ev)
+    {
+        var data = EventDataParsing.TryDeserialize<WeightData>(ev.Data, logger) ?? new WeightData(0);
+        return new WeightDetailRecord(data.Grams);
+    }
+
+    private WeightRecord MapWeightRecord(BabyEvent ev, string? loggedByName)
+    {
+        var data = EventDataParsing.TryDeserialize<WeightData>(ev.Data, logger) ?? new WeightData(0);
+        return new WeightRecord(ev.Id, DateOnly.FromDateTime(ev.StartTime.UtcDateTime), data.Grams, ev.Notes, loggedByName);
+    }
+
+    private async Task<WeightRecord> MapWeightRecordWithLoggedByNameAsync(BabyEvent ev, CancellationToken ct)
+    {
+        var loggedByName = await ResolveLoggedByNameAsync(ev.CreatedByUserId, ct);
+        return MapWeightRecord(ev, loggedByName);
     }
 
     /// <summary>Sums all segments for a side, treating a still-open segment as running until

@@ -82,3 +82,14 @@ Two translations make that collapse possible; both are worth reaching for on any
 
 ---
 
+## Classifying a New `EventType`
+
+Adding a member to `BabyTabs.Domain.Events.EventType` requires putting it in exactly one of
+`EventTypeSets.TimelineKinds` / `EventTypeSets.HiddenFromTimelineKinds` — an exhaustiveness test
+over `Enum.GetValues<EventType>()` fails until you do. This exists because the Today timeline
+query and `EfEventService.FindIllegalField` both switch on `EventType`, and `FindIllegalField`'s
+unhandled case now throws rather than silently returning `null` — an unclassified kind is loud at
+test time instead of a silent PATCH-validation hole in production.
+
+---
+

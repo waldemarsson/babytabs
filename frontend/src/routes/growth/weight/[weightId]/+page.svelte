@@ -1,0 +1,267 @@
+<script lang="ts">
+	import { page } from '$app/state';
+	import { goto } from '$app/navigation';
+	import { resolve } from '$app/paths';
+	import Button from '$lib/components/Button.svelte';
+	import LogScreenHeader from '$lib/components/LogScreenHeader.svelte';
+	import SavedConfirmation from '$lib/components/SavedConfirmation.svelte';
+	import { requireOnboardedBaby } from '$lib/guard';
+	import { deleteEvent, editEvent } from '$lib/events';
+	import type { HouseholdBaby } from '$lib/households';
+	import { t } from '$lib/i18n/state.svelte';
+
+	type Status = 'loading' | 'ready' | 'saving' | 'saved' | 'error';
+
+	function todayIsoDate(): string {
+		return new Date().toISOString().slice(0, 10);
+	}
+
+	let status: Status = $state('loading');
+	let baby: HouseholdBaby | null = $state(null);
+	let grams = $state('');
+	let measuredOn = $state('');
+	let initialGrams = 0;
+	let initialMeasuredOn = '';
+	let savedGrams: number | null = $state(null);
+	let errorMessage = $state('');
+	let confirmingDelete = $state(false);
+	let deletePending = $state(false);
+	let deleteErrorMessage = $state('');
+
+	$effect(() => {
+		requireOnboardedBaby().then((result) => {
+			if (!result) return;
+
+			const gramsParam = page.url.searchParams.get('grams');
+			const measuredOnParam = page.url.searchParams.get('measuredOn');
+			const parsedGrams = gramsParam ? Number(gramsParam) : NaN;
+			if (!measuredOnParam || !Number.isFinite(parsedGrams) || parsedGrams <= 0) {
+				goto(resolve('/growth'));
+				return;
+			}
+
+			initialGrams = parsedGrams;
+			initialMeasuredOn = measuredOnParam;
+			grams = String(parsedGrams);
+			measuredOn = measuredOnParam;
+			baby = result;
+			status = 'ready';
+		});
+	});
+
+	const parsedGrams = $derived(grams.trim() !== '' ? Number(grams) : null);
+	const canSave = $derived(
+		parsedGrams !== null &&
+			Number.isInteger(parsedGrams) &&
+			parsedGrams > 0 &&
+			measuredOn.trim() !== ''
+	);
+
+	async function handleSave() {
+		if (!canSave || status === 'saving' || parsedGrams === null) return;
+		status = 'saving';
+		errorMessage = '';
+		const weightId = page.params.weightId;
+		if (!weightId) {
+			goto(resolve('/growth'));
+			return;
+		}
+
+		const request: { measuredOn?: string; grams?: number } = {};
+		if (parsedGrams !== initialGrams) request.grams = parsedGrams;
+		if (measuredOn !== initialMeasuredOn) request.measuredOn = measuredOn;
+
+		try {
+			await editEvent(weightId, request);
+			savedGrams = parsedGrams;
+			status = 'saved';
+		} catch (err) {
+			errorMessage = err instanceof Error ? err.message : String(err);
+			status = 'error';
+		}
+	}
+
+	async function confirmDelete(): Promise<void> {
+		const weightId = page.params.weightId;
+		if (!weightId || deletePending) return;
+		deletePending = true;
+		deleteErrorMessage = '';
+		try {
+			await deleteEvent(weightId);
+			goto(resolve('/growth'));
+		} catch (err) {
+			deleteErrorMessage = err instanceof Error ? err.message : String(err);
+			deletePending = false;
+			confirmingDelete = false;
+		}
+	}
+
+	function handleBackToGrowth() {
+		goto(resolve('/growth'));
+	}
+
+	$effect(() => {
+		if (status !== 'saved') return;
+		const id = setTimeout(handleBackToGrowth, 1000);
+		return () => clearTimeout(id);
+	});
+</script>
+
+{#if status !== 'loading' && baby}
+	<div class="screen" class:saved-screen={status === 'saved'}>
+		{#if status === 'saved' && savedGrams}
+			<SavedConfirmation
+				accentColor="var(--color-sage)"
+				tintBackground="rgba(143,184,168,0.18)"
+				title={t().growth.add.savedTitle}
+				subtitle={t().growth.add.saved(savedGrams)}
+				backLabel={t().growth.backToGrowth}
+				onBackToToday={handleBackToGrowth}
+			/>
+		{:else}
+			<LogScreenHeader
+				babyName={baby.name}
+				title={t().growth.edit.title}
+				onback={handleBackToGrowth}
+			/>
+			<label class="field">
+				<span class="field-label">{t().growth.add.gramsLabel}</span>
+				<input
+					type="number"
+					min="0"
+					inputmode="numeric"
+					bind:value={grams}
+					disabled={status === 'saving'}
+				/>
+			</label>
+			<label class="field">
+				<span class="field-label">{t().growth.add.dateLabel}</span>
+				<input
+					type="date"
+					bind:value={measuredOn}
+					min={baby.birthDate}
+					max={todayIsoDate()}
+					disabled={status === 'saving'}
+				/>
+			</label>
+			{#if status === 'error'}
+				<p role="alert" class="error">{errorMessage}</p>
+			{/if}
+			<div class="spacer"></div>
+			<Button
+				disabled={!canSave || status === 'saving'}
+				pending={status === 'saving'}
+				onclick={handleSave}
+			>
+				{t().common.save}
+			</Button>
+
+			{#if confirmingDelete}
+				<div class="inline-confirm-wrap">
+					<p class="confirm-prompt">{t().growth.edit.deleteConfirmPrompt}</p>
+					<div class="inline-confirm">
+						<button
+							type="button"
+							class="cancel"
+							onclick={() => (confirmingDelete = false)}
+							disabled={deletePending}
+						>
+							{t().common.cancel}
+						</button>
+						<Button variant="danger" pending={deletePending} onclick={confirmDelete}>
+							{t().growth.edit.deleteWeight}
+						</Button>
+					</div>
+				</div>
+			{:else}
+				<Button variant="danger" onclick={() => (confirmingDelete = true)}>
+					{t().growth.edit.deleteWeight}
+				</Button>
+			{/if}
+			{#if deleteErrorMessage}
+				<p role="alert" class="error">{deleteErrorMessage}</p>
+			{/if}
+		{/if}
+	</div>
+{/if}
+
+<style>
+	.screen {
+		padding: 70px 22px 40px;
+		gap: 16px;
+	}
+
+	.screen.saved-screen {
+		padding: 0;
+	}
+
+	.field {
+		display: flex;
+		flex-direction: column;
+		gap: 6px;
+	}
+
+	.field-label {
+		font-size: 12.5px;
+		font-weight: 600;
+		color: var(--color-text-secondary);
+	}
+
+	.field input {
+		background: var(--color-surface);
+		border-radius: var(--radius-field);
+		padding: 15px 16px;
+		font-size: 15px;
+		color: var(--color-text-primary);
+		border: 1.5px solid transparent;
+		width: 100%;
+		max-width: 100%;
+		min-width: 0;
+		box-sizing: border-box;
+		color-scheme: dark;
+	}
+
+	.field input:focus {
+		outline: none;
+		border-color: var(--color-sage);
+	}
+
+	.spacer {
+		flex: 1;
+	}
+
+	.inline-confirm-wrap {
+		display: flex;
+		flex-direction: column;
+		gap: 8px;
+	}
+
+	.confirm-prompt {
+		font-size: 12.5px;
+		color: var(--color-text-secondary);
+		margin: 0;
+	}
+
+	.inline-confirm {
+		display: flex;
+		align-items: center;
+		gap: 10px;
+	}
+
+	.cancel {
+		background: none;
+		border: 1px solid rgba(255, 255, 255, 0.2);
+		color: var(--color-text-primary);
+		border-radius: var(--radius-pill);
+		padding: 14px 18px;
+		font-size: 13px;
+		font-weight: 600;
+		cursor: pointer;
+	}
+
+	.error {
+		font-size: 13px;
+		color: var(--color-danger);
+		margin: 0;
+	}
+</style>

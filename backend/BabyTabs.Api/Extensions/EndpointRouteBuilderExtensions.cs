@@ -7,6 +7,7 @@ using BabyTabs.Api.Constants;
 using BabyTabs.Api.Diapers;
 using BabyTabs.Api.Events;
 using BabyTabs.Api.Feeds;
+using BabyTabs.Api.Growth;
 using BabyTabs.Api.Households;
 using BabyTabs.Api.Sleep;
 using Microsoft.AspNetCore.Diagnostics.HealthChecks;
@@ -19,9 +20,10 @@ public static class EndpointRouteBuilderExtensions
     /// <summary>
     /// Maps the v1 API surface — health probes (<c>/health/live</c>, <c>/health/ready</c>),
     /// <c>/auth/*</c> (magic-link signup/login), <c>/households/*</c>, <c>/babies/*</c>,
-    /// <c>/babies/{babyId}/today</c> + <c>/babies/{babyId}/events</c>, and
-    /// <c>/babies/{babyId}/diapers</c> — under <c>/api/v1</c>, plus the SPA fallback: any other
-    /// <c>/api/*</c> route 404s, everything else serves <c>index.html</c> for client-side routing.
+    /// <c>/babies/{babyId}/today</c> + <c>/babies/{babyId}/events</c>,
+    /// <c>/babies/{babyId}/diapers</c>, and <c>/babies/{babyId}/weights</c> (growth tracking) —
+    /// under <c>/api/v1</c>, plus the SPA fallback: any other <c>/api/*</c> route 404s, everything
+    /// else serves <c>index.html</c> for client-side routing.
     /// </summary>
     public static IEndpointRouteBuilder MapApi(this IEndpointRouteBuilder endpoints)
     {
@@ -53,6 +55,7 @@ public static class EndpointRouteBuilderExtensions
         _ = v1.MapBottleEndpoints();
         _ = v1.MapBreastEndpoints();
         _ = v1.MapSleepEndpoints();
+        _ = v1.MapWeightEndpoints();
 
         _ = endpoints.MapFallback(HandleFallbackAsync);
 
