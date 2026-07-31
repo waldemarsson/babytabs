@@ -8,9 +8,22 @@ using BabyTabs.Domain.Common;
 public interface IEventService
 {
     /// <summary>Computes the Today summary for a baby (mvp.md §16).</summary>
-    public Task<Result<TodaySummary>> GetTodayAsync(Guid userId, Guid babyId, CancellationToken ct = default);
+    /// <param name="userId">The caller, for household authorization.</param>
+    /// <param name="babyId">The baby to summarize.</param>
+    /// <param name="forDate">
+    /// The Stockholm calendar date the day-scoped part of the summary (<c>DiaperCounts</c>) covers.
+    /// Callers that also render a timeline should pass the same date they requested from
+    /// <see cref="GetEventsForDateAsync"/>, so the count and the rows beneath it can never describe
+    /// different days. <see langword="null"/> falls back to the server's own Stockholm today.
+    /// </param>
+    /// <param name="ct">Cancellation token.</param>
+    public Task<Result<TodaySummary>> GetTodayAsync(
+        Guid userId,
+        Guid babyId,
+        DateOnly? forDate = null,
+        CancellationToken ct = default);
 
-    /// <summary>Returns the reverse-chronological event timeline for a UTC calendar day.</summary>
+    /// <summary>Returns the reverse-chronological event timeline for a Stockholm calendar day.</summary>
     public Task<Result<IReadOnlyList<EventRecord>>> GetEventsForDateAsync(
         Guid userId,
         Guid babyId,

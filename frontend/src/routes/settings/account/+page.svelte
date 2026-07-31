@@ -18,13 +18,11 @@
 	type Status = 'loading' | 'ready' | 'saving' | 'error';
 
 	const languageOptions = getAvailableLocales();
-	const timezoneOptions = Intl.supportedValuesOf('timeZone');
 
 	let status: Status = $state('loading');
 	let name = $state('');
 	let email = $state('');
 	let language: Locale = $state(getLocale());
-	let timezone = $state('UTC');
 	let errorMessage = $state('');
 
 	function isRegisteredLocale(value: string): value is Locale {
@@ -43,7 +41,6 @@
 				name = me.name ?? '';
 				email = me.email;
 				language = isRegisteredLocale(me.language) ? me.language : getLocale();
-				timezone = timezoneOptions.includes(me.timezone) ? me.timezone : 'UTC';
 				status = 'ready';
 			})
 			.catch((err) => {
@@ -58,7 +55,7 @@
 		status = 'saving';
 		errorMessage = '';
 		try {
-			await updateMe(name.trim(), language, timezone);
+			await updateMe(name.trim(), language);
 			// Applies the just-saved language to this session's locale immediately, rather than
 			// waiting for a reload — the server value is the signed-in source of truth either way.
 			setLocale(language);
@@ -115,22 +112,6 @@
 					disabled={status === 'saving'}
 				>
 					{#each languageOptions as option (option)}
-						<option value={option}>{option}</option>
-					{/each}
-				</select>
-			</div>
-
-			<div class="field">
-				<label class="field-label" for="account-timezone"
-					>{t().settings.account.timezoneLabel}</label
-				>
-				<select
-					id="account-timezone"
-					class="select-row"
-					bind:value={timezone}
-					disabled={status === 'saving'}
-				>
-					{#each timezoneOptions as option (option)}
 						<option value={option}>{option}</option>
 					{/each}
 				</select>

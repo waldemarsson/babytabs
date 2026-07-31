@@ -4,6 +4,29 @@ import { playwright } from '@vitest/browser-playwright';
 // From 'vitest/config', not 'vite' — the plain vite `defineConfig` doesn't type the `test` key.
 import { defineConfig } from 'vitest/config';
 
+/**
+ * The zone the test *device* pretends to be in — the viewer's phone, not the app.
+ *
+ * Deliberately a zone the app never uses. The app resolves every calendar day and clock time in
+ * `Europe/Stockholm` no matter where the device is (`src/lib/app-timezone.ts`), and while the
+ * harness was pinned to Stockholm too, that was unfalsifiable: code correctly pinning the app zone
+ * and code wrongly reading the device zone produced byte-identical output, so the assertions proved
+ * nothing. Moving the device somewhere else forces the two apart.
+ *
+ * Auckland specifically because it is a different calendar *date* from Stockholm for ~10 hours a
+ * day and inverts DST phase, so a device-zone leak fails as a wrong date rather than a
+ * plausible-looking wrong hour. Flipping to it turned 13 passing tests red, each a real leak.
+ *
+ * Test expectations therefore come in two flavours — see the header of `src/lib/format.test.ts`:
+ *   - Stockholm for anything app-pinned (`formatClockTime`, `formatBabyAge`, `appDateString`, …)
+ *   - Auckland for the three intentionally device-local ones (`greeting`, `toDatetimeLocalValue`,
+ *     `fromDatetimeLocalValue`)
+ *
+ * So a date test failing by a day is usually a real bug, not a wrong pin. Don't "fix" it by moving
+ * this back to Stockholm — that only re-hides whatever it caught.
+ */
+const TEST_DEVICE_ZONE = 'Pacific/Auckland';
+
 export default defineConfig({
 	plugins: [
 		sveltekit({
@@ -42,12 +65,10 @@ export default defineConfig({
 		// `i18n/state.svelte.test.ts` — a node test that a `*.svelte.test.ts` glob would drag into
 		// the browser. Everything under `components/` is a component test; everything else is not.
 		//
-		// Both projects pin the zone to Europe/Stockholm, or `greeting`/`formatClockTime`/
-		// `toDatetimeLocalValue`/`formatBabyAge` and the local-day bucketing in
-		// `today-view-model.ts` pass on a developer's machine and fail on CI's UTC runner.
-		// Deliberately *not* UTC: those reconciliations are all no-ops at UTC, so a UTC-pinned
-		// suite would never exercise them. `projects` don't inherit a root-level `env`, and the
-		// browser needs its own pin besides — see each project below.
+		// Both projects pin the device zone to TEST_DEVICE_ZONE (see its comment for why it isn't
+		// the app's own zone), which also keeps a run reproducible between a developer's machine
+		// and CI. It has to be set per project and in two different shapes: `projects` don't
+		// inherit a root-level `env`, and the browser needs its own pin besides — see below.
 		projects: [
 			{
 				extends: true,
@@ -61,7 +82,8 @@ export default defineConfig({
 					// already guards `typeof localStorage` — so jsdom stays out of the dependency
 					// tree entirely; component tests get a real browser instead (below).
 					environment: 'node',
-					env: { TZ: 'Europe/Stockholm' }
+					// The Node process is the "device" for this project.
+					env: { TZ: TEST_DEVICE_ZONE }
 				}
 			},
 			{
@@ -83,15 +105,15 @@ export default defineConfig({
 							// The zone the *rendered component* sees. `test.env.TZ` below cannot do
 							// this job: it sets the variable on the Node process, and the browser is
 							// a separate process that never reads it — a component asserting a clock
-							// time silently ran at UTC until this was added. Keep the two in sync.
-							contextOptions: { timezoneId: 'Europe/Stockholm' }
+							// time silently ran at UTC until this was added. Both must be set.
+							contextOptions: { timezoneId: TEST_DEVICE_ZONE }
 						}),
 						headless: true,
 						instances: [{ browser: 'chromium' }]
 					},
 					// Still set, for the Node half of the run (test files are transformed and the
 					// non-browser globals evaluated there).
-					env: { TZ: 'Europe/Stockholm' }
+					env: { TZ: TEST_DEVICE_ZONE }
 				}
 			}
 		],

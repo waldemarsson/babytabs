@@ -5,20 +5,14 @@
 	import { getMe, needsOnboarding } from '$lib/auth';
 	import { addBaby } from '$lib/babies';
 	import { getCurrentHousehold, type AvatarColor } from '$lib/households';
+	import { appDateString } from '$lib/app-timezone';
 	import { t } from '$lib/i18n/state.svelte';
 
 	type Status = 'loading' | 'ready' | 'saving' | 'error';
 
-	function todayIsoDate(): string {
-		const now = new Date();
-		const month = String(now.getMonth() + 1).padStart(2, '0');
-		const day = String(now.getDate()).padStart(2, '0');
-		return `${now.getFullYear()}-${month}-${day}`;
-	}
-
 	let status: Status = $state('loading');
 	let name = $state('');
-	let birthDate = $state(todayIsoDate());
+	let birthDate = $state(appDateString(new Date()));
 	let avatarColor: AvatarColor = $state('sage');
 	let errorMessage = $state('');
 

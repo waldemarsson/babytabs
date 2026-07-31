@@ -1,7 +1,12 @@
 using BabyTabs.Api.Extensions;
+using BabyTabs.Domain.Common;
 using BabyTabs.Infrastructure.Extensions;
 using Google.Cloud.Logging.Console;
 using Scalar.AspNetCore;
+
+// Every calendar day in the app is a Stockholm day, so a host without a timezone database must
+// fail here rather than silently resolving days some other way on the first request.
+AppTimeZone.EnsureAvailable();
 
 var builder = WebApplication.CreateBuilder(args);
 

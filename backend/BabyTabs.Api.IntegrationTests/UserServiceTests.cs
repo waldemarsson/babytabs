@@ -16,7 +16,7 @@ public class UserServiceTests : IClassFixture<AuthApiFactory>
     public UserServiceTests(AuthApiFactory factory) => _factory = factory;
 
     [Fact]
-    public async Task UpdateProfileAsync_Should_PersistNameLanguageAndTimezone_When_UserExists()
+    public async Task UpdateProfileAsync_Should_PersistNameAndLanguage_When_UserExists()
     {
         var email = $"user-service-{Guid.NewGuid()}@example.com";
         var client = _factory.CreateClient();
@@ -27,18 +27,16 @@ public class UserServiceTests : IClassFixture<AuthApiFactory>
         var service = scope.ServiceProvider.GetRequiredService<IUserService>();
         var user = await db.Users.SingleAsync(u => u.Email == email, TestContext.Current.CancellationToken);
 
-        var result = await service.UpdateProfileAsync(user.Id, "Baby Tabs", "sv", "Europe/Stockholm", TestContext.Current.CancellationToken);
+        var result = await service.UpdateProfileAsync(user.Id, "Baby Tabs", "sv", TestContext.Current.CancellationToken);
 
         Assert.True(result.TryGetValue(out var updated, out var error));
         Assert.Null(error);
         Assert.Equal("Baby Tabs", updated.Name);
         Assert.Equal("sv", updated.Language);
-        Assert.Equal("Europe/Stockholm", updated.Timezone);
 
         var persisted = await db.Users.SingleAsync(u => u.Id == user.Id, TestContext.Current.CancellationToken);
         Assert.Equal("Baby Tabs", persisted.Name);
         Assert.Equal("sv", persisted.Language);
-        Assert.Equal("Europe/Stockholm", persisted.Timezone);
     }
 
     [Fact]
@@ -47,7 +45,7 @@ public class UserServiceTests : IClassFixture<AuthApiFactory>
         using var scope = _factory.Services.CreateScope();
         var service = scope.ServiceProvider.GetRequiredService<IUserService>();
 
-        var result = await service.UpdateProfileAsync(Guid.NewGuid(), "Missing User", "en", "UTC", TestContext.Current.CancellationToken);
+        var result = await service.UpdateProfileAsync(Guid.NewGuid(), "Missing User", "en", TestContext.Current.CancellationToken);
 
         Assert.False(result.TryGetValue(out _, out var error));
         var notFound = Assert.IsType<NotFoundException>(error);
@@ -66,16 +64,15 @@ public class UserServiceTests : IClassFixture<AuthApiFactory>
         var service = scope.ServiceProvider.GetRequiredService<IUserService>();
         var user = await db.Users.SingleAsync(u => u.Email == email, TestContext.Current.CancellationToken);
 
-        var result = await service.UpdateProfileAsync(user.Id, "  Baby Tabs  ", " en ", " UTC ", TestContext.Current.CancellationToken);
+        var result = await service.UpdateProfileAsync(user.Id, "  Baby Tabs  ", " en ", TestContext.Current.CancellationToken);
 
         Assert.True(result.TryGetValue(out var updated, out _));
         Assert.Equal("Baby Tabs", updated.Name);
         Assert.Equal("en", updated.Language);
-        Assert.Equal("UTC", updated.Timezone);
     }
 
     [Fact]
-    public async Task NewUser_Should_DefaultToEnglishAndUtc()
+    public async Task NewUser_Should_DefaultToEnglish()
     {
         var email = $"user-service-default-{Guid.NewGuid()}@example.com";
         var client = _factory.CreateClient();
@@ -86,7 +83,6 @@ public class UserServiceTests : IClassFixture<AuthApiFactory>
         var user = await db.Users.SingleAsync(u => u.Email == email, TestContext.Current.CancellationToken);
 
         Assert.Equal("en", user.Language);
-        Assert.Equal("UTC", user.Timezone);
     }
 
     [Fact]

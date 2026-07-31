@@ -2,9 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { EventResponse, TodayResponse } from '$lib/events';
 import {
 	buildTodayViewModel,
-	splitByLocalDay,
 	toTodayScreenLayout,
-	utcDatesForLocalDays,
 	type TodayViewModel
 } from '$lib/today-view-model';
 import type { DiaperType, TimelineEvent } from '$lib/types';
@@ -344,161 +342,58 @@ describe('buildTodayViewModel', () => {
 		expect(model.lastDiaper).toEqual(lastDiaper);
 	});
 
+	// The server's tally and the today timeline now resolve the same Stockholm day
+	// (`AppTimeZone.DayRange`), so the counter is taken from `/today` rather than recounted from
+	// the rows. A client-side recount would be a second, drifting implementation of the backend's
+	// `both`-counts-as-pee-and-poop rule.
 	describe('diaper counts', () => {
 		function diaper(id: string, diaperType: DiaperType): EventResponse {
 			return event({ id, type: 'diaper', detail: { kind: 'diaper', diaperType } });
 		}
 
-		it('tallies today only, ignoring yesterday', () => {
+		it("takes the server's tally verbatim", () => {
+			const counts = { total: 3, pee: 2, poop: 2, nothing: 1 };
+
+			const model = buildTodayViewModel(today({ diaperCounts: counts }), [diaper('d1', 'pee')]);
+
+			expect(model.diaperCounts).toEqual(counts);
+		});
+
+		it('does not recount from the timeline rows', () => {
+			const model = buildTodayViewModel(today(), [
+				diaper('d1', 'pee'),
+				diaper('d2', 'both'),
+				diaper('d3', 'nothing')
+			]);
+
+			expect(model.diaperCounts).toEqual(NO_DIAPERS);
+		});
+	});
+
+	describe('timeline sections', () => {
+		it('keeps each section in the order the server returned it', () => {
 			const model = buildTodayViewModel(
 				today(),
-				[diaper('d1', 'pee')],
-				[diaper('d2', 'pee'), diaper('d3', 'poop')]
+				[event({ id: 'noon' }), event({ id: 'breakfast' })],
+				[event({ id: 'evening' }), event({ id: 'lunch' })]
 			);
 
-			expect(model.diaperCounts).toEqual({ total: 1, pee: 1, poop: 0, nothing: 0 });
+			expect(model.events.map((e) => e.id)).toEqual(['noon', 'breakfast']);
+			expect(model.yesterdayEvents.map((e) => e.id)).toEqual(['evening', 'lunch']);
 		});
 
-		it('counts `both` toward pee and poop alike, matching the backend rule', () => {
-			const model = buildTodayViewModel(today(), [diaper('d1', 'both')]);
-
-			expect(model.diaperCounts).toEqual({ total: 1, pee: 1, poop: 1, nothing: 0 });
-		});
-
-		it('counts an empty diaper as nothing, but still as a change', () => {
-			const model = buildTodayViewModel(today(), [diaper('d1', 'nothing')]);
-
-			expect(model.diaperCounts).toEqual({ total: 1, pee: 0, poop: 0, nothing: 1 });
-		});
-
-		it('ignores non-diaper events', () => {
-			const model = buildTodayViewModel(today(), [event(), diaper('d1', 'poop')]);
-
-			expect(model.diaperCounts).toEqual({ total: 1, pee: 0, poop: 1, nothing: 0 });
-		});
-
-		// The server still sends `diaperCounts`, but it is a UTC-day tally and the timeline above
-		// the counter is a local-day one. Reading it would put "2 today" over three visible rows.
-		it('ignores the UTC-day tally the server sends', () => {
+		it('never moves a row between sections, whatever its timestamp', () => {
+			// The two lists are two `/events?date=` responses; the backend already decided which
+			// Stockholm day each row belongs to. A late-evening instant stays where it was put.
 			const model = buildTodayViewModel(
-				today({ diaperCounts: { total: 9, pee: 9, poop: 9, nothing: 9 } }),
-				[diaper('d1', 'pee')]
+				today(),
+				[event({ id: 'night-feed', startTime: '2026-07-31T23:00:00Z' })],
+				[event({ id: 'evening', startTime: '2026-07-31T21:30:00Z' })]
 			);
 
-			expect(model.diaperCounts).toEqual({ total: 1, pee: 1, poop: 0, nothing: 0 });
+			expect(model.events.map((e) => e.id)).toEqual(['night-feed']);
+			expect(model.yesterdayEvents.map((e) => e.id)).toEqual(['evening']);
 		});
-	});
-});
-
-// The suite is pinned to Europe/Stockholm (vite.config.ts) — UTC+2 in July, UTC+1 in January. Both
-// are exercised below; at UTC these tests would be vacuous.
-describe('utcDatesForLocalDays', () => {
-	it('covers a local day with the two UTC days it straddles', () => {
-		// Local 2026-08-01 runs 2026-07-31T22:00Z → 2026-08-01T22:00Z.
-		expect(utcDatesForLocalDays(new Date('2026-08-01T08:00:00+02:00'), 1).sort()).toEqual([
-			'2026-07-31',
-			'2026-08-01'
-		]);
-	});
-
-	it('covers local today and yesterday in three fetches, not two', () => {
-		expect(utcDatesForLocalDays(new Date('2026-08-01T08:00:00+02:00'), 2).sort()).toEqual([
-			'2026-07-30',
-			'2026-07-31',
-			'2026-08-01'
-		]);
-	});
-
-	it('reaches the same three dates from inside the small-hours window', () => {
-		// 00:30 local is still 2026-07-31 in UTC — the case that used to label the whole of local
-		// yesterday as "Today".
-		expect(utcDatesForLocalDays(new Date('2026-08-01T00:30:00+02:00'), 2).sort()).toEqual([
-			'2026-07-30',
-			'2026-07-31',
-			'2026-08-01'
-		]);
-	});
-
-	it('rolls back across a month and year boundary', () => {
-		expect(utcDatesForLocalDays(new Date('2027-01-01T12:00:00+01:00'), 2).sort()).toEqual([
-			'2026-12-30',
-			'2026-12-31',
-			'2027-01-01'
-		]);
-	});
-
-	it('spans the extra hour on a fall-back DST day', () => {
-		// 2026-10-25 is 25 hours long in Stockholm (CEST → CET at 03:00 local).
-		expect(utcDatesForLocalDays(new Date('2026-10-25T12:00:00+01:00'), 1).sort()).toEqual([
-			'2026-10-24',
-			'2026-10-25'
-		]);
-	});
-});
-
-describe('splitByLocalDay', () => {
-	const now = new Date('2026-08-01T08:00:00+02:00');
-
-	it('keeps a night feed on the local day it happened, not the UTC one', () => {
-		// 01:00 local on Aug 1 is 23:00Z on Jul 31 — the bug this exists to fix.
-		const { todayEvents, yesterdayEvents } = splitByLocalDay(
-			[event({ id: 'night-feed', startTime: '2026-07-31T23:00:00Z' })],
-			now
-		);
-
-		expect(todayEvents.map((e) => e.id)).toEqual(['night-feed']);
-		expect(yesterdayEvents).toEqual([]);
-	});
-
-	it('keeps a late-evening event on the local day it happened', () => {
-		// 23:30 local on Jul 31 is already 21:30Z the same day, so this one agrees with UTC.
-		const { todayEvents, yesterdayEvents } = splitByLocalDay(
-			[event({ id: 'evening', startTime: '2026-07-31T21:30:00Z' })],
-			now
-		);
-
-		expect(todayEvents).toEqual([]);
-		expect(yesterdayEvents.map((e) => e.id)).toEqual(['evening']);
-	});
-
-	it('orders each day newest first across the UTC pages it was pooled from', () => {
-		// As fetched: three per-UTC-day responses concatenated, each sorted internally but not
-		// with respect to the others. Local Aug 1 draws from two of them.
-		const { todayEvents } = splitByLocalDay(
-			[
-				event({ id: 'noon', startTime: '2026-08-01T10:00:00Z' }),
-				event({ id: 'breakfast', startTime: '2026-08-01T06:00:00Z' }),
-				event({ id: 'night', startTime: '2026-07-31T23:00:00Z' })
-			],
-			now
-		);
-
-		expect(todayEvents.map((e) => e.id)).toEqual(['noon', 'breakfast', 'night']);
-	});
-
-	it('drops the over-fetched rows that fall outside both days', () => {
-		const { todayEvents, yesterdayEvents } = splitByLocalDay(
-			[event({ id: 'two-days-ago', startTime: '2026-07-30T10:00:00Z' })],
-			now
-		);
-
-		expect(todayEvents).toEqual([]);
-		expect(yesterdayEvents).toEqual([]);
-	});
-
-	it('splits on local midnight rather than on the UTC one', () => {
-		const { todayEvents, yesterdayEvents } = splitByLocalDay(
-			[
-				// 23:59:59 local Jul 31.
-				event({ id: 'just-before', startTime: '2026-07-31T21:59:59Z' }),
-				// 00:00:00 local Aug 1.
-				event({ id: 'just-after', startTime: '2026-07-31T22:00:00Z' })
-			],
-			now
-		);
-
-		expect(todayEvents.map((e) => e.id)).toEqual(['just-after']);
-		expect(yesterdayEvents.map((e) => e.id)).toEqual(['just-before']);
 	});
 });
 

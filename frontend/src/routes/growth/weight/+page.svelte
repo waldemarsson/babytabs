@@ -7,22 +7,17 @@
 	import { requireOnboardedBaby } from '$lib/guard';
 	import type { HouseholdBaby } from '$lib/households';
 	import { logWeight } from '$lib/weights';
+	import { appDateString } from '$lib/app-timezone';
 	import { t } from '$lib/i18n/state.svelte';
 
 	type Status = 'loading' | 'ready' | 'saving' | 'error';
-
-	/** UTC calendar date as `YYYY-MM-DD`, matching the backend's `measuredOn` validation (today is
-	 *  the latest date accepted). */
-	function todayIsoDate(): string {
-		return new Date().toISOString().slice(0, 10);
-	}
 
 	let status: Status = $state('loading');
 	let baby: HouseholdBaby | null = $state(null);
 	/** `bind:value` on `<input type="number">` coerces to a number (or `null` when empty), so this
 	 *  must never be typed as a string — calling a string method on it kills the whole effect. */
 	let grams: number | null = $state(null);
-	let measuredOn = $state(todayIsoDate());
+	let measuredOn = $state(appDateString(new Date()));
 	let savedGrams: number | null = $state(null);
 	let errorMessage = $state('');
 
@@ -97,7 +92,7 @@
 					type="date"
 					bind:value={measuredOn}
 					min={baby.birthDate}
-					max={todayIsoDate()}
+					max={appDateString(new Date())}
 					disabled={status === 'saving'}
 				/>
 			</label>

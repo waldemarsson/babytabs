@@ -8,16 +8,10 @@
 	import { addBaby } from '$lib/babies';
 	import { getCurrentHousehold, type AvatarColor, type HouseholdBaby } from '$lib/households';
 	import { formatBabyAge, formatBirthDate } from '$lib/format';
+	import { appDateString } from '$lib/app-timezone';
 	import { t } from '$lib/i18n/state.svelte';
 
 	type Status = 'loading' | 'ready' | 'error';
-
-	function todayIsoDate(): string {
-		const now = new Date();
-		const month = String(now.getMonth() + 1).padStart(2, '0');
-		const day = String(now.getDate()).padStart(2, '0');
-		return `${now.getFullYear()}-${month}-${day}`;
-	}
 
 	let status: Status = $state('loading');
 	let babies: HouseholdBaby[] = $state([]);
@@ -26,7 +20,7 @@
 	let addPending = $state(false);
 	let addErrorMessage = $state('');
 	let newName = $state('');
-	let newBirthDate = $state(todayIsoDate());
+	let newBirthDate = $state(appDateString(new Date()));
 	let newAvatarColor: AvatarColor = $state('sage');
 	const now = new Date();
 
@@ -62,7 +56,7 @@
 
 	function openAddForm(): void {
 		newName = '';
-		newBirthDate = todayIsoDate();
+		newBirthDate = appDateString(new Date());
 		newAvatarColor = 'sage';
 		addErrorMessage = '';
 		addingBaby = true;
