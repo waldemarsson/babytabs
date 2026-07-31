@@ -58,7 +58,6 @@ public class AuthEndpointsTests : IClassFixture<AuthApiFactory>
         Assert.Equal(email, me!.Email);
         Assert.Null(me.Name);
         Assert.Equal("en", me.Language);
-        Assert.Equal("UTC", me.Timezone);
         Assert.Null(me.Household);
     }
 
@@ -225,7 +224,7 @@ public class AuthEndpointsTests : IClassFixture<AuthApiFactory>
         var antiforgery = await client.GetFromJsonAsync<AntiforgeryTokenResponse>("/api/v1/auth/antiforgery", TestContext.Current.CancellationToken);
         using var patchRequest = new HttpRequestMessage(HttpMethod.Patch, "/api/v1/auth/me")
         {
-            Content = JsonContent.Create(new UpdateMeRequest("Baby Tabs", "en", "Europe/Stockholm"))
+            Content = JsonContent.Create(new UpdateMeRequest("Baby Tabs", "en"))
         };
         patchRequest.Headers.Add("X-CSRF-TOKEN", antiforgery!.Token);
 
@@ -236,7 +235,6 @@ public class AuthEndpointsTests : IClassFixture<AuthApiFactory>
         Assert.Equal(email, me!.Email);
         Assert.Equal("Baby Tabs", me.Name);
         Assert.Equal("en", me.Language);
-        Assert.Equal("Europe/Stockholm", me.Timezone);
     }
 
     /// <summary><c>PATCH /auth/me</c> rejects empty/whitespace names with a validation problem.</summary>
@@ -250,7 +248,7 @@ public class AuthEndpointsTests : IClassFixture<AuthApiFactory>
         var antiforgery = await client.GetFromJsonAsync<AntiforgeryTokenResponse>("/api/v1/auth/antiforgery", TestContext.Current.CancellationToken);
         using var patchRequest = new HttpRequestMessage(HttpMethod.Patch, "/api/v1/auth/me")
         {
-            Content = JsonContent.Create(new UpdateMeRequest("   ", "en", "UTC"))
+            Content = JsonContent.Create(new UpdateMeRequest("   ", "en"))
         };
         patchRequest.Headers.Add("X-CSRF-TOKEN", antiforgery!.Token);
 
@@ -272,7 +270,7 @@ public class AuthEndpointsTests : IClassFixture<AuthApiFactory>
         var antiforgery = await client.GetFromJsonAsync<AntiforgeryTokenResponse>("/api/v1/auth/antiforgery", TestContext.Current.CancellationToken);
         using var patchRequest = new HttpRequestMessage(HttpMethod.Patch, "/api/v1/auth/me")
         {
-            Content = JsonContent.Create(new UpdateMeRequest("Baby Tabs", "xx-not-a-locale", "UTC"))
+            Content = JsonContent.Create(new UpdateMeRequest("Baby Tabs", "xx-not-a-locale"))
         };
         patchRequest.Headers.Add("X-CSRF-TOKEN", antiforgery!.Token);
 
@@ -283,26 +281,28 @@ public class AuthEndpointsTests : IClassFixture<AuthApiFactory>
         Assert.True(problem!.Errors.ContainsKey("language"));
     }
 
-    /// <summary><c>PATCH /auth/me</c> rejects a timezone that isn't a recognized IANA name.</summary>
+    /// <summary>A stale client still sending the removed <c>timezone</c> field is not rejected by
+    /// it — unknown request fields are ignored, as they were before the field was removed.</summary>
     [Fact]
-    public async Task UpdateMe_Should_ReturnValidationProblem_When_TimezoneIsInvalid()
+    public async Task UpdateMe_Should_IgnoreAnUnknownTimezoneField()
     {
-        var email = $"patch-invalid-tz-{Guid.NewGuid()}@example.com";
+        var email = $"patch-stale-tz-{Guid.NewGuid()}@example.com";
         var client = _factory.CreateClient();
         _ = await RequestAndVerifyAsync(client, email);
 
         var antiforgery = await client.GetFromJsonAsync<AntiforgeryTokenResponse>("/api/v1/auth/antiforgery", TestContext.Current.CancellationToken);
         using var patchRequest = new HttpRequestMessage(HttpMethod.Patch, "/api/v1/auth/me")
         {
-            Content = JsonContent.Create(new UpdateMeRequest("Baby Tabs", "en", "Not/A_Real_Zone"))
+            Content = JsonContent.Create(new { name = "Baby Tabs", language = "en", timezone = "Not/A_Real_Zone" })
         };
         patchRequest.Headers.Add("X-CSRF-TOKEN", antiforgery!.Token);
 
         var patchResponse = await client.SendAsync(patchRequest, TestContext.Current.CancellationToken);
 
-        Assert.Equal(HttpStatusCode.UnprocessableEntity, patchResponse.StatusCode);
-        var problem = await patchResponse.Content.ReadFromJsonAsync<ValidationProblemDetails>(TestContext.Current.CancellationToken);
-        Assert.True(problem!.Errors.ContainsKey("timezone"));
+        Assert.Equal(HttpStatusCode.OK, patchResponse.StatusCode);
+        var me = await patchResponse.Content.ReadFromJsonAsync<MeResponse>(TestContext.Current.CancellationToken);
+        Assert.Equal("Baby Tabs", me!.Name);
+        Assert.Equal("en", me.Language);
     }
 
     /// <summary><c>PATCH /auth/me</c> requires an authenticated session.</summary>
@@ -313,7 +313,7 @@ public class AuthEndpointsTests : IClassFixture<AuthApiFactory>
         var antiforgery = await client.GetFromJsonAsync<AntiforgeryTokenResponse>("/api/v1/auth/antiforgery", TestContext.Current.CancellationToken);
         using var patchRequest = new HttpRequestMessage(HttpMethod.Patch, "/api/v1/auth/me")
         {
-            Content = JsonContent.Create(new UpdateMeRequest("Baby Tabs", "en", "UTC"))
+            Content = JsonContent.Create(new UpdateMeRequest("Baby Tabs", "en"))
         };
         patchRequest.Headers.Add("X-CSRF-TOKEN", antiforgery!.Token);
 
@@ -330,7 +330,7 @@ public class AuthEndpointsTests : IClassFixture<AuthApiFactory>
         var client = _factory.CreateClient();
         _ = await RequestAndVerifyAsync(client, email);
 
-        var patchResponse = await client.PatchAsJsonAsync("/api/v1/auth/me", new UpdateMeRequest("Baby Tabs", "en", "UTC"), TestContext.Current.CancellationToken);
+        var patchResponse = await client.PatchAsJsonAsync("/api/v1/auth/me", new UpdateMeRequest("Baby Tabs", "en"), TestContext.Current.CancellationToken);
 
         Assert.Equal(HttpStatusCode.BadRequest, patchResponse.StatusCode);
     }

@@ -52,11 +52,10 @@
 		errorMessage = '';
 
 		try {
-			// UpdateMeRequest is a whole-profile replace (name+language+timezone together, no
-			// partial patch) — the signed-in locale (localStorage default) and the browser's IANA
-			// timezone become the server-persisted initial defaults for this first-login save.
-			const timezone = Intl.DateTimeFormat().resolvedOptions().timeZone;
-			await updateMe(name, getLocale(), timezone);
+			// UpdateMeRequest is a whole-profile replace (name+language together, no partial
+			// patch) — the signed-in locale (localStorage default) becomes the server-persisted
+			// initial default for this first-login save.
+			await updateMe(name, getLocale());
 			goto(resolve('/onboarding/household'));
 		} catch (err) {
 			errorMessage = err instanceof Error ? err.message : String(err);

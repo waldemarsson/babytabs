@@ -6,6 +6,7 @@ using BabyTabs.Api.Auth;
 using BabyTabs.Api.Babies;
 using BabyTabs.Api.Events;
 using BabyTabs.Api.Growth;
+using BabyTabs.Domain.Common;
 using Microsoft.AspNetCore.Mvc;
 
 /// <summary>HTTP integration tests for <c>POST</c>/<c>GET /api/v1/babies/{babyId}/weights</c>,
@@ -204,11 +205,11 @@ public class WeightEndpointsTests : IClassFixture<AuthApiFactory>
     public async Task GetEvents_Should_ExcludeWeightFromTodaysTimeline_AndNotThrow_WhenWeightLoggedToday()
     {
         var (client, babyId) = await SignInWithBabyAsync();
-        var utcToday = DateTime.UtcNow.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture);
-        _ = await PostWithCsrfAsync(client, $"/api/v1/babies/{babyId}/weights", new { measuredOn = utcToday, grams = 4200 });
+        var today = AppTimeZone.ToAppDate(DateTimeOffset.UtcNow).ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture);
+        _ = await PostWithCsrfAsync(client, $"/api/v1/babies/{babyId}/weights", new { measuredOn = today, grams = 4200 });
         _ = await PostWithCsrfAsync(client, $"/api/v1/babies/{babyId}/diapers", new { pee = true, poop = false });
 
-        var events = await client.GetAsync($"/api/v1/babies/{babyId}/events?date={utcToday}", TestContext.Current.CancellationToken);
+        var events = await client.GetAsync($"/api/v1/babies/{babyId}/events?date={today}", TestContext.Current.CancellationToken);
 
         Assert.Equal(HttpStatusCode.OK, events.StatusCode);
         var eventList = await events.Content.ReadFromJsonAsync<EventResponse[]>(AuthApiFactory.JsonOptions, TestContext.Current.CancellationToken);
@@ -224,8 +225,8 @@ public class WeightEndpointsTests : IClassFixture<AuthApiFactory>
         var before = await client.GetAsync($"/api/v1/babies/{babyId}/today", TestContext.Current.CancellationToken);
         var beforeBody = await before.Content.ReadAsStringAsync(TestContext.Current.CancellationToken);
 
-        var utcToday = DateTime.UtcNow.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture);
-        _ = await PostWithCsrfAsync(client, $"/api/v1/babies/{babyId}/weights", new { measuredOn = utcToday, grams = 4200 });
+        var today = AppTimeZone.ToAppDate(DateTimeOffset.UtcNow).ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture);
+        _ = await PostWithCsrfAsync(client, $"/api/v1/babies/{babyId}/weights", new { measuredOn = today, grams = 4200 });
         var after = await client.GetAsync($"/api/v1/babies/{babyId}/today", TestContext.Current.CancellationToken);
         var afterBody = await after.Content.ReadAsStringAsync(TestContext.Current.CancellationToken);
 

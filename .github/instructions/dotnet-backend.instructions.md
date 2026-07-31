@@ -24,7 +24,7 @@ Read the file(s) whose topic your change touches. When a change spans several to
 | HttpClient/Polly, health checks, rate limiting, server limits, observability | `references/dotnet-backend/03-resilience-observability.md` |
 | AuthN/AuthZ, CORS, secrets | `references/dotnet-backend/04-security.md` |
 | Options pattern, feature flags, configuration | `references/dotnet-backend/05-configuration.md` |
-| Result pattern, records/value objects, input validation, `CancellationToken` | `references/dotnet-backend/06-code-patterns.md` |
+| Result pattern, records/value objects, input validation, `CancellationToken`, calendar days / timezones | `references/dotnet-backend/06-code-patterns.md` |
 | Unit or integration tests | `references/dotnet-backend/07-testing.md` |
 | Visibility (`internal`/`InternalsVisibleTo`), constants, `sealed`, extension-method layout | `references/dotnet-backend/08-code-quality.md` |
 

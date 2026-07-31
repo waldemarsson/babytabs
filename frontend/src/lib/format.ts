@@ -1,3 +1,4 @@
+import { APP_TIME_ZONE, appDateString } from '$lib/app-timezone';
 import { getLocaleTag, t } from '$lib/i18n/state.svelte';
 import type { DiaperType, EventDetail, FeedDetail, TimelineEvent } from '$lib/types';
 
@@ -24,10 +25,16 @@ export function formatClockTime(iso: string): string {
 	return new Date(iso).toLocaleTimeString(getLocaleTag(), {
 		hour: '2-digit',
 		minute: '2-digit',
-		hour12: false
+		hour12: false,
+		timeZone: APP_TIME_ZONE
 	});
 }
 
+/** Device-local by design, not an oversight: `datetime-local` inputs have no timezone, and the
+ *  browser interprets whatever value is typed into one in the *device's* zone. Converting here
+ *  would make the field disagree with itself. This is the one place the Sweden-only assumption is
+ *  load-bearing — a caregiver editing an event time on a device set to another zone gets that
+ *  device's zone. See `docs/architecture.md`. */
 export function toDatetimeLocalValue(iso: string): string {
 	const date = new Date(iso);
 	const year = date.getFullYear();
@@ -38,11 +45,14 @@ export function toDatetimeLocalValue(iso: string): string {
 	return `${year}-${month}-${day}T${hours}:${minutes}`;
 }
 
+/** The inverse of `toDatetimeLocalValue`, and device-local for the same reason. */
 export function fromDatetimeLocalValue(value: string): string {
 	const date = new Date(value);
 	return date.toISOString();
 }
 
+/** Device-local by design: the greeting reflects where the reader is standing, not which calendar
+ *  day the app is resolving. Deliberately unpinned, unlike `formatClockTime`. */
 export function greeting(now: Date): string {
 	const hour = now.getHours();
 	if (hour < 12) return t().today.greeting.morning;
@@ -98,21 +108,12 @@ export function formatBirthDate(birthDate: string): string {
  *  "Born {date} · {age}" copy. */
 export function formatBabyAge(birthDate: string, now: Date): string {
 	// Compare calendar dates rather than instants: `birthDate` is a plain Y-M-D calendar date with
-	// no timezone of its own, and `now` is a real instant whose local calendar date is what the
-	// viewer perceives as "today". Mapping both to UTC-midnight-of-their-calendar-day and diffing
-	// avoids the up-to-1-day drift that parsing `birthDate` as UTC-midnight but diffing against a
-	// local-time `now.getTime()` would introduce for viewers away from UTC.
-	const [birthYearStr, birthMonthStr, birthDayStr] = birthDate.split('-');
-	const birthUtcMidnight = Date.UTC(
-		Number(birthYearStr),
-		Number(birthMonthStr) - 1,
-		Number(birthDayStr)
-	);
-	const nowLocalMidnightAsUtc = Date.UTC(now.getFullYear(), now.getMonth(), now.getDate());
-	const totalDays = Math.max(
-		0,
-		Math.floor((nowLocalMidnightAsUtc - birthUtcMidnight) / 86_400_000)
-	);
+	// no timezone of its own, and `now` is a real instant. "Today" is the Stockholm calendar date
+	// of that instant (never the device's), so both sides are mapped to UTC midnight of their own
+	// calendar day and diffed — which avoids the up-to-1-day drift a mixed instant/date diff has.
+	const birthUtcMidnight = Date.parse(`${birthDate}T00:00:00Z`);
+	const todayUtcMidnight = Date.parse(`${appDateString(now)}T00:00:00Z`);
+	const totalDays = Math.max(0, Math.floor((todayUtcMidnight - birthUtcMidnight) / 86_400_000));
 	if (totalDays === 0) return t().settings.babies.ageNewborn;
 
 	const months = Math.floor(totalDays / 30);

@@ -152,16 +152,10 @@ public static class AuthEndpoints
             return Domain.Common.ValidationException.ForField("language", languageError!).ToProblem();
         }
 
-        if (!TryValidateTimezone(request.Timezone, out var timezoneError))
-        {
-            return Domain.Common.ValidationException.ForField("timezone", timezoneError!).ToProblem();
-        }
-
         var result = await userService.UpdateProfileAsync(
             userId,
             request.Name,
             request.Language,
-            request.Timezone,
             cancellationToken);
         return await result.ToHttpResultAsync(async updatedUser =>
             Results.Ok(await BuildMeResponseAsync(updatedUser, householdService, cancellationToken)));
@@ -177,7 +171,7 @@ public static class AuthEndpoints
             ? null
             : new HouseholdSummaryResponse(summary.Id, summary.MemberCount, summary.BabyCount);
 
-        return new MeResponse(user.Id, user.Email, user.Name, user.Language, user.Timezone, household);
+        return new MeResponse(user.Id, user.Email, user.Name, user.Language, household);
     }
 
     private static bool TryValidateEmail(string email, out string? error)
@@ -227,18 +221,6 @@ public static class AuthEndpoints
         return true;
     }
 
-    private static bool TryValidateTimezone(string timezone, out string? error)
-    {
-        if (string.IsNullOrWhiteSpace(timezone) || !TimeZoneInfo.TryFindSystemTimeZoneById(timezone, out _))
-        {
-            error = "Timezone is not a recognized IANA timezone name.";
-            return false;
-        }
-
-        error = null;
-        return true;
-    }
-
     private static bool TryGetUserId(ClaimsPrincipal user, out Guid userId) =>
         Guid.TryParse(user.FindFirstValue(ClaimTypes.NameIdentifier), out userId);
 }
@@ -261,14 +243,12 @@ public record VerifyRequest(string Token);
 /// <param name="Email">The authenticated user's email.</param>
 /// <param name="Name">The authenticated user's display name, if completed onboarding.</param>
 /// <param name="Language">The user's preferred UI language.</param>
-/// <param name="Timezone">The user's preferred IANA timezone name.</param>
 /// <param name="Household">A lightweight household summary, or <see langword="null"/> pre-household.</param>
 public record MeResponse(
     Guid Id,
     string Email,
     string? Name,
     string Language,
-    string Timezone,
     HouseholdSummaryResponse? Household);
 
 /// <summary>Lightweight household summary embedded in <see cref="MeResponse"/>.</summary>
@@ -280,8 +260,7 @@ public record HouseholdSummaryResponse(Guid Id, int MemberCount, int BabyCount);
 /// <summary>Request body for <c>PATCH /auth/me</c> (whole-profile replace, not a partial patch).</summary>
 /// <param name="Name">The display name to persist for the authenticated user.</param>
 /// <param name="Language">The preferred UI language to persist.</param>
-/// <param name="Timezone">The preferred IANA timezone name to persist.</param>
-public record UpdateMeRequest(string Name, string Language, string Timezone);
+public record UpdateMeRequest(string Name, string Language);
 
 /// <summary>Response body for <c>GET /auth/antiforgery</c>.</summary>
 /// <param name="Token">The antiforgery request token to send in the X-CSRF-TOKEN header.</param>
