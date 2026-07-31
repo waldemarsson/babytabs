@@ -105,7 +105,22 @@ describe('buildChartScale', () => {
 				HEIGHT
 			);
 
-			expect(scale.points.map((point) => point.x)).toEqual([0, WIDTH / 2, WIDTH]);
+			// Held off both edges by X_INSET_FRACTION (6% of 300 = 18px), so the outermost readings
+			// and their date labels sit inside the plot rather than on its boundary.
+			expect(scale.points.map((point) => point.x)).toEqual([18, WIDTH / 2, WIDTH - 18]);
+		});
+
+		it('insets the first and last point rather than pinning them to the plot edges', () => {
+			const scale = buildChartScale(
+				[weight('2026-07-01', 3800), weight('2026-07-15', 4600)],
+				WIDTH,
+				HEIGHT
+			);
+			const [first, last] = scale.points;
+
+			expect(first!.x).toBeGreaterThan(0);
+			expect(last!.x).toBeLessThan(WIDTH);
+			expect(first!.x).toBeCloseTo(WIDTH - last!.x);
 		});
 
 		it('centers every point horizontally when the whole history is one date', () => {

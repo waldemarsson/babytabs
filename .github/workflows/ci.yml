@@ -56,6 +56,13 @@ jobs:
         working-directory: frontend
         run: npm ci
 
+      # The component test project renders into a real Chromium (see vite.config.ts). `--with-deps`
+      # pulls the system libraries the browser needs, which the GitHub runner image does not carry
+      # by default; without it `npm test` fails at browser launch, not at an assertion.
+      - name: Install Playwright Chromium
+        working-directory: frontend
+        run: npx playwright install --with-deps chromium
+
       - name: Lint frontend
         working-directory: frontend
         run: npm run lint
@@ -70,8 +77,9 @@ jobs:
 
       # Before the build, so a logic failure reports without waiting on the slower step. Coverage
       # is deliberately not run here: `npm run test:coverage` is a local tool, and there is no
-      # coverage threshold gating the build.
-      - name: Run frontend unit tests
+      # coverage threshold gating the build. `npm test` runs both projects — `unit` (node) and
+      # `component` (browser).
+      - name: Run frontend tests
         working-directory: frontend
         run: npm test
 

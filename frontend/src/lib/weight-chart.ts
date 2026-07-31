@@ -39,6 +39,12 @@ const SINGLE_POINT_FRACTION = 0.05;
 /** Hard cap on x-axis labels so a long history thins out rather than overlapping. */
 const MAX_X_TICKS = 6;
 
+/** Fraction of the plot width held back at each end, so the first and last readings sit inside the
+ *  plot instead of on its edges. Also keeps their date labels — which are centred on the point —
+ *  from overhanging the card, since the component's right margin alone is narrower than half a
+ *  label. */
+const X_INSET_FRACTION = 0.06;
+
 /** Builds the pure scale/axis data for the growth chart: point positions within a `width`×`height`
  *  pixel box, a data-driven y-domain that is never zero-anchored and never the 200–30000 g
  *  validation range (AC19), and a thinned set of x-axis date ticks (AC14, edge cases). Returns an
@@ -131,14 +137,16 @@ function dateToUtcMs(measuredOn: string): number {
 	return new Date(`${measuredOn}T00:00:00Z`).getTime();
 }
 
-/** Maps a UTC timestamp onto `[0, width]`. When every point falls on the same date (`timeMax ===
- *  timeMin`), returns the horizontal center rather than dividing by zero (edge case: all weights
- *  on one date). */
+/** Maps a UTC timestamp onto `[inset, width - inset]` — the plot spans the full `width`, but the
+ *  data is held off both edges by `X_INSET_FRACTION`. When every point falls on the same date
+ *  (`timeMax === timeMin`), returns the horizontal center rather than dividing by zero (edge case:
+ *  all weights on one date). */
 function mapX(time: number, timeMin: number, timeMax: number, width: number): number {
 	if (timeMax === timeMin) {
 		return width / 2;
 	}
-	return ((time - timeMin) / (timeMax - timeMin)) * width;
+	const inset = width * X_INSET_FRACTION;
+	return inset + ((time - timeMin) / (timeMax - timeMin)) * (width - 2 * inset);
 }
 
 /** Maps a gram value onto `[0, height]`, with 0 (top) at `yMax` and `height` (bottom) at `yMin` —
