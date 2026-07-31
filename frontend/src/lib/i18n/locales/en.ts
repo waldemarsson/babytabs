@@ -153,7 +153,7 @@ export const en = {
 		},
 		timeline: {
 			heading: 'Today',
-			seeAll: 'See all',
+			yesterdayHeading: 'Yesterday',
 			confirmDeletePrompt: 'Delete this event?',
 			confirmDelete: 'Delete',
 			cancelDelete: 'Cancel',

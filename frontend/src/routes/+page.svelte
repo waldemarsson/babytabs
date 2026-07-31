@@ -5,19 +5,17 @@
 	import OfflineBanner from '$lib/components/OfflineBanner.svelte';
 	import PullToRefresh from '$lib/components/PullToRefresh.svelte';
 	import QuickActionButton from '$lib/components/QuickActionButton.svelte';
+	import Timeline from '$lib/components/Timeline.svelte';
 	import SleepIcon from '$lib/components/icons/SleepIcon.svelte';
 	import MoonIcon from '$lib/components/icons/MoonIcon.svelte';
 	import BottleIcon from '$lib/components/icons/BottleIcon.svelte';
 	import DiaperIcon from '$lib/components/icons/DiaperIcon.svelte';
-	import BreastIcon from '$lib/components/icons/BreastIcon.svelte';
 	import GrowthIcon from '$lib/components/icons/GrowthIcon.svelte';
 	import {
 		formatClockTime,
 		formatDiaperType,
 		formatDuration,
 		formatElapsedSince,
-		formatEventDescription,
-		formatEventTime,
 		formatFeedSummary,
 		formatRelativeTime,
 		greeting
@@ -26,8 +24,14 @@
 	import { requireOnboardedBaby } from '$lib/guard';
 	import { invalidateHouseholdCache, type HouseholdBaby } from '$lib/households';
 	import { deleteEvent, getEvents, getToday, type EventResponse } from '$lib/events';
-	import { buildTodayViewModel, type TodayViewModel } from '$lib/today-view-model';
-	import type { DiaperType } from '$lib/types';
+	import {
+		buildTodayViewModel,
+		splitByLocalDay,
+		toTodayScreenLayout,
+		utcDatesForLocalDays,
+		type TodayViewModel
+	} from '$lib/today-view-model';
+	import type { DiaperType, EventDetail } from '$lib/types';
 	import { startSleep, stopSleep } from '$lib/sleep';
 	import { isOnline } from '$lib/online.svelte';
 	import { t } from '$lib/i18n/state.svelte';
@@ -44,16 +48,7 @@
 	let deleteConfirmEventId = $state<string | null>(null);
 	let deletePendingEventId = $state<string | null>(null);
 	let deleteActionError = $state('');
-	let longPressTrackingEventId = $state<string | null>(null);
-	let longPressTimer: ReturnType<typeof setTimeout> | null = null;
 	let eventsById: Record<string, EventResponse> = $state({});
-	const LONG_PRESS_MS = 500;
-	// A scroll/flick often keeps the touch over the same row the whole gesture (touch pointer
-	// events implicitly capture to their start element, so pointerleave never fires) — without
-	// this, any small drag-to-scroll that starts on a row reads as a tap and opens Edit.
-	const TAP_MOVE_TOLERANCE_PX = 10;
-	let pointerStartX = 0;
-	let pointerStartY = 0;
 
 	function emptyToday(): TodayViewModel {
 		return {
@@ -63,7 +58,8 @@
 			lastFeed: null,
 			lastDiaper: null,
 			diaperCounts: { total: 0, pee: 0, poop: 0, nothing: 0 },
-			events: []
+			events: [],
+			yesterdayEvents: []
 		};
 	}
 
@@ -86,11 +82,6 @@
 		});
 	});
 
-	/** UTC calendar date, matching the backend's day-boundary convention for `/events?date=`. */
-	function todayUtcDateString(): string {
-		return new Date().toISOString().slice(0, 10);
-	}
-
 	function syncActiveSleepState(todayResponse: Awaited<ReturnType<typeof getToday>>): void {
 		if (todayResponse.lastSleep?.isActive) {
 			activeSleepStartedAt = todayResponse.lastSleep.startedAt;
@@ -104,12 +95,25 @@
 
 	async function refreshTodayAndTimeline(): Promise<void> {
 		if (!baby) return;
-		const [todayResponse, events] = await Promise.all([
-			getToday(baby.id),
-			getEvents(baby.id, todayUtcDateString())
+		const babyId = baby.id;
+		// Read once, so the fetch window and the split that buckets its results can't straddle a
+		// local midnight. Deliberately not the `now` $state: this runs from an $effect, and reading
+		// a rune here would make the refresh a dependency of the minute-tick.
+		const at = new Date();
+		// Yesterday is fetched alongside today so the timeline still has something to show in the
+		// small hours; it rides the same round trip rather than lazy-loading on scroll. Three
+		// `/events` calls, not two — see `utcDatesForLocalDays`. Nested `Promise.all` rather than one
+		// flat spread so the outer result stays a typed tuple.
+		const [todayResponse, eventPages] = await Promise.all([
+			getToday(babyId),
+			Promise.all(utcDatesForLocalDays(at, 2).map((date) => getEvents(babyId, date)))
 		]);
-		eventsById = Object.fromEntries(events.map((event) => [event.id, event]));
-		today = buildTodayViewModel(todayResponse, events);
+		const allEvents = eventPages.flat();
+		const { todayEvents, yesterdayEvents } = splitByLocalDay(allEvents, at);
+		// Keyed off everything fetched, not just the two rendered days: cheap, and it keeps the map
+		// aligned with whatever the timeline can reach.
+		eventsById = Object.fromEntries(allEvents.map((event) => [event.id, event]));
+		today = buildTodayViewModel(todayResponse, todayEvents, yesterdayEvents);
 		syncActiveSleepState(todayResponse);
 		// Stamped here, not in `refresh()`, so every fetch path feeds the resume throttle — a
 		// stop-sleep or delete refetch is just as good as a resume refetch for freshness.
@@ -166,7 +170,9 @@
 	});
 
 	const online = $derived(isOnline());
-	const hasEvents = $derived(today.events.length > 0);
+	/** Which of the screen's three blocks appear. See `toTodayScreenLayout` for why the empty card
+	 *  and the stat row answer to different day scopes. */
+	const layout = $derived(toTodayScreenLayout(today));
 
 	function breastSideLabel(side: 'left' | 'right'): string {
 		return side === 'left' ? t().today.breast.left : t().today.breast.right;
@@ -180,18 +186,6 @@
 		if (!active || active.isPaused || !active.currentSideStartedAt) return '';
 		return formatElapsedSince(active.currentSideStartedAt, now);
 	});
-
-	function eventIconBackground(kind: string): string {
-		switch (kind) {
-			case 'bottle':
-			case 'breastfeed':
-				return 'rgba(227,160,114,0.18)';
-			case 'sleep':
-				return 'rgba(143,184,168,0.18)';
-			default:
-				return 'rgba(255,255,255,0.08)';
-		}
-	}
 
 	function handleAvatarClick() {
 		goto(resolve('/settings'));
@@ -231,39 +225,11 @@
 		goto(resolve('/log/diaper'));
 	}
 
-	function clearLongPressTimer(): void {
-		if (longPressTimer) {
-			clearTimeout(longPressTimer);
-			longPressTimer = null;
-		}
-	}
-
-	function handleTimelineRowPointerDown(eventId: string, event: PointerEvent): void {
-		if (deletePendingEventId || deleteConfirmEventId) return;
-		clearLongPressTimer();
-		longPressTrackingEventId = eventId;
-		pointerStartX = event.clientX;
-		pointerStartY = event.clientY;
-		longPressTimer = setTimeout(() => {
-			if (longPressTrackingEventId !== eventId) return;
-			deleteConfirmEventId = eventId;
-			deleteActionError = '';
-			longPressTrackingEventId = null;
-			longPressTimer = null;
-		}, LONG_PRESS_MS);
-	}
-
-	function handleTimelineRowPointerMove(eventId: string, event: PointerEvent): void {
-		if (longPressTrackingEventId !== eventId) return;
-		const dx = event.clientX - pointerStartX;
-		const dy = event.clientY - pointerStartY;
-		if (Math.hypot(dx, dy) > TAP_MOVE_TOLERANCE_PX) cancelTimelineRowLongPress(eventId);
-	}
-
-	function cancelTimelineRowLongPress(eventId: string): void {
-		if (longPressTrackingEventId !== eventId) return;
-		longPressTrackingEventId = null;
-		clearLongPressTimer();
+	/** `Timeline` recognises the gesture; the route only decides what a completed long press
+	 *  means — open the delete confirmation on that row, clearing any error from a previous try. */
+	function handleEventLongPress(eventId: string): void {
+		deleteConfirmEventId = eventId;
+		deleteActionError = '';
 	}
 
 	function diaperTypeToFlags(diaperType: DiaperType): { pee: boolean; poop: boolean } {
@@ -279,10 +245,9 @@
 		}
 	}
 
-	function handleTimelineRowPointerUp(eventId: string, kind: string): void {
-		const wasTrackingLongPress = longPressTrackingEventId === eventId;
-		cancelTimelineRowLongPress(eventId);
-		if (!wasTrackingLongPress || deletePendingEventId || deleteConfirmEventId) return;
+	/** Opens the matching Edit screen, prefilled from the cached response rather than refetched.
+	 *  `Timeline` has already established that this was a tap and not a drag or a long press. */
+	function handleEventTap(eventId: string, kind: EventDetail['kind']): void {
 		const event = eventsById[eventId];
 		if (!event) return;
 
@@ -342,26 +307,6 @@
 			deletePendingEventId = null;
 		}
 	}
-
-	$effect(() => {
-		return () => clearLongPressTimer();
-	});
-
-	$effect(() => {
-		const handlePointerDown = (event: PointerEvent) => {
-			const activeDeleteId = deleteConfirmEventId;
-			if (!activeDeleteId) return;
-			const target = event.target;
-			if (!(target instanceof Element)) return;
-			const activeRow = document.querySelector(`[data-event-id="${activeDeleteId}"]`);
-			if (activeRow instanceof Element && !activeRow.contains(target)) {
-				cancelDeleteConfirm();
-			}
-		};
-
-		window.addEventListener('pointerdown', handlePointerDown);
-		return () => window.removeEventListener('pointerdown', handlePointerDown);
-	});
 </script>
 
 {#if status === 'ready' && baby}
@@ -470,7 +415,7 @@
 
 			<!-- A running session is current by definition, so it shows even on a day with no logged
 			     events yet — which is what a feed started before midnight looks like after it. -->
-			{#if hasEvents || today.activeBreastfeed}
+			{#if layout.showStats}
 				<div class="stat-row">
 					{#if today.activeBreastfeed}
 						<div class="stat-card active-feed" class:paused={today.activeBreastfeed.isPaused}>
@@ -520,7 +465,7 @@
 				</div>
 			{/if}
 
-			{#if !today.awakeSince && !hasEvents && !today.activeBreastfeed}
+			{#if layout.showEmptyCard}
 				<div class="empty-card">
 					<SleepIcon size={34} color="rgba(143,184,168,0.5)" />
 					<div class="empty-title">{t().today.empty.title}</div>
@@ -528,79 +473,15 @@
 				</div>
 			{/if}
 
-			{#if hasEvents}
-				<div class="timeline">
-					<div class="timeline-header">
-						<span class="timeline-title">{t().today.timeline.heading}</span>
-						<span class="timeline-see-all">{t().today.timeline.seeAll}</span>
-					</div>
-					<div class="timeline-list">
-						{#each today.events as event (event.id)}
-							<div
-								class="timeline-row"
-								role="listitem"
-								data-event-id={event.id}
-								onpointerdown={(e) => handleTimelineRowPointerDown(event.id, e)}
-								onpointermove={(e) => handleTimelineRowPointerMove(event.id, e)}
-								onpointerup={() => handleTimelineRowPointerUp(event.id, event.detail.kind)}
-								onpointerleave={() => cancelTimelineRowLongPress(event.id)}
-								onpointercancel={() => cancelTimelineRowLongPress(event.id)}
-							>
-								<span class="timeline-time">{formatEventTime(event)}</span>
-								<div
-									class="timeline-icon"
-									style:background={eventIconBackground(event.detail.kind)}
-								>
-									{#if event.detail.kind === 'sleep'}
-										<SleepIcon size={14} />
-									{:else if event.detail.kind === 'breastfeed'}
-										<BreastIcon size={14} color="var(--color-peach)" />
-									{:else if event.detail.kind === 'bottle'}
-										<BottleIcon size={14} />
-									{:else}
-										<DiaperIcon size={14} />
-									{/if}
-								</div>
-								{#if deleteConfirmEventId === event.id}
-									<div class="timeline-confirm">
-										<span class="timeline-confirm-label"
-											>{t().today.timeline.confirmDeletePrompt}</span
-										>
-										<div class="timeline-confirm-actions">
-											<button
-												type="button"
-												class="timeline-confirm-button"
-												onclick={cancelDeleteConfirm}
-												disabled={deletePendingEventId === event.id}
-											>
-												{t().today.timeline.cancelDelete}
-											</button>
-											<button
-												type="button"
-												class="timeline-confirm-button danger"
-												onclick={() => confirmDeleteEvent(event.id)}
-												disabled={deletePendingEventId === event.id}
-											>
-												{deletePendingEventId === event.id
-													? t().today.timeline.deleting
-													: t().today.timeline.confirmDelete}
-											</button>
-										</div>
-									</div>
-								{:else}
-									<span class="timeline-description">{formatEventDescription(event.detail)}</span>
-									<Avatar
-										initial={event.loggedByInitial}
-										size={22}
-										background="#34383c"
-										fontSize={10.5}
-									/>
-								{/if}
-							</div>
-						{/each}
-					</div>
-				</div>
-			{/if}
+			<Timeline
+				sections={layout.sections}
+				{deleteConfirmEventId}
+				{deletePendingEventId}
+				onEventTap={handleEventTap}
+				onEventLongPress={handleEventLongPress}
+				onCancelDelete={cancelDeleteConfirm}
+				onConfirmDelete={confirmDeleteEvent}
+			/>
 			{#if deleteActionError}
 				<p role="alert" class="error">{deleteActionError}</p>
 			{/if}
@@ -825,125 +706,6 @@
 		display: grid;
 		grid-template-columns: repeat(3, 1fr);
 		gap: 10px;
-	}
-
-	.timeline-header {
-		display: flex;
-		align-items: center;
-		justify-content: space-between;
-		margin-bottom: 10px;
-	}
-
-	.timeline-title {
-		font-size: 17px;
-		font-weight: 700;
-		color: var(--color-text-primary);
-	}
-
-	.timeline-see-all {
-		font-size: 13px;
-		font-weight: 600;
-		color: var(--color-sage);
-	}
-
-	/* The grid lives here, on the list, so all rows share one set of column tracks and the time
-	   column can size to its own content (`auto`) while staying aligned across rows. A per-row grid
-	   would have to hard-code that width in px — and the right number depends on whether the
-	   remote-loaded Inter or a system fallback is rendering. */
-	/* The column gutter is declared here rather than on the row: in a subgridded axis the gutters
-	   come from the parent grid, and whether a subgrid's own `gap` may override that is the one
-	   part of the spec worth not betting on. Setting it on the parent is correct either way. */
-	.timeline-list {
-		display: grid;
-		grid-template-columns: auto 26px minmax(0, 1fr) 22px;
-		column-gap: 8px;
-	}
-
-	/* `subgrid` keeps the row a real box — border, padding and pointer handlers all still work —
-	   while its columns come from the list above, so every row puts its start time and icon on the
-	   same x regardless of how long each row's details text is. */
-	.timeline-row {
-		display: grid;
-		grid-column: 1 / -1;
-		grid-template-columns: subgrid;
-		align-items: center;
-		padding: 10px 0;
-		border-bottom: 1px solid rgba(255, 255, 255, 0.06);
-		user-select: none;
-		-webkit-user-select: none;
-		touch-action: manipulation;
-	}
-
-	.timeline-row:last-child {
-		border-bottom: none;
-	}
-
-	/* Tabular figures keep the two clock times from shifting against each other as digits change,
-	   so the `auto` column above doesn't resize as the timeline updates. */
-	.timeline-time {
-		font-size: 12.5px;
-		color: var(--color-text-tertiary);
-		font-variant-numeric: tabular-nums;
-		white-space: nowrap;
-	}
-
-	.timeline-icon {
-		width: 26px;
-		height: 26px;
-		border-radius: 999px;
-		display: flex;
-		align-items: center;
-		justify-content: center;
-	}
-
-	.timeline-description {
-		font-size: 14.5px;
-		color: #e5e3df;
-		min-width: 0;
-		overflow: hidden;
-		text-overflow: ellipsis;
-		white-space: nowrap;
-	}
-
-	/* Replaces the description and the avatar both, so it has to span their two columns — under
-	   the grid an unspanned confirm block would squeeze into the description column alone. */
-	.timeline-confirm {
-		grid-column: 3 / -1;
-		display: flex;
-		align-items: center;
-		justify-content: space-between;
-		gap: 10px;
-	}
-
-	.timeline-confirm-label {
-		font-size: 13px;
-		color: var(--color-text-secondary);
-	}
-
-	.timeline-confirm-actions {
-		display: flex;
-		gap: 8px;
-	}
-
-	.timeline-confirm-button {
-		border: 1px solid rgba(255, 255, 255, 0.2);
-		background: transparent;
-		color: var(--color-text-primary);
-		border-radius: var(--radius-pill);
-		padding: 4px 10px;
-		font-size: 12px;
-		font-weight: 600;
-		cursor: pointer;
-	}
-
-	.timeline-confirm-button:disabled {
-		opacity: 0.6;
-		cursor: default;
-	}
-
-	.timeline-confirm-button.danger {
-		border-color: var(--color-danger);
-		color: var(--color-danger);
 	}
 
 	.error {
