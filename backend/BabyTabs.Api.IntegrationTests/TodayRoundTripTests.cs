@@ -51,7 +51,7 @@ public class TodayRoundTripTests : IClassFixture<AuthApiFactory>
         await using var db = new AppDbContext(options);
         var service = new EfEventService(db, TimeProvider.System, NullLogger<EfEventService>.Instance);
 
-        var result = await service.GetTodayAsync(userId, babyId, TestContext.Current.CancellationToken);
+        var result = await service.GetTodayAsync(userId, babyId, ct: TestContext.Current.CancellationToken);
 
         Assert.True(result.TryGetValue(out _, out _));
         Assert.Equal(ExpectedTodayCommandCount, counter.Count);

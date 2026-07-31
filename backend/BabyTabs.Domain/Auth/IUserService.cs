@@ -6,7 +6,7 @@ using BabyTabs.Domain.Common;
 public interface IUserService
 {
     /// <summary>
-    /// Updates the display name, language, and timezone for the specified user id (whole-profile
+    /// Updates the display name and language for the specified user id (whole-profile
     /// replace, not a partial patch). Returns <see cref="NotFoundException"/> when the user does
     /// not exist.
     /// </summary>
@@ -14,7 +14,6 @@ public interface IUserService
         Guid userId,
         string name,
         string language,
-        string timezone,
         CancellationToken ct = default);
 
     /// <summary>Looks up a user by id, or <see langword="null"/> if no such user exists.</summary>

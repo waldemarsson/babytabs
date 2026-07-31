@@ -1,6 +1,12 @@
-// The suite pins TZ=Europe/Stockholm (see vite.config.ts), so every local-time expectation below
-// is CEST (UTC+2) for these July dates. Deliberately not UTC: `formatBabyAge` reconciles a UTC
-// calendar birth date against a local-time `now`, and at UTC that reconciliation is a no-op.
+// The suite pins the simulated *device* zone to Pacific/Auckland (`TEST_DEVICE_ZONE` in
+// vite.config.ts) — deliberately not the app's own Europe/Stockholm, so a helper that reads the
+// device zone by mistake fails here instead of passing by coincidence. Two kinds of expectation
+// live below and must not be conflated:
+//
+//   - Stockholm (UTC+2 in July, UTC+1 in January) for anything pinned to the app zone:
+//     `formatClockTime`, `formatEventTime`, `formatBabyAge`.
+//   - Auckland (UTC+12 in July) for the three deliberately device-local functions: `greeting` and
+//     the `datetime-local` pair.
 import { describe, expect, it } from 'vitest';
 import {
 	formatBabyAge,
@@ -57,16 +63,42 @@ describe('formatElapsedSince / formatRelativeTime', () => {
 });
 
 describe('clock and datetime-local values', () => {
-	it('renders a 24-hour local clock time', () => {
+	// Pinned to the app zone: the device is in Auckland, where all three of these instants read as
+	// a different hour (and often a different day).
+	it('renders a 24-hour Stockholm clock time in summer', () => {
 		expect(formatClockTime('2026-07-30T12:05:00Z')).toBe('14:05');
 	});
 
-	it('converts an instant to a local datetime-local input value', () => {
-		expect(toDatetimeLocalValue('2026-07-30T12:05:00Z')).toBe('2026-07-30T14:05');
+	it('renders a 24-hour Stockholm clock time in winter', () => {
+		expect(formatClockTime('2026-01-15T12:05:00Z')).toBe('13:05');
+	});
+
+	it('renders both sides of the spring-forward transition', () => {
+		expect(formatClockTime('2026-03-29T00:59:00Z')).toBe('01:59');
+		expect(formatClockTime('2026-03-29T01:00:00Z')).toBe('03:00');
+	});
+
+	it('renders midnight as 00:xx, not 24:xx', () => {
+		// 22:05Z is 00:05 in Stockholm. `hour12: false` has a long history of resolving to the h24
+		// cycle for some locales, which renders midnight as "24:05" — pinned because the timeline's
+		// small-hours rows are exactly where that would show.
+		expect(formatClockTime('2026-07-30T22:05:00Z')).toBe('00:05');
+		expect(formatClockTime('2026-01-15T23:00:00Z')).toBe('00:00');
+	});
+
+	it('renders both passes through the repeated fall-back hour', () => {
+		expect(formatClockTime('2026-10-25T00:30:00Z')).toBe('02:30');
+		expect(formatClockTime('2026-10-25T01:30:00Z')).toBe('02:30');
+	});
+
+	// Device-local by design (see format.ts) — so on an Auckland device these read as UTC+12,
+	// and that is the assertion, not a bug to "fix" by pinning them.
+	it('converts an instant to a device-local datetime-local input value', () => {
+		expect(toDatetimeLocalValue('2026-07-30T12:05:00Z')).toBe('2026-07-31T00:05');
 	});
 
 	it('round-trips a datetime-local input value back to an instant', () => {
-		expect(fromDatetimeLocalValue('2026-07-30T14:05')).toBe('2026-07-30T12:05:00.000Z');
+		expect(fromDatetimeLocalValue('2026-07-31T00:05')).toBe('2026-07-30T12:05:00.000Z');
 	});
 });
 
@@ -156,12 +188,16 @@ describe('formatBabyAge', () => {
 		expect(formatBabyAge('2026-08-30', new Date(2026, 6, 30, 12, 0))).toBe('Newborn');
 	});
 
-	// The reconciliation this function exists for: just after local midnight, the instant is still
-	// "yesterday" in UTC. Comparing the UTC calendar day of `now` against the birth date would
-	// report Newborn a day late. This assertion is a no-op under TZ=UTC.
-	it('uses the local calendar day of `now`, not its UTC day', () => {
-		expect(formatBabyAge('2026-07-30', new Date(2026, 6, 30, 0, 30))).toBe('Newborn');
-		expect(formatBabyAge('2026-07-30', new Date(2026, 6, 31, 0, 30))).toBe('1d');
+	// The reconciliation this function exists for, in both directions it can be got wrong.
+	it("uses the Stockholm calendar day of `now`, not the device zone's", () => {
+		// 15:00 in Stockholm on the 30th, but already 01:00 on the 31st on an Auckland device: the
+		// baby is still a newborn.
+		expect(formatBabyAge('2026-07-30', new Date('2026-07-30T13:00:00Z'))).toBe('Newborn');
+	});
+
+	it('uses the Stockholm calendar day of `now`, not its UTC day', () => {
+		// 00:30 in Stockholm on the 31st while UTC is still on the 30th: the baby has turned a day.
+		expect(formatBabyAge('2026-07-30', new Date('2026-07-30T22:30:00Z'))).toBe('1d');
 	});
 });
 

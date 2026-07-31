@@ -5,6 +5,7 @@ using System.Net.Http.Json;
 using BabyTabs.Api.Auth;
 using BabyTabs.Api.Babies;
 using BabyTabs.Api.Events;
+using BabyTabs.Domain.Common;
 using BabyTabs.Domain.Events;
 
 /// <summary>HTTP integration tests for <c>POST /api/v1/babies/{babyId}/diapers</c>.</summary>
@@ -35,8 +36,8 @@ public class DiaperEndpointsTests : IClassFixture<AuthApiFactory>
         Assert.Equal(0, todayBody.DiaperCounts.Poop);
         Assert.Equal(0, todayBody.DiaperCounts.Nothing);
 
-        var utcToday = DateTime.UtcNow.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture);
-        var events = await client.GetAsync($"/api/v1/babies/{babyId}/events?date={utcToday}", TestContext.Current.CancellationToken);
+        var timelineDate = AppTimeZone.ToAppDate(DateTimeOffset.UtcNow).ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture);
+        var events = await client.GetAsync($"/api/v1/babies/{babyId}/events?date={timelineDate}", TestContext.Current.CancellationToken);
         var eventList = await events.Content.ReadFromJsonAsync<EventResponse[]>(AuthApiFactory.JsonOptions, TestContext.Current.CancellationToken);
         var singleEvent = Assert.Single(eventList!);
         var eventDetail = Assert.IsType<DiaperDetailResponse>(singleEvent.Detail);
@@ -168,7 +169,7 @@ public class DiaperEndpointsTests : IClassFixture<AuthApiFactory>
         var antiforgery = await client.GetFromJsonAsync<AntiforgeryTokenResponse>("/api/v1/auth/antiforgery");
         using var request = new HttpRequestMessage(HttpMethod.Patch, "/api/v1/auth/me")
         {
-            Content = JsonContent.Create(new { name, language = "en", timezone = "UTC" })
+            Content = JsonContent.Create(new { name, language = "en" })
         };
         request.Headers.Add("X-CSRF-TOKEN", antiforgery!.Token);
         var response = await client.SendAsync(request);

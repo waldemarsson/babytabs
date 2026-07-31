@@ -31,7 +31,6 @@ function me(overrides: Partial<MeResponse> = {}): MeResponse {
 		email: 'ada@example.com',
 		name: 'Ada',
 		language: 'en',
-		timezone: 'Europe/Stockholm',
 		household: { id: 'h1', memberCount: 2, babyCount: 1 },
 		...overrides
 	};

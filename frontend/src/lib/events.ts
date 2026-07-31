@@ -68,8 +68,14 @@ export interface EventResponse {
 	loggedByName: string | null;
 }
 
-export async function getToday(babyId: string): Promise<TodayResponse> {
-	const res = await fetch(`${API}/babies/${babyId}/today`);
+/** `date` scopes the day-scoped part of the summary — `diaperCounts` — to that Stockholm calendar
+ *  date. A caller rendering a timeline alongside it passes the same date it fetched the timeline
+ *  for, so the count and the rows beneath it cannot describe different days when the device and
+ *  server clocks disagree. Omit it when only the not-day-scoped fields (`lastSleep`, `lastFeed`,
+ *  `lastDiaper`) are read; the server then answers for its own Stockholm today. */
+export async function getToday(babyId: string, date?: string): Promise<TodayResponse> {
+	const query = date ? `?date=${date}` : '';
+	const res = await fetch(`${API}/babies/${babyId}/today${query}`);
 	if (!res.ok) {
 		throw new Error(await parseErrorMessage(res));
 	}

@@ -32,6 +32,7 @@ public static class EventEndpoints
 
     private static async Task<IResult> GetTodayAsync(
         Guid babyId,
+        string? date,
         ClaimsPrincipal user,
         IEventService eventService,
         CancellationToken cancellationToken)
@@ -41,7 +42,21 @@ public static class EventEndpoints
             return Results.Unauthorized();
         }
 
-        var result = await eventService.GetTodayAsync(userId, babyId, cancellationToken);
+        // Optional: a client rendering a timeline alongside this summary passes the same Stockholm
+        // date it asked `/events` for, so the diaper tally and those rows can't describe different
+        // days if the two clocks disagree. Omitting it keeps the endpoint's standalone meaning.
+        DateOnly? forDate = null;
+        if (date is not null)
+        {
+            if (!DateOnly.TryParseExact(date, "yyyy-MM-dd", out var parsedDate))
+            {
+                return ValidationException.ForField("date", "date must be formatted as YYYY-MM-DD.").ToProblem();
+            }
+
+            forDate = parsedDate;
+        }
+
+        var result = await eventService.GetTodayAsync(userId, babyId, forDate, cancellationToken);
         return await result.ToHttpResultAsync(summary => Task.FromResult(Results.Ok(ToTodayResponse(summary))));
     }
 

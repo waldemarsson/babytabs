@@ -6,9 +6,12 @@ using BabyTabs.Api.Auth;
 using BabyTabs.Domain.Common;
 using BabyTabs.Domain.Events;
 using BabyTabs.Domain.Households;
+using BabyTabs.Infrastructure.Events;
 using BabyTabs.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging.Abstractions;
+using Microsoft.Extensions.Time.Testing;
 
 /// <summary>Integration tests for <see cref="IEventService"/> backed by EF Core + Postgres.</summary>
 public class EventServiceTests : IClassFixture<AuthApiFactory>
@@ -24,7 +27,7 @@ public class EventServiceTests : IClassFixture<AuthApiFactory>
         using var scope = _factory.Services.CreateScope();
         var service = scope.ServiceProvider.GetRequiredService<IEventService>();
 
-        var result = await service.GetTodayAsync(userId, babyId, TestContext.Current.CancellationToken);
+        var result = await service.GetTodayAsync(userId, babyId, ct: TestContext.Current.CancellationToken);
 
         Assert.True(result.TryGetValue(out var summary, out _));
         Assert.Null(summary.LastSleep);
@@ -49,7 +52,7 @@ public class EventServiceTests : IClassFixture<AuthApiFactory>
         using var scope = _factory.Services.CreateScope();
         var service = scope.ServiceProvider.GetRequiredService<IEventService>();
 
-        var result = await service.GetTodayAsync(userId, babyId, TestContext.Current.CancellationToken);
+        var result = await service.GetTodayAsync(userId, babyId, ct: TestContext.Current.CancellationToken);
 
         Assert.True(result.TryGetValue(out var summary, out _));
         Assert.NotNull(summary.LastSleep);
@@ -73,7 +76,7 @@ public class EventServiceTests : IClassFixture<AuthApiFactory>
         using var scope = _factory.Services.CreateScope();
         var service = scope.ServiceProvider.GetRequiredService<IEventService>();
 
-        var result = await service.GetTodayAsync(userId, babyId, TestContext.Current.CancellationToken);
+        var result = await service.GetTodayAsync(userId, babyId, ct: TestContext.Current.CancellationToken);
 
         Assert.True(result.TryGetValue(out var summary, out _));
         Assert.True(summary.LastSleep!.IsActive);
@@ -90,7 +93,7 @@ public class EventServiceTests : IClassFixture<AuthApiFactory>
         using var scope = _factory.Services.CreateScope();
         var service = scope.ServiceProvider.GetRequiredService<IEventService>();
 
-        var result = await service.GetTodayAsync(userId, babyId, TestContext.Current.CancellationToken);
+        var result = await service.GetTodayAsync(userId, babyId, ct: TestContext.Current.CancellationToken);
 
         Assert.True(result.TryGetValue(out var summary, out _));
         var bottle = Assert.IsType<BottleFeedSummary>(summary.LastFeed);
@@ -111,7 +114,7 @@ public class EventServiceTests : IClassFixture<AuthApiFactory>
         using var scope = _factory.Services.CreateScope();
         var service = scope.ServiceProvider.GetRequiredService<IEventService>();
 
-        var result = await service.GetTodayAsync(userId, babyId, TestContext.Current.CancellationToken);
+        var result = await service.GetTodayAsync(userId, babyId, ct: TestContext.Current.CancellationToken);
 
         Assert.True(result.TryGetValue(out var summary, out _));
         var breast = Assert.IsType<BreastFeedSummary>(summary.LastFeed);
@@ -132,7 +135,7 @@ public class EventServiceTests : IClassFixture<AuthApiFactory>
         using var scope = _factory.Services.CreateScope();
         var service = scope.ServiceProvider.GetRequiredService<IEventService>();
 
-        var result = await service.GetTodayAsync(userId, babyId, TestContext.Current.CancellationToken);
+        var result = await service.GetTodayAsync(userId, babyId, ct: TestContext.Current.CancellationToken);
 
         Assert.True(result.TryGetValue(out var summary, out _));
         var breast = Assert.IsType<BreastFeedSummary>(summary.LastFeed);
@@ -171,7 +174,7 @@ public class EventServiceTests : IClassFixture<AuthApiFactory>
         using var scope = _factory.Services.CreateScope();
         var service = scope.ServiceProvider.GetRequiredService<IEventService>();
 
-        var result = await service.GetTodayAsync(userId, babyId, TestContext.Current.CancellationToken);
+        var result = await service.GetTodayAsync(userId, babyId, ct: TestContext.Current.CancellationToken);
 
         Assert.True(result.TryGetValue(out var summary, out _));
         Assert.Equal("right", summary.SuggestedNextBreastSide);
@@ -210,7 +213,7 @@ public class EventServiceTests : IClassFixture<AuthApiFactory>
         using var scope = _factory.Services.CreateScope();
         var service = scope.ServiceProvider.GetRequiredService<IEventService>();
 
-        var result = await service.GetTodayAsync(userId, babyId, TestContext.Current.CancellationToken);
+        var result = await service.GetTodayAsync(userId, babyId, ct: TestContext.Current.CancellationToken);
 
         Assert.True(result.TryGetValue(out var summary, out _));
         Assert.Equal("right", summary.SuggestedNextBreastSide);
@@ -226,7 +229,7 @@ public class EventServiceTests : IClassFixture<AuthApiFactory>
         using var scope = _factory.Services.CreateScope();
         var service = scope.ServiceProvider.GetRequiredService<IEventService>();
 
-        var result = await service.GetTodayAsync(userId, babyId, TestContext.Current.CancellationToken);
+        var result = await service.GetTodayAsync(userId, babyId, ct: TestContext.Current.CancellationToken);
 
         Assert.True(result.TryGetValue(out var summary, out _));
         var breast = Assert.IsType<BreastFeedSummary>(summary.LastFeed);
@@ -249,7 +252,7 @@ public class EventServiceTests : IClassFixture<AuthApiFactory>
         using var scope = _factory.Services.CreateScope();
         var service = scope.ServiceProvider.GetRequiredService<IEventService>();
 
-        var result = await service.GetTodayAsync(userId, babyId, TestContext.Current.CancellationToken);
+        var result = await service.GetTodayAsync(userId, babyId, ct: TestContext.Current.CancellationToken);
 
         Assert.True(result.TryGetValue(out var summary, out _));
         Assert.Equal(expected, summary.LastDiaper!.DiaperType);
@@ -278,7 +281,7 @@ public class EventServiceTests : IClassFixture<AuthApiFactory>
         using var scope = _factory.Services.CreateScope();
         var service = scope.ServiceProvider.GetRequiredService<IEventService>();
 
-        var result = await service.GetTodayAsync(userId, babyId, TestContext.Current.CancellationToken);
+        var result = await service.GetTodayAsync(userId, babyId, ct: TestContext.Current.CancellationToken);
 
         Assert.True(result.TryGetValue(out var summary, out _));
         Assert.Equal(new DiaperCounts(5, 3, 2, 1), summary.DiaperCounts);
@@ -1259,7 +1262,7 @@ public class EventServiceTests : IClassFixture<AuthApiFactory>
             TestContext.Current.CancellationToken);
         Assert.True(dateResult.TryGetValue(out var dayEvents, out _));
         Assert.Empty(dayEvents);
-        var todayResult = await service.GetTodayAsync(userId, babyId, TestContext.Current.CancellationToken);
+        var todayResult = await service.GetTodayAsync(userId, babyId, ct: TestContext.Current.CancellationToken);
         Assert.True(todayResult.TryGetValue(out var summary, out _));
         Assert.Null(summary.LastDiaper);
         Assert.Equal(new DiaperCounts(0, 0, 0, 0), summary.DiaperCounts);
@@ -1345,7 +1348,7 @@ public class EventServiceTests : IClassFixture<AuthApiFactory>
 
         var deleted = await service.DeleteEventAsync(userId, eventId, TestContext.Current.CancellationToken);
         Assert.True(deleted.TryGetValue(out _, out _));
-        var today = await service.GetTodayAsync(userId, babyId, TestContext.Current.CancellationToken);
+        var today = await service.GetTodayAsync(userId, babyId, ct: TestContext.Current.CancellationToken);
 
         Assert.True(today.TryGetValue(out var summary, out _));
         Assert.Null(summary.LastFeed);
@@ -1386,7 +1389,7 @@ public class EventServiceTests : IClassFixture<AuthApiFactory>
         var detail = Assert.IsType<DiaperDetailRecord>(updated.Detail);
         Assert.Equal("nothing", detail.DiaperType);
 
-        var today = await service.GetTodayAsync(userId, babyId, TestContext.Current.CancellationToken);
+        var today = await service.GetTodayAsync(userId, babyId, ct: TestContext.Current.CancellationToken);
         Assert.True(today.TryGetValue(out var summary, out _));
         Assert.Equal("nothing", summary.LastDiaper!.DiaperType);
         Assert.Equal(new DiaperCounts(1, 0, 0, 1), summary.DiaperCounts);
@@ -1431,7 +1434,7 @@ public class EventServiceTests : IClassFixture<AuthApiFactory>
         var detail = Assert.IsType<BottleDetailRecord>(updated.Detail);
         Assert.Equal(120, detail.AmountMl);
 
-        var today = await service.GetTodayAsync(userId, babyId, TestContext.Current.CancellationToken);
+        var today = await service.GetTodayAsync(userId, babyId, ct: TestContext.Current.CancellationToken);
         Assert.True(today.TryGetValue(out var summary, out _));
         var bottle = Assert.IsType<BottleFeedSummary>(summary.LastFeed);
         Assert.Equal(120, bottle.AmountMl);
@@ -1509,7 +1512,7 @@ public class EventServiceTests : IClassFixture<AuthApiFactory>
         var detail = Assert.IsType<SleepDetailRecord>(updated.Detail);
         Assert.Equal(60, detail.DurationMinutes);
 
-        var today = await service.GetTodayAsync(userId, babyId, TestContext.Current.CancellationToken);
+        var today = await service.GetTodayAsync(userId, babyId, ct: TestContext.Current.CancellationToken);
         Assert.True(today.TryGetValue(out var summary, out _));
         Assert.Equal(60, summary.LastSleep!.DurationMinutes);
     }
@@ -1810,7 +1813,7 @@ public class EventServiceTests : IClassFixture<AuthApiFactory>
         using var scope = _factory.Services.CreateScope();
         var service = scope.ServiceProvider.GetRequiredService<IEventService>();
 
-        var result = await service.GetTodayAsync(userId, Guid.NewGuid(), TestContext.Current.CancellationToken);
+        var result = await service.GetTodayAsync(userId, Guid.NewGuid(), ct: TestContext.Current.CancellationToken);
 
         Assert.False(result.TryGetValue(out _, out var error));
         _ = Assert.IsType<NotFoundException>(error);
@@ -1824,7 +1827,7 @@ public class EventServiceTests : IClassFixture<AuthApiFactory>
         using var scope = _factory.Services.CreateScope();
         var service = scope.ServiceProvider.GetRequiredService<IEventService>();
 
-        var result = await service.GetTodayAsync(outsiderId, babyId, TestContext.Current.CancellationToken);
+        var result = await service.GetTodayAsync(outsiderId, babyId, ct: TestContext.Current.CancellationToken);
 
         Assert.False(result.TryGetValue(out _, out var error));
         _ = Assert.IsType<ForbiddenException>(error);
@@ -1851,12 +1854,12 @@ public class EventServiceTests : IClassFixture<AuthApiFactory>
     }
 
     [Fact]
-    public async Task GetEventsForDateAsync_Should_ExcludeEventsOutsideUtcDayBoundary()
+    public async Task GetEventsForDateAsync_Should_ExcludeEventsOutsideStockholmDayBoundary()
     {
         var (userId, babyId) = await CreateUserWithBabyAsync();
-        var dayStart = new DateTimeOffset(2026, 7, 2, 0, 0, 0, TimeSpan.Zero);
+        var (dayStart, dayEnd) = AppTimeZone.DayRange(new DateOnly(2026, 7, 2));
         await SeedEventAsync(babyId, userId, EventType.Diaper, dayStart.AddSeconds(-1), dayStart.AddSeconds(-1), SerializeDiaperData(new DiaperData(true, false)));
-        await SeedEventAsync(babyId, userId, EventType.Diaper, dayStart.AddDays(1), dayStart.AddDays(1), SerializeDiaperData(new DiaperData(true, false)));
+        await SeedEventAsync(babyId, userId, EventType.Diaper, dayEnd, dayEnd, SerializeDiaperData(new DiaperData(true, false)));
         using var scope = _factory.Services.CreateScope();
         var service = scope.ServiceProvider.GetRequiredService<IEventService>();
 
@@ -1864,6 +1867,157 @@ public class EventServiceTests : IClassFixture<AuthApiFactory>
 
         Assert.True(result.TryGetValue(out var events, out _));
         Assert.Empty(events);
+    }
+
+    [Fact]
+    public async Task GetEventsForDateAsync_Should_IncludeLateEveningUtcEvent_When_ItIsAfterStockholmMidnight()
+    {
+        // 23:30 UTC on 2026-07-01 is 01:30 Stockholm on 2026-07-02 (CEST) — the window where the
+        // UTC date and the Stockholm date disagree, and the one the old UTC-day query got wrong.
+        var (userId, babyId) = await CreateUserWithBabyAsync();
+        var at = new DateTimeOffset(2026, 7, 1, 23, 30, 0, TimeSpan.Zero);
+        await SeedEventAsync(babyId, userId, EventType.Diaper, at, at, SerializeDiaperData(new DiaperData(true, false)));
+        using var scope = _factory.Services.CreateScope();
+        var service = scope.ServiceProvider.GetRequiredService<IEventService>();
+
+        var onStockholmDay = await service.GetEventsForDateAsync(userId, babyId, new DateOnly(2026, 7, 2), TestContext.Current.CancellationToken);
+        var onUtcDay = await service.GetEventsForDateAsync(userId, babyId, new DateOnly(2026, 7, 1), TestContext.Current.CancellationToken);
+
+        Assert.True(onStockholmDay.TryGetValue(out var stockholmEvents, out _));
+        Assert.True(onUtcDay.TryGetValue(out var utcEvents, out _));
+        _ = Assert.Single(stockholmEvents);
+        Assert.Empty(utcEvents);
+    }
+
+    [Fact]
+    public async Task GetEventsForDateAsync_Should_IncludeLateStockholmEvening_When_ItIsStillTheSameStockholmDay()
+    {
+        // 21:30 UTC is 23:30 Stockholm on the same date — it must not leak into the next day.
+        var (userId, babyId) = await CreateUserWithBabyAsync();
+        var at = new DateTimeOffset(2026, 7, 2, 21, 30, 0, TimeSpan.Zero);
+        await SeedEventAsync(babyId, userId, EventType.Diaper, at, at, SerializeDiaperData(new DiaperData(true, false)));
+        using var scope = _factory.Services.CreateScope();
+        var service = scope.ServiceProvider.GetRequiredService<IEventService>();
+
+        var sameDay = await service.GetEventsForDateAsync(userId, babyId, new DateOnly(2026, 7, 2), TestContext.Current.CancellationToken);
+        var nextDay = await service.GetEventsForDateAsync(userId, babyId, new DateOnly(2026, 7, 3), TestContext.Current.CancellationToken);
+
+        Assert.True(sameDay.TryGetValue(out var sameDayEvents, out _));
+        Assert.True(nextDay.TryGetValue(out var nextDayEvents, out _));
+        _ = Assert.Single(sameDayEvents);
+        Assert.Empty(nextDayEvents);
+    }
+
+    [Theory]
+    [InlineData(2026, 7, 2)]
+    [InlineData(2026, 1, 15)]
+    [InlineData(2026, 3, 29)]
+    [InlineData(2026, 10, 25)]
+    public async Task GetEventsForDateAsync_Should_TreatBothStockholmMidnightsAsHalfOpen(int year, int month, int day)
+    {
+        var date = new DateOnly(year, month, day);
+        var (userId, babyId) = await CreateUserWithBabyAsync();
+        var (dayStart, dayEnd) = AppTimeZone.DayRange(date);
+        await SeedEventAsync(babyId, userId, EventType.Diaper, dayStart, dayStart, SerializeDiaperData(new DiaperData(true, false)));
+        await SeedEventAsync(babyId, userId, EventType.Diaper, dayEnd.AddMilliseconds(-1), dayEnd.AddMilliseconds(-1), SerializeDiaperData(new DiaperData(true, false)));
+        await SeedEventAsync(babyId, userId, EventType.Diaper, dayEnd, dayEnd, SerializeDiaperData(new DiaperData(false, true)));
+        using var scope = _factory.Services.CreateScope();
+        var service = scope.ServiceProvider.GetRequiredService<IEventService>();
+
+        var result = await service.GetEventsForDateAsync(userId, babyId, date, TestContext.Current.CancellationToken);
+        var nextResult = await service.GetEventsForDateAsync(userId, babyId, date.AddDays(1), TestContext.Current.CancellationToken);
+
+        Assert.True(result.TryGetValue(out var events, out _));
+        Assert.True(nextResult.TryGetValue(out var nextEvents, out _));
+        Assert.Equal(2, events.Count);
+        _ = Assert.Single(nextEvents);
+    }
+
+    [Fact]
+    public async Task GetTodayAsync_Should_CountTheSameDiapers_AsTheTimeline_When_ClockIsPastStockholmMidnight()
+    {
+        // 22:30 UTC on 2026-07-01 is already 2026-07-02 in Stockholm but still 2026-07-01 in UTC:
+        // the hours in which a UTC-day tally and a Stockholm-day timeline disagree.
+        var now = new DateTimeOffset(2026, 7, 1, 22, 30, 0, TimeSpan.Zero);
+        var (userId, babyId) = await CreateUserWithBabyAsync();
+        await SeedEventAsync(babyId, userId, EventType.Diaper, now.AddMinutes(-10), now.AddMinutes(-10), SerializeDiaperData(new DiaperData(true, false)));
+        await SeedEventAsync(babyId, userId, EventType.Diaper, now.AddMinutes(-5), now.AddMinutes(-5), SerializeDiaperData(new DiaperData(false, true)));
+        // Earlier on the *UTC* day but on the previous Stockholm day — counted by neither.
+        await SeedEventAsync(babyId, userId, EventType.Diaper, now.AddHours(-6), now.AddHours(-6), SerializeDiaperData(new DiaperData(true, true)));
+        using var scope = _factory.Services.CreateScope();
+        var service = CreateServiceWithClock(scope, now);
+
+        var today = await service.GetTodayAsync(userId, babyId, ct: TestContext.Current.CancellationToken);
+        var timeline = await service.GetEventsForDateAsync(
+            userId,
+            babyId,
+            AppTimeZone.ToAppDate(now),
+            TestContext.Current.CancellationToken);
+
+        Assert.True(today.TryGetValue(out var summary, out _));
+        Assert.True(timeline.TryGetValue(out var events, out _));
+        Assert.Equal(2, summary.DiaperCounts.Total);
+        Assert.Equal(summary.DiaperCounts.Total, events.Count(ev => ev.Type == EventType.Diaper));
+    }
+
+    [Fact]
+    public async Task GetTodayAsync_Should_CountTheRequestedDate_When_ItDisagreesWithTheServerClock()
+    {
+        // The client asks `/events` for a date resolved from *its* clock; if that clock is off, a
+        // server-resolved tally would describe a different day than the rows beneath it. Passing
+        // the date makes the two agree by construction.
+        var serverNow = new DateTimeOffset(2026, 7, 2, 12, 0, 0, TimeSpan.Zero);
+        var clientDate = new DateOnly(2026, 7, 1);
+        var (userId, babyId) = await CreateUserWithBabyAsync();
+        var onClientDate = new DateTimeOffset(2026, 7, 1, 9, 0, 0, TimeSpan.Zero);
+        await SeedEventAsync(babyId, userId, EventType.Diaper, onClientDate, onClientDate, SerializeDiaperData(new DiaperData(true, false)));
+        var onServerDate = new DateTimeOffset(2026, 7, 2, 9, 0, 0, TimeSpan.Zero);
+        await SeedEventAsync(babyId, userId, EventType.Diaper, onServerDate, onServerDate, SerializeDiaperData(new DiaperData(false, true)));
+        using var scope = _factory.Services.CreateScope();
+        var service = CreateServiceWithClock(scope, serverNow);
+
+        var requested = await service.GetTodayAsync(userId, babyId, clientDate, TestContext.Current.CancellationToken);
+        var timeline = await service.GetEventsForDateAsync(userId, babyId, clientDate, TestContext.Current.CancellationToken);
+
+        Assert.True(requested.TryGetValue(out var summary, out _));
+        Assert.True(timeline.TryGetValue(out var events, out _));
+        Assert.Equal(new DiaperCounts(1, 1, 0, 0), summary.DiaperCounts);
+        Assert.Equal(summary.DiaperCounts.Total, events.Count(ev => ev.Type == EventType.Diaper));
+    }
+
+    [Fact]
+    public async Task GetTodayAsync_Should_FallBackToTheServerStockholmToday_When_NoDateIsRequested()
+    {
+        var serverNow = new DateTimeOffset(2026, 7, 1, 22, 30, 0, TimeSpan.Zero);
+        var (userId, babyId) = await CreateUserWithBabyAsync();
+        // 00:30 Stockholm on 2026-07-02 — the server's Stockholm today at that instant.
+        await SeedEventAsync(babyId, userId, EventType.Diaper, serverNow, serverNow, SerializeDiaperData(new DiaperData(true, false)));
+        using var scope = _factory.Services.CreateScope();
+        var service = CreateServiceWithClock(scope, serverNow);
+
+        var result = await service.GetTodayAsync(userId, babyId, null, TestContext.Current.CancellationToken);
+
+        Assert.True(result.TryGetValue(out var summary, out _));
+        Assert.Equal(new DiaperCounts(1, 1, 0, 0), summary.DiaperCounts);
+    }
+
+    [Fact]
+    public async Task LogWeightAsync_Should_AcceptTheNewStockholmDate_When_ClockIsPastStockholmMidnightButBeforeUtcMidnight()
+    {
+        var now = new DateTimeOffset(2026, 7, 1, 22, 30, 0, TimeSpan.Zero);
+        var stockholmToday = AppTimeZone.ToAppDate(now);
+        Assert.Equal(new DateOnly(2026, 7, 2), stockholmToday);
+        var (userId, babyId) = await CreateUserWithBabyAsync();
+        using var scope = _factory.Services.CreateScope();
+        var service = CreateServiceWithClock(scope, now);
+
+        var accepted = await service.LogWeightAsync(userId, babyId, stockholmToday, 4200, null, TestContext.Current.CancellationToken);
+        var rejected = await service.LogWeightAsync(userId, babyId, stockholmToday.AddDays(1), 4200, null, TestContext.Current.CancellationToken);
+
+        Assert.True(accepted.TryGetValue(out var record, out _));
+        Assert.Equal(stockholmToday, record.MeasuredOn);
+        Assert.False(rejected.TryGetValue(out _, out var error));
+        _ = Assert.IsType<ValidationException>(error);
     }
 
     [Fact]
@@ -2289,6 +2443,15 @@ public class EventServiceTests : IClassFixture<AuthApiFactory>
         _ = await db.SaveChangesAsync();
         return seeded.Id;
     }
+
+    /// <summary>An event service whose clock is pinned to <paramref name="now"/>, for the cases that
+    /// turn on where "now" sits relative to Stockholm midnight. The factory's shared
+    /// <see cref="FakeTimeProvider"/> can't be moved backwards, so those tests get their own.</summary>
+    private static EfEventService CreateServiceWithClock(IServiceScope scope, DateTimeOffset now) =>
+        new(
+            scope.ServiceProvider.GetRequiredService<AppDbContext>(),
+            new FakeTimeProvider(now),
+            NullLogger<EfEventService>.Instance);
 
     private async Task<(Guid UserId, Guid BabyId)> CreateUserWithBabyAsync()
     {

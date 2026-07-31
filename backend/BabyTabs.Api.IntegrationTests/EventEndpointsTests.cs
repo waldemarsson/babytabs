@@ -6,6 +6,7 @@ using BabyTabs.Api.Auth;
 using BabyTabs.Api.Babies;
 using BabyTabs.Api.Events;
 using BabyTabs.Api.Households;
+using BabyTabs.Domain.Common;
 using BabyTabs.Domain.Events;
 using BabyTabs.Infrastructure.Persistence;
 using Microsoft.AspNetCore.Mvc;
@@ -82,6 +83,47 @@ public class EventEndpointsTests : IClassFixture<AuthApiFactory>
         var response = await client.GetAsync($"/api/v1/babies/{Guid.NewGuid()}/today", TestContext.Current.CancellationToken);
 
         Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
+    }
+
+    [Fact]
+    public async Task GetToday_Should_ScopeDiaperCountsToTheRequestedDate()
+    {
+        var (client, babyId) = await SignInWithBabyAsync();
+        var at = new DateTimeOffset(2026, 7, 2, 9, 0, 0, TimeSpan.Zero);
+        _ = await SeedEventAsync(babyId, EventType.Diaper, at, at, """{"pee":true,"poop":false}""");
+
+        var onThatDate = await client.GetAsync($"/api/v1/babies/{babyId}/today?date=2026-07-02", TestContext.Current.CancellationToken);
+        var onAnotherDate = await client.GetAsync($"/api/v1/babies/{babyId}/today?date=2026-07-03", TestContext.Current.CancellationToken);
+
+        Assert.Equal(HttpStatusCode.OK, onThatDate.StatusCode);
+        var counted = await onThatDate.Content.ReadFromJsonAsync<TodayResponse>(AuthApiFactory.JsonOptions, TestContext.Current.CancellationToken);
+        var notCounted = await onAnotherDate.Content.ReadFromJsonAsync<TodayResponse>(AuthApiFactory.JsonOptions, TestContext.Current.CancellationToken);
+        Assert.Equal(1, counted!.DiaperCounts.Total);
+        Assert.Equal(0, notCounted!.DiaperCounts.Total);
+    }
+
+    [Fact]
+    public async Task GetToday_Should_ReturnValidationProblem_When_DateIsMalformed()
+    {
+        var (client, babyId) = await SignInWithBabyAsync();
+
+        var response = await client.GetAsync($"/api/v1/babies/{babyId}/today?date=not-a-date", TestContext.Current.CancellationToken);
+
+        Assert.Equal(HttpStatusCode.UnprocessableEntity, response.StatusCode);
+        var problem = await response.Content.ReadFromJsonAsync<ValidationProblemDetails>(TestContext.Current.CancellationToken);
+        Assert.True(problem!.Errors.ContainsKey("date"));
+    }
+
+    [Fact]
+    public async Task GetToday_Should_Succeed_When_NoDateIsSupplied()
+    {
+        var (client, babyId) = await SignInWithBabyAsync();
+
+        var response = await client.GetAsync($"/api/v1/babies/{babyId}/today", TestContext.Current.CancellationToken);
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        var body = await response.Content.ReadFromJsonAsync<TodayResponse>(AuthApiFactory.JsonOptions, TestContext.Current.CancellationToken);
+        Assert.Equal(0, body!.DiaperCounts.Total);
     }
 
     [Fact]
@@ -167,17 +209,33 @@ public class EventEndpointsTests : IClassFixture<AuthApiFactory>
     }
 
     [Fact]
-    public async Task GetEvents_Should_ExcludeEventsOutsideUtcDayBoundary()
+    public async Task GetEvents_Should_ExcludeEventsOutsideStockholmDayBoundary()
     {
         var (client, babyId) = await SignInWithBabyAsync();
-        var dayStart = new DateTimeOffset(2026, 7, 2, 0, 0, 0, TimeSpan.Zero);
+        var (dayStart, dayEnd) = AppTimeZone.DayRange(new DateOnly(2026, 7, 2));
         _ = await SeedEventAsync(babyId, EventType.Diaper, dayStart.AddSeconds(-1), dayStart.AddSeconds(-1), """{"pee":true,"poop":false}""");
-        _ = await SeedEventAsync(babyId, EventType.Diaper, dayStart.AddDays(1), dayStart.AddDays(1), """{"pee":true,"poop":false}""");
+        _ = await SeedEventAsync(babyId, EventType.Diaper, dayEnd, dayEnd, """{"pee":true,"poop":false}""");
 
         var response = await client.GetAsync($"/api/v1/babies/{babyId}/events?date=2026-07-02", TestContext.Current.CancellationToken);
 
         var body = await response.Content.ReadFromJsonAsync<EventResponse[]>(AuthApiFactory.JsonOptions, TestContext.Current.CancellationToken);
         Assert.Empty(body!);
+    }
+
+    [Fact]
+    public async Task GetEvents_Should_ReturnEventFromThePreviousUtcDay_When_ItFallsInTheStockholmDay()
+    {
+        // 22:30 UTC on 2026-07-01 is 00:30 Stockholm on 2026-07-02: the client asks for a Stockholm
+        // date and the API answers with the Stockholm day, end to end.
+        var (client, babyId) = await SignInWithBabyAsync();
+        var at = new DateTimeOffset(2026, 7, 1, 22, 30, 0, TimeSpan.Zero);
+        _ = await SeedEventAsync(babyId, EventType.Diaper, at, at, """{"pee":true,"poop":false}""");
+
+        var response = await client.GetAsync($"/api/v1/babies/{babyId}/events?date=2026-07-02", TestContext.Current.CancellationToken);
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        var body = await response.Content.ReadFromJsonAsync<EventResponse[]>(AuthApiFactory.JsonOptions, TestContext.Current.CancellationToken);
+        _ = Assert.Single(body!);
     }
 
     [Fact]
@@ -479,7 +537,7 @@ public class EventEndpointsTests : IClassFixture<AuthApiFactory>
 
     private static async Task SetMyNameAsync(HttpClient client, string name)
     {
-        var response = await PatchWithCsrfAsync(client, "/api/v1/auth/me", new { name, language = "en", timezone = "UTC" });
+        var response = await PatchWithCsrfAsync(client, "/api/v1/auth/me", new { name, language = "en" });
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
     }
 

@@ -2,6 +2,7 @@
 	import Button from './Button.svelte';
 	import TextField from './TextField.svelte';
 	import type { AvatarColor } from '$lib/households';
+	import { appDateParts, appDateString } from '$lib/app-timezone';
 	import { t } from '$lib/i18n/state.svelte';
 
 	interface Props {
@@ -33,13 +34,18 @@
 		{ value: 'lavender', hex: '#c99bd6', ring: 'rgba(201,155,214,0.3)' }
 	];
 
+	// Every "today" here is the Stockholm calendar date, not the device's — the same day the
+	// backend validates a birth date against.
+	const mountedAt = new Date();
+	const todayDate = appDateString(mountedAt);
+	const today = appDateParts(mountedAt);
+
 	function parseBirthDate(value: string): { day: number; month: number; year: number } {
-		const today = new Date();
 		const [y, m, d] = value.split('-').map(Number);
 		return {
-			year: y ?? today.getFullYear(),
-			month: m ?? today.getMonth() + 1,
-			day: d ?? today.getDate()
+			year: y ?? today.year,
+			month: m ?? today.month,
+			day: d ?? today.day
 		};
 	}
 
@@ -54,14 +60,12 @@
 	let month = $state(initial.month);
 	let year = $state(initial.year);
 
-	const today = new Date();
-	const EARLIEST_YEAR = today.getFullYear() - 20;
+	const EARLIEST_YEAR = today.year - 20;
 	const MONTHS = Array.from({ length: 12 }, (_, i) => i + 1);
-	const YEARS = Array.from(
-		{ length: today.getFullYear() - EARLIEST_YEAR + 1 },
-		(_, i) => today.getFullYear() - i
-	);
+	const YEARS = Array.from({ length: today.year - EARLIEST_YEAR + 1 }, (_, i) => today.year - i);
 
+	// Days in the selected month — the day-0 trick, driven entirely by the two bound values. Not a
+	// current-date derivation, so it needs no zone of its own.
 	const maxDay = $derived(new Date(year, month, 0).getDate());
 	const days = $derived(Array.from({ length: maxDay }, (_, i) => i + 1));
 
@@ -70,13 +74,19 @@
 		if (day > maxDay) day = maxDay;
 	});
 
+	function toIsoDate(year: number, month: number, day: number): string {
+		return `${year}-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
+	}
+
 	$effect(() => {
-		birthDate = `${year}-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
+		birthDate = toIsoDate(year, month, day);
 	});
 
+	// Compared as `YYYY-MM-DD` strings, which sort correctly and involve no instant — so the bound
+	// this rejects on is exactly the Stockholm date the backend validates against, never a device
+	// day that could be one ahead of it.
 	const dateError = $derived.by(() => {
-		const candidate = new Date(year, month - 1, day);
-		if (candidate.getTime() > today.getTime()) {
+		if (toIsoDate(year, month, day) > todayDate) {
 			return t().onboarding.baby.birthDateFutureError;
 		}
 		return null;

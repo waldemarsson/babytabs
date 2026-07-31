@@ -13,7 +13,6 @@ internal sealed class EfUserService(AppDbContext db) : IUserService
         Guid userId,
         string name,
         string language,
-        string timezone,
         CancellationToken ct = default)
     {
         var user = await db.Users.SingleOrDefaultAsync(existing => existing.Id == userId, ct);
@@ -24,7 +23,6 @@ internal sealed class EfUserService(AppDbContext db) : IUserService
 
         user.Name = name.Trim();
         user.Language = language.Trim();
-        user.Timezone = timezone.Trim();
         _ = await db.SaveChangesAsync(ct);
 
         return user;

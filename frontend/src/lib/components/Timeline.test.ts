@@ -109,7 +109,10 @@ describe('Timeline', () => {
 				])
 			});
 
-			// Europe/Stockholm, so 10:00Z renders as 12:00.
+			// The app zone is Europe/Stockholm, so 10:00Z renders as 12:00 — while the *browser*
+			// context this runs in is Pacific/Auckland (see vite.config.ts), where the same instant
+			// is 22:00 the same day. That gap is the assertion: an unpinned `formatClockTime` fails
+			// here rather than quietly rendering the viewer's device time.
 			await expect.element(screen.getByText('12:00–12:30')).toBeInTheDocument();
 		});
 

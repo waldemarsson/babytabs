@@ -6,6 +6,7 @@ using System.Text;
 using BabyTabs.Api.Auth;
 using BabyTabs.Api.Babies;
 using BabyTabs.Api.Events;
+using BabyTabs.Domain.Common;
 using BabyTabs.Domain.Events;
 using Microsoft.AspNetCore.Mvc;
 
@@ -37,8 +38,8 @@ public class BottleEndpointsTests : IClassFixture<AuthApiFactory>
         var lastFeed = Assert.IsType<BottleFeedSummaryResponse>(todayBody!.LastFeed);
         Assert.Equal(90, lastFeed.AmountMl);
 
-        var utcToday = DateTime.UtcNow.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture);
-        var events = await client.GetAsync($"/api/v1/babies/{babyId}/events?date={utcToday}", TestContext.Current.CancellationToken);
+        var timelineDate = AppTimeZone.ToAppDate(DateTimeOffset.UtcNow).ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture);
+        var events = await client.GetAsync($"/api/v1/babies/{babyId}/events?date={timelineDate}", TestContext.Current.CancellationToken);
         var eventList = await events.Content.ReadFromJsonAsync<EventResponse[]>(AuthApiFactory.JsonOptions, TestContext.Current.CancellationToken);
         var singleEvent = Assert.Single(eventList!);
         var eventDetail = Assert.IsType<BottleDetailResponse>(singleEvent.Detail);

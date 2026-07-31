@@ -82,101 +82,6 @@ export function toTodayScreenLayout(model: TodayViewModel): TodayScreenLayout {
 	};
 }
 
-// ── Local calendar days ───────────────────────────────────────────────────────
-// The backend buckets `/events?date=` by *UTC* calendar day (`EfEventService.GetEventsForDateAsync`
-// — a baby has no timezone field, an accepted MVP simplification). The timeline renders every row
-// with `formatClockTime`, which is *local*, and labels the two sections "Today" and "Yesterday" —
-// also local words. Those only agree at offset 0. In Stockholm (UTC+2) the UTC day 2026-08-01 runs
-// from local 02:00 that day to local 02:00 the next, so a 01:00 night feed lands under
-// "Yesterday", and between local midnight and 02:00 both headings are a full day out.
-//
-// Fixed here rather than in the backend: the day boundary is resolved client-side, where the
-// viewer's zone actually is. The cost is one extra fetch — a local day straddles two UTC days, so
-// covering local today + yesterday takes three of them.
-
-/** `YYYY-MM-DD` in UTC — the spelling `/events?date=` expects. */
-function utcDateString(at: Date): string {
-	return at.toISOString().slice(0, 10);
-}
-
-/** Local midnight `daysAgo` days back from `now`. The `Date` constructor normalizes an
- *  out-of-range day-of-month, so month and year boundaries need no special-casing. */
-function localMidnight(now: Date, daysAgo: number): Date {
-	return new Date(now.getFullYear(), now.getMonth(), now.getDate() - daysAgo);
-}
-
-/** Identifies a local calendar day. Deliberately not an ISO string: this only ever gets compared
- *  to another key from the same function, so the parts need no padding. */
-function localDayKey(at: Date): string {
-	return `${at.getFullYear()}-${at.getMonth()}-${at.getDate()}`;
-}
-
-/** The UTC calendar dates that must be fetched to fully cover the `dayCount` most recent *local*
- *  calendar days. Derived from each day's real endpoints rather than assumed, because which UTC
- *  days a local day touches depends on the sign of the offset: Stockholm needs `[D, D-1, D-2]`,
- *  New York `[D+1, D, D-1]`. Returns 2 dates at UTC itself, 3 anywhere else. */
-export function utcDatesForLocalDays(now: Date, dayCount: number): string[] {
-	const dates = new Set<string>();
-	for (let daysAgo = 0; daysAgo < dayCount; daysAgo++) {
-		dates.add(utcDateString(localMidnight(now, daysAgo)));
-		// The day's last instant, not the next day's midnight — that would pull in a spurious
-		// fourth date whenever a local midnight lands exactly on a UTC one.
-		dates.add(utcDateString(new Date(localMidnight(now, daysAgo - 1).getTime() - 1)));
-	}
-	return [...dates];
-}
-
-/** Splits a pooled event list into local-calendar today and yesterday, newest first.
- *
- *  The sort is done here rather than inherited from the server: the pool concatenates several
- *  per-UTC-day responses, each internally ordered but not with respect to the others, and a single
- *  local day draws rows from two of them. Without it the section reads `01:00, 23:30, 22:00`.
- *
- *  Anything outside both days is dropped — `utcDatesForLocalDays` over-fetches by design. */
-export function splitByLocalDay(
-	events: EventResponse[],
-	now: Date
-): { todayEvents: EventResponse[]; yesterdayEvents: EventResponse[] } {
-	const todayKey = localDayKey(now);
-	const yesterdayKey = localDayKey(localMidnight(now, 1));
-
-	const todayEvents: EventResponse[] = [];
-	const yesterdayEvents: EventResponse[] = [];
-	for (const event of events) {
-		const key = localDayKey(new Date(event.startTime));
-		if (key === todayKey) {
-			todayEvents.push(event);
-		} else if (key === yesterdayKey) {
-			yesterdayEvents.push(event);
-		}
-	}
-
-	const newestFirst = (a: EventResponse, b: EventResponse) =>
-		new Date(b.startTime).getTime() - new Date(a.startTime).getTime();
-	return {
-		todayEvents: todayEvents.sort(newestFirst),
-		yesterdayEvents: yesterdayEvents.sort(newestFirst)
-	};
-}
-
-/** Tallies the Today screen's diaper counter from local-today's timeline events.
- *
- *  Recomputed client-side rather than taken from `/today`'s `diaperCounts`, which is a *UTC*-day
- *  tally (`TodaysDiapersQuery`) and would otherwise disagree with the local-day timeline directly
- *  above it — "2 today" over three visible diaper rows. Mirrors the backend's rule: `both` counts
- *  toward pee *and* poop, and only a genuinely empty diaper counts as `nothing`. */
-function countDiapers(events: EventResponse[]): DiaperCounts {
-	const counts: DiaperCounts = { total: 0, pee: 0, poop: 0, nothing: 0 };
-	for (const event of events) {
-		if (event.detail.kind !== 'diaper') continue;
-		counts.total++;
-		if (event.detail.diaperType === 'pee' || event.detail.diaperType === 'both') counts.pee++;
-		if (event.detail.diaperType === 'poop' || event.detail.diaperType === 'both') counts.poop++;
-		if (event.detail.diaperType === 'nothing') counts.nothing++;
-	}
-	return counts;
-}
-
 function toFeedDetail(feed: FeedSummary): FeedDetail | null {
 	if (feed.kind === 'bottle') {
 		return { kind: 'bottle', amountMl: feed.amountMl };
@@ -238,9 +143,10 @@ function toEndedAt(event: EventResponse): string | null {
  *  always authoritative; unlike the old `seedTodayFromServer`, this never skips seeding to protect
  *  stale local state.
  *
- *  `events` and `yesterdayEvents` are expected pre-split by `splitByLocalDay` — this function maps
- *  shapes, it does not decide which day a row belongs to. `diaperCounts` is tallied from `events`
- *  alone, so it stays a today-only figure while the timeline reaches back into yesterday. */
+ *  `events` and `yesterdayEvents` arrive already separated: each is one `/events?date=` response
+ *  for a Stockholm calendar date, in the server's order. This function maps shapes — it does not
+ *  decide which day a row belongs to, and does not re-sort. `diaperCounts` likewise comes straight
+ *  from `/today`, which tallies the same Stockholm day the today timeline covers. */
 export function buildTodayViewModel(
 	today: TodayResponse,
 	events: EventResponse[],
@@ -262,7 +168,7 @@ export function buildTodayViewModel(
 		lastSleep,
 		lastFeed: lastFeed ? { detail: lastFeed, at: today.lastFeed!.at } : null,
 		lastDiaper: today.lastDiaper,
-		diaperCounts: countDiapers(events),
+		diaperCounts: today.diaperCounts,
 		events: events.map(toTimelineEvent),
 		yesterdayEvents: yesterdayEvents.map(toTimelineEvent)
 	};
