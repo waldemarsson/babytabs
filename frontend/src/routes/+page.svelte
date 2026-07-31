@@ -26,11 +26,10 @@
 	import { deleteEvent, getEvents, getToday, type EventResponse } from '$lib/events';
 	import {
 		buildTodayViewModel,
-		splitByLocalDay,
 		toTodayScreenLayout,
-		utcDatesForLocalDays,
 		type TodayViewModel
 	} from '$lib/today-view-model';
+	import { timelineDates } from '$lib/app-timezone';
 	import type { DiaperType, EventDetail } from '$lib/types';
 	import { startSleep, stopSleep } from '$lib/sleep';
 	import { isOnline } from '$lib/online.svelte';
@@ -96,23 +95,23 @@
 	async function refreshTodayAndTimeline(): Promise<void> {
 		if (!baby) return;
 		const babyId = baby.id;
-		// Read once, so the fetch window and the split that buckets its results can't straddle a
-		// local midnight. Deliberately not the `now` $state: this runs from an $effect, and reading
-		// a rune here would make the refresh a dependency of the minute-tick.
-		const at = new Date();
+		// The clock is read once, so the two dates can't straddle a midnight. Deliberately not the
+		// `now` $state: this runs from an $effect, and reading a rune here would make the refresh a
+		// dependency of the minute-tick.
+		//
 		// Yesterday is fetched alongside today so the timeline still has something to show in the
-		// small hours; it rides the same round trip rather than lazy-loading on scroll. Three
-		// `/events` calls, not two — see `utcDatesForLocalDays`. Nested `Promise.all` rather than one
-		// flat spread so the outer result stays a typed tuple.
-		const [todayResponse, eventPages] = await Promise.all([
-			getToday(babyId),
-			Promise.all(utcDatesForLocalDays(at, 2).map((date) => getEvents(babyId, date)))
+		// small hours; it rides the same round trip rather than lazy-loading on scroll. Two named
+		// Stockholm dates, each rendered as its own section — the backend owns the day boundary
+		// (`AppTimeZone.DayRange`), so there is nothing to over-fetch or re-bucket here.
+		const [todayDate, yesterdayDate] = timelineDates(new Date());
+		const [todayResponse, todayEvents, yesterdayEvents] = await Promise.all([
+			getToday(babyId, todayDate),
+			getEvents(babyId, todayDate),
+			getEvents(babyId, yesterdayDate)
 		]);
-		const allEvents = eventPages.flat();
-		const { todayEvents, yesterdayEvents } = splitByLocalDay(allEvents, at);
-		// Keyed off everything fetched, not just the two rendered days: cheap, and it keeps the map
-		// aligned with whatever the timeline can reach.
-		eventsById = Object.fromEntries(allEvents.map((event) => [event.id, event]));
+		eventsById = Object.fromEntries(
+			[...todayEvents, ...yesterdayEvents].map((event) => [event.id, event])
+		);
 		today = buildTodayViewModel(todayResponse, todayEvents, yesterdayEvents);
 		syncActiveSleepState(todayResponse);
 		// Stamped here, not in `refresh()`, so every fetch path feeds the resume throttle — a

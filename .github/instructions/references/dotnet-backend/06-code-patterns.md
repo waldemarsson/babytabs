@@ -93,3 +93,31 @@ test time instead of a silent PATCH-validation hole in production.
 
 ---
 
+## Resolving a Calendar Day
+
+Every calendar day in this app is a `Europe/Stockholm` day — never a UTC one, never the host's.
+`BabyTabs.Domain.Common.AppTimeZone` is the only place the IANA id appears in backend code:
+
+- `ToAppDate(DateTimeOffset)` — which Stockholm day an instant falls on.
+- `DayRange(DateOnly)` — that day's half-open UTC bounds; compare `>= Start && < End`.
+- `EnsureAvailable()` — called from `Program.cs` so absent tzdata fails the boot rather than
+  silently resolving days some other way on the first request.
+
+Two traps:
+
+- **Never derive the day end by adding 24 hours to the start.** Stockholm days run 23, 24 or 25
+  hours, so both bounds are converted independently. `AppTimeZoneTests` pins both 2026 transitions.
+- **`EfEventService.UtcMidnight` is not a day boundary.** It is the storage sentinel encoding a
+  weight's date-only `measuredOn` into `StartTime`, and it is read back through that same encoding.
+  Repointing it at `AppTimeZone` — a plausible-looking cleanup, since the two once shared a helper —
+  would silently shift every stored weight date by a day. Day ranges come from
+  `AppTimeZone.DayRange`; the sentinel stays UTC.
+
+When a read path resolves "today" server-side *and* the caller also renders rows for that day, let
+the caller pass the date instead (see `GetTodayAsync`'s optional `forDate`) — otherwise a
+server-resolved figure and a client-resolved list can end up describing different days.
+
+Instants are unaffected: storage, ordering, elapsed durations and wire timestamps all remain UTC
+`DateTimeOffset`.
+
+---

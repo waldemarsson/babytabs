@@ -8,13 +8,10 @@
 	import { requireOnboardedBaby } from '$lib/guard';
 	import { deleteEvent, editEvent } from '$lib/events';
 	import type { HouseholdBaby } from '$lib/households';
+	import { appDateString } from '$lib/app-timezone';
 	import { t } from '$lib/i18n/state.svelte';
 
 	type Status = 'loading' | 'ready' | 'saving' | 'saved' | 'error';
-
-	function todayIsoDate(): string {
-		return new Date().toISOString().slice(0, 10);
-	}
 
 	let status: Status = $state('loading');
 	let baby: HouseholdBaby | null = $state(null);
@@ -141,7 +138,7 @@
 					type="date"
 					bind:value={measuredOn}
 					min={baby.birthDate}
-					max={todayIsoDate()}
+					max={appDateString(new Date())}
 					disabled={status === 'saving'}
 				/>
 			</label>

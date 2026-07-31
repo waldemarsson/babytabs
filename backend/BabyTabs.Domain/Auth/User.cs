@@ -23,10 +23,4 @@ public sealed record User
     /// and is mutable so the Account settings screen can update it.
     /// </summary>
     public string Language { get; set; } = "en";
-
-    /// <summary>
-    /// Preferred IANA timezone name (e.g. <c>"Europe/Stockholm"</c>). Defaults to <c>"UTC"</c>
-    /// and is mutable so the Account settings screen can update it.
-    /// </summary>
-    public string Timezone { get; set; } = "UTC";
 }

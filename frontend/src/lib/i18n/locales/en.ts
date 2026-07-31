@@ -271,7 +271,6 @@ export const en = {
 			emailLabel: 'Email',
 			verified: 'Verified',
 			languageLabel: 'Language',
-			timezoneLabel: 'Timezone',
 			saveChanges: 'Save changes',
 			logOut: 'Log out'
 		},

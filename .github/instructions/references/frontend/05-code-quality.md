@@ -67,15 +67,25 @@ lifecycle and cleanup, `bind:` coercion, focus and scroll.
   driven by pointer gestures and real layout (`PullToRefresh` walks scroll containers; the Today
   timeline's long-press has a px move tolerance) — asserting those against jsdom would be testing
   the simulation.
-- **Time zone is pinned** to `Europe/Stockholm`, in **two places that are not interchangeable**:
-  `test.env.TZ` for the `unit` project, and the Playwright provider's
-  `contextOptions.timezoneId` for `component`. `env.TZ` sets the variable on the *Node* process;
-  the browser is a separate process that never reads it, so a component asserting a clock time
-  runs at UTC unless `timezoneId` is set too. Change one, change the other.
-  Deliberately not UTC: `formatBabyAge` reconciles a UTC calendar birth date against a local-time
-  `now`, and `today-view-model.ts`'s `utcDatesForLocalDays`/`splitByLocalDay` reconcile the
-  backend's UTC day boundary against the viewer's local one — both are no-ops at UTC, so a
-  UTC-pinned suite would assert nothing. Don't "fix" a date test by changing the pin.
+- **The simulated _device_ zone is pinned** — `TEST_DEVICE_ZONE` in `vite.config.ts`, currently
+  `Pacific/Auckland`. This is the viewer's phone, **not** the app: the app resolves every calendar
+  day and clock time in `Europe/Stockholm` (`$lib/app-timezone`) wherever the device happens to be.
+  Three things follow, and all three bite:
+  - **It is deliberately a zone the app never uses.** While the device was pinned to Stockholm too,
+    the timezone assertions were unfalsifiable — code correctly pinning the app zone and code
+    wrongly reading the device zone emitted byte-identical strings. Auckland is a different
+    calendar *date* from Stockholm for ~10 hours a day and inverts DST phase, so a leak fails as a
+    wrong date rather than a plausible wrong hour. Flipping to it turned 13 passing tests red.
+  - **Expectations come in two flavours.** Stockholm for anything app-pinned (`formatClockTime`,
+    `formatEventTime`, `formatBabyAge`, `appDateString`); Auckland for the three intentionally
+    device-local functions (`greeting`, `toDatetimeLocalValue`, `fromDatetimeLocalValue`). A date
+    test failing by a day is usually a real bug — work out which flavour it is before touching it,
+    and never "fix" it by moving the pin back to Stockholm. That only re-hides what it caught.
+  - **It is set in two places that are not interchangeable.** `test.env.TZ` for the `unit` project,
+    and the Playwright provider's `contextOptions.timezoneId` for `component`. `env.TZ` sets the
+    variable on the *Node* process; the browser is a separate process that never reads it, so a
+    component asserting a clock time silently runs at UTC unless `timezoneId` is set too. Change
+    one, change the other.
 - **Reset module-level caches in `beforeEach`** — `auth.ts`, `households.ts`, and `breastfeed.ts`
   hold singletons (`cachedMe`, `cachedHousehold`, `cachedAntiforgeryToken`, `startedSession`)
   that survive between tests in a file. Drain them via the exported invalidators, or the suite

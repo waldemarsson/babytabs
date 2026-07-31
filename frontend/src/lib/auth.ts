@@ -20,7 +20,6 @@ export interface MeResponse {
 	email: string;
 	name: string | null;
 	language: string;
-	timezone: string;
 	household: HouseholdSummary | null;
 }
 
@@ -199,18 +198,14 @@ export async function logout(): Promise<void> {
 	invalidateMeCache();
 }
 
-/** Sets the signed-in user's whole profile (name, language, timezone together — the backend
- *  treats `PATCH /auth/me` as a whole-profile replace, not a partial patch). CSRF-protected like
+/** Sets the signed-in user's whole profile (name and language together — the backend treats
+ *  `PATCH /auth/me` as a whole-profile replace, not a partial patch). CSRF-protected like
  *  logout. */
-export async function updateMe(
-	name: string,
-	language: string,
-	timezone: string
-): Promise<MeResponse> {
+export async function updateMe(name: string, language: string): Promise<MeResponse> {
 	const res = await csrfFetch(`${API}/auth/me`, {
 		method: 'PATCH',
 		headers: { 'Content-Type': 'application/json' },
-		body: JSON.stringify({ name, language, timezone })
+		body: JSON.stringify({ name, language })
 	});
 	if (!res.ok) {
 		throw new Error(await parseErrorMessage(res));

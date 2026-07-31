@@ -28,7 +28,11 @@ internal sealed class EfEventService(AppDbContext db, TimeProvider timeProvider,
     private const int MaxGrams = 30000;
 
     /// <inheritdoc />
-    public async Task<Result<TodaySummary>> GetTodayAsync(Guid userId, Guid babyId, CancellationToken ct = default)
+    public async Task<Result<TodaySummary>> GetTodayAsync(
+        Guid userId,
+        Guid babyId,
+        DateOnly? forDate = null,
+        CancellationToken ct = default)
     {
         var authorized = await ResolveAuthorizedBabyAsync(userId, babyId, ct);
         if (!authorized.TryGetValue(out _, out var authError))
@@ -49,7 +53,7 @@ internal sealed class EfEventService(AppDbContext db, TimeProvider timeProvider,
         // the breast candidates re-sort themselves in PickLastCompletedBreastData, which is where
         // "newest" is actually decided.
         var supportingEvents = await LastCompletedBreastFeedsQuery(babyId)
-            .Concat(TodaysDiapersQuery(babyId))
+            .Concat(DiapersOnDateQuery(babyId, forDate ?? AppTimeZone.ToAppDate(timeProvider.GetUtcNow())))
             .ToListAsync(ct);
 
         var lastCompletedBreastData = PickLastCompletedBreastData(supportingEvents.Where(e => e.Type == EventType.Feed));
@@ -84,11 +88,7 @@ internal sealed class EfEventService(AppDbContext db, TimeProvider timeProvider,
             return authError;
         }
 
-        // `forDate` is treated as a UTC calendar day for MVP: Baby has no timezone field and
-        // mvp.md doesn't specify one, and every other timestamp in this app is stored/compared
-        // as UTC. A household's local midnight can diverge from this by a few hours — an
-        // accepted simplification, not a bug.
-        var (dayStart, dayEnd) = UtcDayRange(forDate);
+        var (dayStart, dayEnd) = AppTimeZone.DayRange(forDate);
 
         var eventsWithLoggedByNames = await (
             from ev in db.Events.AsNoTracking()
@@ -196,7 +196,7 @@ internal sealed class EfEventService(AppDbContext db, TimeProvider timeProvider,
             return authError;
         }
 
-        var today = DateOnly.FromDateTime(timeProvider.GetUtcNow().UtcDateTime);
+        var today = AppTimeZone.ToAppDate(timeProvider.GetUtcNow());
         if (measuredOn > today || measuredOn < baby.BirthDate)
         {
             return ValidationException.ForField("measuredOn", "measuredOn must be between the baby's birth date and today.");
@@ -430,7 +430,7 @@ internal sealed class EfEventService(AppDbContext db, TimeProvider timeProvider,
 
             if (measuredOn.HasValue)
             {
-                var today = DateOnly.FromDateTime(timeProvider.GetUtcNow().UtcDateTime);
+                var today = AppTimeZone.ToAppDate(timeProvider.GetUtcNow());
                 if (measuredOn.Value > today || measuredOn.Value < baby.BirthDate)
                 {
                     return ValidationException.ForField("measuredOn", "measuredOn must be between the baby's birth date and today.");
@@ -659,21 +659,17 @@ internal sealed class EfEventService(AppDbContext db, TimeProvider timeProvider,
         .Select((segment, index) => new { segment, index })
         .LastOrDefault(item => item.segment.EndedAt is null)?.index;
 
-    private static (DateTimeOffset Start, DateTimeOffset End) UtcDayRange(DateOnly date)
-    {
-        var start = UtcMidnight(date);
-        return (start, start.AddDays(1));
-    }
-
     /// <summary>UTC midnight on <paramref name="date"/> — where a weight's <c>StartTime</c> is
     /// anchored, since a weight has no time-of-day component (AC1, AC15).</summary>
+    /// <remarks>A storage sentinel, not a day boundary. Weights are written and read back through
+    /// this exact encoding, so pointing it at <see cref="AppTimeZone"/> would shift every stored
+    /// weight date by a day. Day boundaries come from <see cref="AppTimeZone.DayRange"/>.</remarks>
     private static DateTimeOffset UtcMidnight(DateOnly date) => new(date.ToDateTime(TimeOnly.MinValue), TimeSpan.Zero);
 
-    /// <summary>Today's non-deleted diaper events, as a composable subquery.</summary>
-    private IQueryable<BabyEvent> TodaysDiapersQuery(Guid babyId)
+    /// <summary>One Stockholm day's non-deleted diaper events, as a composable subquery.</summary>
+    private IQueryable<BabyEvent> DiapersOnDateQuery(Guid babyId, DateOnly date)
     {
-        var today = DateOnly.FromDateTime(timeProvider.GetUtcNow().UtcDateTime);
-        var (dayStart, dayEnd) = UtcDayRange(today);
+        var (dayStart, dayEnd) = AppTimeZone.DayRange(date);
 
         return db.Events
             .AsNoTracking()
