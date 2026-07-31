@@ -11,29 +11,71 @@
   conflicts with Prettier. Run `npm run lint`.
 - **svelte-check** (`npm run check`) type-checks `.svelte` files against `tsconfig.json`, which
   extends the SvelteKit-generated config with `strict: true` and `noUncheckedIndexedAccess: true`.
-- **Vitest** (`npm run test`) runs the unit suite; `npm run test:watch` for local development.
-  Configured in the `test` block of `vite.config.ts` (not a separate config file). See "Tests"
-  below.
+- **Vitest** (`npm run test`) runs both test projects; `npm run test:watch` for local development,
+  and `npm run test:unit` / `npm run test:component` to run one project alone. Configured in the
+  `test` block of `vite.config.ts` (not a separate config file). See "Tests" below.
 
 Run all four (`lint`, `format:check`, `check`, `test`) before considering frontend work done — CI
 runs all of them plus `build` on every PR.
 
 ## Tests
 
-Unit tests only, over the framework-free logic in `src/lib/*.ts`. There is no component-test or
-E2E layer — a change to `.svelte` markup or a user flow is still verified by hand.
+Two Vitest projects, split by directory:
+
+| Project | Covers | Environment |
+| --- | --- | --- |
+| `unit` | framework-free logic in `src/lib/*.ts` | node |
+| `component` | components in `src/lib/components/` | real Chromium via Playwright |
+
+There is still **no E2E layer** — a full user flow across routes is verified by hand. Route
+`+page.svelte` files are not component-tested either: each one pulls in `$app/navigation`,
+`$app/paths`, `requireOnboardedBaby()` and raw `fetch`, so testing one means building a mock
+harness first. Cover a route by extracting instead, in either direction:
+
+- **Logic → a pure `src/lib/*.ts` module**, tested in `unit`. `today-view-model.ts` and
+  `weight-chart.ts` do this; `toTodayScreenLayout()` is the pattern at its smallest, lifting three
+  `$derived` booleans out of the Today route purely so their combinations can be asserted.
+- **Markup and gestures → a `src/lib/components/*.svelte` component**, tested in `component`.
+  `Timeline.svelte` was carved out of the Today route for exactly this: it takes its sections as a
+  prop and reports taps and long presses through callbacks, leaving navigation and the delete
+  request behind in the route.
+
+Component tests earn their place for what extraction *cannot* reach: pointer gestures, `$effect`
+lifecycle and cleanup, `bind:` coercion, focus and scroll.
 
 - **Location & naming** — colocated next to the module: `src/lib/format.ts` →
   `src/lib/format.test.ts`. A `.svelte.ts` rune module keeps its full name:
-  `i18n/state.svelte.ts` → `i18n/state.svelte.test.ts`. The runner collects `src/**/*.test.ts`.
+  `i18n/state.svelte.ts` → `i18n/state.svelte.test.ts`. The `unit` project collects
+  `src/**/*.test.ts` **excluding** `src/lib/components/**`; the `component` project takes that
+  directory. The split is by directory rather than by a `*.svelte.test.ts` suffix precisely
+  because the rune-module convention above already claims that suffix — `state.svelte.test.ts` is
+  a node test and must not be dragged into the browser.
+- **Component tests use `vitest-browser-svelte`** — `await render(Component, props)` (it returns a
+  promise), then query via the returned locators (`getByRole`, `getByLabelText`) and assert with
+  `await expect.element(...)`. A required `Snippet` prop is supplied with `createRawSnippet` from
+  `svelte` rather than a wrapper `.svelte` fixture. `src/vitest-browser.d.ts` is what makes
+  `expect.element` and the jest-dom matchers type-check under `svelte-check`.
+- **Browser binary required** — `npx playwright install chromium` once locally (CI does
+  `--with-deps`, which also installs the system libraries the browser needs). A sandbox without
+  those libraries can run `test:unit` but fails `test:component` at browser launch.
 - **No Vitest globals** — import `describe`/`it`/`expect`/`vi` from `vitest` in every file. This
   is why `eslint.config.js` needs no globals block and `tsconfig.json` no `vitest/globals` types.
-- **Node environment, no jsdom** — nothing under test touches the DOM (`i18n/state.svelte.ts`
-  already guards `typeof localStorage`). Stub browser APIs with `vi.stubGlobal` where a test
-  needs one; don't add jsdom to pull a module into scope.
-- **Time zone is pinned** to `Europe/Stockholm` via `test.env.TZ`. Deliberately not UTC:
-  `formatBabyAge` reconciles a UTC calendar birth date against a local-time `now`, and that
-  reconciliation is a no-op at UTC. Don't "fix" a date test by changing the pin.
+- **No jsdom anywhere** — the `unit` project runs in node, and nothing in it touches the DOM
+  (`i18n/state.svelte.ts` already guards `typeof localStorage`); stub browser APIs with
+  `vi.stubGlobal` where a test needs one, rather than pulling in jsdom. The `component` project
+  uses a real browser instead of a DOM simulation, because the components worth testing there are
+  driven by pointer gestures and real layout (`PullToRefresh` walks scroll containers; the Today
+  timeline's long-press has a px move tolerance) — asserting those against jsdom would be testing
+  the simulation.
+- **Time zone is pinned** to `Europe/Stockholm`, in **two places that are not interchangeable**:
+  `test.env.TZ` for the `unit` project, and the Playwright provider's
+  `contextOptions.timezoneId` for `component`. `env.TZ` sets the variable on the *Node* process;
+  the browser is a separate process that never reads it, so a component asserting a clock time
+  runs at UTC unless `timezoneId` is set too. Change one, change the other.
+  Deliberately not UTC: `formatBabyAge` reconciles a UTC calendar birth date against a local-time
+  `now`, and `today-view-model.ts`'s `utcDatesForLocalDays`/`splitByLocalDay` reconcile the
+  backend's UTC day boundary against the viewer's local one — both are no-ops at UTC, so a
+  UTC-pinned suite would assert nothing. Don't "fix" a date test by changing the pin.
 - **Reset module-level caches in `beforeEach`** — `auth.ts`, `households.ts`, and `breastfeed.ts`
   hold singletons (`cachedMe`, `cachedHousehold`, `cachedAntiforgeryToken`, `startedSession`)
   that survive between tests in a file. Drain them via the exported invalidators, or the suite
