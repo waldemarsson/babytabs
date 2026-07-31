@@ -70,13 +70,29 @@ echo "🌳 Installing ast-grep..."
 npm install -g @ast-grep/cli
 echo "   ✅ Done"
 
-# ── Install npm dependencies ──────────────────────────────────────────────────
-echo "📦 Installing npm dependencies..."
-if [ -f /workspace/package.json ]; then
-    cd /workspace && npm install
+# ── Install frontend dependencies + Playwright browser ────────────────────────
+# This block previously tested `/workspace/package.json` and so never fired: devcontainer.json
+# mounts the repo at ${localWorkspaceFolder} rather than /workspace, and the repo root carries no
+# package.json in any case — the npm project is `frontend/`. postCreateCommand runs with the
+# workspace folder as cwd, so a relative path is the reliable spelling. The `cd` is wrapped in a
+# subshell so the steps after this one keep their expected working directory.
+#
+# Chromium (~1 GB into ~/.cache/ms-playwright) backs the `component` Vitest project, which renders
+# Svelte components in a real browser. Only the browser's *system libraries* need root, and those
+# are baked into the image by the Dockerfile — this download runs happily as vscode, which is why
+# it can sit here rather than at build time. It must stay above the sudo-hardening step regardless,
+# so a future step that does need root is not silently stranded below it.
+echo "📦 Installing frontend dependencies..."
+if [ -f frontend/package.json ]; then
+    (
+        cd frontend
+        npm install
+        echo "🎭 Installing Playwright Chromium..."
+        npx playwright install chromium
+    )
     echo "   ✅ Done"
 else
-    echo "   ⚠️  No package.json yet, skipping"
+    echo "   ⚠️  frontend/package.json not found, skipping"
 fi
 
 # ── Drop NOPASSWD sudo rule ───────────────────────────────────────────────────
@@ -104,6 +120,7 @@ echo "  jq             : $(jq --version 2>/dev/null || echo 'NOT FOUND')"
 echo "  tree           : $(tree --version 2>/dev/null | head -n1 || echo 'NOT FOUND')"
 echo "  micro          : $(micro -version 2>/dev/null | head -n1 || echo 'NOT FOUND')"
 echo "  ast-grep       : $(sg --version 2>/dev/null || echo 'NOT FOUND')"
+echo "  Chromium       : $(ls -d "$HOME/.cache/ms-playwright"/chromium-* 2>/dev/null | head -n1 | xargs -r basename || echo 'NOT FOUND')"
 echo "  Copilot skills : $(ls "$HOME/.copilot/skills" 2>/dev/null | wc -l) file(s)"
 echo "  Copilot agents : $(ls "$HOME/.copilot/agents" 2>/dev/null | wc -l) file(s)"
 echo "  Copilot exts   : $(ls "$HOME/.copilot/extensions" 2>/dev/null | wc -l) file(s)"

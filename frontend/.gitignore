@@ -22,3 +22,8 @@ Thumbs.db
 # Vite
 vite.config.js.timestamp-*
 vite.config.ts.timestamp-*
+
+# Vitest browser mode — screenshots and attachments are written on failure only, as debugging
+# aids for the run that produced them. Nothing here is a checked-in baseline.
+.vitest-attachments
+__screenshots__
