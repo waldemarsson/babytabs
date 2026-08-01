@@ -3,6 +3,7 @@ import { render } from 'vitest-browser-svelte';
 import TodayStatusPanel from './TodayStatusPanel.svelte';
 import type { VitaminDSummary } from '$lib/events';
 import type { TileStatus } from '$lib/today-view-model';
+import type { FeedDetail } from '$lib/types';
 
 interface PanelProps {
 	sleep: TileStatus;
@@ -10,6 +11,8 @@ interface PanelProps {
 	diaper: TileStatus;
 	sleepActive: boolean;
 	sleepPending: boolean;
+	feedKind: FeedDetail['kind'];
+	feedActive: boolean;
 	onSleepAction: () => void;
 	onFeedAction: () => void;
 	onDiaperAction: () => void;
@@ -29,6 +32,8 @@ function props(overrides: Partial<PanelProps> = {}): PanelProps {
 		diaper: PLACEHOLDER,
 		sleepActive: false,
 		sleepPending: false,
+		feedKind: 'bottle',
+		feedActive: false,
 		onSleepAction: vi.fn(),
 		onFeedAction: vi.fn(),
 		onDiaperAction: vi.fn(),
@@ -51,6 +56,15 @@ function tileButton(text: string): HTMLButtonElement {
 	const button = label.closest('button');
 	if (!button) throw new Error(`tile "${text}" is not inside a button`);
 	return button;
+}
+
+/** Which glyph a tile is showing, told apart by shape rather than by component identity — the
+ *  icons render as bare inline `<svg>` with no name or test hook of their own, and `BreastIcon` is
+ *  the only one of the two built from circles (`BottleIcon` is a rounded rect plus paths). */
+function tileIconShape(text: string): 'breast' | 'bottle' | 'spinner' {
+	const icon = tileButton(text).querySelector('.status-tile-icon');
+	if (icon?.querySelector('.spinner')) return 'spinner';
+	return icon?.querySelector('circle') ? 'breast' : 'bottle';
 }
 
 /** The vitamin D strip's root element — a `<button>` while untaken, a plain `<div>` (no click
@@ -140,6 +154,31 @@ describe('TodayStatusPanel', () => {
 		});
 	});
 
+	describe('feed tile', () => {
+		// The value text no longer names the method ("Bottle 90 ml" / "Breast · L10/R8" both
+		// overflowed a third of the row), so the icon has to carry it.
+		it('picks its glyph from the feed method it is reporting', async () => {
+			const screen = await render(TodayStatusPanel, props({ feedKind: 'breastfeed' }));
+			expect(tileIconShape('Feed')).toBe('breast');
+
+			await screen.rerender(props({ feedKind: 'bottle' }));
+			expect(tileIconShape('Feed')).toBe('bottle');
+		});
+
+		// Same live treatment as a running sleep — a filled sage tile against its neutral siblings.
+		it('fills sage while a breastfeed session is running', async () => {
+			await render(TodayStatusPanel, props({ feedKind: 'breastfeed', feedActive: true }));
+
+			expect(tileButton('Feed').classList.contains('primary')).toBe(true);
+		});
+
+		it('stays neutral when no session is running', async () => {
+			await render(TodayStatusPanel, props({ feedKind: 'breastfeed', feedActive: false }));
+
+			expect(tileButton('Feed').classList.contains('primary')).toBe(false);
+		});
+	});
+
 	describe('feed and diaper tiles', () => {
 		it('stay tappable while offline — their own screens own the offline messaging', async () => {
 			const onFeedAction = vi.fn();
@@ -185,6 +224,16 @@ describe('TodayStatusPanel', () => {
 			expect(strip.textContent).toContain('Logging…');
 			expect((strip as HTMLButtonElement).disabled).toBe(true);
 			expect(strip.getAttribute('aria-busy')).toBe('true');
+		});
+
+		// The same in-place icon swap the status tiles do, so a tap reads as "working" rather than
+		// as the strip merely going grey.
+		it('swaps its icon for a spinner while a post is in flight', async () => {
+			const screen = await render(TodayStatusPanel, props({ vitaminDPending: true }));
+			expect(vitaminDStrip().querySelector('.spinner')).not.toBeNull();
+
+			await screen.rerender(props({ vitaminDPending: false }));
+			expect(vitaminDStrip().querySelector('.spinner')).toBeNull();
 		});
 
 		it('shows the clock time and logger, and is inert, once taken', async () => {
