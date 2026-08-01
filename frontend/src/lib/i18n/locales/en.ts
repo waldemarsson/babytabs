@@ -106,15 +106,17 @@ export const en = {
 		stats: {
 			lastFeedLabel: 'Last feed',
 			lastDiaperLabel: 'Last diaper',
-			// The stat cards name the feed type in words: unlike a timeline row they carry no icon,
-			// so "90 ml" alone wouldn't say whether it was a bottle or a breast.
-			bottleSummary: (amountMl: number) => `Bottle ${amountMl} ml`,
+			// The Feed tile's icon names the method (bottle vs breast), so the value text carries only
+			// what the icon can't — and stays short enough to fit a third of the row, which
+			// "Breast · L10/R8" never did. A finished breastfeed's sides are that remainder; a bottle
+			// has nothing to add beyond the word itself.
+			bottleSummary: 'Bottle',
 			breastSummary: (
 				firstLabel: string,
 				firstMin: number,
 				secondLabel: string,
 				secondMin: number
-			) => `Breast · ${firstLabel}${firstMin}/${secondLabel}${secondMin}`
+			) => `${firstLabel}${firstMin}/${secondLabel}${secondMin}`
 		},
 		breast: {
 			left: 'Left',
@@ -122,12 +124,13 @@ export const en = {
 			leftAbbr: 'L',
 			rightAbbr: 'R'
 		},
-		// Rendered in the "last feed" stat card's slots while a session is running, in place of the
-		// finished-feed summary — same card, so an in-progress feed reads as the newest feed rather
-		// than as a separate widget.
+		// A running breastfeed, rendered the same way a running sleep is: a hero card at the top of
+		// the screen plus the Feed tile turning primary for the duration. The tile's own value is
+		// just the live side (`breast.left`/`breast.right`) — the icon already says "breast".
 		activeFeed: {
-			label: 'Feeding now',
-			summary: (sideLabel: string) => `Breast · ${sideLabel}`,
+			heroTitle: (babyName: string) => `${babyName} is feeding`,
+			// "Left · 5:32" while a side is running; "Left · Paused" when none is.
+			heroSubtitle: (sideLabel: string, status: string) => `${sideLabel} · ${status}`,
 			paused: 'Paused'
 		},
 		diaperSummary: {

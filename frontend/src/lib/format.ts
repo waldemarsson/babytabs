@@ -85,8 +85,12 @@ export function sortedBreastSides(
 		: [breast.rightAbbr, rightMinutes, breast.leftAbbr, leftMinutes];
 }
 
+/** The Feed tile's value for a *finished* feed. Names no method — the tile's icon is chosen from
+ *  the same feed and already carries that — so this is the substance only, the way
+ *  `formatEventDescription` treats a timeline row. A running breastfeed doesn't come through here:
+ *  the tile shows its live side instead. */
 export function formatFeedSummary(detail: FeedDetail): string {
-	if (detail.kind === 'bottle') return t().today.stats.bottleSummary(detail.amountMl);
+	if (detail.kind === 'bottle') return t().today.stats.bottleSummary;
 	return t().today.stats.breastSummary(
 		...sortedBreastSides(detail.leftMinutes, detail.rightMinutes)
 	);

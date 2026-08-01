@@ -1,14 +1,17 @@
 <script lang="ts">
 	import StatusTile from './StatusTile.svelte';
+	import Spinner from './Spinner.svelte';
 	import SleepIcon from './icons/SleepIcon.svelte';
 	import MoonIcon from './icons/MoonIcon.svelte';
 	import BottleIcon from './icons/BottleIcon.svelte';
+	import BreastIcon from './icons/BreastIcon.svelte';
 	import DiaperIcon from './icons/DiaperIcon.svelte';
 	import VitaminDIcon from './icons/VitaminDIcon.svelte';
 	import { formatClockTime } from '$lib/format';
 	import { t } from '$lib/i18n/state.svelte';
 	import type { VitaminDSummary } from '$lib/events';
 	import type { TileStatus } from '$lib/today-view-model';
+	import type { FeedDetail } from '$lib/types';
 
 	interface Props {
 		sleep: TileStatus;
@@ -18,6 +21,12 @@
 		 *  fill, `MoonIcon`) instead of "start". */
 		sleepActive: boolean;
 		sleepPending: boolean;
+		/** The method of the feed the tile is reporting, which picks its icon — so the value text
+		 *  never has to spell out "Bottle 90 ml" / "Breast · L10/R8" in a third of a row. */
+		feedKind: FeedDetail['kind'];
+		/** Whether a breastfeed session is currently running. Fills the tile sage, the same way
+		 *  `sleepActive` does — a live feed should read like a live sleep. */
+		feedActive: boolean;
 		onSleepAction: () => void;
 		onFeedAction: () => void;
 		onDiaperAction: () => void;
@@ -36,6 +45,8 @@
 		diaper,
 		sleepActive,
 		sleepPending,
+		feedKind,
+		feedActive,
 		onSleepAction,
 		onFeedAction,
 		onDiaperAction,
@@ -76,10 +87,18 @@
 		label={t().today.tiles.feed}
 		value={feed.value}
 		meta={feed.meta}
+		primary={feedActive}
 		onclick={onFeedAction}
 	>
 		{#snippet icon()}
-			<BottleIcon size={16} />
+			{#if feedKind === 'breastfeed'}
+				<BreastIcon
+					size={16}
+					color={feedActive ? 'var(--color-sage-text-on)' : 'var(--color-sage)'}
+				/>
+			{:else}
+				<BottleIcon size={16} />
+			{/if}
 		{/snippet}
 	</StatusTile>
 	<StatusTile
@@ -114,12 +133,19 @@
 	<button
 		type="button"
 		class="vitamin-d-strip"
+		class:pending={vitaminDPending}
 		disabled={vitaminDDisabled}
 		aria-busy={vitaminDPending}
 		onclick={onLogVitaminD}
 	>
 		<div class="vitamin-d-icon">
-			<VitaminDIcon size={18} />
+			{#if vitaminDPending}
+				<!-- Same in-place icon swap the status tiles use while a write is in flight, so the
+				     strip's pending state reads as "working" rather than as "greyed out". -->
+				<Spinner size={18} color="var(--color-lavender)" />
+			{:else}
+				<VitaminDIcon size={18} />
+			{/if}
 		</div>
 		<div class="vitamin-d-text">
 			<span class="vitamin-d-label">{t().today.vitaminDStrip.label}</span>
@@ -160,6 +186,11 @@
 	.vitamin-d-strip:disabled {
 		opacity: 0.5;
 		cursor: default;
+	}
+
+	/* Mirrors `StatusTile`'s pending rule: a spinning icon at 50% opacity looks broken, not busy. */
+	.vitamin-d-strip.pending:disabled {
+		opacity: 0.85;
 	}
 
 	.vitamin-d-icon {
