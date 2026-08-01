@@ -12,19 +12,23 @@ import {
 	formatBabyAge,
 	formatBirthDate,
 	formatClockTime,
+	formatDiaperBreakdown,
 	formatDiaperType,
 	formatDuration,
 	formatElapsedSince,
 	formatEventDescription,
 	formatEventTime,
 	formatFeedSummary,
+	formatFeedTotalLines,
 	formatRelativeTime,
+	formatSleepTotal,
 	formatTimer,
 	fromDatetimeLocalValue,
 	greeting,
 	sortedBreastSides,
 	toDatetimeLocalValue
 } from '$lib/format';
+import type { DailyTotals } from '$lib/today-view-model';
 import type { TimelineEvent } from '$lib/types';
 
 const MINUTE = 60_000;
@@ -267,5 +271,65 @@ describe('formatEventTime', () => {
 		const instant = event({ detail, endedAt: '2026-07-30T12:00:00Z' });
 
 		expect(formatEventTime(instant)).toBe('14:00');
+	});
+});
+
+describe('formatSleepTotal', () => {
+	it('formats today’s total as hours and minutes', () => {
+		expect(formatSleepTotal(402)).toBe('6h 42m');
+	});
+
+	it('drops the hours below one', () => {
+		expect(formatSleepTotal(45)).toBe('45 min');
+	});
+
+	it('shows the empty marker for a day with no sleep yet', () => {
+		expect(formatSleepTotal(0)).toBe('—');
+	});
+});
+
+describe('formatFeedTotalLines', () => {
+	function totals(overrides: Partial<DailyTotals> = {}): DailyTotals {
+		return {
+			sleepMinutes: 0,
+			sleepCount: 0,
+			breastfeedMinutes: 0,
+			bottleMl: 0,
+			feedCount: 0,
+			...overrides
+		};
+	}
+
+	// The two units stay separate on purpose — they are not addable — and get a line each rather
+	// than a joined string, which wrapped mid-value in a third of a 360px screen.
+	it('gives minutes and millilitres a line each on a mixed day', () => {
+		expect(formatFeedTotalLines(totals({ breastfeedMinutes: 65, bottleMl: 180 }))).toEqual([
+			'1h 05m',
+			'180 ml'
+		]);
+	});
+
+	it('gives one line on a breast-only day', () => {
+		expect(formatFeedTotalLines(totals({ breastfeedMinutes: 65 }))).toEqual(['1h 05m']);
+	});
+
+	it('gives one line on a bottle-only day', () => {
+		expect(formatFeedTotalLines(totals({ bottleMl: 180 }))).toEqual(['180 ml']);
+	});
+
+	it('shows the empty marker when nothing has been fed yet', () => {
+		expect(formatFeedTotalLines(totals())).toEqual(['—']);
+	});
+});
+
+describe('formatDiaperBreakdown', () => {
+	it('names pee and poop only, when there were no empty changes', () => {
+		expect(formatDiaperBreakdown({ total: 8, pee: 5, poop: 3, nothing: 0 })).toBe('5 pee · 3 poop');
+	});
+
+	it('appends the empty changes when there were some', () => {
+		expect(formatDiaperBreakdown({ total: 10, pee: 5, poop: 3, nothing: 2 })).toBe(
+			'5 pee · 3 poop · 2 nothing'
+		);
 	});
 });
