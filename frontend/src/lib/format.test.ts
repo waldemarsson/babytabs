@@ -144,8 +144,10 @@ describe('sortedBreastSides', () => {
 });
 
 describe('formatFeedSummary', () => {
-	it('names the feed type, since the stat card carries no icon', () => {
-		expect(formatFeedSummary({ kind: 'bottle', amountMl: 90 })).toBe('Bottle 90 ml');
+	// The Feed tile's icon names the method, so the text stays short enough to fit a third of the
+	// tile row — the amount and the "Breast · " prefix both used to overflow it.
+	it('leaves the method to the icon and reports only the substance', () => {
+		expect(formatFeedSummary({ kind: 'bottle', amountMl: 90 })).toBe('Bottle');
 		expect(
 			formatFeedSummary({
 				kind: 'breastfeed',
@@ -153,7 +155,7 @@ describe('formatFeedSummary', () => {
 				leftMinutes: 10,
 				rightMinutes: 8
 			})
-		).toBe('Breast · L10/R8');
+		).toBe('L10/R8');
 	});
 });
 

@@ -7,6 +7,7 @@
 	import Timeline from '$lib/components/Timeline.svelte';
 	import TodayStatusPanel from '$lib/components/TodayStatusPanel.svelte';
 	import SleepIcon from '$lib/components/icons/SleepIcon.svelte';
+	import BreastIcon from '$lib/components/icons/BreastIcon.svelte';
 	import GrowthIcon from '$lib/components/icons/GrowthIcon.svelte';
 	import {
 		formatDiaperType,
@@ -26,7 +27,7 @@
 		type TodayViewModel
 	} from '$lib/today-view-model';
 	import { timelineDates } from '$lib/app-timezone';
-	import type { DiaperType, EventDetail } from '$lib/types';
+	import type { DiaperType, EventDetail, FeedDetail } from '$lib/types';
 	import { startSleep, stopSleep } from '$lib/sleep';
 	import { logVitaminD, logVitaminDWithRecovery } from '$lib/vitamin-d';
 	import { isOnline } from '$lib/online.svelte';
@@ -203,12 +204,13 @@
 	});
 
 	/** The Feed tile's preformatted status — a running breastfeed's live side/timer takes priority
-	 *  over the last *finished* feed, same precedence the old stat row used. */
+	 *  over the last *finished* feed, same precedence the old stat row used. Neither branch names
+	 *  the method: `feedIconKind` below puts it in the tile's icon instead. */
 	const feedTileStatus = $derived.by((): TileStatus => {
 		const active = today.activeBreastfeed;
 		if (active) {
 			return {
-				value: t().today.activeFeed.summary(breastSideLabel(active.currentSide)),
+				value: breastSideLabel(active.currentSide),
 				meta: activeFeedElapsed || t().today.activeFeed.paused
 			};
 		}
@@ -219,6 +221,14 @@
 			};
 		}
 		return { value: t().today.tiles.placeholder };
+	});
+
+	/** Which method the Feed tile's icon names — that of the feed its value describes, so the two
+	 *  always agree. With no feed history at all the tile is a bare entry point, and the bottle
+	 *  glyph stands in as the neutral default. */
+	const feedIconKind = $derived.by((): FeedDetail['kind'] => {
+		if (today.activeBreastfeed) return 'breastfeed';
+		return today.lastFeed?.detail.kind ?? 'bottle';
 	});
 
 	const diaperTileStatus = $derived.by((): TileStatus => {
@@ -402,9 +412,11 @@
 				</div>
 			</div>
 
-			<!-- Hero: running sleep session only. The awake/last-sleep state that used to render here
-			     now lives in the Sleep tile below, which also owns the elapsed-time display (accepted
-			     duplication while a session is running — see the spec's open questions). -->
+			<!-- Heroes: running sessions only. The awake/last-sleep state that used to render here now
+			     lives in the Sleep tile below, which also owns the elapsed-time display (accepted
+			     duplication while a session is running — see the spec's open questions). Sleep and
+			     breastfeeding get the same treatment, per the design handoff; both can be running at
+			     once, in which case both cards stack. -->
 			{#if activeSleepStartedAt}
 				<div class="hero-card">
 					<div class="hero-row">
@@ -421,12 +433,33 @@
 				</div>
 			{/if}
 
+			{#if today.activeBreastfeed}
+				<div class="hero-card">
+					<div class="hero-row">
+						<div class="hero-badge">
+							<BreastIcon size={18} />
+						</div>
+						<div>
+							<div class="hero-title">{t().today.activeFeed.heroTitle(baby.name)}</div>
+							<div class="hero-subtitle">
+								{t().today.activeFeed.heroSubtitle(
+									breastSideLabel(today.activeBreastfeed.currentSide),
+									activeFeedElapsed || t().today.activeFeed.paused
+								)}
+							</div>
+						</div>
+					</div>
+				</div>
+			{/if}
+
 			<TodayStatusPanel
 				sleep={sleepTileStatus}
 				feed={feedTileStatus}
 				diaper={diaperTileStatus}
 				sleepActive={!!activeSleepStartedAt}
 				sleepPending={sleepActionPending}
+				feedKind={feedIconKind}
+				feedActive={!!today.activeBreastfeed}
 				onSleepAction={handleSleepAction}
 				onFeedAction={handleFeedAction}
 				onDiaperAction={handleDiaperAction}
@@ -486,8 +519,11 @@
 {/if}
 
 <style>
+	/* Tighter at the top than the flows that sit behind a back button: this is the landing screen,
+	   so there's no chrome above the header for the extra 60px to clear — it just read as dead
+	   space under the status bar. */
 	.today {
-		padding: 60px 20px 40px;
+		padding: 24px 20px 40px;
 		gap: 16px;
 	}
 
