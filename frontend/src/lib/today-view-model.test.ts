@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { EventResponse, TodayResponse } from '$lib/events';
+import type { EventResponse, TodayResponse, VitaminDSummary } from '$lib/events';
 import {
 	buildTodayViewModel,
 	toTodayScreenLayout,
@@ -16,6 +16,16 @@ function today(overrides: Partial<TodayResponse> = {}): TodayResponse {
 		lastDiaper: null,
 		suggestedNextBreastSide: null,
 		diaperCounts: NO_DIAPERS,
+		vitaminD: null,
+		...overrides
+	};
+}
+
+function vitaminDSummary(overrides: Partial<VitaminDSummary> = {}): VitaminDSummary {
+	return {
+		eventId: 'v1',
+		at: '2026-07-30T08:00:00Z',
+		loggedByName: 'Ada',
 		...overrides
 	};
 }
@@ -103,6 +113,83 @@ describe('buildTodayViewModel', () => {
 				durationMinutes: 0,
 				endedAt: '2026-07-30T13:00:00Z'
 			});
+		});
+	});
+
+	// AC12: `awakeSince` used to be permanently null, so the Sleep tile's awake state never
+	// rendered. It is derived from the same completed-sleep resolution as `lastSleep` above.
+	describe('awakeSince', () => {
+		it("is the last completed sleep's end time", () => {
+			const model = buildTodayViewModel(
+				today({
+					lastSleep: {
+						eventId: 's1',
+						isActive: false,
+						startedAt: '2026-07-30T13:00:00Z',
+						endedAt: '2026-07-30T14:30:00Z',
+						durationMinutes: 90
+					}
+				}),
+				[]
+			);
+
+			expect(model.awakeSince).toBe('2026-07-30T14:30:00Z');
+		});
+
+		it('falls back to the start time when a finished sleep carries no end', () => {
+			const model = buildTodayViewModel(
+				today({
+					lastSleep: {
+						eventId: 's1',
+						isActive: false,
+						startedAt: '2026-07-30T13:00:00Z',
+						endedAt: null,
+						durationMinutes: null
+					}
+				}),
+				[]
+			);
+
+			expect(model.awakeSince).toBe('2026-07-30T13:00:00Z');
+		});
+
+		it('is null while a sleep session is still running', () => {
+			const model = buildTodayViewModel(
+				today({
+					lastSleep: {
+						eventId: 's1',
+						isActive: true,
+						startedAt: '2026-07-30T13:00:00Z',
+						endedAt: null,
+						durationMinutes: null
+					}
+				}),
+				[]
+			);
+
+			expect(model.awakeSince).toBeNull();
+		});
+
+		it('is null when there is no sleep history at all', () => {
+			const model = buildTodayViewModel(today(), []);
+
+			expect(model.awakeSince).toBeNull();
+		});
+	});
+
+	describe('vitamin D', () => {
+		it('passes through a taken dose', () => {
+			const dose = vitaminDSummary();
+
+			const model = buildTodayViewModel(today({ vitaminD: dose }), []);
+
+			expect(model.vitaminD).toEqual(dose);
+		});
+
+		it('reports null when nothing has been logged for the requested date', () => {
+			const model = buildTodayViewModel(today({ vitaminD: null }), []);
+
+			expect(model.vitaminD).toBeNull();
 		});
 	});
 
@@ -268,6 +355,14 @@ describe('buildTodayViewModel', () => {
 			expect(model.events[0]!.detail).toEqual({ kind: 'diaper', diaperType: 'both' });
 		});
 
+		it('carries a vitamin D dose through to the timeline', () => {
+			const model = buildTodayViewModel(today(), [
+				event({ type: 'vitaminD', detail: { kind: 'vitaminD', drops: 5 } })
+			]);
+
+			expect(model.events[0]!.detail).toEqual({ kind: 'vitaminD', drops: 5 });
+		});
+
 		it('carries a sleep duration through to the timeline', () => {
 			const model = buildTodayViewModel(today(), [
 				event({
@@ -416,6 +511,7 @@ describe('toTodayScreenLayout', () => {
 			lastFeed: null,
 			lastDiaper: null,
 			diaperCounts: NO_DIAPERS,
+			vitaminD: null,
 			events: [],
 			yesterdayEvents: [],
 			...overrides

@@ -17,6 +17,9 @@ using Microsoft.Extensions.Logging.Abstractions;
 /// queries to 3 because each one costs a network hop to a managed Postgres — behaviour the rest of
 /// the suite verifies, but query *count* nothing else would notice regressing. Splitting the
 /// UNION ALL reads back apart, or reintroducing a second auth query, leaves every other test green.
+/// Vitamin D's dose-plus-logger-name read was folded into the existing second UNION ALL rather than
+/// adding a fourth command; this test seeds a dose alongside sleep/feed/diaper so a regression there
+/// is caught too.
 /// </summary>
 public class TodayRoundTripTests : IClassFixture<AuthApiFactory>
 {
@@ -42,6 +45,7 @@ public class TodayRoundTripTests : IClassFixture<AuthApiFactory>
             at,
             at.AddMinutes(20),
             """{"feedType":"breast","segments":[{"side":"left","startedAt":"2026-07-29T10:00:00+00:00","endedAt":"2026-07-29T10:20:00+00:00"}]}""");
+        await SeedEventAsync(babyId, userId, EventType.VitaminD, at, at, """{"drops":5}""");
 
         var counter = new CommandCounter();
         var options = new DbContextOptionsBuilder<AppDbContext>()

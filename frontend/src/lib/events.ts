@@ -38,12 +38,21 @@ export interface DiaperCounts {
 	nothing: number;
 }
 
+/** The requested Stockholm date's vitamin D dose, or `null` when no non-deleted dose exists for
+ *  that date — mirrors the backend's `VitaminDSummaryResponse`. */
+export interface VitaminDSummary {
+	eventId: string;
+	at: string;
+	loggedByName: string | null;
+}
+
 export interface TodayResponse {
 	lastSleep: SleepSummary | null;
 	lastFeed: FeedSummary | null;
 	lastDiaper: DiaperSummary | null;
 	suggestedNextBreastSide: BreastSideName | null;
 	diaperCounts: DiaperCounts;
+	vitaminD: VitaminDSummary | null;
 }
 
 export type EventDetailResponse =
@@ -56,11 +65,12 @@ export type EventDetailResponse =
 			rightMinutes: number;
 			isActive: boolean;
 	  }
-	| { kind: 'diaper'; diaperType: 'pee' | 'poop' | 'both' | 'nothing' };
+	| { kind: 'diaper'; diaperType: 'pee' | 'poop' | 'both' | 'nothing' }
+	| { kind: 'vitaminD'; drops: number };
 
 export interface EventResponse {
 	id: string;
-	type: 'sleep' | 'feed' | 'diaper';
+	type: 'sleep' | 'feed' | 'diaper' | 'vitaminD';
 	startTime: string;
 	endTime: string | null;
 	notes: string | null;

@@ -4,17 +4,12 @@
 	import Avatar from '$lib/components/Avatar.svelte';
 	import OfflineBanner from '$lib/components/OfflineBanner.svelte';
 	import PullToRefresh from '$lib/components/PullToRefresh.svelte';
-	import QuickActionButton from '$lib/components/QuickActionButton.svelte';
 	import Timeline from '$lib/components/Timeline.svelte';
+	import TodayStatusPanel from '$lib/components/TodayStatusPanel.svelte';
 	import SleepIcon from '$lib/components/icons/SleepIcon.svelte';
-	import MoonIcon from '$lib/components/icons/MoonIcon.svelte';
-	import BottleIcon from '$lib/components/icons/BottleIcon.svelte';
-	import DiaperIcon from '$lib/components/icons/DiaperIcon.svelte';
 	import GrowthIcon from '$lib/components/icons/GrowthIcon.svelte';
 	import {
-		formatClockTime,
 		formatDiaperType,
-		formatDuration,
 		formatElapsedSince,
 		formatFeedSummary,
 		formatRelativeTime,
@@ -27,11 +22,13 @@
 	import {
 		buildTodayViewModel,
 		toTodayScreenLayout,
+		type TileStatus,
 		type TodayViewModel
 	} from '$lib/today-view-model';
 	import { timelineDates } from '$lib/app-timezone';
 	import type { DiaperType, EventDetail } from '$lib/types';
 	import { startSleep, stopSleep } from '$lib/sleep';
+	import { logVitaminD, logVitaminDWithRecovery } from '$lib/vitamin-d';
 	import { isOnline } from '$lib/online.svelte';
 	import { t } from '$lib/i18n/state.svelte';
 
@@ -44,6 +41,8 @@
 	let activeSleepStartedAt = $state<string | null>(null);
 	let sleepActionPending = $state(false);
 	let sleepActionError = $state('');
+	let vitaminDActionPending = $state(false);
+	let vitaminDActionError = $state('');
 	let deleteConfirmEventId = $state<string | null>(null);
 	let deletePendingEventId = $state<string | null>(null);
 	let deleteActionError = $state('');
@@ -57,6 +56,7 @@
 			lastFeed: null,
 			lastDiaper: null,
 			diaperCounts: { total: 0, pee: 0, poop: 0, nothing: 0 },
+			vitaminD: null,
 			events: [],
 			yesterdayEvents: []
 		};
@@ -169,8 +169,9 @@
 	});
 
 	const online = $derived(isOnline());
-	/** Which of the screen's three blocks appear. See `toTodayScreenLayout` for why the empty card
-	 *  and the stat row answer to different day scopes. */
+	/** Which of the empty-card/timeline blocks appear. The status tile row and vitamin D strip are
+	 *  unconditional (see `TodayStatusPanel`) — they are the entry points, so `showStats` no longer
+	 *  gates anything on this screen. */
 	const layout = $derived(toTodayScreenLayout(today));
 
 	function breastSideLabel(side: 'left' | 'right'): string {
@@ -184,6 +185,50 @@
 		const active = today.activeBreastfeed;
 		if (!active || active.isPaused || !active.currentSideStartedAt) return '';
 		return formatElapsedSince(active.currentSideStartedAt, now);
+	});
+
+	/** The Sleep tile's preformatted status — awake/asleep from the same completed-sleep
+	 *  resolution `today-view-model.ts` uses for the hero, or the placeholder with no history. */
+	const sleepTileStatus = $derived.by((): TileStatus => {
+		if (activeSleepStartedAt) {
+			return {
+				value: t().today.tiles.asleep,
+				meta: formatElapsedSince(activeSleepStartedAt, now)
+			};
+		}
+		if (today.awakeSince) {
+			return { value: t().today.tiles.awake, meta: formatElapsedSince(today.awakeSince, now) };
+		}
+		return { value: t().today.tiles.placeholder };
+	});
+
+	/** The Feed tile's preformatted status — a running breastfeed's live side/timer takes priority
+	 *  over the last *finished* feed, same precedence the old stat row used. */
+	const feedTileStatus = $derived.by((): TileStatus => {
+		const active = today.activeBreastfeed;
+		if (active) {
+			return {
+				value: t().today.activeFeed.summary(breastSideLabel(active.currentSide)),
+				meta: activeFeedElapsed || t().today.activeFeed.paused
+			};
+		}
+		if (today.lastFeed) {
+			return {
+				value: formatFeedSummary(today.lastFeed.detail),
+				meta: formatRelativeTime(today.lastFeed.at, now)
+			};
+		}
+		return { value: t().today.tiles.placeholder };
+	});
+
+	const diaperTileStatus = $derived.by((): TileStatus => {
+		if (today.lastDiaper) {
+			return {
+				value: formatDiaperType(today.lastDiaper.diaperType),
+				meta: formatRelativeTime(today.lastDiaper.at, now)
+			};
+		}
+		return { value: t().today.tiles.placeholder };
 	});
 
 	function handleAvatarClick() {
@@ -224,6 +269,21 @@
 		goto(resolve('/log/diaper'));
 	}
 
+	async function handleVitaminDAction(): Promise<void> {
+		if (!baby || vitaminDActionPending) return;
+		vitaminDActionPending = true;
+		vitaminDActionError = '';
+		const babyId = baby.id;
+		// The 409/refresh orchestration lives in `logVitaminDWithRecovery` (unit-tested there) —
+		// this route has no browser harness, so the conflict-then-failed-refresh path can't be
+		// covered here directly.
+		vitaminDActionError = await logVitaminDWithRecovery(
+			() => logVitaminD(babyId),
+			refreshTodayAndTimeline
+		);
+		vitaminDActionPending = false;
+	}
+
 	/** `Timeline` recognises the gesture; the route only decides what a completed long press
 	 *  means — open the delete confirmation on that row, clearing any error from a previous try. */
 	function handleEventLongPress(eventId: string): void {
@@ -245,7 +305,11 @@
 	}
 
 	/** Opens the matching Edit screen, prefilled from the cached response rather than refetched.
-	 *  `Timeline` has already established that this was a tap and not a drag or a long press. */
+	 *  `Timeline` has already established that this was a tap and not a drag or a long press.
+	 *  Breastfeed and vitamin D rows have no case below: neither has an edit screen (a running
+	 *  breastfeed is edited from its own live screen; vitamin D's only correction path is
+	 *  delete-and-relog), so a tap on either is silently a no-op — long-press deletion still works
+	 *  for both, unaffected by this function. */
 	function handleEventTap(eventId: string, kind: EventDetail['kind']): void {
 		const event = eventsById[eventId];
 		if (!event) return;
@@ -338,6 +402,9 @@
 				</div>
 			</div>
 
+			<!-- Hero: running sleep session only. The awake/last-sleep state that used to render here
+			     now lives in the Sleep tile below, which also owns the elapsed-time display (accepted
+			     duplication while a session is running — see the spec's open questions). -->
 			{#if activeSleepStartedAt}
 				<div class="hero-card">
 					<div class="hero-row">
@@ -352,95 +419,25 @@
 						</div>
 					</div>
 				</div>
-			{:else if today.awakeSince}
-				<div class="hero-card">
-					<div class="hero-row">
-						<div class="hero-badge">
-							<SleepIcon size={18} />
-						</div>
-						<div>
-							<div class="hero-title">{t().today.hero.awakeTitle(baby.name)}</div>
-							<div class="hero-subtitle">
-								{t().today.hero.awakeSubtitle(formatElapsedSince(today.awakeSince, now))}
-							</div>
-						</div>
-					</div>
-					{#if today.lastSleep}
-						<div class="hero-divider"></div>
-						<div class="hero-meta">
-							<span class="muted">{t().today.hero.lastSleepLabel}</span>
-							<span class="emphasis">
-								{t().today.hero.lastSleepSummary(
-									formatDuration(today.lastSleep.durationMinutes * 60_000),
-									formatClockTime(today.lastSleep.endedAt)
-								)}
-							</span>
-						</div>
-					{/if}
-				</div>
 			{/if}
 
-			<div class="quick-actions">
-				<QuickActionButton
-					label={activeSleepStartedAt ? t().log.sleep.stop : t().today.actions.startSleep}
-					primary={online || !!activeSleepStartedAt}
-					disabled={!online && !activeSleepStartedAt}
-					pending={sleepActionPending}
-					onclick={handleSleepAction}
-				>
-					{#snippet icon()}
-						<MoonIcon
-							size={18}
-							color={online || activeSleepStartedAt
-								? 'var(--color-sage-text-on)'
-								: 'var(--color-text-secondary)'}
-						/>
-					{/snippet}
-				</QuickActionButton>
-				<QuickActionButton label={t().today.actions.feed} onclick={handleFeedAction}>
-					{#snippet icon()}
-						<BottleIcon size={18} />
-					{/snippet}
-				</QuickActionButton>
-				<QuickActionButton label={t().today.actions.diaper} onclick={handleDiaperAction}>
-					{#snippet icon()}
-						<DiaperIcon size={18} />
-					{/snippet}
-				</QuickActionButton>
-			</div>
+			<TodayStatusPanel
+				sleep={sleepTileStatus}
+				feed={feedTileStatus}
+				diaper={diaperTileStatus}
+				sleepActive={!!activeSleepStartedAt}
+				sleepPending={sleepActionPending}
+				onSleepAction={handleSleepAction}
+				onFeedAction={handleFeedAction}
+				onDiaperAction={handleDiaperAction}
+				vitaminD={today.vitaminD}
+				vitaminDPending={vitaminDActionPending}
+				vitaminDError={vitaminDActionError}
+				onLogVitaminD={handleVitaminDAction}
+				{online}
+			/>
 			{#if sleepActionError}
 				<p role="alert" class="error">{sleepActionError}</p>
-			{/if}
-
-			<!-- A running session is current by definition, so it shows even on a day with no logged
-			     events yet — which is what a feed started before midnight looks like after it. -->
-			{#if layout.showStats}
-				<div class="stat-row">
-					{#if today.activeBreastfeed}
-						<div class="stat-card active-feed" class:paused={today.activeBreastfeed.isPaused}>
-							<div class="stat-label">{t().today.activeFeed.label}</div>
-							<div class="stat-value">
-								{t().today.activeFeed.summary(breastSideLabel(today.activeBreastfeed.currentSide))}
-							</div>
-							<div class="stat-time">
-								{activeFeedElapsed || t().today.activeFeed.paused}
-							</div>
-						</div>
-					{:else if today.lastFeed}
-						<div class="stat-card">
-							<div class="stat-label">{t().today.stats.lastFeedLabel}</div>
-							<div class="stat-value">{formatFeedSummary(today.lastFeed.detail)}</div>
-							<div class="stat-time">{formatRelativeTime(today.lastFeed.at, now)}</div>
-						</div>
-					{/if}
-					{#if today.lastDiaper}
-						<div class="stat-card">
-							<div class="stat-label">{t().today.stats.lastDiaperLabel}</div>
-							<div class="stat-value">{formatDiaperType(today.lastDiaper.diaperType)}</div>
-							<div class="stat-time">{formatRelativeTime(today.lastDiaper.at, now)}</div>
-						</div>
-					{/if}
-				</div>
 			{/if}
 
 			<!-- `total` counts today's diapers only, so a non-zero tally already implies events today. -->
@@ -576,75 +573,6 @@
 		color: var(--color-text-secondary);
 	}
 
-	.hero-divider {
-		height: 1px;
-		background: rgba(255, 255, 255, 0.08);
-	}
-
-	.hero-meta {
-		display: flex;
-		justify-content: space-between;
-		font-size: 13px;
-	}
-
-	.hero-meta .muted {
-		color: var(--color-text-tertiary);
-	}
-
-	.hero-meta .emphasis {
-		color: #d7d5d0;
-	}
-
-	.stat-row {
-		display: flex;
-		gap: 12px;
-	}
-
-	.stat-card {
-		flex: 1;
-		background: var(--color-surface-alt);
-		border-radius: 20px;
-		padding: 15px;
-		display: flex;
-		flex-direction: column;
-		gap: 5px;
-	}
-
-	/* Carries the peach tint the active-session pill used to own, so a running feed still reads as
-	   "happening now" rather than as just another finished-event card. The border is inside the
-	   card's box (global `box-sizing: border-box`), so it doesn't shift its neighbour's width. */
-	.stat-card.active-feed {
-		background: var(--color-peach-tint-bg);
-		border: 1px solid var(--color-peach-tint-border);
-	}
-
-	.stat-card.active-feed .stat-label {
-		color: var(--color-peach);
-	}
-
-	.stat-card.active-feed.paused {
-		opacity: 0.75;
-	}
-
-	.stat-label {
-		font-size: 10.5px;
-		font-weight: 700;
-		letter-spacing: 0.06em;
-		text-transform: uppercase;
-		color: var(--color-text-tertiary);
-	}
-
-	.stat-value {
-		font-size: 15px;
-		font-weight: 600;
-		color: var(--color-text-primary);
-	}
-
-	.stat-time {
-		font-size: 12.5px;
-		color: var(--color-text-secondary);
-	}
-
 	.diaper-summary-card {
 		background: var(--color-surface-alt);
 		border-radius: 20px;
@@ -699,12 +627,6 @@
 	.empty-subtitle {
 		font-size: 13.5px;
 		color: var(--color-text-secondary);
-	}
-
-	.quick-actions {
-		display: grid;
-		grid-template-columns: repeat(3, 1fr);
-		gap: 10px;
 	}
 
 	.error {

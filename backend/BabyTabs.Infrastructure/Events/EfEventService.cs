@@ -48,23 +48,31 @@ internal sealed class EfEventService(AppDbContext db, TimeProvider timeProvider,
             .Concat(LatestOfTypeQuery(babyId, EventType.Diaper))
             .ToListAsync(ct);
 
-        // Likewise for the two remaining reads. A UNION ALL guarantees no row order, so the halves
-        // are separated by Type — never by position. Diaper counts are order-independent tallies;
-        // the breast candidates re-sort themselves in PickLastCompletedBreastData, which is where
-        // "newest" is actually decided.
+        // Likewise for the two remaining reads, now three-wide with vitamin D's date-scoped row
+        // (which needs its logger's name, unlike the other two). A UNION ALL guarantees no row
+        // order, so the halves are separated by Type — never by position. Diaper counts are
+        // order-independent tallies; the breast candidates re-sort themselves in
+        // PickLastCompletedBreastData, which is where "newest" is actually decided.
+        var appDate = forDate ?? AppTimeZone.ToAppDate(timeProvider.GetUtcNow());
         var supportingEvents = await LastCompletedBreastFeedsQuery(babyId)
-            .Concat(DiapersOnDateQuery(babyId, forDate ?? AppTimeZone.ToAppDate(timeProvider.GetUtcNow())))
+            .Concat(DiapersOnDateQuery(babyId, appDate))
+            .Concat(VitaminDOnDateQuery(babyId, appDate))
             .ToListAsync(ct);
 
-        var lastCompletedBreastData = PickLastCompletedBreastData(supportingEvents.Where(e => e.Type == EventType.Feed));
-        var diaperCounts = ComputeDiaperCounts(supportingEvents.Where(e => e.Type == EventType.Diaper));
+        var lastCompletedBreastData = PickLastCompletedBreastData(supportingEvents.Where(row => row.Type == EventType.Feed));
+        var diaperCounts = ComputeDiaperCounts(supportingEvents.Where(row => row.Type == EventType.Diaper));
+        var vitaminDRow = supportingEvents
+            .Where(row => row.Type == EventType.VitaminD)
+            .OrderByDescending(row => row.StartTime)
+            .FirstOrDefault();
 
         return new TodaySummary(
             MapSleep(latestEvents.Find(e => e.Type == EventType.Sleep)),
             MapFeed(latestEvents.Find(e => e.Type == EventType.Feed)),
             MapDiaper(latestEvents.Find(e => e.Type == EventType.Diaper)),
             BreastRecommendation.Recommend(lastCompletedBreastData),
-            diaperCounts);
+            diaperCounts,
+            vitaminDRow is null ? null : new VitaminDSummary(vitaminDRow.Id, vitaminDRow.StartTime, vitaminDRow.LoggedByName));
     }
 
     /// <summary>The single most recent non-deleted event of one type, as a composable subquery so
@@ -652,6 +660,59 @@ internal sealed class EfEventService(AppDbContext db, TimeProvider timeProvider,
         return await MapEventRecordWithLoggedByNameAsync(resolved.Event, timeProvider.GetUtcNow(), ct);
     }
 
+    /// <inheritdoc />
+    public async Task<Result<EventRecord>> LogVitaminDAsync(Guid userId, Guid babyId, CancellationToken ct = default)
+    {
+        var authorized = await ResolveAuthorizedBabyAsync(userId, babyId, ct);
+        if (!authorized.TryGetValue(out _, out var authError))
+        {
+            return authError;
+        }
+
+        // Two caregivers tapping the strip at once must not both create a dose (AC3). A unique
+        // index would need a timezone-aware expression (the Stockholm day, not the UTC one), so
+        // instead this locks the baby row for the transaction's duration: a second concurrent
+        // caller blocks here until the first commits or rolls back, then re-checks the (now
+        // committed) state below rather than racing it. Manual transactions must run through the
+        // configured execution strategy (Npgsql's retry-on-failure) — see
+        // https://learn.microsoft.com/ef/core/miscellaneous/connection-resiliency.
+        var strategy = db.Database.CreateExecutionStrategy();
+        return await strategy.ExecuteAsync<Result<EventRecord>>(async () =>
+        {
+            await using var transaction = await db.Database.BeginTransactionAsync(ct);
+            _ = await db.Database.ExecuteSqlInterpolatedAsync(
+                $"""SELECT 1 FROM "Babies" WHERE "Id" = {babyId} FOR UPDATE""", ct);
+
+            var now = timeProvider.GetUtcNow();
+            var (dayStart, dayEnd) = AppTimeZone.DayRange(AppTimeZone.ToAppDate(now));
+            var hasNonDeletedDoseToday = await db.Events
+                .AsNoTracking()
+                .AnyAsync(
+                    e => e.BabyId == babyId && e.Type == EventType.VitaminD && e.DeletedAt == null
+                        && e.StartTime >= dayStart && e.StartTime < dayEnd,
+                    ct);
+            if (hasNonDeletedDoseToday)
+            {
+                return new ConflictException("A vitamin D dose has already been logged for this baby today.");
+            }
+
+            var vitaminDEvent = new BabyEvent
+            {
+                BabyId = babyId,
+                Type = EventType.VitaminD,
+                StartTime = now,
+                EndTime = now,
+                CreatedByUserId = userId,
+                Data = JsonSerializer.Serialize(new VitaminDData(VitaminDData.DailyDrops), JsonSerializerOptions.Web)
+            };
+            _ = db.Events.Add(vitaminDEvent);
+            _ = await db.SaveChangesAsync(ct);
+            await transaction.CommitAsync(ct);
+
+            return await MapEventRecordWithLoggedByNameAsync(vitaminDEvent, timeProvider.GetUtcNow(), ct);
+        });
+    }
+
     /// <summary>Index of the last segment whose <see cref="BreastSegment.EndedAt"/> is still
     /// <see langword="null"/> — the currently-open segment — or <see langword="null"/> when no
     /// segment is open (the session is paused, or has no segments at all).</summary>
@@ -666,18 +727,57 @@ internal sealed class EfEventService(AppDbContext db, TimeProvider timeProvider,
     /// weight date by a day. Day boundaries come from <see cref="AppTimeZone.DayRange"/>.</remarks>
     private static DateTimeOffset UtcMidnight(DateOnly date) => new(date.ToDateTime(TimeOnly.MinValue), TimeSpan.Zero);
 
+    /// <summary>Row shape shared by every subquery folded into <c>GetTodayAsync</c>'s second UNION
+    /// ALL (breastfeeds, this date's diapers, this date's vitamin D dose) — plain scalars, not the
+    /// <see cref="BabyEvent"/> entity itself, because projecting an entity as a nested property
+    /// forces EF Core to evaluate that operand's <c>Select</c> client-side, which then fails to
+    /// translate the surrounding <see cref="Queryable.Concat"/> into one UNION ALL. Only the
+    /// vitamin D subquery ever populates <see cref="LoggedByName"/> — the other two supply a
+    /// constant <see langword="null"/> so all three project the same shape.</summary>
+    /// <remarks>Projected via object-initializer syntax (<c>new SupportingEventRow { ... }</c>),
+    /// never a positional constructor call — EF Core's query translator cannot fold a constructor
+    /// invocation into a <see cref="Queryable.Concat"/> operand ("Unable to translate set operation
+    /// after client projection has been applied"), but a member-init expression translates fine.</remarks>
+    private sealed record SupportingEventRow
+    {
+        public required Guid Id { get; init; }
+        public required EventType Type { get; init; }
+        public required DateTimeOffset StartTime { get; init; }
+        public required string Data { get; init; }
+        public string? LoggedByName { get; init; }
+    }
+
     /// <summary>One Stockholm day's non-deleted diaper events, as a composable subquery.</summary>
-    private IQueryable<BabyEvent> DiapersOnDateQuery(Guid babyId, DateOnly date)
+    private IQueryable<SupportingEventRow> DiapersOnDateQuery(Guid babyId, DateOnly date)
     {
         var (dayStart, dayEnd) = AppTimeZone.DayRange(date);
 
         return db.Events
             .AsNoTracking()
             .Where(e => e.BabyId == babyId && e.Type == EventType.Diaper && e.DeletedAt == null
-                && e.StartTime >= dayStart && e.StartTime < dayEnd);
+                && e.StartTime >= dayStart && e.StartTime < dayEnd)
+            .Select(e => new SupportingEventRow { Id = e.Id, Type = e.Type, StartTime = e.StartTime, Data = e.Data, LoggedByName = null });
     }
 
-    private DiaperCounts ComputeDiaperCounts(IEnumerable<BabyEvent> diaperEvents)
+    /// <summary>This Stockholm day's non-deleted vitamin D dose (at most one, by the conflict check
+    /// in <see cref="LogVitaminDAsync"/>), joined with its logger's name — as a composable subquery
+    /// so it folds into the same round trip as the other Today supporting reads.</summary>
+    private IQueryable<SupportingEventRow> VitaminDOnDateQuery(Guid babyId, DateOnly date)
+    {
+        var (dayStart, dayEnd) = AppTimeZone.DayRange(date);
+
+        return (
+            from ev in db.Events.AsNoTracking()
+            where ev.BabyId == babyId && ev.Type == EventType.VitaminD && ev.DeletedAt == null
+                && ev.StartTime >= dayStart && ev.StartTime < dayEnd
+            join user in db.Users on ev.CreatedByUserId equals user.Id into users
+            from user in users.DefaultIfEmpty()
+            orderby ev.StartTime descending
+            select new SupportingEventRow { Id = ev.Id, Type = ev.Type, StartTime = ev.StartTime, Data = ev.Data, LoggedByName = user.Name })
+            .Take(1);
+    }
+
+    private DiaperCounts ComputeDiaperCounts(IEnumerable<SupportingEventRow> diaperEvents)
     {
         var total = 0;
         var pee = 0;
@@ -814,12 +914,13 @@ internal sealed class EfEventService(AppDbContext db, TimeProvider timeProvider,
     /// rather than by over-fetching recent feeds and testing the discriminator in memory: that older
     /// approach needed a lookback over feeds of *any* kind, and enough consecutive bottle feeds since
     /// the last breastfeed pushed it out of range, silently dropping the side recommendation.</summary>
-    private IQueryable<BabyEvent> LastCompletedBreastFeedsQuery(Guid babyId) => db.Events
+    private IQueryable<SupportingEventRow> LastCompletedBreastFeedsQuery(Guid babyId) => db.Events
         .AsNoTracking()
         .Where(e => e.BabyId == babyId && e.Type == EventType.Feed && e.EndTime != null && e.DeletedAt == null
             && EF.Functions.JsonContains(e.Data, """{"feedType":"breast"}"""))
         .OrderByDescending(e => e.StartTime)
-        .Take(BreastRecommendationCandidates);
+        .Take(BreastRecommendationCandidates)
+        .Select(e => new SupportingEventRow { Id = e.Id, Type = e.Type, StartTime = e.StartTime, Data = e.Data, LoggedByName = null });
 
     /// <summary>The newest candidate whose data actually deserializes. Scanning past a malformed row
     /// keeps <see cref="EventDataParsing"/>'s contract — one corrupt row degrades to an older session
@@ -827,7 +928,7 @@ internal sealed class EfEventService(AppDbContext db, TimeProvider timeProvider,
     ///
     /// The re-sort is load-bearing: these rows reach us through a <c>UNION ALL</c>, which guarantees
     /// no output order, so "newest" has to be re-established here rather than assumed from position.</summary>
-    private BreastFeedData? PickLastCompletedBreastData(IEnumerable<BabyEvent> candidates) => candidates
+    private BreastFeedData? PickLastCompletedBreastData(IEnumerable<SupportingEventRow> candidates) => candidates
         .OrderByDescending(completedFeed => completedFeed.StartTime)
         .Select(completedFeed => EventDataParsing.TryDeserialize<BreastFeedData>(completedFeed.Data, logger))
         .FirstOrDefault(data => data is not null);
@@ -934,6 +1035,23 @@ internal sealed class EfEventService(AppDbContext db, TimeProvider timeProvider,
                             : amountMl.HasValue
                                 ? "amountMl"
                                 : null,
+            // No field is editable — vitamin D has no edit screen (spec: delete and re-log is the
+            // only correction path).
+            EventType.VitaminD => startTime.HasValue
+                ? "startTime"
+                : endTime.HasValue
+                    ? "endTime"
+                    : pee.HasValue
+                        ? "pee"
+                        : poop.HasValue
+                            ? "poop"
+                            : amountMl.HasValue
+                                ? "amountMl"
+                                : measuredOn.HasValue
+                                    ? "measuredOn"
+                                    : grams.HasValue
+                                        ? "grams"
+                                        : null,
             _ => throw new NotSupportedException(
                 $"Unhandled event type '{eventType}' in FindIllegalField — add an arm classifying which fields are legal to edit for it.")
         };
@@ -967,8 +1085,15 @@ internal sealed class EfEventService(AppDbContext db, TimeProvider timeProvider,
         EventType.Diaper => MapDiaperDetail(ev),
         EventType.Feed => MapFeedDetail(ev, now),
         EventType.Weight => MapWeightDetail(ev),
+        EventType.VitaminD => MapVitaminDDetail(ev),
         _ => throw new NotSupportedException($"Unhandled event type '{ev.Type}'.")
     };
+
+    private VitaminDDetailRecord MapVitaminDDetail(BabyEvent ev)
+    {
+        var data = EventDataParsing.TryDeserialize<VitaminDData>(ev.Data, logger) ?? new VitaminDData(0);
+        return new VitaminDDetailRecord(data.Drops);
+    }
 
     private static SleepDetailRecord MapSleepDetail(BabyEvent ev, DateTimeOffset now)
     {

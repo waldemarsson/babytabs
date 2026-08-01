@@ -125,4 +125,11 @@ public interface IEventService
 
     /// <summary>Finishes an active breastfeeding session.</summary>
     public Task<Result<EventRecord>> FinishBreastAsync(Guid userId, Guid eventId, CancellationToken ct = default);
+
+    /// <summary>Logs the shared once-per-Stockholm-day vitamin D dose (fixed
+    /// <see cref="VitaminDData.DailyDrops"/> drops), timestamped at server time. Returns a conflict
+    /// when a non-deleted dose already exists for this baby on the current Stockholm date
+    /// (<c>AppTimeZone.DayRange(AppTimeZone.ToAppDate(now))</c>) — the same day the diaper counts
+    /// use.</summary>
+    public Task<Result<EventRecord>> LogVitaminDAsync(Guid userId, Guid babyId, CancellationToken ct = default);
 }
