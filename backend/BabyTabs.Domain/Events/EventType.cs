@@ -16,5 +16,10 @@ public enum EventType
     /// <summary>A weight measurement (growth tracking) — <c>{"grams":N}</c> in <c>Data</c>, no
     /// time component. Deliberately kept off the Today day timeline; see
     /// <see cref="EventTypeSets"/>.</summary>
-    Weight
+    Weight,
+
+    /// <summary>A once-per-Stockholm-day vitamin D dose — <c>{"drops":5}</c> in <c>Data</c>, an
+    /// instant event (<c>StartTime == EndTime</c>). Unlike <see cref="Weight"/>, this joins
+    /// <see cref="EventTypeSets.TimelineKinds"/> and appears on the Today day timeline.</summary>
+    VitaminD
 }

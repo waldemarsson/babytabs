@@ -44,3 +44,8 @@ public sealed record DiaperDetailRecord(string DiaperType) : EventDetailRecord;
 /// weight never appears on the Today day timeline (see <see cref="EventTypeSets"/>).</summary>
 /// <param name="Grams">The measured weight in grams.</param>
 public sealed record WeightDetailRecord(int Grams) : EventDetailRecord;
+
+/// <summary>Vitamin D timeline detail.</summary>
+/// <param name="Drops">The number of drops given (always <see cref="VitaminDData.DailyDrops"/> for
+/// any write this codebase produces).</param>
+public sealed record VitaminDDetailRecord(int Drops) : EventDetailRecord;

@@ -6,12 +6,15 @@ namespace BabyTabs.Domain.Events;
 /// <param name="LastDiaper">The latest diaper event; <see langword="null"/> if none.</param>
 /// <param name="SuggestedNextBreastSide">The recommended next breastfeeding side, per §8.4; <see langword="null"/> if no prior completed session exists.</param>
 /// <param name="DiaperCounts">Today's diaper tallies (§16.4) — always present, zero when nothing logged today.</param>
+/// <param name="VitaminD">The requested Stockholm date's vitamin D dose; <see langword="null"/>
+/// means no non-deleted dose exists for that date.</param>
 public sealed record TodaySummary(
     SleepSummary? LastSleep,
     FeedSummary? LastFeed,
     DiaperSummary? LastDiaper,
     string? SuggestedNextBreastSide,
-    DiaperCounts DiaperCounts);
+    DiaperCounts DiaperCounts,
+    VitaminDSummary? VitaminD);
 
 /// <summary>Read-model projection of the latest sleep event.</summary>
 /// <param name="EventId">The event id for the latest sleep row, used by clients that need to mutate the active session.</param>
@@ -33,6 +36,13 @@ public sealed record DiaperSummary(string DiaperType, DateTimeOffset At);
 /// <param name="Poop">Diapers where poop was true (includes "both").</param>
 /// <param name="Nothing">Diapers where neither pee nor poop was true.</param>
 public sealed record DiaperCounts(int Total, int Pee, int Poop, int Nothing);
+
+/// <summary>Read-model projection of the requested Stockholm date's vitamin D dose. Present only
+/// when a non-deleted dose exists on that date (mvp.md §11, vitamin-d-and-home-tiles spec).</summary>
+/// <param name="EventId">The event id, so a client can target it for deletion (correction path).</param>
+/// <param name="At">When the dose was given.</param>
+/// <param name="LoggedByName">Display name of the household member who logged it, when available.</param>
+public sealed record VitaminDSummary(Guid EventId, DateTimeOffset At, string? LoggedByName);
 
 /// <summary>Base type for the latest feed event, discriminated by concrete subtype (bottle vs. breastfeed).</summary>
 /// <param name="At">When the feed ended, so "last feed" is measured from the end of a session

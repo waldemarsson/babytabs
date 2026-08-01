@@ -10,11 +10,11 @@ namespace BabyTabs.Domain.Events;
 public static class EventTypeSets
 {
     /// <summary>Event kinds the Today day timeline (<c>EfEventService.GetEventsForDateAsync</c>)
-    /// shows: sleep, feed, diaper. Backed by an array (not a set) so EF Core translates
+    /// shows: sleep, feed, diaper, vitamin D. Backed by an array (not a set) so EF Core translates
     /// <c>TimelineKinds.Contains(ev.Type)</c> to a SQL <c>IN</c> clause rather than silently
     /// evaluating client-side.</summary>
     public static IReadOnlyList<EventType> TimelineKinds { get; } =
-        [EventType.Sleep, EventType.Feed, EventType.Diaper];
+        [EventType.Sleep, EventType.Feed, EventType.Diaper, EventType.VitaminD];
 
     /// <summary>Event kinds deliberately excluded from the Today day timeline: weight. Growth
     /// data has its own home on <c>/growth</c> and must never reach Today.</summary>

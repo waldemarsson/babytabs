@@ -140,6 +140,8 @@ export function formatEventDescription(detail: EventDetail): string {
 			);
 		case 'diaper':
 			return formatDiaperType(detail.diaperType);
+		case 'vitaminD':
+			return t().today.timeline.vitaminD(detail.drops);
 	}
 }
 
@@ -149,11 +151,17 @@ export function formatEventDescription(detail: EventDetail): string {
  *  later time can only be the next morning.
  *
  *  The shape is chosen by `detail.kind`, never by whether `endedAt` is set: the backend stores
- *  `EndTime == StartTime` on bottle and diaper events, so keying off the timestamp would render
- *  those as a zero-length range (`12:05–12:05`). */
+ *  `EndTime == StartTime` on bottle, diaper, and vitamin D events, so keying off the timestamp
+ *  would render those as a zero-length range (`12:05–12:05`). */
 export function formatEventTime(event: TimelineEvent): string {
 	const startedAt = formatClockTime(event.at);
-	if (event.detail.kind === 'bottle' || event.detail.kind === 'diaper') return startedAt;
+	if (
+		event.detail.kind === 'bottle' ||
+		event.detail.kind === 'diaper' ||
+		event.detail.kind === 'vitaminD'
+	) {
+		return startedAt;
+	}
 	if (!event.endedAt) return t().today.timeline.timeRangeOngoing(startedAt);
 
 	return t().today.timeline.timeRange(startedAt, formatClockTime(event.endedAt));

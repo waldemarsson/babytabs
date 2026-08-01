@@ -12,7 +12,8 @@ export type EventDetail =
 	| { kind: 'sleep'; durationMinutes: number }
 	| { kind: 'bottle'; amountMl: number }
 	| { kind: 'breastfeed'; durationMinutes: number; leftMinutes: number; rightMinutes: number }
-	| { kind: 'diaper'; diaperType: DiaperType };
+	| { kind: 'diaper'; diaperType: DiaperType }
+	| { kind: 'vitaminD'; drops: number };
 
 export type FeedDetail = Extract<EventDetail, { kind: 'bottle' | 'breastfeed' }>;
 
