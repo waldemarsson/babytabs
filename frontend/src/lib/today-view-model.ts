@@ -8,7 +8,8 @@ import type {
 	EventDetailResponse,
 	EventResponse,
 	FeedSummary,
-	TodayResponse
+	TodayResponse,
+	VitaminDSummary
 } from '$lib/events';
 import type {
 	ActiveBreastfeed,
@@ -19,15 +20,16 @@ import type {
 } from '$lib/types';
 
 export interface TodayViewModel {
-	// Deliberately always null: no live write path has set this field since R3–R6 replaced the
-	// mock module's active-session writers — carried over as a currently-inert field, not fixed
-	// here.
+	// Populated from the last *completed* sleep's end time (falling back to its start time when a
+	// finished sleep somehow carries no end) — null while a sleep is actively running (the hero
+	// card owns that state) or when there is no sleep history yet at all.
 	awakeSince: string | null;
 	activeBreastfeed: ActiveBreastfeed | null;
 	lastSleep: { durationMinutes: number; endedAt: string } | null;
 	lastFeed: { detail: FeedDetail; at: string } | null;
 	lastDiaper: { diaperType: DiaperType; at: string } | null;
 	diaperCounts: DiaperCounts;
+	vitaminD: VitaminDSummary | null;
 	/** Today's timeline, newest first. */
 	events: TimelineEvent[];
 	/** Yesterday's timeline, rendered as a second section below today's — at 01:00 a strictly
@@ -41,6 +43,14 @@ export interface TodayViewModel {
 export interface TimelineSection {
 	id: 'today' | 'yesterday';
 	events: TimelineEvent[];
+}
+
+/** A `TodayStatusPanel` tile's pre-formatted status text — built by the route (which owns `now`
+ *  and the format.ts helpers) from whichever domain shape that tile's last activity carries, so
+ *  the panel itself stays presentational and shape-agnostic across sleep/feed/diaper. */
+export interface TileStatus {
+	value: string;
+	meta?: string;
 }
 
 /** What the Today screen puts on the page, given a view-model. */
@@ -126,6 +136,8 @@ function toEventDetail(detail: EventDetailResponse): EventDetail {
 			};
 		case 'diaper':
 			return { kind: 'diaper', diaperType: detail.diaperType };
+		case 'vitaminD':
+			return { kind: 'vitaminD', drops: detail.drops };
 	}
 }
 
@@ -163,12 +175,15 @@ export function buildTodayViewModel(
 	const lastFeed = today.lastFeed ? toFeedDetail(today.lastFeed) : null;
 
 	return {
-		awakeSince: null,
+		// The last *completed* sleep's end (already resolved above, with the same start-time
+		// fallback) — null while a sleep is running or when there is no sleep history at all.
+		awakeSince: lastSleep?.endedAt ?? null,
 		activeBreastfeed: toActiveBreastfeed(today.lastFeed),
 		lastSleep,
 		lastFeed: lastFeed ? { detail: lastFeed, at: today.lastFeed!.at } : null,
 		lastDiaper: today.lastDiaper,
 		diaperCounts: today.diaperCounts,
+		vitaminD: today.vitaminD,
 		events: events.map(toTimelineEvent),
 		yesterdayEvents: yesterdayEvents.map(toTimelineEvent)
 	};

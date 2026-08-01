@@ -210,7 +210,8 @@ describe('formatEventDescription', () => {
 			{ kind: 'breastfeed', durationMinutes: 18, leftMinutes: 10, rightMinutes: 8 } as const,
 			'18 min · L10/R8'
 		],
-		['a diaper', { kind: 'diaper', diaperType: 'poop' } as const, 'Poop']
+		['a diaper', { kind: 'diaper', diaperType: 'poop' } as const, 'Poop'],
+		['vitamin D', { kind: 'vitaminD', drops: 5 } as const, '5 drops']
 	])('describes %s without naming it, since the row icon does that', (_label, detail, expected) => {
 		expect(formatEventDescription(detail)).toBe(expected);
 	});
@@ -258,7 +259,8 @@ describe('formatEventTime', () => {
 	// timestamp instead of the kind would render these as a zero-length range ("14:00–14:00").
 	it.each([
 		['a bottle', { kind: 'bottle', amountMl: 90 } as const],
-		['a diaper', { kind: 'diaper', diaperType: 'pee' } as const]
+		['a diaper', { kind: 'diaper', diaperType: 'pee' } as const],
+		['a vitamin D dose', { kind: 'vitaminD', drops: 5 } as const]
 	])('renders %s as a bare instant, not a zero-length range', (_label, detail) => {
 		const instant = event({ detail, endedAt: '2026-07-30T12:00:00Z' });
 

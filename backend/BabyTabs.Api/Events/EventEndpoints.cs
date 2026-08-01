@@ -144,7 +144,10 @@ public static class EventEndpoints
                 summary.DiaperCounts.Total,
                 summary.DiaperCounts.Pee,
                 summary.DiaperCounts.Poop,
-                summary.DiaperCounts.Nothing));
+                summary.DiaperCounts.Nothing),
+            summary.VitaminD is null
+                ? null
+                : new VitaminDSummaryResponse(summary.VitaminD.EventId, summary.VitaminD.At, summary.VitaminD.LoggedByName));
 
     private static FeedSummaryResponse? ToFeedSummaryResponse(FeedSummary? feed) => feed switch
     {
@@ -186,6 +189,7 @@ public static class EventEndpoints
             breastfeed.IsActive),
         DiaperDetailRecord diaper => new DiaperDetailResponse(diaper.DiaperType),
         WeightDetailRecord weight => new WeightDetailResponse(weight.Grams),
+        VitaminDDetailRecord vitaminD => new VitaminDDetailResponse(vitaminD.Drops),
         _ => throw new NotSupportedException($"Unhandled event detail type '{detail.GetType().Name}'.")
     };
 }
@@ -196,12 +200,15 @@ public static class EventEndpoints
 /// <param name="LastDiaper">The latest diaper event.</param>
 /// <param name="SuggestedNextBreastSide">Recommended next breastfeeding side (<c>"left"</c>/<c>"right"</c>), or <see langword="null"/> with no prior session.</param>
 /// <param name="DiaperCounts">Today's diaper tallies (§16.4).</param>
+/// <param name="VitaminD">The requested Stockholm date's vitamin D dose, or <see langword="null"/>
+/// when no non-deleted dose exists for that date.</param>
 public record TodayResponse(
     SleepSummaryResponse? LastSleep,
     FeedSummaryResponse? LastFeed,
     DiaperSummaryResponse? LastDiaper,
     string? SuggestedNextBreastSide,
-    DiaperCountsResponse DiaperCounts);
+    DiaperCountsResponse DiaperCounts,
+    VitaminDSummaryResponse? VitaminD);
 
 /// <summary>Today's diaper tallies.</summary>
 /// <param name="Total">All diaper events logged today.</param>
@@ -227,6 +234,12 @@ public record SleepSummaryResponse(
 /// <param name="DiaperType">One of <c>"pee"</c>, <c>"poop"</c>, <c>"both"</c>, <c>"nothing"</c>.</param>
 /// <param name="At">When the diaper was changed.</param>
 public record DiaperSummaryResponse(string DiaperType, DateTimeOffset At);
+
+/// <summary>The requested Stockholm date's vitamin D dose payload.</summary>
+/// <param name="EventId">The event id, for the delete-then-relog correction path.</param>
+/// <param name="At">When the dose was given.</param>
+/// <param name="LoggedByName">Display name of the household member who logged it, when available.</param>
+public record VitaminDSummaryResponse(Guid EventId, DateTimeOffset At, string? LoggedByName);
 
 /// <summary>Base type for the latest feed event payload, discriminated by <c>kind</c>.</summary>
 /// <param name="At">Feed start timestamp.</param>
@@ -285,6 +298,7 @@ public record EventResponse(
 [JsonDerivedType(typeof(BreastfeedDetailResponse), "breastfeed")]
 [JsonDerivedType(typeof(DiaperDetailResponse), "diaper")]
 [JsonDerivedType(typeof(WeightDetailResponse), "weight")]
+[JsonDerivedType(typeof(VitaminDDetailResponse), "vitaminD")]
 public abstract record EventDetailResponse;
 
 /// <summary>Sleep timeline detail.</summary>
@@ -311,6 +325,10 @@ public record DiaperDetailResponse(string DiaperType) : EventDetailResponse;
 /// never appears on the Today day timeline.</summary>
 /// <param name="Grams">The measured weight in grams.</param>
 public record WeightDetailResponse(int Grams) : EventDetailResponse;
+
+/// <summary>Vitamin D timeline detail.</summary>
+/// <param name="Drops">The number of drops given.</param>
+public record VitaminDDetailResponse(int Drops) : EventDetailResponse;
 
 /// <summary>Request body for <c>PATCH /events/{eventId}</c>.</summary>
 /// <param name="StartTime">New start time for sleep events; <see langword="null"/> leaves unchanged.</param>

@@ -103,6 +103,42 @@ public class EventEndpointsTests : IClassFixture<AuthApiFactory>
     }
 
     [Fact]
+    public async Task GetToday_Should_IncludeVitaminD_ForTheRequestedDate_MatchingTheTimeline()
+    {
+        var (client, babyId) = await SignInWithBabyAsync();
+        var at = new DateTimeOffset(2026, 7, 2, 9, 0, 0, TimeSpan.Zero);
+        var eventId = await SeedEventAsync(babyId, EventType.VitaminD, at, at, """{"drops":5}""");
+
+        var today = await client.GetAsync($"/api/v1/babies/{babyId}/today?date=2026-07-02", TestContext.Current.CancellationToken);
+        var events = await client.GetAsync($"/api/v1/babies/{babyId}/events?date=2026-07-02", TestContext.Current.CancellationToken);
+
+        Assert.Equal(HttpStatusCode.OK, today.StatusCode);
+        var todayBody = await today.Content.ReadFromJsonAsync<TodayResponse>(AuthApiFactory.JsonOptions, TestContext.Current.CancellationToken);
+        Assert.NotNull(todayBody!.VitaminD);
+        Assert.Equal(eventId, todayBody.VitaminD.EventId);
+        Assert.Equal(at, todayBody.VitaminD.At);
+
+        Assert.Equal(HttpStatusCode.OK, events.StatusCode);
+        var eventsBody = await events.Content.ReadFromJsonAsync<EventResponse[]>(AuthApiFactory.JsonOptions, TestContext.Current.CancellationToken);
+        var timelineRow = Assert.Single(eventsBody!);
+        Assert.Equal(EventType.VitaminD, timelineRow.Type);
+        var detail = Assert.IsType<VitaminDDetailResponse>(timelineRow.Detail);
+        Assert.Equal(5, detail.Drops);
+    }
+
+    [Fact]
+    public async Task GetToday_Should_ReturnNullVitaminD_WhenNoDoseIsLoggedForTheRequestedDate()
+    {
+        var (client, babyId) = await SignInWithBabyAsync();
+
+        var response = await client.GetAsync($"/api/v1/babies/{babyId}/today?date=2026-07-02", TestContext.Current.CancellationToken);
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        var body = await response.Content.ReadFromJsonAsync<TodayResponse>(AuthApiFactory.JsonOptions, TestContext.Current.CancellationToken);
+        Assert.Null(body!.VitaminD);
+    }
+
+    [Fact]
     public async Task GetToday_Should_ReturnValidationProblem_When_DateIsMalformed()
     {
         var (client, babyId) = await SignInWithBabyAsync();

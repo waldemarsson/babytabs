@@ -29,6 +29,8 @@ Extend `WebApplicationFactory<TProgram>`. Override `ConfigureWebHost` to:
 ### Fixture lifetime
 Use `IClassFixture<Factory>` + `ICollectionFixture` to share one DB container across all tests in a collection. Implement `IAsyncLifetime` (v3: `InitializeAsync`/`DisposeAsync` return `ValueTask`, and the interface extends `IAsyncDisposable`). Start the container in `InitializeAsync`. If the base factory already implements `DisposeAsync` (e.g. `WebApplicationFactory<T>`), declare it `override`, call `base.DisposeAsync()`, and add `GC.SuppressFinalize(this)`.
 
+`Factory.TimeProvider` is a class-fixture-scoped `FakeTimeProvider`, shared and only ever advanced (`.Advance(...)`) across every test in the class, never reset. Any test that seeds "today" events must anchor the seeded date on `AppTimeZone.ToAppDate(now)`, never the UTC date — late enough in the class's cumulative advance, the UTC and Stockholm calendar days disagree and seeded events silently fall outside the counted day.
+
 ### Per-test customization
 Use `Factory.WithWebHostBuilder(b => b.ConfigureTestServices(...))` to swap a single service per test class without rebuilding the entire factory.
 

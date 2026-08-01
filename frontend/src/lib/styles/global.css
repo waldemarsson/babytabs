@@ -28,7 +28,10 @@
 	--color-diaper-pee: #8aa6d9;
 	--color-diaper-poop: #a9865f;
 
+	/* Vitamin D's accent — otherwise only used in the baby avatar palette, so it reads as distinct
+	   from sleep (sage) and feed (peach) on the Today status tiles/strip and timeline. */
 	--color-lavender: #c99bd6;
+	--color-lavender-tint-bg: rgba(201, 155, 214, 0.12);
 
 	--radius-card: 24px;
 	--radius-field: 16px;
