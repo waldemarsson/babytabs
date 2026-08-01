@@ -6,14 +6,18 @@
 	import PullToRefresh from '$lib/components/PullToRefresh.svelte';
 	import Timeline from '$lib/components/Timeline.svelte';
 	import TodayStatusPanel from '$lib/components/TodayStatusPanel.svelte';
+	import TodaySummaryCard from '$lib/components/TodaySummaryCard.svelte';
 	import SleepIcon from '$lib/components/icons/SleepIcon.svelte';
 	import BreastIcon from '$lib/components/icons/BreastIcon.svelte';
 	import GrowthIcon from '$lib/components/icons/GrowthIcon.svelte';
 	import {
+		formatDiaperBreakdown,
 		formatDiaperType,
 		formatElapsedSince,
 		formatFeedSummary,
+		formatFeedTotalLines,
 		formatRelativeTime,
+		formatSleepTotal,
 		greeting
 	} from '$lib/format';
 	import { invalidateMeCache } from '$lib/auth';
@@ -21,8 +25,10 @@
 	import { invalidateHouseholdCache, type HouseholdBaby } from '$lib/households';
 	import { deleteEvent, getEvents, getToday, type EventResponse } from '$lib/events';
 	import {
+		buildDailyTotals,
 		buildTodayViewModel,
 		toTodayScreenLayout,
+		type SummaryColumn,
 		type TileStatus,
 		type TodayViewModel
 	} from '$lib/today-view-model';
@@ -231,14 +237,52 @@
 		return today.lastFeed?.detail.kind ?? 'bottle';
 	});
 
+	/** Today's totals for the summary card. Recomputed on the minute tick as well as on refetch,
+	 *  because `buildDailyTotals` resolves a running sleep against `now`. */
+	const dailyTotals = $derived(buildDailyTotals(today.events, now));
+
+	/** The card speaks only about today, so it stays down until today has something in it — on a
+	 *  quiet morning the empty card below says that better than three dashes would. Diapers are
+	 *  counted separately from the event totals because they come from `/today`, not the timeline. */
+	const showSummary = $derived(
+		dailyTotals.sleepCount > 0 || dailyTotals.feedCount > 0 || today.diaperCounts.total > 0
+	);
+
+	const sleepSummary: SummaryColumn = $derived({
+		values: [formatSleepTotal(dailyTotals.sleepMinutes)],
+		meta:
+			dailyTotals.sleepCount > 0 ? t().today.dailySummary.naps(dailyTotals.sleepCount) : undefined
+	});
+
+	const feedSummary: SummaryColumn = $derived({
+		values: formatFeedTotalLines(dailyTotals),
+		meta:
+			dailyTotals.feedCount > 0 ? t().today.dailySummary.feeds(dailyTotals.feedCount) : undefined
+	});
+
+	const diaperSummary: SummaryColumn = $derived({
+		values: [
+			today.diaperCounts.total > 0 ? String(today.diaperCounts.total) : t().today.dailySummary.none
+		],
+		meta: today.diaperCounts.total > 0 ? formatDiaperBreakdown(today.diaperCounts) : undefined
+	});
+
+	/** The Diaper tile's preformatted status. Its meta is today's running count, not the elapsed
+	 *  time its two siblings show — "10 min ago" since a change drives no decision the way time
+	 *  since the last feed does, and the count is what caregivers actually track.
+	 *
+	 *  With nothing logged today it falls back to that elapsed time, because the tile's two halves
+	 *  are scoped differently: `diaperCounts` is today-only, `lastDiaper` is unbounded (see
+	 *  `getToday`). Without the fallback, a morning before the first change would render last
+	 *  night's diaper type over an empty meta — the tile would lose its time context in exactly
+	 *  the case where that is the only context it has. */
 	const diaperTileStatus = $derived.by((): TileStatus => {
-		if (today.lastDiaper) {
-			return {
-				value: formatDiaperType(today.lastDiaper.diaperType),
-				meta: formatRelativeTime(today.lastDiaper.at, now)
-			};
-		}
-		return { value: t().today.tiles.placeholder };
+		if (!today.lastDiaper) return { value: t().today.tiles.placeholder };
+
+		const value = formatDiaperType(today.lastDiaper.diaperType);
+		return today.diaperCounts.total > 0
+			? { value, meta: t().today.tiles.diaperCount(today.diaperCounts.total) }
+			: { value, meta: formatRelativeTime(today.lastDiaper.at, now) };
 	});
 
 	function handleAvatarClick() {
@@ -473,25 +517,8 @@
 				<p role="alert" class="error">{sleepActionError}</p>
 			{/if}
 
-			<!-- `total` counts today's diapers only, so a non-zero tally already implies events today. -->
-			{#if today.diaperCounts.total > 0}
-				<div class="diaper-summary-card">
-					<div class="diaper-summary-heading">{t().today.diaperSummary.heading}</div>
-					<div class="diaper-summary-stats">
-						<span class="diaper-summary-total"
-							>{t().today.diaperSummary.total(today.diaperCounts.total)}</span
-						>
-						<span class="diaper-summary-detail"
-							>{t().today.diaperSummary.pee(today.diaperCounts.pee)}</span
-						>
-						<span class="diaper-summary-detail"
-							>{t().today.diaperSummary.poop(today.diaperCounts.poop)}</span
-						>
-						<span class="diaper-summary-detail"
-							>{t().today.diaperSummary.nothing(today.diaperCounts.nothing)}</span
-						>
-					</div>
-				</div>
+			{#if showSummary}
+				<TodaySummaryCard sleep={sleepSummary} feed={feedSummary} diapers={diaperSummary} />
 			{/if}
 
 			{#if layout.showEmptyCard}
@@ -606,40 +633,6 @@
 
 	.hero-subtitle {
 		font-size: 14px;
-		color: var(--color-text-secondary);
-	}
-
-	.diaper-summary-card {
-		background: var(--color-surface-alt);
-		border-radius: 20px;
-		padding: 15px;
-		display: flex;
-		flex-direction: column;
-		gap: 8px;
-	}
-
-	.diaper-summary-heading {
-		font-size: 10.5px;
-		font-weight: 700;
-		letter-spacing: 0.06em;
-		text-transform: uppercase;
-		color: var(--color-text-tertiary);
-	}
-
-	.diaper-summary-stats {
-		display: flex;
-		gap: 14px;
-		flex-wrap: wrap;
-	}
-
-	.diaper-summary-total {
-		font-size: 15px;
-		font-weight: 700;
-		color: var(--color-text-primary);
-	}
-
-	.diaper-summary-detail {
-		font-size: 13px;
 		color: var(--color-text-secondary);
 	}
 

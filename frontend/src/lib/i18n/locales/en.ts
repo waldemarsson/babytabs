@@ -133,12 +133,27 @@ export const en = {
 			heroSubtitle: (sideLabel: string, status: string) => `${sideLabel} · ${status}`,
 			paused: 'Paused'
 		},
-		diaperSummary: {
-			heading: 'Diapers today',
-			total: (n: number) => `${n} total`,
-			pee: (n: number) => `${n} pee`,
-			poop: (n: number) => `${n} poop`,
-			nothing: (n: number) => `${n} nothing`
+		// The day-total card beneath the tile row: three columns in the same Sleep/Feed/Diapers order
+		// as the tiles above, so the two read as one system. Column labels are spelled out here
+		// rather than reused from `tiles` — these head a plural tally ("Diapers"), not a single
+		// entry point ("Diaper"), and the two sets are free to diverge per locale.
+		dailySummary: {
+			heading: 'Today so far',
+			sleep: 'Sleep',
+			feed: 'Feed',
+			diapers: 'Diapers',
+			/** A column with nothing logged today. */
+			none: '—',
+			naps: (n: number) => (n === 1 ? '1 nap' : `${n} naps`),
+			feeds: (n: number) => (n === 1 ? '1 feed' : `${n} feeds`),
+			// Breast minutes and bottle ml are different units, so the feed column prints them on a
+			// line each rather than as one combined number; either is dropped when it's zero.
+			milliliters: (n: number) => `${n} ml`,
+			// "Nothing" diapers get their own key rather than a third fragment appended by the
+			// formatter: most days have none, and `0 nothing` isn't worth the width.
+			diaperBreakdown: (pee: number, poop: number) => `${pee} pee · ${poop} poop`,
+			diaperBreakdownWithNothing: (pee: number, poop: number, nothing: number) =>
+				`${pee} pee · ${poop} poop · ${nothing} nothing`
 		},
 		// The Sleep/Feed/Diaper status-tile row: each tile is both a status display and its
 		// activity's entry point (see `TodayStatusPanel`), so its label is a bare category word —
@@ -149,13 +164,23 @@ export const en = {
 			diaper: 'Diaper',
 			awake: 'Awake',
 			asleep: 'Asleep',
-			placeholder: 'Not logged yet'
+			// A tile's value slot is ~101px at 320px of screen content, and "Not logged yet" needs
+			// 125 of them at 14.5px bold. The label directly above already names the category, so
+			// the shorter form loses nothing a caregiver needed.
+			placeholder: 'Not yet',
+			// The Diaper tile's meta. Every other tile puts an elapsed time there, but "10 min ago"
+			// since a change drives no decision the way "since the last feed" does — the running
+			// count is the diaper number caregivers actually track.
+			diaperCount: (n: number) => `${n} today`
 		},
-		// The full-width vitamin D strip beneath the tile row.
-		vitaminDStrip: {
+		// The vitamin D cell — a peer in the tile grid, not the full-width strip it used to be.
+		// Taken needs no joined string: the clock time goes in the tile's meta slot and the
+		// caregiver's name in its value slot, the same two slots every other tile uses.
+		vitaminDTile: {
 			label: 'Vitamin D',
-			untaken: 'Not given yet',
-			taken: (time: string, name: string) => `${time} · ${name}`,
+			// Same slot limit as `tiles.placeholder` — "Not given yet" needs 114px of the 101 a tile
+			// has. The label above it supplies the "vitamin D" half of the sentence.
+			untaken: 'Not given',
 			pending: 'Logging…'
 		},
 		empty: {
