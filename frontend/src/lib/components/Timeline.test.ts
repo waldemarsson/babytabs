@@ -147,6 +147,57 @@ describe('Timeline', () => {
 		});
 	});
 
+	describe('vitamin D', () => {
+		it('shows the icon, a bare instant time, and the localized description', async () => {
+			const screen = await render(Timeline, {
+				sections: sections([
+					'today',
+					[
+						event({
+							at: '2026-07-31T06:00:00Z',
+							endedAt: '2026-07-31T06:00:00Z',
+							detail: { kind: 'vitaminD', drops: 5 }
+						})
+					]
+				])
+			});
+
+			// 06:00Z is 08:00 Stockholm — see the app-zone note at the top of this suite's sibling,
+			// format.test.ts.
+			await expect.element(screen.getByText('08:00')).toBeInTheDocument();
+			await expect.element(screen.getByText('5 drops')).toBeInTheDocument();
+		});
+
+		// The route decides what a tap means; Timeline only reports it. What makes the tap "inert"
+		// for vitamin D is the route's `handleEventTap` having no case for it (mirroring how a
+		// breastfeed row's tap is already a no-op there) — not tested here, since routes have no
+		// browser harness (see the plan's risk note). This asserts Timeline's half of the contract:
+		// the gesture is still reported like any other row's, generically, kind included.
+		it('still reports a tap on a vitamin D row, for the route to ignore', async () => {
+			const onEventTap = vi.fn();
+			await render(Timeline, {
+				sections: sections(['today', [event({ detail: { kind: 'vitaminD', drops: 5 } })]]),
+				onEventTap
+			});
+
+			tap('e1');
+
+			expect(onEventTap).toHaveBeenCalledExactlyOnceWith('e1', 'vitaminD');
+		});
+
+		it('retains long-press-to-delete on a vitamin D row', async () => {
+			const onEventLongPress = vi.fn();
+			await render(Timeline, {
+				sections: sections(['today', [event({ detail: { kind: 'vitaminD', drops: 5 } })]]),
+				onEventLongPress
+			});
+
+			await longPress('e1');
+
+			expect(onEventLongPress).toHaveBeenCalledExactlyOnceWith('e1');
+		});
+	});
+
 	describe('gestures', () => {
 		it('reports a tap as a tap, with the event kind the caller needs to route on', async () => {
 			const onEventTap = vi.fn();

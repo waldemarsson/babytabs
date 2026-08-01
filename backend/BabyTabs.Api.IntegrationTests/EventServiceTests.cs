@@ -3,6 +3,7 @@ namespace BabyTabs.Api.IntegrationTests;
 using System.Net.Http.Json;
 using System.Text.Json;
 using BabyTabs.Api.Auth;
+using BabyTabs.Domain.Auth;
 using BabyTabs.Domain.Common;
 using BabyTabs.Domain.Events;
 using BabyTabs.Domain.Households;
@@ -262,10 +263,15 @@ public class EventServiceTests : IClassFixture<AuthApiFactory>
     public async Task GetTodayAsync_Should_ComputeDiaperCounts_PerSection16_4Rules()
     {
         var (userId, babyId) = await CreateUserWithBabyAsync();
-        // Anchored at UTC noon (not real "now") so subtracting a few hours can never cross a day
-        // boundary and flake depending on what time of day the suite happens to run.
+        // Anchored at noon (not real "now") so subtracting a few hours can never cross a day
+        // boundary and flake depending on what time of day the suite happens to run. The anchor
+        // date is the *Stockholm* one, because that is the day GetTodayAsync resolves: earlier
+        // tests in this class advance the shared clock, and once it passes 22:00 UTC the UTC date
+        // and the Stockholm date disagree — anchoring on the UTC date then seeds every event
+        // outside the day being counted.
         var now = _factory.TimeProvider.GetUtcNow();
-        var todayNoon = new DateTimeOffset(now.Year, now.Month, now.Day, 12, 0, 0, TimeSpan.Zero);
+        var appDate = AppTimeZone.ToAppDate(now);
+        var todayNoon = new DateTimeOffset(appDate.Year, appDate.Month, appDate.Day, 12, 0, 0, TimeSpan.Zero);
 
         await SeedEventAsync(babyId, userId, EventType.Diaper, todayNoon.AddHours(-3), todayNoon.AddHours(-3), SerializeDiaperData(new DiaperData(true, false)));
         await SeedEventAsync(babyId, userId, EventType.Diaper, todayNoon.AddHours(-2), todayNoon.AddHours(-2), SerializeDiaperData(new DiaperData(true, false)));
@@ -1359,7 +1365,10 @@ public class EventServiceTests : IClassFixture<AuthApiFactory>
     {
         var (userId, babyId) = await CreateUserWithBabyAsync();
         var now = _factory.TimeProvider.GetUtcNow();
-        var changedAt = new DateTimeOffset(now.Year, now.Month, now.Day, 9, 0, 0, TimeSpan.Zero);
+        // Anchored on the Stockholm date (`GetTodayAsync`'s day scope), not the UTC one — see the
+        // same reasoning on `LogWeightAsync_Should_RejectMeasuredOnInTheFuture_NamingMeasuredOn`.
+        var appToday = AppTimeZone.ToAppDate(now);
+        var changedAt = new DateTimeOffset(appToday.ToDateTime(new TimeOnly(9, 0)), TimeSpan.Zero);
         var eventId = await SeedEventAndGetIdAsync(
             babyId,
             userId,
@@ -2119,7 +2128,10 @@ public class EventServiceTests : IClassFixture<AuthApiFactory>
     public async Task LogWeightAsync_Should_RejectMeasuredOnInTheFuture_NamingMeasuredOn()
     {
         var (userId, babyId) = await CreateUserWithBabyAsync();
-        var tomorrow = DateOnly.FromDateTime(_factory.TimeProvider.GetUtcNow().UtcDateTime).AddDays(1);
+        // Anchored on the Stockholm date, not the UTC one: the shared FakeTimeProvider only ever
+        // advances, so once other tests push it past ~22:00 UTC the two dates disagree, and a
+        // UTC-anchored "tomorrow" can land on what the service still considers Stockholm "today".
+        var tomorrow = AppTimeZone.ToAppDate(_factory.TimeProvider.GetUtcNow()).AddDays(1);
         using var scope = _factory.Services.CreateScope();
         var service = scope.ServiceProvider.GetRequiredService<IEventService>();
 
@@ -2415,6 +2427,235 @@ public class EventServiceTests : IClassFixture<AuthApiFactory>
         Assert.False(measuredOnEdit.TryGetValue(out _, out var measuredOnError));
         Assert.True(Assert.IsType<ValidationException>(measuredOnError).Failures!.ContainsKey("measuredOn"));
     }
+
+    [Fact]
+    public async Task LogVitaminDAsync_Should_PersistEvent_WithFiveDrops_ServerTime_AndLoggerName()
+    {
+        var (userId, babyId) = await CreateUserWithBabyAsync();
+        using var scope = _factory.Services.CreateScope();
+        var service = scope.ServiceProvider.GetRequiredService<IEventService>();
+        var userService = scope.ServiceProvider.GetRequiredService<IUserService>();
+        var updateProfile = await userService.UpdateProfileAsync(userId, "Alice", "en", TestContext.Current.CancellationToken);
+        Assert.True(updateProfile.TryGetValue(out _, out _));
+        var expectedTimestamp = _factory.TimeProvider.GetUtcNow();
+
+        var result = await service.LogVitaminDAsync(userId, babyId, TestContext.Current.CancellationToken);
+
+        Assert.True(result.TryGetValue(out var record, out _));
+        Assert.Equal(EventType.VitaminD, record.Type);
+        Assert.Equal(expectedTimestamp, record.StartTime);
+        Assert.Equal(expectedTimestamp, record.EndTime);
+        var detail = Assert.IsType<VitaminDDetailRecord>(record.Detail);
+        Assert.Equal(VitaminDData.DailyDrops, detail.Drops);
+        Assert.Equal("Alice", record.LoggedByName);
+
+        var today = await service.GetTodayAsync(userId, babyId, ct: TestContext.Current.CancellationToken);
+        Assert.True(today.TryGetValue(out var summary, out _));
+        Assert.NotNull(summary.VitaminD);
+        Assert.Equal(record.Id, summary.VitaminD.EventId);
+        // Round-tripped through Postgres (which truncates to microseconds), so compared with a
+        // tolerance well below the values this test needs to tell apart — see EfEventService's
+        // testing conventions on comparing a round-tripped DateTimeOffset.
+        Assert.Equal(expectedTimestamp, summary.VitaminD.At, TimeSpan.FromMilliseconds(1));
+        Assert.Equal("Alice", summary.VitaminD.LoggedByName);
+    }
+
+    [Fact]
+    public async Task LogVitaminDAsync_Should_ReturnConflict_ForSecondDoseTheSameStockholmDay()
+    {
+        var (userId, babyId) = await CreateUserWithBabyAsync();
+        using var scope = _factory.Services.CreateScope();
+        var service = scope.ServiceProvider.GetRequiredService<IEventService>();
+
+        var first = await service.LogVitaminDAsync(userId, babyId, TestContext.Current.CancellationToken);
+        Assert.True(first.TryGetValue(out _, out _));
+
+        var second = await service.LogVitaminDAsync(userId, babyId, TestContext.Current.CancellationToken);
+
+        Assert.False(second.TryGetValue(out _, out var error));
+        _ = Assert.IsType<ConflictException>(error);
+
+        var count = await CountVitaminDEventsAsync(babyId, includeDeleted: false);
+        Assert.Equal(1, count);
+    }
+
+    [Fact]
+    public async Task LogVitaminDAsync_Should_NotConflict_ForAnotherBaby()
+    {
+        var (userId, firstBabyId) = await CreateUserWithBabyAsync();
+        using var scope = _factory.Services.CreateScope();
+        var householdService = scope.ServiceProvider.GetRequiredService<IHouseholdService>();
+        var secondBaby = await householdService.AddBabyAsync(userId, "Otto", new DateOnly(2026, 6, 14), AvatarColor.Sage, TestContext.Current.CancellationToken);
+        Assert.True(secondBaby.TryGetValue(out var secondBabyRecord, out _));
+        var service = scope.ServiceProvider.GetRequiredService<IEventService>();
+
+        var first = await service.LogVitaminDAsync(userId, firstBabyId, TestContext.Current.CancellationToken);
+        var second = await service.LogVitaminDAsync(userId, secondBabyRecord.Id, TestContext.Current.CancellationToken);
+
+        Assert.True(first.TryGetValue(out _, out _));
+        Assert.True(second.TryGetValue(out _, out _));
+    }
+
+    [Fact]
+    public async Task LogVitaminDAsync_Should_NotConflict_WhenExistingDoseIsSoftDeleted()
+    {
+        var (userId, babyId) = await CreateUserWithBabyAsync();
+        using var scope = _factory.Services.CreateScope();
+        var service = scope.ServiceProvider.GetRequiredService<IEventService>();
+
+        var first = await service.LogVitaminDAsync(userId, babyId, TestContext.Current.CancellationToken);
+        Assert.True(first.TryGetValue(out var firstRecord, out _));
+        var deleted = await service.DeleteEventAsync(userId, firstRecord.Id, TestContext.Current.CancellationToken);
+        Assert.True(deleted.TryGetValue(out _, out _));
+
+        var second = await service.LogVitaminDAsync(userId, babyId, TestContext.Current.CancellationToken);
+
+        Assert.True(second.TryGetValue(out _, out _));
+        var count = await CountVitaminDEventsAsync(babyId, includeDeleted: false);
+        Assert.Equal(1, count);
+    }
+
+    [Fact]
+    public async Task DeleteEventAsync_Should_ClearVitaminDSummary_AndPermitRelog()
+    {
+        var (userId, babyId) = await CreateUserWithBabyAsync();
+        using var scope = _factory.Services.CreateScope();
+        var service = scope.ServiceProvider.GetRequiredService<IEventService>();
+        var logged = await service.LogVitaminDAsync(userId, babyId, TestContext.Current.CancellationToken);
+        Assert.True(logged.TryGetValue(out var record, out _));
+
+        var deleted = await service.DeleteEventAsync(userId, record.Id, TestContext.Current.CancellationToken);
+        Assert.True(deleted.TryGetValue(out _, out _));
+
+        var today = await service.GetTodayAsync(userId, babyId, ct: TestContext.Current.CancellationToken);
+        Assert.True(today.TryGetValue(out var summary, out _));
+        Assert.Null(summary.VitaminD);
+
+        var relogged = await service.LogVitaminDAsync(userId, babyId, TestContext.Current.CancellationToken);
+        Assert.True(relogged.TryGetValue(out _, out _));
+    }
+
+    [Fact]
+    public async Task LogVitaminDAsync_Should_ReturnNotFound_ForUnknownBaby()
+    {
+        var (userId, _) = await CreateUserWithBabyAsync();
+        using var scope = _factory.Services.CreateScope();
+        var service = scope.ServiceProvider.GetRequiredService<IEventService>();
+
+        var result = await service.LogVitaminDAsync(userId, Guid.NewGuid(), TestContext.Current.CancellationToken);
+
+        Assert.False(result.TryGetValue(out _, out var error));
+        _ = Assert.IsType<NotFoundException>(error);
+    }
+
+    [Fact]
+    public async Task LogVitaminDAsync_Should_ReturnForbidden_ForBabyInAnotherHousehold()
+    {
+        var (_, babyId) = await CreateUserWithBabyAsync();
+        var (outsiderId, _) = await CreateUserWithBabyAsync();
+        using var scope = _factory.Services.CreateScope();
+        var service = scope.ServiceProvider.GetRequiredService<IEventService>();
+
+        var result = await service.LogVitaminDAsync(outsiderId, babyId, TestContext.Current.CancellationToken);
+
+        Assert.False(result.TryGetValue(out _, out var error));
+        _ = Assert.IsType<ForbiddenException>(error);
+    }
+
+    [Theory]
+    [InlineData(2026, 7, 2)]
+    [InlineData(2026, 1, 15)]
+    [InlineData(2026, 3, 29)]
+    [InlineData(2026, 10, 25)]
+    public async Task LogVitaminDAsync_Should_TreatBothStockholmMidnightsAsHalfOpen_ForTheConflictCheck(int year, int month, int day)
+    {
+        var date = new DateOnly(year, month, day);
+        var (dayStart, dayEnd) = AppTimeZone.DayRange(date);
+        var (userId, babyId) = await CreateUserWithBabyAsync();
+
+        using (var startScope = _factory.Services.CreateScope())
+        {
+            var startService = CreateServiceWithClock(startScope, dayStart);
+            var atStart = await startService.LogVitaminDAsync(userId, babyId, TestContext.Current.CancellationToken);
+            Assert.True(atStart.TryGetValue(out _, out _));
+        }
+
+        using (var lastMomentScope = _factory.Services.CreateScope())
+        {
+            var lastMomentService = CreateServiceWithClock(lastMomentScope, dayEnd.AddMilliseconds(-1));
+            var stillSameDay = await lastMomentService.LogVitaminDAsync(userId, babyId, TestContext.Current.CancellationToken);
+            Assert.False(stillSameDay.TryGetValue(out _, out var conflictError));
+            _ = Assert.IsType<ConflictException>(conflictError);
+        }
+
+        using (var nextDayScope = _factory.Services.CreateScope())
+        {
+            var nextDayService = CreateServiceWithClock(nextDayScope, dayEnd);
+            var nextDay = await nextDayService.LogVitaminDAsync(userId, babyId, TestContext.Current.CancellationToken);
+            Assert.True(nextDay.TryGetValue(out _, out _));
+        }
+    }
+
+    [Fact]
+    public async Task GetTodayAsync_Should_ReturnVitaminDSummary_ForTheRequestedDate_OverridingTheServerClock()
+    {
+        var serverNow = new DateTimeOffset(2026, 7, 2, 12, 0, 0, TimeSpan.Zero);
+        var clientDate = new DateOnly(2026, 7, 1);
+        var (userId, babyId) = await CreateUserWithBabyAsync();
+        var onClientDate = new DateTimeOffset(2026, 7, 1, 9, 0, 0, TimeSpan.Zero);
+        var vitaminDEventId = await SeedEventAndGetIdAsync(babyId, userId, EventType.VitaminD, onClientDate, onClientDate, SerializeVitaminDData(new VitaminDData(5)));
+        using var scope = _factory.Services.CreateScope();
+        var service = CreateServiceWithClock(scope, serverNow);
+
+        var result = await service.GetTodayAsync(userId, babyId, clientDate, TestContext.Current.CancellationToken);
+
+        Assert.True(result.TryGetValue(out var summary, out _));
+        Assert.NotNull(summary.VitaminD);
+        Assert.Equal(vitaminDEventId, summary.VitaminD.EventId);
+    }
+
+    [Fact]
+    public async Task GetTodayAsync_Should_ReturnNullVitaminD_WhenNoDoseExistsForTheRequestedDate()
+    {
+        var (userId, babyId) = await CreateUserWithBabyAsync();
+        var otherDay = new DateTimeOffset(2026, 7, 1, 9, 0, 0, TimeSpan.Zero);
+        await SeedEventAsync(babyId, userId, EventType.VitaminD, otherDay, otherDay, SerializeVitaminDData(new VitaminDData(5)));
+        using var scope = _factory.Services.CreateScope();
+        var service = scope.ServiceProvider.GetRequiredService<IEventService>();
+
+        var result = await service.GetTodayAsync(userId, babyId, new DateOnly(2026, 7, 2), TestContext.Current.CancellationToken);
+
+        Assert.True(result.TryGetValue(out var summary, out _));
+        Assert.Null(summary.VitaminD);
+    }
+
+    [Fact]
+    public async Task GetEventsForDateAsync_Should_FallBackToZeroDrops_ForMalformedVitaminDData()
+    {
+        var (userId, babyId) = await CreateUserWithBabyAsync();
+        var at = new DateTimeOffset(2026, 7, 2, 9, 0, 0, TimeSpan.Zero);
+        await SeedEventAsync(babyId, userId, EventType.VitaminD, at, at, """{"drops":"oops"}""");
+        using var scope = _factory.Services.CreateScope();
+        var service = scope.ServiceProvider.GetRequiredService<IEventService>();
+
+        var result = await service.GetEventsForDateAsync(userId, babyId, new DateOnly(2026, 7, 2), TestContext.Current.CancellationToken);
+
+        Assert.True(result.TryGetValue(out var events, out _));
+        var only = Assert.Single(events);
+        var detail = Assert.IsType<VitaminDDetailRecord>(only.Detail);
+        Assert.Equal(0, detail.Drops);
+    }
+
+    private async Task<int> CountVitaminDEventsAsync(Guid babyId, bool includeDeleted)
+    {
+        using var scope = _factory.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+        return await db.Events.CountAsync(
+            ev => ev.BabyId == babyId && ev.Type == EventType.VitaminD && (includeDeleted || ev.DeletedAt == null),
+            TestContext.Current.CancellationToken);
+    }
+
+    private static string SerializeVitaminDData(VitaminDData data) => JsonSerializer.Serialize(data, JsonSerializerOptions.Web);
 
     private async Task<Guid> SeedWeightEventAsync(
         Guid babyId,

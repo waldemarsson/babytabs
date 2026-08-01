@@ -4,6 +4,7 @@
 	import BottleIcon from '$lib/components/icons/BottleIcon.svelte';
 	import DiaperIcon from '$lib/components/icons/DiaperIcon.svelte';
 	import BreastIcon from '$lib/components/icons/BreastIcon.svelte';
+	import VitaminDIcon from '$lib/components/icons/VitaminDIcon.svelte';
 	import { formatEventDescription, formatEventTime } from '$lib/format';
 	import type { TimelineSection } from '$lib/today-view-model';
 	import type { EventDetail } from '$lib/types';
@@ -58,6 +59,8 @@
 				return 'rgba(227,160,114,0.18)';
 			case 'sleep':
 				return 'rgba(143,184,168,0.18)';
+			case 'vitaminD':
+				return 'rgba(201,155,214,0.18)';
 			default:
 				return 'rgba(255,255,255,0.08)';
 		}
@@ -155,6 +158,8 @@
 							<BreastIcon size={14} color="var(--color-peach)" />
 						{:else if event.detail.kind === 'bottle'}
 							<BottleIcon size={14} />
+						{:else if event.detail.kind === 'vitaminD'}
+							<VitaminDIcon size={14} />
 						{:else}
 							<DiaperIcon size={14} />
 						{/if}

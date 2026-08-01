@@ -137,14 +137,27 @@ export const en = {
 			poop: (n: number) => `${n} poop`,
 			nothing: (n: number) => `${n} nothing`
 		},
-		actions: {
-			startSleep: 'Start sleep',
+		// The Sleep/Feed/Diaper status-tile row: each tile is both a status display and its
+		// activity's entry point (see `TodayStatusPanel`), so its label is a bare category word —
+		// the tile's value/meta slots (formatted by the route, not here) carry the actual status.
+		tiles: {
+			sleep: 'Sleep',
 			feed: 'Feed',
-			diaper: 'Diaper'
+			diaper: 'Diaper',
+			awake: 'Awake',
+			asleep: 'Asleep',
+			placeholder: 'Not logged yet'
+		},
+		// The full-width vitamin D strip beneath the tile row.
+		vitaminDStrip: {
+			label: 'Vitamin D',
+			untaken: 'Not given yet',
+			taken: (time: string, name: string) => `${time} · ${name}`,
+			pending: 'Logging…'
 		},
 		empty: {
 			title: 'Nothing logged yet today',
-			subtitle: 'Tap a quick action below to get started.'
+			subtitle: 'Log something below to get started.'
 		},
 		refresh: {
 			pull: 'Pull to refresh',
@@ -171,7 +184,8 @@ export const en = {
 				secondLabel: string,
 				secondMin: number
 			) => `${duration} · ${firstLabel}${firstMin}/${secondLabel}${secondMin}`,
-			bottle: (amountMl: number) => `${amountMl} ml`
+			bottle: (amountMl: number) => `${amountMl} ml`,
+			vitaminD: (drops: number) => `${drops} drops`
 		},
 		diaperType: {
 			pee: 'Pee',
