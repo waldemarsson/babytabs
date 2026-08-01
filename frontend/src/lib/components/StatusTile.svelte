@@ -113,6 +113,9 @@
 		min-width: 0;
 	}
 
+	/* Same truncation treatment as the value and meta rows: today's four labels are short fixed
+	   English words, but a longer translation should clip inside the tile like everything else
+	   rather than spilling past its rounded edge. */
 	.status-tile-label {
 		font-size: 10px;
 		line-height: 1.3;
@@ -120,6 +123,8 @@
 		letter-spacing: 0.06em;
 		text-transform: uppercase;
 		color: var(--color-text-tertiary);
+		overflow: hidden;
+		text-overflow: ellipsis;
 		white-space: nowrap;
 	}
 

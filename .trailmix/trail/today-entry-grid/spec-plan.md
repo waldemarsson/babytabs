@@ -86,6 +86,20 @@ same way — where the two are placed is the tile's business, not the route's.
 Vitamin D rides the same two slots once taken: clock time in `meta` (where every other tile puts
 its time), caregiver name in `value`. That retires the `taken` joiner key rather than replacing it.
 
+**Corrected again, after review — the tile is three rows, not two.** Sharing the label row cost
+more than it saved: at 320px of screen content a tile's text column is ~101px, and a label beside
+a meta left neither enough room, which forced the copy shorter than it wanted to be ("35 min"
+instead of "35 min ago"). Each of label / value / meta now gets the full column on its own row,
+tightened with 10px padding, 1px row gaps and a 10px label to pay for the extra line. Measured:
+**145px grid, 67px tiles** (still 41px under the 186px the original row-plus-strip cost, and well
+clear of the 44px touch floor).
+
+Two strings still exceeded the ~101px value slot even with the full width and were shortened,
+measured rather than guessed: `Not logged yet` needs 125px → **`Not yet`**, and
+`Not given yet` needs 114px → **`Not given`**. The label directly above each supplies the context
+the missing words carried. `Nothing yet` was rejected at exactly 101px — too tight to survive
+font-rendering variance.
+
 ## Plan
 
 ### Contracts
@@ -111,7 +125,7 @@ pairs plus the vitamin D summary, and does not learn about the grid.
 
 | File | Change |
 |---|---|
-| `lib/components/StatusTile.svelte` | icon-left row; value/meta joined; div-when-inert |
+| `lib/components/StatusTile.svelte` | icon-left; three rows (label/value/meta); div-when-inert |
 | `lib/components/TodayStatusPanel.svelte` | 2×2 grid; vitamin D becomes a fourth `StatusTile` |
 | `lib/components/TodayStatusPanel.test.ts` | retarget the vitamin D selectors; assert the grid |
 | `lib/i18n/locales/en.ts` | `vitaminDStrip` → `vitaminDTile`; − its `taken` joiner |
