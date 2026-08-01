@@ -1,6 +1,5 @@
 <script lang="ts">
 	import StatusTile from './StatusTile.svelte';
-	import Spinner from './Spinner.svelte';
 	import SleepIcon from './icons/SleepIcon.svelte';
 	import MoonIcon from './icons/MoonIcon.svelte';
 	import BottleIcon from './icons/BottleIcon.svelte';
@@ -22,7 +21,7 @@
 		sleepActive: boolean;
 		sleepPending: boolean;
 		/** The method of the feed the tile is reporting, which picks its icon — so the value text
-		 *  never has to spell out "Bottle 90 ml" / "Breast · L10/R8" in a third of a row. */
+		 *  never has to spell out "Bottle 90 ml" / "Breast · L10/R8" in half a row. */
 		feedKind: FeedDetail['kind'];
 		/** Whether a breastfeed session is currently running. Fills the tile sage, the same way
 		 *  `sleepActive` does — a live feed should read like a live sleep. */
@@ -30,7 +29,7 @@
 		onSleepAction: () => void;
 		onFeedAction: () => void;
 		onDiaperAction: () => void;
-		/** The requested Stockholm date's dose, or `null` when not yet given — the strip's own
+		/** The requested Stockholm date's dose, or `null` when not yet given — the cell's own
 		 *  taken/untaken rendering is decided here, not by the caller. */
 		vitaminD: VitaminDSummary | null;
 		vitaminDPending: boolean;
@@ -60,12 +59,25 @@
 	// Offline blocks *starting* a timer, never stopping one already running (mvp.md §12.3) — the
 	// same rule the old quick-action row enforced, now owned by the tile itself.
 	const sleepDisabled = $derived(!online && !sleepActive);
-	// The strip is the write path itself (no separate confirm step), so offline and "already
+	// The cell is the write path itself (no separate confirm step), so offline and "already
 	// posting" both block a second tap the same way.
 	const vitaminDDisabled = $derived(!online || vitaminDPending);
+
+	/** The vitamin D cell's value/meta pair, built here so the tile stays as shape-agnostic as it is
+	 *  for the other three. Once taken, the dose's clock time takes the meta slot (where every other
+	 *  tile puts its time) and the caregiver's name the value slot — falling back to the bare time
+	 *  as the value when no name came back. */
+	const vitaminDStatus = $derived.by((): TileStatus => {
+		if (vitaminDPending) return { value: t().today.vitaminDTile.pending };
+		if (!vitaminD) return { value: t().today.vitaminDTile.untaken };
+		const at = formatClockTime(vitaminD.at);
+		return vitaminD.loggedByName ? { value: vitaminD.loggedByName, meta: at } : { value: at };
+	});
 </script>
 
-<div class="status-row">
+<!-- 2×2 rather than a row of three plus a full-width strip: the same four entry points in about a
+     third less height, and vitamin D becomes a peer instead of a banner. -->
+<div class="status-grid">
 	<StatusTile
 		label={t().today.tiles.sleep}
 		value={sleep.value}
@@ -111,118 +123,32 @@
 			<DiaperIcon size={16} />
 		{/snippet}
 	</StatusTile>
-</div>
-
-{#if vitaminD}
-	<!-- Taken: no toggle-off (the correction path is delete-and-relog on the timeline, per the
-	     spec), so this is a plain div, never a button — inert really means inert. -->
-	<div class="vitamin-d-strip taken">
-		<div class="vitamin-d-icon">
-			<VitaminDIcon size={18} />
-		</div>
-		<div class="vitamin-d-text">
-			<span class="vitamin-d-label">{t().today.vitaminDStrip.label}</span>
-			<span class="vitamin-d-status">
-				{vitaminD.loggedByName
-					? t().today.vitaminDStrip.taken(formatClockTime(vitaminD.at), vitaminD.loggedByName)
-					: formatClockTime(vitaminD.at)}
-			</span>
-		</div>
-	</div>
-{:else}
-	<button
-		type="button"
-		class="vitamin-d-strip"
-		class:pending={vitaminDPending}
+	<!-- Taken passes no `onclick` at all, so the tile renders as a plain div: there is no
+	     toggle-off (the correction path is delete-and-relog from the timeline), and a disabled
+	     button would still claim to be one. -->
+	<StatusTile
+		label={t().today.vitaminDTile.label}
+		value={vitaminDStatus.value}
+		meta={vitaminDStatus.meta}
 		disabled={vitaminDDisabled}
-		aria-busy={vitaminDPending}
-		onclick={onLogVitaminD}
+		pending={vitaminDPending}
+		onclick={vitaminD ? undefined : onLogVitaminD}
 	>
-		<div class="vitamin-d-icon">
-			{#if vitaminDPending}
-				<!-- Same in-place icon swap the status tiles use while a write is in flight, so the
-				     strip's pending state reads as "working" rather than as "greyed out". -->
-				<Spinner size={18} color="var(--color-lavender)" />
-			{:else}
-				<VitaminDIcon size={18} />
-			{/if}
-		</div>
-		<div class="vitamin-d-text">
-			<span class="vitamin-d-label">{t().today.vitaminDStrip.label}</span>
-			<span class="vitamin-d-status">
-				{vitaminDPending ? t().today.vitaminDStrip.pending : t().today.vitaminDStrip.untaken}
-			</span>
-		</div>
-	</button>
-{/if}
+		{#snippet icon()}
+			<VitaminDIcon size={16} />
+		{/snippet}
+	</StatusTile>
+</div>
 
 {#if vitaminDError}
 	<p role="alert" class="vitamin-d-error">{vitaminDError}</p>
 {/if}
 
 <style>
-	.status-row {
-		display: flex;
+	.status-grid {
+		display: grid;
+		grid-template-columns: repeat(2, 1fr);
 		gap: 10px;
-	}
-
-	.vitamin-d-strip {
-		display: flex;
-		align-items: center;
-		gap: 12px;
-		width: 100%;
-		background: var(--color-surface-alt);
-		border: none;
-		border-radius: 20px;
-		padding: 14px 16px;
-		text-align: left;
-		cursor: pointer;
-	}
-
-	.vitamin-d-strip.taken {
-		cursor: default;
-	}
-
-	.vitamin-d-strip:disabled {
-		opacity: 0.5;
-		cursor: default;
-	}
-
-	/* Mirrors `StatusTile`'s pending rule: a spinning icon at 50% opacity looks broken, not busy. */
-	.vitamin-d-strip.pending:disabled {
-		opacity: 0.85;
-	}
-
-	.vitamin-d-icon {
-		width: 32px;
-		height: 32px;
-		border-radius: 999px;
-		background: var(--color-lavender-tint-bg);
-		display: flex;
-		align-items: center;
-		justify-content: center;
-		flex-shrink: 0;
-	}
-
-	.vitamin-d-text {
-		display: flex;
-		flex-direction: column;
-		gap: 2px;
-		min-width: 0;
-	}
-
-	.vitamin-d-label {
-		font-size: 10.5px;
-		font-weight: 700;
-		letter-spacing: 0.06em;
-		text-transform: uppercase;
-		color: var(--color-text-tertiary);
-	}
-
-	.vitamin-d-status {
-		font-size: 14.5px;
-		font-weight: 600;
-		color: var(--color-text-primary);
 	}
 
 	.vitamin-d-error {

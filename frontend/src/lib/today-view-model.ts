@@ -45,12 +45,79 @@ export interface TimelineSection {
 	events: TimelineEvent[];
 }
 
-/** A `TodayStatusPanel` tile's pre-formatted status text — built by the route (which owns `now`
- *  and the format.ts helpers) from whichever domain shape that tile's last activity carries, so
- *  the panel itself stays presentational and shape-agnostic across sleep/feed/diaper. */
+/** A pre-formatted status pair — built by the route (which owns `now` and the format.ts helpers)
+ *  from whichever domain shape it describes, so the component rendering it stays presentational
+ *  and shape-agnostic across sleep/feed/diaper. Used for both a `TodayStatusPanel` tile (last
+ *  activity) and a `TodaySummaryCard` column (today's total). */
 export interface TileStatus {
 	value: string;
 	meta?: string;
+}
+
+/** One `TodaySummaryCard` column. `values` is a list rather than a string because the feed column
+ *  reports two units that can't be added — minutes and millilitres get a line each, by design
+ *  rather than by wrapping. Every column renders a fixed two-line value block regardless, so the
+ *  three `meta` sub-lines share one baseline. */
+export interface SummaryColumn {
+	values: string[];
+	meta?: string;
+}
+
+/** Today's running tallies, for the summary card. Deliberately keeps breastfeed minutes and bottle
+ *  millilitres apart — they are different units and the card prints both rather than inventing a
+ *  combined "feeding" number. `DiaperCounts` is not copied in: it arrives whole from `/today` and
+ *  is passed to the card as-is. */
+export interface DailyTotals {
+	sleepMinutes: number;
+	sleepCount: number;
+	breastfeedMinutes: number;
+	bottleMl: number;
+	/** Bottles and breastfeeds together — one number for "times fed today". */
+	feedCount: number;
+}
+
+function elapsedMinutes(startedAt: string, now: Date): number {
+	return Math.max(0, Math.round((now.getTime() - new Date(startedAt).getTime()) / 60_000));
+}
+
+/** Totals one day's timeline events for the summary card. Vitamin D and diapers are skipped —
+ *  the strip above the card already reports the dose, and diaper counts come from `/today`.
+ *
+ *  `now` resolves the *running sleep only*, which is recomputed here as `now - at` so the total
+ *  ticks with the route's minute interval instead of freezing at whatever the last fetch returned.
+ *  A running breastfeed deliberately keeps its served `durationMinutes` instead: the backend sums
+ *  the session's per-side segments including the open one (`EfEventService.MapFeedDetail`), which
+ *  excludes paused time — recomputing it from `at` here would silently count the pauses. Sleep has
+ *  no pause concept, so it has no such trap. */
+export function buildDailyTotals(events: TimelineEvent[], now: Date): DailyTotals {
+	const totals: DailyTotals = {
+		sleepMinutes: 0,
+		sleepCount: 0,
+		breastfeedMinutes: 0,
+		bottleMl: 0,
+		feedCount: 0
+	};
+
+	for (const event of events) {
+		switch (event.detail.kind) {
+			case 'sleep':
+				totals.sleepMinutes += event.endedAt
+					? event.detail.durationMinutes
+					: elapsedMinutes(event.at, now);
+				totals.sleepCount += 1;
+				break;
+			case 'breastfeed':
+				totals.breastfeedMinutes += event.detail.durationMinutes;
+				totals.feedCount += 1;
+				break;
+			case 'bottle':
+				totals.bottleMl += event.detail.amountMl;
+				totals.feedCount += 1;
+				break;
+		}
+	}
+
+	return totals;
 }
 
 /** What the Today screen puts on the page, given a view-model. */

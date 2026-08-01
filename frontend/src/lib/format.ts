@@ -1,5 +1,7 @@
 import { APP_TIME_ZONE, appDateString } from '$lib/app-timezone';
+import type { DiaperCounts } from '$lib/events';
 import { getLocaleTag, t } from '$lib/i18n/state.svelte';
+import type { DailyTotals } from '$lib/today-view-model';
 import type { DiaperType, EventDetail, FeedDetail, TimelineEvent } from '$lib/types';
 
 /** Formats a millisecond duration as "1h 24m" / "55 min" / "3h", matching the design's time labels. */
@@ -94,6 +96,33 @@ export function formatFeedSummary(detail: FeedDetail): string {
 	return t().today.stats.breastSummary(
 		...sortedBreastSides(detail.leftMinutes, detail.rightMinutes)
 	);
+}
+
+/** The summary card's sleep column: today's total as "6h 42m", or the empty marker at zero. */
+export function formatSleepTotal(minutes: number): string {
+	if (minutes <= 0) return t().today.dailySummary.none;
+	return formatDuration(minutes * 60_000);
+}
+
+/** The summary card's feed column, one line per unit: `['1h 05m', '180 ml']` on a mixed day, and
+ *  just the half the day had otherwise. The two are never combined into one number — a minute of
+ *  breastfeeding and a millilitre of formula aren't the same thing — and they get separate lines
+ *  rather than a joined string, which at 360px wrapped mid-value and knocked the card's three
+ *  sub-lines off a common baseline. */
+export function formatFeedTotalLines(totals: DailyTotals): string[] {
+	const lines: string[] = [];
+	if (totals.breastfeedMinutes > 0) lines.push(formatDuration(totals.breastfeedMinutes * 60_000));
+	if (totals.bottleMl > 0) lines.push(t().today.dailySummary.milliliters(totals.bottleMl));
+	return lines.length > 0 ? lines : [t().today.dailySummary.none];
+}
+
+/** The summary card's diaper sub-line: "5 pee · 3 poop", with "nothing" appended only when there
+ *  were any — unlike the card this replaces, which spent width on "0 nothing" most days. */
+export function formatDiaperBreakdown(counts: DiaperCounts): string {
+	const summary = t().today.dailySummary;
+	return counts.nothing > 0
+		? summary.diaperBreakdownWithNothing(counts.pee, counts.poop, counts.nothing)
+		: summary.diaperBreakdown(counts.pee, counts.poop);
 }
 
 /** Formats a `YYYY-MM-DD` birth date as a locale-aware "Jun 14, 2026"-style string, for the

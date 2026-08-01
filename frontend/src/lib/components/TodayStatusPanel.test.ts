@@ -23,7 +23,7 @@ interface PanelProps {
 	online: boolean;
 }
 
-const PLACEHOLDER: TileStatus = { value: 'Not logged yet' };
+const PLACEHOLDER: TileStatus = { value: 'Not yet' };
 
 function props(overrides: Partial<PanelProps> = {}): PanelProps {
 	return {
@@ -45,17 +45,26 @@ function props(overrides: Partial<PanelProps> = {}): PanelProps {
 	};
 }
 
-/** The status tile whose static label matches `text` exactly — `getByText`-style exact match, so
- *  "Sleep" never accidentally picks up "Asleep". Tiles carry no other stable hook: unlike
- *  Timeline's rows, nothing here needs a `data-*` attribute for its own sake. */
-function tileButton(text: string): HTMLButtonElement {
+/** The tile whose static label matches `text` exactly — `getByText`-style exact match, so "Sleep"
+ *  never accidentally picks up "Asleep". Tiles carry no other stable hook: unlike Timeline's rows,
+ *  nothing here needs a `data-*` attribute for its own sake. Returns the tile's root whether it is
+ *  a button or the inert div a tile with no action renders as. */
+function tile(text: string): HTMLElement {
 	const label = [...document.querySelectorAll<HTMLElement>('.status-tile-label')].find(
 		(el) => el.textContent === text
 	);
 	if (!label) throw new Error(`no tile labeled "${text}"`);
-	const button = label.closest('button');
-	if (!button) throw new Error(`tile "${text}" is not inside a button`);
-	return button;
+	const root = label.closest('.status-tile');
+	if (!root) throw new Error(`tile "${text}" has no root`);
+	return root as HTMLElement;
+}
+
+/** The same tile, asserted to be tappable. Every caller below that reads `.disabled` or clicks
+ *  goes through this, so a tile silently losing its button-ness fails loudly here. */
+function tileButton(text: string): HTMLButtonElement {
+	const root = tile(text);
+	if (root.tagName !== 'BUTTON') throw new Error(`tile "${text}" is not a button`);
+	return root as HTMLButtonElement;
 }
 
 /** Which glyph a tile is showing, told apart by shape rather than by component identity — the
@@ -67,14 +76,10 @@ function tileIconShape(text: string): 'breast' | 'bottle' | 'spinner' {
 	return icon?.querySelector('circle') ? 'breast' : 'bottle';
 }
 
-/** The vitamin D strip's root element — a `<button>` while untaken, a plain `<div>` (no click
- *  handler at all) once taken. Distinguishing the tag is the point of several tests below. */
-function vitaminDStrip(): HTMLElement {
-	const label = document.querySelector<HTMLElement>('.vitamin-d-label');
-	if (!label) throw new Error('vitamin D strip was not rendered');
-	const strip = label.closest('.vitamin-d-strip');
-	if (!strip) throw new Error('vitamin D strip container not found');
-	return strip as HTMLElement;
+/** The vitamin D cell — a `<button>` while untaken, a plain `<div>` (no click handler at all)
+ *  once taken. Distinguishing the tag is the point of several tests below. */
+function vitaminDTile(): HTMLElement {
+	return tile('Vitamin D');
 }
 
 function alert(): HTMLElement | null {
@@ -83,12 +88,78 @@ function alert(): HTMLElement | null {
 
 describe('TodayStatusPanel', () => {
 	describe('tiles', () => {
-		it('always renders all three tiles, even with placeholder values', async () => {
+		it('always renders all four tiles, even with placeholder values', async () => {
 			await render(TodayStatusPanel, props());
 
-			expect(tileButton('Sleep').textContent).toContain('Not logged yet');
-			expect(tileButton('Feed').textContent).toContain('Not logged yet');
-			expect(tileButton('Diaper').textContent).toContain('Not logged yet');
+			expect(tileButton('Sleep').textContent).toContain('Not yet');
+			expect(tileButton('Feed').textContent).toContain('Not yet');
+			expect(tileButton('Diaper').textContent).toContain('Not yet');
+			expect(vitaminDTile().textContent).toContain('Not given');
+		});
+
+		// Vitamin D is a peer in the grid now, not the full-width strip below it.
+		it('lays the four tiles out as a single grid', async () => {
+			await render(TodayStatusPanel, props());
+
+			const labels = [...document.querySelectorAll('.status-grid .status-tile-label')].map(
+				(el) => el.textContent
+			);
+			expect(labels).toEqual(['Sleep', 'Feed', 'Diaper', 'Vitamin D']);
+		});
+
+		// Meta belongs on the label row, not appended to the value — joined onto one line it
+		// ellipses away at 360px (see StatusTile's comment). Asserted per slot so a regression to
+		// the joined form fails here rather than merely looking cramped.
+		it('puts the value and its meta in separate slots', async () => {
+			await render(TodayStatusPanel, props({ sleep: { value: 'Awake', meta: '1h 24m' } }));
+
+			const sleepTile = tile('Sleep');
+			expect(sleepTile.querySelector('.status-tile-value')?.textContent).toBe('Awake');
+			expect(sleepTile.querySelector('.status-tile-meta')?.textContent).toBe('1h 24m');
+		});
+
+		it('renders no meta slot at all when a tile has none', async () => {
+			await render(TodayStatusPanel, props({ sleep: { value: 'Not yet' } }));
+
+			const sleepTile = tile('Sleep');
+			expect(sleepTile.querySelector('.status-tile-value')?.textContent).toBe('Not yet');
+			expect(sleepTile.querySelector('.status-tile-meta')).toBeNull();
+		});
+
+		// Codifies the measurement that drove the meta off the value line. Unlike the summary card's
+		// values, `.status-tile-value` is `nowrap` + ellipsis, so a string too wide for its cell is
+		// silently truncated rather than wrapped — `scrollWidth` is the only signal it happened.
+		//
+		// 320px, not 360: `.today` carries 20px of side padding, so that is the width the grid
+		// actually gets on the narrowest phone the design targets. Measuring at 360 flatters every
+		// tile by 20px and hid three real clips when this test was first written.
+		it('clips nothing at the narrowest screen with the longest realistic content', async () => {
+			document.body.style.width = '320px';
+			try {
+				await render(
+					TodayStatusPanel,
+					props({
+						sleep: { value: 'Not yet', meta: '1h 24m' },
+						feed: { value: 'Bottle', meta: '35 min ago' },
+						diaper: { value: 'Nothing', meta: '1h 05m ago' },
+						// Untaken, deliberately: "Not given" is the longest string this tile ever
+						// shows, and a taken dose ("08:00" / a name) would not exercise the limit.
+						vitaminD: null
+					})
+				);
+
+				const clipped = [
+					...document.querySelectorAll<HTMLElement>(
+						'.status-tile-value, .status-tile-label, .status-tile-meta'
+					)
+				]
+					.filter((el) => el.scrollWidth > el.clientWidth)
+					.map((el) => el.textContent);
+
+				expect(clipped).toEqual([]);
+			} finally {
+				document.body.style.width = '';
+			}
 		});
 
 		it('renders each tile’s populated value and meta', async () => {
@@ -196,17 +267,17 @@ describe('TodayStatusPanel', () => {
 		});
 	});
 
-	describe('vitamin D strip', () => {
+	describe('vitamin D tile', () => {
 		it('is actionable and logs the dose on tap while untaken and online', async () => {
 			const onLogVitaminD = vi.fn();
 			await render(TodayStatusPanel, props({ onLogVitaminD }));
 
-			const strip = vitaminDStrip();
-			expect(strip.tagName).toBe('BUTTON');
-			expect(strip.textContent).toContain('Not given yet');
-			expect((strip as HTMLButtonElement).disabled).toBe(false);
+			const cell = vitaminDTile();
+			expect(cell.tagName).toBe('BUTTON');
+			expect(cell.textContent).toContain('Not given');
+			expect((cell as HTMLButtonElement).disabled).toBe(false);
 
-			strip.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+			cell.dispatchEvent(new MouseEvent('click', { bubbles: true }));
 
 			expect(onLogVitaminD).toHaveBeenCalledTimes(1);
 		});
@@ -214,26 +285,26 @@ describe('TodayStatusPanel', () => {
 		it('is disabled while offline', async () => {
 			await render(TodayStatusPanel, props({ online: false }));
 
-			expect((vitaminDStrip() as HTMLButtonElement).disabled).toBe(true);
+			expect((vitaminDTile() as HTMLButtonElement).disabled).toBe(true);
 		});
 
 		it('shows the pending copy and is disabled while a post is in flight', async () => {
 			await render(TodayStatusPanel, props({ vitaminDPending: true }));
 
-			const strip = vitaminDStrip();
-			expect(strip.textContent).toContain('Logging…');
-			expect((strip as HTMLButtonElement).disabled).toBe(true);
-			expect(strip.getAttribute('aria-busy')).toBe('true');
+			const cell = vitaminDTile();
+			expect(cell.textContent).toContain('Logging…');
+			expect((cell as HTMLButtonElement).disabled).toBe(true);
+			expect(cell.getAttribute('aria-busy')).toBe('true');
 		});
 
 		// The same in-place icon swap the status tiles do, so a tap reads as "working" rather than
 		// as the strip merely going grey.
 		it('swaps its icon for a spinner while a post is in flight', async () => {
 			const screen = await render(TodayStatusPanel, props({ vitaminDPending: true }));
-			expect(vitaminDStrip().querySelector('.spinner')).not.toBeNull();
+			expect(vitaminDTile().querySelector('.spinner')).not.toBeNull();
 
 			await screen.rerender(props({ vitaminDPending: false }));
-			expect(vitaminDStrip().querySelector('.spinner')).toBeNull();
+			expect(vitaminDTile().querySelector('.spinner')).toBeNull();
 		});
 
 		it('shows the clock time and logger, and is inert, once taken', async () => {
@@ -245,13 +316,13 @@ describe('TodayStatusPanel', () => {
 			const onLogVitaminD = vi.fn();
 			await render(TodayStatusPanel, props({ vitaminD: dose, onLogVitaminD }));
 
-			const strip = vitaminDStrip();
+			const cell = vitaminDTile();
 			// 06:00Z is 08:00 Stockholm (the app zone) — see format.test.ts's device-zone note.
-			expect(strip.tagName).toBe('DIV');
-			expect(strip.textContent).toContain('08:00');
-			expect(strip.textContent).toContain('Ada');
+			expect(cell.tagName).toBe('DIV');
+			expect(cell.textContent).toContain('08:00');
+			expect(cell.textContent).toContain('Ada');
 
-			strip.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+			cell.dispatchEvent(new MouseEvent('click', { bubbles: true }));
 			expect(onLogVitaminD).not.toHaveBeenCalled();
 		});
 
@@ -263,7 +334,7 @@ describe('TodayStatusPanel', () => {
 			};
 			await render(TodayStatusPanel, props({ vitaminD: dose }));
 
-			expect(vitaminDStrip().textContent).toContain('08:00');
+			expect(vitaminDTile().textContent).toContain('08:00');
 		});
 	});
 

@@ -90,6 +90,12 @@ lifecycle and cleanup, `bind:` coercion, focus and scroll.
   hold singletons (`cachedMe`, `cachedHousehold`, `cachedAntiforgeryToken`, `startedSession`)
   that survive between tests in a file. Drain them via the exported invalidators, or the suite
   passes in isolation and fails in sequence. `npx vitest run --sequence.shuffle` catches this.
+- **Measure narrow-viewport layout at 320px, not 360** — a screen's outer element commonly carries
+  side padding (e.g. `.today`'s 20px), so 360px (the design's narrowest target phone) never
+  actually reaches the content; measuring there flatters every child by the padding and can hide
+  real text-clipping bugs (see `TodayStatusPanel.test.ts`'s `document.body.style.width = '320px'`
+  case). Compute the content width from the actual containing element's padding, not the phone's
+  nominal width.
 - **Thin `fetch` wrappers are deliberately untested** — `bottles.ts`, `sleep.ts`, `weights.ts`,
   `babies.ts`, `events.ts` and the HTTP halves of `auth.ts`/`breastfeed.ts` are all "build URL,
   send JSON, throw `parseErrorMessage` on `!res.ok`, return `res.json()`". A test there asserts

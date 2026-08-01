@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { EventResponse, TodayResponse, VitaminDSummary } from '$lib/events';
 import {
+	buildDailyTotals,
 	buildTodayViewModel,
 	toTodayScreenLayout,
 	type TodayViewModel
@@ -575,5 +576,110 @@ describe('toTodayScreenLayout', () => {
 
 		expect(layout.showEmptyCard).toBe(false);
 		expect(layout.showStats).toBe(false);
+	});
+});
+
+describe('buildDailyTotals', () => {
+	const NOW = new Date('2026-07-31T15:00:00Z');
+
+	function timelineEvent(overrides: Partial<TimelineEvent> = {}): TimelineEvent {
+		return {
+			id: 'e1',
+			at: '2026-07-31T12:05:00Z',
+			endedAt: '2026-07-31T12:05:00Z',
+			detail: { kind: 'bottle', amountMl: 90 },
+			loggedByInitial: 'A',
+			...overrides
+		};
+	}
+
+	function sleep(minutes: number, overrides: Partial<TimelineEvent> = {}): TimelineEvent {
+		return timelineEvent({ detail: { kind: 'sleep', durationMinutes: minutes }, ...overrides });
+	}
+
+	function breastfeed(leftMinutes: number, rightMinutes: number): TimelineEvent {
+		return timelineEvent({
+			detail: {
+				kind: 'breastfeed',
+				durationMinutes: leftMinutes + rightMinutes,
+				leftMinutes,
+				rightMinutes
+			}
+		});
+	}
+
+	it('reports zeroes for a day with nothing logged', () => {
+		expect(buildDailyTotals([], NOW)).toEqual({
+			sleepMinutes: 0,
+			sleepCount: 0,
+			breastfeedMinutes: 0,
+			bottleMl: 0,
+			feedCount: 0
+		});
+	});
+
+	it('sums finished sleeps and counts the naps', () => {
+		const totals = buildDailyTotals([sleep(90), sleep(45), sleep(30)], NOW);
+
+		expect(totals.sleepMinutes).toBe(165);
+		expect(totals.sleepCount).toBe(3);
+	});
+
+	// The chosen behaviour: the total ticks up during a nap rather than reading stale for two hours.
+	it('counts a running sleep’s elapsed time so far, not its served duration', () => {
+		const running = sleep(0, { at: '2026-07-31T14:30:00Z', endedAt: null });
+
+		const totals = buildDailyTotals([sleep(60), running], NOW);
+
+		expect(totals.sleepMinutes).toBe(90);
+		expect(totals.sleepCount).toBe(2);
+	});
+
+	// Guards against a clock skew between device and server rendering a negative total.
+	it('floors a running sleep that appears to start in the future at zero', () => {
+		const totals = buildDailyTotals([sleep(0, { at: '2026-07-31T15:10:00Z', endedAt: null })], NOW);
+
+		expect(totals.sleepMinutes).toBe(0);
+	});
+
+	// Unlike sleep, this stays on the served value — it already excludes paused time, which
+	// recomputing from `at` would silently count.
+	it('keeps a running breastfeed’s served duration rather than recomputing it', () => {
+		const running = timelineEvent({
+			at: '2026-07-31T14:00:00Z',
+			endedAt: null,
+			detail: { kind: 'breastfeed', durationMinutes: 12, leftMinutes: 12, rightMinutes: 0 }
+		});
+
+		const totals = buildDailyTotals([running], NOW);
+
+		expect(totals.breastfeedMinutes).toBe(12);
+		expect(totals.feedCount).toBe(1);
+	});
+
+	it('keeps breast minutes and bottle millilitres apart while counting both as feeds', () => {
+		const totals = buildDailyTotals(
+			[
+				breastfeed(10, 8),
+				timelineEvent({ detail: { kind: 'bottle', amountMl: 90 } }),
+				breastfeed(5, 0)
+			],
+			NOW
+		);
+
+		expect(totals).toMatchObject({ breastfeedMinutes: 23, bottleMl: 90, feedCount: 3 });
+	});
+
+	it('ignores diaper and vitamin D rows, which are summarised from elsewhere', () => {
+		const totals = buildDailyTotals(
+			[
+				timelineEvent({ detail: { kind: 'diaper', diaperType: 'both' } }),
+				timelineEvent({ detail: { kind: 'vitaminD', drops: 5 } })
+			],
+			NOW
+		);
+
+		expect(totals.feedCount).toBe(0);
+		expect(totals.sleepCount).toBe(0);
 	});
 });
