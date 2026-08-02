@@ -138,7 +138,6 @@ export const en = {
 		// rather than reused from `tiles` — these head a plural tally ("Diapers"), not a single
 		// entry point ("Diaper"), and the two sets are free to diverge per locale.
 		dailySummary: {
-			heading: 'Today so far',
 			sleep: 'Sleep',
 			feed: 'Feed',
 			diapers: 'Diapers',
@@ -146,9 +145,11 @@ export const en = {
 			none: '—',
 			naps: (n: number) => (n === 1 ? '1 nap' : `${n} naps`),
 			feeds: (n: number) => (n === 1 ? '1 feed' : `${n} feeds`),
-			// Breast minutes and bottle ml are different units, so the feed column prints them on a
-			// line each rather than as one combined number; either is dropped when it's zero.
+			// Breast minutes and bottle ml are different units, so the feed row prints both rather
+			// than one combined number; either is dropped when it's zero, and breast minutes lead
+			// when the day had both.
 			milliliters: (n: number) => `${n} ml`,
+			feedTotal: (breastMinutes: string, bottleMl: string) => `${breastMinutes} · ${bottleMl}`,
 			// "Nothing" diapers get their own key rather than a third fragment appended by the
 			// formatter: most days have none, and `0 nothing` isn't worth the width.
 			diaperBreakdown: (pee: number, poop: number) => `${pee} pee · ${poop} poop`,

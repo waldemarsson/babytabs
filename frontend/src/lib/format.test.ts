@@ -19,7 +19,7 @@ import {
 	formatEventDescription,
 	formatEventTime,
 	formatFeedSummary,
-	formatFeedTotalLines,
+	formatFeedTotal,
 	formatRelativeTime,
 	formatSleepTotal,
 	formatTimer,
@@ -288,7 +288,7 @@ describe('formatSleepTotal', () => {
 	});
 });
 
-describe('formatFeedTotalLines', () => {
+describe('formatFeedTotal', () => {
 	function totals(overrides: Partial<DailyTotals> = {}): DailyTotals {
 		return {
 			sleepMinutes: 0,
@@ -300,25 +300,26 @@ describe('formatFeedTotalLines', () => {
 		};
 	}
 
-	// The two units stay separate on purpose — they are not addable — and get a line each rather
-	// than a joined string, which wrapped mid-value in a third of a 360px screen.
-	it('gives minutes and millilitres a line each on a mixed day', () => {
-		expect(formatFeedTotalLines(totals({ breastfeedMinutes: 65, bottleMl: 180 }))).toEqual([
-			'1h 05m',
-			'180 ml'
-		]);
+	// The two units stay separate on purpose — they are not addable — but they do share a line,
+	// with breast minutes first: time fed is the number a caregiver reaches for before volume.
+	it('leads with breast minutes and follows with millilitres on a mixed day', () => {
+		expect(formatFeedTotal(totals({ breastfeedMinutes: 65, bottleMl: 180 }))).toBe(
+			'1h 05m · 180 ml'
+		);
 	});
 
-	it('gives one line on a breast-only day', () => {
-		expect(formatFeedTotalLines(totals({ breastfeedMinutes: 65 }))).toEqual(['1h 05m']);
+	it('drops the millilitres on a breast-only day', () => {
+		expect(formatFeedTotal(totals({ breastfeedMinutes: 65 }))).toBe('1h 05m');
 	});
 
-	it('gives one line on a bottle-only day', () => {
-		expect(formatFeedTotalLines(totals({ bottleMl: 180 }))).toEqual(['180 ml']);
+	it('drops the minutes on a bottle-only day', () => {
+		expect(formatFeedTotal(totals({ bottleMl: 180 }))).toBe('180 ml');
 	});
 
-	it('shows the empty marker when nothing has been fed yet', () => {
-		expect(formatFeedTotalLines(totals())).toEqual(['—']);
+	// Only reachable through a feed logged at zero of both units — the card drops the feed row
+	// outright on a day with no feeds at all.
+	it('shows the empty marker when both units are zero', () => {
+		expect(formatFeedTotal(totals({ feedCount: 1 }))).toBe('—');
 	});
 });
 

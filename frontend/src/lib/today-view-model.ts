@@ -47,20 +47,22 @@ export interface TimelineSection {
 
 /** A pre-formatted status pair — built by the route (which owns `now` and the format.ts helpers)
  *  from whichever domain shape it describes, so the component rendering it stays presentational
- *  and shape-agnostic across sleep/feed/diaper. Used for both a `TodayStatusPanel` tile (last
- *  activity) and a `TodaySummaryCard` column (today's total). */
+ *  and shape-agnostic across sleep/feed/diaper. Used by the `TodayStatusPanel` tiles (last
+ *  activity); the summary card has its own `SummaryRow` shape below. */
 export interface TileStatus {
 	value: string;
 	meta?: string;
 }
 
-/** One `TodaySummaryCard` column. `values` is a list rather than a string because the feed column
- *  reports two units that can't be added — minutes and millilitres get a line each, by design
- *  rather than by wrapping. Every column renders a fixed two-line value block regardless, so the
- *  three `meta` sub-lines share one baseline. */
-export interface SummaryColumn {
-	values: string[];
-	meta?: string;
+/** One `TodaySummaryCard` row: `total` is the bold figure flush with the card's right edge,
+ *  `breakdown` the muted count beside the label. Neither is optional — the route builds a row only
+ *  for a type that has something logged today, so a row always has both to say. `kind` is what the
+ *  card maps to an icon and a label; it also keeps the rows in the status tile row's order without
+ *  the card having to sort anything. */
+export interface SummaryRow {
+	kind: 'sleep' | 'feed' | 'diapers';
+	total: string;
+	breakdown: string;
 }
 
 /** Today's running tallies, for the summary card. Deliberately keeps breastfeed minutes and bottle
