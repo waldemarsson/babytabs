@@ -124,6 +124,42 @@ public class VitaminDEndpointsTests : IClassFixture<AuthApiFactory>
         Assert.Equal(HttpStatusCode.OK, relog.StatusCode);
     }
 
+    [Fact]
+    public async Task PostVitaminD_Should_StillSucceed_WhenTheHouseholdHasVitaminDTrackingOff()
+    {
+        var (client, babyId) = await SignInWithBabyAsync();
+
+        var preferences = await PutPreferencesWithCsrfAsync(client, new
+        {
+            trackSleep = true,
+            trackFeed = true,
+            trackDiaper = true,
+            trackVitaminD = false,
+            vitaminDWarningEnabled = true,
+            vitaminDWarningHour = 14
+        });
+        Assert.Equal(HttpStatusCode.OK, preferences.StatusCode);
+
+        // The toggles are presentation configuration, never authorization. A caregiver mid-flow, a
+        // deep link, or a client that toggled this off while offline must not meet a new rejection
+        // here — if this test ever starts failing, the enforcement decision was reversed, not the
+        // test broken.
+        var post = await PostWithCsrfAsync(client, $"/api/v1/babies/{babyId}/vitamin-d");
+
+        Assert.Equal(HttpStatusCode.OK, post.StatusCode);
+    }
+
+    private static async Task<HttpResponseMessage> PutPreferencesWithCsrfAsync(HttpClient client, object body)
+    {
+        var antiforgery = await client.GetFromJsonAsync<AntiforgeryTokenResponse>("/api/v1/auth/antiforgery");
+        using var request = new HttpRequestMessage(HttpMethod.Put, "/api/v1/households/current/preferences")
+        {
+            Content = JsonContent.Create(body)
+        };
+        request.Headers.Add("X-CSRF-TOKEN", antiforgery!.Token);
+        return await client.SendAsync(request);
+    }
+
     private async Task<(HttpClient Client, Guid BabyId)> SignInWithBabyAsync()
     {
         var email = $"vitamin-d-endpoint-{Guid.NewGuid()}@example.com";

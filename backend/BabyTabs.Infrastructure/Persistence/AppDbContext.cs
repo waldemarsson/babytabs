@@ -54,6 +54,22 @@ internal sealed class AppDbContext(DbContextOptions<AppDbContext> options)
         {
             _ = entity.Property(h => h.InviteCode).IsRequired();
             _ = entity.HasIndex(h => h.InviteCode).IsUnique();
+
+            // Database-level defaults, not just CLR ones: they are what carry households created
+            // before tracking preferences existed onto HouseholdPreferences.Default without a
+            // backfill script (and what keeps a raw INSERT honest).
+            _ = entity.Property(h => h.TrackSleep)
+                .HasDefaultValue(HouseholdPreferences.Default.TrackSleep);
+            _ = entity.Property(h => h.TrackFeed)
+                .HasDefaultValue(HouseholdPreferences.Default.TrackFeed);
+            _ = entity.Property(h => h.TrackDiaper)
+                .HasDefaultValue(HouseholdPreferences.Default.TrackDiaper);
+            _ = entity.Property(h => h.TrackVitaminD)
+                .HasDefaultValue(HouseholdPreferences.Default.TrackVitaminD);
+            _ = entity.Property(h => h.VitaminDWarningEnabled)
+                .HasDefaultValue(HouseholdPreferences.Default.VitaminDWarningEnabled);
+            _ = entity.Property(h => h.VitaminDWarningHour)
+                .HasDefaultValue(HouseholdPreferences.Default.VitaminDWarningHour);
         });
 
         _ = modelBuilder.Entity<HouseholdMember>(entity =>
