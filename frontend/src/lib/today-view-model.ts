@@ -3,6 +3,7 @@
 // localStorage; the Today page now owns this as page-local `$state`, rebuilt fresh on every
 // refresh.
 
+import { appHour } from '$lib/app-timezone';
 import type {
 	DiaperCounts,
 	EventDetailResponse,
@@ -159,6 +160,33 @@ export function toTodayScreenLayout(model: TodayViewModel): TodayScreenLayout {
 		showEmptyCard: !model.awakeSince && !hasToday && !model.activeBreastfeed,
 		showStats: hasEither || model.activeBreastfeed !== null
 	};
+}
+
+/** The Stockholm clock hour from which an untaken dose starts flagging as late. Exported so the
+ *  boundary is asserted against this constant rather than a repeated `14` literal — and so the
+ *  threshold stays a one-line edit (`spec.md`'s configurability trade-off). */
+export const VITAMIN_D_WARNING_HOUR = 14;
+
+/** True once today's dose is still `null` and the Stockholm clock has reached the warning hour.
+ *  Independent of any pending/offline state by design (`spec.md`'s "independent of `pending`" edge
+ *  case) — the tile that renders this decides how it composes with those separately. */
+export function isVitaminDLate(vitaminD: VitaminDSummary | null, now: Date): boolean {
+	return vitaminD === null && appHour(now) >= VITAMIN_D_WARNING_HOUR;
+}
+
+/** True when today's dose is untaken, yesterday logged at least one event, and none of them was a
+ *  vitamin D dose — a quiet note that yesterday's dose was never given. The empty-yesterday guard
+ *  is what keeps a brand-new household's first morning from opening with a reproach (`spec.md`'s
+ *  first-day-of-use edge case). */
+export function missedVitaminDYesterday(
+	vitaminD: VitaminDSummary | null,
+	yesterdayEvents: TimelineEvent[]
+): boolean {
+	return (
+		vitaminD === null &&
+		yesterdayEvents.length > 0 &&
+		!yesterdayEvents.some((event) => event.detail.kind === 'vitaminD')
+	);
 }
 
 function toFeedDetail(feed: FeedSummary): FeedDetail | null {

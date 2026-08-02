@@ -27,6 +27,8 @@
 	import {
 		buildDailyTotals,
 		buildTodayViewModel,
+		isVitaminDLate,
+		missedVitaminDYesterday,
 		toTodayScreenLayout,
 		type SummaryRow,
 		type TileStatus,
@@ -240,6 +242,18 @@
 	/** Today's totals for the summary card. Recomputed on the minute tick as well as on refetch,
 	 *  because `buildDailyTotals` resolves a running sleep against `now`. */
 	const dailyTotals = $derived(buildDailyTotals(today.events, now));
+
+	/** The vitamin D tile's warning skin: true once today's dose is still untaken and the Stockholm
+	 *  clock has reached `VITAMIN_D_WARNING_HOUR`. `now` already re-ticks every 30s below, which is
+	 *  what makes this appear within one tick with no new timer or fetch (AC7). */
+	const vitaminDLate = $derived(isVitaminDLate(today.vitaminD, now));
+
+	/** The vitamin D tile's "missed yesterday" note: true when today's dose is untaken, yesterday
+	 *  logged something, and none of it was a vitamin D dose. `today.yesterdayEvents` is refetched
+	 *  alongside today on every refresh, so no request is added for this either. */
+	const vitaminDMissedYesterday = $derived(
+		missedVitaminDYesterday(today.vitaminD, today.yesterdayEvents)
+	);
 
 	/** The summary card's rows, in the status tile row's order, carrying only the types that have
 	 *  something logged today — a row of dashes says nothing the caregiver needed, and the card is
@@ -521,6 +535,8 @@
 				vitaminDPending={vitaminDActionPending}
 				vitaminDError={vitaminDActionError}
 				onLogVitaminD={handleVitaminDAction}
+				{vitaminDLate}
+				{vitaminDMissedYesterday}
 				{online}
 			/>
 			{#if sleepActionError}

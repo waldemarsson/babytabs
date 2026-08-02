@@ -15,6 +15,16 @@ const dateFormatter = new Intl.DateTimeFormat('sv-SE', {
 	day: '2-digit'
 });
 
+const hourFormatter = new Intl.DateTimeFormat('sv-SE', {
+	timeZone: APP_TIME_ZONE,
+	hour: 'numeric',
+	// `hourCycle: 'h23'` rather than `hour12: false`: the latter's midnight spelling ("24" vs "0")
+	// is locale-dependent, and this module's `Intl` calls stay locale-agnostic on purpose (the
+	// locale here is a formatting choice paired with the zone, not the UI language — see
+	// `appDateString` above). `h23` pins midnight to `0` regardless of locale.
+	hourCycle: 'h23'
+});
+
 /**
  * The Stockholm calendar date `at` falls on, as `YYYY-MM-DD` — the spelling `/events?date=` expects.
  *
@@ -27,6 +37,18 @@ const dateFormatter = new Intl.DateTimeFormat('sv-SE', {
  */
 export function appDateString(at: Date): string {
 	return dateFormatter.format(at);
+}
+
+/**
+ * The Stockholm clock hour `at` falls in, 0–23. Midnight is `0`, never `24` (see the formatter's
+ * `hourCycle` above).
+ *
+ * This is what the vitamin D warning's 14:00 threshold reads (`VITAMIN_D_WARNING_HOUR` in
+ * `today-view-model.ts`) — the device's own clock hour is never the right input, since the harness
+ * pins the simulated device zone to `Pacific/Auckland`, 10–12 hours away from Stockholm.
+ */
+export function appHour(at: Date): number {
+	return Number(hourFormatter.format(at));
 }
 
 /**
