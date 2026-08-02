@@ -20,6 +20,8 @@ interface PanelProps {
 	vitaminDPending: boolean;
 	vitaminDError?: string;
 	onLogVitaminD: () => void;
+	vitaminDLate: boolean;
+	vitaminDMissedYesterday: boolean;
 	online: boolean;
 }
 
@@ -40,6 +42,8 @@ function props(overrides: Partial<PanelProps> = {}): PanelProps {
 		vitaminD: null,
 		vitaminDPending: false,
 		onLogVitaminD: vi.fn(),
+		vitaminDLate: false,
+		vitaminDMissedYesterday: false,
 		online: true,
 		...overrides
 	};
@@ -335,6 +339,85 @@ describe('TodayStatusPanel', () => {
 			await render(TodayStatusPanel, props({ vitaminD: dose }));
 
 			expect(vitaminDTile().textContent).toContain('08:00');
+		});
+
+		describe('late warning', () => {
+			it('shows the warning skin and its cue while untaken and late', async () => {
+				await render(TodayStatusPanel, props({ vitaminD: null, vitaminDLate: true }));
+
+				const cell = vitaminDTile();
+				expect(cell.classList.contains('warning')).toBe(true);
+				expect(cell.querySelector('.sr-only')).not.toBeNull();
+			});
+
+			it('shows neither while untaken and not late', async () => {
+				await render(TodayStatusPanel, props({ vitaminD: null, vitaminDLate: false }));
+
+				const cell = vitaminDTile();
+				expect(cell.classList.contains('warning')).toBe(false);
+				expect(cell.querySelector('.sr-only')).toBeNull();
+			});
+
+			it('never warns once taken, whatever the flags say, and stays a non-button', async () => {
+				const dose: VitaminDSummary = {
+					eventId: 'v1',
+					at: '2026-07-31T06:00:00Z',
+					loggedByName: 'Ada'
+				};
+				await render(
+					TodayStatusPanel,
+					props({
+						vitaminD: dose,
+						vitaminDLate: true,
+						vitaminDMissedYesterday: true
+					})
+				);
+
+				const cell = vitaminDTile();
+				expect(cell.tagName).toBe('DIV');
+				expect(cell.classList.contains('warning')).toBe(false);
+				expect(cell.querySelector('.sr-only')).toBeNull();
+			});
+		});
+
+		describe('missed-yesterday note', () => {
+			it('occupies the meta row when set', async () => {
+				await render(TodayStatusPanel, props({ vitaminD: null, vitaminDMissedYesterday: true }));
+
+				const meta = vitaminDTile().querySelector('.status-tile-meta');
+				expect(meta?.textContent).toBe('Missed yesterday');
+			});
+
+			it('is absent when unset', async () => {
+				await render(TodayStatusPanel, props({ vitaminD: null, vitaminDMissedYesterday: false }));
+
+				expect(vitaminDTile().querySelector('.status-tile-meta')).toBeNull();
+			});
+
+			it('survives the vitaminDPending frame', async () => {
+				await render(
+					TodayStatusPanel,
+					props({ vitaminD: null, vitaminDPending: true, vitaminDMissedYesterday: true })
+				);
+
+				const cell = vitaminDTile();
+				expect(cell.textContent).toContain('Logging…');
+				const meta = cell.querySelector('.status-tile-meta');
+				expect(meta?.textContent).toBe('Missed yesterday');
+			});
+
+			it('never competes with the taken dose’s clock time for the meta row', async () => {
+				const dose: VitaminDSummary = {
+					eventId: 'v1',
+					at: '2026-07-31T06:00:00Z',
+					loggedByName: 'Ada'
+				};
+				await render(TodayStatusPanel, props({ vitaminD: dose, vitaminDMissedYesterday: true }));
+
+				const meta = vitaminDTile().querySelector('.status-tile-meta');
+				// 06:00Z is 08:00 Stockholm.
+				expect(meta?.textContent).toBe('08:00');
+			});
 		});
 	});
 

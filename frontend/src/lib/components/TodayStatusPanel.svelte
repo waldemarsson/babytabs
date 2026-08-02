@@ -35,6 +35,14 @@
 		vitaminDPending: boolean;
 		vitaminDError?: string;
 		onLogVitaminD: () => void;
+		/** Whether today's dose is still untaken and the Stockholm clock has reached the warning
+		 *  hour (`isVitaminDLate` in `today-view-model.ts`). Required, not defaulted: the route
+		 *  computes it (it owns `now`), and an omitted prop is a `svelte-check` error rather than a
+		 *  silently-false warning. */
+		vitaminDLate: boolean;
+		/** Whether yesterday logged at least one event and none of them was a vitamin D dose
+		 *  (`missedVitaminDYesterday`). Same required-prop reasoning as `vitaminDLate`. */
+		vitaminDMissedYesterday: boolean;
 		online: boolean;
 	}
 
@@ -53,6 +61,8 @@
 		vitaminDPending,
 		vitaminDError = '',
 		onLogVitaminD,
+		vitaminDLate,
+		vitaminDMissedYesterday,
 		online
 	}: Props = $props();
 
@@ -63,13 +73,25 @@
 	// posting" both block a second tap the same way.
 	const vitaminDDisabled = $derived(!online || vitaminDPending);
 
+	// Both guarded by `!vitaminD` here too, even though the predicates already imply it
+	// (`isVitaminDLate`/`missedVitaminDYesterday` in `today-view-model.ts`) — defense in depth so a
+	// caller passing a stale `true` while the dose is taken can never warn or tap-disable a cell
+	// that has to stay inert (AC3).
+	const vitaminDWarningActive = $derived(!vitaminD && vitaminDLate);
+	const vitaminDNoteActive = $derived(!vitaminD && vitaminDMissedYesterday);
+
 	/** The vitamin D cell's value/meta pair, built here so the tile stays as shape-agnostic as it is
 	 *  for the other three. Once taken, the dose's clock time takes the meta slot (where every other
 	 *  tile puts its time) and the caregiver's name the value slot — falling back to the bare time
-	 *  as the value when no name came back. */
+	 *  as the value when no name came back.
+	 *
+	 *  The "missed yesterday" note is computed *outside* the `vitaminDPending` branch below, unlike
+	 *  the value copy, so it survives the brief `Logging…` frame instead of disappearing and
+	 *  reappearing around it (spec.md's "independent of `pending`" edge case). */
 	const vitaminDStatus = $derived.by((): TileStatus => {
-		if (vitaminDPending) return { value: t().today.vitaminDTile.pending };
-		if (!vitaminD) return { value: t().today.vitaminDTile.untaken };
+		const meta = vitaminDNoteActive ? t().today.vitaminDTile.missedYesterdayNote : undefined;
+		if (vitaminDPending) return { value: t().today.vitaminDTile.pending, meta };
+		if (!vitaminD) return { value: t().today.vitaminDTile.untaken, meta };
 		const at = formatClockTime(vitaminD.at);
 		return vitaminD.loggedByName ? { value: vitaminD.loggedByName, meta: at } : { value: at };
 	});
@@ -132,10 +154,11 @@
 		meta={vitaminDStatus.meta}
 		disabled={vitaminDDisabled}
 		pending={vitaminDPending}
+		warning={vitaminDWarningActive ? t().today.vitaminDTile.lateWarning : undefined}
 		onclick={vitaminD ? undefined : onLogVitaminD}
 	>
 		{#snippet icon()}
-			<VitaminDIcon size={16} />
+			<VitaminDIcon size={16} color={vitaminDWarningActive ? 'var(--color-warning)' : undefined} />
 		{/snippet}
 	</StatusTile>
 </div>

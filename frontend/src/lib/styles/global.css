@@ -25,6 +25,13 @@
 	--color-danger-bg: rgba(201, 119, 107, 0.12);
 	--color-danger-border: rgba(201, 119, 107, 0.4);
 
+	/* The app's one attention colour — amber, distinct from both `--color-peach` (the feed accent,
+	   two tiles away on the Today grid) and `--color-danger` (error/destructive everywhere else).
+	   Used by the vitamin D tile's late-dose warning skin. */
+	--color-warning: #d6a94a;
+	--color-warning-bg: rgba(214, 169, 74, 0.12);
+	--color-warning-border: rgba(214, 169, 74, 0.4);
+
 	--color-diaper-pee: #8aa6d9;
 	--color-diaper-poop: #a9865f;
 
