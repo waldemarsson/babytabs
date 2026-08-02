@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
 	getCurrentHousehold,
 	invalidateHouseholdCache,
+	saveHouseholdPreferences,
 	type HouseholdResponse
 } from '$lib/households';
 
@@ -20,6 +21,14 @@ function household(overrides: Partial<HouseholdResponse> = {}): HouseholdRespons
 		inviteCode: 'ABC123',
 		members: [{ userId: 'u1', name: 'Ada', isAdmin: true, joinedAt: '2026-07-01T10:00:00Z' }],
 		babies: [{ id: 'b1', name: 'Nova', birthDate: '2026-06-14', avatarColor: 'sage' }],
+		preferences: {
+			trackSleep: true,
+			trackFeed: true,
+			trackDiaper: true,
+			trackVitaminD: true,
+			vitaminDWarningEnabled: true,
+			vitaminDWarningHour: 14
+		},
 		...overrides
 	};
 }
@@ -106,5 +115,66 @@ describe('getCurrentHousehold', () => {
 
 		await expect(getCurrentHousehold()).rejects.toThrow('offline');
 		expect(await getCurrentHousehold()).toMatchObject({ id: 'h1' });
+	});
+});
+
+describe('saveHouseholdPreferences', () => {
+	/** Routes by URL rather than by call order: `csrfFetch` fetches an antiforgery token that
+	 *  `auth.ts` caches across tests, so whether that request happens at all depends on what ran
+	 *  before this (see `05-code-quality.md`'s module-cache gotcha). */
+	function routedFetch(onPut: () => Response) {
+		return vi.fn(async (input: RequestInfo | URL) => {
+			const url = String(input);
+			if (url.includes('/auth/antiforgery')) return jsonResponse({ token: 'csrf' });
+			if (url.includes('/preferences')) return onPut();
+			return jsonResponse(household());
+		});
+	}
+
+	// The one piece of this wrapper that isn't "send JSON, return JSON": without the invalidation,
+	// Today would keep serving the pre-save household for up to the full TTL, so a toggle flipped in
+	// settings would appear to do nothing for a minute.
+	it('invalidates the cache, so Today reads the new preferences rather than the cached ones', async () => {
+		const saved = household({
+			preferences: { ...household().preferences, trackDiaper: false, vitaminDWarningHour: 20 }
+		});
+		let householdOnServer = household();
+		vi.stubGlobal(
+			'fetch',
+			vi.fn(async (input: RequestInfo | URL) => {
+				const url = String(input);
+				if (url.includes('/auth/antiforgery')) return jsonResponse({ token: 'csrf' });
+				if (url.includes('/preferences')) {
+					householdOnServer = saved;
+					return jsonResponse(saved);
+				}
+				return jsonResponse(householdOnServer);
+			})
+		);
+
+		await getCurrentHousehold();
+		await saveHouseholdPreferences(saved.preferences);
+
+		expect(await getCurrentHousehold()).toMatchObject({
+			preferences: { trackDiaper: false, vitaminDWarningHour: 20 }
+		});
+	});
+
+	it('throws the server message when the save fails', async () => {
+		// The 422 shape the API actually returns for a bad hour: `ValidationException.ForField` becomes
+		// an `HttpValidationProblemDetails`, so the message lives under `errors`, not `detail`.
+		vi.stubGlobal(
+			'fetch',
+			routedFetch(() =>
+				jsonResponse(
+					{ errors: { VitaminDWarningHour: ['Warning hour must be between 0 and 23.'] } },
+					422
+				)
+			)
+		);
+
+		await expect(saveHouseholdPreferences(household().preferences)).rejects.toThrow(
+			'Warning hour must be between 0 and 23.'
+		);
 	});
 });

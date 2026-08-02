@@ -43,9 +43,10 @@ export function appDateString(at: Date): string {
  * The Stockholm clock hour `at` falls in, 0–23. Midnight is `0`, never `24` (see the formatter's
  * `hourCycle` above).
  *
- * This is what the vitamin D warning's 14:00 threshold reads (`VITAMIN_D_WARNING_HOUR` in
- * `today-view-model.ts`) — the device's own clock hour is never the right input, since the harness
- * pins the simulated device zone to `Pacific/Auckland`, 10–12 hours away from Stockholm.
+ * This is what the vitamin D warning compares the household's configured warning hour against
+ * (`isVitaminDLate` in `today-view-model.ts`) — the device's own clock hour is never the right
+ * input, since the harness pins the simulated device zone to `Pacific/Auckland`, 10–12 hours away
+ * from Stockholm.
  */
 export function appHour(at: Date): number {
 	return Number(hourFormatter.format(at));

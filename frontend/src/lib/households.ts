@@ -18,11 +18,27 @@ export interface HouseholdBaby {
 	avatarColor: AvatarColor;
 }
 
+/** What the household tracks, and when its vitamin D dose is flagged late. Presentation
+ *  configuration only — the API keeps accepting events for a type whose toggle is off, so nothing
+ *  here can strand a caregiver mid-flow or reject a stale client's write. */
+export interface HouseholdPreferences {
+	trackSleep: boolean;
+	trackFeed: boolean;
+	trackDiaper: boolean;
+	trackVitaminD: boolean;
+	/** Whether an unlogged dose warns at all — independent of `trackVitaminD`, so a household can
+	 *  keep the tile and drop the nag. */
+	vitaminDWarningEnabled: boolean;
+	/** The app-timezone clock hour (0–23) from which an unlogged dose is flagged late. */
+	vitaminDWarningHour: number;
+}
+
 export interface HouseholdResponse {
 	id: string;
 	inviteCode: string;
 	members: Member[];
 	babies: HouseholdBaby[];
+	preferences: HouseholdPreferences;
 }
 
 async function fetchCurrentHousehold(): Promise<HouseholdResponse | null> {
@@ -88,6 +104,25 @@ export async function joinHousehold(code: string): Promise<HouseholdResponse> {
 	}
 	invalidateHouseholdCache();
 	invalidateMeCache();
+	return res.json();
+}
+
+/** Replaces the household's tracking preferences wholesale — the caller always holds the full set,
+ *  and last-write-wins keeps two caregivers editing at once easy to reason about. Invalidates the
+ *  household cache so the Today screen picks the change up on its next load rather than serving
+ *  the pre-save copy for up to a minute. */
+export async function saveHouseholdPreferences(
+	preferences: HouseholdPreferences
+): Promise<HouseholdResponse> {
+	const res = await csrfFetch(`${API}/households/current/preferences`, {
+		method: 'PUT',
+		headers: { 'Content-Type': 'application/json' },
+		body: JSON.stringify(preferences)
+	});
+	if (!res.ok) {
+		throw new Error(await parseErrorMessage(res));
+	}
+	invalidateHouseholdCache();
 	return res.json();
 }
 

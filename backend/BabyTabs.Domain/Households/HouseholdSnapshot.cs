@@ -19,11 +19,13 @@ public sealed record BabyRecord(Guid Id, string Name, DateOnly BirthDate, Avatar
 /// <param name="InviteCode">Current invite code.</param>
 /// <param name="Members">All household members.</param>
 /// <param name="Babies">All babies in the household.</param>
+/// <param name="Preferences">What the household tracks, and its vitamin D warning settings.</param>
 public sealed record HouseholdSnapshot(
     Guid Id,
     string InviteCode,
     IReadOnlyList<MemberRecord> Members,
-    IReadOnlyList<BabyRecord> Babies);
+    IReadOnlyList<BabyRecord> Babies,
+    HouseholdPreferences Preferences);
 
 /// <summary>Lightweight household summary for routing/counts (no member/baby detail).</summary>
 /// <param name="Id">Household id.</param>

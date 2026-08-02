@@ -9,10 +9,14 @@
 	import { formatClockTime } from '$lib/format';
 	import { t } from '$lib/i18n/state.svelte';
 	import type { VitaminDSummary } from '$lib/events';
-	import type { TileStatus } from '$lib/today-view-model';
+	import type { TileStatus, TrackedKind } from '$lib/today-view-model';
 	import type { FeedDetail } from '$lib/types';
 
 	interface Props {
+		/** Which tiles to render, in render order — from `enabledTileKinds()`, which owns both the
+		 *  household's toggles and the running-session exception to them. The panel renders what it
+		 *  is given and asks no questions; an empty list renders no grid at all. */
+		kinds: TrackedKind[];
 		sleep: TileStatus;
 		feed: TileStatus;
 		diaper: TileStatus;
@@ -47,6 +51,7 @@
 	}
 
 	let {
+		kinds,
 		sleep,
 		feed,
 		diaper,
@@ -98,71 +103,89 @@
 </script>
 
 <!-- 2×2 rather than a row of three plus a full-width strip: the same four entry points in about a
-     third less height, and vitamin D becomes a peer instead of a banner. -->
-<div class="status-grid">
-	<StatusTile
-		label={t().today.tiles.sleep}
-		value={sleep.value}
-		meta={sleep.meta}
-		primary={sleepActive}
-		disabled={sleepDisabled}
-		pending={sleepPending}
-		onclick={onSleepAction}
-	>
-		{#snippet icon()}
-			{#if sleepActive}
-				<MoonIcon size={16} color="var(--color-sage-text-on)" />
+     third less height, and vitamin D becomes a peer instead of a banner. A household that tracks
+     fewer kinds gets fewer tiles — an odd count makes the last one span the full width instead of
+     leaving a ragged hole (`:last-child:nth-child(odd)` below), so 1 and 3 read as deliberate
+     layouts rather than a 2×2 with something missing. The whole grid is dropped when nothing is
+     tracked; an empty grid box would be a container for a hole. -->
+{#if kinds.length > 0}
+	<div class="status-grid">
+		{#each kinds as kind (kind)}
+			{#if kind === 'sleep'}
+				<StatusTile
+					label={t().today.tiles.sleep}
+					value={sleep.value}
+					meta={sleep.meta}
+					primary={sleepActive}
+					disabled={sleepDisabled}
+					pending={sleepPending}
+					onclick={onSleepAction}
+				>
+					{#snippet icon()}
+						{#if sleepActive}
+							<MoonIcon size={16} color="var(--color-sage-text-on)" />
+						{:else}
+							<SleepIcon size={16} />
+						{/if}
+					{/snippet}
+				</StatusTile>
+			{:else if kind === 'feed'}
+				<StatusTile
+					label={t().today.tiles.feed}
+					value={feed.value}
+					meta={feed.meta}
+					primary={feedActive}
+					onclick={onFeedAction}
+				>
+					{#snippet icon()}
+						{#if feedKind === 'breastfeed'}
+							<BreastIcon
+								size={16}
+								color={feedActive ? 'var(--color-sage-text-on)' : 'var(--color-sage)'}
+							/>
+						{:else}
+							<BottleIcon size={16} />
+						{/if}
+					{/snippet}
+				</StatusTile>
+			{:else if kind === 'diaper'}
+				<StatusTile
+					label={t().today.tiles.diaper}
+					value={diaper.value}
+					meta={diaper.meta}
+					onclick={onDiaperAction}
+				>
+					{#snippet icon()}
+						<DiaperIcon size={16} />
+					{/snippet}
+				</StatusTile>
 			{:else}
-				<SleepIcon size={16} />
+				<!-- Taken passes no `onclick` at all, so the tile renders as a plain div: there is no
+				     toggle-off (the correction path is delete-and-relog from the timeline), and a
+				     disabled button would still claim to be one. -->
+				<StatusTile
+					label={t().today.vitaminDTile.label}
+					value={vitaminDStatus.value}
+					meta={vitaminDStatus.meta}
+					disabled={vitaminDDisabled}
+					pending={vitaminDPending}
+					warning={vitaminDWarningActive ? t().today.vitaminDTile.lateWarning : undefined}
+					onclick={vitaminD ? undefined : onLogVitaminD}
+				>
+					{#snippet icon()}
+						<VitaminDIcon
+							size={16}
+							color={vitaminDWarningActive ? 'var(--color-warning)' : undefined}
+						/>
+					{/snippet}
+				</StatusTile>
 			{/if}
-		{/snippet}
-	</StatusTile>
-	<StatusTile
-		label={t().today.tiles.feed}
-		value={feed.value}
-		meta={feed.meta}
-		primary={feedActive}
-		onclick={onFeedAction}
-	>
-		{#snippet icon()}
-			{#if feedKind === 'breastfeed'}
-				<BreastIcon
-					size={16}
-					color={feedActive ? 'var(--color-sage-text-on)' : 'var(--color-sage)'}
-				/>
-			{:else}
-				<BottleIcon size={16} />
-			{/if}
-		{/snippet}
-	</StatusTile>
-	<StatusTile
-		label={t().today.tiles.diaper}
-		value={diaper.value}
-		meta={diaper.meta}
-		onclick={onDiaperAction}
-	>
-		{#snippet icon()}
-			<DiaperIcon size={16} />
-		{/snippet}
-	</StatusTile>
-	<!-- Taken passes no `onclick` at all, so the tile renders as a plain div: there is no
-	     toggle-off (the correction path is delete-and-relog from the timeline), and a disabled
-	     button would still claim to be one. -->
-	<StatusTile
-		label={t().today.vitaminDTile.label}
-		value={vitaminDStatus.value}
-		meta={vitaminDStatus.meta}
-		disabled={vitaminDDisabled}
-		pending={vitaminDPending}
-		warning={vitaminDWarningActive ? t().today.vitaminDTile.lateWarning : undefined}
-		onclick={vitaminD ? undefined : onLogVitaminD}
-	>
-		{#snippet icon()}
-			<VitaminDIcon size={16} color={vitaminDWarningActive ? 'var(--color-warning)' : undefined} />
-		{/snippet}
-	</StatusTile>
-</div>
+		{/each}
+	</div>
+{/if}
 
+<!-- Outside the grid guard: a failed vitamin D write still has to surface even if the tile that
+     started it was toggled away in another tab mid-request. -->
 {#if vitaminDError}
 	<p role="alert" class="vitamin-d-error">{vitaminDError}</p>
 {/if}
@@ -172,6 +195,13 @@
 		display: grid;
 		grid-template-columns: repeat(2, 1fr);
 		gap: 10px;
+	}
+
+	/* An odd tile count leaves the final tile alone on its row; span it rather than leaving a gap.
+	   `:last-child:nth-child(odd)` is true for the 1st, 3rd, … tile *only when it is also last*, so
+	   a full 2×2 is untouched. `:global` because the tile is a child component's root element. */
+	.status-grid > :global(:last-child:nth-child(odd)) {
+		grid-column: 1 / -1;
 	}
 
 	.vitamin-d-error {

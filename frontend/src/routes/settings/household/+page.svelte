@@ -4,6 +4,7 @@
 	import Avatar from '$lib/components/Avatar.svelte';
 	import BackButton from '$lib/components/BackButton.svelte';
 	import Button from '$lib/components/Button.svelte';
+	import Toggle from '$lib/components/Toggle.svelte';
 	import { getMe } from '$lib/auth';
 	import { requireOnboardedUser } from '$lib/guard';
 	import {
@@ -12,6 +13,8 @@
 		leaveHousehold,
 		removeMember,
 		rotateInviteCode,
+		saveHouseholdPreferences,
+		type HouseholdPreferences,
 		type HouseholdResponse
 	} from '$lib/households';
 	import { getLocaleTag, t } from '$lib/i18n/state.svelte';
@@ -52,6 +55,40 @@
 	const isAdmin = $derived(household?.members.find((m) => m.userId === myUserId)?.isAdmin ?? false);
 	const isSoleMember = $derived(household?.members.length === 1);
 	const canDelete = $derived(isAdmin && isSoleMember);
+
+	// Preferences are edited optimistically: the switch flips at once (a control that lags a round
+	// trip feels broken) and the previous set is restored if the save fails, so the UI never shows a
+	// state the server rejected. Open to every member, not just admins — this configures the shared
+	// home screen, not the household's structure.
+	const preferences = $derived(household?.preferences ?? null);
+	let preferencesError = $state('');
+	let preferencesPending = $state(false);
+
+	const warningHours = Array.from({ length: 24 }, (_, hour) => hour);
+
+	async function applyPreferences(change: Partial<HouseholdPreferences>): Promise<void> {
+		if (!household || preferencesPending) return;
+		const previous = household.preferences;
+		const next = { ...previous, ...change };
+
+		household = { ...household, preferences: next };
+		preferencesError = '';
+		preferencesPending = true;
+		try {
+			household = await saveHouseholdPreferences(next);
+		} catch {
+			// Deliberately not the server's message: a failed toggle needs to say "your tap didn't
+			// stick", and the reverted switch beside it is most of that sentence already.
+			//
+			// Re-checked rather than relying on the narrowing above: a concurrent `refresh()` (from
+			// removing a member) can null `household` while the save is in flight, and spreading null
+			// would fabricate an empty household that types fine and renders as garbage.
+			if (household) household = { ...household, preferences: previous };
+			preferencesError = t().settings.household.tracking.saveError;
+		} finally {
+			preferencesPending = false;
+		}
+	}
 
 	function formatJoined(iso: string): string {
 		return new Date(iso).toLocaleDateString(getLocaleTag(), {
@@ -231,6 +268,88 @@
 				<p role="alert" class="error">{errorMessage}</p>
 			{/if}
 
+			{#if preferences}
+				<section class="tracking">
+					<h2>{t().settings.household.tracking.heading}</h2>
+					<p class="section-subtitle">{t().settings.household.tracking.subtitle}</p>
+
+					<div class="nav-card">
+						<Toggle
+							label={t().settings.household.tracking.sleep}
+							checked={preferences.trackSleep}
+							disabled={preferencesPending}
+							onchange={(trackSleep) => applyPreferences({ trackSleep })}
+						/>
+						<Toggle
+							label={t().settings.household.tracking.feed}
+							checked={preferences.trackFeed}
+							disabled={preferencesPending}
+							onchange={(trackFeed) => applyPreferences({ trackFeed })}
+						/>
+						<Toggle
+							label={t().settings.household.tracking.diaper}
+							checked={preferences.trackDiaper}
+							disabled={preferencesPending}
+							onchange={(trackDiaper) => applyPreferences({ trackDiaper })}
+						/>
+						<Toggle
+							label={t().settings.household.tracking.vitaminD}
+							checked={preferences.trackVitaminD}
+							disabled={preferencesPending}
+							onchange={(trackVitaminD) => applyPreferences({ trackVitaminD })}
+						/>
+					</div>
+
+					<!-- Turning everything off is allowed; say what it leaves behind rather than
+					     blocking it. -->
+					{#if !preferences.trackSleep && !preferences.trackFeed && !preferences.trackDiaper && !preferences.trackVitaminD}
+						<p class="helper">{t().settings.household.tracking.nothingTracked}</p>
+					{/if}
+
+					<h2 class="subheading">{t().settings.household.tracking.warningHeading}</h2>
+					<div class="nav-card">
+						<!-- Disabled rather than hidden while vitamin D is off: the reminder's dependency
+						     on the toggle above is only visible if the control stays on screen. -->
+						<Toggle
+							label={t().settings.household.tracking.warningEnabled}
+							hint={preferences.trackVitaminD
+								? undefined
+								: t().settings.household.tracking.warningDisabledHint}
+							checked={preferences.vitaminDWarningEnabled}
+							disabled={preferencesPending || !preferences.trackVitaminD}
+							onchange={(vitaminDWarningEnabled) => applyPreferences({ vitaminDWarningEnabled })}
+						/>
+						<div class="hour-row">
+							<label class="hour-label" for="vitamin-d-warning-hour">
+								{t().settings.household.tracking.warningHourLabel}
+							</label>
+							<select
+								id="vitamin-d-warning-hour"
+								class="hour-select"
+								value={preferences.vitaminDWarningHour}
+								disabled={preferencesPending ||
+									!preferences.trackVitaminD ||
+									!preferences.vitaminDWarningEnabled}
+								onchange={(event) =>
+									applyPreferences({
+										vitaminDWarningHour: Number(event.currentTarget.value)
+									})}
+							>
+								{#each warningHours as hour (hour)}
+									<option value={hour}>
+										{t().settings.household.tracking.warningHourOption(hour)}
+									</option>
+								{/each}
+							</select>
+						</div>
+					</div>
+
+					{#if preferencesError}
+						<p role="alert" class="error">{preferencesError}</p>
+					{/if}
+				</section>
+			{/if}
+
 			<div class="danger-zone">
 				{#if confirming?.kind === 'leave'}
 					<div class="inline-confirm-wrap">
@@ -314,6 +433,67 @@
 		border-radius: var(--radius-card);
 		display: flex;
 		flex-direction: column;
+	}
+
+	.tracking {
+		display: flex;
+		flex-direction: column;
+		gap: 10px;
+	}
+
+	.tracking h2 {
+		font-size: 15px;
+		font-weight: 700;
+		color: var(--color-text-primary);
+		margin: 0;
+	}
+
+	.tracking .subheading {
+		margin-top: 10px;
+	}
+
+	.section-subtitle {
+		font-size: 12.5px;
+		color: var(--color-text-secondary);
+		margin: 0;
+	}
+
+	.nav-card {
+		background: var(--color-surface);
+		border-radius: var(--radius-card);
+		overflow: hidden;
+		display: flex;
+		flex-direction: column;
+	}
+
+	/* No border-top: the Toggle above already draws its own bottom divider (it is not the card's
+	   last child), and adding one here stacks two 1px rules into a visible double line. */
+	.hour-row {
+		display: flex;
+		align-items: center;
+		gap: 14px;
+		padding: 16px 20px;
+	}
+
+	.hour-label {
+		flex: 1;
+		font-size: 15px;
+		font-weight: 600;
+		color: var(--color-text-primary);
+	}
+
+	.hour-select {
+		font-size: 15px;
+		font-weight: 600;
+		color: var(--color-text-primary);
+		background: var(--color-surface);
+		border: 1px solid var(--color-divider);
+		border-radius: 10px;
+		padding: 8px 10px;
+	}
+
+	.hour-select:disabled {
+		opacity: 0.45;
 	}
 
 	.member-row {

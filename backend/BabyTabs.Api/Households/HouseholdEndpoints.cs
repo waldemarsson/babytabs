@@ -19,6 +19,9 @@ public static class HouseholdEndpoints
 
         _ = group.MapGet("/current", GetCurrentHouseholdAsync);
 
+        _ = group.MapPut("/current/preferences", UpdatePreferencesAsync)
+            .AddEndpointFilter<AntiforgeryEndpointFilter>();
+
         _ = group.MapPost("/invite", RotateInviteCodeAsync)
             .AddEndpointFilter<AntiforgeryEndpointFilter>();
 
@@ -62,6 +65,21 @@ public static class HouseholdEndpoints
         }
 
         var result = await householdService.GetCurrentHouseholdAsync(userId, cancellationToken);
+        return await result.ToHttpResultAsync(snapshot => Task.FromResult(Results.Ok(ToResponse(snapshot))));
+    }
+
+    private static async Task<IResult> UpdatePreferencesAsync(
+        HouseholdPreferencesRequest request,
+        ClaimsPrincipal user,
+        IHouseholdService householdService,
+        CancellationToken cancellationToken)
+    {
+        if (!TryGetUserId(user, out var userId))
+        {
+            return Results.Unauthorized();
+        }
+
+        var result = await householdService.UpdatePreferencesAsync(userId, request.ToPreferences(), cancellationToken);
         return await result.ToHttpResultAsync(snapshot => Task.FromResult(Results.Ok(ToResponse(snapshot))));
     }
 
@@ -142,7 +160,14 @@ public static class HouseholdEndpoints
             snapshot.Id,
             snapshot.InviteCode,
             [.. snapshot.Members.Select(member => new MemberResponse(member.UserId, member.Name, member.IsAdmin, member.JoinedAt))],
-            [.. snapshot.Babies.Select(baby => new HouseholdBabyResponse(baby.Id, baby.Name, baby.BirthDate, baby.AvatarColor))]);
+            [.. snapshot.Babies.Select(baby => new HouseholdBabyResponse(baby.Id, baby.Name, baby.BirthDate, baby.AvatarColor))],
+            new HouseholdPreferencesResponse(
+                snapshot.Preferences.TrackSleep,
+                snapshot.Preferences.TrackFeed,
+                snapshot.Preferences.TrackDiaper,
+                snapshot.Preferences.TrackVitaminD,
+                snapshot.Preferences.VitaminDWarningEnabled,
+                snapshot.Preferences.VitaminDWarningHour));
 
     private static bool TryGetUserId(ClaimsPrincipal user, out Guid userId) =>
         Guid.TryParse(user.FindFirstValue(ClaimTypes.NameIdentifier), out userId);
@@ -157,11 +182,56 @@ public record JoinHouseholdRequest(string Code);
 /// <param name="InviteCode">Current invite code.</param>
 /// <param name="Members">Household members.</param>
 /// <param name="Babies">Household babies.</param>
+/// <param name="Preferences">What the household tracks, and its vitamin D warning settings.</param>
 public record HouseholdResponse(
     Guid Id,
     string InviteCode,
     IReadOnlyList<MemberResponse> Members,
-    IReadOnlyList<HouseholdBabyResponse> Babies);
+    IReadOnlyList<HouseholdBabyResponse> Babies,
+    HouseholdPreferencesResponse Preferences);
+
+/// <summary>
+/// Tracking preferences as carried on a household read/mutation response. Embedded in
+/// <see cref="HouseholdResponse"/> rather than served from its own endpoint so the client's home
+/// screen gets them on a request it already makes.
+/// </summary>
+/// <param name="TrackSleep">Whether sleep is offered on the home screen.</param>
+/// <param name="TrackFeed">Whether feeds are offered on the home screen.</param>
+/// <param name="TrackDiaper">Whether diapers are offered on the home screen.</param>
+/// <param name="TrackVitaminD">Whether vitamin D is offered on the home screen.</param>
+/// <param name="VitaminDWarningEnabled">Whether an unlogged dose warns at all.</param>
+/// <param name="VitaminDWarningHour">Clock hour from which an unlogged dose is flagged late.</param>
+public record HouseholdPreferencesResponse(
+    bool TrackSleep,
+    bool TrackFeed,
+    bool TrackDiaper,
+    bool TrackVitaminD,
+    bool VitaminDWarningEnabled,
+    int VitaminDWarningHour);
+
+/// <summary>
+/// Request body for <c>PUT /households/current/preferences</c>. A full replacement rather than a
+/// patch: the client always holds the complete set, and last-write-wins is easier to reason about
+/// when two caregivers edit at once.
+/// </summary>
+/// <param name="TrackSleep">Whether sleep is offered on the home screen.</param>
+/// <param name="TrackFeed">Whether feeds are offered on the home screen.</param>
+/// <param name="TrackDiaper">Whether diapers are offered on the home screen.</param>
+/// <param name="TrackVitaminD">Whether vitamin D is offered on the home screen.</param>
+/// <param name="VitaminDWarningEnabled">Whether an unlogged dose warns at all.</param>
+/// <param name="VitaminDWarningHour">Clock hour from which an unlogged dose is flagged late.</param>
+public record HouseholdPreferencesRequest(
+    bool TrackSleep,
+    bool TrackFeed,
+    bool TrackDiaper,
+    bool TrackVitaminD,
+    bool VitaminDWarningEnabled,
+    int VitaminDWarningHour)
+{
+    /// <summary>Maps the wire shape onto the domain value record (range checks live there).</summary>
+    public HouseholdPreferences ToPreferences() =>
+        new(TrackSleep, TrackFeed, TrackDiaper, TrackVitaminD, VitaminDWarningEnabled, VitaminDWarningHour);
+}
 
 /// <summary>Response body for an invite-code rotation.</summary>
 /// <param name="InviteCode">The new invite code.</param>
