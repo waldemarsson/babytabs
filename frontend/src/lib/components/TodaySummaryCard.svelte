@@ -1,46 +1,46 @@
 <script lang="ts">
+	import SleepIcon from './icons/SleepIcon.svelte';
+	import BottleIcon from './icons/BottleIcon.svelte';
+	import DiaperIcon from './icons/DiaperIcon.svelte';
 	import { t } from '$lib/i18n/state.svelte';
-	import type { SummaryColumn } from '$lib/today-view-model';
+	import type { SummaryRow } from '$lib/today-view-model';
 
 	interface Props {
-		/** Today's totals, already formatted by the route — `values` is the headline number (two
-		 *  lines for feed, whose units don't add up) and `meta` the count beneath it, omitted when
-		 *  the column has nothing to add. */
-		sleep: SummaryColumn;
-		feed: SummaryColumn;
-		diapers: SummaryColumn;
+		/** Today's totals, already formatted *and filtered* by the route: one row per event type
+		 *  with something logged today, in the status tile row's order. An empty list means the day
+		 *  is empty and the route doesn't render the card at all. */
+		rows: SummaryRow[];
 	}
 
-	let { sleep, feed, diapers }: Props = $props();
+	let { rows }: Props = $props();
 
-	// Built as a list rather than three copies of the same three-element block. The order is the
-	// status tile row's, deliberately — the card is read as its totals, tile by tile.
-	const columns = $derived([
-		{ label: t().today.dailySummary.sleep, column: sleep },
-		{ label: t().today.dailySummary.feed, column: feed },
-		{ label: t().today.dailySummary.diapers, column: diapers }
-	]);
+	const labels = $derived({
+		sleep: t().today.dailySummary.sleep,
+		feed: t().today.dailySummary.feed,
+		diapers: t().today.dailySummary.diapers
+	});
 </script>
 
 <div class="summary-card">
-	<div class="summary-heading">{t().today.dailySummary.heading}</div>
-	<div class="summary-columns">
-		{#each columns as { label, column } (label)}
-			<div class="summary-column">
-				<span class="summary-label">{label}</span>
-				<!-- Fixed two-line block whatever the column holds, so the three metas below it share
-				     one baseline instead of stepping down under the two-line feed value. -->
-				<div class="summary-values">
-					{#each column.values as line (line)}
-						<span class="summary-value">{line}</span>
-					{/each}
-				</div>
-				{#if column.meta}
-					<span class="summary-meta">{column.meta}</span>
+	{#each rows as row (row.kind)}
+		<div class="summary-row">
+			<!-- The tiles directly above use the same three glyphs, so the icon carries the category
+			     before the label is read. Feed always takes the bottle glyph: unlike the tile, this
+			     row tallies the whole day across both methods and has no single feed to name. -->
+			<span class="summary-icon">
+				{#if row.kind === 'sleep'}
+					<SleepIcon size={14} />
+				{:else if row.kind === 'feed'}
+					<BottleIcon size={14} />
+				{:else}
+					<DiaperIcon size={14} />
 				{/if}
-			</div>
-		{/each}
-	</div>
+			</span>
+			<span class="summary-label">{labels[row.kind]}</span>
+			<span class="summary-breakdown">{row.breakdown}</span>
+			<span class="summary-total">{row.total}</span>
+		</div>
+	{/each}
 </div>
 
 <style>
@@ -49,60 +49,53 @@
 	.summary-card {
 		background: var(--color-surface-alt);
 		border-radius: 20px;
-		padding: 15px;
+		padding: 12px 14px;
 		display: flex;
 		flex-direction: column;
-		gap: 10px;
+		gap: 8px;
 	}
 
-	.summary-heading {
-		font-size: 10.5px;
-		font-weight: 700;
-		letter-spacing: 0.06em;
-		text-transform: uppercase;
-		color: var(--color-text-tertiary);
-	}
-
-	/* Equal thirds, so the three columns line up with the tile row above even when one value is
-	   much longer than its neighbours. */
-	.summary-columns {
-		display: grid;
-		grid-template-columns: repeat(3, 1fr);
-		gap: 10px;
-	}
-
-	.summary-column {
+	/* A row is only as tall as its own content, which is the whole point of the shape: the column
+	   layout this replaced had to reserve a second value line in all three columns so their
+	   sub-lines shared a baseline, and only a mixed feed day ever filled it. */
+	.summary-row {
 		display: flex;
-		flex-direction: column;
-		gap: 2px;
+		align-items: center;
+		gap: 8px;
 		min-width: 0;
 	}
 
-	.summary-label {
-		font-size: 10.5px;
-		font-weight: 600;
-		color: var(--color-text-tertiary);
-	}
-
-	/* Two lines' worth of room in every column, occupied or not — the feed column needs both (its
-	   two units don't add up) and the others need the alignment. 2.4em against the block's own
-	   15px is exactly two 1.2 line-heights. */
-	.summary-values {
+	.summary-icon {
 		display: flex;
-		flex-direction: column;
-		font-size: 15px;
-		min-height: 2.4em;
+		flex-shrink: 0;
 	}
 
-	.summary-value {
-		font-size: 15px;
-		line-height: 1.2;
+	.summary-label {
+		font-size: 12.5px;
+		color: var(--color-text-secondary);
+		flex-shrink: 0;
+	}
+
+	/* The one flexible column, so a long diaper breakdown ellipses rather than pushing the total
+	   off the card's right edge. */
+	.summary-breakdown {
+		flex: 1;
+		min-width: 0;
+		font-size: 11.5px;
+		color: var(--color-text-tertiary);
+		overflow: hidden;
+		text-overflow: ellipsis;
+		white-space: nowrap;
+	}
+
+	/* Tabular figures so the totals read as a column against the shared right edge even though the
+	   labels beside them are different widths. */
+	.summary-total {
+		flex-shrink: 0;
+		font-size: 14.5px;
 		font-weight: 700;
 		color: var(--color-text-primary);
-	}
-
-	.summary-meta {
-		font-size: 12px;
-		color: var(--color-text-secondary);
+		font-variant-numeric: tabular-nums;
+		white-space: nowrap;
 	}
 </style>

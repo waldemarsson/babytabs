@@ -98,22 +98,29 @@ export function formatFeedSummary(detail: FeedDetail): string {
 	);
 }
 
-/** The summary card's sleep column: today's total as "6h 42m", or the empty marker at zero. */
+/** The summary card's sleep total: today's minutes as "6h 42m", or the empty marker at zero — which
+ *  now only a nap logged at zero minutes can reach, since the card drops the sleep row outright on a
+ *  day with no sleep at all. */
 export function formatSleepTotal(minutes: number): string {
 	if (minutes <= 0) return t().today.dailySummary.none;
 	return formatDuration(minutes * 60_000);
 }
 
-/** The summary card's feed column, one line per unit: `['1h 05m', '180 ml']` on a mixed day, and
- *  just the half the day had otherwise. The two are never combined into one number — a minute of
- *  breastfeeding and a millilitre of formula aren't the same thing — and they get separate lines
- *  rather than a joined string, which at 360px wrapped mid-value and knocked the card's three
- *  sub-lines off a common baseline. */
-export function formatFeedTotalLines(totals: DailyTotals): string[] {
-	const lines: string[] = [];
-	if (totals.breastfeedMinutes > 0) lines.push(formatDuration(totals.breastfeedMinutes * 60_000));
-	if (totals.bottleMl > 0) lines.push(t().today.dailySummary.milliliters(totals.bottleMl));
-	return lines.length > 0 ? lines : [t().today.dailySummary.none];
+/** The summary card's feed total: `1h 05m · 180 ml` on a mixed day, and just the half the day had
+ *  otherwise. The two are still never added — a minute at the breast and a millilitre of formula
+ *  aren't the same thing — they only share a line, which the row layout has room for where the old
+ *  column layout didn't. Breast minutes lead: time fed is the number a caregiver reaches for first.
+ *
+ *  The empty marker is reachable only by a feed logged at zero of both units, since the card drops
+ *  the feed row entirely on a day with no feeds at all. */
+export function formatFeedTotal(totals: DailyTotals): string {
+	const summary = t().today.dailySummary;
+	const breast =
+		totals.breastfeedMinutes > 0 ? formatDuration(totals.breastfeedMinutes * 60_000) : '';
+	const bottle = totals.bottleMl > 0 ? summary.milliliters(totals.bottleMl) : '';
+
+	if (breast && bottle) return summary.feedTotal(breast, bottle);
+	return breast || bottle || summary.none;
 }
 
 /** The summary card's diaper sub-line: "5 pee · 3 poop", with "nothing" appended only when there

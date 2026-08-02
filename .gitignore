@@ -38,3 +38,6 @@ crash.log
 
 # Terraform plan files (binary, environment-specific, may embed sensitive values)
 *.tfplan
+
+# trailmix workflow artifacts (local, not shared)
+.trailmix/
