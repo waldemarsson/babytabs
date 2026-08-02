@@ -15,7 +15,7 @@
 		formatDiaperType,
 		formatElapsedSince,
 		formatFeedSummary,
-		formatFeedTotalLines,
+		formatFeedTotal,
 		formatRelativeTime,
 		formatSleepTotal,
 		greeting
@@ -28,7 +28,7 @@
 		buildDailyTotals,
 		buildTodayViewModel,
 		toTodayScreenLayout,
-		type SummaryColumn,
+		type SummaryRow,
 		type TileStatus,
 		type TodayViewModel
 	} from '$lib/today-view-model';
@@ -241,30 +241,40 @@
 	 *  because `buildDailyTotals` resolves a running sleep against `now`. */
 	const dailyTotals = $derived(buildDailyTotals(today.events, now));
 
-	/** The card speaks only about today, so it stays down until today has something in it — on a
-	 *  quiet morning the empty card below says that better than three dashes would. Diapers are
-	 *  counted separately from the event totals because they come from `/today`, not the timeline. */
-	const showSummary = $derived(
-		dailyTotals.sleepCount > 0 || dailyTotals.feedCount > 0 || today.diaperCounts.total > 0
-	);
+	/** The summary card's rows, in the status tile row's order, carrying only the types that have
+	 *  something logged today — a row of dashes says nothing the caregiver needed, and the card is
+	 *  shorter without it. An empty list is what keeps the whole card down on a quiet morning,
+	 *  where the empty card below speaks for the day instead.
+	 *
+	 *  Diapers are counted from `/today` rather than the event totals, which cover the timeline
+	 *  only; the other two come from `dailyTotals` and so tick with `now`. */
+	const summaryRows = $derived.by((): SummaryRow[] => {
+		const summary = t().today.dailySummary;
+		const rows: SummaryRow[] = [];
 
-	const sleepSummary: SummaryColumn = $derived({
-		values: [formatSleepTotal(dailyTotals.sleepMinutes)],
-		meta:
-			dailyTotals.sleepCount > 0 ? t().today.dailySummary.naps(dailyTotals.sleepCount) : undefined
-	});
+		if (dailyTotals.sleepCount > 0) {
+			rows.push({
+				kind: 'sleep',
+				total: formatSleepTotal(dailyTotals.sleepMinutes),
+				breakdown: summary.naps(dailyTotals.sleepCount)
+			});
+		}
+		if (dailyTotals.feedCount > 0) {
+			rows.push({
+				kind: 'feed',
+				total: formatFeedTotal(dailyTotals),
+				breakdown: summary.feeds(dailyTotals.feedCount)
+			});
+		}
+		if (today.diaperCounts.total > 0) {
+			rows.push({
+				kind: 'diapers',
+				total: String(today.diaperCounts.total),
+				breakdown: formatDiaperBreakdown(today.diaperCounts)
+			});
+		}
 
-	const feedSummary: SummaryColumn = $derived({
-		values: formatFeedTotalLines(dailyTotals),
-		meta:
-			dailyTotals.feedCount > 0 ? t().today.dailySummary.feeds(dailyTotals.feedCount) : undefined
-	});
-
-	const diaperSummary: SummaryColumn = $derived({
-		values: [
-			today.diaperCounts.total > 0 ? String(today.diaperCounts.total) : t().today.dailySummary.none
-		],
-		meta: today.diaperCounts.total > 0 ? formatDiaperBreakdown(today.diaperCounts) : undefined
+		return rows;
 	});
 
 	/** The Diaper tile's preformatted status. Its meta is today's running count, not the elapsed
@@ -517,8 +527,8 @@
 				<p role="alert" class="error">{sleepActionError}</p>
 			{/if}
 
-			{#if showSummary}
-				<TodaySummaryCard sleep={sleepSummary} feed={feedSummary} diapers={diaperSummary} />
+			{#if summaryRows.length > 0}
+				<TodaySummaryCard rows={summaryRows} />
 			{/if}
 
 			{#if layout.showEmptyCard}
