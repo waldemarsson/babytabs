@@ -182,7 +182,15 @@ export const en = {
 			// Same slot limit as `tiles.placeholder` — "Not given yet" needs 114px of the 101 a tile
 			// has. The label above it supplies the "vitamin D" half of the sentence.
 			untaken: 'Not given',
-			pending: 'Logging…'
+			pending: 'Logging…',
+			// The warning skin's non-colour cue (`StatusTile`'s `warning` prop) — visually hidden, so
+			// its length isn't constrained by the tile's slots the way the two strings below are. It
+			// joins the label and value already in the tile's accessible name, so it reads as an
+			// addition rather than a restatement of "Vitamin D, Not given".
+			lateWarning: 'Still not given this afternoon.',
+			// The meta row is 11px and ellipsizes (see StatusTile.svelte) — kept to roughly this
+			// length so it never clips.
+			missedYesterdayNote: 'Missed yesterday'
 		},
 		empty: {
 			title: 'Nothing logged yet today',
