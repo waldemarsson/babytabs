@@ -3,6 +3,7 @@ import {
 	APP_TIME_ZONE,
 	appDateParts,
 	appDateString,
+	appHour,
 	previousDateString,
 	timelineDates
 } from './app-timezone';
@@ -50,6 +51,46 @@ describe('appDateString', () => {
 
 	it('zero-pads single-digit months and days', () => {
 		expect(appDateString(new Date('2026-01-05T12:00:00Z'))).toBe('2026-01-05');
+	});
+});
+
+describe('appHour', () => {
+	it('returns the Stockholm clock hour while the device is Auckland', () => {
+		// 13:00 UTC in July is 15:00 in Stockholm (CEST, +2) but already 01:00 the next day in
+		// Auckland (NZST, +12) — a device-zone leak would report 1, not 15.
+		expect(appHour(new Date('2026-07-15T13:00:00Z'))).toBe(15);
+	});
+
+	it('reports Stockholm midnight as 0, not 24', () => {
+		// 22:00 UTC on the 14th is 00:00 Stockholm on the 15th (CEST). This is the `hourCycle` trap:
+		// `hour12: false`'s midnight spelling is locale-dependent and can come back as "24".
+		expect(appHour(new Date('2026-07-14T22:00:00Z'))).toBe(0);
+	});
+
+	it('reports the hour of the next Stockholm day, consistent with appDateString', () => {
+		// Same instant as the appDateString case above: 22:30 UTC on the 15th is already 00:30 on
+		// the 16th in Stockholm.
+		const at = new Date('2026-07-15T22:30:00Z');
+		expect(appDateString(at)).toBe('2026-07-16');
+		expect(appHour(at)).toBe(0);
+	});
+
+	it('is correct across the spring-forward transition (2026-03-29)', () => {
+		// Stockholm jumps 02:00 -> 03:00 at 01:00 UTC; 02:00-03:00 local never happens.
+		expect(appHour(new Date('2026-03-29T00:59:00Z'))).toBe(1);
+		expect(appHour(new Date('2026-03-29T01:00:00Z'))).toBe(3);
+		// A fixed +1h (CET) assumption fails here: the day is already on CEST (+2) by noon.
+		expect(appHour(new Date('2026-03-28T12:00:00Z'))).toBe(13);
+		expect(appHour(new Date('2026-03-29T12:00:00Z'))).toBe(14);
+	});
+
+	it('is correct across the fall-back transition (2026-10-25)', () => {
+		// A fixed +2h (CEST) assumption fails here: the day is already back on CET (+1) by noon.
+		expect(appHour(new Date('2026-10-24T12:00:00Z'))).toBe(14);
+		expect(appHour(new Date('2026-10-25T12:00:00Z'))).toBe(13);
+		// The repeated local hour, both passes: 00:30 UTC is still CEST, 01:30 UTC is already CET.
+		expect(appHour(new Date('2026-10-25T00:30:00Z'))).toBe(2);
+		expect(appHour(new Date('2026-10-25T01:30:00Z'))).toBe(2);
 	});
 });
 

@@ -77,10 +77,11 @@ lifecycle and cleanup, `bind:` coercion, focus and scroll.
     calendar *date* from Stockholm for ~10 hours a day and inverts DST phase, so a leak fails as a
     wrong date rather than a plausible wrong hour. Flipping to it turned 13 passing tests red.
   - **Expectations come in two flavours.** Stockholm for anything app-pinned (`formatClockTime`,
-    `formatEventTime`, `formatBabyAge`, `appDateString`); Auckland for the three intentionally
-    device-local functions (`greeting`, `toDatetimeLocalValue`, `fromDatetimeLocalValue`). A date
-    test failing by a day is usually a real bug — work out which flavour it is before touching it,
-    and never "fix" it by moving the pin back to Stockholm. That only re-hides what it caught.
+    `formatEventTime`, `formatBabyAge`, `appDateString`, `appHour`); Auckland for the three
+    intentionally device-local functions (`greeting`, `toDatetimeLocalValue`,
+    `fromDatetimeLocalValue`). A date test failing by a day is usually a real bug — work out which
+    flavour it is before touching it, and never "fix" it by moving the pin back to Stockholm. That
+    only re-hides what it caught.
   - **It is set in two places that are not interchangeable.** `test.env.TZ` for the `unit` project,
     and the Playwright provider's `contextOptions.timezoneId` for `component`. `env.TZ` sets the
     variable on the *Node* process; the browser is a separate process that never reads it, so a
@@ -96,6 +97,11 @@ lifecycle and cleanup, `bind:` coercion, focus and scroll.
   real text-clipping bugs (see `TodayStatusPanel.test.ts`'s `document.body.style.width = '320px'`
   case). Compute the content width from the actual containing element's padding, not the phone's
   nominal width.
+- **Svelte collapses whitespace between inline tags into stray text nodes** — a source-level line
+  break/indent between two tags inside an element that a test matches by exact `textContent` (e.g.
+  `TodayStatusPanel.test.ts`'s `tile()`) becomes a leading/trailing space, silently breaking the
+  match. Suppress it with `>`-line-continuations on the offending tags (see `StatusTile.svelte`'s
+  `labelRow` snippet) rather than reformatting the exact-text assertion.
 - **Thin `fetch` wrappers are deliberately untested** — `bottles.ts`, `sleep.ts`, `weights.ts`,
   `babies.ts`, `events.ts` and the HTTP halves of `auth.ts`/`breastfeed.ts` are all "build URL,
   send JSON, throw `parseErrorMessage` on `!res.ok`, return `res.json()`". A test there asserts
