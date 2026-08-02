@@ -73,6 +73,13 @@
 
 	let today: TodayViewModel = $state(emptyToday());
 
+	// Whether `today` holds a real server response yet, as opposed to the placeholder above. The
+	// page shell renders as soon as the baby guard resolves (before the first fetch lands), so
+	// anything that reads an *absence* out of the view-model has to know the difference — see
+	// `isVitaminDLate`. Stays true from the first successful fetch onwards: a later failed refresh
+	// leaves the last-known data on screen, which is still real data.
+	let loaded = $state(false);
+
 	// An installed PWA resumes this document instead of reloading it, so without a resume trigger
 	// the screen keeps showing whatever was fetched when the app was last opened — stale as soon as
 	// the other caregiver logs anything. Throttled so rapid app-switching doesn't refetch on every
@@ -122,6 +129,7 @@
 			[...todayEvents, ...yesterdayEvents].map((event) => [event.id, event])
 		);
 		today = buildTodayViewModel(todayResponse, todayEvents, yesterdayEvents);
+		loaded = true;
 		syncActiveSleepState(todayResponse);
 		// Stamped here, not in `refresh()`, so every fetch path feeds the resume throttle — a
 		// stop-sleep or delete refetch is just as good as a resume refetch for freshness.
@@ -245,8 +253,9 @@
 
 	/** The vitamin D tile's warning skin: true once today's dose is still untaken and the Stockholm
 	 *  clock has reached `VITAMIN_D_WARNING_HOUR`. `now` already re-ticks every 30s below, which is
-	 *  what makes this appear within one tick with no new timer or fetch (AC7). */
-	const vitaminDLate = $derived(isVitaminDLate(today.vitaminD, now));
+	 *  what makes this appear within one tick with no new timer or fetch (AC7). Gated on `loaded`
+	 *  so the placeholder view-model can't flash the warning on every cold start after 14:00. */
+	const vitaminDLate = $derived(isVitaminDLate(today.vitaminD, now, loaded));
 
 	/** The vitamin D tile's "missed yesterday" note: true when today's dose is untaken, yesterday
 	 *  logged something, and none of it was a vitamin D dose. `today.yesterdayEvents` is refetched

@@ -169,9 +169,19 @@ export const VITAMIN_D_WARNING_HOUR = 14;
 
 /** True once today's dose is still `null` and the Stockholm clock has reached the warning hour.
  *  Independent of any pending/offline state by design (`spec.md`'s "independent of `pending`" edge
- *  case) — the tile that renders this decides how it composes with those separately. */
-export function isVitaminDLate(vitaminD: VitaminDSummary | null, now: Date): boolean {
-	return vitaminD === null && appHour(now) >= VITAMIN_D_WARNING_HOUR;
+ *  case) — the tile that renders this decides how it composes with those separately.
+ *
+ *  `loaded` is what separates "no dose today" from "no data yet": the route renders its placeholder
+ *  view-model (`vitaminD: null`) while the first `/today` fetch is still in flight, so without this
+ *  every cold start after 14:00 would open on the warning skin and then drop it a moment later.
+ *  A refresh that failed leaves this false too — the warning is a claim about today's dose, and a
+ *  fetch that never landed is no grounds for making it. */
+export function isVitaminDLate(
+	vitaminD: VitaminDSummary | null,
+	now: Date,
+	loaded: boolean
+): boolean {
+	return loaded && vitaminD === null && appHour(now) >= VITAMIN_D_WARNING_HOUR;
 }
 
 /** True when today's dose is untaken, yesterday logged at least one event, and none of them was a
