@@ -22,13 +22,20 @@
 	} from '$lib/format';
 	import { invalidateMeCache } from '$lib/auth';
 	import { requireOnboardedBaby } from '$lib/guard';
-	import { invalidateHouseholdCache, type HouseholdBaby } from '$lib/households';
+	import {
+		getCurrentHousehold,
+		invalidateHouseholdCache,
+		type HouseholdBaby,
+		type HouseholdPreferences
+	} from '$lib/households';
 	import { deleteEvent, getEvents, getToday, type EventResponse } from '$lib/events';
 	import {
 		buildDailyTotals,
 		buildTodayViewModel,
+		enabledTileKinds,
 		isVitaminDLate,
 		missedVitaminDYesterday,
+		summaryRowKinds,
 		toTodayScreenLayout,
 		type SummaryRow,
 		type TileStatus,
@@ -46,6 +53,10 @@
 	let status: Status = $state('loading');
 	let now = $state(new Date());
 	let baby: HouseholdBaby | null = $state(null);
+	// What the household tracks. Null only in the window before the household response lands —
+	// `today-view-model.ts` treats that as "not yet known" rather than as "tracks nothing", so no
+	// tile ever flickers away and no warning fires on a configuration nobody has read yet.
+	let preferences: HouseholdPreferences | null = $state(null);
 	let activeSleepEventId = $state<string | null>(null);
 	let activeSleepStartedAt = $state<string | null>(null);
 	let sleepActionPending = $state(false);
@@ -93,9 +104,29 @@
 			baby = result;
 			status = 'ready';
 
-			refreshQuietly();
+			// Free: the guard just resolved through the same 60s-cached `getCurrentHousehold()`, so
+			// this is a cache read rather than a second round trip. Kept off the `await` above so a
+			// household fetch that somehow fails can't hold the screen back — preferences simply
+			// stay null, which renders everything and warns about nothing.
+			readPreferences();
+			// Deliberately *not* `refreshQuietly()`: that goes through `refresh()`, which drops the
+			// identity and household caches the guard populated microseconds ago and would refetch
+			// `/households/current` on the landing screen's critical path. Nothing here is stale yet —
+			// dropping those caches is what resume and pull are for, not a cold start.
+			refreshTodayAndTimeline().catch(() => {});
 		});
 	});
+
+	/** Pulls the household's tracking preferences out of the (cached) household response. Failure is
+	 *  swallowed for the same reason `refreshQuietly` swallows its own: this is a background read on
+	 *  a screen that has something useful to show either way. */
+	function readPreferences(): Promise<void> {
+		return getCurrentHousehold()
+			.then((household) => {
+				if (household) preferences = household.preferences;
+			})
+			.catch(() => {});
+	}
 
 	function syncActiveSleepState(todayResponse: Awaited<ReturnType<typeof getToday>>): void {
 		if (todayResponse.lastSleep?.isActive) {
@@ -144,12 +175,16 @@
 	async function refresh(): Promise<void> {
 		invalidateMeCache();
 		invalidateHouseholdCache();
-		await refreshTodayAndTimeline();
+		// Re-read the household alongside today's data, not just drop its cache: resume and pull are
+		// how this device learns that the *other* caregiver changed what the household tracks. The
+		// invalidation above is what makes this a real request rather than a cache hit.
+		await Promise.all([readPreferences(), refreshTodayAndTimeline()]);
 	}
 
-	/** `refresh()` for the triggers that fire on their own (mount, resume, pull) rather than from a
-	 *  user action with its own error slot: a transient network failure leaves the last-known data
-	 *  on screen instead of blanking it or throwing an error banner over it. */
+	/** `refresh()` for the triggers that fire on their own (resume, pull) rather than from a user
+	 *  action with its own error slot: a transient network failure leaves the last-known data on
+	 *  screen instead of blanking it or throwing an error banner over it. Mount does *not* come
+	 *  through here — see the effect above. */
 	function refreshQuietly(): Promise<void> {
 		return refresh().catch(() => {});
 	}
@@ -251,17 +286,27 @@
 	 *  because `buildDailyTotals` resolves a running sleep against `now`. */
 	const dailyTotals = $derived(buildDailyTotals(today.events, now));
 
+	/** The status tiles this household gets. A running sleep or breastfeed keeps its tile whatever
+	 *  the toggles say — that tile is the only stop control on the screen (`enabledTileKinds`). */
+	const tileKinds = $derived(
+		enabledTileKinds(preferences, {
+			sleep: !!activeSleepStartedAt,
+			feed: !!today.activeBreastfeed
+		})
+	);
+
 	/** The vitamin D tile's warning skin: true once today's dose is still untaken and the Stockholm
-	 *  clock has reached `VITAMIN_D_WARNING_HOUR`. `now` already re-ticks every 30s below, which is
-	 *  what makes this appear within one tick with no new timer or fetch (AC7). Gated on `loaded`
-	 *  so the placeholder view-model can't flash the warning on every cold start after 14:00. */
-	const vitaminDLate = $derived(isVitaminDLate(today.vitaminD, now, loaded));
+	 *  clock has reached the household's configured warning hour. `now` already re-ticks every 30s
+	 *  below, which is what makes this appear within one tick with no new timer or fetch. Gated on
+	 *  `loaded` so the placeholder view-model can't flash the warning on every cold start, and on
+	 *  the preferences having arrived so it can't flash at the default hour either. */
+	const vitaminDLate = $derived(isVitaminDLate(today.vitaminD, now, loaded, preferences));
 
 	/** The vitamin D tile's "missed yesterday" note: true when today's dose is untaken, yesterday
 	 *  logged something, and none of it was a vitamin D dose. `today.yesterdayEvents` is refetched
 	 *  alongside today on every refresh, so no request is added for this either. */
 	const vitaminDMissedYesterday = $derived(
-		missedVitaminDYesterday(today.vitaminD, today.yesterdayEvents)
+		missedVitaminDYesterday(today.vitaminD, today.yesterdayEvents, preferences)
 	);
 
 	/** The summary card's rows, in the status tile row's order, carrying only the types that have
@@ -273,31 +318,31 @@
 	 *  only; the other two come from `dailyTotals` and so tick with `now`. */
 	const summaryRows = $derived.by((): SummaryRow[] => {
 		const summary = t().today.dailySummary;
-		const rows: SummaryRow[] = [];
 
-		if (dailyTotals.sleepCount > 0) {
-			rows.push({
-				kind: 'sleep',
-				total: formatSleepTotal(dailyTotals.sleepMinutes),
-				breakdown: summary.naps(dailyTotals.sleepCount)
-			});
-		}
-		if (dailyTotals.feedCount > 0) {
-			rows.push({
-				kind: 'feed',
-				total: formatFeedTotal(dailyTotals),
-				breakdown: summary.feeds(dailyTotals.feedCount)
-			});
-		}
-		if (today.diaperCounts.total > 0) {
-			rows.push({
-				kind: 'diapers',
+		// Which rows qualify is `summaryRowKinds`' call (tracked *and* logged today); this only
+		// formats them. Unlike the tiles there is no running-session exception — a tally is not a
+		// control, so hiding one strands nobody.
+		return summaryRowKinds(dailyTotals, today.diaperCounts, preferences).map((kind) => {
+			if (kind === 'sleep') {
+				return {
+					kind,
+					total: formatSleepTotal(dailyTotals.sleepMinutes),
+					breakdown: summary.naps(dailyTotals.sleepCount)
+				};
+			}
+			if (kind === 'feed') {
+				return {
+					kind,
+					total: formatFeedTotal(dailyTotals),
+					breakdown: summary.feeds(dailyTotals.feedCount)
+				};
+			}
+			return {
+				kind,
 				total: String(today.diaperCounts.total),
 				breakdown: formatDiaperBreakdown(today.diaperCounts)
-			});
-		}
-
-		return rows;
+			};
+		});
 	});
 
 	/** The Diaper tile's preformatted status. Its meta is today's running count, not the elapsed
@@ -530,6 +575,7 @@
 			{/if}
 
 			<TodayStatusPanel
+				kinds={tileKinds}
 				sleep={sleepTileStatus}
 				feed={feedTileStatus}
 				diaper={diaperTileStatus}

@@ -1,17 +1,38 @@
 import { describe, expect, it } from 'vitest';
 import type { EventResponse, TodayResponse, VitaminDSummary } from '$lib/events';
+import type { HouseholdPreferences } from '$lib/households';
 import {
 	buildDailyTotals,
 	buildTodayViewModel,
+	enabledTileKinds,
 	isVitaminDLate,
 	missedVitaminDYesterday,
+	summaryRowKinds,
 	toTodayScreenLayout,
-	VITAMIN_D_WARNING_HOUR,
+	type DailyTotals,
 	type TodayViewModel
 } from '$lib/today-view-model';
 import type { DiaperType, TimelineEvent } from '$lib/types';
 
 const NO_DIAPERS = { total: 0, pee: 0, poop: 0, nothing: 0 };
+
+/** A household that tracks everything and warns at the historical 14:00 — the baseline the
+ *  pre-preferences assertions were written against, so they keep meaning what they meant. */
+function prefs(overrides: Partial<HouseholdPreferences> = {}): HouseholdPreferences {
+	return {
+		trackSleep: true,
+		trackFeed: true,
+		trackDiaper: true,
+		trackVitaminD: true,
+		vitaminDWarningEnabled: true,
+		vitaminDWarningHour: 14,
+		...overrides
+	};
+}
+
+const PREFS = prefs();
+
+const NOTHING_RUNNING = { sleep: false, feed: false };
 
 function today(overrides: Partial<TodayResponse> = {}): TodayResponse {
 	return {
@@ -688,54 +709,225 @@ describe('buildDailyTotals', () => {
 });
 
 describe('isVitaminDLate', () => {
-	it('is false at 13:59 Stockholm and true at 14:00, off VITAMIN_D_WARNING_HOUR', () => {
-		expect(VITAMIN_D_WARNING_HOUR).toBe(14);
+	it('is false at 13:59 Stockholm and true at 14:00, the default warning hour', () => {
 		// 11:59/12:00 UTC in July is 13:59/14:00 Stockholm (CEST, +2).
-		expect(isVitaminDLate(null, new Date('2026-07-15T11:59:00Z'), true)).toBe(false);
-		expect(isVitaminDLate(null, new Date('2026-07-15T12:00:00Z'), true)).toBe(true);
+		expect(isVitaminDLate(null, new Date('2026-07-15T11:59:00Z'), true, PREFS)).toBe(false);
+		expect(isVitaminDLate(null, new Date('2026-07-15T12:00:00Z'), true, PREFS)).toBe(true);
 	});
 
 	it('is false once the dose is taken, even late at night', () => {
-		expect(isVitaminDLate(vitaminDSummary(), new Date('2026-07-15T21:59:00Z'), true)).toBe(false);
+		expect(isVitaminDLate(vitaminDSummary(), new Date('2026-07-15T21:59:00Z'), true, PREFS)).toBe(
+			false
+		);
 	});
 
 	it('is false in the morning either way', () => {
 		// 06:00 UTC is 08:00 Stockholm.
-		expect(isVitaminDLate(null, new Date('2026-07-15T06:00:00Z'), true)).toBe(false);
-		expect(isVitaminDLate(vitaminDSummary(), new Date('2026-07-15T06:00:00Z'), true)).toBe(false);
+		expect(isVitaminDLate(null, new Date('2026-07-15T06:00:00Z'), true, PREFS)).toBe(false);
+		expect(isVitaminDLate(vitaminDSummary(), new Date('2026-07-15T06:00:00Z'), true, PREFS)).toBe(
+			false
+		);
 	});
 
 	it('stays true when 14:00 Stockholm falls in the small hours of the next Auckland date', () => {
 		// 12:00 UTC = 14:00 Stockholm (CEST) = 00:00 the next day in Auckland (NZST, +12) — a
 		// device-zone leak would read this as an early, not-yet-late hour.
-		expect(isVitaminDLate(null, new Date('2026-07-15T12:00:00Z'), true)).toBe(true);
+		expect(isVitaminDLate(null, new Date('2026-07-15T12:00:00Z'), true, PREFS)).toBe(true);
 	});
 
 	it('stays false when 14:00 Auckland is only the small hours in Stockholm', () => {
 		// 14:00 NZST on the 15th is 02:00 UTC, which is 04:00 Stockholm (CEST).
-		expect(isVitaminDLate(null, new Date('2026-07-15T02:00:00Z'), true)).toBe(false);
+		expect(isVitaminDLate(null, new Date('2026-07-15T02:00:00Z'), true, PREFS)).toBe(false);
 	});
 
 	it('is correct at the boundary on both DST transition days', () => {
 		// 2026-03-28 (CET, +1): 14:00 Stockholm is 13:00 UTC.
-		expect(isVitaminDLate(null, new Date('2026-03-28T12:59:00Z'), true)).toBe(false);
-		expect(isVitaminDLate(null, new Date('2026-03-28T13:00:00Z'), true)).toBe(true);
+		expect(isVitaminDLate(null, new Date('2026-03-28T12:59:00Z'), true, PREFS)).toBe(false);
+		expect(isVitaminDLate(null, new Date('2026-03-28T13:00:00Z'), true, PREFS)).toBe(true);
 		// 2026-03-29 (already CEST, +2, by noon): 14:00 Stockholm is 12:00 UTC.
-		expect(isVitaminDLate(null, new Date('2026-03-29T11:59:00Z'), true)).toBe(false);
-		expect(isVitaminDLate(null, new Date('2026-03-29T12:00:00Z'), true)).toBe(true);
+		expect(isVitaminDLate(null, new Date('2026-03-29T11:59:00Z'), true, PREFS)).toBe(false);
+		expect(isVitaminDLate(null, new Date('2026-03-29T12:00:00Z'), true, PREFS)).toBe(true);
 		// 2026-10-24 (still CEST, +2): 14:00 Stockholm is 12:00 UTC.
-		expect(isVitaminDLate(null, new Date('2026-10-24T11:59:00Z'), true)).toBe(false);
-		expect(isVitaminDLate(null, new Date('2026-10-24T12:00:00Z'), true)).toBe(true);
+		expect(isVitaminDLate(null, new Date('2026-10-24T11:59:00Z'), true, PREFS)).toBe(false);
+		expect(isVitaminDLate(null, new Date('2026-10-24T12:00:00Z'), true, PREFS)).toBe(true);
 		// 2026-10-25 (back on CET, +1, by noon): 14:00 Stockholm is 13:00 UTC.
-		expect(isVitaminDLate(null, new Date('2026-10-25T12:59:00Z'), true)).toBe(false);
-		expect(isVitaminDLate(null, new Date('2026-10-25T13:00:00Z'), true)).toBe(true);
+		expect(isVitaminDLate(null, new Date('2026-10-25T12:59:00Z'), true, PREFS)).toBe(false);
+		expect(isVitaminDLate(null, new Date('2026-10-25T13:00:00Z'), true, PREFS)).toBe(true);
 	});
 
 	it('is false before the first fetch lands, however late the hour', () => {
 		// The route renders its placeholder view-model (`vitaminD: null`) while `/today` is still in
 		// flight; without the `loaded` gate every cold start after 14:00 opened on the warning.
-		expect(isVitaminDLate(null, new Date('2026-07-15T12:00:00Z'), false)).toBe(false);
-		expect(isVitaminDLate(null, new Date('2026-07-15T21:59:00Z'), false)).toBe(false);
+		expect(isVitaminDLate(null, new Date('2026-07-15T12:00:00Z'), false, PREFS)).toBe(false);
+		expect(isVitaminDLate(null, new Date('2026-07-15T21:59:00Z'), false, PREFS)).toBe(false);
+	});
+
+	it('takes its boundary from the household’s configured hour, not the old constant', () => {
+		// 18:00 Stockholm (CEST) is 16:00 UTC. At 14:00 — late under the old fixed threshold — a
+		// household that doses in the evening is not late at all.
+		const evening = prefs({ vitaminDWarningHour: 18 });
+
+		expect(isVitaminDLate(null, new Date('2026-07-15T12:00:00Z'), true, evening)).toBe(false);
+		expect(isVitaminDLate(null, new Date('2026-07-15T15:59:00Z'), true, evening)).toBe(false);
+		expect(isVitaminDLate(null, new Date('2026-07-15T16:00:00Z'), true, evening)).toBe(true);
+	});
+
+	it('warns all day at hour 0, and not at all when the switch is off', () => {
+		// 22:00 UTC on the 14th is already 00:00 Stockholm on the 15th.
+		expect(
+			isVitaminDLate(
+				null,
+				new Date('2026-07-14T22:00:00Z'),
+				true,
+				prefs({ vitaminDWarningHour: 0 })
+			)
+		).toBe(true);
+		expect(
+			isVitaminDLate(
+				null,
+				new Date('2026-07-15T21:00:00Z'),
+				true,
+				prefs({ vitaminDWarningEnabled: false })
+			)
+		).toBe(false);
+	});
+
+	it('is false when the household does not track vitamin D, switch notwithstanding', () => {
+		const untracked = prefs({ trackVitaminD: false, vitaminDWarningEnabled: true });
+
+		expect(isVitaminDLate(null, new Date('2026-07-15T21:00:00Z'), true, untracked)).toBe(false);
+	});
+
+	it('is false before preferences load, at any hour', () => {
+		// Otherwise the tile would warn at the old 14:00 default and then re-decide once the real
+		// hour arrived — a flash of a warning the household may have configured away entirely.
+		expect(isVitaminDLate(null, new Date('2026-07-15T12:00:00Z'), true, null)).toBe(false);
+		expect(isVitaminDLate(null, new Date('2026-07-15T21:59:00Z'), true, null)).toBe(false);
+	});
+});
+
+describe('enabledTileKinds', () => {
+	it('renders all four when everything is tracked', () => {
+		expect(enabledTileKinds(PREFS, NOTHING_RUNNING)).toEqual([
+			'sleep',
+			'feed',
+			'diaper',
+			'vitaminD'
+		]);
+	});
+
+	it('drops exactly the untracked kinds, keeping the fixed order', () => {
+		expect(enabledTileKinds(prefs({ trackFeed: false }), NOTHING_RUNNING)).toEqual([
+			'sleep',
+			'diaper',
+			'vitaminD'
+		]);
+		expect(
+			enabledTileKinds(prefs({ trackSleep: false, trackVitaminD: false }), NOTHING_RUNNING)
+		).toEqual(['feed', 'diaper']);
+	});
+
+	it('returns nothing when the household tracks nothing', () => {
+		const none = prefs({
+			trackSleep: false,
+			trackFeed: false,
+			trackDiaper: false,
+			trackVitaminD: false
+		});
+
+		expect(enabledTileKinds(none, NOTHING_RUNNING)).toEqual([]);
+	});
+
+	it('keeps a running session’s tile even when its kind is switched off', () => {
+		// The tile is the stop control. Hiding it mid-session leaves a timer counting up with no
+		// visible way to end it — the one case where the toggle must not win.
+		expect(enabledTileKinds(prefs({ trackSleep: false }), { sleep: true, feed: false })).toEqual([
+			'sleep',
+			'feed',
+			'diaper',
+			'vitaminD'
+		]);
+		expect(enabledTileKinds(prefs({ trackFeed: false }), { sleep: false, feed: true })).toEqual([
+			'sleep',
+			'feed',
+			'diaper',
+			'vitaminD'
+		]);
+	});
+
+	it('drops the tile once the session it was protecting ends', () => {
+		const noSleep = prefs({ trackSleep: false });
+
+		expect(enabledTileKinds(noSleep, { sleep: true, feed: false })).toContain('sleep');
+		expect(enabledTileKinds(noSleep, NOTHING_RUNNING)).not.toContain('sleep');
+	});
+
+	it('renders all four before preferences load', () => {
+		expect(enabledTileKinds(null, NOTHING_RUNNING)).toEqual([
+			'sleep',
+			'feed',
+			'diaper',
+			'vitaminD'
+		]);
+	});
+});
+
+describe('summaryRowKinds', () => {
+	function totals(overrides: Partial<DailyTotals> = {}): DailyTotals {
+		return {
+			sleepMinutes: 180,
+			sleepCount: 2,
+			breastfeedMinutes: 20,
+			bottleMl: 90,
+			feedCount: 3,
+			...overrides
+		};
+	}
+
+	const SOME_DIAPERS = { total: 4, pee: 2, poop: 1, nothing: 1 };
+
+	it('returns a row per tracked kind that has something logged today', () => {
+		expect(summaryRowKinds(totals(), SOME_DIAPERS, PREFS)).toEqual(['sleep', 'feed', 'diapers']);
+	});
+
+	it('omits an untracked kind even when it has totals', () => {
+		expect(summaryRowKinds(totals(), SOME_DIAPERS, prefs({ trackDiaper: false }))).toEqual([
+			'sleep',
+			'feed'
+		]);
+		expect(summaryRowKinds(totals(), SOME_DIAPERS, prefs({ trackSleep: false }))).toEqual([
+			'feed',
+			'diapers'
+		]);
+	});
+
+	it('omits a tracked kind with nothing logged, as before', () => {
+		expect(summaryRowKinds(totals({ sleepCount: 0 }), SOME_DIAPERS, PREFS)).toEqual([
+			'feed',
+			'diapers'
+		]);
+		expect(summaryRowKinds(totals(), NO_DIAPERS, PREFS)).toEqual(['sleep', 'feed']);
+	});
+
+	it('returns nothing when the household tracks nothing — which drops the card entirely', () => {
+		const none = prefs({
+			trackSleep: false,
+			trackFeed: false,
+			trackDiaper: false,
+			trackVitaminD: false
+		});
+
+		expect(summaryRowKinds(totals(), SOME_DIAPERS, none)).toEqual([]);
+	});
+
+	it('makes no running-session exception — a tally strands nobody', () => {
+		expect(summaryRowKinds(totals(), SOME_DIAPERS, prefs({ trackSleep: false }))).not.toContain(
+			'sleep'
+		);
+	});
+
+	it('returns every logged kind before preferences load', () => {
+		expect(summaryRowKinds(totals(), SOME_DIAPERS, null)).toEqual(['sleep', 'feed', 'diapers']);
 	});
 });
 
@@ -752,7 +944,7 @@ describe('missedVitaminDYesterday', () => {
 	}
 
 	it('is true for a non-empty yesterday with no vitamin D entry', () => {
-		expect(missedVitaminDYesterday(null, [timelineEvent()])).toBe(true);
+		expect(missedVitaminDYesterday(null, [timelineEvent()], PREFS)).toBe(true);
 	});
 
 	it('is false when yesterday holds a vitamin D entry', () => {
@@ -761,15 +953,28 @@ describe('missedVitaminDYesterday', () => {
 			timelineEvent({ id: 'y2', detail: { kind: 'vitaminD', drops: 5 } })
 		];
 
-		expect(missedVitaminDYesterday(null, events)).toBe(false);
+		expect(missedVitaminDYesterday(null, events, PREFS)).toBe(false);
 	});
 
 	it('is false when yesterday is empty — the first-day-of-use guard', () => {
-		expect(missedVitaminDYesterday(null, [])).toBe(false);
+		expect(missedVitaminDYesterday(null, [], PREFS)).toBe(false);
 	});
 
 	it('is false whenever today’s dose is taken, regardless of yesterday', () => {
-		expect(missedVitaminDYesterday(vitaminDSummary(), [timelineEvent()])).toBe(false);
-		expect(missedVitaminDYesterday(vitaminDSummary(), [])).toBe(false);
+		expect(missedVitaminDYesterday(vitaminDSummary(), [timelineEvent()], PREFS)).toBe(false);
+		expect(missedVitaminDYesterday(vitaminDSummary(), [], PREFS)).toBe(false);
+	});
+
+	it('is silenced by the warning switch and by vitamin D tracking being off', () => {
+		const events = [timelineEvent()];
+
+		expect(missedVitaminDYesterday(null, events, prefs({ vitaminDWarningEnabled: false }))).toBe(
+			false
+		);
+		expect(missedVitaminDYesterday(null, events, prefs({ trackVitaminD: false }))).toBe(false);
+	});
+
+	it('is false before preferences load', () => {
+		expect(missedVitaminDYesterday(null, [timelineEvent()], null)).toBe(false);
 	});
 });

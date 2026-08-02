@@ -34,7 +34,20 @@ function me(overrides: Partial<MeResponse> = {}): MeResponse {
 }
 
 function household(babies: HouseholdResponse['babies']): HouseholdResponse {
-	return { id: 'h1', inviteCode: 'ABC123', members: [], babies };
+	return {
+		id: 'h1',
+		inviteCode: 'ABC123',
+		members: [],
+		babies,
+		preferences: {
+			trackSleep: true,
+			trackFeed: true,
+			trackDiaper: true,
+			trackVitaminD: true,
+			vitaminDWarningEnabled: true,
+			vitaminDWarningHour: 14
+		}
+	};
 }
 
 const NOVA = { id: 'b1', name: 'Nova', birthDate: '2026-06-14', avatarColor: 'sage' } as const;

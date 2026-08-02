@@ -12,6 +12,7 @@ import type {
 	TodayResponse,
 	VitaminDSummary
 } from '$lib/events';
+import type { HouseholdPreferences } from '$lib/households';
 import type {
 	ActiveBreastfeed,
 	DiaperType,
@@ -162,41 +163,123 @@ export function toTodayScreenLayout(model: TodayViewModel): TodayScreenLayout {
 	};
 }
 
-/** The Stockholm clock hour from which an untaken dose starts flagging as late. Exported so the
- *  boundary is asserted against this constant rather than a repeated `14` literal — and so the
- *  threshold stays a one-line edit (`spec.md`'s configurability trade-off). */
-export const VITAMIN_D_WARNING_HOUR = 14;
+/** One of the four things a household can choose to track — the status grid's tiles, in render
+ *  order. */
+export type TrackedKind = 'sleep' | 'feed' | 'diaper' | 'vitaminD';
 
-/** True once today's dose is still `null` and the Stockholm clock has reached the warning hour.
- *  Independent of any pending/offline state by design (`spec.md`'s "independent of `pending`" edge
- *  case) — the tile that renders this decides how it composes with those separately.
+/** Whether a durational session is currently running, per kind. Only sleep and breastfeeding can
+ *  be, and both matter here for the same reason: see `enabledTileKinds`. */
+export interface RunningSessions {
+	sleep: boolean;
+	feed: boolean;
+}
+
+const TILE_ORDER: TrackedKind[] = ['sleep', 'feed', 'diaper', 'vitaminD'];
+
+/** Absent preferences mean *not yet known*, and the two directions are deliberately asymmetric:
+ *  unknown configuration never removes functionality (all four tiles render) and never adds a nag
+ *  (no warning fires). One rule, applied by every function below, so a slow household fetch can
+ *  neither blank the screen nor invent a reproach. */
+function tracks(preferences: HouseholdPreferences | null, kind: TrackedKind): boolean {
+	if (!preferences) return true;
+	switch (kind) {
+		case 'sleep':
+			return preferences.trackSleep;
+		case 'feed':
+			return preferences.trackFeed;
+		case 'diaper':
+			return preferences.trackDiaper;
+		case 'vitaminD':
+			return preferences.trackVitaminD;
+	}
+}
+
+/** The status tiles to render, in the fixed sleep/feed/diaper/vitamin D order.
+ *
+ *  A **running session always keeps its tile**, even with its type switched off. The tile *is* the
+ *  stop control for a running sleep, and the way into the live breastfeed screen — hiding it would
+ *  leave a caregiver with a timer counting up and no visible way to end it. The toggle takes
+ *  effect for that kind as soon as nothing is running, which is why this reads the live session
+ *  state rather than being a pure function of the preferences. */
+export function enabledTileKinds(
+	preferences: HouseholdPreferences | null,
+	running: RunningSessions
+): TrackedKind[] {
+	return TILE_ORDER.filter(
+		(kind) =>
+			tracks(preferences, kind) ||
+			(kind === 'sleep' && running.sleep) ||
+			(kind === 'feed' && running.feed)
+	);
+}
+
+/** Which daily-summary rows qualify: a row appears when its type is tracked *and* has something
+ *  logged today. Deliberately not the running-session exception `enabledTileKinds` makes — a
+ *  summary row is a tally, not a control, so hiding one strands nobody.
+ *
+ *  Diapers count from `/today`'s tallies rather than the timeline totals, matching where the route
+ *  reads each figure from. */
+export function summaryRowKinds(
+	totals: DailyTotals,
+	diaperCounts: DiaperCounts,
+	preferences: HouseholdPreferences | null
+): SummaryRow['kind'][] {
+	const kinds: SummaryRow['kind'][] = [];
+	if (tracks(preferences, 'sleep') && totals.sleepCount > 0) kinds.push('sleep');
+	if (tracks(preferences, 'feed') && totals.feedCount > 0) kinds.push('feed');
+	if (tracks(preferences, 'diaper') && diaperCounts.total > 0) kinds.push('diapers');
+	return kinds;
+}
+
+/** True once today's dose is still `null` and the app clock has reached the household's warning
+ *  hour. Independent of any pending/offline state by design (`spec.md`'s "independent of `pending`"
+ *  edge case) — the tile that renders this decides how it composes with those separately.
+ *
+ *  Three things silence it outright: vitamin D not being tracked, the warning switch being off,
+ *  and preferences not having loaded (per the absence rule above — an unknown configuration must
+ *  not nag at the old hard-coded 14:00 and then re-decide once the real hour arrives).
  *
  *  `loaded` is what separates "no dose today" from "no data yet": the route renders its placeholder
  *  view-model (`vitaminD: null`) while the first `/today` fetch is still in flight, so without this
- *  every cold start after 14:00 would open on the warning skin and then drop it a moment later.
- *  A refresh that failed leaves this false too — the warning is a claim about today's dose, and a
- *  fetch that never landed is no grounds for making it. */
+ *  every cold start after the warning hour would open on the warning skin and then drop it a moment
+ *  later. A refresh that failed leaves this false too — the warning is a claim about today's dose,
+ *  and a fetch that never landed is no grounds for making it. */
 export function isVitaminDLate(
 	vitaminD: VitaminDSummary | null,
 	now: Date,
-	loaded: boolean
+	loaded: boolean,
+	preferences: HouseholdPreferences | null
 ): boolean {
-	return loaded && vitaminD === null && appHour(now) >= VITAMIN_D_WARNING_HOUR;
+	if (!warningApplies(preferences)) return false;
+	return loaded && vitaminD === null && appHour(now) >= preferences.vitaminDWarningHour;
 }
 
 /** True when today's dose is untaken, yesterday logged at least one event, and none of them was a
  *  vitamin D dose — a quiet note that yesterday's dose was never given. The empty-yesterday guard
  *  is what keeps a brand-new household's first morning from opening with a reproach (`spec.md`'s
- *  first-day-of-use edge case). */
+ *  first-day-of-use edge case).
+ *
+ *  Rides the warning switch rather than the tracking toggle alone: it is the same family of nag as
+ *  the late warning, so silencing one silences both. */
 export function missedVitaminDYesterday(
 	vitaminD: VitaminDSummary | null,
-	yesterdayEvents: TimelineEvent[]
+	yesterdayEvents: TimelineEvent[],
+	preferences: HouseholdPreferences | null
 ): boolean {
+	if (!warningApplies(preferences)) return false;
 	return (
 		vitaminD === null &&
 		yesterdayEvents.length > 0 &&
 		!yesterdayEvents.some((event) => event.detail.kind === 'vitaminD')
 	);
+}
+
+/** Narrows to a loaded preference set that both tracks vitamin D and wants to be warned — the
+ *  shared precondition of the two nags above. */
+function warningApplies(
+	preferences: HouseholdPreferences | null
+): preferences is HouseholdPreferences {
+	return !!preferences && preferences.trackVitaminD && preferences.vitaminDWarningEnabled;
 }
 
 function toFeedDetail(feed: FeedSummary): FeedDetail | null {
