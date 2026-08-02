@@ -17,6 +17,19 @@ public interface IHouseholdService
     /// <summary>Rotates and returns the caller household's invite code.</summary>
     public Task<Result<string>> RotateInviteCodeAsync(Guid userId, CancellationToken ct = default);
 
+    /// <summary>
+    /// Replaces the caller household's tracking preferences wholesale. Returns
+    /// <see cref="NotFoundException"/> when the caller has no household, or
+    /// <see cref="ValidationException"/> when the warning hour is out of range. Deliberately open
+    /// to every member, not just admins: unlike invite rotation or member removal this configures
+    /// how the shared home screen reads, and a two-caregiver household is poorly served by one of
+    /// them having to ask.
+    /// </summary>
+    public Task<Result<HouseholdSnapshot>> UpdatePreferencesAsync(
+        Guid userId,
+        HouseholdPreferences preferences,
+        CancellationToken ct = default);
+
     /// <summary>Adds a baby to the caller household.</summary>
     public Task<Result<BabyRecord>> AddBabyAsync(
         Guid userId,

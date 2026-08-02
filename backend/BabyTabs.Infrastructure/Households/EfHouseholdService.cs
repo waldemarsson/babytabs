@@ -144,6 +144,31 @@ internal sealed class EfHouseholdService(AppDbContext db) : IHouseholdService
     }
 
     /// <inheritdoc />
+    public async Task<Result<HouseholdSnapshot>> UpdatePreferencesAsync(
+        Guid userId,
+        HouseholdPreferences preferences,
+        CancellationToken ct = default)
+    {
+        if (preferences.Validate() is { } failure)
+        {
+            return failure;
+        }
+
+        var householdId = await GetHouseholdIdForUserAsync(userId, ct);
+        if (householdId is null)
+        {
+            return new NotFoundException("No household was found for the current user.");
+        }
+
+        // No admin check here, unlike rotate/remove/delete above — see IHouseholdService.
+        var household = await db.Households.SingleAsync(existing => existing.Id == householdId.Value, ct);
+        household.ApplyPreferences(preferences);
+        _ = await db.SaveChangesAsync(ct);
+
+        return await GetSnapshotByHouseholdIdAsync(householdId.Value, ct);
+    }
+
+    /// <inheritdoc />
     public async Task<Result<BabyRecord>> AddBabyAsync(
         Guid userId,
         string name,
@@ -371,7 +396,7 @@ internal sealed class EfHouseholdService(AppDbContext db) : IHouseholdService
             .Select(baby => new BabyRecord(baby.Id, baby.Name, baby.BirthDate, baby.AvatarColor))
             .ToListAsync(ct);
 
-        return new HouseholdSnapshot(household.Id, household.InviteCode, members, babies);
+        return new HouseholdSnapshot(household.Id, household.InviteCode, members, babies, household.ToPreferences());
     }
 
     private static BabyRecord ToBabyRecord(Baby baby) =>

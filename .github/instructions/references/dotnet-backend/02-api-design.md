@@ -38,6 +38,8 @@ POST /v1/cart → error → instance: "POST /v1/cart"
 
 All error responses (400, 404, 422, 500) should return the same `ProblemDetails` shape. Clients only need one error-handling path.
 
+**Field-scope your `ValidationException`s or the message never reaches the user.** `DomainExceptionResults.ToProblem` only emits an `errors` dictionary when `Failures` is non-empty; otherwise the message goes into `detail`. The frontend's `parseErrorMessage` (`frontend/src/lib/auth.ts`) reads `errors` then `title` — never `detail` — so a plain `new ValidationException("Warning hour must be between 0 and 23.")` surfaces to the caregiver as the status title ("Unprocessable Entity"), not as the sentence you wrote. Use `ValidationException.ForField(nameof(TheField), message)` for anything a user should read.
+
 ---
 
 ## Global Exception Handler

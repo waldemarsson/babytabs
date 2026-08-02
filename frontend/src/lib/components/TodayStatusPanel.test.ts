@@ -2,10 +2,15 @@ import { describe, expect, it, vi } from 'vitest';
 import { render } from 'vitest-browser-svelte';
 import TodayStatusPanel from './TodayStatusPanel.svelte';
 import type { VitaminDSummary } from '$lib/events';
-import type { TileStatus } from '$lib/today-view-model';
+import type { TileStatus, TrackedKind } from '$lib/today-view-model';
 import type { FeedDetail } from '$lib/types';
 
+/** Every kind enabled — what a household that tracks all four sends, and the baseline the
+ *  pre-preferences cases below were written against. */
+const ALL_KINDS: TrackedKind[] = ['sleep', 'feed', 'diaper', 'vitaminD'];
+
 interface PanelProps {
+	kinds: TrackedKind[];
 	sleep: TileStatus;
 	feed: TileStatus;
 	diaper: TileStatus;
@@ -29,6 +34,7 @@ const PLACEHOLDER: TileStatus = { value: 'Not yet' };
 
 function props(overrides: Partial<PanelProps> = {}): PanelProps {
 	return {
+		kinds: ALL_KINDS,
 		sleep: PLACEHOLDER,
 		feed: PLACEHOLDER,
 		diaper: PLACEHOLDER,
@@ -61,6 +67,13 @@ function tile(text: string): HTMLElement {
 	const root = label.closest('.status-tile');
 	if (!root) throw new Error(`tile "${text}" has no root`);
 	return root as HTMLElement;
+}
+
+/** Every rendered tile's label, in DOM order — the grid's contents and ordering in one read. */
+function tileLabels(): string[] {
+	return [...document.querySelectorAll('.status-grid .status-tile-label')].map(
+		(el) => el.textContent ?? ''
+	);
 }
 
 /** The same tile, asserted to be tappable. Every caller below that reads `.disabled` or clicks
@@ -109,6 +122,65 @@ describe('TodayStatusPanel', () => {
 				(el) => el.textContent
 			);
 			expect(labels).toEqual(['Sleep', 'Feed', 'Diaper', 'Vitamin D']);
+		});
+
+		it('renders exactly the kinds it is given, in the order given', async () => {
+			await render(TodayStatusPanel, props({ kinds: ['sleep', 'diaper'] }));
+
+			expect(tileLabels()).toEqual(['Sleep', 'Diaper']);
+		});
+
+		it('drops the vitamin D tile when the household does not track it', async () => {
+			await render(TodayStatusPanel, props({ kinds: ['sleep', 'feed', 'diaper'] }));
+
+			expect(tileLabels()).not.toContain('Vitamin D');
+			expect(document.querySelector('.status-tile-warning-icon')).toBeNull();
+		});
+
+		it('renders no grid at all when nothing is tracked', async () => {
+			await render(TodayStatusPanel, props({ kinds: [] }));
+
+			// Not merely empty — absent. An empty grid box is a container for a hole.
+			expect(document.querySelector('.status-grid')).toBeNull();
+			expect(tileLabels()).toEqual([]);
+		});
+
+		// A 3-tile household would otherwise leave a ragged gap in the bottom-right cell.
+		it('spans the last tile across both columns when the count is odd', async () => {
+			await render(TodayStatusPanel, props({ kinds: ['sleep', 'feed', 'diaper'] }));
+
+			const [first, , last] = [...document.querySelectorAll<HTMLElement>('.status-tile')];
+			expect(last!.getBoundingClientRect().width).toBeGreaterThan(
+				first!.getBoundingClientRect().width * 1.5
+			);
+		});
+
+		it('leaves a full 2×2 in two equal columns', async () => {
+			await render(TodayStatusPanel, props());
+
+			const [first, , , fourth] = [...document.querySelectorAll<HTMLElement>('.status-tile')];
+			expect(fourth!.getBoundingClientRect().width).toBeCloseTo(
+				first!.getBoundingClientRect().width,
+				0
+			);
+		});
+
+		it('renders a single tracked kind as one full-width tile', async () => {
+			await render(TodayStatusPanel, props({ kinds: ['diaper'] }));
+
+			const grid = document.querySelector('.status-grid')!;
+			const only = document.querySelector<HTMLElement>('.status-tile')!;
+			expect(tileLabels()).toEqual(['Diaper']);
+			expect(only.getBoundingClientRect().width).toBeCloseTo(grid.getBoundingClientRect().width, 0);
+		});
+
+		it('still surfaces a vitamin D error after the tile is toggled away mid-request', async () => {
+			await render(
+				TodayStatusPanel,
+				props({ kinds: ['sleep'], vitaminDError: 'Could not save the dose' })
+			);
+
+			expect(document.querySelector('[role="alert"]')?.textContent).toBe('Could not save the dose');
 		});
 
 		// Meta belongs on the label row, not appended to the value — joined onto one line it

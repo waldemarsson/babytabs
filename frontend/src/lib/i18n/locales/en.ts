@@ -340,7 +340,22 @@ export const en = {
 			leaveSoleMemberHelper: "You're the only member — delete the household instead of leaving.",
 			deleteHousehold: 'Delete household',
 			deleteHelper: "Only available when you're the sole member",
-			deleteConfirmPrompt: 'Delete this household? This removes all babies and cannot be undone.'
+			deleteConfirmPrompt: 'Delete this household? This removes all babies and cannot be undone.',
+			tracking: {
+				heading: 'What we track',
+				subtitle: 'Turn off what you don’t log. Anything already logged stays in the timeline.',
+				sleep: 'Sleep',
+				feed: 'Feeds',
+				diaper: 'Diapers',
+				vitaminD: 'Vitamin D',
+				nothingTracked: 'Nothing is tracked — your home screen will just show the timeline.',
+				warningHeading: 'Vitamin D reminder',
+				warningEnabled: 'Warn if the dose is late',
+				warningDisabledHint: 'Turn vitamin D tracking on to use the reminder.',
+				warningHourLabel: 'Warn from',
+				warningHourOption: (hour: number) => `${String(hour).padStart(2, '0')}:00`,
+				saveError: 'Could not save. Please try again.'
+			}
 		},
 		babies: {
 			title: 'Babies',

@@ -226,6 +226,213 @@ public class HouseholdEndpointsTests : IClassFixture<AuthApiFactory>
         Assert.Equal(HttpStatusCode.NotFound, currentAfterDelete.StatusCode);
     }
 
+    [Fact]
+    public async Task Preferences_Should_DefaultToEverythingTracked_ForANewHousehold()
+    {
+        var client = await SignInAsync();
+        var created = await PostWithCsrfAsync(client, "/api/v1/households", new { });
+        var household = await created.Content.ReadFromJsonAsync<HouseholdResponse>(AuthApiFactory.JsonOptions, TestContext.Current.CancellationToken);
+
+        // Also the state every household that predates this feature migrates into: the columns
+        // carry database-level defaults, so an existing row needs no backfill to land here.
+        Assert.True(household!.Preferences.TrackSleep);
+        Assert.True(household.Preferences.TrackFeed);
+        Assert.True(household.Preferences.TrackDiaper);
+        Assert.True(household.Preferences.TrackVitaminD);
+        Assert.True(household.Preferences.VitaminDWarningEnabled);
+        Assert.Equal(14, household.Preferences.VitaminDWarningHour);
+    }
+
+    [Fact]
+    public async Task PutPreferences_Should_RoundTripEveryField()
+    {
+        var client = await SignInAsync();
+        _ = await PostWithCsrfAsync(client, "/api/v1/households", new { });
+
+        var updated = await PutWithCsrfAsync(client, "/api/v1/households/current/preferences", new
+        {
+            trackSleep = false,
+            trackFeed = true,
+            trackDiaper = false,
+            trackVitaminD = true,
+            vitaminDWarningEnabled = false,
+            vitaminDWarningHour = 7
+        });
+        Assert.Equal(HttpStatusCode.OK, updated.StatusCode);
+
+        // Read back through a separate GET, not just the PUT's own response body: the point is
+        // that the values were persisted, not that the endpoint can echo its request.
+        var current = await client.GetAsync("/api/v1/households/current", TestContext.Current.CancellationToken);
+        var household = await current.Content.ReadFromJsonAsync<HouseholdResponse>(AuthApiFactory.JsonOptions, TestContext.Current.CancellationToken);
+
+        Assert.False(household!.Preferences.TrackSleep);
+        Assert.True(household.Preferences.TrackFeed);
+        Assert.False(household.Preferences.TrackDiaper);
+        Assert.True(household.Preferences.TrackVitaminD);
+        Assert.False(household.Preferences.VitaminDWarningEnabled);
+        Assert.Equal(7, household.Preferences.VitaminDWarningHour);
+    }
+
+    [Theory]
+    [InlineData(-1)]
+    [InlineData(24)]
+    public async Task PutPreferences_Should_RejectOutOfRangeHour_AndChangeNothing(int hour)
+    {
+        var client = await SignInAsync();
+        _ = await PostWithCsrfAsync(client, "/api/v1/households", new { });
+
+        var rejected = await PutWithCsrfAsync(client, "/api/v1/households/current/preferences", new
+        {
+            trackSleep = false,
+            trackFeed = false,
+            trackDiaper = false,
+            trackVitaminD = false,
+            vitaminDWarningEnabled = false,
+            vitaminDWarningHour = hour
+        });
+
+        Assert.Equal(HttpStatusCode.UnprocessableEntity, rejected.StatusCode);
+
+        var current = await client.GetAsync("/api/v1/households/current", TestContext.Current.CancellationToken);
+        var household = await current.Content.ReadFromJsonAsync<HouseholdResponse>(AuthApiFactory.JsonOptions, TestContext.Current.CancellationToken);
+        Assert.True(household!.Preferences.TrackSleep);
+        Assert.Equal(14, household.Preferences.VitaminDWarningHour);
+    }
+
+    [Theory]
+    [InlineData(0)]
+    [InlineData(23)]
+    public async Task PutPreferences_Should_AcceptTheBoundaryHours(int hour)
+    {
+        var client = await SignInAsync();
+        _ = await PostWithCsrfAsync(client, "/api/v1/households", new { });
+
+        var response = await PutWithCsrfAsync(client, "/api/v1/households/current/preferences", new
+        {
+            trackSleep = true,
+            trackFeed = true,
+            trackDiaper = true,
+            trackVitaminD = true,
+            vitaminDWarningEnabled = true,
+            vitaminDWarningHour = hour
+        });
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        var household = await response.Content.ReadFromJsonAsync<HouseholdResponse>(AuthApiFactory.JsonOptions, TestContext.Current.CancellationToken);
+        Assert.Equal(hour, household!.Preferences.VitaminDWarningHour);
+    }
+
+    [Fact]
+    public async Task PutPreferences_Should_SucceedForNonAdminMember_AndBeVisibleToTheOther()
+    {
+        var owner = await SignInAsync();
+        var created = await PostWithCsrfAsync(owner, "/api/v1/households", new { });
+        var household = await created.Content.ReadFromJsonAsync<HouseholdResponse>(AuthApiFactory.JsonOptions, TestContext.Current.CancellationToken);
+
+        var member = await SignInAsync();
+        var joined = await PostWithCsrfAsync(member, "/api/v1/households/join", new { code = household!.InviteCode });
+        Assert.Equal(HttpStatusCode.OK, joined.StatusCode);
+
+        // Unlike invite rotation, this is open to non-admins on purpose — it configures the shared
+        // home screen rather than the household's structure.
+        var updated = await PutWithCsrfAsync(member, "/api/v1/households/current/preferences", new
+        {
+            trackSleep = true,
+            trackFeed = true,
+            trackDiaper = false,
+            trackVitaminD = true,
+            vitaminDWarningEnabled = true,
+            vitaminDWarningHour = 18
+        });
+        Assert.Equal(HttpStatusCode.OK, updated.StatusCode);
+
+        var ownerView = await owner.GetAsync("/api/v1/households/current", TestContext.Current.CancellationToken);
+        var ownerHousehold = await ownerView.Content.ReadFromJsonAsync<HouseholdResponse>(AuthApiFactory.JsonOptions, TestContext.Current.CancellationToken);
+        Assert.False(ownerHousehold!.Preferences.TrackDiaper);
+        Assert.Equal(18, ownerHousehold.Preferences.VitaminDWarningHour);
+    }
+
+    [Fact]
+    public async Task PutPreferences_Should_ReturnNotFound_WhenCallerHasNoHousehold()
+    {
+        var client = await SignInAsync();
+
+        var response = await PutWithCsrfAsync(client, "/api/v1/households/current/preferences", new
+        {
+            trackSleep = true,
+            trackFeed = true,
+            trackDiaper = true,
+            trackVitaminD = true,
+            vitaminDWarningEnabled = true,
+            vitaminDWarningHour = 14
+        });
+
+        Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
+    }
+
+    [Fact]
+    public async Task PutPreferences_Should_RequireAntiforgeryToken()
+    {
+        var client = await SignInAsync();
+        _ = await PostWithCsrfAsync(client, "/api/v1/households", new { });
+
+        var response = await client.PutAsJsonAsync(
+            "/api/v1/households/current/preferences",
+            new
+            {
+                trackSleep = true,
+                trackFeed = true,
+                trackDiaper = true,
+                trackVitaminD = true,
+                vitaminDWarningEnabled = true,
+                vitaminDWarningHour = 14
+            },
+            TestContext.Current.CancellationToken);
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+    }
+
+    [Fact]
+    public async Task PutPreferences_Should_LeaveMembersBabiesAndInviteCodeUntouched()
+    {
+        var client = await SignInAsync();
+        var created = await PostWithCsrfAsync(client, "/api/v1/households", new { });
+        var before = await created.Content.ReadFromJsonAsync<HouseholdResponse>(AuthApiFactory.JsonOptions, TestContext.Current.CancellationToken);
+        _ = await PostWithCsrfAsync(client, "/api/v1/babies", new
+        {
+            name = "Elsa",
+            birthDate = "2026-06-14",
+            avatarColor = "sage"
+        });
+
+        var updated = await PutWithCsrfAsync(client, "/api/v1/households/current/preferences", new
+        {
+            trackSleep = false,
+            trackFeed = false,
+            trackDiaper = false,
+            trackVitaminD = false,
+            vitaminDWarningEnabled = false,
+            vitaminDWarningHour = 0
+        });
+
+        var after = await updated.Content.ReadFromJsonAsync<HouseholdResponse>(AuthApiFactory.JsonOptions, TestContext.Current.CancellationToken);
+        Assert.Equal(before!.Id, after!.Id);
+        Assert.Equal(before.InviteCode, after.InviteCode);
+        _ = Assert.Single(after.Members);
+        _ = Assert.Single(after.Babies);
+    }
+
+    private static async Task<HttpResponseMessage> PutWithCsrfAsync(HttpClient client, string path, object body)
+    {
+        var antiforgery = await client.GetFromJsonAsync<AntiforgeryTokenResponse>("/api/v1/auth/antiforgery");
+        using var request = new HttpRequestMessage(HttpMethod.Put, path)
+        {
+            Content = JsonContent.Create(body)
+        };
+        request.Headers.Add("X-CSRF-TOKEN", antiforgery!.Token);
+        return await client.SendAsync(request);
+    }
+
     private static async Task<HttpResponseMessage> DeleteWithCsrfAsync(HttpClient client, string path)
     {
         var antiforgery = await client.GetFromJsonAsync<AntiforgeryTokenResponse>("/api/v1/auth/antiforgery");
