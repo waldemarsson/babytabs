@@ -691,44 +691,51 @@ describe('isVitaminDLate', () => {
 	it('is false at 13:59 Stockholm and true at 14:00, off VITAMIN_D_WARNING_HOUR', () => {
 		expect(VITAMIN_D_WARNING_HOUR).toBe(14);
 		// 11:59/12:00 UTC in July is 13:59/14:00 Stockholm (CEST, +2).
-		expect(isVitaminDLate(null, new Date('2026-07-15T11:59:00Z'))).toBe(false);
-		expect(isVitaminDLate(null, new Date('2026-07-15T12:00:00Z'))).toBe(true);
+		expect(isVitaminDLate(null, new Date('2026-07-15T11:59:00Z'), true)).toBe(false);
+		expect(isVitaminDLate(null, new Date('2026-07-15T12:00:00Z'), true)).toBe(true);
 	});
 
 	it('is false once the dose is taken, even late at night', () => {
-		expect(isVitaminDLate(vitaminDSummary(), new Date('2026-07-15T21:59:00Z'))).toBe(false);
+		expect(isVitaminDLate(vitaminDSummary(), new Date('2026-07-15T21:59:00Z'), true)).toBe(false);
 	});
 
 	it('is false in the morning either way', () => {
 		// 06:00 UTC is 08:00 Stockholm.
-		expect(isVitaminDLate(null, new Date('2026-07-15T06:00:00Z'))).toBe(false);
-		expect(isVitaminDLate(vitaminDSummary(), new Date('2026-07-15T06:00:00Z'))).toBe(false);
+		expect(isVitaminDLate(null, new Date('2026-07-15T06:00:00Z'), true)).toBe(false);
+		expect(isVitaminDLate(vitaminDSummary(), new Date('2026-07-15T06:00:00Z'), true)).toBe(false);
 	});
 
 	it('stays true when 14:00 Stockholm falls in the small hours of the next Auckland date', () => {
 		// 12:00 UTC = 14:00 Stockholm (CEST) = 00:00 the next day in Auckland (NZST, +12) — a
 		// device-zone leak would read this as an early, not-yet-late hour.
-		expect(isVitaminDLate(null, new Date('2026-07-15T12:00:00Z'))).toBe(true);
+		expect(isVitaminDLate(null, new Date('2026-07-15T12:00:00Z'), true)).toBe(true);
 	});
 
 	it('stays false when 14:00 Auckland is only the small hours in Stockholm', () => {
 		// 14:00 NZST on the 15th is 02:00 UTC, which is 04:00 Stockholm (CEST).
-		expect(isVitaminDLate(null, new Date('2026-07-15T02:00:00Z'))).toBe(false);
+		expect(isVitaminDLate(null, new Date('2026-07-15T02:00:00Z'), true)).toBe(false);
 	});
 
 	it('is correct at the boundary on both DST transition days', () => {
 		// 2026-03-28 (CET, +1): 14:00 Stockholm is 13:00 UTC.
-		expect(isVitaminDLate(null, new Date('2026-03-28T12:59:00Z'))).toBe(false);
-		expect(isVitaminDLate(null, new Date('2026-03-28T13:00:00Z'))).toBe(true);
+		expect(isVitaminDLate(null, new Date('2026-03-28T12:59:00Z'), true)).toBe(false);
+		expect(isVitaminDLate(null, new Date('2026-03-28T13:00:00Z'), true)).toBe(true);
 		// 2026-03-29 (already CEST, +2, by noon): 14:00 Stockholm is 12:00 UTC.
-		expect(isVitaminDLate(null, new Date('2026-03-29T11:59:00Z'))).toBe(false);
-		expect(isVitaminDLate(null, new Date('2026-03-29T12:00:00Z'))).toBe(true);
+		expect(isVitaminDLate(null, new Date('2026-03-29T11:59:00Z'), true)).toBe(false);
+		expect(isVitaminDLate(null, new Date('2026-03-29T12:00:00Z'), true)).toBe(true);
 		// 2026-10-24 (still CEST, +2): 14:00 Stockholm is 12:00 UTC.
-		expect(isVitaminDLate(null, new Date('2026-10-24T11:59:00Z'))).toBe(false);
-		expect(isVitaminDLate(null, new Date('2026-10-24T12:00:00Z'))).toBe(true);
+		expect(isVitaminDLate(null, new Date('2026-10-24T11:59:00Z'), true)).toBe(false);
+		expect(isVitaminDLate(null, new Date('2026-10-24T12:00:00Z'), true)).toBe(true);
 		// 2026-10-25 (back on CET, +1, by noon): 14:00 Stockholm is 13:00 UTC.
-		expect(isVitaminDLate(null, new Date('2026-10-25T12:59:00Z'))).toBe(false);
-		expect(isVitaminDLate(null, new Date('2026-10-25T13:00:00Z'))).toBe(true);
+		expect(isVitaminDLate(null, new Date('2026-10-25T12:59:00Z'), true)).toBe(false);
+		expect(isVitaminDLate(null, new Date('2026-10-25T13:00:00Z'), true)).toBe(true);
+	});
+
+	it('is false before the first fetch lands, however late the hour', () => {
+		// The route renders its placeholder view-model (`vitaminD: null`) while `/today` is still in
+		// flight; without the `loaded` gate every cold start after 14:00 opened on the warning.
+		expect(isVitaminDLate(null, new Date('2026-07-15T12:00:00Z'), false)).toBe(false);
+		expect(isVitaminDLate(null, new Date('2026-07-15T21:59:00Z'), false)).toBe(false);
 	});
 });
 
