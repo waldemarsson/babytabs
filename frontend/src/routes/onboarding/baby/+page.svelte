@@ -95,7 +95,7 @@
 		display: flex;
 		flex-direction: column;
 		gap: 14px;
-		padding: 70px 22px 40px;
+		padding: 24px 22px 40px;
 	}
 
 	.copy h1 {
