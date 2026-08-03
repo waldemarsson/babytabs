@@ -627,9 +627,6 @@
 {/if}
 
 <style>
-	/* Tighter at the top than the flows that sit behind a back button: this is the landing screen,
-	   so there's no chrome above the header for the extra 60px to clear — it just read as dead
-	   space under the status bar. */
 	.today {
 		padding: 24px 20px 40px;
 		gap: 16px;
