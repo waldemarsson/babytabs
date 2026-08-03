@@ -1,0 +1,164 @@
+// Pure bar-geometry math for the Growth breastfeeding history chart — no Svelte, no DOM, matching
+// `weight-chart.ts`'s precedent for this codebase (see 05-code-quality.md: logic worth testing on
+// its own is extracted to a framework-free `$lib/*.ts` module). `BreastfeedingChart.svelte` renders
+// what this module computes.
+//
+// `BreastfeedingDay` is declared here (not imported from `$lib/breastfeeding`) because this module
+// is built one task ahead of that fetch wrapper; `$lib/breastfeeding` re-exports this type rather
+// than redeclaring it, so there is exactly one definition.
+
+/** One Stockholm calendar day's total, as the backend's history endpoint returns it. */
+export interface BreastfeedingDay {
+	date: string;
+	totalMinutes: number;
+}
+
+/** One plotted bar: pixel geometry plus the source data and a pre-formatted short date label, so
+ *  the caller can build an accessible name/tooltip without re-deriving the date format. */
+export interface BreastfeedingBar {
+	date: string;
+	totalMinutes: number;
+	/** Short, locale-independent date label ("Jul 1") — see `formatShortDate`. */
+	label: string;
+	x: number;
+	y: number;
+	width: number;
+	height: number;
+}
+
+/** The full set of pixel-space data the chart component needs: the bars, the zero-anchored y-axis
+ *  gridlines/labels, and the (possibly thinned) x-axis date ticks. */
+export interface BreastfeedingChartScale {
+	bars: BreastfeedingBar[];
+	yTicks: { value: number; y: number }[];
+	xTicks: { label: string; x: number }[];
+	yMax: number;
+}
+
+/** Floor for the y-axis top when every day in range is zero, so an empty-looking range still
+ *  renders a legible axis instead of a degenerate 0–0 domain. */
+const MIN_Y_MAX_MINUTES = 30;
+
+/** Headroom added above the tallest bar so it doesn't touch the top edge of the plot. */
+const PADDING_FRACTION = 0.15;
+
+/** Hard cap on x-axis labels so 90 daily bars thin out rather than overlapping. */
+const MAX_X_TICKS = 6;
+
+/** Fraction of each day's horizontal slot left as a gap between bars. */
+const BAR_GAP_FRACTION = 0.3;
+
+/** Builds the pure bar geometry/axis data for the breastfeeding history chart: a zero-anchored
+ *  (never data-cropped) y-domain with a "nice" rounded top and matching gridlines, one evenly
+ *  spaced bar per day (zero-height for a day with no completed feeds), and a thinned set of x-axis
+ *  date ticks that always keeps the first and last day labeled. Returns empty geometry for an empty
+ *  `days` array so the caller can render its own empty state.
+ */
+export function buildBreastfeedingChart(
+	days: BreastfeedingDay[],
+	width: number,
+	height: number
+): BreastfeedingChartScale {
+	if (days.length === 0) {
+		return { bars: [], yTicks: [], xTicks: [], yMax: 0 };
+	}
+
+	const maxTotal = Math.max(...days.map((day) => day.totalMinutes));
+	const { yMax, step } = computeYAxis(maxTotal);
+
+	const slotWidth = width / days.length;
+	const barWidth = slotWidth * (1 - BAR_GAP_FRACTION);
+	const barGap = slotWidth - barWidth;
+
+	const bars: BreastfeedingBar[] = days.map((day, index) => {
+		const barHeight = yMax > 0 ? Math.min((day.totalMinutes / yMax) * height, height) : 0;
+		return {
+			date: day.date,
+			totalMinutes: day.totalMinutes,
+			label: formatShortDate(day.date),
+			x: index * slotWidth + barGap / 2,
+			y: height - barHeight,
+			width: barWidth,
+			height: barHeight
+		};
+	});
+
+	const yTicks: { value: number; y: number }[] = [];
+	for (let value = 0; value <= yMax + step / 1000; value += step) {
+		yTicks.push({ value, y: height - (value / yMax) * height });
+	}
+
+	return { bars, yTicks, xTicks: buildXTicks(bars), yMax };
+}
+
+/** The zero-anchored y-domain rule: `[0, yMax]`, where `yMax` is the tallest total padded outward
+ *  to a round tick value (never cropped to the data, unlike the weight chart's data-bracketing
+ *  domain), with a floor so an all-zero range still renders a legible axis. Also returns the tick
+ *  step so the caller doesn't re-derive it for `yTicks`. */
+function computeYAxis(maxTotal: number): { yMax: number; step: number } {
+	const target = maxTotal <= 0 ? MIN_Y_MAX_MINUTES : maxTotal * (1 + PADDING_FRACTION);
+	const step = niceStep(target, 4);
+	const yMax = Math.ceil(target / step) * step;
+	return { yMax, step };
+}
+
+/** Picks a "nice" (1/2/5 × a power of ten) tick step for a numeric range, aiming for roughly
+ *  `targetTicks` gridlines — the standard chart-axis rounding rule (see `weight-chart.ts`'s
+ *  identically named helper; kept local here so this module stays independently testable). */
+function niceStep(range: number, targetTicks: number): number {
+	const roughStep = range / Math.max(targetTicks, 1);
+	if (!(roughStep > 0)) {
+		return MIN_Y_MAX_MINUTES;
+	}
+
+	const magnitude = Math.pow(10, Math.floor(Math.log10(roughStep)));
+	const normalized = roughStep / magnitude;
+	const niceNormalized = normalized <= 1 ? 1 : normalized <= 2 ? 2 : normalized <= 5 ? 5 : 10;
+	return niceNormalized * magnitude;
+}
+
+/** Shared formatter for `formatShortDate`, hoisted to module scope so building a chart with up to
+ *  90 bars doesn't allocate a new `Intl.DateTimeFormat` per bar — the formatter itself is stateless
+ *  and locale/timezone-fixed, so a single shared instance is safe to reuse across calls. */
+const SHORT_DATE_FORMATTER = new Intl.DateTimeFormat('en', {
+	month: 'short',
+	day: 'numeric',
+	timeZone: 'UTC'
+});
+
+/** Formats a `YYYY-MM-DD` date as a short, locale-independent label ("Jul 1"). Parsed and
+ *  formatted at UTC on purpose (see `weight-chart.ts`'s `formatAxisDate`) so the label reads the
+ *  same regardless of the viewing device's timezone — the date string is a Stockholm calendar day
+ *  already; re-interpreting it in the device's local zone (e.g. via a bare `new Date(date)`, which
+ *  most engines parse as UTC midnight then would format back out in local time) risks rendering the
+ *  wrong day for a device west of Stockholm. */
+function formatShortDate(date: string): string {
+	return SHORT_DATE_FORMATTER.format(new Date(`${date}T00:00:00Z`));
+}
+
+/** Builds the x-axis date ticks, thinned to at most `MAX_X_TICKS` — one per bar when the range is
+ *  short (7/30 days), otherwise an evenly index-spaced sample of a long range (90 days) that always
+ *  includes the first and last bar, so labels never overlap. */
+function buildXTicks(bars: BreastfeedingBar[]): { label: string; x: number }[] {
+	if (bars.length <= MAX_X_TICKS) {
+		return bars.map((bar) => ({ label: bar.label, x: bar.x + bar.width / 2 }));
+	}
+
+	const lastIndex = bars.length - 1;
+	const indexStep = lastIndex / (MAX_X_TICKS - 1);
+	const usedIndices = new Set<number>();
+	const ticks: { label: string; x: number }[] = [];
+	for (let i = 0; i < MAX_X_TICKS; i++) {
+		const idx = Math.round(i * indexStep);
+		if (usedIndices.has(idx)) {
+			continue;
+		}
+		usedIndices.add(idx);
+		const bar = bars[idx];
+		if (!bar) {
+			continue;
+		}
+		ticks.push({ label: bar.label, x: bar.x + bar.width / 2 });
+	}
+	return ticks;
+}
