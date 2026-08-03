@@ -1,6 +1,7 @@
 # BabyTabs
 
-PWA for tracking baby sleep, feeding, diapers, growth (weight), and a daily vitamin D dose.
+PWA for tracking baby sleep, feeding, diapers, weight, and a daily vitamin D dose, with charts for
+weight and breastfeeding.
 Single-container app: SvelteKit static frontend served by a .NET backend, deployed to Google
 Cloud Run.
 

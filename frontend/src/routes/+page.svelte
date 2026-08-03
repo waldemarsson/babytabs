@@ -9,7 +9,7 @@
 	import TodaySummaryCard from '$lib/components/TodaySummaryCard.svelte';
 	import SleepIcon from '$lib/components/icons/SleepIcon.svelte';
 	import BreastIcon from '$lib/components/icons/BreastIcon.svelte';
-	import GrowthIcon from '$lib/components/icons/GrowthIcon.svelte';
+	import ChartsIcon from '$lib/components/icons/GrowthIcon.svelte';
 	import {
 		formatDiaperBreakdown,
 		formatDiaperType,
@@ -367,8 +367,8 @@
 		goto(resolve('/settings'));
 	}
 
-	function handleGrowthClick() {
-		goto(resolve('/growth'));
+	function handleChartsClick() {
+		goto(resolve('/charts/weight'));
 	}
 
 	async function handleSleepAction() {
@@ -518,11 +518,11 @@
 				</div>
 				<div class="header-actions">
 					<button
-						class="growth-button"
-						onclick={handleGrowthClick}
-						aria-label={t().today.growthAria}
+						class="charts-button"
+						onclick={handleChartsClick}
+						aria-label={t().today.chartsAria}
 					>
-						<GrowthIcon size={20} color="var(--color-text-secondary)" />
+						<ChartsIcon size={20} color="var(--color-text-secondary)" />
 					</button>
 					<button
 						class="avatar-button"
@@ -666,7 +666,7 @@
 		cursor: pointer;
 	}
 
-	.growth-button {
+	.charts-button {
 		width: 36px;
 		height: 36px;
 		border-radius: var(--radius-pill);

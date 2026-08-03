@@ -136,11 +136,11 @@ function formatShortDate(date: string): string {
 	return SHORT_DATE_FORMATTER.format(new Date(`${date}T00:00:00Z`));
 }
 
-/** Builds the x-axis date ticks, thinned to at most `MAX_X_TICKS` — one per bar when the range is
- *  short (7/30 days), otherwise an evenly index-spaced sample of a long range (90 days) that always
- *  includes the first and last bar, so labels never overlap. */
+/** Builds the x-axis date ticks — one per bar for up to seven days, otherwise an evenly
+ * index-spaced sample of a long range that always includes the first and last bar, so labels remain
+ * readable. */
 function buildXTicks(bars: BreastfeedingBar[]): { label: string; x: number }[] {
-	if (bars.length <= MAX_X_TICKS) {
+	if (bars.length <= 7) {
 		return bars.map((bar) => ({ label: bar.label, x: bar.x + bar.width / 2 }));
 	}
 

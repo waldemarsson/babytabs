@@ -96,7 +96,7 @@ export const en = {
 			evening: 'Good evening'
 		},
 		accountAria: 'Account',
-		growthAria: 'Growth',
+		chartsAria: 'Charts',
 		hero: {
 			awakeTitle: (babyName: string) => `${babyName} is awake`,
 			awakeSubtitle: (duration: string) => `Awake for ${duration}`,
@@ -283,12 +283,15 @@ export const en = {
 				`${duration} · ${startClock}–${endClock}`
 		}
 	},
-	growth: {
-		title: 'Growth',
+	charts: {
+		title: 'Charts',
+		tabs: {
+			label: 'Chart type',
+			weight: 'Weight',
+			breastfeeding: 'Breastfeeding'
+		},
 		addWeight: '+ Add weight',
-		backToGrowth: 'Back to Growth',
-		// A space-grouped integer ("4 200 g"), not the browser's default locale grouping — grams
-		// throughout, including this label, per the weight-tracking spec's axis rule.
+		backToCharts: 'Back to Charts',
 		weightGrams: (grams: number) => `${grams.toString().replace(/\B(?=(\d{3})+(?!\d))/g, ' ')} g`,
 		empty: {
 			title: 'No weights yet',
@@ -299,7 +302,7 @@ export const en = {
 			gramsLabel: 'Weight (g)',
 			dateLabel: 'Date',
 			savedTitle: 'Weight logged',
-			saved: (grams: number) => `${en.growth.weightGrams(grams)} · ${en.common.justNow}`
+			saved: (grams: number) => `${en.charts.weightGrams(grams)} · ${en.common.justNow}`
 		},
 		edit: {
 			title: 'Edit weight',
@@ -309,10 +312,6 @@ export const en = {
 		breastfeeding: {
 			title: 'Breastfeeding',
 			chartAriaLabel: 'Breastfeeding minutes per day',
-			// The accessible name/visible detail for one bar — the pre-formatted short date from
-			// `breastfeeding-chart.ts` (data, not copy, so it stays outside this dictionary — see
-			// weight-chart.ts's identical `formatAxisDate` precedent) paired with the translated
-			// duration string from `formatDuration`.
 			barDetail: (date: string, duration: string) => `${date}: ${duration}`,
 			range: {
 				sevenDays: '7 days',
