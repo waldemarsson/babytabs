@@ -2,7 +2,7 @@
 	import { goto } from '$app/navigation';
 	import { resolve } from '$app/paths';
 	import Avatar from '$lib/components/Avatar.svelte';
-	import BackButton from '$lib/components/BackButton.svelte';
+	import PageHeader from '$lib/components/PageHeader.svelte';
 	import Button from '$lib/components/Button.svelte';
 	import Toggle from '$lib/components/Toggle.svelte';
 	import { getMe } from '$lib/auth';
@@ -190,8 +190,7 @@
 {#if status === 'ready' && household}
 	<div class="screen">
 		<div class="content">
-			<BackButton onclick={goBack} />
-			<h1>{t().settings.household.title}</h1>
+			<PageHeader title={t().settings.household.title} onback={goBack} />
 
 			<div class="member-list">
 				{#each household.members as member (member.userId)}
@@ -406,7 +405,7 @@
 {:else if status === 'error'}
 	<div class="screen">
 		<div class="content">
-			<BackButton onclick={goBack} />
+			<PageHeader title={t().settings.household.title} onback={goBack} />
 			<p role="alert" class="error">{errorMessage}</p>
 		</div>
 	</div>
@@ -419,13 +418,6 @@
 		flex-direction: column;
 		gap: 18px;
 		padding: 60px 20px 40px;
-	}
-
-	h1 {
-		font-size: 24px;
-		font-weight: 800;
-		color: var(--color-text-primary);
-		margin: 0;
 	}
 
 	.member-list {
