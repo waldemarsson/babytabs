@@ -15,7 +15,7 @@
 	// labels) via `buildBreastfeedingChart`.
 	const VIEW_WIDTH = 340;
 	const VIEW_HEIGHT = 200;
-	const MARGIN_LEFT = 34;
+	const MARGIN_LEFT = 60;
 	const MARGIN_RIGHT = 10;
 	const MARGIN_TOP = 12;
 	const MARGIN_BOTTOM = 24;
@@ -31,7 +31,7 @@
 	function detailFor(index: number): string {
 		const bar = scale.bars[index];
 		if (!bar) return '';
-		return t().growth.breastfeeding.barDetail(bar.label, formatDuration(bar.totalMinutes * 60_000));
+		return t().charts.breastfeeding.barDetail(bar.label, formatDuration(bar.totalMinutes * 60_000));
 	}
 
 	function activate(index: number): void {
@@ -49,7 +49,7 @@
 			class="chart"
 			viewBox={`0 0 ${VIEW_WIDTH} ${VIEW_HEIGHT}`}
 			role="img"
-			aria-label={t().growth.breastfeeding.chartAriaLabel}
+			aria-label={t().charts.breastfeeding.chartAriaLabel}
 		>
 			{#each scale.yTicks as tick (tick.value)}
 				<line

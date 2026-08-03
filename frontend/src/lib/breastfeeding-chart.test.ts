@@ -98,12 +98,19 @@ describe('buildBreastfeedingChart', () => {
 	});
 
 	describe('x-axis ticks', () => {
-		it('labels a short (7-day) range, thinned to at most six but keeping the first and last', () => {
-			const scale = buildBreastfeedingChart(days('2026-07-01', 7), WIDTH, HEIGHT);
+		it('labels every day in a seven-day range in chronological order', () => {
+			const scale = buildBreastfeedingChart(days('2026-07-27', 7), WIDTH, HEIGHT);
 
-			expect(scale.xTicks.length).toBeLessThanOrEqual(6);
-			expect(scale.xTicks[0]!.label).toBe('Jul 1');
-			expect(scale.xTicks[scale.xTicks.length - 1]!.label).toBe('Jul 7');
+			expect(scale.xTicks).toHaveLength(7);
+			expect(scale.xTicks.map((tick) => tick.label)).toEqual([
+				'Jul 27',
+				'Jul 28',
+				'Jul 29',
+				'Jul 30',
+				'Jul 31',
+				'Aug 1',
+				'Aug 2'
+			]);
 		});
 
 		it('thins a 30-day range to at most six labels, keeping the first and last', () => {
