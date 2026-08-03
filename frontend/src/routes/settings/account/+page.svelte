@@ -142,7 +142,7 @@
 		flex-direction: column;
 		align-items: center;
 		gap: 16px;
-		padding: 60px 20px 40px;
+		padding: 24px 20px 40px;
 	}
 
 	.field {

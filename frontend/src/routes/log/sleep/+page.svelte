@@ -129,7 +129,7 @@
 
 <style>
 	.screen {
-		padding: 60px 22px 40px;
+		padding: 24px 22px 40px;
 	}
 
 	.screen:not(.saved-screen) {

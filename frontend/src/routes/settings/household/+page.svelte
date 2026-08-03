@@ -417,7 +417,7 @@
 		display: flex;
 		flex-direction: column;
 		gap: 18px;
-		padding: 60px 20px 40px;
+		padding: 24px 20px 40px;
 	}
 
 	.member-list {
