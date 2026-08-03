@@ -196,7 +196,7 @@
 
 <style>
 	.screen {
-		padding: 70px 22px 40px;
+		padding: 24px 22px 40px;
 		gap: 16px;
 	}
 
