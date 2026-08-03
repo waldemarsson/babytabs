@@ -1,0 +1,173 @@
+<script lang="ts">
+	import { buildBreastfeedingChart } from '$lib/breastfeeding-chart';
+	import type { BreastfeedingDay } from '$lib/breastfeeding-chart';
+	import { formatDuration } from '$lib/format';
+	import { t } from '$lib/i18n/state.svelte';
+
+	interface Props {
+		days: BreastfeedingDay[];
+	}
+
+	let { days }: Props = $props();
+
+	// Fixed card geometry, matching WeightChart's precedent; the bar math itself only ever sees the
+	// plot area (inside the margins reserved here for the y-axis minute labels and the x-axis date
+	// labels) via `buildBreastfeedingChart`.
+	const VIEW_WIDTH = 340;
+	const VIEW_HEIGHT = 200;
+	const MARGIN_LEFT = 34;
+	const MARGIN_RIGHT = 10;
+	const MARGIN_TOP = 12;
+	const MARGIN_BOTTOM = 24;
+	const PLOT_WIDTH = VIEW_WIDTH - MARGIN_LEFT - MARGIN_RIGHT;
+	const PLOT_HEIGHT = VIEW_HEIGHT - MARGIN_TOP - MARGIN_BOTTOM;
+
+	const scale = $derived(buildBreastfeedingChart(days, PLOT_WIDTH, PLOT_HEIGHT));
+
+	// Which bar's detail is currently shown to a sighted user (pointer hover or keyboard focus).
+	// Every bar always carries its own aria-label regardless of this state, for screen readers.
+	let activeIndex: number | null = $state(null);
+
+	function detailFor(index: number): string {
+		const bar = scale.bars[index];
+		if (!bar) return '';
+		return t().growth.breastfeeding.barDetail(bar.label, formatDuration(bar.totalMinutes * 60_000));
+	}
+
+	function activate(index: number): void {
+		activeIndex = index;
+	}
+
+	function deactivate(index: number): void {
+		if (activeIndex === index) activeIndex = null;
+	}
+</script>
+
+{#if scale.bars.length > 0}
+	<div class="chart-wrapper">
+		<svg
+			class="chart"
+			viewBox={`0 0 ${VIEW_WIDTH} ${VIEW_HEIGHT}`}
+			role="img"
+			aria-label={t().growth.breastfeeding.chartAriaLabel}
+		>
+			{#each scale.yTicks as tick (tick.value)}
+				<line
+					x1={MARGIN_LEFT}
+					x2={MARGIN_LEFT + PLOT_WIDTH}
+					y1={tick.y + MARGIN_TOP}
+					y2={tick.y + MARGIN_TOP}
+					class="gridline"
+				/>
+				<text x={MARGIN_LEFT - 6} y={tick.y + MARGIN_TOP} class="y-label">
+					{t().duration.minutes(tick.value)}
+				</text>
+			{/each}
+
+			{#each scale.xTicks as tick (tick.label + tick.x)}
+				<text x={tick.x + MARGIN_LEFT} y={VIEW_HEIGHT - 6} class="x-label">
+					{tick.label}
+				</text>
+			{/each}
+
+			<g role="table">
+				<g role="row">
+					{#each scale.bars as bar, index (bar.date)}
+						<!-- The visible bar can be zero-height (a day with no completed feeds),
+						     which leaves it with no hit area of its own — the invisible
+						     full-height rect below is the actual pointer/keyboard target for
+						     every bar, including zero-height ones. -->
+						<rect
+							x={bar.x + MARGIN_LEFT}
+							y={bar.y + MARGIN_TOP}
+							width={bar.width}
+							height={bar.height}
+							class="bar"
+							aria-hidden="true"
+						/>
+						<!-- `role="cell"` (not `button`): the target only reveals a detail
+						     string on hover/focus (see `detailFor`/`activeIndex` below) rather
+						     than performing an action, so `role="button"` would misrepresent it
+						     as actionable to assistive tech. Nesting it in `role="row"` inside
+						     `role="table"` above gives every bar correct, non-actionable
+						     "one read-only table cell per day" semantics, while `tabindex="0"`
+						     + `aria-label` keep it individually keyboard-focusable and
+						     screen-reader-nameable. -->
+						<rect
+							x={bar.x + MARGIN_LEFT}
+							y={MARGIN_TOP}
+							width={bar.width}
+							height={PLOT_HEIGHT}
+							class="hit"
+							tabindex="0"
+							role="cell"
+							aria-label={detailFor(index)}
+							onpointerenter={() => activate(index)}
+							onpointerleave={() => deactivate(index)}
+							onfocus={() => activate(index)}
+							onblur={() => deactivate(index)}
+						/>
+					{/each}
+				</g>
+			</g>
+		</svg>
+
+		<p class="detail" aria-live="polite">
+			{activeIndex !== null ? detailFor(activeIndex) : ''}
+		</p>
+	</div>
+{/if}
+
+<style>
+	.chart-wrapper {
+		display: flex;
+		flex-direction: column;
+		gap: 4px;
+	}
+
+	.chart {
+		width: 100%;
+		height: auto;
+		display: block;
+	}
+
+	.gridline {
+		stroke: rgba(255, 255, 255, 0.08);
+		stroke-width: 1;
+	}
+
+	.y-label {
+		font-size: 9.5px;
+		fill: var(--color-text-tertiary);
+		text-anchor: end;
+		dominant-baseline: middle;
+	}
+
+	.x-label {
+		font-size: 9.5px;
+		fill: var(--color-text-tertiary);
+		text-anchor: middle;
+	}
+
+	.bar {
+		fill: var(--color-sage);
+	}
+
+	.hit {
+		fill: transparent;
+		cursor: pointer;
+	}
+
+	.hit:focus-visible {
+		outline: 2px solid var(--color-sage);
+		outline-offset: -2px;
+	}
+
+	.detail {
+		min-height: 14px;
+		margin: 0;
+		font-size: 12px;
+		color: var(--color-text-secondary);
+		text-align: center;
+	}
+</style>

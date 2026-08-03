@@ -126,6 +126,25 @@ public interface IEventService
     /// <summary>Finishes an active breastfeeding session.</summary>
     public Task<Result<EventRecord>> FinishBreastAsync(Guid userId, Guid eventId, CancellationToken ct = default);
 
+    /// <summary>Returns one <see cref="BreastfeedingDay"/> per Stockholm calendar day in the
+    /// inclusive range <c>[endDate - (days - 1), endDate]</c>, oldest first. Every day in the range
+    /// is present, including days with no completed breastfeed segments (<c>TotalMinutes = 0</c>).
+    /// A completed session's full duration is attributed to the local day its event
+    /// <c>StartTime</c> falls on, even when the session crosses midnight. Active, deleted, and
+    /// non-breastfeed feed events never contribute.</summary>
+    /// <param name="userId">The caller, for household authorization.</param>
+    /// <param name="babyId">The baby to summarize.</param>
+    /// <param name="endDate">The last (most recent) Stockholm calendar day in the range.</param>
+    /// <param name="days">The number of trailing days to return; the caller validates this against
+    /// the endpoint's supported set (7/30/90) before calling.</param>
+    /// <param name="ct">Cancellation token.</param>
+    public Task<Result<IReadOnlyList<BreastfeedingDay>>> GetBreastfeedingHistoryAsync(
+        Guid userId,
+        Guid babyId,
+        DateOnly endDate,
+        int days,
+        CancellationToken ct = default);
+
     /// <summary>Logs the shared once-per-Stockholm-day vitamin D dose (fixed
     /// <see cref="VitaminDData.DailyDrops"/> drops), timestamped at server time. Returns a conflict
     /// when a non-deleted dose already exists for this baby on the current Stockholm date

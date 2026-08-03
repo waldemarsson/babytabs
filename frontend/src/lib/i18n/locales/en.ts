@@ -305,6 +305,25 @@ export const en = {
 			title: 'Edit weight',
 			deleteWeight: 'Delete weight',
 			deleteConfirmPrompt: 'Delete this weight? This cannot be undone.'
+		},
+		breastfeeding: {
+			title: 'Breastfeeding',
+			chartAriaLabel: 'Breastfeeding minutes per day',
+			// The accessible name/visible detail for one bar — the pre-formatted short date from
+			// `breastfeeding-chart.ts` (data, not copy, so it stays outside this dictionary — see
+			// weight-chart.ts's identical `formatAxisDate` precedent) paired with the translated
+			// duration string from `formatDuration`.
+			barDetail: (date: string, duration: string) => `${date}: ${duration}`,
+			range: {
+				sevenDays: '7 days',
+				thirtyDays: '30 days',
+				ninetyDays: '90 days'
+			},
+			empty: {
+				title: 'No breastfeeding sessions yet',
+				subtitle: 'Completed sessions in this range will show up here as a daily chart.'
+			},
+			error: 'Could not load the breastfeeding history.'
 		}
 	},
 	settings: {
