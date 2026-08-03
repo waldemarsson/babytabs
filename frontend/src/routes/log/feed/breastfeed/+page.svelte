@@ -3,7 +3,7 @@
 	import { resolve } from '$app/paths';
 	import BreastStartButtons from '$lib/components/BreastStartButtons.svelte';
 	import Button from '$lib/components/Button.svelte';
-	import LogScreenHeader from '$lib/components/LogScreenHeader.svelte';
+	import PageHeader from '$lib/components/PageHeader.svelte';
 	import SavedConfirmation from '$lib/components/SavedConfirmation.svelte';
 	import Spinner from '$lib/components/Spinner.svelte';
 	import {
@@ -250,9 +250,9 @@
 {#if status === 'ready' && baby}
 	<div class="screen" class:saved-screen={step === 'saved'}>
 		{#if step === 'side'}
-			<LogScreenHeader
-				babyName={baby.name}
+			<PageHeader
 				title={t().log.breastfeed.sideTitle}
+				context={t().log.nowContext(baby.name)}
 				onback={handleBack}
 			/>
 			<BreastStartButtons

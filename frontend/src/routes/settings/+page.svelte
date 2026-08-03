@@ -2,7 +2,7 @@
 	import { goto } from '$app/navigation';
 	import { resolve } from '$app/paths';
 	import Avatar from '$lib/components/Avatar.svelte';
-	import BackButton from '$lib/components/BackButton.svelte';
+	import PageHeader from '$lib/components/PageHeader.svelte';
 	import { getMe, type MeResponse } from '$lib/auth';
 	import { requireOnboardedUser } from '$lib/guard';
 	import { t } from '$lib/i18n/state.svelte';
@@ -48,8 +48,7 @@
 {#if status === 'ready' && me}
 	<div class="screen">
 		<div class="content">
-			<BackButton onclick={goBack} />
-			<h1>{t().settings.home.title}</h1>
+			<PageHeader title={t().settings.home.title} onback={goBack} />
 
 			<div class="identity-row">
 				<Avatar initial={(me.name ?? me.email)[0]?.toUpperCase() ?? '?'} size={48} fontSize={18} />
@@ -119,7 +118,7 @@
 {:else if status === 'error'}
 	<div class="screen">
 		<div class="content">
-			<BackButton onclick={goBack} />
+			<PageHeader title={t().settings.home.title} onback={goBack} />
 			<p role="alert" class="error">{errorMessage}</p>
 		</div>
 	</div>
@@ -132,13 +131,6 @@
 		flex-direction: column;
 		gap: 20px;
 		padding: 60px 20px 40px;
-	}
-
-	h1 {
-		font-size: 24px;
-		font-weight: 800;
-		color: var(--color-text-primary);
-		margin: 0;
 	}
 
 	.identity-row {

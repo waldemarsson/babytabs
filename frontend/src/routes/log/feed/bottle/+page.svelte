@@ -2,7 +2,7 @@
 	import { goto } from '$app/navigation';
 	import { resolve } from '$app/paths';
 	import Button from '$lib/components/Button.svelte';
-	import LogScreenHeader from '$lib/components/LogScreenHeader.svelte';
+	import PageHeader from '$lib/components/PageHeader.svelte';
 	import SavedConfirmation from '$lib/components/SavedConfirmation.svelte';
 	import { getMe, needsOnboarding } from '$lib/auth';
 	import { logBottle } from '$lib/bottles';
@@ -111,7 +111,11 @@
 				onBackToToday={handleBackToToday}
 			/>
 		{:else}
-			<LogScreenHeader babyName={baby.name} title={t().log.bottle.title} onback={handleBack} />
+			<PageHeader
+				title={t().log.bottle.title}
+				context={t().log.nowContext(baby.name)}
+				onback={handleBack}
+			/>
 			<div class="grid">
 				{#each PRESET_AMOUNTS as amount (amount)}
 					<button

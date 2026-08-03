@@ -3,7 +3,7 @@
 	import { resolve } from '$app/paths';
 	import Avatar from '$lib/components/Avatar.svelte';
 	import BabyForm from '$lib/components/BabyForm.svelte';
-	import BackButton from '$lib/components/BackButton.svelte';
+	import PageHeader from '$lib/components/PageHeader.svelte';
 	import { requireOnboardedUser } from '$lib/guard';
 	import { addBaby } from '$lib/babies';
 	import { getCurrentHousehold, type AvatarColor, type HouseholdBaby } from '$lib/households';
@@ -88,8 +88,7 @@
 {#if status === 'ready'}
 	<div class="screen">
 		<div class="content">
-			<BackButton onclick={goBack} />
-			<h1>{t().settings.babies.title}</h1>
+			<PageHeader title={t().settings.babies.title} onback={goBack} />
 
 			<div class="baby-list">
 				{#each babies as baby (baby.id)}
@@ -147,7 +146,7 @@
 {:else if status === 'error'}
 	<div class="screen">
 		<div class="content">
-			<BackButton onclick={goBack} />
+			<PageHeader title={t().settings.babies.title} onback={goBack} />
 			<p role="alert" class="error">{errorMessage}</p>
 		</div>
 	</div>
@@ -160,13 +159,6 @@
 		flex-direction: column;
 		gap: 18px;
 		padding: 60px 20px 40px;
-	}
-
-	h1 {
-		font-size: 24px;
-		font-weight: 800;
-		color: var(--color-text-primary);
-		margin: 0;
 	}
 
 	.baby-list {
