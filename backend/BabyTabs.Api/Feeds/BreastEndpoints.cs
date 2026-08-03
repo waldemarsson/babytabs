@@ -3,6 +3,7 @@ namespace BabyTabs.Api.Feeds;
 using System.Security.Claims;
 using BabyTabs.Api.Events;
 using BabyTabs.Api.Http;
+using BabyTabs.Domain.Common;
 using BabyTabs.Domain.Events;
 
 /// <summary>Maps breastfeed start/switch/finish and recommendation endpoints.</summary>
@@ -14,6 +15,8 @@ public static class BreastEndpoints
         var group = endpoints.MapGroup(string.Empty).RequireAuthorization();
 
         _ = group.MapGet("/babies/{babyId:guid}/feeds/breast/recommendation", GetBreastRecommendationAsync);
+
+        _ = group.MapGet("/babies/{babyId:guid}/feeds/breast/history", GetBreastfeedingHistoryAsync);
 
         _ = group.MapPost("/babies/{babyId:guid}/feeds/breast/start", StartBreastAsync)
             .AddEndpointFilter<AntiforgeryEndpointFilter>();
@@ -47,6 +50,34 @@ public static class BreastEndpoints
         var result = await eventService.GetBreastRecommendationAsync(userId, babyId, cancellationToken);
         return await result.ToHttpResultAsync(recommendation =>
             Task.FromResult(Results.Ok(new BreastRecommendationResponse(recommendation.Side))));
+    }
+
+    private static async Task<IResult> GetBreastfeedingHistoryAsync(
+        Guid babyId,
+        string? endDate,
+        string? days,
+        ClaimsPrincipal user,
+        IEventService eventService,
+        CancellationToken cancellationToken)
+    {
+        if (!user.TryGetUserId(out var userId))
+        {
+            return Results.Unauthorized();
+        }
+
+        if (endDate is null || !DateOnly.TryParseExact(endDate, "yyyy-MM-dd", out var parsedEndDate))
+        {
+            return ValidationException.ForField("endDate", "endDate must be formatted as YYYY-MM-DD.").ToProblem();
+        }
+
+        if (!int.TryParse(days, out var parsedDays) || parsedDays is not (7 or 30 or 90))
+        {
+            return ValidationException.ForField("days", "days must be 7, 30, or 90.").ToProblem();
+        }
+
+        var result = await eventService.GetBreastfeedingHistoryAsync(userId, babyId, parsedEndDate, parsedDays, cancellationToken);
+        return await result.ToHttpResultAsync(history =>
+            Task.FromResult(Results.Ok(history.Select(ToBreastfeedingDayResponse).ToList())));
     }
 
     private static async Task<IResult> StartBreastAsync(
@@ -130,6 +161,9 @@ public static class BreastEndpoints
             Task.FromResult(Results.Ok(EventEndpoints.ToEventResponse(record))));
     }
 
+    private static BreastfeedingDayResponse ToBreastfeedingDayResponse(BreastfeedingDay day) =>
+        new(day.Date, day.TotalMinutes);
+
     private static BreastSessionResponse ToBreastSessionResponse(BreastFeedSummary summary) =>
         new(
             summary.EventId ?? throw new InvalidOperationException("Breastfeed summary event id is required."),
@@ -148,6 +182,12 @@ public sealed record StartBreastRequest(string Side);
 /// <summary>Response body for breastfeed recommendation endpoint.</summary>
 /// <param name="Side">Recommended side, or <see langword="null"/> when no recommendation exists.</param>
 public sealed record BreastRecommendationResponse(string? Side);
+
+/// <summary>Response body for one day of <c>GET /babies/{babyId}/feeds/breast/history</c>.</summary>
+/// <param name="Date">The Stockholm calendar day this total covers.</param>
+/// <param name="TotalMinutes">Sum of completed breastfeed segment durations for events that started
+/// on <paramref name="Date"/>, in whole minutes; zero for a day with no completed sessions.</param>
+public sealed record BreastfeedingDayResponse(DateOnly Date, int TotalMinutes);
 
 /// <summary>Response body for breastfeed start/switch endpoints.</summary>
 /// <param name="EventId">Breastfeed event id.</param>

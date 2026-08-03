@@ -661,6 +661,62 @@ internal sealed class EfEventService(AppDbContext db, TimeProvider timeProvider,
     }
 
     /// <inheritdoc />
+    public async Task<Result<IReadOnlyList<BreastfeedingDay>>> GetBreastfeedingHistoryAsync(
+        Guid userId,
+        Guid babyId,
+        DateOnly endDate,
+        int days,
+        CancellationToken ct = default)
+    {
+        var authorized = await ResolveAuthorizedBabyAsync(userId, babyId, ct);
+        if (!authorized.TryGetValue(out _, out var authError))
+        {
+            return authError;
+        }
+
+        var startDate = endDate.AddDays(-(days - 1));
+        var (rangeStart, _) = AppTimeZone.DayRange(startDate);
+        var (_, rangeEnd) = AppTimeZone.DayRange(endDate);
+
+        // One bounded range query: completed (EndTime set), non-deleted breastfeeds whose event
+        // started within the requested window. The breast/bottle discriminator is filtered in SQL
+        // via jsonb containment, same as LastCompletedBreastFeedsQuery, rather than over-fetching
+        // every feed type in range and testing the discriminator in memory.
+        var rows = await db.Events
+            .AsNoTracking()
+            .Where(e => e.BabyId == babyId && e.Type == EventType.Feed && e.EndTime != null && e.DeletedAt == null
+                && e.StartTime >= rangeStart && e.StartTime < rangeEnd
+                && EF.Functions.JsonContains(e.Data, """{"feedType":"breast"}"""))
+            .Select(e => new SupportingEventRow { Id = e.Id, Type = e.Type, StartTime = e.StartTime, Data = e.Data, LoggedByName = null })
+            .ToListAsync(ct);
+
+        // Raw (unrounded) minutes per Stockholm day, summed across every session that started that
+        // day before rounding once per day — rounding per-session first and summing the rounded
+        // values would drift the daily total away from the sum of actual segment durations.
+        var rawMinutesByDate = new Dictionary<DateOnly, double>();
+        foreach (var row in rows)
+        {
+            var data = EventDataParsing.TryDeserialize<BreastFeedData>(row.Data, logger);
+            if (data is null)
+            {
+                continue;
+            }
+
+            var day = AppTimeZone.ToAppDate(row.StartTime);
+            rawMinutesByDate[day] = rawMinutesByDate.GetValueOrDefault(day) + RawClosedSegmentMinutes(data.Segments);
+        }
+
+        var history = new List<BreastfeedingDay>(days);
+        for (var date = startDate; date <= endDate; date = date.AddDays(1))
+        {
+            var rawMinutes = rawMinutesByDate.GetValueOrDefault(date);
+            history.Add(new BreastfeedingDay(date, (int)Math.Round(rawMinutes)));
+        }
+
+        return history;
+    }
+
+    /// <inheritdoc />
     public async Task<Result<EventRecord>> LogVitaminDAsync(Guid userId, Guid babyId, CancellationToken ct = default)
     {
         var authorized = await ResolveAuthorizedBabyAsync(userId, babyId, ct);
@@ -1063,6 +1119,16 @@ internal sealed class EfEventService(AppDbContext db, TimeProvider timeProvider,
         (int)Math.Round(segments
             .Where(s => s.Side == side && s.EndedAt is not null)
             .Sum(s => (s.EndedAt!.Value - s.StartedAt).TotalMinutes));
+
+    /// <summary>Unrounded total closed-segment minutes across both sides — used by the history
+    /// aggregation, which rounds once per day rather than once per side per session (see
+    /// <see cref="GetBreastfeedingHistoryAsync"/>). An open (paused-through or still-active)
+    /// segment never reaches here in practice, since the caller only queries completed events, but
+    /// the <c>EndedAt is not null</c> filter is kept for defense in depth.</summary>
+    private static double RawClosedSegmentMinutes(IReadOnlyList<BreastSegment> segments) =>
+        segments
+            .Where(s => s.EndedAt is not null)
+            .Sum(s => (s.EndedAt!.Value - s.StartedAt).TotalMinutes);
 
     private async Task<EventRecord> MapEventRecordWithLoggedByNameAsync(BabyEvent ev, DateTimeOffset now, CancellationToken ct)
     {
