@@ -152,4 +152,41 @@ describe('BreastfeedingChart', () => {
 			document.body.style.width = '';
 		}
 	});
+
+	it('keeps complete minute labels and every seven-day date label inside a 320px-wide chart', async () => {
+		document.body.style.width = '320px';
+		try {
+			await render(BreastfeedingChart, { days: SEVEN_DAYS });
+
+			const svg = document.querySelector<SVGSVGElement>('svg');
+			if (!svg) throw new Error('no chart svg rendered');
+			const svgBounds = svg.getBoundingClientRect();
+
+			const yLabels = [...svg.querySelectorAll<SVGTextElement>('.y-label')];
+			expect(yLabels.length).toBeGreaterThan(0);
+			for (const label of yLabels) {
+				const bounds = label.getBoundingClientRect();
+				expect(bounds.left).toBeGreaterThanOrEqual(svgBounds.left);
+				expect(bounds.right).toBeLessThanOrEqual(svgBounds.right);
+			}
+
+			const xLabels = [...svg.querySelectorAll<SVGTextElement>('.x-label')];
+			expect(xLabels.map((label) => label.textContent)).toEqual([
+				'Jul 1',
+				'Jul 2',
+				'Jul 3',
+				'Jul 4',
+				'Jul 5',
+				'Jul 6',
+				'Jul 7'
+			]);
+			for (const label of xLabels) {
+				const bounds = label.getBoundingClientRect();
+				expect(bounds.left).toBeGreaterThanOrEqual(svgBounds.left);
+				expect(bounds.right).toBeLessThanOrEqual(svgBounds.right);
+			}
+		} finally {
+			document.body.style.width = '';
+		}
+	});
 });
