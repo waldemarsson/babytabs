@@ -3,7 +3,7 @@
 	import { goto } from '$app/navigation';
 	import { resolve } from '$app/paths';
 	import Button from '$lib/components/Button.svelte';
-	import LogScreenHeader from '$lib/components/LogScreenHeader.svelte';
+	import PageHeader from '$lib/components/PageHeader.svelte';
 	import SavedConfirmation from '$lib/components/SavedConfirmation.svelte';
 	import { getMe, needsOnboarding } from '$lib/auth';
 	import { editEvent } from '$lib/events';
@@ -137,7 +137,11 @@
 				onBackToToday={handleBack}
 			/>
 		{:else}
-			<LogScreenHeader babyName={baby.name} title={t().log.diaper.editTitle} onback={handleBack} />
+			<PageHeader
+				title={t().log.diaper.editTitle}
+				context={t().log.nowContext(baby.name)}
+				onback={handleBack}
+			/>
 			<div class="grid">
 				<button class="tile" class:selected={selected === 'pee'} onclick={() => (selected = 'pee')}>
 					<svg width="26" height="26" viewBox="0 0 26 26">

@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { goto } from '$app/navigation';
 	import { resolve } from '$app/paths';
-	import LogScreenHeader from '$lib/components/LogScreenHeader.svelte';
+	import PageHeader from '$lib/components/PageHeader.svelte';
 	import SavedConfirmation from '$lib/components/SavedConfirmation.svelte';
 	import Spinner from '$lib/components/Spinner.svelte';
 	import { getMe, needsOnboarding } from '$lib/auth';
@@ -94,9 +94,9 @@
 				onBackToToday={handleBackToToday}
 			/>
 		{:else}
-			<LogScreenHeader
-				babyName={baby.name}
+			<PageHeader
 				title={t().log.diaper.title}
+				context={t().log.nowContext(baby.name)}
 				onback={handleBackToToday}
 			/>
 			<div class="grid">

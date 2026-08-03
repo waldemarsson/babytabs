@@ -2,7 +2,7 @@
 	import { goto } from '$app/navigation';
 	import { resolve } from '$app/paths';
 	import BreastStartButtons from '$lib/components/BreastStartButtons.svelte';
-	import LogScreenHeader from '$lib/components/LogScreenHeader.svelte';
+	import PageHeader from '$lib/components/PageHeader.svelte';
 	import BottleIcon from '$lib/components/icons/BottleIcon.svelte';
 	import {
 		stashStartedSession,
@@ -77,7 +77,11 @@
 
 {#if status === 'ready' && baby}
 	<div class="screen">
-		<LogScreenHeader babyName={baby.name} title={t().log.feed.title} onback={handleBack} />
+		<PageHeader
+			title={t().log.feed.title}
+			context={t().log.nowContext(baby.name)}
+			onback={handleBack}
+		/>
 		<BreastStartButtons
 			{suggestedSide}
 			{startingSide}

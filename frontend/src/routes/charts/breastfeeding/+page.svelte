@@ -4,7 +4,7 @@
 	import { appDateString } from '$lib/app-timezone';
 	import { listBreastfeedingHistory, type BreastfeedingHistoryDays } from '$lib/breastfeeding';
 	import type { BreastfeedingDay } from '$lib/breastfeeding-chart';
-	import BackButton from '$lib/components/BackButton.svelte';
+	import PageHeader from '$lib/components/PageHeader.svelte';
 	import BreastfeedingChart from '$lib/components/BreastfeedingChart.svelte';
 	import ChartsTabs from '$lib/components/ChartsTabs.svelte';
 	import Spinner from '$lib/components/Spinner.svelte';
@@ -66,8 +66,7 @@
 {#if status === 'ready' && baby}
 	<div class="screen">
 		<div class="content">
-			<BackButton onclick={goBack} />
-			<h1>{t().charts.title}</h1>
+			<PageHeader title={t().charts.title} onback={goBack} />
 			<ChartsTabs active="breastfeeding" />
 			<div class="breastfeeding-card">
 				<div class="breastfeeding-header">
@@ -106,7 +105,7 @@
 {:else if status === 'error'}
 	<div class="screen">
 		<div class="content">
-			<BackButton onclick={goBack} />
+			<PageHeader title={t().charts.title} onback={goBack} />
 			<p role="alert" class="error">{errorMessage}</p>
 		</div>
 	</div>
@@ -119,12 +118,6 @@
 		flex-direction: column;
 		gap: 18px;
 		padding: 60px 20px 40px;
-	}
-	h1 {
-		font-size: 24px;
-		font-weight: 800;
-		color: var(--color-text-primary);
-		margin: 0;
 	}
 	.breastfeeding-card {
 		background: var(--color-surface);

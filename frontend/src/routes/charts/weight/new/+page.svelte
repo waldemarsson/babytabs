@@ -2,7 +2,7 @@
 	import { goto } from '$app/navigation';
 	import { resolve } from '$app/paths';
 	import Button from '$lib/components/Button.svelte';
-	import LogScreenHeader from '$lib/components/LogScreenHeader.svelte';
+	import PageHeader from '$lib/components/PageHeader.svelte';
 	import SavedConfirmation from '$lib/components/SavedConfirmation.svelte';
 	import { requireOnboardedBaby } from '$lib/guard';
 	import type { HouseholdBaby } from '$lib/households';
@@ -71,9 +71,9 @@
 				onBackToToday={handleBackToCharts}
 			/>
 		{:else}
-			<LogScreenHeader
-				babyName={baby.name}
+			<PageHeader
 				title={t().charts.add.title}
+				context={t().log.nowContext(baby.name)}
 				onback={handleBackToCharts}
 			/>
 			<label class="field">
