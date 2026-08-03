@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { goto } from '$app/navigation';
 	import { resolve } from '$app/paths';
-	import BackButton from '$lib/components/BackButton.svelte';
+	import PageHeader from '$lib/components/PageHeader.svelte';
 	import Button from '$lib/components/Button.svelte';
 	import ChartsTabs from '$lib/components/ChartsTabs.svelte';
 	import WeightChart from '$lib/components/WeightChart.svelte';
@@ -73,8 +73,7 @@
 {#if status === 'ready' && baby}
 	<div class="screen">
 		<div class="content">
-			<BackButton onclick={goBack} />
-			<h1>{t().charts.title}</h1>
+			<PageHeader title={t().charts.title} onback={goBack} />
 			<ChartsTabs active="weight" />
 
 			{#if weightsStatus === 'error'}
@@ -106,7 +105,7 @@
 {:else if status === 'error'}
 	<div class="screen">
 		<div class="content">
-			<BackButton onclick={goBack} />
+			<PageHeader title={t().charts.title} onback={goBack} />
 			<p role="alert" class="error">{errorMessage}</p>
 		</div>
 	</div>
@@ -119,12 +118,6 @@
 		flex-direction: column;
 		gap: 18px;
 		padding: 60px 20px 40px;
-	}
-	h1 {
-		font-size: 24px;
-		font-weight: 800;
-		color: var(--color-text-primary);
-		margin: 0;
 	}
 	.chart-card,
 	.empty-card,

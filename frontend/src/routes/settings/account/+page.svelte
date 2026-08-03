@@ -2,7 +2,7 @@
 	import { goto } from '$app/navigation';
 	import { resolve } from '$app/paths';
 	import Avatar from '$lib/components/Avatar.svelte';
-	import BackButton from '$lib/components/BackButton.svelte';
+	import PageHeader from '$lib/components/PageHeader.svelte';
 	import Button from '$lib/components/Button.svelte';
 	import TextField from '$lib/components/TextField.svelte';
 	import { getMe, logout, updateMe } from '$lib/auth';
@@ -79,8 +79,7 @@
 {#if status !== 'loading'}
 	<div class="screen">
 		<form class="content" onsubmit={submit}>
-			<BackButton onclick={goBack} />
-			<h1>{t().settings.account.title}</h1>
+			<PageHeader title={t().settings.account.title} onback={goBack} />
 
 			<Avatar initial={name[0]?.toUpperCase() ?? '?'} size={56} fontSize={20} />
 
@@ -144,14 +143,6 @@
 		align-items: center;
 		gap: 16px;
 		padding: 60px 20px 40px;
-	}
-
-	h1 {
-		align-self: flex-start;
-		font-size: 24px;
-		font-weight: 800;
-		color: var(--color-text-primary);
-		margin: 0;
 	}
 
 	.field {
