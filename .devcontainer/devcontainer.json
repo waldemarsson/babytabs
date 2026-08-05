@@ -153,6 +153,8 @@
     // Editor for external prompt editing (Ctrl+G) and CLI tools that shell out to $EDITOR
     "EDITOR": "micro",
     "VISUAL": "micro",
+    "TERM": "xterm-256color",
+    "COLORTERM": "truecolor"
   },
   // ======================== VS Code Extensions ========================
   "customizations": {
