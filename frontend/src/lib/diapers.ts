@@ -1,32 +1,47 @@
 import { csrfFetch, parseErrorMessage } from '$lib/auth';
 import type { EventResponse } from '$lib/events';
-import type { DiaperType } from '$lib/types';
+import type { DiaperVariation } from '$lib/types';
 
 const API = '/api/v1';
 
-// mvp.md §10.2's mapping table — the UI's four-tile pick maps onto the two booleans the backend
-// stores.
-const DIAPER_TYPE_BOOLEANS: Record<DiaperType, { pee: boolean; poop: boolean }> = {
-	pee: { pee: true, poop: false },
-	poop: { pee: false, poop: true },
-	both: { pee: true, poop: true },
-	nothing: { pee: false, poop: false }
-};
+export const DIAPER_VARIATIONS: DiaperVariation[] = [
+	{ diaperType: 'pee', size: 'small' },
+	{ diaperType: 'pee', size: 'large' },
+	{ diaperType: 'poop', size: 'small' },
+	{ diaperType: 'poop', size: 'large' },
+	{ diaperType: 'both', size: 'small' },
+	{ diaperType: 'both', size: 'large' },
+	{ diaperType: 'empty', size: null }
+];
 
-export function diaperTypeToBooleans(type: DiaperType): { pee: boolean; poop: boolean } {
-	return DIAPER_TYPE_BOOLEANS[type];
+/** Maps one of the seven fixed UI choices to the API's structured diaper write shape. */
+export function diaperVariationToRequest(variation: DiaperVariation): {
+	pee: boolean;
+	poop: boolean;
+	size: DiaperVariation['size'];
+} {
+	switch (variation.diaperType) {
+		case 'pee':
+			return { pee: true, poop: false, size: variation.size };
+		case 'poop':
+			return { pee: false, poop: true, size: variation.size };
+		case 'both':
+			return { pee: true, poop: true, size: variation.size };
+		case 'empty':
+			return { pee: false, poop: false, size: null };
+	}
 }
 
 export async function logDiaper(
 	babyId: string,
-	pee: boolean,
-	poop: boolean,
+	variation: DiaperVariation,
 	notes?: string
 ): Promise<EventResponse> {
+	const request = diaperVariationToRequest(variation);
 	const res = await csrfFetch(`${API}/babies/${babyId}/diapers`, {
 		method: 'POST',
 		headers: { 'Content-Type': 'application/json' },
-		body: JSON.stringify({ pee, poop, notes: notes ?? null })
+		body: JSON.stringify({ ...request, notes: notes ?? null })
 	});
 	if (!res.ok) {
 		throw new Error(await parseErrorMessage(res));

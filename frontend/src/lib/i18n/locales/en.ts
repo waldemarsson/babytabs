@@ -150,11 +150,11 @@ export const en = {
 			// when the day had both.
 			milliliters: (n: number) => `${n} ml`,
 			feedTotal: (breastMinutes: string, bottleMl: string) => `${breastMinutes} · ${bottleMl}`,
-			// "Nothing" diapers get their own key rather than a third fragment appended by the
-			// formatter: most days have none, and `0 nothing` isn't worth the width.
+			// Empty diapers get their own key rather than a third fragment appended by the formatter:
+			// most days have none, and `0 empty` isn't worth the width.
 			diaperBreakdown: (pee: number, poop: number) => `${pee} pee · ${poop} poop`,
-			diaperBreakdownWithNothing: (pee: number, poop: number, nothing: number) =>
-				`${pee} pee · ${poop} poop · ${nothing} nothing`
+			diaperBreakdownWithEmpty: (pee: number, poop: number, empty: number) =>
+				`${pee} pee · ${poop} poop · ${empty} empty`
 		},
 		// The Sleep/Feed/Diaper status-tile row: each tile is both a status display and its
 		// activity's entry point (see `TodayStatusPanel`), so its label is a bare category word —
@@ -228,7 +228,12 @@ export const en = {
 			pee: 'Pee',
 			poop: 'Poop',
 			both: 'Both',
-			nothing: 'Nothing'
+			empty: 'Empty',
+			sized: (size: string, type: string) => `${size} ${type}`
+		},
+		diaperSize: {
+			small: 'Small',
+			large: 'Large'
 		}
 	},
 	log: {

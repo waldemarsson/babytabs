@@ -6,22 +6,22 @@
 	import PageHeader from '$lib/components/PageHeader.svelte';
 	import SavedConfirmation from '$lib/components/SavedConfirmation.svelte';
 	import { getMe, needsOnboarding } from '$lib/auth';
+	import { DIAPER_VARIATIONS, diaperVariationToRequest } from '$lib/diapers';
 	import { editEvent } from '$lib/events';
 	import { formatDiaperType } from '$lib/format';
 	import { getCurrentHousehold, type HouseholdBaby } from '$lib/households';
-	import type { DiaperType } from '$lib/types';
+	import type { DiaperVariation } from '$lib/types';
 	import { t } from '$lib/i18n/state.svelte';
 
 	type Status = 'loading' | 'ready' | 'saving' | 'saved' | 'error';
 
 	let status: Status = $state('loading');
 	let baby: HouseholdBaby | null = $state(null);
-	let selected: DiaperType = $state('pee');
+
+	let selected: DiaperVariation = $state(DIAPER_VARIATIONS[0]!);
 	let note = $state('');
-	let initialPee = $state(false);
-	let initialPoop = $state(false);
 	let initialNotes = $state('');
-	let savedType: DiaperType | null = $state(null);
+	let savedVariation: DiaperVariation | null = $state(null);
 	let errorMessage = $state('');
 
 	$effect(() => {
@@ -36,16 +36,16 @@
 					return;
 				}
 
-				const peeParam = page.url.searchParams.get('pee');
-				const poopParam = page.url.searchParams.get('poop');
-				if (!peeParam || !poopParam) {
+				const variation = toDiaperVariation(
+					page.url.searchParams.get('diaperType'),
+					page.url.searchParams.get('size')
+				);
+				if (!variation) {
 					goto(resolve('/'));
 					return;
 				}
 
-				initialPee = peeParam === 'true';
-				initialPoop = poopParam === 'true';
-				selected = toDiaperType(initialPee, initialPoop);
+				selected = variation;
 				initialNotes = page.url.searchParams.get('notes') ?? '';
 				note = initialNotes;
 
@@ -68,24 +68,18 @@
 			.catch(() => goto(resolve('/login')));
 	});
 
-	function toDiaperType(pee: boolean, poop: boolean): DiaperType {
-		if (pee && poop) return 'both';
-		if (pee) return 'pee';
-		if (poop) return 'poop';
-		return 'nothing';
-	}
-
-	function toFlags(type: DiaperType): { pee: boolean; poop: boolean } {
-		switch (type) {
-			case 'pee':
-				return { pee: true, poop: false };
-			case 'poop':
-				return { pee: false, poop: true };
-			case 'both':
-				return { pee: true, poop: true };
-			case 'nothing':
-				return { pee: false, poop: false };
+	function toDiaperVariation(
+		diaperType: string | null,
+		size: string | null
+	): DiaperVariation | null {
+		if (diaperType === 'empty' && !size) return { diaperType, size: null };
+		if (
+			(diaperType === 'pee' || diaperType === 'poop' || diaperType === 'both') &&
+			(size === 'small' || size === 'large')
+		) {
+			return { diaperType, size };
 		}
+		return null;
 	}
 
 	async function handleSave() {
@@ -97,17 +91,14 @@
 			goto(resolve('/'));
 			return;
 		}
-		const { pee, poop } = toFlags(selected);
+		const diaperRequest = diaperVariationToRequest(selected);
 		const nextNotes = note.trim();
-		const request: { pee?: boolean; poop?: boolean; notes?: string } = {};
-
-		if (pee !== initialPee) request.pee = pee;
-		if (poop !== initialPoop) request.poop = poop;
-		if (nextNotes !== initialNotes) request.notes = nextNotes;
+		const request =
+			nextNotes === initialNotes ? diaperRequest : { ...diaperRequest, notes: nextNotes };
 
 		try {
 			await editEvent(eventId, request);
-			savedType = selected;
+			savedVariation = selected;
 			status = 'saved';
 		} catch (err) {
 			errorMessage = err instanceof Error ? err.message : String(err);
@@ -128,12 +119,14 @@
 
 {#if status !== 'loading' && baby}
 	<div class="screen" class:saved-screen={status === 'saved'}>
-		{#if status === 'saved' && savedType}
+		{#if status === 'saved' && savedVariation}
 			<SavedConfirmation
 				accentColor="var(--color-sage)"
 				tintBackground="rgba(143,184,168,0.18)"
 				title={t().log.diaper.savedTitle}
-				subtitle={t().log.diaper.saved(formatDiaperType(savedType))}
+				subtitle={t().log.diaper.saved(
+					formatDiaperType(savedVariation.diaperType, savedVariation.size)
+				)}
 				onBackToToday={handleBack}
 			/>
 		{:else}
@@ -143,50 +136,46 @@
 				onback={handleBack}
 			/>
 			<div class="grid">
-				<button class="tile" class:selected={selected === 'pee'} onclick={() => (selected = 'pee')}>
-					<svg width="26" height="26" viewBox="0 0 26 26">
-						<circle cx="13" cy="13" r="10" fill="var(--color-diaper-pee)" />
-					</svg>
-					<span>{t().today.diaperType.pee}</span>
-				</button>
-				<button
-					class="tile"
-					class:selected={selected === 'poop'}
-					onclick={() => (selected = 'poop')}
-				>
-					<svg width="26" height="26" viewBox="0 0 26 26">
-						<circle cx="13" cy="13" r="10" fill="var(--color-diaper-poop)" />
-					</svg>
-					<span>{t().today.diaperType.poop}</span>
-				</button>
-				<button
-					class="tile"
-					class:selected={selected === 'both'}
-					onclick={() => (selected = 'both')}
-				>
-					<svg width="26" height="26" viewBox="0 0 26 26">
-						<circle cx="10" cy="13" r="8" fill="var(--color-diaper-pee)" />
-						<circle cx="16" cy="13" r="8" fill="var(--color-diaper-poop)" opacity="0.9" />
-					</svg>
-					<span>{t().today.diaperType.both}</span>
-				</button>
-				<button
-					class="tile"
-					class:selected={selected === 'nothing'}
-					onclick={() => (selected = 'nothing')}
-				>
-					<svg width="26" height="26" viewBox="0 0 26 26">
-						<circle
-							cx="13"
-							cy="13"
-							r="10"
-							fill="none"
-							stroke="var(--color-text-disabled)"
-							stroke-width="2"
-						/>
-					</svg>
-					<span>{t().today.diaperType.nothing}</span>
-				</button>
+				{#each DIAPER_VARIATIONS as variation (`${variation.diaperType}-${variation.size ?? 'empty'}`)}
+					<button
+						class="tile"
+						class:selected={selected.diaperType === variation.diaperType &&
+							selected.size === variation.size}
+						aria-label={formatDiaperType(variation.diaperType, variation.size)}
+						disabled={status === 'saving'}
+						onclick={() => (selected = variation)}
+					>
+						{#if variation.diaperType === 'both'}
+							<svg width="26" height="26" viewBox="0 0 26 26">
+								<circle cx="10" cy="13" r="8" fill="var(--color-diaper-pee)" />
+								<circle cx="16" cy="13" r="8" fill="var(--color-diaper-poop)" opacity="0.9" />
+							</svg>
+						{:else if variation.diaperType === 'empty'}
+							<svg width="26" height="26" viewBox="0 0 26 26">
+								<circle
+									cx="13"
+									cy="13"
+									r="10"
+									fill="none"
+									stroke="var(--color-text-disabled)"
+									stroke-width="2"
+								/>
+							</svg>
+						{:else}
+							<svg width="26" height="26" viewBox="0 0 26 26">
+								<circle
+									cx="13"
+									cy="13"
+									r="10"
+									fill={variation.diaperType === 'pee'
+										? 'var(--color-diaper-pee)'
+										: 'var(--color-diaper-poop)'}
+								/>
+							</svg>
+						{/if}
+						<span>{formatDiaperType(variation.diaperType, variation.size)}</span>
+					</button>
+				{/each}
 			</div>
 			<label class="note-field">
 				<span class="note-label">{t().log.diaper.noteLabel}</span>

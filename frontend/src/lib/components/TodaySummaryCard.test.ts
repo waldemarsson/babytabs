@@ -63,7 +63,7 @@ describe('TodaySummaryCard', () => {
 				rows: [
 					{ kind: 'sleep', total: '14h 25m', breakdown: '12 naps' },
 					{ kind: 'feed', total: '3h 45m · 1250 ml', breakdown: '14 feeds' },
-					{ kind: 'diapers', total: '18', breakdown: '9 pee · 7 poop · 2 nothing' }
+					{ kind: 'diapers', total: '18', breakdown: '9 pee · 7 poop · 2 empty' }
 				]
 			});
 

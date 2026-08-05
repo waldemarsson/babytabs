@@ -15,6 +15,7 @@ import type {
 import type { HouseholdPreferences } from '$lib/households';
 import type {
 	ActiveBreastfeed,
+	DiaperSize,
 	DiaperType,
 	EventDetail,
 	FeedDetail,
@@ -29,7 +30,7 @@ export interface TodayViewModel {
 	activeBreastfeed: ActiveBreastfeed | null;
 	lastSleep: { durationMinutes: number; endedAt: string } | null;
 	lastFeed: { detail: FeedDetail; at: string } | null;
-	lastDiaper: { diaperType: DiaperType; at: string } | null;
+	lastDiaper: { diaperType: DiaperType; size: DiaperSize | null; at: string } | null;
 	diaperCounts: DiaperCounts;
 	vitaminD: VitaminDSummary | null;
 	/** Today's timeline, newest first. */
@@ -325,7 +326,7 @@ function toEventDetail(detail: EventDetailResponse): EventDetail {
 				rightMinutes: detail.rightMinutes
 			};
 		case 'diaper':
-			return { kind: 'diaper', diaperType: detail.diaperType };
+			return { kind: 'diaper', diaperType: detail.diaperType, size: detail.size };
 		case 'vitaminD':
 			return { kind: 'vitaminD', drops: detail.drops };
 	}

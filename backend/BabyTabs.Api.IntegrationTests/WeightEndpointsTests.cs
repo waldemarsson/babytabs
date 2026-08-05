@@ -207,7 +207,7 @@ public class WeightEndpointsTests : IClassFixture<AuthApiFactory>
         var (client, babyId) = await SignInWithBabyAsync();
         var today = AppTimeZone.ToAppDate(DateTimeOffset.UtcNow).ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture);
         _ = await PostWithCsrfAsync(client, $"/api/v1/babies/{babyId}/weights", new { measuredOn = today, grams = 4200 });
-        _ = await PostWithCsrfAsync(client, $"/api/v1/babies/{babyId}/diapers", new { pee = true, poop = false });
+        _ = await PostWithCsrfAsync(client, $"/api/v1/babies/{babyId}/diapers", new { pee = true, poop = false, size = "small" });
 
         var events = await client.GetAsync($"/api/v1/babies/{babyId}/events?date={today}", TestContext.Current.CancellationToken);
 
@@ -221,7 +221,7 @@ public class WeightEndpointsTests : IClassFixture<AuthApiFactory>
     public async Task GetToday_Should_BeByteIdentical_WithAndWithoutAWeightLoggedToday()
     {
         var (client, babyId) = await SignInWithBabyAsync();
-        _ = await PostWithCsrfAsync(client, $"/api/v1/babies/{babyId}/diapers", new { pee = true, poop = false });
+        _ = await PostWithCsrfAsync(client, $"/api/v1/babies/{babyId}/diapers", new { pee = true, poop = false, size = "small" });
         var before = await client.GetAsync($"/api/v1/babies/{babyId}/today", TestContext.Current.CancellationToken);
         var beforeBody = await before.Content.ReadAsStringAsync(TestContext.Current.CancellationToken);
 

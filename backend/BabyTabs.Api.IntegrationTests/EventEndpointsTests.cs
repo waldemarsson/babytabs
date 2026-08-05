@@ -309,13 +309,13 @@ public class EventEndpointsTests : IClassFixture<AuthApiFactory>
         var first = await PostWithCsrfAsync(
             ownerClient,
             $"/api/v1/babies/{baby!.Id}/diapers",
-            new { pee = true, poop = false, changedAt = "2026-07-02T08:00:00Z" });
+            new { pee = true, poop = false, size = "small", changedAt = "2026-07-02T08:00:00Z" });
         Assert.Equal(HttpStatusCode.OK, first.StatusCode);
 
         var second = await PostWithCsrfAsync(
             partnerClient,
             $"/api/v1/babies/{baby.Id}/diapers",
-            new { pee = false, poop = true, changedAt = "2026-07-02T09:00:00Z" });
+            new { pee = false, poop = true, size = "small", changedAt = "2026-07-02T09:00:00Z" });
         Assert.Equal(HttpStatusCode.OK, second.StatusCode);
 
         var response = await ownerClient.GetAsync($"/api/v1/babies/{baby.Id}/events?date=2026-07-02", TestContext.Current.CancellationToken);
@@ -491,6 +491,68 @@ public class EventEndpointsTests : IClassFixture<AuthApiFactory>
         Assert.Equal("edited", updatedEvent.Notes);
         var updatedDetail = Assert.IsType<BottleDetailResponse>(updatedEvent.Detail);
         Assert.Equal(120, updatedDetail.AmountMl);
+    }
+
+    [Fact]
+    public async Task PatchEvent_Should_EditDiaperSizeAndReturnStructuredDiaperDetail()
+    {
+        var (client, babyId) = await SignInWithBabyAsync();
+        var timestamp = new DateTimeOffset(2026, 7, 2, 10, 0, 0, TimeSpan.Zero);
+        var eventId = await SeedEventAsync(
+            babyId,
+            EventType.Diaper,
+            timestamp,
+            timestamp,
+            """{"pee":true,"poop":false}""");
+
+        var largeBoth = await PatchWithCsrfAsync(
+            client,
+            $"/api/v1/events/{eventId}",
+            new { pee = true, poop = true, size = "large" });
+
+        Assert.Equal(HttpStatusCode.OK, largeBoth.StatusCode);
+        var largeBody = await largeBoth.Content.ReadFromJsonAsync<EventResponse>(
+            AuthApiFactory.JsonOptions,
+            TestContext.Current.CancellationToken);
+        var largeDetail = Assert.IsType<DiaperDetailResponse>(largeBody!.Detail);
+        Assert.Equal("both", largeDetail.DiaperType);
+        Assert.Equal(DiaperSize.Large, largeDetail.Size);
+
+        var empty = await PatchWithCsrfAsync(
+            client,
+            $"/api/v1/events/{eventId}",
+            new { pee = false, poop = false, size = (string?)null });
+
+        Assert.Equal(HttpStatusCode.OK, empty.StatusCode);
+        var emptyBody = await empty.Content.ReadFromJsonAsync<EventResponse>(
+            AuthApiFactory.JsonOptions,
+            TestContext.Current.CancellationToken);
+        var emptyDetail = Assert.IsType<DiaperDetailResponse>(emptyBody!.Detail);
+        Assert.Equal("empty", emptyDetail.DiaperType);
+        Assert.Null(emptyDetail.Size);
+    }
+
+    [Fact]
+    public async Task PatchEvent_Should_UpdateOnlyDiaperSize_ForExistingPeeDiaper()
+    {
+        var (client, babyId) = await SignInWithBabyAsync();
+        var timestamp = new DateTimeOffset(2026, 7, 2, 10, 0, 0, TimeSpan.Zero);
+        var eventId = await SeedEventAsync(
+            babyId,
+            EventType.Diaper,
+            timestamp,
+            timestamp,
+            """{"pee":true,"poop":false}""");
+
+        var patch = await PatchWithCsrfAsync(client, $"/api/v1/events/{eventId}", new { size = "large" });
+
+        Assert.Equal(HttpStatusCode.OK, patch.StatusCode);
+        var body = await patch.Content.ReadFromJsonAsync<EventResponse>(
+            AuthApiFactory.JsonOptions,
+            TestContext.Current.CancellationToken);
+        var detail = Assert.IsType<DiaperDetailResponse>(body!.Detail);
+        Assert.Equal("pee", detail.DiaperType);
+        Assert.Equal(DiaperSize.Large, detail.Size);
     }
 
     [Fact]

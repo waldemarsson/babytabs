@@ -242,11 +242,15 @@ public class EventServiceTests : IClassFixture<AuthApiFactory>
     }
 
     [Theory]
-    [InlineData(true, false, "pee")]
-    [InlineData(false, true, "poop")]
-    [InlineData(true, true, "both")]
-    [InlineData(false, false, "nothing")]
-    public async Task GetTodayAsync_Should_MapDiaperTypeCorrectly(bool pee, bool poop, string expected)
+    [InlineData(true, false, "pee", DiaperSize.Small)]
+    [InlineData(false, true, "poop", DiaperSize.Small)]
+    [InlineData(true, true, "both", DiaperSize.Small)]
+    [InlineData(false, false, "empty", null)]
+    public async Task GetTodayAsync_Should_ProjectLegacyDiaperDataCorrectly(
+        bool pee,
+        bool poop,
+        string expected,
+        DiaperSize? expectedSize)
     {
         var (userId, babyId) = await CreateUserWithBabyAsync();
         var at = DateTimeOffset.UtcNow.AddMinutes(-20);
@@ -258,6 +262,7 @@ public class EventServiceTests : IClassFixture<AuthApiFactory>
 
         Assert.True(result.TryGetValue(out var summary, out _));
         Assert.Equal(expected, summary.LastDiaper!.DiaperType);
+        Assert.Equal(expectedSize, summary.LastDiaper.Size);
     }
 
     [Fact]
@@ -302,7 +307,15 @@ public class EventServiceTests : IClassFixture<AuthApiFactory>
         using var scope = _factory.Services.CreateScope();
         var service = scope.ServiceProvider.GetRequiredService<IEventService>();
 
-        var result = await service.LogDiaperAsync(userId, babyId, pee: true, poop: false, changedAt: null, notes: "wet through", TestContext.Current.CancellationToken);
+        var result = await service.LogDiaperAsync(
+            userId,
+            babyId,
+            pee: true,
+            poop: false,
+            size: DiaperSize.Small,
+            changedAt: null,
+            notes: "wet through",
+            ct: TestContext.Current.CancellationToken);
 
         Assert.True(result.TryGetValue(out var record, out _));
         Assert.Equal(EventType.Diaper, record.Type);
@@ -326,7 +339,15 @@ public class EventServiceTests : IClassFixture<AuthApiFactory>
         using var scope = _factory.Services.CreateScope();
         var service = scope.ServiceProvider.GetRequiredService<IEventService>();
 
-        var result = await service.LogDiaperAsync(userId, babyId, pee: false, poop: true, changedAt, notes: null, TestContext.Current.CancellationToken);
+        var result = await service.LogDiaperAsync(
+            userId,
+            babyId,
+            pee: false,
+            poop: true,
+            size: DiaperSize.Small,
+            changedAt,
+            notes: null,
+            ct: TestContext.Current.CancellationToken);
 
         Assert.True(result.TryGetValue(out var record, out _));
         Assert.Equal(changedAt, record.StartTime);
@@ -340,7 +361,15 @@ public class EventServiceTests : IClassFixture<AuthApiFactory>
         using var scope = _factory.Services.CreateScope();
         var service = scope.ServiceProvider.GetRequiredService<IEventService>();
 
-        var result = await service.LogDiaperAsync(userId, Guid.NewGuid(), true, false, null, null, TestContext.Current.CancellationToken);
+        var result = await service.LogDiaperAsync(
+            userId,
+            Guid.NewGuid(),
+            true,
+            false,
+            DiaperSize.Small,
+            null,
+            null,
+            TestContext.Current.CancellationToken);
 
         Assert.False(result.TryGetValue(out _, out var error));
         _ = Assert.IsType<NotFoundException>(error);
@@ -354,7 +383,15 @@ public class EventServiceTests : IClassFixture<AuthApiFactory>
         using var scope = _factory.Services.CreateScope();
         var service = scope.ServiceProvider.GetRequiredService<IEventService>();
 
-        var result = await service.LogDiaperAsync(outsiderId, babyId, true, false, null, null, TestContext.Current.CancellationToken);
+        var result = await service.LogDiaperAsync(
+            outsiderId,
+            babyId,
+            true,
+            false,
+            DiaperSize.Small,
+            null,
+            null,
+            TestContext.Current.CancellationToken);
 
         Assert.False(result.TryGetValue(out _, out var error));
         _ = Assert.IsType<ForbiddenException>(error);
@@ -1398,11 +1435,12 @@ public class EventServiceTests : IClassFixture<AuthApiFactory>
         Assert.True(result.TryGetValue(out var updated, out _));
         Assert.Equal(string.Empty, updated.Notes);
         var detail = Assert.IsType<DiaperDetailRecord>(updated.Detail);
-        Assert.Equal("nothing", detail.DiaperType);
+        Assert.Equal("empty", detail.DiaperType);
+        Assert.Null(detail.Size);
 
         var today = await service.GetTodayAsync(userId, babyId, ct: TestContext.Current.CancellationToken);
         Assert.True(today.TryGetValue(out var summary, out _));
-        Assert.Equal("nothing", summary.LastDiaper!.DiaperType);
+        Assert.Equal("empty", summary.LastDiaper!.DiaperType);
         Assert.Equal(new DiaperCounts(1, 0, 0, 1), summary.DiaperCounts);
 
         using var verifyScope = _factory.Services.CreateScope();
@@ -1410,6 +1448,133 @@ public class EventServiceTests : IClassFixture<AuthApiFactory>
         var persisted = await db.Events.SingleAsync(ev => ev.Id == eventId, TestContext.Current.CancellationToken);
         Assert.True((persisted.UpdatedAt - expectedUpdatedAt).Duration() < TimeSpan.FromMilliseconds(1));
         Assert.Null(persisted.DeletedAt);
+    }
+
+    [Fact]
+    public async Task EditEventAsync_Should_ChangeDiaperSizeAndContents()
+    {
+        var (userId, babyId) = await CreateUserWithBabyAsync();
+        var at = _factory.TimeProvider.GetUtcNow();
+        var eventId = await SeedEventAndGetIdAsync(
+            babyId,
+            userId,
+            EventType.Diaper,
+            at,
+            at,
+            SerializeDiaperData(new DiaperData(true, false, DiaperSize.Large)));
+        using var scope = _factory.Services.CreateScope();
+        var service = scope.ServiceProvider.GetRequiredService<IEventService>();
+
+        var smallPoop = await service.EditEventAsync(
+            userId,
+            eventId,
+            startTime: null,
+            endTime: null,
+            notes: null,
+            pee: false,
+            poop: true,
+            amountMl: null,
+            measuredOn: null,
+            grams: null,
+            segments: null,
+            diaperSize: DiaperSize.Small,
+            ct: TestContext.Current.CancellationToken);
+
+        Assert.True(smallPoop.TryGetValue(out var smallRecord, out _));
+        var smallDetail = Assert.IsType<DiaperDetailRecord>(smallRecord.Detail);
+        Assert.Equal("poop", smallDetail.DiaperType);
+        Assert.Equal(DiaperSize.Small, smallDetail.Size);
+
+        var largeBoth = await service.EditEventAsync(
+            userId,
+            eventId,
+            startTime: null,
+            endTime: null,
+            notes: null,
+            pee: true,
+            poop: true,
+            amountMl: null,
+            measuredOn: null,
+            grams: null,
+            segments: null,
+            diaperSize: DiaperSize.Large,
+            ct: TestContext.Current.CancellationToken);
+
+        Assert.True(largeBoth.TryGetValue(out var largeRecord, out _));
+        var largeDetail = Assert.IsType<DiaperDetailRecord>(largeRecord.Detail);
+        Assert.Equal("both", largeDetail.DiaperType);
+        Assert.Equal(DiaperSize.Large, largeDetail.Size);
+    }
+
+    [Fact]
+    public async Task EditEventAsync_Should_RequireSizeWhenChangingEmptyDiaperToNonEmptyAndClearItWhenEmpty()
+    {
+        var (userId, babyId) = await CreateUserWithBabyAsync();
+        var at = _factory.TimeProvider.GetUtcNow();
+        var eventId = await SeedEventAndGetIdAsync(
+            babyId,
+            userId,
+            EventType.Diaper,
+            at,
+            at,
+            SerializeDiaperData(new DiaperData(false, false, DiaperSize.Large)));
+        using var scope = _factory.Services.CreateScope();
+        var service = scope.ServiceProvider.GetRequiredService<IEventService>();
+
+        var missingSize = await service.EditEventAsync(
+            userId,
+            eventId,
+            null,
+            null,
+            null,
+            true,
+            null,
+            null,
+            null,
+            null,
+            null,
+            diaperSize: null,
+            ct: TestContext.Current.CancellationToken);
+
+        Assert.False(missingSize.TryGetValue(out _, out var missingSizeError));
+        var validation = Assert.IsType<ValidationException>(missingSizeError);
+        Assert.True(validation.Failures?.ContainsKey("size"));
+
+        var largePee = await service.EditEventAsync(
+            userId,
+            eventId,
+            null,
+            null,
+            null,
+            true,
+            null,
+            null,
+            null,
+            null,
+            null,
+            diaperSize: DiaperSize.Large,
+            ct: TestContext.Current.CancellationToken);
+        Assert.True(largePee.TryGetValue(out _, out _));
+
+        var emptied = await service.EditEventAsync(
+            userId,
+            eventId,
+            null,
+            null,
+            null,
+            false,
+            false,
+            null,
+            null,
+            null,
+            null,
+            diaperSize: null,
+            ct: TestContext.Current.CancellationToken);
+
+        Assert.True(emptied.TryGetValue(out var emptyRecord, out _));
+        var detail = Assert.IsType<DiaperDetailRecord>(emptyRecord.Detail);
+        Assert.Equal("empty", detail.DiaperType);
+        Assert.Null(detail.Size);
     }
 
     [Fact]
