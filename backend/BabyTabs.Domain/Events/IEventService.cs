@@ -37,6 +37,7 @@ public interface IEventService
         Guid babyId,
         bool pee,
         bool poop,
+        DiaperSize? size,
         DateTimeOffset? changedAt,
         string? notes,
         CancellationToken ct = default);
@@ -83,6 +84,22 @@ public interface IEventService
         DateOnly? measuredOn,
         int? grams,
         IReadOnlyList<BreastSegment>? segments,
+        CancellationToken ct = default);
+
+    /// <summary>Edits mutable event fields by id, including the size of a diaper's contents.</summary>
+    public Task<Result<EventRecord>> EditEventAsync(
+        Guid userId,
+        Guid eventId,
+        DateTimeOffset? startTime,
+        DateTimeOffset? endTime,
+        string? notes,
+        bool? pee,
+        bool? poop,
+        int? amountMl,
+        DateOnly? measuredOn,
+        int? grams,
+        IReadOnlyList<BreastSegment>? segments,
+        DiaperSize? diaperSize,
         CancellationToken ct = default);
 
     /// <summary>Logs a weight measurement (growth tracking). <paramref name="measuredOn"/> must

@@ -277,7 +277,15 @@ public class HouseholdServiceTests : IClassFixture<AuthApiFactory>
         Assert.True(joined.TryGetValue(out _, out _));
         var addBaby = await service.AddBabyAsync(ownerId, "Nova", new DateOnly(2026, 1, 1), AvatarColor.Blue, TestContext.Current.CancellationToken);
         Assert.True(addBaby.TryGetValue(out var baby, out _));
-        var logged = await eventService.LogDiaperAsync(memberId, baby.Id, true, false, null, null, TestContext.Current.CancellationToken);
+        var logged = await eventService.LogDiaperAsync(
+            memberId,
+            baby.Id,
+            true,
+            false,
+            DiaperSize.Small,
+            null,
+            null,
+            TestContext.Current.CancellationToken);
         Assert.True(logged.TryGetValue(out var loggedEvent, out _));
 
         var removed = await service.RemoveMemberAsync(ownerId, memberId, TestContext.Current.CancellationToken);

@@ -6,8 +6,8 @@
 	import Spinner from '$lib/components/Spinner.svelte';
 	import { getMe, needsOnboarding } from '$lib/auth';
 	import { getCurrentHousehold, type HouseholdBaby } from '$lib/households';
-	import { diaperTypeToBooleans, logDiaper } from '$lib/diapers';
-	import type { DiaperType } from '$lib/types';
+	import { DIAPER_VARIATIONS, logDiaper } from '$lib/diapers';
+	import type { DiaperVariation } from '$lib/types';
 	import { formatDiaperType } from '$lib/format';
 	import { t } from '$lib/i18n/state.svelte';
 
@@ -15,8 +15,9 @@
 
 	let status: Status = $state('loading');
 	let baby: HouseholdBaby | null = $state(null);
-	let savedType: DiaperType | null = $state(null);
-	let savingType: DiaperType | null = $state(null);
+
+	let savedVariation: DiaperVariation | null = $state(null);
+	let savingVariation: DiaperVariation | null = $state(null);
 	let noteOpen = $state(false);
 	let note = $state('');
 	let errorMessage = $state('');
@@ -52,23 +53,22 @@
 			.catch(() => goto(resolve('/login')));
 	});
 
-	async function handleLog(diaperType: DiaperType) {
+	async function handleLog(variation: DiaperVariation) {
 		if (!baby || status === 'saving') return;
 		status = 'saving';
-		savingType = diaperType;
+		savingVariation = variation;
 		errorMessage = '';
-		const { pee, poop } = diaperTypeToBooleans(diaperType);
 		const trimmedNote = noteOpen ? note.trim() : '';
 
 		try {
-			await logDiaper(baby.id, pee, poop, trimmedNote || undefined);
-			savedType = diaperType;
+			await logDiaper(baby.id, variation, trimmedNote || undefined);
+			savedVariation = variation;
 			status = 'ready';
 		} catch (err) {
 			errorMessage = err instanceof Error ? err.message : String(err);
 			status = 'error';
 		} finally {
-			savingType = null;
+			savingVariation = null;
 		}
 	}
 
@@ -77,20 +77,22 @@
 	}
 
 	$effect(() => {
-		if (!savedType) return;
+		if (!savedVariation) return;
 		const id = setTimeout(handleBackToToday, 1000);
 		return () => clearTimeout(id);
 	});
 </script>
 
 {#if status !== 'loading' && baby}
-	<div class="screen" class:saved-screen={savedType}>
-		{#if savedType}
+	<div class="screen" class:saved-screen={savedVariation}>
+		{#if savedVariation}
 			<SavedConfirmation
 				accentColor="var(--color-sage)"
 				tintBackground="rgba(143,184,168,0.18)"
 				title={t().log.diaper.savedTitle}
-				subtitle={t().log.diaper.saved(formatDiaperType(savedType))}
+				subtitle={t().log.diaper.saved(
+					formatDiaperType(savedVariation.diaperType, savedVariation.size)
+				)}
 				onBackToToday={handleBackToToday}
 			/>
 		{:else}
@@ -100,54 +102,46 @@
 				onback={handleBackToToday}
 			/>
 			<div class="grid">
-				<button class="tile" disabled={status === 'saving'} onclick={() => handleLog('pee')}>
-					{#if savingType === 'pee'}
-						<Spinner size={26} color="var(--color-diaper-pee)" />
-					{:else}
-						<svg width="26" height="26" viewBox="0 0 26 26">
-							<circle cx="13" cy="13" r="10" fill="var(--color-diaper-pee)" />
-						</svg>
-					{/if}
-					<span>{t().today.diaperType.pee}</span>
-				</button>
-				<button class="tile" disabled={status === 'saving'} onclick={() => handleLog('poop')}>
-					{#if savingType === 'poop'}
-						<Spinner size={26} color="var(--color-diaper-poop)" />
-					{:else}
-						<svg width="26" height="26" viewBox="0 0 26 26">
-							<circle cx="13" cy="13" r="10" fill="var(--color-diaper-poop)" />
-						</svg>
-					{/if}
-					<span>{t().today.diaperType.poop}</span>
-				</button>
-				<button class="tile" disabled={status === 'saving'} onclick={() => handleLog('both')}>
-					{#if savingType === 'both'}
-						<Spinner size={26} color="var(--color-diaper-poop)" />
-					{:else}
-						<svg width="26" height="26" viewBox="0 0 26 26">
-							<circle cx="10" cy="13" r="8" fill="var(--color-diaper-pee)" />
-							<circle cx="16" cy="13" r="8" fill="var(--color-diaper-poop)" opacity="0.9" />
-						</svg>
-					{/if}
-					<span>{t().today.diaperType.both}</span>
-				</button>
-				<button class="tile" disabled={status === 'saving'} onclick={() => handleLog('nothing')}>
-					{#if savingType === 'nothing'}
-						<Spinner size={26} color="var(--color-text-disabled)" />
-					{:else}
-						<svg width="26" height="26" viewBox="0 0 26 26">
-							<circle
-								cx="13"
-								cy="13"
-								r="10"
-								fill="none"
-								stroke="var(--color-text-disabled)"
-								stroke-width="2"
-							/>
-						</svg>
-					{/if}
-					<span>{t().today.diaperType.nothing}</span>
-				</button>
+				{#each DIAPER_VARIATIONS as variation (`${variation.diaperType}-${variation.size ?? 'empty'}`)}
+					<button
+						class="tile"
+						aria-label={formatDiaperType(variation.diaperType, variation.size)}
+						disabled={status === 'saving'}
+						onclick={() => handleLog(variation)}
+					>
+						{#if savingVariation === variation}
+							<Spinner size={26} color="var(--color-sage)" />
+						{:else if variation.diaperType === 'both'}
+							<svg width="26" height="26" viewBox="0 0 26 26">
+								<circle cx="10" cy="13" r="8" fill="var(--color-diaper-pee)" />
+								<circle cx="16" cy="13" r="8" fill="var(--color-diaper-poop)" opacity="0.9" />
+							</svg>
+						{:else if variation.diaperType === 'empty'}
+							<svg width="26" height="26" viewBox="0 0 26 26">
+								<circle
+									cx="13"
+									cy="13"
+									r="10"
+									fill="none"
+									stroke="var(--color-text-disabled)"
+									stroke-width="2"
+								/>
+							</svg>
+						{:else}
+							<svg width="26" height="26" viewBox="0 0 26 26">
+								<circle
+									cx="13"
+									cy="13"
+									r="10"
+									fill={variation.diaperType === 'pee'
+										? 'var(--color-diaper-pee)'
+										: 'var(--color-diaper-poop)'}
+								/>
+							</svg>
+						{/if}
+						<span>{formatDiaperType(variation.diaperType, variation.size)}</span>
+					</button>
+				{/each}
 			</div>
 			{#if status === 'error'}
 				<p role="alert" class="error">{errorMessage}</p>

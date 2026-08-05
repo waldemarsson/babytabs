@@ -34,7 +34,7 @@ When did the baby last sleep?
 When did the baby last eat?
 Which breast should we start on next?
 When was the last diaper change?
-Was the last diaper pee, poop, both, or nothing?
+Was the last diaper a small or large pee, poop, or both — or empty?
 What has happened today?
 Did my partner already log it?
 ```
@@ -106,7 +106,7 @@ Feeding and diapers need slightly more structure.
 - Sleep: start/stop
 - Bottle feed: amount
 - Breastfeed: one session with one or more breast segments
-- Diaper: `pee` and `poop` booleans
+- Diaper: `pee` and `poop` booleans plus a size for non-empty diapers
 
 ---
 
@@ -167,7 +167,7 @@ Example:
 
 ```text
 15:42  Bottle 90 ml
-15:10  Diaper · Pee
+15:10  Diaper · Small pee
 14:05–15:00  Slept 55 min
 13:40  Breastfed 18 min · L 10 / R 8
 ```
@@ -589,16 +589,20 @@ Stored event example:
 
 ### 10.1 Description
 
-A diaper event records whether the diaper contained:
+A diaper event records one of seven fixed outcomes:
 
 ```text
-Pee
-Poop
-Both
-Nothing
+Small pee
+Large pee
+Small poop
+Large poop
+Small both
+Large both
+Empty
 ```
 
-The data model should use booleans instead of a single enum.
+The data model uses booleans for contents and a size shared by all non-empty
+contents. A `both` diaper therefore cannot have separate pee and poop sizes.
 
 ### 10.2 Diaper Data Model
 
@@ -606,84 +610,79 @@ The data model should use booleans instead of a single enum.
 type DiaperData = {
   pee: boolean;
   poop: boolean;
+  size?: "small" | "large" | null;
   notes?: string;
 };
 ```
+
+`size` is persisted for every new non-empty diaper and is `null` for an empty
+diaper. Existing persisted non-empty diapers without a `size` remain valid and
+are read and edited as `small`; existing empty diapers remain empty.
 
 Mapping:
 
 ```ts
 const diaperOptions = {
-  pee: {
+  smallPee: {
     pee: true,
-    poop: false
+    poop: false,
+    size: "small"
   },
-  poop: {
-    pee: false,
-    poop: true
-  },
-  both: {
+  largePee: {
     pee: true,
-    poop: true
+    poop: false,
+    size: "large"
   },
-  nothing: {
+  smallPoop: {
     pee: false,
-    poop: false
+    poop: true,
+    size: "small"
+  },
+  largePoop: {
+    pee: false,
+    poop: true,
+    size: "large"
+  },
+  smallBoth: {
+    pee: true,
+    poop: true,
+    size: "small"
+  },
+  largeBoth: {
+    pee: true,
+    poop: true,
+    size: "large"
+  },
+  empty: {
+    pee: false,
+    poop: false,
+    size: null
   }
 };
 ```
 
-Stored event examples:
+Persisted diaper data example:
 
-Pee:
-
-```json
-{
-  "type": "diaper",
-  "pee": true,
-  "poop": false
-}
-```
-
-Poop:
-
-```json
-{
-  "type": "diaper",
-  "pee": false,
-  "poop": true
-}
-```
-
-Both:
+Small pee:
 
 ```json
 {
   "type": "diaper",
   "pee": true,
-  "poop": true
-}
-```
-
-Nothing:
-
-```json
-{
-  "type": "diaper",
-  "pee": false,
-  "poop": false
+  "poop": false,
+  "size": "small"
 }
 ```
 
 ### 10.3 Diaper UX
 
-When user taps `Diaper`, show four large buttons:
+When user taps `Diaper`, show seven large buttons:
 
 ```text
-[Pee]
-[Poop]
-[Both]
-[Nothing]
+[Small pee] [Large pee]
+[Small poop] [Large poop]
+[Small both] [Large both]
+[Empty]
 ```
 
 Optional secondary action:
@@ -695,16 +694,16 @@ Add note
 Fast path:
 
 ```text
-Tap Diaper → Tap Pee → Done
+Tap Diaper → Tap Small pee → Done
 ```
 
 Timeline examples:
 
 ```text
-15:10 Diaper · Pee
-13:40 Diaper · Poop
-11:15 Diaper · Pee + poop
-09:30 Diaper · Nothing
+15:10 Diaper · Small pee
+13:40 Diaper · Large poop
+11:15 Diaper · Small both
+09:30 Diaper · Empty
 ```
 
 ### 10.4 Diaper Summary
@@ -716,14 +715,14 @@ Diapers today
 6 total
 5 pee
 2 poop
-1 nothing
+1 empty
 ```
 
 Important:
 
 ```text
-Both increments both pee and poop count.
-Nothing increments only nothing count.
+Both increments both pee and poop count, regardless of size.
+Empty increments only empty count. Counts are not split by size.
 ```
 
 ---
@@ -849,7 +848,8 @@ Benefits:
   "endTime": "2026-07-02T15:10:00Z",
   "data": {
     "pee": true,
-    "poop": false
+    "poop": false,
+    "size": "small"
   }
 }
 ```
@@ -957,7 +957,7 @@ Quick actions
 
 Today
 15:42 Bottle 90 ml
-15:10 Diaper · Pee
+15:10 Diaper · Small pee
 14:05–15:00 Slept 55 min
 13:40 Breastfed 18 min · L 10 / R 8
 ```
@@ -1084,7 +1084,7 @@ If `fedAt` is null, server uses current timestamp.
 ### 15.6 Diapers
 
 ```http
-POST   /api/babies/{babyId}/diapers
+POST   /api/v1/babies/{babyId}/diapers
 ```
 
 Payload:
@@ -1093,18 +1093,30 @@ Payload:
 {
   "pee": true,
   "poop": false,
+  "size": "small",
   "changedAt": null,
   "notes": null
 }
 ```
 
+`size` is required for a non-empty diaper and must be `"small"` or `"large"`.
+For an empty diaper, send `pee: false`, `poop: false`, and `size: null`.
 If `changedAt` is null, server uses current timestamp.
+
+The POST response, `GET /api/v1/babies/{babyId}/today` last-diaper response,
+and `GET /api/v1/babies/{babyId}/events` diaper detail expose lowercase
+`diaperType` (`"pee"`, `"poop"`, `"both"`, or `"empty"`) and `size`
+(`"small"`, `"large"`, or `null` only for `"empty"`). `PATCH
+/api/v1/events/{eventId}` accepts the same diaper fields when editing.
+
+This pre-release change is made in place in `/api/v1`: diaper type/count use
+`empty`, and diaper API projections include `size`.
 
 ### 15.7 Generic Event Management
 
 ```http
-PATCH  /api/events/{eventId}
-DELETE /api/events/{eventId}
+PATCH  /api/v1/events/{eventId}
+DELETE /api/v1/events/{eventId}
 ```
 
 ---
@@ -1167,8 +1179,12 @@ For today:
 Total diapers = all diaper events
 Pee count = events where pee = true
 Poop count = events where poop = true
-Nothing count = events where pee = false and poop = false
+Empty count = events where pee = false and poop = false
 ```
+
+Size does not affect these totals: total counts events, pee and poop each count
+their respective contents (so both counts in each), and empty counts only empty
+events.
 
 ---
 
@@ -1286,7 +1302,7 @@ Implement timeline UI
 
 ```text
 Add diaper quick action
-Add pee/poop/both/nothing modal
+Add seven fixed small/large pee, poop, and both choices plus empty
 Show diaper event in timeline
 Add diaper summary
 ```
@@ -1349,7 +1365,7 @@ Was the last feed bottle or breast?
 How much bottle milk today?
 Which breast should we start on next?
 When was the last diaper?
-Was it pee, poop, both, or nothing?
+Was it a small or large pee, poop, or both — or empty?
 What happened today?
 Who logged each event?
 ```
@@ -1401,7 +1417,7 @@ Start/stop sleep
 Track bottle feeds
 Track breastfeeding with breast switching
 Recommend next breast
-Track diapers as pee/poop booleans
+Track diapers as pee/poop booleans with a small or large size when non-empty
 Show today’s timeline
 Share with partner
 ```
