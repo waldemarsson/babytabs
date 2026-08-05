@@ -269,7 +269,33 @@ export const en = {
 			pause: 'Pause',
 			resume: 'Resume',
 			finish: 'Finish',
-			savedTitle: 'Feed logged'
+			savedTitle: 'Feed logged',
+			// The segment editor. A breastfeed is corrected by editing its segments, not by moving a
+			// session start/end: the totals and the left/right split are derived from the segments,
+			// so those are the only numbers there are to fix.
+			editTitle: 'Edit breastfeed',
+			segmentsLabel: 'Segments',
+			segmentStartLabel: 'Start',
+			segmentEndLabel: 'End',
+			addSegment: 'Add segment',
+			removeSegment: 'Remove segment',
+			noteLabel: 'Note',
+			// The live preview above Save. Pause gaps sit inside the window but outside the total,
+			// so both numbers are shown rather than leaving the difference to be inferred.
+			summary: (window: string, total: string, leftMin: number, rightMin: number) =>
+				`${window} · ${total} · ${en.today.breast.leftAbbr}${leftMin}/${en.today.breast.rightAbbr}${rightMin}`,
+			errors: {
+				empty: 'A session needs at least one segment. Delete the event instead.',
+				// Takes the ceiling as a param rather than importing it: this dictionary is imported by
+				// `i18n/state.svelte`, so importing a lib module here closes a cycle back onto itself
+				// (`locales/en` → … → `format` → `i18n/state.svelte` → `locales/en`) and puts `en` in
+				// its temporal dead zone if the dictionary is ever the module entered first.
+				overMax: (max: number) => `A session can have at most ${max} segments.`,
+				incomplete: (position: number) => `Segment ${position} needs both a start and an end.`,
+				endsBeforeStart: (position: number) => `Segment ${position} ends before it starts.`,
+				overlapping: (position: number) =>
+					`Segment ${position} starts before the previous one ends.`
+			}
 		},
 		sleep: {
 			editTitle: 'Edit sleep',

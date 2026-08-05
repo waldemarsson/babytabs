@@ -120,6 +120,9 @@ public static class EventEndpoints
             request.AmountMl,
             request.MeasuredOn,
             request.Grams,
+            request.Segments is null
+                ? null
+                : [.. request.Segments.Select(s => new BreastSegment(s.Side, s.StartedAt, s.EndedAt))],
             cancellationToken);
         return await result.ToHttpResultAsync(record =>
             Task.FromResult(Results.Ok(ToEventResponse(record))));
@@ -186,7 +189,8 @@ public static class EventEndpoints
             breastfeed.DurationMinutes,
             breastfeed.LeftMinutes,
             breastfeed.RightMinutes,
-            breastfeed.IsActive),
+            breastfeed.IsActive,
+            [.. breastfeed.Segments.Select(s => new BreastSegmentResponse(s.Side, s.StartedAt, s.EndedAt))]),
         DiaperDetailRecord diaper => new DiaperDetailResponse(diaper.DiaperType),
         WeightDetailRecord weight => new WeightDetailResponse(weight.Grams),
         VitaminDDetailRecord vitaminD => new VitaminDDetailResponse(vitaminD.Drops),
@@ -315,7 +319,22 @@ public record BottleDetailResponse(int AmountMl) : EventDetailResponse;
 /// <param name="LeftMinutes">Minutes on the left side.</param>
 /// <param name="RightMinutes">Minutes on the right side.</param>
 /// <param name="IsActive">Whether the session is still ongoing.</param>
-public record BreastfeedDetailResponse(int DurationMinutes, int LeftMinutes, int RightMinutes, bool IsActive) : EventDetailResponse;
+/// <param name="Segments">The session's side segments, oldest first, so a client can prefill the
+/// edit screen without a second fetch. The minute totals above can't be reversed back into
+/// segments — they say nothing about ordering or where the pauses fell.</param>
+public record BreastfeedDetailResponse(
+    int DurationMinutes,
+    int LeftMinutes,
+    int RightMinutes,
+    bool IsActive,
+    IReadOnlyList<BreastSegmentResponse> Segments) : EventDetailResponse;
+
+/// <summary>One side segment within a breastfeeding session.</summary>
+/// <param name="Side"><c>"left"</c> or <c>"right"</c>.</param>
+/// <param name="StartedAt">When this segment started.</param>
+/// <param name="EndedAt">When it ended; <see langword="null"/> while it is the open segment of an
+/// active session.</param>
+public record BreastSegmentResponse(string Side, DateTimeOffset StartedAt, DateTimeOffset? EndedAt);
 
 /// <summary>Diaper timeline detail.</summary>
 /// <param name="DiaperType">One of <c>"pee"</c>, <c>"poop"</c>, <c>"both"</c>, <c>"nothing"</c>.</param>
@@ -339,6 +358,10 @@ public record VitaminDDetailResponse(int Drops) : EventDetailResponse;
 /// <param name="AmountMl">Updated bottle amount for bottle-feed events; <see langword="null"/> leaves unchanged.</param>
 /// <param name="MeasuredOn">Updated measurement date for weight events; <see langword="null"/> leaves unchanged.</param>
 /// <param name="Grams">Updated weight in grams for weight events; <see langword="null"/> leaves unchanged.</param>
+/// <param name="Segments">Replacement segment list for a completed breastfeed event, which also
+/// re-derives that event's start and end; <see langword="null"/> leaves unchanged. A breastfeed's
+/// timing is edited only through this list — <paramref name="StartTime"/> and
+/// <paramref name="EndTime"/> are rejected for every feed.</param>
 public record EditEventRequest(
     DateTimeOffset? StartTime,
     DateTimeOffset? EndTime,
@@ -347,4 +370,14 @@ public record EditEventRequest(
     bool? Poop,
     int? AmountMl,
     DateOnly? MeasuredOn,
-    int? Grams);
+    int? Grams,
+    IReadOnlyList<EditSegmentRequest>? Segments);
+
+/// <summary>One segment within <see cref="EditEventRequest.Segments"/>.</summary>
+/// <param name="Side"><c>"left"</c> or <c>"right"</c>.</param>
+/// <param name="StartedAt">When this segment started.</param>
+/// <param name="EndedAt">When it ended. Nullable on the wire only so that omitting it fails
+/// validation with a message naming the offending segment, rather than failing deserialization
+/// with a framework error the caregiver can do nothing with — every submitted segment must be
+/// closed.</param>
+public record EditSegmentRequest(string Side, DateTimeOffset StartedAt, DateTimeOffset? EndedAt);

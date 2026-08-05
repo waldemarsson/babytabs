@@ -41,7 +41,7 @@
 		type TileStatus,
 		type TodayViewModel
 	} from '$lib/today-view-model';
-	import { timelineDates } from '$lib/app-timezone';
+	import { appDateString, timelineDates } from '$lib/app-timezone';
 	import type { DiaperType, EventDetail, FeedDetail } from '$lib/types';
 	import { startSleep, stopSleep } from '$lib/sleep';
 	import { logVitaminD, logVitaminDWithRecovery } from '$lib/vitamin-d';
@@ -438,10 +438,9 @@
 
 	/** Opens the matching Edit screen, prefilled from the cached response rather than refetched.
 	 *  `Timeline` has already established that this was a tap and not a drag or a long press.
-	 *  Breastfeed and vitamin D rows have no case below: neither has an edit screen (a running
-	 *  breastfeed is edited from its own live screen; vitamin D's only correction path is
-	 *  delete-and-relog), so a tap on either is silently a no-op — long-press deletion still works
-	 *  for both, unaffected by this function. */
+	 *  Vitamin D rows have no case below: they have no edit screen (the only correction path is
+	 *  delete-and-relog), so a tap on one is silently a no-op — long-press deletion still works,
+	 *  unaffected by this function. */
 	function handleEventTap(eventId: string, kind: EventDetail['kind']): void {
 		const event = eventsById[eventId];
 		if (!event) return;
@@ -464,6 +463,21 @@
 				notes: event.notes ?? ''
 			});
 			goto(resolve(`/log/feed/${eventId}?${query.toString()}`));
+			return;
+		}
+
+		if (kind === 'breastfeed' && event.detail.kind === 'breastfeed') {
+			if (event.detail.isActive) {
+				goto(resolve('/log/feed/breastfeed'));
+				return;
+			}
+
+			// The one edit screen that fetches its own event: a segment list is far too large to
+			// round-trip through a query string. It needs the day to fetch, and the backend buckets
+			// an event by the Stockholm day of its start — so deriving the date here reproduces the
+			// same day this row was fetched for, without tracking it alongside `eventsById`.
+			const query = new URLSearchParams({ date: appDateString(new Date(event.startTime)) });
+			goto(resolve(`/log/feed/breastfeed/${eventId}?${query.toString()}`));
 			return;
 		}
 

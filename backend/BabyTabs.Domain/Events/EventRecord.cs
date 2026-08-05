@@ -34,7 +34,17 @@ public sealed record BottleDetailRecord(int AmountMl) : EventDetailRecord;
 /// <param name="LeftMinutes">Minutes on the left side.</param>
 /// <param name="RightMinutes">Minutes on the right side.</param>
 /// <param name="IsActive">Whether the session is still ongoing.</param>
-public sealed record BreastfeedDetailRecord(int DurationMinutes, int LeftMinutes, int RightMinutes, bool IsActive) : EventDetailRecord;
+/// <param name="Segments">The session's side segments, oldest first — the same list the edit path
+/// replaces. Carried on the read model because the minute totals above are lossy: they can't say
+/// which side came first, where the pauses fell, or how a session should be prefilled into an
+/// editor. An active session's open segment appears here with a <see langword="null"/>
+/// <see cref="BreastSegment.EndedAt"/>.</param>
+public sealed record BreastfeedDetailRecord(
+    int DurationMinutes,
+    int LeftMinutes,
+    int RightMinutes,
+    bool IsActive,
+    IReadOnlyList<BreastSegment> Segments) : EventDetailRecord;
 
 /// <summary>Diaper timeline detail.</summary>
 /// <param name="DiaperType">One of <c>"pee"</c>, <c>"poop"</c>, <c>"both"</c>, <c>"nothing"</c>.</param>
