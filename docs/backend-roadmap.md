@@ -197,11 +197,18 @@ resurface after reload; deleted events are excluded from diaper counts, last-fee
 and breast recommendation calculations; editing an event updates the relevant Today summary
 fields immediately without a manual reload.
 
-**Status:** fully shipped. `DELETE` (soft-delete, 204/404/403) and `PATCH` (edits
-`startTime`/`endTime` for sleep, `amountMl` for bottle, `pee`/`poop` for diaper, `notes` for
-all — validates legal fields per event type, 422 for illegal fields or breastfeed events, sets
-`UpdatedAt` on every write) both live. Frontend has per-type edit pages for diaper/bottle/sleep
-reached by tapping a timeline row; breastfeed rows remain long-press-delete only.
+**Status:** fully shipped, and since extended past this deliverable's breastfeed fallback.
+`DELETE` (soft-delete, 204/404/403) and `PATCH` (edits `startTime`/`endTime` for sleep, `amountMl`
+for bottle, `pee`/`poop` for diaper, `segments` for breastfeed, `notes` for all — validates legal
+fields per event type, 422 for illegal fields, sets `UpdatedAt` on every write) both live.
+Frontend has per-type edit pages for diaper/bottle/sleep/breastfeed reached by tapping a timeline
+row.
+
+Breastfeed editing landed later than the rest and works differently: the segment list is the only
+editing surface, and the event's `StartTime`/`EndTime` are re-derived from its first and last
+segment rather than being editable in their own right (`startTime`/`endTime` stay rejected for
+every feed). See architecture.md's "Breastfeed timing is edited through segments" for why, and for
+the validation rules a replacement list must satisfy.
 
 ### R8 — "Who logged it" attribution in timeline/Today responses · depends: R1, R2
 **Goal:** show who logged each event in shared household timelines, per §20.

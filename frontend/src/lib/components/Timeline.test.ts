@@ -169,10 +169,9 @@ describe('Timeline', () => {
 		});
 
 		// The route decides what a tap means; Timeline only reports it. What makes the tap "inert"
-		// for vitamin D is the route's `handleEventTap` having no case for it (mirroring how a
-		// breastfeed row's tap is already a no-op there) — not tested here, since routes have no
-		// browser harness (see the plan's risk note). This asserts Timeline's half of the contract:
-		// the gesture is still reported like any other row's, generically, kind included.
+		// for vitamin D is the route's `handleEventTap` having no case for it — not tested here,
+		// since routes have no browser harness (see the plan's risk note). This asserts Timeline's
+		// half of the contract: the gesture is still reported like any other row's, kind included.
 		it('still reports a tap on a vitamin D row, for the route to ignore', async () => {
 			const onEventTap = vi.fn();
 			await render(Timeline, {
@@ -183,6 +182,47 @@ describe('Timeline', () => {
 			tap('e1');
 
 			expect(onEventTap).toHaveBeenCalledExactlyOnceWith('e1', 'vitaminD');
+		});
+
+		// The route now routes a breastfeed tap to the segment editor (completed) or the live screen
+		// (active). Timeline's side of that is only to report the gesture with the kind attached —
+		// it knows nothing about either destination.
+		it('reports a tap on a breastfeed row, for the route to send to the editor', async () => {
+			const onEventTap = vi.fn();
+			await render(Timeline, {
+				sections: sections([
+					'today',
+					[
+						event({
+							detail: { kind: 'breastfeed', durationMinutes: 25, leftMinutes: 15, rightMinutes: 10 }
+						})
+					]
+				]),
+				onEventTap
+			});
+
+			tap('e1');
+
+			expect(onEventTap).toHaveBeenCalledExactlyOnceWith('e1', 'breastfeed');
+		});
+
+		it('retains long-press-to-delete on a breastfeed row', async () => {
+			const onEventLongPress = vi.fn();
+			await render(Timeline, {
+				sections: sections([
+					'today',
+					[
+						event({
+							detail: { kind: 'breastfeed', durationMinutes: 25, leftMinutes: 15, rightMinutes: 10 }
+						})
+					]
+				]),
+				onEventLongPress
+			});
+
+			await longPress('e1');
+
+			expect(onEventLongPress).toHaveBeenCalledExactlyOnceWith('e1');
 		});
 
 		it('retains long-press-to-delete on a vitamin D row', async () => {

@@ -55,6 +55,14 @@ export interface TodayResponse {
 	vitaminD: VitaminDSummary | null;
 }
 
+/** One side segment of a breastfeeding session. `endedAt` is null only for the open segment of an
+ *  active session — the edit path rejects an unclosed segment. */
+export interface BreastSegment {
+	side: BreastSideName;
+	startedAt: string;
+	endedAt: string | null;
+}
+
 export type EventDetailResponse =
 	| { kind: 'sleep'; durationMinutes: number; isActive: boolean }
 	| { kind: 'bottle'; amountMl: number }
@@ -64,6 +72,10 @@ export type EventDetailResponse =
 			leftMinutes: number;
 			rightMinutes: number;
 			isActive: boolean;
+			/** The session's segments, oldest first. The minute totals above can't be reversed back
+			 *  into these — they say nothing about ordering or where the pauses fell — so the edit
+			 *  screen prefills from here rather than from a second fetch. */
+			segments: BreastSegment[];
 	  }
 	| { kind: 'diaper'; diaperType: 'pee' | 'poop' | 'both' | 'nothing' }
 	| { kind: 'vitaminD'; drops: number };
@@ -109,6 +121,10 @@ export interface EditEventRequest {
 	amountMl?: number;
 	measuredOn?: string;
 	grams?: number;
+	/** Replaces a completed breastfeed session's segments wholesale, which also re-derives that
+	 *  event's start and end. A breastfeed's timing is edited only through this list — `startTime`
+	 *  and `endTime` are rejected for every feed. Every submitted segment must be closed. */
+	segments?: { side: BreastSideName; startedAt: string; endedAt: string }[];
 }
 
 export async function editEvent(
