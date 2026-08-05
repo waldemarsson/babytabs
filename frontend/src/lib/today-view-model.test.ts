@@ -359,7 +359,8 @@ describe('buildTodayViewModel', () => {
 						durationMinutes: 18,
 						leftMinutes: 10,
 						rightMinutes: 8,
-						isActive: false
+						isActive: false,
+						segments: []
 					}
 				})
 			]);

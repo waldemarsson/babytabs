@@ -64,6 +64,13 @@ public interface IEventService
     /// <summary>Edits mutable event fields by id. Any <see langword="null"/> parameter leaves that
     /// field unchanged; <paramref name="notes"/> explicitly clears when set to
     /// <see cref="string.Empty"/>.</summary>
+    /// <remarks><c>segments</c> replaces a completed breastfeed session's segment list wholesale,
+    /// and re-derives the event's <c>StartTime</c> from the first segment's <c>StartedAt</c> and its
+    /// <c>EndTime</c> from the last segment's <c>EndedAt</c>. The segment list is the only editing
+    /// surface for a breastfeed's timing — <c>startTime</c> and <c>endTime</c> stay rejected for
+    /// every feed, so the window and the segments it spans can never be moved independently into
+    /// disagreement. Legal only for a completed breastfeed: a bottle feed, an active session, and
+    /// every non-feed type reject it.</remarks>
     public Task<Result<EventRecord>> EditEventAsync(
         Guid userId,
         Guid eventId,
@@ -75,6 +82,7 @@ public interface IEventService
         int? amountMl,
         DateOnly? measuredOn,
         int? grams,
+        IReadOnlyList<BreastSegment>? segments,
         CancellationToken ct = default);
 
     /// <summary>Logs a weight measurement (growth tracking). <paramref name="measuredOn"/> must
