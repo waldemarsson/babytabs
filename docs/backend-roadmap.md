@@ -46,9 +46,10 @@ which resets on reload and never touches the server) into the real product descr
   deleted_at timestamptz null, notes text null, data jsonb not null`. `type` ∈
   `{sleep, feed, diaper}`. Active event = `end_time is null` (only valid for `sleep` and
   `feed`/breast; bottle/diaper always write both timestamps equal, per §9.1/§11.3).
-- **Diaper data shape** (`mvp.md` §10.2): `{ pee: bool, poop: bool, notes?: string }` — booleans,
-  not an enum. UI mapping (pee/poop/both/nothing → booleans) already implemented client-side in
-  the mock module; keep identical mapping server-side.
+- **Diaper data shape** (`mvp.md` §10.2): `{ pee: bool, poop: bool, size:
+  "small"|"large"|null }` — booleans for contents, with one size shared by all non-empty
+  contents. New non-empty diapers require a size; empty diapers use `null`; legacy non-empty
+  records with no size read as small.
 - **Breastfeed data shape** (`mvp.md` §8.2, §8.5–§8.7): `{ feedType: "breast", recommendedStartSide?:
   "left"|"right"|null, segments: [{ side, startedAt, endedAt? }] }`. Switch = close current open
   segment + open new one, same event. Finish = close current open segment + set `end_time`.
@@ -135,12 +136,13 @@ responses, matching the display rules in §16.
 ### R3 — Diaper endpoint + wire diaper flow · depends: R2
 **Goal:** diaper logging is real.
 **Reference:** `mvp.md` §10, §15.6, §16.4 (diaper summary).
-**Deliverable:** `POST /api/v1/babies/{babyId}/diapers` (payload `{ pee, poop, changedAt?,
-notes? }`, defaults `changedAt` to server now). Add diaper counts (total/pee/poop/nothing) to
-the Today response. Wire `routes/log/diaper/+page.svelte` off `logDiaper()` mock call onto the
-real endpoint; wire Today's diaper summary card off the real counts.
-**Gate:** logging pee/poop/both/nothing from the UI persists to Postgres, appears correctly in
-timeline and diaper summary after reload; `npm run check`/`lint`/`format:check` +
+**Deliverable:** `POST /api/v1/babies/{babyId}/diapers` (payload `{ pee, poop, size, changedAt?,
+notes? }`, defaults `changedAt` to server now). `size` is required for non-empty diapers and is
+`null` for empty diapers. Add diaper counts (total/pee/poop/empty) to the Today response. Wire
+`routes/log/diaper/+page.svelte` off `logDiaper()` mock call onto the real endpoint; wire Today's
+diaper summary card off the real counts.
+**Gate:** logging all seven small/large pee, poop, and both outcomes plus empty from the UI
+persists to Postgres, appears correctly in timeline and diaper summary after reload; `npm run check`/`lint`/`format:check` +
 `dotnet test` green.
 
 ### R4 — Bottle endpoint + wire bottle flow · depends: R2

@@ -25,17 +25,18 @@ public sealed record TodaySummary(
 public sealed record SleepSummary(Guid? EventId, bool IsActive, DateTimeOffset StartedAt, DateTimeOffset? EndedAt, int? DurationMinutes);
 
 /// <summary>Read-model projection of the latest diaper event.</summary>
-/// <param name="DiaperType">One of <c>"pee"</c>, <c>"poop"</c>, <c>"both"</c>, <c>"nothing"</c>.</param>
+/// <param name="DiaperType">One of <c>"pee"</c>, <c>"poop"</c>, <c>"both"</c>, <c>"empty"</c>.</param>
+/// <param name="Size">The content amount, or <see langword="null"/> for an empty diaper.</param>
 /// <param name="At">When the diaper was changed.</param>
-public sealed record DiaperSummary(string DiaperType, DateTimeOffset At);
+public sealed record DiaperSummary(string DiaperType, DiaperSize? Size, DateTimeOffset At);
 
 /// <summary>Today's diaper tallies (mvp.md §16.4). "Both" increments both <see cref="Pee"/> and
-/// <see cref="Poop"/>; <see cref="Nothing"/> counts only diapers where neither was true.</summary>
+/// <see cref="Poop"/>; <see cref="Empty"/> counts only diapers where neither was true.</summary>
 /// <param name="Total">All diaper events logged today.</param>
 /// <param name="Pee">Diapers where pee was true (includes "both").</param>
 /// <param name="Poop">Diapers where poop was true (includes "both").</param>
-/// <param name="Nothing">Diapers where neither pee nor poop was true.</param>
-public sealed record DiaperCounts(int Total, int Pee, int Poop, int Nothing);
+/// <param name="Empty">Diapers where neither pee nor poop was true.</param>
+public sealed record DiaperCounts(int Total, int Pee, int Poop, int Empty);
 
 /// <summary>Read-model projection of the requested Stockholm date's vitamin D dose. Present only
 /// when a non-deleted dose exists on that date (mvp.md §11, vitamin-d-and-home-tiles spec).</summary>

@@ -42,7 +42,7 @@
 		type TodayViewModel
 	} from '$lib/today-view-model';
 	import { appDateString, timelineDates } from '$lib/app-timezone';
-	import type { DiaperType, EventDetail, FeedDetail } from '$lib/types';
+	import type { EventDetail, FeedDetail } from '$lib/types';
 	import { startSleep, stopSleep } from '$lib/sleep';
 	import { logVitaminD, logVitaminDWithRecovery } from '$lib/vitamin-d';
 	import { isOnline } from '$lib/online.svelte';
@@ -75,7 +75,7 @@
 			lastSleep: null,
 			lastFeed: null,
 			lastDiaper: null,
-			diaperCounts: { total: 0, pee: 0, poop: 0, nothing: 0 },
+			diaperCounts: { total: 0, pee: 0, poop: 0, empty: 0 },
 			vitaminD: null,
 			events: [],
 			yesterdayEvents: []
@@ -357,7 +357,7 @@
 	const diaperTileStatus = $derived.by((): TileStatus => {
 		if (!today.lastDiaper) return { value: t().today.tiles.placeholder };
 
-		const value = formatDiaperType(today.lastDiaper.diaperType);
+		const value = formatDiaperType(today.lastDiaper.diaperType, today.lastDiaper.size);
 		return today.diaperCounts.total > 0
 			? { value, meta: t().today.tiles.diaperCount(today.diaperCounts.total) }
 			: { value, meta: formatRelativeTime(today.lastDiaper.at, now) };
@@ -423,19 +423,6 @@
 		deleteActionError = '';
 	}
 
-	function diaperTypeToFlags(diaperType: DiaperType): { pee: boolean; poop: boolean } {
-		switch (diaperType) {
-			case 'pee':
-				return { pee: true, poop: false };
-			case 'poop':
-				return { pee: false, poop: true };
-			case 'both':
-				return { pee: true, poop: true };
-			case 'nothing':
-				return { pee: false, poop: false };
-		}
-	}
-
 	/** Opens the matching Edit screen, prefilled from the cached response rather than refetched.
 	 *  `Timeline` has already established that this was a tap and not a drag or a long press.
 	 *  Vitamin D rows have no case below: they have no edit screen (the only correction path is
@@ -446,10 +433,9 @@
 		if (!event) return;
 
 		if (kind === 'diaper' && event.detail.kind === 'diaper') {
-			const { pee, poop } = diaperTypeToFlags(event.detail.diaperType);
 			const query = new URLSearchParams({
-				pee: String(pee),
-				poop: String(poop),
+				diaperType: event.detail.diaperType,
+				size: event.detail.size ?? '',
 				notes: event.notes ?? ''
 			});
 			goto(resolve(`/log/diaper/${eventId}?${query.toString()}`));

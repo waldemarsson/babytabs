@@ -120,10 +120,17 @@ internal sealed class EfEventService(AppDbContext db, TimeProvider timeProvider,
         Guid babyId,
         bool pee,
         bool poop,
+        DiaperSize? size,
         DateTimeOffset? changedAt,
         string? notes,
         CancellationToken ct = default)
     {
+        var diaperValidationError = ValidateDiaperData(pee, poop, size);
+        if (diaperValidationError is not null)
+        {
+            return diaperValidationError;
+        }
+
         var authorized = await ResolveAuthorizedBabyAsync(userId, babyId, ct);
         if (!authorized.TryGetValue(out _, out var authError))
         {
@@ -139,7 +146,7 @@ internal sealed class EfEventService(AppDbContext db, TimeProvider timeProvider,
             EndTime = timestamp,
             CreatedByUserId = userId,
             Notes = notes,
-            Data = JsonSerializer.Serialize(new DiaperData(pee, poop), JsonSerializerOptions.Web)
+            Data = JsonSerializer.Serialize(new DiaperData(pee, poop, size), JsonSerializerOptions.Web)
         };
         _ = db.Events.Add(diaperEvent);
         _ = await db.SaveChangesAsync(ct);
@@ -338,6 +345,35 @@ internal sealed class EfEventService(AppDbContext db, TimeProvider timeProvider,
     }
 
     /// <inheritdoc />
+    public Task<Result<EventRecord>> EditEventAsync(
+        Guid userId,
+        Guid eventId,
+        DateTimeOffset? startTime,
+        DateTimeOffset? endTime,
+        string? notes,
+        bool? pee,
+        bool? poop,
+        int? amountMl,
+        DateOnly? measuredOn,
+        int? grams,
+        IReadOnlyList<BreastSegment>? segments,
+        CancellationToken ct = default) =>
+        EditEventAsync(
+            userId,
+            eventId,
+            startTime,
+            endTime,
+            notes,
+            pee,
+            poop,
+            amountMl,
+            measuredOn,
+            grams,
+            segments,
+            diaperSize: null,
+            ct);
+
+    /// <inheritdoc />
     public async Task<Result<EventRecord>> EditEventAsync(
         Guid userId,
         Guid eventId,
@@ -350,6 +386,7 @@ internal sealed class EfEventService(AppDbContext db, TimeProvider timeProvider,
         DateOnly? measuredOn,
         int? grams,
         IReadOnlyList<BreastSegment>? segments,
+        DiaperSize? diaperSize,
         CancellationToken ct = default)
     {
         var existingEvent = await db.Events.SingleOrDefaultAsync(ev => ev.Id == eventId && ev.DeletedAt == null, ct);
@@ -364,7 +401,17 @@ internal sealed class EfEventService(AppDbContext db, TimeProvider timeProvider,
             return authError;
         }
 
-        var illegalField = FindIllegalField(existingEvent.Type, startTime, endTime, pee, poop, amountMl, measuredOn, grams, segments);
+        var illegalField = FindIllegalField(
+            existingEvent.Type,
+            startTime,
+            endTime,
+            pee,
+            poop,
+            diaperSize,
+            amountMl,
+            measuredOn,
+            grams,
+            segments);
         if (illegalField is not null)
         {
             return ValidationException.ForField(
@@ -433,14 +480,34 @@ internal sealed class EfEventService(AppDbContext db, TimeProvider timeProvider,
             }
         }
 
-        if (existingEvent.Type == EventType.Diaper && (pee.HasValue || poop.HasValue))
+        if (existingEvent.Type == EventType.Diaper && (pee.HasValue || poop.HasValue || diaperSize.HasValue))
         {
             var currentData = EventDataParsing.TryDeserialize<DiaperData>(existingEvent.Data, logger) ?? new DiaperData(false, false);
+            var updatedPee = pee ?? currentData.Pee;
+            var updatedPoop = poop ?? currentData.Poop;
+            if (!updatedPee && !updatedPoop && diaperSize.HasValue)
+            {
+                return ValidationException.ForField("size", "size must be omitted for an empty diaper.");
+            }
+
             var updatedData = currentData with
             {
-                Pee = pee ?? currentData.Pee,
-                Poop = poop ?? currentData.Poop
+                Pee = updatedPee,
+                Poop = updatedPoop,
+                Size = !updatedPee && !updatedPoop
+                    ? null
+                    : diaperSize ?? ResolveDiaperSize(currentData)
             };
+
+            var diaperValidationError = ValidateDiaperData(
+                updatedData.Pee,
+                updatedData.Poop,
+                updatedData.Size);
+            if (diaperValidationError is not null)
+            {
+                return diaperValidationError;
+            }
+
             db.Entry(existingEvent).Property(ev => ev.Data).CurrentValue = JsonSerializer.Serialize(updatedData, JsonSerializerOptions.Web);
         }
 
@@ -880,7 +947,7 @@ internal sealed class EfEventService(AppDbContext db, TimeProvider timeProvider,
         var total = 0;
         var pee = 0;
         var poop = 0;
-        var nothing = 0;
+        var empty = 0;
         foreach (var diaperEvent in diaperEvents)
         {
             total++;
@@ -897,11 +964,11 @@ internal sealed class EfEventService(AppDbContext db, TimeProvider timeProvider,
 
             if (!data.Pee && !data.Poop)
             {
-                nothing++;
+                empty++;
             }
         }
 
-        return new DiaperCounts(total, pee, poop, nothing);
+        return new DiaperCounts(total, pee, poop, empty);
     }
 
     /// <summary>Resolves the baby and the caller's membership in one round trip — this runs on every
@@ -956,7 +1023,7 @@ internal sealed class EfEventService(AppDbContext db, TimeProvider timeProvider,
         }
 
         var data = EventDataParsing.TryDeserialize<DiaperData>(diaperEvent.Data, logger) ?? new DiaperData(false, false);
-        return new DiaperSummary(DiaperTypeLabel(data), diaperEvent.StartTime);
+        return new DiaperSummary(DiaperTypeLabel(data), ResolveDiaperSize(data), diaperEvent.StartTime);
     }
 
     private FeedSummary? MapFeed(BabyEvent? feedEvent)
@@ -1087,6 +1154,7 @@ internal sealed class EfEventService(AppDbContext db, TimeProvider timeProvider,
         DateTimeOffset? endTime,
         bool? pee,
         bool? poop,
+        DiaperSize? diaperSize,
         int? amountMl,
         DateOnly? measuredOn,
         int? grams,
@@ -1113,6 +1181,8 @@ internal sealed class EfEventService(AppDbContext db, TimeProvider timeProvider,
                         ? "pee"
                         : poop.HasValue
                             ? "poop"
+                            : diaperSize.HasValue
+                                ? "size"
                             : measuredOn.HasValue
                                 ? "measuredOn"
                                 : grams.HasValue
@@ -1124,13 +1194,15 @@ internal sealed class EfEventService(AppDbContext db, TimeProvider timeProvider,
                     ? "pee"
                     : poop.HasValue
                         ? "poop"
-                        : measuredOn.HasValue
-                            ? "measuredOn"
-                            : grams.HasValue
-                                ? "grams"
-                                : segments is not null
-                                    ? "segments"
-                                    : null,
+                        : diaperSize.HasValue
+                            ? "size"
+                            : measuredOn.HasValue
+                                ? "measuredOn"
+                                : grams.HasValue
+                                    ? "grams"
+                                    : segments is not null
+                                        ? "segments"
+                                        : null,
             EventType.Weight => startTime.HasValue
                 ? "startTime"
                 : endTime.HasValue
@@ -1139,11 +1211,13 @@ internal sealed class EfEventService(AppDbContext db, TimeProvider timeProvider,
                         ? "pee"
                         : poop.HasValue
                             ? "poop"
-                            : amountMl.HasValue
-                                ? "amountMl"
-                                : segments is not null
-                                    ? "segments"
-                                    : null,
+                            : diaperSize.HasValue
+                                ? "size"
+                                : amountMl.HasValue
+                                    ? "amountMl"
+                                    : segments is not null
+                                        ? "segments"
+                                        : null,
             // No field is editable — vitamin D has no edit screen (spec: delete and re-log is the
             // only correction path).
             EventType.VitaminD => startTime.HasValue
@@ -1154,15 +1228,17 @@ internal sealed class EfEventService(AppDbContext db, TimeProvider timeProvider,
                         ? "pee"
                         : poop.HasValue
                             ? "poop"
-                            : amountMl.HasValue
-                                ? "amountMl"
-                                : measuredOn.HasValue
-                                    ? "measuredOn"
-                                    : grams.HasValue
-                                        ? "grams"
-                                        : segments is not null
-                                            ? "segments"
-                                            : null,
+                            : diaperSize.HasValue
+                                ? "size"
+                                : amountMl.HasValue
+                                    ? "amountMl"
+                                    : measuredOn.HasValue
+                                        ? "measuredOn"
+                                        : grams.HasValue
+                                            ? "grams"
+                                            : segments is not null
+                                                ? "segments"
+                                                : null,
             _ => throw new NotSupportedException(
                 $"Unhandled event type '{eventType}' in FindIllegalField — add an arm classifying which fields are legal to edit for it.")
         };
@@ -1316,7 +1392,7 @@ internal sealed class EfEventService(AppDbContext db, TimeProvider timeProvider,
     private DiaperDetailRecord MapDiaperDetail(BabyEvent ev)
     {
         var data = EventDataParsing.TryDeserialize<DiaperData>(ev.Data, logger) ?? new DiaperData(false, false);
-        return new DiaperDetailRecord(DiaperTypeLabel(data));
+        return new DiaperDetailRecord(DiaperTypeLabel(data), ResolveDiaperSize(data));
     }
 
     private EventDetailRecord MapFeedDetail(BabyEvent ev, DateTimeOffset now)
@@ -1373,6 +1449,30 @@ internal sealed class EfEventService(AppDbContext db, TimeProvider timeProvider,
         (true, true) => "both",
         (true, false) => "pee",
         (false, true) => "poop",
-        (false, false) => "nothing"
+        (false, false) => "empty"
     };
+
+    private static DiaperSize? ResolveDiaperSize(DiaperData data) =>
+        !data.Pee && !data.Poop
+            ? null
+            : data.Size ?? DiaperSize.Small;
+
+    private static ValidationException? ValidateDiaperData(bool pee, bool poop, DiaperSize? size)
+    {
+        if (!pee && !poop)
+        {
+            return size.HasValue
+                ? ValidationException.ForField("size", "size must be omitted for an empty diaper.")
+                : null;
+        }
+
+        if (!size.HasValue)
+        {
+            return ValidationException.ForField("size", "size is required for a non-empty diaper.");
+        }
+
+        return !Enum.IsDefined(size.Value)
+            ? ValidationException.ForField("size", "size must be small or large.")
+            : null;
+    }
 }

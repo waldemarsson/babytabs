@@ -38,6 +38,7 @@ public static class DiaperEndpoints
             babyId,
             request.Pee,
             request.Poop,
+            request.Size,
             request.ChangedAt,
             request.Notes,
             cancellationToken);
@@ -52,6 +53,7 @@ public static class DiaperEndpoints
 /// <summary>Request body for <c>POST /babies/{babyId}/diapers</c> (mvp.md §15.6).</summary>
 /// <param name="Pee">Whether the diaper contained pee.</param>
 /// <param name="Poop">Whether the diaper contained poop.</param>
+/// <param name="Size">The amount of contents, required for a non-empty diaper and absent for an empty one.</param>
 /// <param name="ChangedAt">When the diaper was changed; defaults to the server's current time when omitted.</param>
 /// <param name="Notes">Optional free-text note.</param>
-public record LogDiaperRequest(bool Pee, bool Poop, DateTimeOffset? ChangedAt, string? Notes);
+public record LogDiaperRequest(bool Pee, bool Poop, DiaperSize? Size, DateTimeOffset? ChangedAt, string? Notes);

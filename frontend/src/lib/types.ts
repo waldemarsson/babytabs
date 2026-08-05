@@ -4,7 +4,11 @@
 
 import type { BreastSideName } from '$lib/events';
 
-export type DiaperType = 'pee' | 'poop' | 'both' | 'nothing';
+export type DiaperType = 'pee' | 'poop' | 'both' | 'empty';
+export type DiaperSize = 'small' | 'large';
+export type DiaperVariation =
+	| { diaperType: Exclude<DiaperType, 'empty'>; size: DiaperSize }
+	| { diaperType: 'empty'; size: null };
 
 // Structured event detail — kept as data, not pre-baked English, so display strings can be
 // rendered through the active locale's dictionary (see format.ts's formatEventDescription et al).
@@ -12,7 +16,7 @@ export type EventDetail =
 	| { kind: 'sleep'; durationMinutes: number }
 	| { kind: 'bottle'; amountMl: number }
 	| { kind: 'breastfeed'; durationMinutes: number; leftMinutes: number; rightMinutes: number }
-	| { kind: 'diaper'; diaperType: DiaperType }
+	| { kind: 'diaper'; diaperType: DiaperType; size: DiaperSize | null }
 	| { kind: 'vitaminD'; drops: number };
 
 export type FeedDetail = Extract<EventDetail, { kind: 'bottle' | 'breastfeed' }>;

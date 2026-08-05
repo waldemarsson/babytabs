@@ -20,21 +20,23 @@ public class DiaperEndpointsTests : IClassFixture<AuthApiFactory>
     {
         var (client, babyId) = await SignInWithBabyAsync();
 
-        var post = await PostWithCsrfAsync(client, $"/api/v1/babies/{babyId}/diapers", new { pee = true, poop = false });
+        var post = await PostWithCsrfAsync(client, $"/api/v1/babies/{babyId}/diapers", new { pee = true, poop = false, size = "small" });
 
         Assert.Equal(HttpStatusCode.OK, post.StatusCode);
         var postBody = await post.Content.ReadFromJsonAsync<EventResponse>(AuthApiFactory.JsonOptions, TestContext.Current.CancellationToken);
         Assert.Equal(EventType.Diaper, postBody!.Type);
         var postDetail = Assert.IsType<DiaperDetailResponse>(postBody.Detail);
         Assert.Equal("pee", postDetail.DiaperType);
+        Assert.Equal(DiaperSize.Small, postDetail.Size);
 
         var today = await client.GetAsync($"/api/v1/babies/{babyId}/today", TestContext.Current.CancellationToken);
         var todayBody = await today.Content.ReadFromJsonAsync<TodayResponse>(AuthApiFactory.JsonOptions, TestContext.Current.CancellationToken);
         Assert.Equal("pee", todayBody!.LastDiaper!.DiaperType);
+        Assert.Equal(DiaperSize.Small, todayBody.LastDiaper.Size);
         Assert.Equal(1, todayBody.DiaperCounts.Total);
         Assert.Equal(1, todayBody.DiaperCounts.Pee);
         Assert.Equal(0, todayBody.DiaperCounts.Poop);
-        Assert.Equal(0, todayBody.DiaperCounts.Nothing);
+        Assert.Equal(0, todayBody.DiaperCounts.Empty);
 
         var timelineDate = AppTimeZone.ToAppDate(DateTimeOffset.UtcNow).ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture);
         var events = await client.GetAsync($"/api/v1/babies/{babyId}/events?date={timelineDate}", TestContext.Current.CancellationToken);
@@ -42,6 +44,56 @@ public class DiaperEndpointsTests : IClassFixture<AuthApiFactory>
         var singleEvent = Assert.Single(eventList!);
         var eventDetail = Assert.IsType<DiaperDetailResponse>(singleEvent.Detail);
         Assert.Equal("pee", eventDetail.DiaperType);
+        Assert.Equal(DiaperSize.Small, eventDetail.Size);
+    }
+
+    [Theory]
+    [InlineData(true, false, "small", "pee")]
+    [InlineData(true, false, "large", "pee")]
+    [InlineData(false, true, "small", "poop")]
+    [InlineData(false, true, "large", "poop")]
+    [InlineData(true, true, "small", "both")]
+    [InlineData(true, true, "large", "both")]
+    [InlineData(false, false, null, "empty")]
+    public async Task PostDiapers_Should_CreateEverySupportedOutcome(
+        bool pee,
+        bool poop,
+        string? size,
+        string expectedType)
+    {
+        var (client, babyId) = await SignInWithBabyAsync();
+
+        var post = await PostWithCsrfAsync(
+            client,
+            $"/api/v1/babies/{babyId}/diapers",
+            new { pee, poop, size });
+
+        Assert.Equal(HttpStatusCode.OK, post.StatusCode);
+        var body = await post.Content.ReadFromJsonAsync<EventResponse>(
+            AuthApiFactory.JsonOptions,
+            TestContext.Current.CancellationToken);
+        var detail = Assert.IsType<DiaperDetailResponse>(body!.Detail);
+        Assert.Equal(expectedType, detail.DiaperType);
+        Assert.Equal(size is null ? null : Enum.Parse<DiaperSize>(size, true), detail.Size);
+    }
+
+    [Theory]
+    [InlineData(true, false, null)]
+    [InlineData(false, false, "small")]
+    [InlineData(true, true, "extra-large")]
+    public async Task PostDiapers_Should_ReturnValidationProblem_ForInvalidSizeCombination(
+        bool pee,
+        bool poop,
+        string? size)
+    {
+        var (client, babyId) = await SignInWithBabyAsync();
+
+        var post = await PostWithCsrfAsync(
+            client,
+            $"/api/v1/babies/{babyId}/diapers",
+            new { pee, poop, size });
+
+        Assert.True(post.StatusCode is HttpStatusCode.BadRequest or HttpStatusCode.UnprocessableEntity);
     }
 
     [Fact]
@@ -52,7 +104,7 @@ public class DiaperEndpointsTests : IClassFixture<AuthApiFactory>
         var post = await PostWithCsrfAsync(
             client,
             $"/api/v1/babies/{babyId}/diapers",
-            new { pee = false, poop = true, notes = "runny" });
+            new { pee = false, poop = true, size = "small", notes = "runny" });
 
         Assert.Equal(HttpStatusCode.OK, post.StatusCode);
         var postBody = await post.Content.ReadFromJsonAsync<EventResponse>(AuthApiFactory.JsonOptions, TestContext.Current.CancellationToken);
@@ -65,7 +117,7 @@ public class DiaperEndpointsTests : IClassFixture<AuthApiFactory>
         var (client, babyId) = await SignInWithBabyAsync();
         await SetMyNameAsync(client, "Maya");
 
-        var post = await PostWithCsrfAsync(client, $"/api/v1/babies/{babyId}/diapers", new { pee = true, poop = false });
+        var post = await PostWithCsrfAsync(client, $"/api/v1/babies/{babyId}/diapers", new { pee = true, poop = false, size = "small" });
 
         Assert.Equal(HttpStatusCode.OK, post.StatusCode);
         var postBody = await post.Content.ReadFromJsonAsync<EventResponse>(AuthApiFactory.JsonOptions, TestContext.Current.CancellationToken);
@@ -81,7 +133,7 @@ public class DiaperEndpointsTests : IClassFixture<AuthApiFactory>
         var post = await PostWithCsrfAsync(
             client,
             $"/api/v1/babies/{babyId}/diapers",
-            new { pee = true, poop = true, changedAt });
+            new { pee = true, poop = true, size = "small", changedAt });
 
         Assert.Equal(HttpStatusCode.OK, post.StatusCode);
         var postBody = await post.Content.ReadFromJsonAsync<EventResponse>(AuthApiFactory.JsonOptions, TestContext.Current.CancellationToken);
@@ -93,7 +145,7 @@ public class DiaperEndpointsTests : IClassFixture<AuthApiFactory>
     {
         var (client, _) = await SignInWithBabyAsync();
 
-        var post = await PostWithCsrfAsync(client, $"/api/v1/babies/{Guid.NewGuid()}/diapers", new { pee = true, poop = false });
+        var post = await PostWithCsrfAsync(client, $"/api/v1/babies/{Guid.NewGuid()}/diapers", new { pee = true, poop = false, size = "small" });
 
         Assert.Equal(HttpStatusCode.NotFound, post.StatusCode);
     }
@@ -104,7 +156,7 @@ public class DiaperEndpointsTests : IClassFixture<AuthApiFactory>
         var (_, babyId) = await SignInWithBabyAsync();
         var (outsider, _) = await SignInWithBabyAsync();
 
-        var post = await PostWithCsrfAsync(outsider, $"/api/v1/babies/{babyId}/diapers", new { pee = true, poop = false });
+        var post = await PostWithCsrfAsync(outsider, $"/api/v1/babies/{babyId}/diapers", new { pee = true, poop = false, size = "small" });
 
         Assert.Equal(HttpStatusCode.Forbidden, post.StatusCode);
     }
@@ -114,7 +166,7 @@ public class DiaperEndpointsTests : IClassFixture<AuthApiFactory>
     {
         var client = _factory.CreateClient();
 
-        var response = await client.PostAsJsonAsync($"/api/v1/babies/{Guid.NewGuid()}/diapers", new { pee = true, poop = false }, TestContext.Current.CancellationToken);
+        var response = await client.PostAsJsonAsync($"/api/v1/babies/{Guid.NewGuid()}/diapers", new { pee = true, poop = false, size = "small" }, TestContext.Current.CancellationToken);
 
         Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
     }
@@ -124,7 +176,7 @@ public class DiaperEndpointsTests : IClassFixture<AuthApiFactory>
     {
         var (client, babyId) = await SignInWithBabyAsync();
 
-        var response = await client.PostAsJsonAsync($"/api/v1/babies/{babyId}/diapers", new { pee = true, poop = false }, TestContext.Current.CancellationToken);
+        var response = await client.PostAsJsonAsync($"/api/v1/babies/{babyId}/diapers", new { pee = true, poop = false, size = "small" }, TestContext.Current.CancellationToken);
 
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
     }
