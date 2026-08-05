@@ -7,4 +7,5 @@ namespace BabyTabs.Domain.Events;
 /// </summary>
 /// <param name="Pee">Whether the diaper contained pee.</param>
 /// <param name="Poop">Whether the diaper contained poop.</param>
-public sealed record DiaperData(bool Pee, bool Poop);
+/// <param name="Size">The amount of contents. Missing only on legacy non-empty records.</param>
+public sealed record DiaperData(bool Pee, bool Poop, DiaperSize? Size = null);

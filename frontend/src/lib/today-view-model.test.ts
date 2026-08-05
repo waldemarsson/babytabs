@@ -14,7 +14,7 @@ import {
 } from '$lib/today-view-model';
 import type { DiaperType, TimelineEvent } from '$lib/types';
 
-const NO_DIAPERS = { total: 0, pee: 0, poop: 0, nothing: 0 };
+const NO_DIAPERS = { total: 0, pee: 0, poop: 0, empty: 0 };
 
 /** A household that tracks everything and warns at the historical 14:00 — the baseline the
  *  pre-preferences assertions were written against, so they keep meaning what they meant. */
@@ -375,10 +375,14 @@ describe('buildTodayViewModel', () => {
 
 		it('carries a diaper type through to the timeline', () => {
 			const model = buildTodayViewModel(today(), [
-				event({ type: 'diaper', detail: { kind: 'diaper', diaperType: 'both' } })
+				event({ type: 'diaper', detail: { kind: 'diaper', diaperType: 'both', size: 'large' } })
 			]);
 
-			expect(model.events[0]!.detail).toEqual({ kind: 'diaper', diaperType: 'both' });
+			expect(model.events[0]!.detail).toEqual({
+				kind: 'diaper',
+				diaperType: 'both',
+				size: 'large'
+			});
 		});
 
 		it('carries a vitamin D dose through to the timeline', () => {
@@ -456,7 +460,11 @@ describe('buildTodayViewModel', () => {
 	});
 
 	it('passes the last diaper straight through', () => {
-		const lastDiaper = { diaperType: 'poop' as const, at: '2026-07-30T11:00:00Z' };
+		const lastDiaper = {
+			diaperType: 'poop' as const,
+			size: 'small' as const,
+			at: '2026-07-30T11:00:00Z'
+		};
 
 		const model = buildTodayViewModel(today({ lastDiaper }), []);
 
@@ -469,11 +477,15 @@ describe('buildTodayViewModel', () => {
 	// `both`-counts-as-pee-and-poop rule.
 	describe('diaper counts', () => {
 		function diaper(id: string, diaperType: DiaperType): EventResponse {
-			return event({ id, type: 'diaper', detail: { kind: 'diaper', diaperType } });
+			return event({
+				id,
+				type: 'diaper',
+				detail: { kind: 'diaper', diaperType, size: diaperType === 'empty' ? null : 'small' }
+			});
 		}
 
 		it("takes the server's tally verbatim", () => {
-			const counts = { total: 3, pee: 2, poop: 2, nothing: 1 };
+			const counts = { total: 3, pee: 2, poop: 2, empty: 1 };
 
 			const model = buildTodayViewModel(today({ diaperCounts: counts }), [diaper('d1', 'pee')]);
 
@@ -484,7 +496,7 @@ describe('buildTodayViewModel', () => {
 			const model = buildTodayViewModel(today(), [
 				diaper('d1', 'pee'),
 				diaper('d2', 'both'),
-				diaper('d3', 'nothing')
+				diaper('d3', 'empty')
 			]);
 
 			expect(model.diaperCounts).toEqual(NO_DIAPERS);
@@ -698,7 +710,7 @@ describe('buildDailyTotals', () => {
 	it('ignores diaper and vitamin D rows, which are summarised from elsewhere', () => {
 		const totals = buildDailyTotals(
 			[
-				timelineEvent({ detail: { kind: 'diaper', diaperType: 'both' } }),
+				timelineEvent({ detail: { kind: 'diaper', diaperType: 'both', size: 'small' } }),
 				timelineEvent({ detail: { kind: 'vitaminD', drops: 5 } })
 			],
 			NOW
@@ -885,7 +897,7 @@ describe('summaryRowKinds', () => {
 		};
 	}
 
-	const SOME_DIAPERS = { total: 4, pee: 2, poop: 1, nothing: 1 };
+	const SOME_DIAPERS = { total: 4, pee: 2, poop: 1, empty: 1 };
 
 	it('returns a row per tracked kind that has something logged today', () => {
 		expect(summaryRowKinds(totals(), SOME_DIAPERS, PREFS)).toEqual(['sleep', 'feed', 'diapers']);

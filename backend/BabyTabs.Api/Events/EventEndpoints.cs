@@ -123,6 +123,7 @@ public static class EventEndpoints
             request.Segments is null
                 ? null
                 : [.. request.Segments.Select(s => new BreastSegment(s.Side, s.StartedAt, s.EndedAt))],
+            request.Size,
             cancellationToken);
         return await result.ToHttpResultAsync(record =>
             Task.FromResult(Results.Ok(ToEventResponse(record))));
@@ -141,13 +142,13 @@ public static class EventEndpoints
             ToFeedSummaryResponse(summary.LastFeed),
             summary.LastDiaper is null
                 ? null
-                : new DiaperSummaryResponse(summary.LastDiaper.DiaperType, summary.LastDiaper.At),
+                : new DiaperSummaryResponse(summary.LastDiaper.DiaperType, summary.LastDiaper.Size, summary.LastDiaper.At),
             summary.SuggestedNextBreastSide,
             new DiaperCountsResponse(
                 summary.DiaperCounts.Total,
                 summary.DiaperCounts.Pee,
                 summary.DiaperCounts.Poop,
-                summary.DiaperCounts.Nothing),
+                summary.DiaperCounts.Empty),
             summary.VitaminD is null
                 ? null
                 : new VitaminDSummaryResponse(summary.VitaminD.EventId, summary.VitaminD.At, summary.VitaminD.LoggedByName));
@@ -191,7 +192,7 @@ public static class EventEndpoints
             breastfeed.RightMinutes,
             breastfeed.IsActive,
             [.. breastfeed.Segments.Select(s => new BreastSegmentResponse(s.Side, s.StartedAt, s.EndedAt))]),
-        DiaperDetailRecord diaper => new DiaperDetailResponse(diaper.DiaperType),
+        DiaperDetailRecord diaper => new DiaperDetailResponse(diaper.DiaperType, diaper.Size),
         WeightDetailRecord weight => new WeightDetailResponse(weight.Grams),
         VitaminDDetailRecord vitaminD => new VitaminDDetailResponse(vitaminD.Drops),
         _ => throw new NotSupportedException($"Unhandled event detail type '{detail.GetType().Name}'.")
@@ -218,8 +219,8 @@ public record TodayResponse(
 /// <param name="Total">All diaper events logged today.</param>
 /// <param name="Pee">Diapers where pee was true (includes "both").</param>
 /// <param name="Poop">Diapers where poop was true (includes "both").</param>
-/// <param name="Nothing">Diapers where neither pee nor poop was true.</param>
-public record DiaperCountsResponse(int Total, int Pee, int Poop, int Nothing);
+/// <param name="Empty">Diapers where neither pee nor poop was true.</param>
+public record DiaperCountsResponse(int Total, int Pee, int Poop, int Empty);
 
 /// <summary>Latest sleep event payload.</summary>
 /// <param name="EventId">The event id for the latest sleep row, or <see langword="null"/> when unavailable.</param>
@@ -235,9 +236,10 @@ public record SleepSummaryResponse(
     int? DurationMinutes);
 
 /// <summary>Latest diaper event payload.</summary>
-/// <param name="DiaperType">One of <c>"pee"</c>, <c>"poop"</c>, <c>"both"</c>, <c>"nothing"</c>.</param>
+/// <param name="DiaperType">One of <c>"pee"</c>, <c>"poop"</c>, <c>"both"</c>, <c>"empty"</c>.</param>
+/// <param name="Size">The content amount, or <see langword="null"/> for an empty diaper.</param>
 /// <param name="At">When the diaper was changed.</param>
-public record DiaperSummaryResponse(string DiaperType, DateTimeOffset At);
+public record DiaperSummaryResponse(string DiaperType, DiaperSize? Size, DateTimeOffset At);
 
 /// <summary>The requested Stockholm date's vitamin D dose payload.</summary>
 /// <param name="EventId">The event id, for the delete-then-relog correction path.</param>
@@ -337,8 +339,9 @@ public record BreastfeedDetailResponse(
 public record BreastSegmentResponse(string Side, DateTimeOffset StartedAt, DateTimeOffset? EndedAt);
 
 /// <summary>Diaper timeline detail.</summary>
-/// <param name="DiaperType">One of <c>"pee"</c>, <c>"poop"</c>, <c>"both"</c>, <c>"nothing"</c>.</param>
-public record DiaperDetailResponse(string DiaperType) : EventDetailResponse;
+/// <param name="DiaperType">One of <c>"pee"</c>, <c>"poop"</c>, <c>"both"</c>, <c>"empty"</c>.</param>
+/// <param name="Size">The content amount, or <see langword="null"/> for an empty diaper.</param>
+public record DiaperDetailResponse(string DiaperType, DiaperSize? Size) : EventDetailResponse;
 
 /// <summary>Weight detail. Only ever reached via the <c>PATCH /events/{id}</c> response — weight
 /// never appears on the Today day timeline.</summary>
@@ -355,6 +358,7 @@ public record VitaminDDetailResponse(int Drops) : EventDetailResponse;
 /// <param name="Notes">Updated notes; <see cref="string.Empty"/> clears the value.</param>
 /// <param name="Pee">Updated diaper pee value for diaper events; <see langword="null"/> leaves unchanged.</param>
 /// <param name="Poop">Updated diaper poop value for diaper events; <see langword="null"/> leaves unchanged.</param>
+/// <param name="Size">Updated diaper size for diaper events; <see langword="null"/> leaves unchanged unless the final diaper is empty.</param>
 /// <param name="AmountMl">Updated bottle amount for bottle-feed events; <see langword="null"/> leaves unchanged.</param>
 /// <param name="MeasuredOn">Updated measurement date for weight events; <see langword="null"/> leaves unchanged.</param>
 /// <param name="Grams">Updated weight in grams for weight events; <see langword="null"/> leaves unchanged.</param>
@@ -368,6 +372,7 @@ public record EditEventRequest(
     string? Notes,
     bool? Pee,
     bool? Poop,
+    DiaperSize? Size,
     int? AmountMl,
     DateOnly? MeasuredOn,
     int? Grams,

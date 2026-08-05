@@ -47,8 +47,9 @@ public sealed record BreastfeedDetailRecord(
     IReadOnlyList<BreastSegment> Segments) : EventDetailRecord;
 
 /// <summary>Diaper timeline detail.</summary>
-/// <param name="DiaperType">One of <c>"pee"</c>, <c>"poop"</c>, <c>"both"</c>, <c>"nothing"</c>.</param>
-public sealed record DiaperDetailRecord(string DiaperType) : EventDetailRecord;
+/// <param name="DiaperType">One of <c>"pee"</c>, <c>"poop"</c>, <c>"both"</c>, <c>"empty"</c>.</param>
+/// <param name="Size">The content amount, or <see langword="null"/> for an empty diaper.</param>
+public sealed record DiaperDetailRecord(string DiaperType, DiaperSize? Size) : EventDetailRecord;
 
 /// <summary>Weight detail. Only ever reached via the generic <c>PATCH /events/{id}</c> response —
 /// weight never appears on the Today day timeline (see <see cref="EventTypeSets"/>).</summary>

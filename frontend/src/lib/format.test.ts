@@ -164,11 +164,16 @@ describe('formatFeedSummary', () => {
 });
 
 describe('formatDiaperType', () => {
-	it('maps each type to its label', () => {
-		expect(formatDiaperType('pee')).toBe('Pee');
-		expect(formatDiaperType('poop')).toBe('Poop');
-		expect(formatDiaperType('both')).toBe('Both');
-		expect(formatDiaperType('nothing')).toBe('Nothing');
+	it.each([
+		['pee', 'small', 'Small Pee'],
+		['pee', 'large', 'Large Pee'],
+		['poop', 'small', 'Small Poop'],
+		['poop', 'large', 'Large Poop'],
+		['both', 'small', 'Small Both'],
+		['both', 'large', 'Large Both'],
+		['empty', null, 'Empty']
+	] as const)('maps %s %s to its label', (type, size, expected) => {
+		expect(formatDiaperType(type, size)).toBe(expected);
 	});
 });
 
@@ -216,7 +221,7 @@ describe('formatEventDescription', () => {
 			{ kind: 'breastfeed', durationMinutes: 18, leftMinutes: 10, rightMinutes: 8 } as const,
 			'18 min · L10/R8'
 		],
-		['a diaper', { kind: 'diaper', diaperType: 'poop' } as const, 'Poop'],
+		['a diaper', { kind: 'diaper', diaperType: 'poop', size: 'large' } as const, 'Large Poop'],
 		['vitamin D', { kind: 'vitaminD', drops: 5 } as const, '5 drops']
 	])('describes %s without naming it, since the row icon does that', (_label, detail, expected) => {
 		expect(formatEventDescription(detail)).toBe(expected);
@@ -265,7 +270,7 @@ describe('formatEventTime', () => {
 	// timestamp instead of the kind would render these as a zero-length range ("14:00–14:00").
 	it.each([
 		['a bottle', { kind: 'bottle', amountMl: 90 } as const],
-		['a diaper', { kind: 'diaper', diaperType: 'pee' } as const],
+		['a diaper', { kind: 'diaper', diaperType: 'pee', size: 'small' } as const],
 		['a vitamin D dose', { kind: 'vitaminD', drops: 5 } as const]
 	])('renders %s as a bare instant, not a zero-length range', (_label, detail) => {
 		const instant = event({ detail, endedAt: '2026-07-30T12:00:00Z' });
@@ -325,12 +330,12 @@ describe('formatFeedTotal', () => {
 
 describe('formatDiaperBreakdown', () => {
 	it('names pee and poop only, when there were no empty changes', () => {
-		expect(formatDiaperBreakdown({ total: 8, pee: 5, poop: 3, nothing: 0 })).toBe('5 pee · 3 poop');
+		expect(formatDiaperBreakdown({ total: 8, pee: 5, poop: 3, empty: 0 })).toBe('5 pee · 3 poop');
 	});
 
 	it('appends the empty changes when there were some', () => {
-		expect(formatDiaperBreakdown({ total: 10, pee: 5, poop: 3, nothing: 2 })).toBe(
-			'5 pee · 3 poop · 2 nothing'
+		expect(formatDiaperBreakdown({ total: 10, pee: 5, poop: 3, empty: 2 })).toBe(
+			'5 pee · 3 poop · 2 empty'
 		);
 	});
 });

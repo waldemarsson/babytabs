@@ -1,4 +1,5 @@
 import { csrfFetch, parseErrorMessage } from '$lib/auth';
+import type { DiaperSize, DiaperType } from '$lib/types';
 
 const API = '/api/v1';
 
@@ -13,7 +14,8 @@ export interface SleepSummary {
 }
 
 export interface DiaperSummary {
-	diaperType: 'pee' | 'poop' | 'both' | 'nothing';
+	diaperType: DiaperType;
+	size: DiaperSize | null;
 	at: string;
 }
 
@@ -35,7 +37,7 @@ export interface DiaperCounts {
 	total: number;
 	pee: number;
 	poop: number;
-	nothing: number;
+	empty: number;
 }
 
 /** The requested Stockholm date's vitamin D dose, or `null` when no non-deleted dose exists for
@@ -77,7 +79,7 @@ export type EventDetailResponse =
 			 *  screen prefills from here rather than from a second fetch. */
 			segments: BreastSegment[];
 	  }
-	| { kind: 'diaper'; diaperType: 'pee' | 'poop' | 'both' | 'nothing' }
+	| { kind: 'diaper'; diaperType: DiaperType; size: DiaperSize | null }
 	| { kind: 'vitaminD'; drops: number };
 
 export interface EventResponse {
@@ -118,6 +120,7 @@ export interface EditEventRequest {
 	notes?: string;
 	pee?: boolean;
 	poop?: boolean;
+	size?: DiaperSize | null;
 	amountMl?: number;
 	measuredOn?: string;
 	grams?: number;

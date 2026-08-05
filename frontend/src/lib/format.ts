@@ -2,7 +2,7 @@ import { APP_TIME_ZONE, appDateString } from '$lib/app-timezone';
 import type { DiaperCounts } from '$lib/events';
 import { getLocaleTag, t } from '$lib/i18n/state.svelte';
 import type { DailyTotals } from '$lib/today-view-model';
-import type { DiaperType, EventDetail, FeedDetail, TimelineEvent } from '$lib/types';
+import type { DiaperSize, DiaperType, EventDetail, FeedDetail, TimelineEvent } from '$lib/types';
 
 /** Formats a millisecond duration as "1h 24m" / "55 min" / "3h", matching the design's time labels. */
 export function formatDuration(ms: number): string {
@@ -62,8 +62,12 @@ export function greeting(now: Date): string {
 	return t().today.greeting.evening;
 }
 
-export function formatDiaperType(type: DiaperType): string {
-	return t().today.diaperType[type];
+export function formatDiaperType(type: DiaperType, size: DiaperSize | null): string {
+	if (type === 'empty') return t().today.diaperType.empty;
+	return t().today.diaperType.sized(
+		t().today.diaperSize[size ?? 'small'],
+		t().today.diaperType[type]
+	);
 }
 
 /** Formats an elapsed duration as "MM:SS" for a live-ticking timer (the current-side card on the
@@ -123,12 +127,12 @@ export function formatFeedTotal(totals: DailyTotals): string {
 	return breast || bottle || summary.none;
 }
 
-/** The summary card's diaper sub-line: "5 pee · 3 poop", with "nothing" appended only when there
+/** The summary card's diaper sub-line: "5 pee · 3 poop", with "empty" appended only when there
  *  were any — unlike the card this replaces, which spent width on "0 nothing" most days. */
 export function formatDiaperBreakdown(counts: DiaperCounts): string {
 	const summary = t().today.dailySummary;
-	return counts.nothing > 0
-		? summary.diaperBreakdownWithNothing(counts.pee, counts.poop, counts.nothing)
+	return counts.empty > 0
+		? summary.diaperBreakdownWithEmpty(counts.pee, counts.poop, counts.empty)
 		: summary.diaperBreakdown(counts.pee, counts.poop);
 }
 
@@ -179,7 +183,7 @@ export function formatEventDescription(detail: EventDetail): string {
 				...sortedBreastSides(detail.leftMinutes, detail.rightMinutes)
 			);
 		case 'diaper':
-			return formatDiaperType(detail.diaperType);
+			return formatDiaperType(detail.diaperType, detail.size);
 		case 'vitaminD':
 			return t().today.timeline.vitaminD(detail.drops);
 	}

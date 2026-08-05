@@ -242,7 +242,10 @@ describe('Timeline', () => {
 		it('reports a tap as a tap, with the event kind the caller needs to route on', async () => {
 			const onEventTap = vi.fn();
 			await render(Timeline, {
-				sections: sections(['today', [event({ detail: { kind: 'diaper', diaperType: 'pee' } })]]),
+				sections: sections([
+					'today',
+					[event({ detail: { kind: 'diaper', diaperType: 'pee', size: 'small' } })]
+				]),
 				onEventTap
 			});
 
