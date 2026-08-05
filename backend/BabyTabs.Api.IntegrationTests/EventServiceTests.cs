@@ -1,5 +1,6 @@
 namespace BabyTabs.Api.IntegrationTests;
 
+using System.Globalization;
 using System.Net.Http.Json;
 using System.Text.Json;
 using BabyTabs.Api.Auth;
@@ -1391,6 +1392,7 @@ public class EventServiceTests : IClassFixture<AuthApiFactory>
             null,
             null,
             null,
+            null,
             TestContext.Current.CancellationToken);
 
         Assert.True(result.TryGetValue(out var updated, out _));
@@ -1436,6 +1438,7 @@ public class EventServiceTests : IClassFixture<AuthApiFactory>
             120,
             null,
             null,
+            null,
             TestContext.Current.CancellationToken);
 
         Assert.True(result.TryGetValue(out var updated, out _));
@@ -1477,6 +1480,7 @@ public class EventServiceTests : IClassFixture<AuthApiFactory>
             amountMl,
             null,
             null,
+            null,
             TestContext.Current.CancellationToken);
 
         Assert.False(result.TryGetValue(out _, out var error));
@@ -1507,6 +1511,7 @@ public class EventServiceTests : IClassFixture<AuthApiFactory>
             eventId,
             updatedStart,
             updatedEnd,
+            null,
             null,
             null,
             null,
@@ -1546,6 +1551,7 @@ public class EventServiceTests : IClassFixture<AuthApiFactory>
             null,
             null,
             null,
+            null,
             TestContext.Current.CancellationToken);
 
         Assert.False(result.TryGetValue(out _, out var error));
@@ -1574,6 +1580,7 @@ public class EventServiceTests : IClassFixture<AuthApiFactory>
             null,
             null,
             null,
+            null,
             TestContext.Current.CancellationToken);
 
         Assert.False(result.TryGetValue(out _, out var error));
@@ -1596,6 +1603,7 @@ public class EventServiceTests : IClassFixture<AuthApiFactory>
             userId,
             eventId,
             updatedStart,
+            null,
             null,
             null,
             null,
@@ -1636,6 +1644,7 @@ public class EventServiceTests : IClassFixture<AuthApiFactory>
             45,
             null,
             null,
+            null,
             TestContext.Current.CancellationToken);
 
         Assert.False(result.TryGetValue(out _, out var error));
@@ -1645,7 +1654,7 @@ public class EventServiceTests : IClassFixture<AuthApiFactory>
     }
 
     [Fact]
-    public async Task EditEventAsync_Should_ReturnValidationError_ForBreastfeedEvent()
+    public async Task EditEventAsync_Should_UpdateNotes_ForBreastfeedEvent()
     {
         var (userId, babyId) = await CreateUserWithBabyAsync();
         var start = new DateTimeOffset(2026, 7, 3, 12, 0, 0, TimeSpan.Zero);
@@ -1665,7 +1674,8 @@ public class EventServiceTests : IClassFixture<AuthApiFactory>
             eventId,
             null,
             null,
-            "cannot edit",
+            "sleepy feed",
+            null,
             null,
             null,
             null,
@@ -1673,8 +1683,526 @@ public class EventServiceTests : IClassFixture<AuthApiFactory>
             null,
             TestContext.Current.CancellationToken);
 
+        Assert.True(result.TryGetValue(out var updated, out _));
+        Assert.Equal("sleepy feed", updated.Notes);
+
+        // Notes alone must not disturb the session: leaving segments null means the window and the
+        // side split are exactly what they were.
+        Assert.Equal(start, updated.StartTime);
+        Assert.Equal(start.AddMinutes(12), updated.EndTime);
+        var detail = Assert.IsType<BreastfeedDetailRecord>(updated.Detail);
+        Assert.Equal(12, detail.LeftMinutes);
+        _ = Assert.Single(detail.Segments);
+    }
+
+    [Fact]
+    public async Task EditEventAsync_Should_ClearNotes_ForBreastfeedEvent_WhenGivenEmptyString()
+    {
+        var (userId, babyId) = await CreateUserWithBabyAsync();
+        var start = new DateTimeOffset(2026, 7, 3, 12, 0, 0, TimeSpan.Zero);
+        var eventId = await SeedEventAndGetIdAsync(
+            babyId,
+            userId,
+            EventType.Feed,
+            start,
+            start.AddMinutes(12),
+            SerializeBreastFeedData(new BreastFeedData([new BreastSegment("left", start, start.AddMinutes(12))])),
+            notes: "to be cleared");
+        using var scope = _factory.Services.CreateScope();
+        var service = scope.ServiceProvider.GetRequiredService<IEventService>();
+
+        var result = await service.EditEventAsync(
+            userId,
+            eventId,
+            null,
+            null,
+            string.Empty,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            TestContext.Current.CancellationToken);
+
+        Assert.True(result.TryGetValue(out var updated, out _));
+        Assert.Equal(string.Empty, updated.Notes);
+    }
+
+    [Fact]
+    public async Task EditEventAsync_Should_ReplaceBreastfeedSegments_AndDeriveWindowFromThem()
+    {
+        var (userId, babyId) = await CreateUserWithBabyAsync();
+        var start = new DateTimeOffset(2026, 7, 3, 12, 0, 0, TimeSpan.Zero);
+        var eventId = await SeedEventAndGetIdAsync(
+            babyId,
+            userId,
+            EventType.Feed,
+            start,
+            start.AddMinutes(12),
+            SerializeBreastFeedData(new BreastFeedData([new BreastSegment("left", start, start.AddMinutes(12))])));
+        using var scope = _factory.Services.CreateScope();
+        var service = scope.ServiceProvider.GetRequiredService<IEventService>();
+
+        // The caregiver started the timer 10 minutes late and forgot the switch to the right side.
+        var correctedStart = start.AddMinutes(-10);
+        var result = await service.EditEventAsync(
+            userId,
+            eventId,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            [
+                new BreastSegment("left", correctedStart, start.AddMinutes(12)),
+                new BreastSegment("right", start.AddMinutes(12), start.AddMinutes(20))
+            ],
+            TestContext.Current.CancellationToken);
+
+        Assert.True(result.TryGetValue(out var updated, out _));
+        Assert.Equal(correctedStart, updated.StartTime);
+        Assert.Equal(start.AddMinutes(20), updated.EndTime);
+
+        var detail = Assert.IsType<BreastfeedDetailRecord>(updated.Detail);
+        Assert.Equal(22, detail.LeftMinutes);
+        Assert.Equal(8, detail.RightMinutes);
+        Assert.Equal(30, detail.DurationMinutes);
+        Assert.Equal(2, detail.Segments.Count);
+    }
+
+    [Fact]
+    public async Task EditEventAsync_Should_DropBreastfeedSegments_WhenReplacementIsShorter()
+    {
+        var (userId, babyId) = await CreateUserWithBabyAsync();
+        var start = new DateTimeOffset(2026, 7, 3, 12, 0, 0, TimeSpan.Zero);
+        var eventId = await SeedEventAndGetIdAsync(
+            babyId,
+            userId,
+            EventType.Feed,
+            start,
+            start.AddMinutes(20),
+            SerializeBreastFeedData(new BreastFeedData(
+            [
+                new BreastSegment("left", start, start.AddMinutes(10)),
+                new BreastSegment("right", start.AddMinutes(10), start.AddMinutes(20))
+            ])));
+        using var scope = _factory.Services.CreateScope();
+        var service = scope.ServiceProvider.GetRequiredService<IEventService>();
+
+        // Switch fired by accident — the right-side segment never happened.
+        var result = await service.EditEventAsync(
+            userId,
+            eventId,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            [new BreastSegment("left", start, start.AddMinutes(10))],
+            TestContext.Current.CancellationToken);
+
+        Assert.True(result.TryGetValue(out var updated, out _));
+        Assert.Equal(start.AddMinutes(10), updated.EndTime);
+        var detail = Assert.IsType<BreastfeedDetailRecord>(updated.Detail);
+        _ = Assert.Single(detail.Segments);
+        Assert.Equal(0, detail.RightMinutes);
+    }
+
+    [Fact]
+    public async Task EditEventAsync_Should_FlipBreastfeedSegmentSide_InPlace()
+    {
+        var (userId, babyId) = await CreateUserWithBabyAsync();
+        var start = new DateTimeOffset(2026, 7, 3, 12, 0, 0, TimeSpan.Zero);
+        var eventId = await SeedEventAndGetIdAsync(
+            babyId,
+            userId,
+            EventType.Feed,
+            start,
+            start.AddMinutes(12),
+            SerializeBreastFeedData(new BreastFeedData([new BreastSegment("left", start, start.AddMinutes(12))])));
+        using var scope = _factory.Services.CreateScope();
+        var service = scope.ServiceProvider.GetRequiredService<IEventService>();
+
+        var result = await service.EditEventAsync(
+            userId,
+            eventId,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            [new BreastSegment("right", start, start.AddMinutes(12))],
+            TestContext.Current.CancellationToken);
+
+        Assert.True(result.TryGetValue(out var updated, out _));
+        var detail = Assert.IsType<BreastfeedDetailRecord>(updated.Detail);
+        Assert.Equal(0, detail.LeftMinutes);
+        Assert.Equal(12, detail.RightMinutes);
+        Assert.Equal("right", Assert.Single(detail.Segments).Side);
+    }
+
+    [Fact]
+    public async Task EditEventAsync_Should_PreserveBreastfeedPauseGap_BetweenSegments()
+    {
+        var (userId, babyId) = await CreateUserWithBabyAsync();
+        var start = new DateTimeOffset(2026, 7, 3, 12, 0, 0, TimeSpan.Zero);
+        var eventId = await SeedEventAndGetIdAsync(
+            babyId,
+            userId,
+            EventType.Feed,
+            start,
+            start.AddMinutes(10),
+            SerializeBreastFeedData(new BreastFeedData([new BreastSegment("left", start, start.AddMinutes(10))])));
+        using var scope = _factory.Services.CreateScope();
+        var service = scope.ServiceProvider.GetRequiredService<IEventService>();
+
+        // A 10-minute burping pause between two feeding stretches: legal, and excluded from totals
+        // because totals only ever sum segments, never the gaps between them.
+        var result = await service.EditEventAsync(
+            userId,
+            eventId,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            [
+                new BreastSegment("left", start, start.AddMinutes(10)),
+                new BreastSegment("left", start.AddMinutes(20), start.AddMinutes(30))
+            ],
+            TestContext.Current.CancellationToken);
+
+        Assert.True(result.TryGetValue(out var updated, out _));
+        Assert.Equal(start, updated.StartTime);
+        Assert.Equal(start.AddMinutes(30), updated.EndTime);
+
+        var detail = Assert.IsType<BreastfeedDetailRecord>(updated.Detail);
+        Assert.Equal(20, detail.LeftMinutes);
+        Assert.Equal(start.AddMinutes(10), detail.Segments[0].EndedAt);
+        Assert.Equal(start.AddMinutes(20), detail.Segments[1].StartedAt);
+    }
+
+    /// <summary>One segment list per validation rule, each breaking only its own rule. Selected by
+    /// name rather than passed as data because xUnit can't serialize a <see cref="BreastSegment"/>
+    /// array into a test case (xUnit1044) — the name is what shows up in a failure, which is the
+    /// more useful label anyway.</summary>
+    private static BreastSegment[] InvalidSegmentList(string rule)
+    {
+        var start = new DateTimeOffset(2026, 7, 3, 12, 0, 0, TimeSpan.Zero);
+        return rule switch
+        {
+            // Delete the event instead of leaving it with no window.
+            "empty" => [],
+            "over-max" => [.. Enumerable.Range(0, 21).Select(i =>
+                new BreastSegment("left", start.AddMinutes(i * 2), start.AddMinutes((i * 2) + 1)))],
+            "bad-side" => [new BreastSegment("middle", start, start.AddMinutes(5))],
+            // Editing is completed-sessions only, so an open segment can't be expressed.
+            "open-segment" => [new BreastSegment("left", start, null)],
+            "ends-before-start" => [new BreastSegment("left", start.AddMinutes(10), start)],
+            "overlapping" =>
+            [
+                new BreastSegment("left", start, start.AddMinutes(10)),
+                new BreastSegment("right", start.AddMinutes(5), start.AddMinutes(15))
+            ],
+            _ => throw new ArgumentOutOfRangeException(nameof(rule), rule, "Unknown invalid-segment rule.")
+        };
+    }
+
+    [Theory]
+    [InlineData("empty")]
+    [InlineData("over-max")]
+    [InlineData("bad-side")]
+    [InlineData("open-segment")]
+    [InlineData("ends-before-start")]
+    [InlineData("overlapping")]
+    public async Task EditEventAsync_Should_ReturnValidationError_ForInvalidSegmentList(string rule)
+    {
+        var segments = InvalidSegmentList(rule);
+        var (userId, babyId) = await CreateUserWithBabyAsync();
+        var start = new DateTimeOffset(2026, 7, 3, 12, 0, 0, TimeSpan.Zero);
+        var eventId = await SeedEventAndGetIdAsync(
+            babyId,
+            userId,
+            EventType.Feed,
+            start,
+            start.AddMinutes(12),
+            SerializeBreastFeedData(new BreastFeedData([new BreastSegment("left", start, start.AddMinutes(12))])));
+        using var scope = _factory.Services.CreateScope();
+        var service = scope.ServiceProvider.GetRequiredService<IEventService>();
+
+        var result = await service.EditEventAsync(
+            userId,
+            eventId,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            segments,
+            TestContext.Current.CancellationToken);
+
         Assert.False(result.TryGetValue(out _, out var error));
-        _ = Assert.IsType<ValidationException>(error);
+        var validation = Assert.IsType<ValidationException>(error);
+        Assert.NotNull(validation.Failures);
+        Assert.True(validation.Failures.ContainsKey("segments"));
+
+        // A rejected edit leaves the stored session exactly as it was.
+        using var verifyScope = _factory.Services.CreateScope();
+        var db = verifyScope.ServiceProvider.GetRequiredService<AppDbContext>();
+        var persisted = await db.Events.SingleAsync(ev => ev.Id == eventId, TestContext.Current.CancellationToken);
+        Assert.Equal(start.AddMinutes(12), persisted.EndTime);
+    }
+
+    [Theory]
+    // Before the baby was born (birth date is 2026-06-14).
+    [InlineData("2026-06-01T10:00:00Z", "2026-06-01T10:20:00Z")]
+    // Comfortably in the future — a mistyped year, which would otherwise pin the next-side
+    // recommendation and misplace the session on the history chart until someone re-edited it.
+    [InlineData("2062-07-03T10:00:00Z", "2062-07-03T10:20:00Z")]
+    public async Task EditEventAsync_Should_RejectSegments_OutsideTheBabysLifetime(string startedAt, string endedAt)
+    {
+        var (userId, babyId) = await CreateUserWithBabyAsync();
+        var start = new DateTimeOffset(2026, 7, 3, 12, 0, 0, TimeSpan.Zero);
+        var eventId = await SeedEventAndGetIdAsync(
+            babyId,
+            userId,
+            EventType.Feed,
+            start,
+            start.AddMinutes(12),
+            SerializeBreastFeedData(new BreastFeedData([new BreastSegment("left", start, start.AddMinutes(12))])));
+        using var scope = _factory.Services.CreateScope();
+        var service = scope.ServiceProvider.GetRequiredService<IEventService>();
+
+        var result = await service.EditEventAsync(
+            userId,
+            eventId,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            [
+                new BreastSegment(
+                    "left",
+                    DateTimeOffset.Parse(startedAt, CultureInfo.InvariantCulture),
+                    DateTimeOffset.Parse(endedAt, CultureInfo.InvariantCulture))
+            ],
+            TestContext.Current.CancellationToken);
+
+        Assert.False(result.TryGetValue(out _, out var error));
+        var validation = Assert.IsType<ValidationException>(error);
+        Assert.NotNull(validation.Failures);
+        Assert.True(validation.Failures.ContainsKey("segments"));
+    }
+
+    [Fact]
+    public async Task EditEventAsync_Should_AcceptSegments_OnTheBirthDateAndToday()
+    {
+        var (userId, babyId) = await CreateUserWithBabyAsync();
+        var start = new DateTimeOffset(2026, 7, 3, 12, 0, 0, TimeSpan.Zero);
+        var eventId = await SeedEventAndGetIdAsync(
+            babyId,
+            userId,
+            EventType.Feed,
+            start,
+            start.AddMinutes(12),
+            SerializeBreastFeedData(new BreastFeedData([new BreastSegment("left", start, start.AddMinutes(12))])));
+        using var scope = _factory.Services.CreateScope();
+        var service = scope.ServiceProvider.GetRequiredService<IEventService>();
+
+        // Both ends of the accepted range in one list: the birth day itself and the current
+        // Stockholm day. Inclusive bounds, matching the weight arm's measuredOn rule.
+        var birthDay = new DateTimeOffset(2026, 6, 14, 10, 0, 0, TimeSpan.Zero);
+        var todayInApp = AppTimeZone.ToAppDate(_factory.TimeProvider.GetUtcNow());
+        var todayMidday = new DateTimeOffset(todayInApp.Year, todayInApp.Month, todayInApp.Day, 10, 0, 0, TimeSpan.Zero);
+
+        var result = await service.EditEventAsync(
+            userId,
+            eventId,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            [
+                new BreastSegment("left", birthDay, birthDay.AddMinutes(10)),
+                new BreastSegment("right", todayMidday, todayMidday.AddMinutes(10))
+            ],
+            TestContext.Current.CancellationToken);
+
+        Assert.True(result.TryGetValue(out var updated, out _));
+        Assert.Equal(birthDay, updated.StartTime);
+        Assert.Equal(todayMidday.AddMinutes(10), updated.EndTime);
+    }
+
+    [Fact]
+    public async Task EditEventAsync_Should_RejectSegments_ForAFeedWhoseTypeCannotBeRead()
+    {
+        var (userId, babyId) = await CreateUserWithBabyAsync();
+        var start = new DateTimeOffset(2026, 7, 3, 12, 0, 0, TimeSpan.Zero);
+
+        // Well-formed JSON carrying no `feedType` discriminator, so TryGetFeedType reports none.
+        // "Not bottle" must not be read as "breast" — accepting this would rewrite an
+        // unidentifiable row into a well-formed breastfeed, changing what kind of event it is.
+        var eventId = await SeedEventAndGetIdAsync(
+            babyId,
+            userId,
+            EventType.Feed,
+            start,
+            start.AddMinutes(12),
+            """{"somethingElse":true}""");
+        using var scope = _factory.Services.CreateScope();
+        var service = scope.ServiceProvider.GetRequiredService<IEventService>();
+
+        var result = await service.EditEventAsync(
+            userId,
+            eventId,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            [new BreastSegment("left", start, start.AddMinutes(20))],
+            TestContext.Current.CancellationToken);
+
+        Assert.False(result.TryGetValue(out _, out var error));
+        var validation = Assert.IsType<ValidationException>(error);
+        Assert.NotNull(validation.Failures);
+        Assert.True(validation.Failures.ContainsKey("segments"));
+
+        using var verifyScope = _factory.Services.CreateScope();
+        var db = verifyScope.ServiceProvider.GetRequiredService<AppDbContext>();
+        var persisted = await db.Events.SingleAsync(ev => ev.Id == eventId, TestContext.Current.CancellationToken);
+        Assert.DoesNotContain("segments", persisted.Data, StringComparison.Ordinal);
+        Assert.DoesNotContain("breast", persisted.Data, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task EditEventAsync_Should_RejectSegments_ForActiveBreastfeedSession()
+    {
+        var (userId, babyId) = await CreateUserWithBabyAsync();
+        var start = new DateTimeOffset(2026, 7, 3, 12, 0, 0, TimeSpan.Zero);
+        var eventId = await SeedEventAndGetIdAsync(
+            babyId,
+            userId,
+            EventType.Feed,
+            start,
+            null,
+            SerializeBreastFeedData(new BreastFeedData([new BreastSegment("left", start)])));
+        using var scope = _factory.Services.CreateScope();
+        var service = scope.ServiceProvider.GetRequiredService<IEventService>();
+
+        var result = await service.EditEventAsync(
+            userId,
+            eventId,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            [new BreastSegment("left", start, start.AddMinutes(10))],
+            TestContext.Current.CancellationToken);
+
+        Assert.False(result.TryGetValue(out _, out var error));
+        var validation = Assert.IsType<ValidationException>(error);
+        Assert.NotNull(validation.Failures);
+        Assert.True(validation.Failures.ContainsKey("segments"));
+    }
+
+    [Fact]
+    public async Task EditEventAsync_Should_RejectSegments_ForBottleFeed()
+    {
+        var (userId, babyId) = await CreateUserWithBabyAsync();
+        var at = new DateTimeOffset(2026, 7, 3, 12, 0, 0, TimeSpan.Zero);
+        var eventId = await SeedEventAndGetIdAsync(
+            babyId,
+            userId,
+            EventType.Feed,
+            at,
+            at,
+            """{"feedType":"bottle","amountMl":120}""");
+        using var scope = _factory.Services.CreateScope();
+        var service = scope.ServiceProvider.GetRequiredService<IEventService>();
+
+        var result = await service.EditEventAsync(
+            userId,
+            eventId,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            [new BreastSegment("left", at, at.AddMinutes(10))],
+            TestContext.Current.CancellationToken);
+
+        Assert.False(result.TryGetValue(out _, out var error));
+        var validation = Assert.IsType<ValidationException>(error);
+        Assert.NotNull(validation.Failures);
+        Assert.True(validation.Failures.ContainsKey("segments"));
+    }
+
+    [Theory]
+    [InlineData(EventType.Diaper, """{"pee":true,"poop":false}""")]
+    [InlineData(EventType.Sleep, "{}")]
+    [InlineData(EventType.Weight, """{"grams":4200}""")]
+    [InlineData(EventType.VitaminD, """{"drops":5}""")]
+    public async Task EditEventAsync_Should_RejectSegments_ForNonFeedEventTypes(EventType type, string data)
+    {
+        var (userId, babyId) = await CreateUserWithBabyAsync();
+        var at = new DateTimeOffset(2026, 7, 3, 12, 0, 0, TimeSpan.Zero);
+        var eventId = await SeedEventAndGetIdAsync(babyId, userId, type, at, at.AddMinutes(10), data);
+        using var scope = _factory.Services.CreateScope();
+        var service = scope.ServiceProvider.GetRequiredService<IEventService>();
+
+        var result = await service.EditEventAsync(
+            userId,
+            eventId,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            [new BreastSegment("left", at, at.AddMinutes(10))],
+            TestContext.Current.CancellationToken);
+
+        Assert.False(result.TryGetValue(out _, out var error));
+        var validation = Assert.IsType<ValidationException>(error);
+        Assert.NotNull(validation.Failures);
+        Assert.True(validation.Failures.ContainsKey("segments"));
     }
 
     [Fact]
@@ -1687,6 +2215,7 @@ public class EventServiceTests : IClassFixture<AuthApiFactory>
         var result = await service.EditEventAsync(
             userId,
             Guid.NewGuid(),
+            null,
             null,
             null,
             null,
@@ -1728,6 +2257,7 @@ public class EventServiceTests : IClassFixture<AuthApiFactory>
             null,
             null,
             null,
+            null,
             TestContext.Current.CancellationToken);
 
         Assert.False(result.TryGetValue(out _, out var error));
@@ -1753,6 +2283,7 @@ public class EventServiceTests : IClassFixture<AuthApiFactory>
         var result = await service.EditEventAsync(
             userId,
             eventId,
+            null,
             null,
             null,
             null,
@@ -1789,6 +2320,7 @@ public class EventServiceTests : IClassFixture<AuthApiFactory>
         var result = await service.EditEventAsync(
             userId,
             eventId,
+            null,
             null,
             null,
             null,
@@ -2238,7 +2770,7 @@ public class EventServiceTests : IClassFixture<AuthApiFactory>
         Assert.True(logged.TryGetValue(out var record, out _));
 
         var result = await service.EditEventAsync(
-            userId, record.Id, null, null, null, null, null, null, new DateOnly(2026, 7, 5), null, TestContext.Current.CancellationToken);
+            userId, record.Id, null, null, null, null, null, null, new DateOnly(2026, 7, 5), null, null, TestContext.Current.CancellationToken);
 
         Assert.True(result.TryGetValue(out var updated, out _));
         Assert.Equal(new DateTimeOffset(2026, 7, 5, 0, 0, 0, TimeSpan.Zero), updated.StartTime);
@@ -2256,7 +2788,7 @@ public class EventServiceTests : IClassFixture<AuthApiFactory>
         Assert.True(logged.TryGetValue(out var record, out _));
 
         var result = await service.EditEventAsync(
-            userId, record.Id, null, null, null, null, null, null, null, 3600, TestContext.Current.CancellationToken);
+            userId, record.Id, null, null, null, null, null, null, null, 3600, null, TestContext.Current.CancellationToken);
 
         Assert.True(result.TryGetValue(out var updated, out _));
         var detail = Assert.IsType<WeightDetailRecord>(updated.Detail);
@@ -2281,7 +2813,7 @@ public class EventServiceTests : IClassFixture<AuthApiFactory>
         Assert.True(logged.TryGetValue(out var record, out _));
 
         var result = await service.EditEventAsync(
-            userId, record.Id, null, null, null, null, null, null, null, grams, TestContext.Current.CancellationToken);
+            userId, record.Id, null, null, null, null, null, null, null, grams, null, TestContext.Current.CancellationToken);
 
         Assert.False(result.TryGetValue(out _, out var error));
         var validation = Assert.IsType<ValidationException>(error);
@@ -2299,7 +2831,7 @@ public class EventServiceTests : IClassFixture<AuthApiFactory>
         Assert.True(logged.TryGetValue(out var record, out _));
 
         var result = await service.EditEventAsync(
-            userId, record.Id, null, null, null, null, null, null, new DateOnly(2026, 6, 1), null, TestContext.Current.CancellationToken);
+            userId, record.Id, null, null, null, null, null, null, new DateOnly(2026, 6, 1), null, null, TestContext.Current.CancellationToken);
 
         Assert.False(result.TryGetValue(out _, out var error));
         var validation = Assert.IsType<ValidationException>(error);
@@ -2333,6 +2865,7 @@ public class EventServiceTests : IClassFixture<AuthApiFactory>
             field == "amountMl" ? 90 : null,
             null,
             null,
+            null,
             TestContext.Current.CancellationToken);
 
         Assert.False(result.TryGetValue(out _, out var error));
@@ -2360,9 +2893,9 @@ public class EventServiceTests : IClassFixture<AuthApiFactory>
         var service = scope.ServiceProvider.GetRequiredService<IEventService>();
 
         var measuredOnResult = await service.EditEventAsync(
-            userId, eventId, null, null, null, null, null, null, new DateOnly(2026, 7, 1), null, TestContext.Current.CancellationToken);
+            userId, eventId, null, null, null, null, null, null, new DateOnly(2026, 7, 1), null, null, TestContext.Current.CancellationToken);
         var gramsResult = await service.EditEventAsync(
-            userId, eventId, null, null, null, null, null, null, null, 3500, TestContext.Current.CancellationToken);
+            userId, eventId, null, null, null, null, null, null, null, 3500, null, TestContext.Current.CancellationToken);
 
         Assert.False(measuredOnResult.TryGetValue(out _, out var measuredOnError));
         Assert.True(Assert.IsType<ValidationException>(measuredOnError).Failures!.ContainsKey("measuredOn"));
@@ -2416,14 +2949,14 @@ public class EventServiceTests : IClassFixture<AuthApiFactory>
 
         // A grams-only edit of the pre-existing (now pre-birth-date) weight still succeeds.
         var gramsEdit = await service.EditEventAsync(
-            userId, record.Id, null, null, null, null, null, null, null, 3250, TestContext.Current.CancellationToken);
+            userId, record.Id, null, null, null, null, null, null, null, 3250, null, TestContext.Current.CancellationToken);
         Assert.True(gramsEdit.TryGetValue(out var updated, out _));
         var detail = Assert.IsType<WeightDetailRecord>(updated.Detail);
         Assert.Equal(3250, detail.Grams);
 
         // Explicitly editing measuredOn to a value before the new birth date is still rejected.
         var measuredOnEdit = await service.EditEventAsync(
-            userId, record.Id, null, null, null, null, null, null, new DateOnly(2026, 6, 15), null, TestContext.Current.CancellationToken);
+            userId, record.Id, null, null, null, null, null, null, new DateOnly(2026, 6, 15), null, null, TestContext.Current.CancellationToken);
         Assert.False(measuredOnEdit.TryGetValue(out _, out var measuredOnError));
         Assert.True(Assert.IsType<ValidationException>(measuredOnError).Failures!.ContainsKey("measuredOn"));
     }
@@ -2752,7 +3285,8 @@ public class EventServiceTests : IClassFixture<AuthApiFactory>
         DateTimeOffset startTime,
         DateTimeOffset? endTime,
         string data,
-        DateTimeOffset? deletedAt = null)
+        DateTimeOffset? deletedAt = null,
+        string? notes = null)
     {
         using var scope = _factory.Services.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
@@ -2764,7 +3298,8 @@ public class EventServiceTests : IClassFixture<AuthApiFactory>
             EndTime = endTime,
             CreatedByUserId = userId,
             Data = data,
-            DeletedAt = deletedAt
+            DeletedAt = deletedAt,
+            Notes = notes
         };
         _ = db.Events.Add(seeded);
         _ = await db.SaveChangesAsync();

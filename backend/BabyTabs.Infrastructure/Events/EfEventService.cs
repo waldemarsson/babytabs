@@ -349,6 +349,7 @@ internal sealed class EfEventService(AppDbContext db, TimeProvider timeProvider,
         int? amountMl,
         DateOnly? measuredOn,
         int? grams,
+        IReadOnlyList<BreastSegment>? segments,
         CancellationToken ct = default)
     {
         var existingEvent = await db.Events.SingleOrDefaultAsync(ev => ev.Id == eventId && ev.DeletedAt == null, ct);
@@ -363,7 +364,7 @@ internal sealed class EfEventService(AppDbContext db, TimeProvider timeProvider,
             return authError;
         }
 
-        var illegalField = FindIllegalField(existingEvent.Type, startTime, endTime, pee, poop, amountMl, measuredOn, grams);
+        var illegalField = FindIllegalField(existingEvent.Type, startTime, endTime, pee, poop, amountMl, measuredOn, grams, segments);
         if (illegalField is not null)
         {
             return ValidationException.ForField(
@@ -374,20 +375,61 @@ internal sealed class EfEventService(AppDbContext db, TimeProvider timeProvider,
         if (existingEvent.Type == EventType.Feed)
         {
             var feedType = EventDataParsing.TryGetFeedType(existingEvent.Data, logger);
-            if (feedType != "bottle")
+            if (feedType == "bottle")
             {
-                return new ValidationException("Breastfeed events are not editable. Delete and log a new event.");
-            }
+                // `segments` reaches here only for a feed; within feeds it is breast-only, so bottle
+                // rejects it here rather than in FindIllegalField, which can't see the feed type.
+                if (segments is not null)
+                {
+                    return ValidationException.ForField("segments", "segments is not editable for bottle feeds.");
+                }
 
-            if (amountMl is <= 0)
-            {
-                return ValidationException.ForField("amountMl", "amountMl must be greater than 0.");
-            }
+                if (amountMl is <= 0)
+                {
+                    return ValidationException.ForField("amountMl", "amountMl must be greater than 0.");
+                }
 
-            if (amountMl.HasValue)
+                if (amountMl.HasValue)
+                {
+                    db.Entry(existingEvent).Property(ev => ev.Data).CurrentValue =
+                        JsonSerializer.Serialize(new BottleFeedData(amountMl.Value), JsonSerializerOptions.Web);
+                }
+            }
+            else if (segments is not null)
             {
+                // Matched positively against "breast" rather than inferred from "not bottle": a row
+                // whose Data failed to parse also reports no feed type, and treating that as breast
+                // would rewrite an unreadable event into a well-formed breastfeed below.
+                if (feedType != "breast")
+                {
+                    return ValidationException.ForField(
+                        "segments",
+                        "segments is only editable for breastfeed events.");
+                }
+
+                if (existingEvent.EndTime is null)
+                {
+                    return ValidationException.ForField(
+                        "segments",
+                        "Active breastfeed sessions must be finished before their segments can be edited.");
+                }
+
+                var segmentError = ValidateSegments(segments, baby.BirthDate, timeProvider.GetUtcNow());
+                if (segmentError is not null)
+                {
+                    return segmentError;
+                }
+
+                var currentData = EventDataParsing.TryDeserialize<BreastFeedData>(existingEvent.Data, logger)
+                    ?? new BreastFeedData([]);
                 db.Entry(existingEvent).Property(ev => ev.Data).CurrentValue =
-                    JsonSerializer.Serialize(new BottleFeedData(amountMl.Value), JsonSerializerOptions.Web);
+                    JsonSerializer.Serialize(currentData with { Segments = segments }, JsonSerializerOptions.Web);
+
+                // The window is derived, never edited directly: startTime/endTime stay illegal for
+                // feeds, so these two assignments are the only way a breastfeed's boundaries move —
+                // and they can only ever land on a boundary the caller's own segments describe.
+                db.Entry(existingEvent).Property(ev => ev.StartTime).CurrentValue = segments[0].StartedAt;
+                db.Entry(existingEvent).Property(ev => ev.EndTime).CurrentValue = segments[^1].EndedAt;
             }
         }
 
@@ -1035,6 +1077,10 @@ internal sealed class EfEventService(AppDbContext db, TimeProvider timeProvider,
     /// for it. Every <see cref="EventType"/> member must be classified here — the default arm
     /// throws rather than silently accepting an unclassified kind's illegal fields (a future
     /// <see cref="EventType"/> must add its own arm, not fall through).</summary>
+    /// <remarks><paramref name="segments"/> is legal only for the <see cref="EventType.Feed"/> arm,
+    /// and only for the breast half of it. This method is given the event's type but not its feed
+    /// type, so it can only clear segments as far as "some feed"; the bottle rejection lives beside
+    /// the other bottle-only logic in <c>EditEventAsync</c>.</remarks>
     private static string? FindIllegalField(
         EventType eventType,
         DateTimeOffset? startTime,
@@ -1043,7 +1089,8 @@ internal sealed class EfEventService(AppDbContext db, TimeProvider timeProvider,
         bool? poop,
         int? amountMl,
         DateOnly? measuredOn,
-        int? grams) => eventType switch
+        int? grams,
+        IReadOnlyList<BreastSegment>? segments) => eventType switch
         {
             EventType.Diaper => startTime.HasValue
                 ? "startTime"
@@ -1055,7 +1102,9 @@ internal sealed class EfEventService(AppDbContext db, TimeProvider timeProvider,
                             ? "measuredOn"
                             : grams.HasValue
                                 ? "grams"
-                                : null,
+                                : segments is not null
+                                    ? "segments"
+                                    : null,
             EventType.Feed => startTime.HasValue
                 ? "startTime"
                 : endTime.HasValue
@@ -1079,7 +1128,9 @@ internal sealed class EfEventService(AppDbContext db, TimeProvider timeProvider,
                             ? "measuredOn"
                             : grams.HasValue
                                 ? "grams"
-                                : null,
+                                : segments is not null
+                                    ? "segments"
+                                    : null,
             EventType.Weight => startTime.HasValue
                 ? "startTime"
                 : endTime.HasValue
@@ -1090,7 +1141,9 @@ internal sealed class EfEventService(AppDbContext db, TimeProvider timeProvider,
                             ? "poop"
                             : amountMl.HasValue
                                 ? "amountMl"
-                                : null,
+                                : segments is not null
+                                    ? "segments"
+                                    : null,
             // No field is editable — vitamin D has no edit screen (spec: delete and re-log is the
             // only correction path).
             EventType.VitaminD => startTime.HasValue
@@ -1107,10 +1160,102 @@ internal sealed class EfEventService(AppDbContext db, TimeProvider timeProvider,
                                     ? "measuredOn"
                                     : grams.HasValue
                                         ? "grams"
-                                        : null,
+                                        : segments is not null
+                                            ? "segments"
+                                            : null,
             _ => throw new NotSupportedException(
                 $"Unhandled event type '{eventType}' in FindIllegalField — add an arm classifying which fields are legal to edit for it.")
         };
+
+    /// <summary>Largest accepted segment count. Bounds the request; a real session switches sides a
+    /// handful of times, so this only ever rejects an abusive or malformed payload.</summary>
+    private const int MaxSegments = 20;
+
+    /// <summary>Validates a replacement segment list, returning the first rule it breaks or
+    /// <see langword="null"/> when the list is storable. Rule order is part of the contract: the
+    /// frontend's mirror of these checks reports the same violation first for a list that breaks
+    /// several, so the two never disagree about which error the caregiver sees.</summary>
+    /// <remarks>The plausible-date rule is checked <em>last</em>, after every rule the frontend also
+    /// implements. The frontend can't evaluate it — it doesn't know the baby's birth date — so
+    /// running it earlier would let a list that breaks both this rule and a mirrored one report
+    /// different errors on the two sides, which is exactly what the shared ordering exists to
+    /// prevent. Checked last, it only ever fires on a list the frontend already considers
+    /// valid.</remarks>
+    private static ValidationException? ValidateSegments(
+        IReadOnlyList<BreastSegment> segments,
+        DateOnly birthDate,
+        DateTimeOffset now)
+    {
+        if (segments.Count == 0)
+        {
+            return ValidationException.ForField(
+                "segments",
+                "segments must contain at least one segment. Delete the event instead.");
+        }
+
+        if (segments.Count > MaxSegments)
+        {
+            return ValidationException.ForField("segments", $"segments must contain at most {MaxSegments} segments.");
+        }
+
+        for (var i = 0; i < segments.Count; i++)
+        {
+            var segment = segments[i];
+            if (!IsBreastSide(segment.Side))
+            {
+                return ValidationException.ForField("segments", $"segments[{i}].side must be 'left' or 'right'.");
+            }
+
+            if (segment.EndedAt is null)
+            {
+                return ValidationException.ForField("segments", $"segments[{i}].endedAt is required.");
+            }
+
+            if (segment.EndedAt.Value < segment.StartedAt)
+            {
+                return ValidationException.ForField(
+                    "segments",
+                    $"segments[{i}].endedAt must be greater than or equal to segments[{i}].startedAt.");
+            }
+        }
+
+        for (var i = 1; i < segments.Count; i++)
+        {
+            // Out-of-order input is rejected rather than sorted: a mistyped hour should fail
+            // visibly, not be quietly rearranged into a session the caregiver never described.
+            if (segments[i].StartedAt < segments[i - 1].EndedAt!.Value)
+            {
+                return ValidationException.ForField(
+                    "segments",
+                    $"segments[{i}] must start at or after segments[{i - 1}] ends.");
+            }
+        }
+
+        // Compared at Stockholm-day granularity, like the weight arm's measuredOn check, rather than
+        // instant-by-instant: a segment that ends a few seconds "in the future" because the device
+        // and server clocks disagree is a real edit, not a typo, and should not be rejected.
+        var today = AppTimeZone.ToAppDate(now);
+        for (var i = 0; i < segments.Count; i++)
+        {
+            var segment = segments[i];
+            foreach (var at in (DateTimeOffset[])[segment.StartedAt, segment.EndedAt!.Value])
+            {
+                var day = AppTimeZone.ToAppDate(at);
+                if (day < birthDate || day > today)
+                {
+                    // A mistyped year is otherwise silently durable: the history chart buckets a
+                    // session by its StartTime, and the next-side recommendation reads the most
+                    // recent completed session, so one far-future segment skews both until someone
+                    // finds and re-edits that row.
+                    return ValidationException.ForField(
+                        "segments",
+                        $"segments[{i}] must fall between the baby's birth date and today.");
+                }
+            }
+        }
+
+        return null;
+    }
 
     /// <summary>Sums only closed segments (excludes the still-open one, if any) so the Today card
     /// never reports a number that goes stale between requests — the frontend renders the active
@@ -1187,7 +1332,7 @@ internal sealed class EfEventService(AppDbContext db, TimeProvider timeProvider,
         var isActive = ev.EndTime is null;
         var leftMinutes = SegmentMinutesIncludingOpen(breast.Segments, "left", now);
         var rightMinutes = SegmentMinutesIncludingOpen(breast.Segments, "right", now);
-        return new BreastfeedDetailRecord(leftMinutes + rightMinutes, leftMinutes, rightMinutes, isActive);
+        return new BreastfeedDetailRecord(leftMinutes + rightMinutes, leftMinutes, rightMinutes, isActive, breast.Segments);
     }
 
     private WeightDetailRecord MapWeightDetail(BabyEvent ev)

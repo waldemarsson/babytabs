@@ -175,6 +175,97 @@ public class EventEndpointsTests : IClassFixture<AuthApiFactory>
     }
 
     [Fact]
+    public async Task GetEvents_Should_ReturnBreastfeedSegments_InStoredOrder()
+    {
+        var (client, babyId) = await SignInWithBabyAsync();
+        var day = new DateTimeOffset(2026, 7, 2, 0, 0, 0, TimeSpan.Zero);
+        _ = await SeedEventAsync(
+            babyId,
+            EventType.Feed,
+            day.AddHours(9),
+            day.AddHours(9).AddMinutes(25),
+            """{"feedType":"breast","segments":[{"side":"left","startedAt":"2026-07-02T09:00:00Z","endedAt":"2026-07-02T09:15:00Z"},{"side":"right","startedAt":"2026-07-02T09:15:00Z","endedAt":"2026-07-02T09:25:00Z"}]}""");
+
+        var response = await client.GetAsync($"/api/v1/babies/{babyId}/events?date=2026-07-02", TestContext.Current.CancellationToken);
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        var events = await response.Content.ReadFromJsonAsync<EventResponse[]>(AuthApiFactory.JsonOptions, TestContext.Current.CancellationToken);
+        var detail = Assert.IsType<BreastfeedDetailResponse>(Assert.Single(events!).Detail);
+        Assert.Collection(
+            detail.Segments,
+            first =>
+            {
+                Assert.Equal("left", first.Side);
+                Assert.Equal(new DateTimeOffset(2026, 7, 2, 9, 0, 0, TimeSpan.Zero), first.StartedAt);
+                Assert.Equal(new DateTimeOffset(2026, 7, 2, 9, 15, 0, TimeSpan.Zero), first.EndedAt);
+            },
+            second =>
+            {
+                Assert.Equal("right", second.Side);
+                Assert.Equal(new DateTimeOffset(2026, 7, 2, 9, 15, 0, TimeSpan.Zero), second.StartedAt);
+                Assert.Equal(new DateTimeOffset(2026, 7, 2, 9, 25, 0, TimeSpan.Zero), second.EndedAt);
+            });
+
+        // The aggregates this task did not touch still describe the same session.
+        Assert.Equal(15, detail.LeftMinutes);
+        Assert.Equal(10, detail.RightMinutes);
+        Assert.Equal(25, detail.DurationMinutes);
+        Assert.False(detail.IsActive);
+    }
+
+    [Fact]
+    public async Task GetEvents_Should_ReturnOpenSegmentWithNullEnd_ForActiveBreastfeed()
+    {
+        var (client, babyId) = await SignInWithBabyAsync();
+
+        // An active session is not editable, but the read shape still has to describe it honestly —
+        // an omitted segment would make the row look like it had never started a side.
+        _ = await SeedEventAsync(
+            babyId,
+            EventType.Feed,
+            new DateTimeOffset(2026, 7, 2, 9, 0, 0, TimeSpan.Zero),
+            null,
+            """{"feedType":"breast","segments":[{"side":"left","startedAt":"2026-07-02T09:00:00Z","endedAt":null}]}""");
+
+        var response = await client.GetAsync($"/api/v1/babies/{babyId}/events?date=2026-07-02", TestContext.Current.CancellationToken);
+
+        var events = await response.Content.ReadFromJsonAsync<EventResponse[]>(AuthApiFactory.JsonOptions, TestContext.Current.CancellationToken);
+        var detail = Assert.IsType<BreastfeedDetailResponse>(Assert.Single(events!).Detail);
+        var segment = Assert.Single(detail.Segments);
+        Assert.Equal("left", segment.Side);
+        Assert.Null(segment.EndedAt);
+        Assert.True(detail.IsActive);
+    }
+
+    [Fact]
+    public async Task GetEvents_Should_ReturnBothSegments_ForPausedThenFinishedBreastfeed()
+    {
+        var (client, babyId) = await SignInWithBabyAsync();
+
+        // The 10-minute gap between the two segments is the pause. It is implied by the segment
+        // boundaries, never stored as a field — so the read path has to carry both segments for a
+        // client to be able to see it at all.
+        _ = await SeedEventAsync(
+            babyId,
+            EventType.Feed,
+            new DateTimeOffset(2026, 7, 2, 9, 0, 0, TimeSpan.Zero),
+            new DateTimeOffset(2026, 7, 2, 9, 30, 0, TimeSpan.Zero),
+            """{"feedType":"breast","segments":[{"side":"left","startedAt":"2026-07-02T09:00:00Z","endedAt":"2026-07-02T09:10:00Z"},{"side":"left","startedAt":"2026-07-02T09:20:00Z","endedAt":"2026-07-02T09:30:00Z"}]}""");
+
+        var response = await client.GetAsync($"/api/v1/babies/{babyId}/events?date=2026-07-02", TestContext.Current.CancellationToken);
+
+        var events = await response.Content.ReadFromJsonAsync<EventResponse[]>(AuthApiFactory.JsonOptions, TestContext.Current.CancellationToken);
+        var detail = Assert.IsType<BreastfeedDetailResponse>(Assert.Single(events!).Detail);
+        Assert.Equal(2, detail.Segments.Count);
+        Assert.Equal(new DateTimeOffset(2026, 7, 2, 9, 10, 0, TimeSpan.Zero), detail.Segments[0].EndedAt);
+        Assert.Equal(new DateTimeOffset(2026, 7, 2, 9, 20, 0, TimeSpan.Zero), detail.Segments[1].StartedAt);
+
+        // 30 minutes of wall clock, 20 of feeding — the pause is excluded from the totals.
+        Assert.Equal(20, detail.LeftMinutes);
+        Assert.Equal(0, detail.RightMinutes);
+    }
+
+    [Fact]
     public async Task GetEvents_Should_ReturnSeededEventsOrderedDescending()
     {
         var (client, babyId) = await SignInWithBabyAsync();
@@ -423,7 +514,7 @@ public class EventEndpointsTests : IClassFixture<AuthApiFactory>
     }
 
     [Fact]
-    public async Task PatchEvent_Should_ReturnValidationProblem_ForBreastfeedEvent()
+    public async Task PatchEvent_Should_ReplaceBreastfeedSegments_AndDeriveWindow()
     {
         var (client, babyId) = await SignInWithBabyAsync();
         var start = new DateTimeOffset(2026, 7, 2, 8, 0, 0, TimeSpan.Zero);
@@ -434,9 +525,79 @@ public class EventEndpointsTests : IClassFixture<AuthApiFactory>
             start.AddMinutes(10),
             """{"feedType":"breast","segments":[{"side":"left","startedAt":"2026-07-02T08:00:00Z","endedAt":"2026-07-02T08:10:00Z"}]}""");
 
-        var patch = await PatchWithCsrfAsync(client, $"/api/v1/events/{eventId}", new { notes = "edit" });
+        var patch = await PatchWithCsrfAsync(client, $"/api/v1/events/{eventId}", new
+        {
+            notes = "edited",
+            segments = new[]
+            {
+                new { side = "left", startedAt = "2026-07-02T07:50:00Z", endedAt = "2026-07-02T08:10:00Z" },
+                new { side = "right", startedAt = "2026-07-02T08:10:00Z", endedAt = "2026-07-02T08:25:00Z" }
+            }
+        });
+
+        Assert.Equal(HttpStatusCode.OK, patch.StatusCode);
+        var updated = await patch.Content.ReadFromJsonAsync<EventResponse>(AuthApiFactory.JsonOptions, TestContext.Current.CancellationToken);
+        Assert.Equal("edited", updated!.Notes);
+        Assert.Equal(new DateTimeOffset(2026, 7, 2, 7, 50, 0, TimeSpan.Zero), updated.StartTime);
+        Assert.Equal(new DateTimeOffset(2026, 7, 2, 8, 25, 0, TimeSpan.Zero), updated.EndTime);
+
+        var detail = Assert.IsType<BreastfeedDetailResponse>(updated.Detail);
+        Assert.Equal(20, detail.LeftMinutes);
+        Assert.Equal(15, detail.RightMinutes);
+        Assert.Equal(35, detail.DurationMinutes);
+        Assert.Equal(2, detail.Segments.Count);
+    }
+
+    [Fact]
+    public async Task PatchEvent_Should_ReturnValidationProblem_ForOutOfOrderBreastfeedSegments()
+    {
+        var (client, babyId) = await SignInWithBabyAsync();
+        var start = new DateTimeOffset(2026, 7, 2, 8, 0, 0, TimeSpan.Zero);
+        var eventId = await SeedEventAsync(
+            babyId,
+            EventType.Feed,
+            start,
+            start.AddMinutes(10),
+            """{"feedType":"breast","segments":[{"side":"left","startedAt":"2026-07-02T08:00:00Z","endedAt":"2026-07-02T08:10:00Z"}]}""");
+
+        var patch = await PatchWithCsrfAsync(client, $"/api/v1/events/{eventId}", new
+        {
+            segments = new[]
+            {
+                new { side = "left", startedAt = "2026-07-02T08:00:00Z", endedAt = "2026-07-02T08:10:00Z" },
+                new { side = "right", startedAt = "2026-07-02T08:05:00Z", endedAt = "2026-07-02T08:20:00Z" }
+            }
+        });
 
         Assert.Equal(HttpStatusCode.UnprocessableEntity, patch.StatusCode);
+        var problem = await patch.Content.ReadFromJsonAsync<ValidationProblemDetails>(cancellationToken: TestContext.Current.CancellationToken);
+        Assert.NotNull(problem);
+        Assert.True(problem.Errors.ContainsKey("segments"));
+    }
+
+    [Fact]
+    public async Task PatchEvent_Should_ReturnValidationProblem_WhenBreastfeedSegmentHasNoEnd()
+    {
+        var (client, babyId) = await SignInWithBabyAsync();
+        var start = new DateTimeOffset(2026, 7, 2, 8, 0, 0, TimeSpan.Zero);
+        var eventId = await SeedEventAsync(
+            babyId,
+            EventType.Feed,
+            start,
+            start.AddMinutes(10),
+            """{"feedType":"breast","segments":[{"side":"left","startedAt":"2026-07-02T08:00:00Z","endedAt":"2026-07-02T08:10:00Z"}]}""");
+
+        // endedAt is nullable on the wire purely so this lands as a 422 naming `segments` rather
+        // than a deserialization failure.
+        var patch = await PatchWithCsrfAsync(client, $"/api/v1/events/{eventId}", new
+        {
+            segments = new[] { new { side = "left", startedAt = "2026-07-02T08:00:00Z", endedAt = (string?)null } }
+        });
+
+        Assert.Equal(HttpStatusCode.UnprocessableEntity, patch.StatusCode);
+        var problem = await patch.Content.ReadFromJsonAsync<ValidationProblemDetails>(cancellationToken: TestContext.Current.CancellationToken);
+        Assert.NotNull(problem);
+        Assert.True(problem.Errors.ContainsKey("segments"));
     }
 
     [Fact]
