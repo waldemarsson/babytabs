@@ -28,10 +28,11 @@
   </ItemGroup>
 
   <ItemGroup>
-    <!-- AppDbContext is internal (API layer must go through IUserService/IMagicLinkTokenService,
+    <!-- AppDbContext is internal (API layer must go through IUserService/ILoginCodeService,
          never touch persistence directly); the integration test suite legitimately needs direct
-         access to assert persisted state. -->
+         access to assert persisted state, and the unit suite needs the internal email senders. -->
     <InternalsVisibleTo Include="BabyTabs.Api.IntegrationTests" />
+    <InternalsVisibleTo Include="BabyTabs.Infrastructure.Tests" />
   </ItemGroup>
 
 </Project>

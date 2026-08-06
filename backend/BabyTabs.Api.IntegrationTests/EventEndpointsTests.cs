@@ -755,9 +755,7 @@ public class EventEndpointsTests : IClassFixture<AuthApiFactory>
     {
         var email = $"event-endpoint-{Guid.NewGuid()}@example.com";
         var client = _factory.CreateClient();
-        var requestLink = await client.PostAsJsonAsync("/api/v1/auth/request-link", new RequestLinkRequest(email));
-        var token = (await requestLink.Content.ReadFromJsonAsync<RequestLinkResponse>())!.Token;
-        var verify = await client.PostAsJsonAsync("/api/v1/auth/verify", new VerifyRequest(token));
+        var verify = await client.SignInAsync(_factory, email);
         Assert.Equal(HttpStatusCode.OK, verify.StatusCode);
 
         var createHousehold = await PostWithCsrfAsync(client, "/api/v1/households", new { });
@@ -783,9 +781,7 @@ public class EventEndpointsTests : IClassFixture<AuthApiFactory>
     {
         var email = $"{emailPrefix}-{Guid.NewGuid()}@example.com";
         var client = _factory.CreateClient();
-        var requestLink = await client.PostAsJsonAsync("/api/v1/auth/request-link", new RequestLinkRequest(email), TestContext.Current.CancellationToken);
-        var token = (await requestLink.Content.ReadFromJsonAsync<RequestLinkResponse>(cancellationToken: TestContext.Current.CancellationToken))!.Token;
-        var verify = await client.PostAsJsonAsync("/api/v1/auth/verify", new VerifyRequest(token), TestContext.Current.CancellationToken);
+        var verify = await client.SignInAsync(_factory, email, TestContext.Current.CancellationToken);
         Assert.Equal(HttpStatusCode.OK, verify.StatusCode);
 
         using var scope = _factory.Services.CreateScope();

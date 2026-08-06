@@ -1,6 +1,6 @@
 namespace BabyTabs.Domain.Auth;
 
-/// <summary>An account identified solely by email; no password (magic-link only).</summary>
+/// <summary>An account identified solely by email; no password (emailed login codes only).</summary>
 public sealed record User
 {
     /// <summary>Surrogate primary key.</summary>

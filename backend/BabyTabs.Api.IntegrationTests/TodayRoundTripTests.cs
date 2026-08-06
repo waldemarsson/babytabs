@@ -65,7 +65,7 @@ public class TodayRoundTripTests : IClassFixture<AuthApiFactory>
     {
         var email = $"today-round-trip-{Guid.NewGuid()}@example.com";
         var client = _factory.CreateClient();
-        var response = await client.PostAsJsonAsync("/api/v1/auth/request-link", new RequestLinkRequest(email));
+        var response = await client.PostAsJsonAsync("/api/v1/auth/request-code", new RequestCodeRequest(email));
         Assert.True(response.IsSuccessStatusCode);
 
         using var scope = _factory.Services.CreateScope();
