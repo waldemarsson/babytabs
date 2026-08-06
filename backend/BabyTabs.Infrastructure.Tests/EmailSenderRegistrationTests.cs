@@ -42,7 +42,7 @@ public class EmailSenderRegistrationTests
         using var provider = BuildProvider(new Dictionary<string, string?>
         {
             ["Email:ApiKey"] = "re_test_key",
-            ["Email:FromAddress"] = "noreply@baby.kaktus.nu"
+            ["Email:FromAddress"] = "noreply@kaktus.nu"
         });
 
         _ = Assert.IsType<ResendEmailSender>(provider.GetRequiredService<IEmailSender>());

@@ -32,7 +32,7 @@ public class ResendEmailSenderTests
 
         using var payload = JsonDocument.Parse(handler.Body!);
         var root = payload.RootElement;
-        Assert.Equal("BabyTabs <noreply@baby.kaktus.nu>", root.GetProperty("from").GetString());
+        Assert.Equal("BabyTabs <noreply@kaktus.nu>", root.GetProperty("from").GetString());
         Assert.Equal("someone@example.com", root.GetProperty("to")[0].GetString());
         Assert.Equal(Message.Subject, root.GetProperty("subject").GetString());
         Assert.Equal(Message.HtmlBody, root.GetProperty("html").GetString());
@@ -123,7 +123,7 @@ public class ResendEmailSenderTests
         var options = Options.Create(new EmailOptions
         {
             ApiKey = ApiKey,
-            FromAddress = "noreply@baby.kaktus.nu",
+            FromAddress = "noreply@kaktus.nu",
             FromName = "BabyTabs"
         });
 
