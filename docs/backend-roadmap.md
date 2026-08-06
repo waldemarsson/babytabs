@@ -11,11 +11,11 @@ which resets on reload and never touches the server) into the real product descr
   this summary alone.
 - **Foundation already done:** [`docs/foundation-roadmap.md`](./foundation-roadmap.md) (T1–T11)
   — repo skeleton, .NET+SvelteKit single-container deploy, Postgres/Neon, Terraform, CI/CD, all
-  shipped and verified. Auth (`backend/BabyTabs.Api/Auth/AuthEndpoints.cs` — magic-link
+  shipped and verified. Auth (`backend/BabyTabs.Api/Auth/AuthEndpoints.cs` — login-code
   request/verify/me/logout) is also real and working end-to-end. Nothing in this roadmap should
   touch foundation or auth except to build on top of them.
 - **Starting point (current state after R1):** `backend/BabyTabs.Domain` has `Auth/` (User,
-  MagicLinkToken) and `Households/` (Household, HouseholdMember, Baby, AvatarColor,
+  LoginCode) and `Households/` (Household, HouseholdMember, Baby, AvatarColor,
   HouseholdSnapshot, InviteCodeGenerator). The Household and Baby tables exist in Postgres. The
   frontend's household/baby onboarding screens (`/onboarding/**`) are wired to real endpoints
   via `$lib/households.ts` and `$lib/babies.ts`. The 4 quick-action log flows (sleep, feed,

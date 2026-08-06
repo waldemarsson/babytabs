@@ -2,54 +2,74 @@ namespace BabyTabs.Api.IntegrationTests;
 
 using System.Net;
 using System.Net.Http.Json;
+using System.Text.RegularExpressions;
 using BabyTabs.Api.Auth;
+using BabyTabs.Domain.Email;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.TestHost;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 
-/// <summary>Integration tests for the magic-link signup/login flow (<c>/api/v1/auth/*</c>).</summary>
-public class AuthEndpointsTests : IClassFixture<AuthApiFactory>
+/// <summary>Integration tests for the login-code signup/login flow (<c>/api/v1/auth/*</c>).</summary>
+public partial class AuthEndpointsTests : IClassFixture<AuthApiFactory>
 {
     private readonly AuthApiFactory _factory;
 
     public AuthEndpointsTests(AuthApiFactory factory) => _factory = factory;
 
-    /// <summary>Requesting a link for a new email creates the account and returns a usable token.</summary>
-    [Fact]
-    public async Task RequestLinkForNewEmailReturnsToken()
+    /// <summary>
+    /// Requesting a code creates the account and emails a code, and the response body carries no
+    /// credential material — the whole point of the change. Asserted on the raw body rather than a
+    /// typed record so a re-added field would be caught rather than quietly ignored.
+    /// </summary>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task RequestCode_Should_EmailACodeAndReturnNoCredential(bool emailAlreadyExists)
     {
+        var email = $"new-{Guid.NewGuid()}@example.com";
         var client = _factory.CreateClient();
 
-        var response = await client.PostAsJsonAsync("/api/v1/auth/request-link", new RequestLinkRequest($"new-{Guid.NewGuid()}@example.com"), TestContext.Current.CancellationToken);
+        if (emailAlreadyExists)
+        {
+            _ = await client.PostAsJsonAsync("/api/v1/auth/request-code", new RequestCodeRequest(email), TestContext.Current.CancellationToken);
+        }
+
+        var response = await client.PostAsJsonAsync("/api/v1/auth/request-code", new RequestCodeRequest(email), TestContext.Current.CancellationToken);
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
-        var body = await response.Content.ReadFromJsonAsync<RequestLinkResponse>(TestContext.Current.CancellationToken);
-        Assert.False(string.IsNullOrWhiteSpace(body!.Token));
-        Assert.Contains(body.Token, body.MagicLink);
+        var body = await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken);
+        Assert.DoesNotContain("token", body, StringComparison.OrdinalIgnoreCase);
+        Assert.DoesNotContain("code", body, StringComparison.OrdinalIgnoreCase);
+        Assert.DoesNotContain("http", body, StringComparison.OrdinalIgnoreCase);
+
+        var message = _factory.Emails.LastMessageTo(email);
+        Assert.Matches(@"^\d{6}$", _factory.Emails.LastCodeTo(email));
+        Assert.DoesNotContain("http", message.TextBody, StringComparison.OrdinalIgnoreCase);
+        Assert.DoesNotContain("http", message.HtmlBody, StringComparison.OrdinalIgnoreCase);
     }
 
-    /// <summary>An empty/invalid email is rejected before a token is issued.</summary>
+    /// <summary>An empty/invalid email is rejected before a code is issued.</summary>
     [Fact]
     public async Task RequestLinkWithInvalidEmailReturnsValidationProblem()
     {
         var client = _factory.CreateClient();
 
-        var response = await client.PostAsJsonAsync("/api/v1/auth/request-link", new RequestLinkRequest("not-an-email"), TestContext.Current.CancellationToken);
+        var response = await client.PostAsJsonAsync("/api/v1/auth/request-code", new RequestCodeRequest("not-an-email"), TestContext.Current.CancellationToken);
 
         Assert.Equal(HttpStatusCode.UnprocessableEntity, response.StatusCode);
         var problem = await response.Content.ReadFromJsonAsync<ValidationProblemDetails>(TestContext.Current.CancellationToken);
         Assert.True(problem!.Errors.ContainsKey("email"));
     }
 
-    /// <summary>Full happy path: request a link, verify it, then use the resulting cookie session.</summary>
+    /// <summary>Full happy path: request a code, verify it, then use the resulting cookie session.</summary>
     [Fact]
     public async Task VerifyWithValidTokenSignsInAndAllowsMe()
     {
         var email = $"verify-{Guid.NewGuid()}@example.com";
         var client = _factory.CreateClient();
 
-        var linkResponse = await client.PostAsJsonAsync("/api/v1/auth/request-link", new RequestLinkRequest(email), TestContext.Current.CancellationToken);
-        var token = (await linkResponse.Content.ReadFromJsonAsync<RequestLinkResponse>(TestContext.Current.CancellationToken))!.Token;
-
-        var verifyResponse = await client.PostAsJsonAsync("/api/v1/auth/verify", new VerifyRequest(token), TestContext.Current.CancellationToken);
+        var verifyResponse = await client.SignInAsync(_factory, email, TestContext.Current.CancellationToken);
         Assert.Equal(HttpStatusCode.OK, verifyResponse.StatusCode);
 
         var meResponse = await client.GetAsync("/api/v1/auth/me", TestContext.Current.CancellationToken);
@@ -61,69 +81,185 @@ public class AuthEndpointsTests : IClassFixture<AuthApiFactory>
         Assert.Null(me.Household);
     }
 
-    /// <summary>A token that was never issued is rejected.</summary>
+    /// <summary>A code for an address that never requested one is rejected.</summary>
     [Fact]
     public async Task VerifyWithUnknownTokenReturnsUnauthorized()
     {
         var client = _factory.CreateClient();
 
-        var response = await client.PostAsJsonAsync("/api/v1/auth/verify", new VerifyRequest("not-a-real-token"), TestContext.Current.CancellationToken);
+        var response = await client.PostAsJsonAsync(
+            "/api/v1/auth/verify",
+            new VerifyRequest($"unknown-{Guid.NewGuid()}@example.com", "123456"),
+            TestContext.Current.CancellationToken);
 
         Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
     }
 
-    /// <summary>A token can only be exchanged once; the second attempt is rejected.</summary>
+    /// <summary>A missing email or code is a validation failure, not an authentication one.</summary>
+    [Theory]
+    [InlineData("", "123456")]
+    [InlineData("someone@example.com", "")]
+    public async Task Verify_Should_ReturnValidationProblem_When_FieldIsMissing(string email, string code)
+    {
+        var client = _factory.CreateClient();
+
+        var response = await client.PostAsJsonAsync(
+            "/api/v1/auth/verify",
+            new VerifyRequest(email, code),
+            TestContext.Current.CancellationToken);
+
+        Assert.Equal(HttpStatusCode.UnprocessableEntity, response.StatusCode);
+    }
+
+    /// <summary>
+    /// An unknown address, a wrong code, and an expired code are indistinguishable to the client.
+    /// Any difference here would let an attacker probe which addresses have accounts.
+    /// </summary>
+    [Fact]
+    public async Task Verify_Should_ReturnIdenticalFailures_When_UnknownWrongOrExpired()
+    {
+        var client = _factory.CreateClient();
+
+        var wrongEmail = $"probe-wrong-{Guid.NewGuid()}@example.com";
+        _ = await client.PostAsJsonAsync("/api/v1/auth/request-code", new RequestCodeRequest(wrongEmail), TestContext.Current.CancellationToken);
+        var wrongCode = WrongCodeFor(_factory.Emails.LastCodeTo(wrongEmail));
+
+        var expiredEmail = $"probe-expired-{Guid.NewGuid()}@example.com";
+        _ = await client.PostAsJsonAsync("/api/v1/auth/request-code", new RequestCodeRequest(expiredEmail), TestContext.Current.CancellationToken);
+        var expiredCode = _factory.Emails.LastCodeTo(expiredEmail);
+        _factory.TimeProvider.Advance(TimeSpan.FromMinutes(16));
+
+        var (unknownStatus, unknownBody) = await VerifyAsync(client, $"probe-unknown-{Guid.NewGuid()}@example.com", "123456");
+        var (wrongStatus, wrongBody) = await VerifyAsync(client, wrongEmail, wrongCode);
+        var (expiredStatus, expiredBody) = await VerifyAsync(client, expiredEmail, expiredCode);
+
+        Assert.Equal(HttpStatusCode.Unauthorized, unknownStatus);
+        Assert.Equal(unknownStatus, wrongStatus);
+        Assert.Equal(unknownStatus, expiredStatus);
+        Assert.Equal(unknownBody, wrongBody);
+        Assert.Equal(unknownBody, expiredBody);
+    }
+
+    /// <summary>A code can only be exchanged once; the second attempt is rejected.</summary>
     [Fact]
     public async Task VerifyReplayedTokenReturnsUnauthorized()
     {
         var email = $"replay-{Guid.NewGuid()}@example.com";
         var client = _factory.CreateClient();
-        var linkResponse = await client.PostAsJsonAsync("/api/v1/auth/request-link", new RequestLinkRequest(email), TestContext.Current.CancellationToken);
-        var token = (await linkResponse.Content.ReadFromJsonAsync<RequestLinkResponse>(TestContext.Current.CancellationToken))!.Token;
+        _ = await client.PostAsJsonAsync("/api/v1/auth/request-code", new RequestCodeRequest(email), TestContext.Current.CancellationToken);
+        var code = _factory.Emails.LastCodeTo(email);
 
-        var first = await client.PostAsJsonAsync("/api/v1/auth/verify", new VerifyRequest(token), TestContext.Current.CancellationToken);
-        var second = await client.PostAsJsonAsync("/api/v1/auth/verify", new VerifyRequest(token), TestContext.Current.CancellationToken);
+        var first = await client.PostAsJsonAsync("/api/v1/auth/verify", new VerifyRequest(email, code), TestContext.Current.CancellationToken);
+        var second = await client.PostAsJsonAsync("/api/v1/auth/verify", new VerifyRequest(email, code), TestContext.Current.CancellationToken);
 
         Assert.Equal(HttpStatusCode.OK, first.StatusCode);
         Assert.Equal(HttpStatusCode.Unauthorized, second.StatusCode);
     }
 
-    /// <summary>Issuing a newer token for the same email invalidates the older unconsumed one.</summary>
+    /// <summary>
+    /// Five wrong guesses burn the code: the correct one stops working, and only a newly requested
+    /// code restores access. This cap is what keeps a 20-bit secret defensible.
+    /// </summary>
+    [Fact]
+    public async Task Verify_Should_RetireTheCode_When_AttemptsAreExhausted()
+    {
+        var email = $"attempts-{Guid.NewGuid()}@example.com";
+        var client = _factory.CreateClient();
+        _ = await client.PostAsJsonAsync("/api/v1/auth/request-code", new RequestCodeRequest(email), TestContext.Current.CancellationToken);
+        var code = _factory.Emails.LastCodeTo(email);
+        var wrong = WrongCodeFor(code);
+
+        for (var attempt = 0; attempt < 5; attempt++)
+        {
+            var response = await client.PostAsJsonAsync("/api/v1/auth/verify", new VerifyRequest(email, wrong), TestContext.Current.CancellationToken);
+            Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
+        }
+
+        var afterCap = await client.PostAsJsonAsync("/api/v1/auth/verify", new VerifyRequest(email, code), TestContext.Current.CancellationToken);
+        Assert.Equal(HttpStatusCode.Unauthorized, afterCap.StatusCode);
+
+        _ = await client.PostAsJsonAsync("/api/v1/auth/request-code", new RequestCodeRequest(email), TestContext.Current.CancellationToken);
+        var freshCode = _factory.Emails.LastCodeTo(email);
+        var withFreshCode = await client.PostAsJsonAsync("/api/v1/auth/verify", new VerifyRequest(email, freshCode), TestContext.Current.CancellationToken);
+
+        Assert.Equal(HttpStatusCode.OK, withFreshCode.StatusCode);
+    }
+
+    /// <summary>Codes are scoped to their owner: one user's code does not sign another user in.</summary>
+    [Fact]
+    public async Task Verify_Should_ReturnUnauthorized_When_CodeBelongsToAnotherUser()
+    {
+        var owner = $"owner-{Guid.NewGuid()}@example.com";
+        var other = $"other-{Guid.NewGuid()}@example.com";
+        var client = _factory.CreateClient();
+
+        _ = await client.PostAsJsonAsync("/api/v1/auth/request-code", new RequestCodeRequest(owner), TestContext.Current.CancellationToken);
+        _ = await client.PostAsJsonAsync("/api/v1/auth/request-code", new RequestCodeRequest(other), TestContext.Current.CancellationToken);
+
+        var response = await client.PostAsJsonAsync(
+            "/api/v1/auth/verify",
+            new VerifyRequest(other, _factory.Emails.LastCodeTo(owner)),
+            TestContext.Current.CancellationToken);
+
+        Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
+    }
+
+    /// <summary>A failed send surfaces as 502 rather than a cheerful "check your email".</summary>
+    [Fact]
+    public async Task RequestCode_Should_ReturnBadGateway_When_SendingFails()
+    {
+        using var factory = _factory.WithWebHostBuilder(builder =>
+            builder.ConfigureTestServices(services =>
+            {
+                _ = services.RemoveAll<IEmailSender>();
+                _ = services.AddSingleton<IEmailSender>(new ThrowingEmailSender());
+            }));
+        var client = factory.CreateClient();
+
+        var response = await client.PostAsJsonAsync(
+            "/api/v1/auth/request-code",
+            new RequestCodeRequest($"send-fail-{Guid.NewGuid()}@example.com"),
+            TestContext.Current.CancellationToken);
+
+        Assert.Equal(HttpStatusCode.BadGateway, response.StatusCode);
+    }
+
+    /// <summary>Issuing a newer code for the same email invalidates the older unconsumed one.</summary>
     [Fact]
     public async Task Verify_Should_ReturnUnauthorized_When_TokenWasSupersededByNewerIssuance()
     {
         var email = $"superseded-{Guid.NewGuid()}@example.com";
         var client = _factory.CreateClient();
 
-        var firstLinkResponse = await client.PostAsJsonAsync("/api/v1/auth/request-link", new RequestLinkRequest(email), TestContext.Current.CancellationToken);
-        var firstToken = (await firstLinkResponse.Content.ReadFromJsonAsync<RequestLinkResponse>(TestContext.Current.CancellationToken))!.Token;
+        _ = await client.PostAsJsonAsync("/api/v1/auth/request-code", new RequestCodeRequest(email), TestContext.Current.CancellationToken);
+        var firstCode = _factory.Emails.LastCodeTo(email);
 
-        var secondLinkResponse = await client.PostAsJsonAsync("/api/v1/auth/request-link", new RequestLinkRequest(email), TestContext.Current.CancellationToken);
-        var secondToken = (await secondLinkResponse.Content.ReadFromJsonAsync<RequestLinkResponse>(TestContext.Current.CancellationToken))!.Token;
+        _ = await client.PostAsJsonAsync("/api/v1/auth/request-code", new RequestCodeRequest(email), TestContext.Current.CancellationToken);
+        var secondCode = _factory.Emails.LastCodeTo(email);
 
-        Assert.NotEqual(firstToken, secondToken);
+        Assert.NotEqual(firstCode, secondCode);
 
-        var verifyOlder = await client.PostAsJsonAsync("/api/v1/auth/verify", new VerifyRequest(firstToken), TestContext.Current.CancellationToken);
+        var verifyOlder = await client.PostAsJsonAsync("/api/v1/auth/verify", new VerifyRequest(email, firstCode), TestContext.Current.CancellationToken);
 
         Assert.Equal(HttpStatusCode.Unauthorized, verifyOlder.StatusCode);
     }
 
-    /// <summary>After reissuing a token, the newest token still verifies successfully.</summary>
+    /// <summary>After reissuing, the newest code still verifies successfully.</summary>
     [Fact]
     public async Task Verify_Should_SignIn_When_UsingNewestTokenAfterReissue()
     {
         var email = $"newest-{Guid.NewGuid()}@example.com";
         var client = _factory.CreateClient();
 
-        var firstLinkResponse = await client.PostAsJsonAsync("/api/v1/auth/request-link", new RequestLinkRequest(email), TestContext.Current.CancellationToken);
-        var firstToken = (await firstLinkResponse.Content.ReadFromJsonAsync<RequestLinkResponse>(TestContext.Current.CancellationToken))!.Token;
+        _ = await client.PostAsJsonAsync("/api/v1/auth/request-code", new RequestCodeRequest(email), TestContext.Current.CancellationToken);
+        var firstCode = _factory.Emails.LastCodeTo(email);
 
-        var secondLinkResponse = await client.PostAsJsonAsync("/api/v1/auth/request-link", new RequestLinkRequest(email), TestContext.Current.CancellationToken);
-        var secondToken = (await secondLinkResponse.Content.ReadFromJsonAsync<RequestLinkResponse>(TestContext.Current.CancellationToken))!.Token;
+        _ = await client.PostAsJsonAsync("/api/v1/auth/request-code", new RequestCodeRequest(email), TestContext.Current.CancellationToken);
+        var secondCode = _factory.Emails.LastCodeTo(email);
 
-        Assert.NotEqual(firstToken, secondToken);
+        Assert.NotEqual(firstCode, secondCode);
 
-        var verifyNewest = await client.PostAsJsonAsync("/api/v1/auth/verify", new VerifyRequest(secondToken), TestContext.Current.CancellationToken);
+        var verifyNewest = await client.PostAsJsonAsync("/api/v1/auth/verify", new VerifyRequest(email, secondCode), TestContext.Current.CancellationToken);
 
         Assert.Equal(HttpStatusCode.OK, verifyNewest.StatusCode);
         var meResponse = await client.GetAsync("/api/v1/auth/me", TestContext.Current.CancellationToken);
@@ -132,34 +268,31 @@ public class AuthEndpointsTests : IClassFixture<AuthApiFactory>
         Assert.Equal(email, me!.Email);
     }
 
-    /// <summary>A first-ever request for a brand-new email has no prior tokens to delete, so the
-    /// issued token verifies normally.</summary>
+    /// <summary>A first-ever request for a brand-new email has no prior codes to delete, so the
+    /// issued code verifies normally.</summary>
     [Fact]
     public async Task Verify_Should_SignIn_When_EmailHasNoPriorTokens()
     {
         var email = $"first-ever-{Guid.NewGuid()}@example.com";
         var client = _factory.CreateClient();
 
-        var linkResponse = await client.PostAsJsonAsync("/api/v1/auth/request-link", new RequestLinkRequest(email), TestContext.Current.CancellationToken);
-        var token = (await linkResponse.Content.ReadFromJsonAsync<RequestLinkResponse>(TestContext.Current.CancellationToken))!.Token;
-
-        var verifyResponse = await client.PostAsJsonAsync("/api/v1/auth/verify", new VerifyRequest(token), TestContext.Current.CancellationToken);
+        var verifyResponse = await client.SignInAsync(_factory, email, TestContext.Current.CancellationToken);
 
         Assert.Equal(HttpStatusCode.OK, verifyResponse.StatusCode);
     }
 
-    /// <summary>Tokens expire after their TTL (15 min); an expired token is rejected.</summary>
+    /// <summary>Codes expire after their TTL (15 min); an expired code is rejected.</summary>
     [Fact]
     public async Task VerifyExpiredTokenReturnsUnauthorized()
     {
         var email = $"expired-{Guid.NewGuid()}@example.com";
         var client = _factory.CreateClient();
-        var linkResponse = await client.PostAsJsonAsync("/api/v1/auth/request-link", new RequestLinkRequest(email), TestContext.Current.CancellationToken);
-        var token = (await linkResponse.Content.ReadFromJsonAsync<RequestLinkResponse>(TestContext.Current.CancellationToken))!.Token;
+        _ = await client.PostAsJsonAsync("/api/v1/auth/request-code", new RequestCodeRequest(email), TestContext.Current.CancellationToken);
+        var code = _factory.Emails.LastCodeTo(email);
 
         _factory.TimeProvider.Advance(TimeSpan.FromMinutes(16));
 
-        var response = await client.PostAsJsonAsync("/api/v1/auth/verify", new VerifyRequest(token), TestContext.Current.CancellationToken);
+        var response = await client.PostAsJsonAsync("/api/v1/auth/verify", new VerifyRequest(email, code), TestContext.Current.CancellationToken);
 
         Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
     }
@@ -181,9 +314,7 @@ public class AuthEndpointsTests : IClassFixture<AuthApiFactory>
     {
         var email = $"logout-{Guid.NewGuid()}@example.com";
         var client = _factory.CreateClient();
-        var linkResponse = await client.PostAsJsonAsync("/api/v1/auth/request-link", new RequestLinkRequest(email), TestContext.Current.CancellationToken);
-        var token = (await linkResponse.Content.ReadFromJsonAsync<RequestLinkResponse>(TestContext.Current.CancellationToken))!.Token;
-        _ = await client.PostAsJsonAsync("/api/v1/auth/verify", new VerifyRequest(token), TestContext.Current.CancellationToken);
+        _ = await client.SignInAsync(_factory, email, TestContext.Current.CancellationToken);
 
         // Logout is CSRF-protected: fetch a request token and echo it back in the header.
         var antiforgery = await client.GetFromJsonAsync<AntiforgeryTokenResponse>("/api/v1/auth/antiforgery", TestContext.Current.CancellationToken);
@@ -202,9 +333,7 @@ public class AuthEndpointsTests : IClassFixture<AuthApiFactory>
     {
         var email = $"csrf-{Guid.NewGuid()}@example.com";
         var client = _factory.CreateClient();
-        var linkResponse = await client.PostAsJsonAsync("/api/v1/auth/request-link", new RequestLinkRequest(email), TestContext.Current.CancellationToken);
-        var token = (await linkResponse.Content.ReadFromJsonAsync<RequestLinkResponse>(TestContext.Current.CancellationToken))!.Token;
-        _ = await client.PostAsJsonAsync("/api/v1/auth/verify", new VerifyRequest(token), TestContext.Current.CancellationToken);
+        _ = await client.SignInAsync(_factory, email, TestContext.Current.CancellationToken);
 
         var logoutResponse = await client.PostAsync("/api/v1/auth/logout", content: null, TestContext.Current.CancellationToken);
 
@@ -217,9 +346,9 @@ public class AuthEndpointsTests : IClassFixture<AuthApiFactory>
     {
         var email = $"patch-me-{Guid.NewGuid()}@example.com";
         var client = _factory.CreateClient();
-        var token = await RequestAndVerifyAsync(client, email);
+        var signIn = await RequestAndVerifyAsync(client, email);
 
-        Assert.False(string.IsNullOrWhiteSpace(token));
+        Assert.Equal(HttpStatusCode.OK, signIn.StatusCode);
 
         var antiforgery = await client.GetFromJsonAsync<AntiforgeryTokenResponse>("/api/v1/auth/antiforgery", TestContext.Current.CancellationToken);
         using var patchRequest = new HttpRequestMessage(HttpMethod.Patch, "/api/v1/auth/me")
@@ -370,11 +499,34 @@ public class AuthEndpointsTests : IClassFixture<AuthApiFactory>
         Assert.Equal(1, me.Household.BabyCount);
     }
 
-    private static async Task<string> RequestAndVerifyAsync(HttpClient client, string email)
+    private Task<HttpResponseMessage> RequestAndVerifyAsync(HttpClient client, string email) =>
+        client.SignInAsync(_factory, email, TestContext.Current.CancellationToken);
+
+    private static async Task<(HttpStatusCode Status, string Body)> VerifyAsync(
+        HttpClient client,
+        string email,
+        string code)
     {
-        var linkResponse = await client.PostAsJsonAsync("/api/v1/auth/request-link", new RequestLinkRequest(email));
-        var token = (await linkResponse.Content.ReadFromJsonAsync<RequestLinkResponse>())!.Token;
-        _ = await client.PostAsJsonAsync("/api/v1/auth/verify", new VerifyRequest(token));
-        return token;
+        var response = await client.PostAsJsonAsync(
+            "/api/v1/auth/verify",
+            new VerifyRequest(email, code),
+            TestContext.Current.CancellationToken);
+        var body = await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken);
+
+        // traceId varies per request and would defeat a body comparison; the rest must match.
+        return (response.StatusCode, TraceIdPattern().Replace(body, "\"traceId\":\"*\""));
     }
+
+    /// <summary>Any six-digit code other than <paramref name="code"/>.</summary>
+    private static string WrongCodeFor(string code) => code == "000000" ? "111111" : "000000";
+
+    [GeneratedRegex("\"traceId\":\"[^\"]*\"")]
+    private static partial Regex TraceIdPattern();
+}
+
+/// <summary>An <see cref="IEmailSender"/> that always fails, for the send-failure path.</summary>
+internal sealed class ThrowingEmailSender : IEmailSender
+{
+    public Task SendAsync(EmailMessage message, CancellationToken cancellationToken = default) =>
+        throw new EmailSendException("Simulated provider failure.");
 }

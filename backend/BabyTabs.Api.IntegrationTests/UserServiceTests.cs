@@ -20,7 +20,7 @@ public class UserServiceTests : IClassFixture<AuthApiFactory>
     {
         var email = $"user-service-{Guid.NewGuid()}@example.com";
         var client = _factory.CreateClient();
-        _ = await client.PostAsJsonAsync("/api/v1/auth/request-link", new RequestLinkRequest(email), TestContext.Current.CancellationToken);
+        _ = await client.PostAsJsonAsync("/api/v1/auth/request-code", new RequestCodeRequest(email), TestContext.Current.CancellationToken);
 
         using var scope = _factory.Services.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
@@ -57,7 +57,7 @@ public class UserServiceTests : IClassFixture<AuthApiFactory>
     {
         var email = $"user-service-trim-{Guid.NewGuid()}@example.com";
         var client = _factory.CreateClient();
-        _ = await client.PostAsJsonAsync("/api/v1/auth/request-link", new RequestLinkRequest(email), TestContext.Current.CancellationToken);
+        _ = await client.PostAsJsonAsync("/api/v1/auth/request-code", new RequestCodeRequest(email), TestContext.Current.CancellationToken);
 
         using var scope = _factory.Services.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
@@ -76,7 +76,7 @@ public class UserServiceTests : IClassFixture<AuthApiFactory>
     {
         var email = $"user-service-default-{Guid.NewGuid()}@example.com";
         var client = _factory.CreateClient();
-        _ = await client.PostAsJsonAsync("/api/v1/auth/request-link", new RequestLinkRequest(email), TestContext.Current.CancellationToken);
+        _ = await client.PostAsJsonAsync("/api/v1/auth/request-code", new RequestCodeRequest(email), TestContext.Current.CancellationToken);
 
         using var scope = _factory.Services.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
@@ -90,7 +90,7 @@ public class UserServiceTests : IClassFixture<AuthApiFactory>
     {
         var email = $"user-service-getbyid-{Guid.NewGuid()}@example.com";
         var client = _factory.CreateClient();
-        _ = await client.PostAsJsonAsync("/api/v1/auth/request-link", new RequestLinkRequest(email), TestContext.Current.CancellationToken);
+        _ = await client.PostAsJsonAsync("/api/v1/auth/request-code", new RequestCodeRequest(email), TestContext.Current.CancellationToken);
 
         using var scope = _factory.Services.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();

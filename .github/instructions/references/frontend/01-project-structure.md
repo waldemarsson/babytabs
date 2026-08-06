@@ -28,9 +28,8 @@ goto(resolve('/onboarding/household'));
 
 This is enforced by `svelte/no-navigation-without-resolve` (see 05) — it type-checks the route id
 against the app's actual route tree, so a typo'd path fails at build time instead of 404ing at
-runtime. If a link target is a full external/absolute URL that isn't one of this app's routes
-(e.g. the dev-mode magic-link display in `src/routes/login/+page.svelte`), mark it
-`rel="external"` instead of forcing it through `resolve()`.
+runtime. If a link target is a full external/absolute URL that isn't one of this app's routes,
+mark it `rel="external"` instead of forcing it through `resolve()`.
 
 ## Screen pattern
 

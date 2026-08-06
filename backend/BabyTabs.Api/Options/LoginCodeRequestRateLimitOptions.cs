@@ -3,13 +3,13 @@ namespace BabyTabs.Api.Options;
 using System.ComponentModel.DataAnnotations;
 
 /// <summary>
-/// Tunable settings for the magic-link request rate limiter, bound from the
-/// <c>RateLimit:MagicLink</c> config section.
+/// Tunable settings for the login-code request rate limiter, bound from the
+/// <c>RateLimit:LoginCodeRequest</c> config section.
 /// </summary>
-public sealed class MagicLinkRateLimitOptions
+public sealed class LoginCodeRequestRateLimitOptions
 {
     /// <summary>Configuration section these options bind to.</summary>
-    public const string SectionKey = "RateLimit:MagicLink";
+    public const string SectionKey = "RateLimit:LoginCodeRequest";
 
     /// <summary>Requests allowed per <see cref="WindowSeconds"/> window per client IP. Defaults to 5.</summary>
     [Range(1, 10_000)]

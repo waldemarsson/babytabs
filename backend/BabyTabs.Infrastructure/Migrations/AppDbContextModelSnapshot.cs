@@ -22,11 +22,18 @@ namespace BabyTabs.Infrastructure.Migrations
 
             NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
 
-            modelBuilder.Entity("BabyTabs.Domain.Auth.MagicLinkToken", b =>
+            modelBuilder.Entity("BabyTabs.Domain.Auth.LoginCode", b =>
                 {
                     b.Property<Guid>("Id")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("uuid");
+
+                    b.Property<int>("Attempts")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("CodeHash")
+                        .IsRequired()
+                        .HasColumnType("text");
 
                     b.Property<DateTimeOffset?>("ConsumedAt")
                         .HasColumnType("timestamp with time zone");
@@ -37,21 +44,14 @@ namespace BabyTabs.Infrastructure.Migrations
                     b.Property<DateTimeOffset>("ExpiresAt")
                         .HasColumnType("timestamp with time zone");
 
-                    b.Property<string>("TokenHash")
-                        .IsRequired()
-                        .HasColumnType("text");
-
                     b.Property<Guid>("UserId")
                         .HasColumnType("uuid");
 
                     b.HasKey("Id");
 
-                    b.HasIndex("TokenHash")
-                        .IsUnique();
-
                     b.HasIndex("UserId");
 
-                    b.ToTable("MagicLinkTokens");
+                    b.ToTable("LoginCodes");
                 });
 
             modelBuilder.Entity("BabyTabs.Domain.Auth.User", b =>
@@ -265,7 +265,7 @@ namespace BabyTabs.Infrastructure.Migrations
                     b.ToTable("DataProtectionKeys");
                 });
 
-            modelBuilder.Entity("BabyTabs.Domain.Auth.MagicLinkToken", b =>
+            modelBuilder.Entity("BabyTabs.Domain.Auth.LoginCode", b =>
                 {
                     b.HasOne("BabyTabs.Domain.Auth.User", "User")
                         .WithMany()

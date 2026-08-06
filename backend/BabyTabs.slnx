@@ -8,5 +8,6 @@
   <Project Path="BabyTabs.Api/BabyTabs.Api.csproj" />
   <Project Path="BabyTabs.Domain.Tests/BabyTabs.Domain.Tests.csproj" />
   <Project Path="BabyTabs.Domain/BabyTabs.Domain.csproj" />
+  <Project Path="BabyTabs.Infrastructure.Tests/BabyTabs.Infrastructure.Tests.csproj" />
   <Project Path="BabyTabs.Infrastructure/BabyTabs.Infrastructure.csproj" />
 </Solution>
