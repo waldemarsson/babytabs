@@ -29,12 +29,7 @@ public class DataProtectionKeyPersistenceTests : IClassFixture<AuthApiFactory>
         var email = $"dp-persist-{Guid.NewGuid()}@example.com";
         var firstClient = _factory.CreateClient();
 
-        var linkResponse = await firstClient.PostAsJsonAsync(
-            "/api/v1/auth/request-link", new RequestLinkRequest(email), TestContext.Current.CancellationToken);
-        var token = (await linkResponse.Content.ReadFromJsonAsync<RequestLinkResponse>(TestContext.Current.CancellationToken))!.Token;
-
-        var verifyResponse = await firstClient.PostAsJsonAsync(
-            "/api/v1/auth/verify", new VerifyRequest(token), TestContext.Current.CancellationToken);
+        var verifyResponse = await firstClient.SignInAsync(_factory, email, TestContext.Current.CancellationToken);
         Assert.Equal(HttpStatusCode.OK, verifyResponse.StatusCode);
 
         var setCookie = verifyResponse.Headers
@@ -102,11 +97,7 @@ public class DataProtectionKeyPersistenceTests : IClassFixture<AuthApiFactory>
     {
         var email = $"dp-row-{Guid.NewGuid()}@example.com";
         var client = _factory.CreateClient();
-        var linkResponse = await client.PostAsJsonAsync(
-            "/api/v1/auth/request-link", new RequestLinkRequest(email), TestContext.Current.CancellationToken);
-        var token = (await linkResponse.Content.ReadFromJsonAsync<RequestLinkResponse>(TestContext.Current.CancellationToken))!.Token;
-        _ = await client.PostAsJsonAsync(
-            "/api/v1/auth/verify", new VerifyRequest(token), TestContext.Current.CancellationToken);
+        _ = await client.SignInAsync(_factory, email, TestContext.Current.CancellationToken);
 
         using var scope = _factory.Services.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();

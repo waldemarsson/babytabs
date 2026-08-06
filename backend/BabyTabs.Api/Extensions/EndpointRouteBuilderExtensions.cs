@@ -20,7 +20,7 @@ public static class EndpointRouteBuilderExtensions
 {
     /// <summary>
     /// Maps the v1 API surface — health probes (<c>/health/live</c>, <c>/health/ready</c>),
-    /// <c>/auth/*</c> (magic-link signup/login), <c>/households/*</c>, <c>/babies/*</c>,
+    /// <c>/auth/*</c> (login-code signup/login), <c>/households/*</c>, <c>/babies/*</c>,
     /// <c>/babies/{babyId}/today</c> + <c>/babies/{babyId}/events</c>,
     /// <c>/babies/{babyId}/diapers</c>, <c>/babies/{babyId}/weights</c> (growth tracking), and
     /// <c>/babies/{babyId}/vitamin-d</c> — under <c>/api/v1</c>, plus the SPA fallback: any other

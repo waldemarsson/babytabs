@@ -6,15 +6,15 @@ using BabyTabs.Domain.Households;
 using Microsoft.AspNetCore.DataProtection.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore;
 
-/// <summary>EF Core context backing the magic-link auth feature (accounts + login tokens).</summary>
+/// <summary>EF Core context backing the passwordless auth feature (accounts + login codes).</summary>
 internal sealed class AppDbContext(DbContextOptions<AppDbContext> options)
     : DbContext(options), IDataProtectionKeyContext
 {
     /// <summary>Accounts.</summary>
     public DbSet<User> Users => Set<User>();
 
-    /// <summary>Outstanding and spent magic-link login tokens.</summary>
-    public DbSet<MagicLinkToken> MagicLinkTokens => Set<MagicLinkToken>();
+    /// <summary>Outstanding and spent login codes.</summary>
+    public DbSet<LoginCode> LoginCodes => Set<LoginCode>();
 
     /// <summary>Households.</summary>
     public DbSet<Household> Households => Set<Household>();
@@ -40,13 +40,16 @@ internal sealed class AppDbContext(DbContextOptions<AppDbContext> options)
             _ = entity.Property(u => u.Language).IsRequired().HasDefaultValue("en");
         });
 
-        _ = modelBuilder.Entity<MagicLinkToken>(entity =>
+        _ = modelBuilder.Entity<LoginCode>(entity =>
         {
-            _ = entity.HasIndex(t => t.TokenHash).IsUnique();
+            // Indexed on the owner, not the hash: verification looks a code up by user, and a
+            // six-digit space collides often enough that a unique index on the hash would reject
+            // a legitimate issuance whenever two users happened to hold the same digits.
+            _ = entity.HasIndex(c => c.UserId);
             _ = entity
-                .HasOne(t => t.User)
+                .HasOne(c => c.User)
                 .WithMany()
-                .HasForeignKey(t => t.UserId)
+                .HasForeignKey(c => c.UserId)
                 .OnDelete(DeleteBehavior.Cascade);
         });
 

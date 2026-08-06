@@ -15,15 +15,20 @@ upgrade. Running Traefik as a Custom App with your own compose file is the less 
 
 ---
 
-## ⚠ Read first: this is not the biggest hole
+## ✅ Resolved: the credential no longer travels in the response
 
-`backend/BabyTabs.Api/Auth/AuthEndpoints.cs:70` returns the magic-link token in the response
-body of `POST /api/v1/auth/request-link`, with no environment gate. **Anyone who knows an
-account's email address can request a working login link.** No control in this document fixes
-that — CrowdSec won't ban a single well-formed request, and rate limiting only slows it.
+This runbook used to open with a warning that `POST /api/v1/auth/request-link` returned a working
+login token in its response body, so anyone who knew an address could sign in as them. **That is
+fixed.** Login now emails a six-digit code (`POST /api/v1/auth/request-code`), the response
+carries no credential material in any environment, and the link flow is gone entirely — see
+`docs/runbook-resend-sending-domain.md`.
 
-Gate that field behind `IsDevelopment()`, or send the link by email, before exposing the NAS.
-Everything below is defence in depth around an app that still needs that fix.
+Two controls below matter more than they used to, because a six-digit code is guessable in a way
+the old 256-bit token was not. The app enforces its own limits (five attempts per code, and a
+per-IP limiter on both `/auth/request-code` and `/auth/verify`), but those are per-instance and
+only see the IP the proxy passes through — so **the `X-Forwarded-For` check at the end of this
+document is load-bearing**, not a nicety. If the real client IP doesn't reach the app, every
+attacker shares one rate-limit partition with every real user.
 
 ---
 
@@ -379,7 +384,7 @@ that's working until the day it matters.
 for i in $(seq 1 15); do
   curl -s -o /dev/null -w "%{http_code} " -X POST \
     -H 'Content-Type: application/json' -d '{"email":"test@example.com"}' \
-    https://baby.kaktus.nu/api/v1/auth/request-link
+    https://baby.kaktus.nu/api/v1/auth/request-code
 done; echo
 ```
 

@@ -22,24 +22,31 @@ export const en = {
 		signIn: {
 			iconAlt: 'BabyTabs icon',
 			title: 'Sign in to BabyTabs',
-			subtitle: "We'll email you a magic link — no password needed.",
+			subtitle: "We'll email you a code — no password needed.",
 			emailLabel: 'Email',
 			emailPlaceholder: 'you@email.com',
-			submit: 'Send magic link'
+			submit: 'Send code'
 		},
 		checkEmail: {
 			title: 'Check your email',
-			bodyBefore: 'We sent a magic link to ',
-			bodyAfter: '. Tap it on this device to continue.',
-			resend: 'Resend link',
-			useDifferentEmail: 'Use a different email',
-			devNoticePrefix: "Dev mode — link isn't emailed yet:"
+			bodyBefore: 'We sent a 6-digit code to ',
+			bodyAfter: '. Enter it below to sign in.',
+			codeLabel: 'Code',
+			codePlaceholder: '000000',
+			submit: 'Sign in',
+			resend: 'Send a new code',
+			resent: 'New code sent. The previous one no longer works.',
+			useDifferentEmail: 'Use a different email'
 		},
-		verify: {
-			verifying: 'Signing you in…',
-			success: 'Signed in! Redirecting…',
-			missingToken: 'Missing token.',
-			requestNewLink: 'Request a new link'
+		errors: {
+			// Deliberately one message for every verification failure — wrong, expired, replayed,
+			// or too many attempts. The API refuses to distinguish them and so does the UI.
+			invalidCode: 'That code is invalid or has expired. Request a new one if it has been a while.',
+			sendFailed: "We couldn't send the code right now. Try again in a moment.",
+			tooManyAttempts: 'Too many attempts. Wait a minute, then try again.',
+			// Covers both limits on requesting: too fast from this device, and too many codes sent
+			// to this address. The client can't tell which fired, and the user's move is the same.
+			tooManyRequests: 'Too many code requests. Wait a few minutes, then try again.'
 		}
 	},
 	onboarding: {

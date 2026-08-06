@@ -118,8 +118,9 @@ tier, so the runtime stack no longer carries a Cloud SQL standing-cost component
   - Both use the ASP.NET Core `MapHealthChecks` default response (plain-text status, e.g. `Healthy`).
 - Auth endpoints (all under `/api/v1/auth/*`):
   - `GET /auth/antiforgery` — issues a CSRF request token (sets the HttpOnly antiforgery cookie; returns `{ token }` for the SPA to echo in `X-CSRF-TOKEN`).
-  - `POST /auth/request-link` — issues a magic-link token for the given email address (creates the account on first use). **Only the newest unconsumed token per email is valid** — requesting a new link silently deletes all prior unconsumed tokens for that address. MVP: the raw token and full verification URL are returned in the response body (no email sent yet).
-  - `POST /auth/verify` — exchanges a magic-link token for a signed-in session (sets the auth cookie); returns `{ email, name }`.
+  - `POST /auth/request-code` — emails a six-digit login code to the given address (creates the account on first use) and returns an empty body. **The response never carries the code, in any environment** — it reaches the user only through their mailbox. **Only the newest unconsumed code per email is valid**: requesting again silently deletes any prior unconsumed code for that address. A failed send returns `502` rather than a cheerful success, so a user is never left waiting for mail that will never arrive. Two independent limits, both answering `429`: per client IP (`RateLimit:LoginCodeRequest`, 5/60s), and per recipient address (`RateLimit:LoginCodeAddress`, 5/15min) so no one mailbox can be flooded by an attacker spreading requests across many source IPs. The address limit is enforced inside the endpoint rather than as a rate-limiting policy, because the address lives in the request body; it is counted whether or not the account exists, so it leaks nothing about which addresses are registered.
+  - `POST /auth/verify` — exchanges `{ email, code }` for a signed-in session (sets the auth cookie); returns the same `MeResponse` as `GET /auth/me`. The email is required alongside the code because six digits are not unique across accounts. Every failure — unknown address, wrong code, expired, replayed, attempts exhausted — returns an identical `401`, so the endpoint reveals nothing about which addresses have accounts. Guarded by two independent brute-force controls: five failed attempts retire a code outright (`LoginCode:MaxAttempts`), and the endpoint is rate-limited per IP (`RateLimit:LoginCodeVerify`, 10/60s).
+  - Codes are emailed rather than linked because BabyTabs is an installed PWA: on iOS a home-screen web app has its own storage container, so tapping a link in a mail client signs in *that* browser and leaves the installed app logged out. A typed code lands the session in whatever context the user started from. See `docs/runbook-resend-sending-domain.md` for the sending setup.
   - `POST /auth/logout` — ends the current session. Requires CSRF token (`X-CSRF-TOKEN` header).
   - `GET /auth/me` — returns `{ id, email, name, language, household }` for the current session (`name` is `null` until the user completes onboarding; `household` is `{ id, memberCount, babyCount }` or `null` pre-household). `401` when no session.
   - `PATCH /auth/me` — sets the authenticated user's display name and language together (`{ name, language }`, both required every call — this is a whole-profile replace, not the partial-update convention below). Trims `name`; rejects empty/whitespace-only. `language` must be one of the codes in the config-bound `SupportedLanguages` section (`BabyTabs.Api.Options.SupportedLanguagesOptions`, default `["en"]` in `appsettings.json` — keep in sync with the frontend's registered locales in `frontend/src/lib/i18n/state.svelte.ts`). Requires CSRF token. Returns updated `MeResponse`.
@@ -178,7 +179,9 @@ session state) instead of poking a hole in the `internal` boundary for `BabyTabs
 
 **Integration tests** (`BabyTabs.Api.IntegrationTests`) receive an `[InternalsVisibleTo]` grant
 from `BabyTabs.Infrastructure.csproj` so test helpers can seed data directly through
-`AppDbContext`. No other project has this grant.
+`AppDbContext`. `BabyTabs.Infrastructure.Tests` (unit tests for the `Email` internals — sender
+registration, the Resend transport, and the login-code email copy) gets the same grant for the
+same reason. No other project has it.
 
 ## 8. PWA — manifest, service worker, icons
 

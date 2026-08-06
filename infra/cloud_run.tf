@@ -49,6 +49,20 @@ resource "google_cloud_run_v2_service" "babytabs" {
           }
         }
       }
+
+      # The only email setting that belongs here, because it is the only one
+      # that is a secret. The sender address and display name are ordinary
+      # config and live in appsettings.json.
+      env {
+        name = "Email__ApiKey"
+
+        value_source {
+          secret_key_ref {
+            secret  = google_secret_manager_secret.resend_api_key.secret_id
+            version = "latest"
+          }
+        }
+      }
     }
   }
 }
