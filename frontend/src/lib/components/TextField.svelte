@@ -10,6 +10,8 @@
 		disabled?: boolean;
 		required?: boolean;
 		autocomplete?: HTMLInputAttributes['autocomplete'];
+		/** Which on-screen keyboard to raise — `numeric` for digit-only fields like a login code. */
+		inputmode?: HTMLInputAttributes['inputmode'];
 	}
 
 	let {
@@ -20,13 +22,14 @@
 		placeholder,
 		disabled = false,
 		required = false,
-		autocomplete
+		autocomplete,
+		inputmode
 	}: Props = $props();
 </script>
 
 <div class="field">
 	<label for={id}>{label}</label>
-	<input {id} {type} bind:value {placeholder} {disabled} {required} {autocomplete} />
+	<input {id} {type} bind:value {placeholder} {disabled} {required} {autocomplete} {inputmode} />
 </div>
 
 <style>

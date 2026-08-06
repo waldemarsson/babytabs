@@ -6,26 +6,30 @@ using BabyTabs.Api.Constants;
 using BabyTabs.Api.Http;
 using BabyTabs.Api.Options;
 using BabyTabs.Domain.Auth;
+using BabyTabs.Domain.Email;
 using BabyTabs.Domain.Households;
+using BabyTabs.Infrastructure.Auth;
+using BabyTabs.Infrastructure.Email;
 using Microsoft.AspNetCore.Antiforgery;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.Extensions.Options;
 
-/// <summary>Maps the <c>/auth/*</c> endpoints backing passwordless (magic-link) login.</summary>
+/// <summary>Maps the <c>/auth/*</c> endpoints backing passwordless (emailed login code) sign-in.</summary>
 public static class AuthEndpoints
 {
-    /// <summary>Maps the magic-link auth endpoints onto the supplied (versioned) route group.</summary>
+    /// <summary>Maps the login-code auth endpoints onto the supplied (versioned) route group.</summary>
     public static IEndpointRouteBuilder MapAuthEndpoints(this IEndpointRouteBuilder endpoints)
     {
         var group = endpoints.MapGroup("/auth");
 
         _ = group.MapGet("/antiforgery", GetAntiforgeryToken);
 
-        _ = group.MapPost("/request-link", RequestLinkAsync)
-            .RequireRateLimiting(RateLimitPolicies.MagicLinkRequest);
+        _ = group.MapPost("/request-code", RequestCodeAsync)
+            .RequireRateLimiting(RateLimitPolicies.LoginCodeRequest);
 
-        _ = group.MapPost("/verify", VerifyAsync);
+        _ = group.MapPost("/verify", VerifyAsync)
+            .RequireRateLimiting(RateLimitPolicies.LoginCodeVerify);
 
         _ = group.MapPost("/logout", (Delegate)LogoutAsync)
             .AddEndpointFilter<AntiforgeryEndpointFilter>()
@@ -49,10 +53,13 @@ public static class AuthEndpoints
         return Results.Ok(new AntiforgeryTokenResponse(tokens.RequestToken!));
     }
 
-    private static async Task<IResult> RequestLinkAsync(
-        RequestLinkRequest request,
-        IMagicLinkTokenService tokenService,
-        HttpRequest httpRequest,
+    private static async Task<IResult> RequestCodeAsync(
+        RequestCodeRequest request,
+        ILoginCodeService codeService,
+        IEmailSender emailSender,
+        LoginCodeAddressLimiter addressLimiter,
+        IOptions<LoginCodeOptions> loginCodeOptions,
+        ILogger<Program> logger,
         CancellationToken cancellationToken)
     {
         if (!TryValidateEmail(request.Email, out var validationError))
@@ -60,29 +67,55 @@ public static class AuthEndpoints
             return Domain.Common.ValidationException.ForField("email", validationError!).ToProblem();
         }
 
-        var rawToken = await tokenService.IssueTokenAsync(request.Email, cancellationToken);
+        // The per-IP limiter on this endpoint caps one client; this caps one mailbox, which is a
+        // different victim. Checked before issuing, so a refused request neither sends mail nor
+        // invalidates the code the address may already be holding.
+        if (!await addressLimiter.TryAcquireAsync(request.Email, cancellationToken))
+        {
+            return Results.Problem(
+                title: "Too many codes have been requested for this address.",
+                detail: "Try again in a few minutes.",
+                statusCode: StatusCodes.Status429TooManyRequests);
+        }
 
-        // MVP: the magic link is returned directly in the response for the client to display.
-        // Later this becomes an email send instead, and this field goes away.
-        var origin = $"{httpRequest.Scheme}://{httpRequest.Host}";
-        var magicLink = $"{origin}/auth/verify?token={Uri.EscapeDataString(rawToken)}";
+        var code = await codeService.IssueCodeAsync(request.Email, cancellationToken);
 
-        return Results.Ok(new RequestLinkResponse(rawToken, magicLink));
+        // The response carries no credential material, in any environment: the code reaches the
+        // user only through their mailbox. Issuance already happened, so a failed send leaves an
+        // unused code behind to expire on its own — cheaper than trying to unwind it.
+        try
+        {
+            await emailSender.SendAsync(
+                LoginCodeEmail.Build(request.Email, code, loginCodeOptions.Value.CodeLifetime),
+                cancellationToken);
+        }
+        catch (EmailSendException ex)
+        {
+            logger.LogError(ex, "Failed to send a login code.");
+            return Results.Problem(
+                title: "The login code could not be sent.",
+                detail: "Try again in a moment.",
+                statusCode: StatusCodes.Status502BadGateway);
+        }
+
+        return Results.Ok();
     }
 
     private static async Task<IResult> VerifyAsync(
         VerifyRequest request,
-        IMagicLinkTokenService tokenService,
+        ILoginCodeService codeService,
         IHouseholdService householdService,
         HttpContext httpContext,
         CancellationToken cancellationToken)
     {
-        if (string.IsNullOrWhiteSpace(request.Token))
+        if (string.IsNullOrWhiteSpace(request.Email) || string.IsNullOrWhiteSpace(request.Code))
         {
-            return Domain.Common.ValidationException.ForField("token", "Token is required.").ToProblem();
+            return Domain.Common.ValidationException
+                .ForField("code", "Email and code are required.")
+                .ToProblem();
         }
 
-        var result = await tokenService.ConsumeTokenAsync(request.Token, cancellationToken);
+        var result = await codeService.ConsumeCodeAsync(request.Email, request.Code, cancellationToken);
 
         return await result.ToHttpResultAsync(async user =>
         {
@@ -225,18 +258,17 @@ public static class AuthEndpoints
         Guid.TryParse(user.FindFirstValue(ClaimTypes.NameIdentifier), out userId);
 }
 
-/// <summary>Request body for <c>POST /auth/request-link</c>.</summary>
-/// <param name="Email">The email address to issue a magic link for.</param>
-public record RequestLinkRequest(string Email);
+/// <summary>Request body for <c>POST /auth/request-code</c>.</summary>
+/// <param name="Email">The email address to send a login code to.</param>
+public record RequestCodeRequest(string Email);
 
-/// <summary>Response body for <c>POST /auth/request-link</c> (MVP: token returned inline).</summary>
-/// <param name="Token">The raw magic-link token.</param>
-/// <param name="MagicLink">A ready-to-use verification link containing the token.</param>
-public record RequestLinkResponse(string Token, string MagicLink);
-
-/// <summary>Request body for <c>POST /auth/verify</c>.</summary>
-/// <param name="Token">The raw magic-link token to exchange for a session.</param>
-public record VerifyRequest(string Token);
+/// <summary>
+/// Request body for <c>POST /auth/verify</c>. Carries the email as well as the code because six
+/// digits are not unique across accounts — the code alone identifies nobody.
+/// </summary>
+/// <param name="Email">The address the code was sent to.</param>
+/// <param name="Code">The six-digit code to exchange for a session.</param>
+public record VerifyRequest(string Email, string Code);
 
 /// <summary>Identity payload for the current session.</summary>
 /// <param name="Id">The authenticated user's id.</param>

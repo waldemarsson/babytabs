@@ -1,58 +1,95 @@
 <script lang="ts">
+	import { goto } from '$app/navigation';
+	import { resolve } from '$app/paths';
 	import Button from '$lib/components/Button.svelte';
 	import TextField from '$lib/components/TextField.svelte';
-	import { requestMagicLink } from '$lib/auth';
+	import { requestLoginCode, verifyLoginCode } from '$lib/auth';
+	import { postLoginPath } from '$lib/post-login';
 	import { t } from '$lib/i18n/state.svelte';
 
 	type Screen = 'form' | 'sent';
 
+	// Which action is in flight, not just whether one is: every control is disabled while any of
+	// them runs, but only the one the user pressed shows a spinner.
+	type Pending = 'none' | 'request' | 'verify' | 'resend';
+
 	let email = $state('');
+	let code = $state('');
 	let screen: Screen = $state('form');
-	let busy = $state(false);
-	let magicLink: string = $state('');
+	let pending: Pending = $state('none');
 	let errorMessage: string = $state('');
+	let noticeMessage: string = $state('');
+
+	const busy = $derived(pending !== 'none');
+
+	function describeError(err: unknown): string {
+		return err instanceof Error ? err.message : String(err);
+	}
 
 	async function submit(event: SubmitEvent) {
 		event.preventDefault();
-		busy = true;
+		pending = 'request';
 		errorMessage = '';
 
 		try {
-			const result = await requestMagicLink(email);
-			magicLink = result.magicLink;
+			await requestLoginCode(email);
 			screen = 'sent';
 		} catch (err) {
-			errorMessage = err instanceof Error ? err.message : String(err);
+			// Stay on the email step: a failed send means no code exists to type, so advancing
+			// would strand the user on a screen asking for something they'll never receive.
+			errorMessage = describeError(err);
 		} finally {
-			busy = false;
+			pending = 'none';
+		}
+	}
+
+	async function verify(event: SubmitEvent) {
+		event.preventDefault();
+		pending = 'verify';
+		errorMessage = '';
+		noticeMessage = '';
+
+		try {
+			const me = await verifyLoginCode(email, code);
+			await goto(resolve(postLoginPath(me)));
+		} catch (err) {
+			// Stay on the code step so a mistyped code can simply be corrected.
+			errorMessage = describeError(err);
+		} finally {
+			pending = 'none';
 		}
 	}
 
 	async function resend() {
-		busy = true;
+		pending = 'resend';
 		errorMessage = '';
+		noticeMessage = '';
 
 		try {
-			const result = await requestMagicLink(email);
-			magicLink = result.magicLink;
+			await requestLoginCode(email);
+			// Issuing invalidates the previous code, so two codes now sit in the mailbox and only
+			// the newer works. Say so, or the user reaches for the wrong one.
+			code = '';
+			noticeMessage = t().auth.checkEmail.resent;
 		} catch (err) {
-			errorMessage = err instanceof Error ? err.message : String(err);
+			errorMessage = describeError(err);
 		} finally {
-			busy = false;
+			pending = 'none';
 		}
 	}
 
 	function useDifferentEmail() {
 		email = '';
-		magicLink = '';
+		code = '';
 		errorMessage = '';
+		noticeMessage = '';
 		screen = 'form';
 	}
 </script>
 
 <div class="screen">
 	{#if screen === 'sent'}
-		<div class="content">
+		<form class="content" onsubmit={verify}>
 			<div class="icon-circle">
 				<svg width="32" height="32" viewBox="0 0 32 32">
 					<rect
@@ -82,27 +119,39 @@
 						.bodyAfter}
 				</p>
 			</div>
+			<div class="field-wrap">
+				<TextField
+					id="code"
+					label={t().auth.checkEmail.codeLabel}
+					type="text"
+					placeholder={t().auth.checkEmail.codePlaceholder}
+					required
+					bind:value={code}
+					disabled={busy}
+					inputmode="numeric"
+					autocomplete="one-time-code"
+				/>
+			</div>
+			<Button type="submit" disabled={busy || !code} pending={pending === 'verify'}>
+				{t().auth.checkEmail.submit}
+			</Button>
+
+			{#if errorMessage}
+				<p role="alert" class="error">{errorMessage}</p>
+			{/if}
+			{#if noticeMessage}
+				<p role="status" class="notice">{noticeMessage}</p>
+			{/if}
+
 			<div class="resend">
-				<Button variant="text" onclick={resend} disabled={busy} pending={busy}>
+				<Button variant="text" onclick={resend} disabled={busy} pending={pending === 'resend'}>
 					{t().auth.checkEmail.resend}
 				</Button>
 			</div>
 			<Button variant="text-muted" onclick={useDifferentEmail}
 				>{t().auth.checkEmail.useDifferentEmail}</Button
 			>
-
-			{#if errorMessage}
-				<p role="alert" class="error">{errorMessage}</p>
-			{/if}
-
-			{#if magicLink}
-				<!-- MVP-only: magic links are shown here instead of emailed until sending is wired up. -->
-				<p class="dev-link">
-					{t().auth.checkEmail.devNoticePrefix}
-					<a href={magicLink} rel="external">{magicLink}</a>
-				</p>
-			{/if}
-		</div>
+		</form>
 	{:else}
 		<form class="content" onsubmit={submit}>
 			<img src="/icon.png" alt={t().auth.signIn.iconAlt} class="app-icon" />
@@ -122,7 +171,7 @@
 					autocomplete="email"
 				/>
 			</div>
-			<Button type="submit" disabled={busy || !email} pending={busy}>
+			<Button type="submit" disabled={busy || !email} pending={pending === 'request'}>
 				{t().auth.signIn.submit}
 			</Button>
 			{#if errorMessage}
@@ -196,15 +245,10 @@
 		margin: 0;
 	}
 
-	.dev-link {
-		font-size: 12px;
-		color: var(--color-text-tertiary);
-		text-align: center;
-		word-break: break-all;
-		margin-top: 8px;
-	}
-
-	.dev-link a {
+	.notice {
+		font-size: 13px;
 		color: var(--color-text-secondary);
+		text-align: center;
+		margin: 0;
 	}
 </style>

@@ -1,12 +1,16 @@
-// Thin wrapper around the /api/v1/auth/* endpoints (magic-link signup/login).
+// Thin wrapper around the /api/v1/auth/* endpoints (login-code signup/login).
 // Same-origin single-container deploy (see docs/architecture.md), so the browser's default
 // same-origin cookie handling is enough — no credentials: 'include' needed.
 
+import { t } from '$lib/i18n/state.svelte';
+
 const API = '/api/v1';
 
-export interface RequestLinkResponse {
-	token: string;
-	magicLink: string;
+// A code is six digits and nothing else, so anything else in the field is formatting the user
+// pasted, not part of the secret: a space out of the mail body, a dash, or the rest of the
+// sentence the code was lifted from. Strip it rather than spending one of the five attempts on it.
+function normalizeLoginCode(raw: string): string {
+	return raw.replace(/\D/g, '').slice(0, 6);
 }
 
 export interface HouseholdSummary {
@@ -115,33 +119,48 @@ export async function csrfFetch(url: string, init: RequestInit = {}): Promise<Re
 	return fetchWithCsrfToken(url, init, freshToken);
 }
 
-/** Requests a magic link for the given email; creates the account if it doesn't exist yet. */
-export async function requestMagicLink(email: string): Promise<RequestLinkResponse> {
-	const res = await fetch(`${API}/auth/request-link`, {
+/** Emails a login code to the given address; creates the account if it doesn't exist yet.
+ *  Returns nothing — the code reaches the user only through their mailbox, never through this
+ *  response. */
+export async function requestLoginCode(email: string): Promise<void> {
+	const res = await fetch(`${API}/auth/request-code`, {
 		method: 'POST',
 		headers: { 'Content-Type': 'application/json' },
 		body: JSON.stringify({ email })
 	});
 
 	if (!res.ok) {
+		// The server's own titles are English literals from the API layer; the cases a user
+		// actually hits get a translated message instead.
+		if (res.status === 502) {
+			throw new Error(t().auth.errors.sendFailed);
+		}
+		if (res.status === 429) {
+			throw new Error(t().auth.errors.tooManyRequests);
+		}
 		throw new Error(await parseErrorMessage(res));
 	}
-
-	return res.json();
 }
 
-/** Exchanges a raw magic-link token for a signed-in session (sets the auth cookie). */
-export async function verifyMagicLink(token: string): Promise<MeResponse> {
+/** Exchanges an emailed login code for a signed-in session (sets the auth cookie). The email is
+ *  sent alongside it because six digits are not unique across accounts. */
+export async function verifyLoginCode(email: string, code: string): Promise<MeResponse> {
 	const res = await fetch(`${API}/auth/verify`, {
 		method: 'POST',
 		headers: { 'Content-Type': 'application/json' },
-		body: JSON.stringify({ token })
+		// Stripped here as well as in the UI: users paste codes with stray spaces or dashes, and
+		// the server compares hashes, so any stray character is an authentication failure.
+		body: JSON.stringify({ email, code: normalizeLoginCode(code) })
 	});
 
 	if (!res.ok) {
-		throw new Error(
-			res.status === 401 ? 'This link is invalid or has expired.' : await parseErrorMessage(res)
-		);
+		if (res.status === 401) {
+			throw new Error(t().auth.errors.invalidCode);
+		}
+		if (res.status === 429) {
+			throw new Error(t().auth.errors.tooManyAttempts);
+		}
+		throw new Error(await parseErrorMessage(res));
 	}
 
 	invalidateMeCache();

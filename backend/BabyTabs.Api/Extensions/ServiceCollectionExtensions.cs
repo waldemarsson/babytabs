@@ -4,6 +4,7 @@ using System.Text.Json;
 using System.Text.Json.Serialization;
 using System.Threading.RateLimiting;
 using Asp.Versioning;
+using BabyTabs.Api.Auth;
 using BabyTabs.Api.Constants;
 using BabyTabs.Api.HealthChecks;
 using BabyTabs.Api.Http;
@@ -17,7 +18,7 @@ using Microsoft.Extensions.Options;
 
 /// <summary>
 /// Registers services backing the <c>/api/*</c> seam (API defaults, error handling, security,
-/// health checks, versioning, OpenAPI and magic-link auth).
+/// health checks, versioning, OpenAPI and login-code auth).
 /// </summary>
 public static class ServiceCollectionExtensions
 {
@@ -41,29 +42,67 @@ public static class ServiceCollectionExtensions
 
     private static void AddRateLimiting(IServiceCollection services, IConfiguration configuration)
     {
-        _ = services.AddAndValidateOptions<MagicLinkRateLimitOptions>(
+        _ = services.AddAndValidateOptions<LoginCodeRequestRateLimitOptions>(
             configuration,
-            MagicLinkRateLimitOptions.SectionKey);
+            LoginCodeRequestRateLimitOptions.SectionKey);
+        _ = services.AddAndValidateOptions<LoginCodeVerifyRateLimitOptions>(
+            configuration,
+            LoginCodeVerifyRateLimitOptions.SectionKey);
+        _ = services.AddAndValidateOptions<LoginCodeAddressRateLimitOptions>(
+            configuration,
+            LoginCodeAddressRateLimitOptions.SectionKey);
 
-        // Shed abusive traffic on the unauthenticated magic-link request endpoint.
+        // Singleton: the per-address budget only means anything if it outlives the request that
+        // spent from it. Applied inside the endpoint rather than as a policy — see the class.
+        _ = services.AddSingleton<LoginCodeAddressLimiter>();
+
+        // Shed abusive traffic on both unauthenticated login endpoints. AddPolicy scopes each
+        // policy's partitions to that policy, so the two limiters hold independent budgets even
+        // though they key on the same client IP — a user who over-requests codes can still type
+        // the one they already received. RateLimitPartitioningTests holds that guarantee.
         _ = services.AddRateLimiter(options =>
         {
             options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
-            _ = options.AddPolicy(RateLimitPolicies.MagicLinkRequest, httpContext =>
+
+            _ = options.AddPolicy(RateLimitPolicies.LoginCodeRequest, httpContext =>
             {
                 var limits = httpContext.RequestServices
-                    .GetRequiredService<IOptions<MagicLinkRateLimitOptions>>().Value;
-                return RateLimitPartition.GetFixedWindowLimiter(
-                    partitionKey: httpContext.Connection.RemoteIpAddress?.ToString() ?? "unknown",
-                    factory: _ => new FixedWindowRateLimiterOptions
-                    {
-                        PermitLimit = limits.PermitLimit,
-                        Window = TimeSpan.FromSeconds(limits.WindowSeconds),
-                        QueueLimit = limits.QueueLimit
-                    });
+                    .GetRequiredService<IOptions<LoginCodeRequestRateLimitOptions>>().Value;
+                return PerClientFixedWindow(
+                    httpContext,
+                    limits.PermitLimit,
+                    limits.WindowSeconds,
+                    limits.QueueLimit);
+            });
+
+            _ = options.AddPolicy(RateLimitPolicies.LoginCodeVerify, httpContext =>
+            {
+                var limits = httpContext.RequestServices
+                    .GetRequiredService<IOptions<LoginCodeVerifyRateLimitOptions>>().Value;
+                return PerClientFixedWindow(
+                    httpContext,
+                    limits.PermitLimit,
+                    limits.WindowSeconds,
+                    limits.QueueLimit);
             });
         });
     }
+
+    // Keyed on the client IP alone: AddPolicy already qualifies the key with the policy name, so
+    // adding it here again would only make the key longer.
+    private static RateLimitPartition<string> PerClientFixedWindow(
+        HttpContext httpContext,
+        int permitLimit,
+        int windowSeconds,
+        int queueLimit) =>
+        RateLimitPartition.GetFixedWindowLimiter(
+            partitionKey: httpContext.Connection.RemoteIpAddress?.ToString() ?? "unknown",
+            factory: _ => new FixedWindowRateLimiterOptions
+            {
+                PermitLimit = permitLimit,
+                Window = TimeSpan.FromSeconds(windowSeconds),
+                QueueLimit = queueLimit
+            });
 
     private static void AddApiDefaults(IServiceCollection services)
     {

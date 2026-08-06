@@ -63,7 +63,8 @@ export default defineConfig({
 		// (`*.svelte.test.ts`) is already taken: the naming convention gives a `.svelte.ts` rune
 		// module its full name back, so `i18n/state.svelte.ts` tests as
 		// `i18n/state.svelte.test.ts` — a node test that a `*.svelte.test.ts` glob would drag into
-		// the browser. Everything under `components/` is a component test; everything else is not.
+		// the browser. Anything that renders a component — `components/` and route `+page.svelte`
+		// files under `routes/` — is a component test; everything else is not.
 		//
 		// Both projects pin the device zone to TEST_DEVICE_ZONE (see its comment for why it isn't
 		// the app's own zone), which also keeps a run reproducible between a developer's machine
@@ -75,7 +76,7 @@ export default defineConfig({
 				test: {
 					name: 'unit',
 					include: ['src/**/*.test.ts'],
-					exclude: ['src/lib/components/**'],
+					exclude: ['src/lib/components/**', 'src/routes/**'],
 
 					// Node, not jsdom: this project covers the framework-free logic in
 					// `src/lib/*.ts` only. Nothing in it touches the DOM — i18n/state.svelte.ts
@@ -90,7 +91,7 @@ export default defineConfig({
 				extends: true,
 				test: {
 					name: 'component',
-					include: ['src/lib/components/**/*.test.ts'],
+					include: ['src/lib/components/**/*.test.ts', 'src/routes/**/*.test.ts'],
 
 					// A real browser, not jsdom. The components worth testing here are driven by
 					// pointer gestures and real layout (PullToRefresh walks scroll containers;
