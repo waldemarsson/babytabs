@@ -423,6 +423,13 @@
 		box-sizing: border-box;
 	}
 
+	/* WebKit sizes date inputs from their intrinsic content and ignores the author width until
+	   appearance is reset, which pushed the control past the screen padding on iOS. */
+	.field input[type='datetime-local'] {
+		-webkit-appearance: none;
+		appearance: none;
+	}
+
 	.field input:focus {
 		outline: none;
 		border-color: var(--color-peach);
