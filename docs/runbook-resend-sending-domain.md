@@ -69,16 +69,25 @@ alignment defaults to relaxed when `aspf`/`adkim` are omitted, which lets SPF pa
 dig +short TXT resend._domainkey.kaktus.nu   # expect p=MIGfMA0GCSq…
 ```
 
-The Return-Path half is what tends to be missing. Add these in the `kaktus.nu` zone at the
-registrar (same place the Cloud Run domain-mapping CNAME lives) — shapes, for recognising them;
-copy the actual values from the Resend dashboard, since the region appears in the MX host:
+**Publish whatever the domain's page in Resend lists, and nothing more.** Resend verifies on DKIM
+alone, so a domain whose only listed record is `resend._domainkey` is complete as it stands —
+there is nothing further to add, and Resend handles bounces on its own Return-Path domain.
+
+If the page also lists a Return-Path pair, add it in the `kaktus.nu` zone at the registrar (same
+place the Cloud Run domain-mapping CNAME lives). Shapes, for recognising them; copy the actual
+values from the dashboard, since the region appears in the MX host:
 
 | Name | Type | Value |
 |---|---|---|
 | `send` | MX | `feedback-smtp.<region>.amazonses.com` (priority 10) |
 | `send` | TXT | `v=spf1 include:amazonses.com ~all` |
 
-Both sit on the `send` sub-name, so the root's iCloud Mail MX and its
+That MX is **not** Resend Inbound. It is the Return-Path address where remote servers deliver
+bounce notifications, on a sub-name of its own — Resend's receiving feature is a separate thing,
+stays disabled, and would want MX records on the domain you actually receive at. Enabling it here
+would fight iCloud for `kaktus.nu`'s mail.
+
+Both records sit on the `send` sub-name, so the root's iCloud Mail MX and its
 `v=spf1 include:icloud.com ~all` are untouched and personal mail is unaffected. **Do not edit the
 root `MX` or root `TXT` records** — that is the one mistake here that breaks incoming personal
 mail.
@@ -88,15 +97,16 @@ Whether the `Name` column takes the bare label (`send`) or the fully-qualified n
 failure — it produces a record at `send.kaktus.nu.kaktus.nu`, which verification will never find.
 The existing `resend._domainkey` record is a working example of which form this registrar wants.
 
-Neither record is needed for DMARC to pass, since strict `aspf` rules SPF out regardless. They earn
-their place anyway: the TXT stops receivers seeing a bare SPF **fail** on the Return-Path domain
-and weighing it into spam scoring, and the MX is where Resend receives bounces and complaints —
-without it, hard bounces accumulate invisibly against the domain's reputation.
+Neither record is needed for DMARC to pass, since strict `aspf` rules SPF out regardless. Where
+Resend does list them, they earn their place: the TXT stops receivers seeing a bare SPF **fail** on
+the Return-Path domain and weighing it into spam scoring, and the MX is where bounces and
+complaints land — without it, hard bounces accumulate invisibly against the domain's reputation.
 
 ## 2. Verify in Resend
 
 Resend dashboard → **Domains** → `kaktus.nu` → **Verify**. Propagation is usually minutes; the
-dashboard reports which record it still cannot see. Check from your side with:
+dashboard reports which record it still cannot see. Check from your side with (the `send` lookups
+apply only if the dashboard asked for them):
 
 ```bash
 dig +short TXT resend._domainkey.kaktus.nu
@@ -146,9 +156,10 @@ DKIM:  PASS   with domain kaktus.nu
 DMARC: PASS
 ```
 
-`SPF: FAIL` alongside those two is expected before step 1's records are published, and reads as
-`SPF: PASS` (unaligned, so it still contributes nothing to DMARC) after. `DKIM` showing any domain
-other than `kaktus.nu` means the wrong domain is verified — go back to the section at the top.
+`SPF` is not part of the verdict either way: with no `send` records it reads `FAIL` or `NEUTRAL`
+against Resend's own Return-Path domain, and with them it reads `PASS` but unaligned. Only the two
+lines above decide delivery. `DKIM` showing any domain other than `kaktus.nu` means the wrong
+domain is verified — go back to the section at the top.
 Landing in spam with DKIM and DMARC passing is a reputation problem, not a configuration one, and
 settles as volume builds.
 
