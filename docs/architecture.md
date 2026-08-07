@@ -1,8 +1,7 @@
-# Architecture & Deploy-Flow — BabyTabs
+# Architecture & Image Publishing — BabyTabs
 
-Design doc for the current runtime and deployment. The current runtime target is one NAS-hosted
-container with persistent local SQLite storage. Sections 2 and 4 describe the legacy GCP deployment
-pipeline, which is not compatible with the SQLite `/data` persistence requirement.
+Design doc for the current runtime and image publishing flow. The runtime target is one NAS-hosted
+container with persistent local SQLite storage.
 
 ## 1. Runtime shape — single container
 
@@ -27,40 +26,26 @@ folder before running the backend (a fresh clone has no `wwwroot` until then).
 Rationale: one image, one deploy unit, one URL/origin (no CORS), and one local persistent
 database volume.
 
-## 2. Legacy GCP resource graph
+## 2. Image publishing flow
 
 ```
 GitHub repo (CI passes on main) ──> GitHub Actions (deploy.yml, workflow_run)
-                                     │  WIF (keyless, id-token: write)
+                                     │  GITHUB_TOKEN
                                      ▼
-                         google-github-actions/auth ──> short-lived GCP creds
+                        GitHub Container Registry (GHCR)
+                        ghcr.io/waldemarsson/babytabs
+                          ├── <full-commit-sha>
+                          └── latest (current validated main only)
                                      │
-                       ┌─────────────┴───────────────────┐
-                       ▼                                 ▼
-               Artifact Registry                  gcloud run deploy
-               `babytabs`                         (image swap only,
-                 │  (push SHA + latest tags)       no terraform)
-                 │                                        │
-                 └──────────image:SHA────────────────────>│
-                                                          ▼
-                                          ┌───────────────────────────────┐
-                                          │ Cloud Run service `babytabs`   │
-                                          │  min_instances=0, port 8080    │
-                                          │  env ConnectionStrings__Default │
-                                          └──────────────┬─────────────────┘
-                                                         │
-                                                         ▼
-                                          Legacy database connection
+                                     ▼
+                         NAS pulls public linux/amd64 image
 ```
 
-Fixed names (must match across all tasks):
-- Artifact Registry repo: `babytabs`
-- Cloud Run service: `babytabs`
-- WIF pool: `github-pool`, provider: `github`
-- Terraform state bucket: `babytabs-tf-state`
-
-WIF trust is scoped to `waldemarsson/babytabs` on `main` only — no service-account keys are
-ever created or committed; CI/CD authenticate via short-lived OIDC-exchanged tokens.
+The immutable full-commit-SHA tag is the reproducible deployment reference. `latest` is a
+convenience tag that is updated only for the newest successfully validated `main` commit; NAS
+deployments should pin the SHA tag when reproducibility matters. The first publication can be
+private depending on GitHub package settings. An administrator must set the GHCR package visibility
+to **Public** in GitHub's package settings before the NAS can pull it anonymously.
 
 ## 3. Local development
 
@@ -75,7 +60,7 @@ ASP.NET Core health-check response), and the backend is ready.
 the editor/codespace entry point and is untouched by this work; it may optionally shell out to
 compose for a full-stack dev loop.
 
-## 4. Legacy CI → CD flow
+## 4. CI → image publishing flow
 
 **CI (`ci.yml`, on `pull_request` and `push: branches: [main]`)** — no cloud auth, fast/free:
 1. Setup .NET + Node.
@@ -86,19 +71,20 @@ compose for a full-stack dev loop.
 
 **CD (`deploy.yml`, triggered by `workflow_run` when `ci.yml` succeeds on `main`)**:
 1. Check out the exact commit CI validated (`workflow_run.head_sha`, never the current `main` tip).
-2. `google-github-actions/auth` via WIF (`id-token: write`, no keys).
-3. Build the single Dockerfile image.
-4. Push to Artifact Registry `babytabs`, tagged with the commit SHA and `latest`.
-5. `gcloud run deploy babytabs --image <sha-tag>` — swaps the running revision's image only; Cloud Run service config (env vars, secrets, scaling) remains Terraform-owned and is applied separately.
-6. `scripts/smoke.sh "https://$APP_DOMAIN"` — curls `/api/v1/health/ready` with up to 10 retries at 5-second intervals; fails the job (non-zero, no suppression) if the endpoint never returns HTTP 200. Targets the production custom domain, not the Cloud Run `*.run.app` URL.
+2. Log into GHCR using the repository `GITHUB_TOKEN` with `contents: read` and `packages: write`.
+3. Build the single Dockerfile image for `linux/amd64` and publish
+   `ghcr.io/waldemarsson/babytabs:<full-commit-sha>` with OCI source metadata.
+4. Serialize publish runs and recheck that the validated SHA is still the current `main` tip before
+   updating `ghcr.io/waldemarsson/babytabs:latest`, so an older run cannot leave `latest` stale.
+5. The NAS pulls the public image and supplies a persistent local `/data` volume at runtime; NAS
+   configuration and rollout are outside this repository.
 
 ```
 PR / push to main ──> ci.yml (build+test+tf validate, no cloud auth)
 CI passes on main ──> deploy.yml (workflow_run)
-   checkout validated commit → auth (WIF)
-   → build image → push (Artifact Registry, SHA + latest tags)
-   → gcloud run deploy (image swap, no terraform)
-   → scripts/smoke.sh (curl /api/v1/health/ready, ≤10 retries, fail job if no 200)
+   checkout validated commit → log into GHCR with GITHUB_TOKEN
+   → build linux/amd64 image → push SHA tag
+   → current-main check → update latest tag when current
 ```
 
 ## 5. Persistence — SQLite
@@ -112,7 +98,8 @@ remotely over SMB or NFS.
 
 - Health checks (versioned, split by concern):
   - `GET /api/v1/health/live` → `200` liveness (process up).
-  - `GET /api/v1/health/ready` → `200` readiness (DB reachable). Used by the deploy smoke check.
+  - `GET /api/v1/health/ready` → `200` readiness (DB reachable); use it as the NAS container
+    orchestrator readiness probe.
   - Both use the ASP.NET Core `MapHealthChecks` default response (plain-text status, e.g. `Healthy`).
 - Auth endpoints (all under `/api/v1/auth/*`):
   - `GET /auth/antiforgery` — issues a CSRF request token (sets the HttpOnly antiforgery cookie; returns `{ token }` for the SPA to echo in `X-CSRF-TOKEN`).
