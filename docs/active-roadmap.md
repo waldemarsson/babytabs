@@ -35,6 +35,12 @@ relying on ad-hoc manual or throwaway scripts.
   in, create a household, add a baby, invite and join the second user, view the shared Today
   record, and verify persistence after reload.
 - Document the local command and prerequisites for running the suite.
+- Cover the offline / unreachable-server path (`docs/architecture.md` §8), which has no automated
+  coverage at all today: the service worker sits outside `src/`, can't be imported, and the Vitest
+  setup has no worker-scope harness. It was last verified with a throwaway Playwright script —
+  install the SW against a real build, stop the server, then load both a previously visited route
+  and one never opened, expecting the recovery screen rather than a blank page. That check belongs
+  in this suite, where the shell is already being built and served.
 
 **Gate:** `npx playwright test` passes locally, and the committed suite covers the complete
 two-user onboarding, sharing, and reload-persistence path.
