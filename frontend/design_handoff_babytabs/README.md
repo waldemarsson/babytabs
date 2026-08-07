@@ -3,7 +3,7 @@
 ## Overview
 BabyTabs is a mobile-first PWA for tracking a newborn's sleep, feeding (bottle + breastfeeding with breast-side recommendation), and diaper changes, shared between two caregivers in a household. Full product requirements are in `uploads/mvp.md` in the design project — this handoff covers the UI design only.
 
-Target implementation stack (per the product doc): SvelteKit frontend, .NET backend, PostgreSQL (Neon), Cloud Run hosting, installable PWA.
+Target implementation stack (per the product doc, as of this handoff): SvelteKit frontend, .NET backend, PostgreSQL (Neon), Cloud Run hosting, installable PWA. Persistence has since moved to SQLite and hosting to a container image pulled by a NAS — see `docs/architecture.md` for the current stack.
 
 ## About the Design Files
 The bundled file `Baby Tracker.dc.html` is a **design reference built in HTML** — a set of static, high-fidelity mockups showing every screen, state, and flow, viewed inside iPhone device frames on a pannable canvas. It is not production code. Your task is to **recreate these designs as real Svelte components** in the SvelteKit codebase, using Svelte's component model, routing, and stores/state patterns — not to port the HTML/inline-style markup directly.
