@@ -12,6 +12,28 @@ export const en = {
 		justNow: 'just now',
 		offlineBanner: "You're offline. Reconnect to start or stop timers."
 	},
+	// The screens shown when something has already gone wrong. `unreachable` names the VPN on
+	// purpose: BabyTabs runs on the household's own network, so "can't reach the server" has
+	// exactly one likely cause and one fix, and a generic "check your connection" would be
+	// actively misleading — the phone's connection is usually fine.
+	errorPage: {
+		unreachable: {
+			title: "Can't reach BabyTabs",
+			body: "BabyTabs runs on your home network. If you're away from home, check that your VPN is connected.",
+			retry: 'Try again',
+			retrying: 'Checking…'
+		},
+		generic: {
+			title: 'Something went wrong',
+			body: 'This screen ran into an error. Trying again usually clears it.',
+			retry: 'Try again',
+			backToToday: 'Back to Today',
+			// Shown when the thrown value carried no message of its own — `hooks.client.ts`
+			// deliberately returns an empty string there rather than inventing English copy.
+			unknownError: 'No further detail',
+			detail: (status: number, message: string) => `${status} · ${message}`
+		}
+	},
 	duration: {
 		minutes: (n: number) => `${n} min`,
 		hours: (n: number) => `${n}h`,
