@@ -14,15 +14,6 @@ npm-debug.log*
 # Frontend static build output (generated into backend wwwroot by `npm run build`, see T4/T6)
 backend/BabyTabs.Api/wwwroot/*
 
-# Terraform
-.terraform/
-*.tfstate
-*.tfstate.*
-*.tfvars
-!*.tfvars.example
-.terraform.lock.hcl
-crash.log
-
 # Environment
 .env
 .env.local
@@ -35,9 +26,6 @@ crash.log
 .vscode/settings.json
 *.swp
 .nuget/
-
-# Terraform plan files (binary, environment-specific, may embed sensitive values)
-*.tfplan
 
 # trailmix workflow artifacts (local, not shared)
 .trailmix/

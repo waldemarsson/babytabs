@@ -1,5 +1,5 @@
 # .devcontainer/Dockerfile
-# Ubuntu 24.04 Noble — .NET, Node.js, Terraform, Claude Code, and Copilot CLI via devcontainer features.
+# Ubuntu 24.04 Noble — .NET, Node.js, Claude Code, and Copilot CLI via devcontainer features.
 FROM mcr.microsoft.com/devcontainers/base:noble
 
 # ── Agent tooling ────────────────────────────────────────────────────────────

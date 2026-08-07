@@ -13,8 +13,8 @@ public sealed class EmailOptions : IValidatableObject
     public const string SectionKey = "Email";
 
     /// <summary>
-    /// Resend API key. Supplied via Secret Manager in deployed environments and absent locally;
-    /// never committed, and never written to a log.
+    /// Resend API key. Supplied as the <c>Email__ApiKey</c> container environment variable in
+    /// deployed environments and absent locally; never committed, and never written to a log.
     /// </summary>
     public string? ApiKey { get; init; }
 

@@ -67,7 +67,6 @@ compose for a full-stack dev loop.
 2. Backend: `dotnet build` + `dotnet test`.
 3. Frontend: `npm ci`, then `lint`, `format:check`, `check` (svelte-check), `test` (Vitest unit
    suite), and `build`.
-4. Terraform: `fmt -check` + `validate` for `infra/bootstrap/` and `infra/`.
 
 **CD (`deploy.yml`, triggered by `workflow_run` when `ci.yml` succeeds on `main`)**:
 1. Check out the exact commit CI validated (`workflow_run.head_sha`, never the current `main` tip).

@@ -84,10 +84,9 @@ export function invalidateAntiforgeryToken(): void {
 const ANTIFORGERY_FAILURE_DETAIL = 'Antiforgery token validation failed.';
 
 /** True if `res` is the `400` this app's `AntiforgeryEndpointFilter` returns when the request's
- *  `X-CSRF-TOKEN` doesn't match the antiforgery cookie — e.g. a cached token gone stale after
- *  the antiforgery cookie rotated (a Cloud Run cold start is a realistic trigger, since this app
- *  scales to zero and doesn't persist a Data Protection key ring). Distinct from an ordinary
- *  `400` validation failure, which never carries this `detail`. */
+ *  `X-CSRF-TOKEN` doesn't match the antiforgery cookie — e.g. a cached token gone stale after the
+ *  antiforgery cookie expired or was cleared, while this tab kept the old one. Distinct from an
+ *  ordinary `400` validation failure, which never carries this `detail`. */
 async function isAntiforgeryFailure(res: Response): Promise<boolean> {
 	if (res.status !== 400) {
 		return false;
