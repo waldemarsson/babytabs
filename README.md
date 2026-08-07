@@ -1,12 +1,11 @@
 # BabyTabs
 
 PWA for tracking baby sleep, feeding, diapers, weight, and a daily vitamin D dose, with charts for
-weight and breastfeeding.
-Single-container app: SvelteKit static frontend served by a .NET backend, deployed to Google
-Cloud Run.
+weight and breastfeeding. The SvelteKit static frontend and .NET backend run in one container,
+with SQLite persisted on NAS-local storage.
 
-See [`docs/mvp.md`](./docs/mvp.md) for product scope and [`docs/architecture.md`](./docs/architecture.md)
-for the runtime/deploy design.
+See [`docs/mvp.md`](./docs/mvp.md) for product scope, [`docs/active-roadmap.md`](./docs/active-roadmap.md)
+for deferred work, and [`docs/architecture.md`](./docs/architecture.md) for the runtime/deploy design.
 
 ## Repo layout
 
@@ -28,12 +27,17 @@ docker compose up
 curl localhost:8080/api/health    # 200
 ```
 
-`docker-compose.yml` runs Postgres (`babytabs`) plus the backend (`dotnet run` via the .NET SDK
-image, source bind-mounted from `backend/`), wired via `ConnectionStrings__Default`. It serves
-whatever's already built into `wwwroot` — rebuild the frontend after SPA changes. This is a
-dev-only setup; the production single-container image is `docker/Dockerfile` (see T6).
+`docker-compose.yml` runs the backend (`dotnet run` via the .NET SDK image, source bind-mounted
+from `backend/`), using SQLite persistence at `/data/babytabs.db` via a named Docker volume. It
+serves whatever's already built into `wwwroot` — rebuild the frontend after SPA changes. This is
+a dev-only setup; the production single-container image is `docker/Dockerfile` (see T6).
 
 ## Deploy
+
+> The existing Cloud Run workflow predates SQLite and does not provide persistent storage for
+> `/data/babytabs.db`. Do not use it for the SQLite deployment. NAS deployment configuration is
+> intentionally outside this repository change; it must mount persistent local storage at
+> `/data`.
 
 When `ci.yml` completes successfully on `main`, `.github/workflows/deploy.yml` fires
 automatically (via `workflow_run`): it checks out the exact validated commit, builds the

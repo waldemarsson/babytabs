@@ -5,8 +5,9 @@ using BabyTabs.Domain.Events;
 using BabyTabs.Domain.Households;
 using Microsoft.AspNetCore.DataProtection.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Storage.ValueConversion;
 
-/// <summary>EF Core context backing the passwordless auth feature (accounts + login codes).</summary>
+/// <summary>EF Core context backing persistence with SQLite.</summary>
 internal sealed class AppDbContext(DbContextOptions<AppDbContext> options)
     : DbContext(options), IDataProtectionKeyContext
 {
@@ -31,6 +32,15 @@ internal sealed class AppDbContext(DbContextOptions<AppDbContext> options)
     /// <summary>Data Protection key ring, persisted so every instance shares the same keys.</summary>
     public DbSet<DataProtectionKey> DataProtectionKeys => Set<DataProtectionKey>();
 
+    protected override void ConfigureConventions(ModelConfigurationBuilder configurationBuilder)
+    {
+        // Store all DateTimeOffset as UTC ticks (long) for sortable, lossless persistence.
+        _ = configurationBuilder.Properties<DateTimeOffset>()
+            .HaveConversion<DateTimeOffsetToUtcTicksConverter>();
+        _ = configurationBuilder.Properties<DateTimeOffset?>()
+            .HaveConversion<NullableDateTimeOffsetToUtcTicksConverter>();
+    }
+
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         _ = modelBuilder.Entity<User>(entity =>
@@ -42,9 +52,6 @@ internal sealed class AppDbContext(DbContextOptions<AppDbContext> options)
 
         _ = modelBuilder.Entity<LoginCode>(entity =>
         {
-            // Indexed on the owner, not the hash: verification looks a code up by user, and a
-            // six-digit space collides often enough that a unique index on the hash would reject
-            // a legitimate issuance whenever two users happened to hold the same digits.
             _ = entity.HasIndex(c => c.UserId);
             _ = entity
                 .HasOne(c => c.User)
@@ -58,9 +65,6 @@ internal sealed class AppDbContext(DbContextOptions<AppDbContext> options)
             _ = entity.Property(h => h.InviteCode).IsRequired();
             _ = entity.HasIndex(h => h.InviteCode).IsUnique();
 
-            // Database-level defaults, not just CLR ones: they are what carry households created
-            // before tracking preferences existed onto HouseholdPreferences.Default without a
-            // backfill script (and what keeps a raw INSERT honest).
             _ = entity.Property(h => h.TrackSleep)
                 .HasDefaultValue(HouseholdPreferences.Default.TrackSleep);
             _ = entity.Property(h => h.TrackFeed)
@@ -88,7 +92,7 @@ internal sealed class AppDbContext(DbContextOptions<AppDbContext> options)
                 .HasOne<User>()
                 .WithMany()
                 .HasForeignKey(member => member.UserId)
-                .OnDelete(DeleteBehavior.NoAction);
+                .OnDelete(DeleteBehavior.Restrict);
         });
 
         _ = modelBuilder.Entity<Baby>(entity =>
@@ -104,14 +108,25 @@ internal sealed class AppDbContext(DbContextOptions<AppDbContext> options)
 
         _ = modelBuilder.Entity<BabyEvent>(entity =>
         {
-            // Stored lowercase (`sleep`/`feed`/`diaper`) per the events-table stable contract —
-            // not the default enum-to-string behavior, since hand-seeded/manually-inserted SQL
-            // rows must round-trip through this exact casing.
             _ = entity.Property(e => e.Type)
                 .HasConversion(
                     type => type.ToString().ToLowerInvariant(),
                     value => Enum.Parse<EventType>(value, ignoreCase: true));
-            _ = entity.Property(e => e.Data).HasColumnType("jsonb").IsRequired();
+
+            // Data: the one physical event-payload column — required TEXT storing type-specific
+            // JSON directly. The CHECK constraint below is the only guard against malformed JSON;
+            // there is no BLOB shadow property, generated projection, or save interceptor.
+            _ = entity.Property(e => e.Data)
+                .HasColumnName("Data")
+                .HasColumnType("TEXT")
+                .IsRequired();
+
+            // EventDate: shadow property storing the Stockholm DateOnly for vitamin-D uniqueness.
+            // Set explicitly on vitamin-D insertion; null for other event types.
+            _ = entity.Property<string?>("EventDate")
+                .HasColumnName("EventDate")
+                .HasColumnType("TEXT");
+
             _ = entity
                 .HasOne(e => e.Baby)
                 .WithMany()
@@ -119,10 +134,37 @@ internal sealed class AppDbContext(DbContextOptions<AppDbContext> options)
                 .OnDelete(DeleteBehavior.Cascade);
             _ = entity.HasIndex(e => new { e.BabyId, e.StartTime });
             _ = entity.HasIndex(e => new { e.BabyId, e.Type, e.StartTime });
+
+            // SQLite partial unique index for active sleep constraint.
             _ = entity.HasIndex(e => e.BabyId)
                 .HasDatabaseName("IX_Events_BabyId_ActiveSleep")
                 .IsUnique()
                 .HasFilter("\"Type\" = 'sleep' AND \"EndTime\" IS NULL AND \"DeletedAt\" IS NULL");
+
+            // Partial unique index enforcing one non-deleted vitamin-D dose per baby per Stockholm
+            // day. The EventDate column is set on insertion; soft delete (DeletedAt != null) removes
+            // the row from the index, permitting re-logging after deletion.
+            _ = entity.HasIndex("BabyId", "Type", "EventDate")
+                .HasDatabaseName("IX_Events_BabyId_VitaminD_EventDate")
+                .IsUnique()
+                .HasFilter("\"Type\" = 'vitamind' AND \"DeletedAt\" IS NULL");
+
+            // Strict JSON validity CHECK: rejects any row whose Data is not well-formed JSON.
+            _ = entity.ToTable(t => t.HasCheckConstraint(
+                "CK_Events_Data_Valid",
+                "json_valid(\"Data\") = 1"));
         });
     }
 }
+
+/// <summary>Converts <see cref="DateTimeOffset"/> to UTC ticks for sortable SQLite storage.</summary>
+internal sealed class DateTimeOffsetToUtcTicksConverter()
+    : ValueConverter<DateTimeOffset, long>(
+        dto => dto.UtcDateTime.Ticks,
+        ticks => new DateTimeOffset(ticks, TimeSpan.Zero));
+
+/// <summary>Converts nullable <see cref="DateTimeOffset"/> to UTC ticks for sortable SQLite storage.</summary>
+internal sealed class NullableDateTimeOffsetToUtcTicksConverter()
+    : ValueConverter<DateTimeOffset?, long?>(
+        dto => dto.HasValue ? dto.Value.UtcDateTime.Ticks : null,
+        ticks => ticks.HasValue ? new DateTimeOffset(ticks.Value, TimeSpan.Zero) : null);

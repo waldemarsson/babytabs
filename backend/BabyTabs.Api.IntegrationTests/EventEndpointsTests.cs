@@ -42,7 +42,7 @@ public class EventEndpointsTests : IClassFixture<AuthApiFactory>
         var now = DateTimeOffset.UtcNow;
         var sleepEventId = await SeedEventAsync(babyId, EventType.Sleep, now.AddMinutes(-30), now.AddMinutes(-5), "{}");
         _ = await SeedEventAsync(babyId, EventType.Diaper, now.AddMinutes(-10), now.AddMinutes(-10), """{"pee":true,"poop":false}""");
-        _ = await SeedEventAsync(babyId, EventType.Feed, now.AddMinutes(-5), now.AddMinutes(-5), """{"feedType":"bottle","amountMl":90}""");
+        _ = await SeedEventAsync(babyId, EventType.Bottle, now.AddMinutes(-5), now.AddMinutes(-5), """{"amountMl":90}""");
 
         var response = await client.GetAsync($"/api/v1/babies/{babyId}/today", TestContext.Current.CancellationToken);
 
@@ -181,10 +181,10 @@ public class EventEndpointsTests : IClassFixture<AuthApiFactory>
         var day = new DateTimeOffset(2026, 7, 2, 0, 0, 0, TimeSpan.Zero);
         _ = await SeedEventAsync(
             babyId,
-            EventType.Feed,
+            EventType.Breast,
             day.AddHours(9),
             day.AddHours(9).AddMinutes(25),
-            """{"feedType":"breast","segments":[{"side":"left","startedAt":"2026-07-02T09:00:00Z","endedAt":"2026-07-02T09:15:00Z"},{"side":"right","startedAt":"2026-07-02T09:15:00Z","endedAt":"2026-07-02T09:25:00Z"}]}""");
+            """{"segments":[{"side":"left","startedAt":"2026-07-02T09:00:00Z","endedAt":"2026-07-02T09:15:00Z"},{"side":"right","startedAt":"2026-07-02T09:15:00Z","endedAt":"2026-07-02T09:25:00Z"}]}""");
 
         var response = await client.GetAsync($"/api/v1/babies/{babyId}/events?date=2026-07-02", TestContext.Current.CancellationToken);
 
@@ -222,10 +222,10 @@ public class EventEndpointsTests : IClassFixture<AuthApiFactory>
         // an omitted segment would make the row look like it had never started a side.
         _ = await SeedEventAsync(
             babyId,
-            EventType.Feed,
+            EventType.Breast,
             new DateTimeOffset(2026, 7, 2, 9, 0, 0, TimeSpan.Zero),
             null,
-            """{"feedType":"breast","segments":[{"side":"left","startedAt":"2026-07-02T09:00:00Z","endedAt":null}]}""");
+            """{"segments":[{"side":"left","startedAt":"2026-07-02T09:00:00Z","endedAt":null}]}""");
 
         var response = await client.GetAsync($"/api/v1/babies/{babyId}/events?date=2026-07-02", TestContext.Current.CancellationToken);
 
@@ -247,10 +247,10 @@ public class EventEndpointsTests : IClassFixture<AuthApiFactory>
         // client to be able to see it at all.
         _ = await SeedEventAsync(
             babyId,
-            EventType.Feed,
+            EventType.Breast,
             new DateTimeOffset(2026, 7, 2, 9, 0, 0, TimeSpan.Zero),
             new DateTimeOffset(2026, 7, 2, 9, 30, 0, TimeSpan.Zero),
-            """{"feedType":"breast","segments":[{"side":"left","startedAt":"2026-07-02T09:00:00Z","endedAt":"2026-07-02T09:10:00Z"},{"side":"left","startedAt":"2026-07-02T09:20:00Z","endedAt":"2026-07-02T09:30:00Z"}]}""");
+            """{"segments":[{"side":"left","startedAt":"2026-07-02T09:00:00Z","endedAt":"2026-07-02T09:10:00Z"},{"side":"left","startedAt":"2026-07-02T09:20:00Z","endedAt":"2026-07-02T09:30:00Z"}]}""");
 
         var response = await client.GetAsync($"/api/v1/babies/{babyId}/events?date=2026-07-02", TestContext.Current.CancellationToken);
 
@@ -465,10 +465,10 @@ public class EventEndpointsTests : IClassFixture<AuthApiFactory>
         var fedAt = new DateTimeOffset(2026, 7, 2, 10, 0, 0, TimeSpan.Zero);
         var eventId = await SeedEventAsync(
             babyId,
-            EventType.Feed,
+            EventType.Bottle,
             fedAt,
             fedAt,
-            """{"feedType":"bottle","amountMl":90}""");
+            """{"amountMl":90}""");
 
         var patch = await PatchWithCsrfAsync(client, $"/api/v1/events/{eventId}", new { amountMl = 120, notes = "edited" });
 
@@ -582,10 +582,10 @@ public class EventEndpointsTests : IClassFixture<AuthApiFactory>
         var start = new DateTimeOffset(2026, 7, 2, 8, 0, 0, TimeSpan.Zero);
         var eventId = await SeedEventAsync(
             babyId,
-            EventType.Feed,
+            EventType.Breast,
             start,
             start.AddMinutes(10),
-            """{"feedType":"breast","segments":[{"side":"left","startedAt":"2026-07-02T08:00:00Z","endedAt":"2026-07-02T08:10:00Z"}]}""");
+            """{"segments":[{"side":"left","startedAt":"2026-07-02T08:00:00Z","endedAt":"2026-07-02T08:10:00Z"}]}""");
 
         var patch = await PatchWithCsrfAsync(client, $"/api/v1/events/{eventId}", new
         {
@@ -617,10 +617,10 @@ public class EventEndpointsTests : IClassFixture<AuthApiFactory>
         var start = new DateTimeOffset(2026, 7, 2, 8, 0, 0, TimeSpan.Zero);
         var eventId = await SeedEventAsync(
             babyId,
-            EventType.Feed,
+            EventType.Breast,
             start,
             start.AddMinutes(10),
-            """{"feedType":"breast","segments":[{"side":"left","startedAt":"2026-07-02T08:00:00Z","endedAt":"2026-07-02T08:10:00Z"}]}""");
+            """{"segments":[{"side":"left","startedAt":"2026-07-02T08:00:00Z","endedAt":"2026-07-02T08:10:00Z"}]}""");
 
         var patch = await PatchWithCsrfAsync(client, $"/api/v1/events/{eventId}", new
         {
@@ -644,10 +644,10 @@ public class EventEndpointsTests : IClassFixture<AuthApiFactory>
         var start = new DateTimeOffset(2026, 7, 2, 8, 0, 0, TimeSpan.Zero);
         var eventId = await SeedEventAsync(
             babyId,
-            EventType.Feed,
+            EventType.Breast,
             start,
             start.AddMinutes(10),
-            """{"feedType":"breast","segments":[{"side":"left","startedAt":"2026-07-02T08:00:00Z","endedAt":"2026-07-02T08:10:00Z"}]}""");
+            """{"segments":[{"side":"left","startedAt":"2026-07-02T08:00:00Z","endedAt":"2026-07-02T08:10:00Z"}]}""");
 
         // endedAt is nullable on the wire purely so this lands as a 422 naming `segments` rather
         // than a deserialization failure.

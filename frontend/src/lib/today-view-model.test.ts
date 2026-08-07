@@ -58,7 +58,7 @@ function vitaminDSummary(overrides: Partial<VitaminDSummary> = {}): VitaminDSumm
 function event(overrides: Partial<EventResponse> = {}): EventResponse {
 	return {
 		id: 'e1',
-		type: 'feed',
+		type: 'bottle',
 		startTime: '2026-07-30T12:05:00Z',
 		endTime: '2026-07-30T12:05:00Z',
 		notes: null,
@@ -353,6 +353,7 @@ describe('buildTodayViewModel', () => {
 		it('carries every minute field of a breastfeed through to the timeline', () => {
 			const model = buildTodayViewModel(today(), [
 				event({
+					type: 'breast',
 					endTime: '2026-07-30T12:23:00Z',
 					detail: {
 						kind: 'breastfeed',

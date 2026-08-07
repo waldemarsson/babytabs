@@ -1,11 +1,12 @@
 # Architecture & Deploy-Flow — BabyTabs
 
-Design doc for foundation. Reference for `docs/foundation-roadmap.md`. Names/contracts here
-are binding for T2–T11.
+Design doc for the current runtime and deployment. The current runtime target is one NAS-hosted
+container with persistent local SQLite storage. Sections 2 and 4 describe the legacy GCP deployment
+pipeline, which is not compatible with the SQLite `/data` persistence requirement.
 
 ## 1. Runtime shape — single container
 
-One Docker image, one Cloud Run service. SvelteKit built static (`adapter-static`), emitted
+One Docker image, one NAS-hosted container. SvelteKit built static (`adapter-static`), emitted
 straight into `backend/BabyTabs.Api/wwwroot` (no separate copy step — adapter-static's `pages`/
 `assets` options point there directly, see `frontend/vite.config.ts`), served by .NET. Backend
 owns `/api/*`; everything else falls to SPA `index.html` (client-side routing). The generated
@@ -14,7 +15,7 @@ folder before running the backend (a fresh clone has no `wwwroot` until then).
 
 ```
 ┌─────────────────────────────────────────┐
-│ Container (Cloud Run, port = $PORT/8080) │
+│ Container (NAS, port = $PORT/8080)       │
 │                                           │
 │   .NET app                               │
 │    ├─ /api/*  → controllers/minimal API  │
@@ -23,10 +24,10 @@ folder before running the backend (a fresh clone has no `wwwroot` until then).
 └─────────────────────────────────────────┘
 ```
 
-Rationale: one image, one deploy unit, one URL/origin (no CORS), cheapest Cloud Run
-footprint, scales to zero when idle.
+Rationale: one image, one deploy unit, one URL/origin (no CORS), and one local persistent
+database volume.
 
-## 2. GCP resource graph
+## 2. Legacy GCP resource graph
 
 ```
 GitHub repo (CI passes on main) ──> GitHub Actions (deploy.yml, workflow_run)
@@ -46,18 +47,15 @@ GitHub repo (CI passes on main) ──> GitHub Actions (deploy.yml, workflow_run
                                           │ Cloud Run service `babytabs`   │
                                           │  min_instances=0, port 8080    │
                                           │  env ConnectionStrings__Default │
-                                          │   <- Secret Manager             │
                                           └──────────────┬─────────────────┘
-                                                         │ (network/SSL)
+                                                         │
                                                          ▼
-                                          Neon Postgres (external managed service)
-                                          (secret `babytabs-db-url` holds conn string)
+                                          Legacy database connection
 ```
 
 Fixed names (must match across all tasks):
 - Artifact Registry repo: `babytabs`
 - Cloud Run service: `babytabs`
-- Secret Manager secret: `babytabs-db-url`
 - WIF pool: `github-pool`, provider: `github`
 - Terraform state bucket: `babytabs-tf-state`
 
@@ -67,17 +65,17 @@ ever created or committed; CI/CD authenticate via short-lived OIDC-exchanged tok
 ## 3. Local development
 
 `docker-compose.yml` at repo root brings up:
-- `postgres` — local Postgres, matching prod major version.
+
 - `app` — the same single-container image (or a dev-mode equivalent), with
-  `ConnectionStrings__Default` pointed at the compose Postgres service.
+  `ConnectionStrings__Default` = `Data Source=/data/babytabs.db`.
 
 One command: `docker compose up` → `curl localhost:<port>/api/v1/health/ready` returns `200` (default
-ASP.NET Core health-check response), and the backend can reach the compose Postgres.
+ASP.NET Core health-check response), and the backend is ready.
 `.devcontainer/` remains
 the editor/codespace entry point and is untouched by this work; it may optionally shell out to
 compose for a full-stack dev loop.
 
-## 4. CI → CD flow
+## 4. Legacy CI → CD flow
 
 **CI (`ci.yml`, on `pull_request` and `push: branches: [main]`)** — no cloud auth, fast/free:
 1. Setup .NET + Node.
@@ -103,12 +101,12 @@ CI passes on main ──> deploy.yml (workflow_run)
    → scripts/smoke.sh (curl /api/v1/health/ready, ≤10 retries, fail job if no 200)
 ```
 
-## 5. Cost note — Neon
+## 5. Persistence — SQLite
 
-Cloud Run scales to zero (`min_instances = 0`) and costs ~$0 when idle. The database now runs
-in Neon (outside GCP runtime Terraform) and Cloud Run connects over the network using the
-Secret-Manager-provided `ConnectionStrings__Default` URI. Neon has its own free/scale-to-zero
-tier, so the runtime stack no longer carries a Cloud SQL standing-cost component.
+The application runs as one instance on the NAS and stores its SQLite database at
+`/data/babytabs.db` on a persistent local volume. SQLite uses WAL mode, foreign-key enforcement,
+a 30-second busy timeout, and full synchronous durability. The database file must not be opened
+remotely over SMB or NFS.
 
 ## 6. Stable contracts (recap)
 
@@ -146,9 +144,10 @@ tier, so the runtime stack no longer carries a Cloud SQL standing-cost component
 - **Breastfeed timing is edited through segments, never directly:** a breastfeed session's duration and left/right split are computed purely from `BreastFeedData.Segments`, so the event's own `StartTime`/`EndTime` are a window *around* those segments rather than an independent source of truth. `PATCH /api/v1/events/{eventId}` therefore takes a `segments` array that replaces the list wholesale and re-derives both boundaries from the first and last segment; `startTime`/`endTime` stay rejected for every feed, which is what stops the window and the segments it spans from being moved into disagreement. Legal only for a **completed breastfeed** — a bottle feed, an active session, and every non-feed type reject `segments`. A replacement list must be non-empty (delete the event instead), at most 20 entries, all sides `left`/`right`, all segments closed, each `endedAt >= startedAt`, strictly ordered and non-overlapping, and every timestamp within `[baby.BirthDate, today]` in Stockholm days. Gaps between consecutive segments are pauses and stay legal — they sit inside the window but outside the totals, since totals only ever sum segments. The frontend mirrors every rule it can evaluate in `frontend/src/lib/breastfeed-segments.ts` to block a bad save without a round trip, **in the same order**, so a list breaking several reports the same error on both sides. Two rules are backend-only: the side check (the client offers a two-value toggle, not free text) and the date range (the client doesn't know the baby's birth date) — which is why the date range is validated *last*, after every mirrored rule, so it can only ever fire on a list the client already considered valid. The service stays authoritative.
 - Routing: all API routes are versioned under `/api/v1/*`; the SPA fallback guards on the `/api`
   prefix, so any unmatched `/api/*` route 404s and all other paths serve `index.html`.
-- Container listens on `$PORT` (Cloud Run injects `8080`).
-- Backend DB config key: `ConnectionStrings__Default` (Secret Manager in prod, compose env
-  locally).
+- Container listens on `$PORT`, defaulting to `8080`.
+- Backend DB config key: `ConnectionStrings__Default` (set via compose env or NAS container env;
+  value format: `Data Source=/data/babytabs.db` — WAL, busy timeout, and FK enforcement are
+  applied per-connection by the runtime interceptor).
 
 ## 7. Backend layer boundary
 

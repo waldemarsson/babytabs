@@ -4,15 +4,15 @@ using BabyTabs.Domain.Common;
 using BabyTabs.Domain.Households;
 using BabyTabs.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
-using Npgsql;
 
 /// <summary>EF Core-backed implementation of <see cref="IHouseholdService"/>.</summary>
 internal sealed class EfHouseholdService(AppDbContext db) : IHouseholdService
 {
     private const int InviteCodeGenerationAttempts = 16;
-    private const string InviteCodeUniqueIndexName = "IX_Households_InviteCode";
-    private const string HouseholdUserUniqueIndexName = "IX_HouseholdMembers_UserId";
-    private const string HouseholdPairUniqueIndexName = "IX_HouseholdMembers_HouseholdId_UserId";
+    private const string InviteCodeUniqueColumns = "Households.InviteCode";
+    private const string MembershipUserUniqueColumns = "HouseholdMembers.UserId";
+    private const string MembershipPairUniqueColumns =
+        "HouseholdMembers.HouseholdId, HouseholdMembers.UserId";
 
     /// <inheritdoc />
     public async Task<Result<HouseholdSnapshot>> CreateHouseholdAsync(Guid userId, CancellationToken ct = default)
@@ -318,7 +318,7 @@ internal sealed class EfHouseholdService(AppDbContext db) : IHouseholdService
         }
 
         // Household -> Baby and Household -> HouseholdMember are both configured with
-        // DeleteBehavior.Cascade (see AppDbContext.OnModelCreating), so Postgres removes the
+        // DeleteBehavior.Cascade (see AppDbContext.OnModelCreating), so SQLite removes the
         // babies and membership rows itself; only the household row needs removing here.
         var household = await db.Households.SingleAsync(existing => existing.Id == householdId.Value, ct);
         _ = db.Households.Remove(household);
@@ -429,16 +429,11 @@ internal sealed class EfHouseholdService(AppDbContext db) : IHouseholdService
     private static string NormalizeInviteCode(string inviteCode) => inviteCode.Trim().ToUpperInvariant();
 
     private static bool IsInviteCodeUniqueViolation(DbUpdateException exception) =>
-        IsUniqueViolation(exception, InviteCodeUniqueIndexName);
+        SqliteConstraintErrors.IsUniqueViolation(exception, InviteCodeUniqueColumns);
 
     private static bool IsMembershipUniqueViolation(DbUpdateException exception) =>
-        IsUniqueViolation(exception, HouseholdUserUniqueIndexName) ||
-        IsUniqueViolation(exception, HouseholdPairUniqueIndexName);
-
-    private static bool IsUniqueViolation(DbUpdateException exception, string indexName) =>
-        exception.InnerException is PostgresException
-        {
-            SqlState: PostgresErrorCodes.UniqueViolation,
-            ConstraintName: var constraintName
-        } && string.Equals(constraintName, indexName, StringComparison.Ordinal);
+        SqliteConstraintErrors.IsUniqueViolationAny(
+            exception,
+            MembershipUserUniqueColumns,
+            MembershipPairUniqueColumns);
 }
