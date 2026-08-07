@@ -27,10 +27,12 @@ Two Vitest projects, split by directory:
 | `unit` | framework-free logic in `src/lib/*.ts` | node |
 | `component` | components in `src/lib/components/` | real Chromium via Playwright |
 
-There is still **no E2E layer** — a full user flow across routes is verified by hand. Route
-`+page.svelte` files are not component-tested either: each one pulls in `$app/navigation`,
+There is still **no E2E layer** — a full user flow across routes is verified by hand. Route files
+are *usually* not component-tested: a typical `+page.svelte` pulls in `$app/navigation`,
 `$app/paths`, `requireOnboardedBaby()` and raw `fetch`, so testing one means building a mock
-harness first. Cover a route by extracting instead, in either direction:
+harness first. The exceptions are routes thin enough not to need that harness —
+`routes/login/page.test.ts` and `routes/layout.test.ts` both mock two `$app` modules and nothing
+else. If a route needs more than that, cover it by extracting instead, in either direction:
 
 - **Logic → a pure `src/lib/*.ts` module**, tested in `unit`. `today-view-model.ts` and
   `weight-chart.ts` do this; `toTodayScreenLayout()` is the pattern at its smallest, lifting three

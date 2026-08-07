@@ -1,8 +1,9 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { goto } from '$app/navigation';
 import { getMe, type MeResponse } from '$lib/auth';
 import { getCurrentHousehold, type HouseholdResponse } from '$lib/households';
 import { requireOnboardedBaby, requireOnboardedUser } from '$lib/guard';
+import { clearUnreachable, isUnreachable } from '$lib/unreachable.svelte';
 
 vi.mock('$app/navigation', () => ({ goto: vi.fn() }));
 
@@ -148,5 +149,93 @@ describe('requireOnboardedBaby', () => {
 
 		expect(await requireOnboardedBaby()).toBeNull();
 		expect(gotoMock).toHaveBeenCalledWith('/login');
+	});
+});
+
+// A dead network used to be indistinguishable from a rejected session: both ended at /login. Off
+// the household VPN that was the worst possible answer — it claimed the user was signed out and
+// sent them to a screen that could not sign them in either.
+describe('unreachable server vs. signed-out session', () => {
+	/** Answers the `/api/v1/health/live` probe the guard uses to confirm an outage. */
+	function stubServer(reachable: boolean) {
+		vi.stubGlobal(
+			'fetch',
+			vi.fn(async () => new Response('', { status: reachable ? 200 : 503 }))
+		);
+	}
+
+	beforeEach(() => {
+		clearUnreachable();
+		stubServer(false);
+	});
+
+	afterEach(() => {
+		vi.unstubAllGlobals();
+	});
+
+	it.each([
+		['Chrome', 'Failed to fetch'],
+		['Safari', 'Load failed'],
+		['Firefox', 'NetworkError when attempting to fetch resource.']
+	])(
+		'reports an outage instead of a redirect when %s cannot reach the server',
+		async (_engine, message) => {
+			getMeMock.mockRejectedValue(new TypeError(message));
+
+			expect(await requireOnboardedUser()).toBeNull();
+			expect(gotoMock).not.toHaveBeenCalled();
+			expect(isUnreachable()).toBe(true);
+		}
+	);
+
+	it('reports an outage when the household fetch cannot reach the server', async () => {
+		getMeMock.mockResolvedValue(me());
+		getCurrentHouseholdMock.mockRejectedValue(new TypeError('Failed to fetch'));
+
+		expect(await requireOnboardedBaby()).toBeNull();
+		expect(gotoMock).not.toHaveBeenCalled();
+		expect(isUnreachable()).toBe(true);
+	});
+
+	it('still redirects a genuinely signed-out user to the login screen', async () => {
+		getMeMock.mockResolvedValue(null);
+
+		expect(await requireOnboardedUser()).toBeNull();
+		expect(gotoMock).toHaveBeenCalledWith('/login');
+		expect(isUnreachable()).toBe(false);
+	});
+
+	// The server answered — it is reachable — so this stays on the old path.
+	it('still redirects to the login screen when the server returns an error', async () => {
+		getMeMock.mockRejectedValue(new Error('Request failed (500).'));
+
+		expect(await requireOnboardedUser()).toBeNull();
+		expect(gotoMock).toHaveBeenCalledWith('/login');
+		expect(isUnreachable()).toBe(false);
+	});
+
+	// `isNetworkError` matches per-engine message wording, so a server-produced message can collide
+	// with it. Believing that would strand the user on "Can't reach BabyTabs" against a healthy
+	// server, so the guard confirms with a probe before raising the outage screen.
+	it('does not raise an outage when a server-sent message merely looks like a network failure', async () => {
+		stubServer(true);
+		getMeMock.mockRejectedValue(new Error('Load failed while reading the household.'));
+
+		expect(await requireOnboardedUser()).toBeNull();
+		expect(isUnreachable()).toBe(false);
+		expect(gotoMock).toHaveBeenCalledWith('/login');
+	});
+
+	it('confirms the outage against the server before reporting it', async () => {
+		const fetchMock = vi.fn(async () => new Response('', { status: 503 }));
+		vi.stubGlobal('fetch', fetchMock);
+		getMeMock.mockRejectedValue(new TypeError('Failed to fetch'));
+
+		await requireOnboardedUser();
+
+		expect(fetchMock).toHaveBeenCalledWith(
+			'/api/v1/health/live',
+			expect.objectContaining({ cache: 'no-store' })
+		);
 	});
 });

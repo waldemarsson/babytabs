@@ -75,7 +75,10 @@ export default defineConfig({
 				extends: true,
 				test: {
 					name: 'unit',
-					include: ['src/**/*.test.ts'],
+					// `scripts/` too: the build-time precache generator is plain Node logic with no
+					// DOM, so it belongs in this project rather than going untested for living
+					// outside `src/`.
+					include: ['src/**/*.test.ts', 'scripts/**/*.test.ts'],
 					exclude: ['src/lib/components/**', 'src/routes/**'],
 
 					// Node, not jsdom: this project covers the framework-free logic in

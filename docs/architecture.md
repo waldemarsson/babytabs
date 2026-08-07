@@ -96,7 +96,10 @@ remotely over SMB or NFS.
 ## 6. Stable contracts (recap)
 
 - Health checks (versioned, split by concern):
-  - `GET /api/v1/health/live` → `200` liveness (process up).
+  - `GET /api/v1/health/live` → `200` liveness (process up). **Also consumed by the SPA** — it is
+    the reachability probe behind the offline recovery screen (§8), so it must stay anonymous and
+    free of DB work. Requiring auth on it, or pointing the probe at `/health/ready` instead, would
+    make every logged-out or DB-down state look like "server unreachable".
   - `GET /api/v1/health/ready` → `200` readiness (DB reachable); use it as the NAS container
     orchestrator readiness probe.
   - Both use the ASP.NET Core `MapHealthChecks` default response (plain-text status, e.g. `Healthy`).
@@ -174,18 +177,50 @@ same reason. No other project has it.
 plugin. The service worker is registered in `app.html`.
 
 **Cache strategy:**
-- *Cache-first* for all app-shell assets (HTML, JS, CSS discovered from `/` and `/index.html`
-  at install time via `Promise.allSettled` — individual asset failures don't abort the install).
+- *Cache-first* for all app-shell assets, precached at install from `/precache-manifest.json` —
+  a build artifact listing every `_app/immutable` JS/CSS file, written by
+  `frontend/scripts/generate-precache-manifest.mjs` as the second half of `npm run build`.
+  Individual asset failures don't abort the install (`Promise.allSettled`).
+- *Fallback* when that manifest can't be read: the old behavior of scraping `/` and `/index.html`
+  for asset URLs. That keeps a bad or missing manifest from leaving an empty cache, but it finds
+  only the entry chunks — it does **not** get the app booting offline. The build fails rather than
+  emit an empty manifest, so a real deploy should never rely on it.
 - *Network-only* for every request matching `/api/**` — cached API responses would serve stale
   data, which is worse than a network error.
 - *Navigation fallback* to `/` for offline document navigations (SPA routing).
 
+**Why a build-time manifest:** SvelteKit code-splits per route, so the shell's own HTML references
+the entry chunks and nothing else. Scraping it left every route the user hadn't already opened
+uncached, which failed hard the moment the server was unreachable. The route chunks are reachable
+only by walking a dynamic-import graph, so the build — which already knows the answer — writes the
+list rather than the worker deriving it from ~95 minified files at install.
+
 **⚠ Deploy requirement — bump `CACHE_NAME` on every deploy:** `sw.js` uses the constant
-`CACHE_NAME = 'babytabs-shell-v1'`. Old caches are deleted on `activate` only when the name
+`CACHE_NAME = 'babytabs-shell-v2'`. Old caches are deleted on `activate` only when the name
 differs from the current install. If `CACHE_NAME` is not changed between deploys, users with an
 active SW will continue serving stale shell assets from the previous deploy. Increment the
 version suffix (`-v1`, `-v2`, …) in `sw.js` for every production deployment. A TODO in `sw.js`
 tracks automating this in CI/CD.
+
+**Offline / unreachable-server behavior:** the app is reached from outside the household network
+over a VPN, so the common failure is *this origin* being unroutable while the device's internet is
+fine. `navigator.onLine` is `true` in that state and cannot detect it — `$lib/online.svelte` still
+answers the different question it was built for (does the device have any connectivity, used to
+disable timer actions). Reachability instead means "`/api/v1/health/live` answered", implemented in
+`$lib/reachability.ts`.
+
+Two paths reach the same recovery screen (`$lib/components/UnreachableScreen.svelte`), because
+neither can reach the other:
+- `src/routes/+error.svelte` for anything SvelteKit's boundary catches, e.g. a failed route-chunk
+  import. `src/hooks.client.ts` exists to preserve the real error message, which a production build
+  otherwise replaces with the literal `"Internal Error"`.
+- `src/routes/+layout.svelte`, via the `$lib/unreachable.svelte` flag, for the route guards — their
+  failures are rejected promises inside component lifecycle, which no error boundary sees.
+
+Error wording is only ever a hint (it varies per browser engine); both paths confirm with a live
+probe before showing the outage screen. Recovery is a full `location.reload()`, never `goto()` — a
+failed dynamic import is cached by the module registry, so a client-side navigation re-runs the
+same failure, which is why the app previously had to be force-quit.
 
 **Icon regeneration (`sips` — macOS only):** the icon set (`icon-192.png`, `icon-512.png`,
 `icon-512-maskable.png` in `frontend/static/icons/`) was generated from `frontend/static/icon.png`
