@@ -16,9 +16,10 @@ using Microsoft.Extensions.Options;
 /// address has been validated and before any mail is sent.
 /// </para>
 /// <para>
-/// State is per instance and in memory, so N Cloud Run instances allow N times the configured
-/// permits. That is the same limitation the per-IP limiters already carry, and it still turns an
-/// unbounded flood into a bounded one; a shared store is the fix if this ever needs to be exact.
+/// State is per instance and in memory, so it resets on restart and would allow N times the
+/// configured permits if the app were ever scaled past one container. That is the same limitation
+/// the per-IP limiters already carry, and it still turns an unbounded flood into a bounded one; a
+/// shared store is the fix if this ever needs to be exact.
 /// </para>
 /// </remarks>
 internal sealed class LoginCodeAddressLimiter : IDisposable

@@ -145,7 +145,8 @@ public static class ServiceCollectionExtensions
         IConfiguration configuration,
         IHostEnvironment environment)
     {
-        // Trust the Cloud Run TLS edge so request scheme/host reflect the original HTTPS request.
+        // Trust the reverse proxy's TLS edge so request scheme/host reflect the original HTTPS
+        // request.
         _ = services.Configure<ForwardedHeadersOptions>(options =>
         {
             options.ForwardedHeaders = ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto;
@@ -204,7 +205,9 @@ public static class ServiceCollectionExtensions
         _ = services
             .AddApiVersioning(options =>
             {
-                options.DefaultApiVersion = new ApiVersion(1);
+                // DefaultApiVersion is deliberately not set: 1.0 is already the library default,
+                // and restating it trips the AV0011 analyzer, which is an error here because the
+                // repo treats warnings as errors.
                 options.AssumeDefaultVersionWhenUnspecified = true;
                 options.ReportApiVersions = true;
                 options.ApiVersionReader = new UrlSegmentApiVersionReader();

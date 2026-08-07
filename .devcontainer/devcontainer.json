@@ -1,6 +1,6 @@
 // .devcontainer/devcontainer.json
 {
-  "name": "babytabs (.NET + SvelteKit + Terraform)",
+  "name": "babytabs (.NET + SvelteKit)",
   "build": {
     "dockerfile": "Dockerfile",
     "context": "..",
@@ -13,10 +13,8 @@
     },
     // Node.js — SvelteKit frontend + required runtime for Claude Code and Copilot CLI
     "ghcr.io/devcontainers/features/node:1": {
-      "version": "22",
+      "version": "24",
     },
-    // Terraform CLI — infrastructure
-    "ghcr.io/devcontainers/features/terraform:1": {},
     // Docker-in-Docker — run/build containers inside the devcontainer
     "ghcr.io/devcontainers/features/docker-in-docker:2": {
       "moby": true,
@@ -33,7 +31,6 @@
   // Node.js must install before Claude Code and Copilot CLI (both npm-based).
   "overrideFeatureInstallOrder": [
     "ghcr.io/devcontainers/features/dotnet",
-    "ghcr.io/devcontainers/features/terraform",
     "ghcr.io/devcontainers/features/docker-in-docker",
     "ghcr.io/devcontainers/features/node",
     "ghcr.io/anthropics/devcontainer-features/claude-code",
@@ -165,7 +162,6 @@
         "ms-dotnettools.csharp",
         "ms-dotnettools.csdevkit",
         "svelte.svelte-vscode",
-        "hashicorp.terraform",
         "bradlc.vscode-tailwindcss",
         "esbenp.prettier-vscode",
       ],
