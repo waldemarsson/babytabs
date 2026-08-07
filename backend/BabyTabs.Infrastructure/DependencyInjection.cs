@@ -18,7 +18,7 @@ using Microsoft.Extensions.DependencyInjection;
 /// <summary>Registers the infrastructure layer: persistence, options, and data-backed services.</summary>
 public static class DependencyInjection
 {
-    /// <summary>Adds EF Core (Postgres), login-code options, and the login-code service.</summary>
+    /// <summary>Adds EF Core (SQLite), login-code options, and the login-code service.</summary>
     public static IServiceCollection AddInfrastructure(
         this IServiceCollection services,
         IConfiguration configuration)
@@ -26,24 +26,13 @@ public static class DependencyInjection
         // Resolve the connection string per DbContext instance (not captured up front) so test
         // hosts (WebApplicationFactory) can override configuration after the host is built.
         _ = services.AddDbContext<AppDbContext>((serviceProvider, options) =>
-            options.UseNpgsql(
-                serviceProvider.GetRequiredService<IConfiguration>().GetConnectionString("Default"),
-                npgsql => npgsql.EnableRetryOnFailure(
-                    maxRetryCount: 5,
-                    maxRetryDelay: TimeSpan.FromSeconds(10),
-                    errorCodesToAdd: null)));
+            options.UseSqlite(
+                serviceProvider.GetRequiredService<IConfiguration>().GetConnectionString("Default"))
+                .AddInterceptors(new SqliteConnectionInterceptor()));
 
         // Persist the Data Protection key ring (encrypts the auth cookie + antiforgery tokens) to
-        // the same Postgres database every instance already talks to, so a cookie minted by one
-        // container/instance stays valid after a deploy or scale-out swaps it for another.
-        //
-        // Known, self-healing first-boot race: EF Core's built-in key repository does no
-        // locking/upsert, so if multiple instances start concurrently against an empty
-        // DataProtectionKeys table, each may independently insert its own "default" key. This
-        // only affects the very first boot against an empty table (the steady-state case this
-        // fix targets requires an already-populated table); the framework detects the mismatch on
-        // unprotect failure and refreshes its key-ring cache from the database, so it resolves
-        // itself. Extra key rows after an initial deploy are expected, not a bug.
+        // the same SQLite database every instance already talks to, so a cookie minted by one
+        // container/instance stays valid after a deploy or restart.
         _ = services
             .AddDataProtection()
             .PersistKeysToDbContext<AppDbContext>()

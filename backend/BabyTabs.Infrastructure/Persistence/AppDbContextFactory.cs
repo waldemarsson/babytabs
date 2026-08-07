@@ -4,10 +4,8 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Design;
 
 /// <summary>
-/// Lets EF Core tooling (<c>dotnet ef migrations add</c>, <c>database update</c>) construct the
-/// context without booting the API host. The connection string is read from
-/// <c>ConnectionStrings__Default</c> when present, else a local placeholder — design time only,
-/// never used at runtime.
+/// Lets EF Core tooling construct the context without booting the API host. Uses a local SQLite
+/// file for design time.
 /// </summary>
 internal sealed class AppDbContextFactory : IDesignTimeDbContextFactory<AppDbContext>
 {
@@ -16,10 +14,10 @@ internal sealed class AppDbContextFactory : IDesignTimeDbContextFactory<AppDbCon
     {
         var connectionString =
             Environment.GetEnvironmentVariable("ConnectionStrings__Default")
-            ?? "Host=localhost;Database=babytabs;Username=postgres;Password=postgres";
+            ?? "Data Source=babytabs.db";
 
         var options = new DbContextOptionsBuilder<AppDbContext>()
-            .UseNpgsql(connectionString)
+            .UseSqlite(connectionString)
             .Options;
 
         return new AppDbContext(options);

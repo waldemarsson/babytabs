@@ -27,7 +27,7 @@ public class BottleEndpointsTests : IClassFixture<AuthApiFactory>
 
         Assert.Equal(HttpStatusCode.OK, post.StatusCode);
         var postBody = await post.Content.ReadFromJsonAsync<EventResponse>(AuthApiFactory.JsonOptions, TestContext.Current.CancellationToken);
-        Assert.Equal(EventType.Feed, postBody!.Type);
+        Assert.Equal(EventType.Bottle, postBody!.Type);
         var bottleDetail = Assert.IsType<BottleDetailResponse>(postBody.Detail);
         Assert.Equal(90, bottleDetail.AmountMl);
         Assert.Equal(expectedTimestamp, postBody.StartTime);

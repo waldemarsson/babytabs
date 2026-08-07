@@ -7,8 +7,12 @@ public enum EventType
     /// <summary>A sleep session (nap or overnight).</summary>
     Sleep,
 
-    /// <summary>A feed — bottle or breastfeeding, discriminated by <c>data.feedType</c>.</summary>
-    Feed,
+    /// <summary>A bottle feed — an instant event, <c>StartTime == EndTime</c>.</summary>
+    Bottle,
+
+    /// <summary>A breastfeeding session — active, paused, or completed; see
+    /// <see cref="BreastFeedData"/>.</summary>
+    Breast,
 
     /// <summary>A diaper change.</summary>
     Diaper,

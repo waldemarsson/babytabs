@@ -26,20 +26,4 @@ internal static class EventDataParsing
             return null;
         }
     }
-
-    /// <summary>Peeks the <c>feedType</c> discriminator without fully deserializing, so the caller
-    /// can pick between bottle and breastfeed shapes.</summary>
-    public static string? TryGetFeedType(string json, ILogger logger)
-    {
-        try
-        {
-            using var document = JsonDocument.Parse(json);
-            return document.RootElement.TryGetProperty("feedType", out var value) ? value.GetString() : null;
-        }
-        catch (JsonException ex)
-        {
-            logger.LogWarning(ex, "Failed to parse event data as JSON.");
-            return null;
-        }
-    }
 }

@@ -19,7 +19,7 @@ public sealed record BabyEvent
     /// <summary>Owning baby navigation.</summary>
     public Baby? Baby { get; init; }
 
-    /// <summary>Event kind — sleep, feed, or diaper.</summary>
+    /// <summary>Event kind — sleep, bottle, breast, diaper, weight, or vitamin D.</summary>
     public required EventType Type { get; init; }
 
     /// <summary>Server-authoritative start timestamp.</summary>
@@ -44,8 +44,9 @@ public sealed record BabyEvent
     /// <summary>Optional free-text note.</summary>
     public string? Notes { get; init; }
 
-    /// <summary>Type-specific payload as raw JSON (jsonb column) — e.g. diaper booleans, bottle
-    /// amount, or breastfeed segments. See <c>DiaperData</c>/<c>BottleFeedData</c>/
-    /// <c>BreastFeedData</c> for the shapes stored here.</summary>
+    /// <summary>Type-specific payload as raw JSON, stored directly in the <c>Data TEXT NOT NULL</c>
+    /// column (guarded by a SQLite JSON-validity CHECK) — e.g. diaper booleans, bottle amount, or
+    /// breastfeed segments. See <c>DiaperData</c>/<c>BottleFeedData</c>/<c>BreastFeedData</c> for
+    /// the shapes stored here.</summary>
     public required string Data { get; init; } = "{}";
 }

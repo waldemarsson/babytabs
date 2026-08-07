@@ -91,7 +91,7 @@ public class EventServiceTests : IClassFixture<AuthApiFactory>
     {
         var (userId, babyId) = await CreateUserWithBabyAsync();
         var at = DateTimeOffset.UtcNow.AddMinutes(-15);
-        await SeedEventAsync(babyId, userId, EventType.Feed, at, at, SerializeBottleFeedData(new BottleFeedData(90)));
+        await SeedEventAsync(babyId, userId, EventType.Bottle, at, at, SerializeBottleFeedData(new BottleFeedData(90)));
         using var scope = _factory.Services.CreateScope();
         var service = scope.ServiceProvider.GetRequiredService<IEventService>();
 
@@ -112,7 +112,7 @@ public class EventServiceTests : IClassFixture<AuthApiFactory>
             new BreastSegment("left", start, start.AddMinutes(12)),
             new BreastSegment("right", start.AddMinutes(12), start.AddMinutes(16))
         ]);
-        await SeedEventAsync(babyId, userId, EventType.Feed, start, start.AddMinutes(16), SerializeBreastFeedData(data));
+        await SeedEventAsync(babyId, userId, EventType.Breast, start, start.AddMinutes(16), SerializeBreastFeedData(data));
         using var scope = _factory.Services.CreateScope();
         var service = scope.ServiceProvider.GetRequiredService<IEventService>();
 
@@ -133,7 +133,7 @@ public class EventServiceTests : IClassFixture<AuthApiFactory>
         var start = DateTimeOffset.UtcNow.AddHours(-1);
         var end = start.AddMinutes(30);
         var data = new BreastFeedData([new BreastSegment("left", start, end)]);
-        await SeedEventAsync(babyId, userId, EventType.Feed, start, end, SerializeBreastFeedData(data));
+        await SeedEventAsync(babyId, userId, EventType.Breast, start, end, SerializeBreastFeedData(data));
         using var scope = _factory.Services.CreateScope();
         var service = scope.ServiceProvider.GetRequiredService<IEventService>();
 
@@ -161,7 +161,7 @@ public class EventServiceTests : IClassFixture<AuthApiFactory>
         await SeedEventAsync(
             babyId,
             userId,
-            EventType.Feed,
+            EventType.Breast,
             breastStart,
             breastStart.AddMinutes(24),
             SerializeBreastFeedData(data));
@@ -170,7 +170,7 @@ public class EventServiceTests : IClassFixture<AuthApiFactory>
         await SeedEventsAsync(Enumerable.Range(1, 60).Select(hoursLater =>
         {
             var bottleAt = breastStart.AddHours(hoursLater);
-            return (EventType.Feed, bottleAt, (DateTimeOffset?)bottleAt, SerializeBottleFeedData(new BottleFeedData(90)));
+            return (EventType.Bottle, bottleAt, (DateTimeOffset?)bottleAt, SerializeBottleFeedData(new BottleFeedData(90)));
         }), babyId, userId);
 
         using var scope = _factory.Services.CreateScope();
@@ -195,7 +195,7 @@ public class EventServiceTests : IClassFixture<AuthApiFactory>
         await SeedEventAsync(
             babyId,
             userId,
-            EventType.Feed,
+            EventType.Breast,
             goodStart,
             goodStart.AddMinutes(24),
             SerializeBreastFeedData(goodData));
@@ -207,10 +207,10 @@ public class EventServiceTests : IClassFixture<AuthApiFactory>
         await SeedEventAsync(
             babyId,
             userId,
-            EventType.Feed,
+            EventType.Breast,
             corruptStart,
             corruptStart.AddMinutes(10),
-            """{"feedType":"breast","segments":"oops"}""");
+            """{"segments":"oops"}""");
 
         using var scope = _factory.Services.CreateScope();
         var service = scope.ServiceProvider.GetRequiredService<IEventService>();
@@ -227,7 +227,7 @@ public class EventServiceTests : IClassFixture<AuthApiFactory>
         var (userId, babyId) = await CreateUserWithBabyAsync();
         var start = DateTimeOffset.UtcNow.AddMinutes(-5);
         var data = new BreastFeedData([new BreastSegment("left", start, null)]);
-        await SeedEventAsync(babyId, userId, EventType.Feed, start, null, SerializeBreastFeedData(data));
+        await SeedEventAsync(babyId, userId, EventType.Breast, start, null, SerializeBreastFeedData(data));
         using var scope = _factory.Services.CreateScope();
         var service = scope.ServiceProvider.GetRequiredService<IEventService>();
 
@@ -408,7 +408,7 @@ public class EventServiceTests : IClassFixture<AuthApiFactory>
         var result = await service.LogBottleAsync(userId, babyId, amountMl: 90, fedAt: null, notes: "full feed", TestContext.Current.CancellationToken);
 
         Assert.True(result.TryGetValue(out var record, out _));
-        Assert.Equal(EventType.Feed, record.Type);
+        Assert.Equal(EventType.Bottle, record.Type);
         Assert.Equal(expectedTimestamp, record.StartTime);
         Assert.Equal(expectedTimestamp, record.EndTime);
         var detail = Assert.IsType<BottleDetailRecord>(record.Detail);
@@ -466,7 +466,7 @@ public class EventServiceTests : IClassFixture<AuthApiFactory>
         await SeedEventAsync(
             babyId,
             userId,
-            EventType.Feed,
+            EventType.Breast,
             previousStart,
             previousStart.AddMinutes(16),
             SerializeBreastFeedData(previousData));
@@ -488,13 +488,12 @@ public class EventServiceTests : IClassFixture<AuthApiFactory>
         using var verifyScope = _factory.Services.CreateScope();
         var db = verifyScope.ServiceProvider.GetRequiredService<AppDbContext>();
         var persisted = await db.Events.SingleAsync(existing => existing.Id == summary.EventId, TestContext.Current.CancellationToken);
-        Assert.Equal(EventType.Feed, persisted.Type);
+        Assert.Equal(EventType.Breast, persisted.Type);
         Assert.Null(persisted.EndTime);
         Assert.Equal(userId, persisted.CreatedByUserId);
 
         var data = JsonSerializer.Deserialize<BreastFeedData>(persisted.Data, JsonSerializerOptions.Web);
         Assert.NotNull(data);
-        Assert.Equal("breast", data.FeedType);
         Assert.Equal("right", data.RecommendedStartSide);
         _ = Assert.Single(data.Segments);
         Assert.Equal("left", data.Segments[0].Side);
@@ -528,11 +527,11 @@ public class EventServiceTests : IClassFixture<AuthApiFactory>
             new BreastSegment("left", start, start.AddMinutes(7)),
             new BreastSegment("right", start.AddMinutes(7), null)
         ]);
-        await SeedEventAsync(babyId, userId, EventType.Feed, start, null, SerializeBreastFeedData(eventData));
+        await SeedEventAsync(babyId, userId, EventType.Breast, start, null, SerializeBreastFeedData(eventData));
         using var setupScope = _factory.Services.CreateScope();
         var setupDb = setupScope.ServiceProvider.GetRequiredService<AppDbContext>();
         var eventId = await setupDb.Events
-            .Where(ev => ev.BabyId == babyId && ev.Type == EventType.Feed && ev.EndTime == null)
+            .Where(ev => ev.BabyId == babyId && ev.Type == EventType.Breast && ev.EndTime == null)
             .Select(ev => ev.Id)
             .SingleAsync(TestContext.Current.CancellationToken);
         using var scope = _factory.Services.CreateScope();
@@ -599,11 +598,11 @@ public class EventServiceTests : IClassFixture<AuthApiFactory>
     {
         var (userId, babyId) = await CreateUserWithBabyAsync();
         var at = _factory.TimeProvider.GetUtcNow().AddMinutes(-5);
-        await SeedEventAsync(babyId, userId, EventType.Feed, at, null, SerializeBottleFeedData(new BottleFeedData(90)));
+        await SeedEventAsync(babyId, userId, EventType.Bottle, at, null, SerializeBottleFeedData(new BottleFeedData(90)));
         using var scope = _factory.Services.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
         var eventId = await db.Events
-            .Where(ev => ev.BabyId == babyId && ev.Type == EventType.Feed && ev.EndTime == null)
+            .Where(ev => ev.BabyId == babyId && ev.Type == EventType.Bottle && ev.EndTime == null)
             .Select(ev => ev.Id)
             .SingleAsync(TestContext.Current.CancellationToken);
         var service = scope.ServiceProvider.GetRequiredService<IEventService>();
@@ -623,14 +622,14 @@ public class EventServiceTests : IClassFixture<AuthApiFactory>
         await SeedEventAsync(
             babyId,
             userId,
-            EventType.Feed,
+            EventType.Breast,
             start,
             start.AddMinutes(10),
             SerializeBreastFeedData(finishedData));
         using var scope = _factory.Services.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
         var eventId = await db.Events
-            .Where(ev => ev.BabyId == babyId && ev.Type == EventType.Feed && ev.EndTime != null)
+            .Where(ev => ev.BabyId == babyId && ev.Type == EventType.Breast && ev.EndTime != null)
             .Select(ev => ev.Id)
             .SingleAsync(TestContext.Current.CancellationToken);
         var service = scope.ServiceProvider.GetRequiredService<IEventService>();
@@ -761,7 +760,7 @@ public class EventServiceTests : IClassFixture<AuthApiFactory>
         [
             new BreastSegment("left", start, start.AddMinutes(5))
         ]);
-        var eventId = await SeedEventAndGetIdAsync(babyId, userId, EventType.Feed, start, null, SerializeBreastFeedData(pausedData));
+        var eventId = await SeedEventAndGetIdAsync(babyId, userId, EventType.Breast, start, null, SerializeBreastFeedData(pausedData));
         using var scope = _factory.Services.CreateScope();
         var service = scope.ServiceProvider.GetRequiredService<IEventService>();
 
@@ -851,7 +850,7 @@ public class EventServiceTests : IClassFixture<AuthApiFactory>
         var (userId, babyId) = await CreateUserWithBabyAsync();
         var start = _factory.TimeProvider.GetUtcNow().AddMinutes(-1);
         var emptyData = new BreastFeedData([]);
-        var eventId = await SeedEventAndGetIdAsync(babyId, userId, EventType.Feed, start, null, SerializeBreastFeedData(emptyData));
+        var eventId = await SeedEventAndGetIdAsync(babyId, userId, EventType.Breast, start, null, SerializeBreastFeedData(emptyData));
         using var scope = _factory.Services.CreateScope();
         var service = scope.ServiceProvider.GetRequiredService<IEventService>();
 
@@ -868,7 +867,7 @@ public class EventServiceTests : IClassFixture<AuthApiFactory>
         var (userId, babyId) = await CreateUserWithBabyAsync();
         var start = _factory.TimeProvider.GetUtcNow().AddMinutes(-1);
         var emptyData = new BreastFeedData([]);
-        var eventId = await SeedEventAndGetIdAsync(babyId, userId, EventType.Feed, start, null, SerializeBreastFeedData(emptyData));
+        var eventId = await SeedEventAndGetIdAsync(babyId, userId, EventType.Breast, start, null, SerializeBreastFeedData(emptyData));
         using var scope = _factory.Services.CreateScope();
         var service = scope.ServiceProvider.GetRequiredService<IEventService>();
 
@@ -937,7 +936,6 @@ public class EventServiceTests : IClassFixture<AuthApiFactory>
         var data = JsonSerializer.Deserialize<BreastFeedData>(persisted.Data, JsonSerializerOptions.Web);
 
         Assert.NotNull(data);
-        Assert.Equal("breast", data.FeedType);
         Assert.Null(data.RecommendedStartSide);
         Assert.Equal(2, data.Segments.Count);
         Assert.Equal("left", data.Segments[0].Side);
@@ -959,11 +957,11 @@ public class EventServiceTests : IClassFixture<AuthApiFactory>
             new BreastSegment("left", start, start.AddMinutes(6)),
             new BreastSegment("right", start.AddMinutes(6), null)
         ]);
-        await SeedEventAsync(babyId, userId, EventType.Feed, start, null, SerializeBreastFeedData(activeData));
+        await SeedEventAsync(babyId, userId, EventType.Breast, start, null, SerializeBreastFeedData(activeData));
         using var setupScope = _factory.Services.CreateScope();
         var setupDb = setupScope.ServiceProvider.GetRequiredService<AppDbContext>();
         var eventId = await setupDb.Events
-            .Where(ev => ev.BabyId == babyId && ev.Type == EventType.Feed && ev.EndTime == null)
+            .Where(ev => ev.BabyId == babyId && ev.Type == EventType.Breast && ev.EndTime == null)
             .Select(ev => ev.Id)
             .SingleAsync(TestContext.Current.CancellationToken);
         using var scope = _factory.Services.CreateScope();
@@ -1028,11 +1026,11 @@ public class EventServiceTests : IClassFixture<AuthApiFactory>
     {
         var (userId, babyId) = await CreateUserWithBabyAsync();
         var at = _factory.TimeProvider.GetUtcNow().AddMinutes(-5);
-        await SeedEventAsync(babyId, userId, EventType.Feed, at, null, SerializeBottleFeedData(new BottleFeedData(90)));
+        await SeedEventAsync(babyId, userId, EventType.Bottle, at, null, SerializeBottleFeedData(new BottleFeedData(90)));
         using var scope = _factory.Services.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
         var eventId = await db.Events
-            .Where(ev => ev.BabyId == babyId && ev.Type == EventType.Feed && ev.EndTime == null)
+            .Where(ev => ev.BabyId == babyId && ev.Type == EventType.Bottle && ev.EndTime == null)
             .Select(ev => ev.Id)
             .SingleAsync(TestContext.Current.CancellationToken);
         var service = scope.ServiceProvider.GetRequiredService<IEventService>();
@@ -1052,14 +1050,14 @@ public class EventServiceTests : IClassFixture<AuthApiFactory>
         await SeedEventAsync(
             babyId,
             userId,
-            EventType.Feed,
+            EventType.Breast,
             start,
             start.AddMinutes(10),
             SerializeBreastFeedData(finishedData));
         using var scope = _factory.Services.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
         var eventId = await db.Events
-            .Where(ev => ev.BabyId == babyId && ev.Type == EventType.Feed && ev.EndTime != null)
+            .Where(ev => ev.BabyId == babyId && ev.Type == EventType.Breast && ev.EndTime != null)
             .Select(ev => ev.Id)
             .SingleAsync(TestContext.Current.CancellationToken);
         var service = scope.ServiceProvider.GetRequiredService<IEventService>();
@@ -1096,7 +1094,7 @@ public class EventServiceTests : IClassFixture<AuthApiFactory>
         await SeedEventAsync(
             babyId,
             userId,
-            EventType.Feed,
+            EventType.Breast,
             completedStart,
             completedStart.AddMinutes(20),
             SerializeBreastFeedData(completedData));
@@ -1106,7 +1104,7 @@ public class EventServiceTests : IClassFixture<AuthApiFactory>
         await SeedEventAsync(
             babyId,
             userId,
-            EventType.Feed,
+            EventType.Breast,
             activeStart,
             null,
             SerializeBreastFeedData(activeData));
@@ -1225,11 +1223,11 @@ public class EventServiceTests : IClassFixture<AuthApiFactory>
     {
         var (userId, babyId) = await CreateUserWithBabyAsync();
         var bottleAt = new DateTimeOffset(2026, 7, 3, 12, 0, 0, TimeSpan.Zero);
-        await SeedEventAsync(babyId, userId, EventType.Feed, bottleAt, bottleAt, SerializeBottleFeedData(new BottleFeedData(90)));
+        await SeedEventAsync(babyId, userId, EventType.Bottle, bottleAt, bottleAt, SerializeBottleFeedData(new BottleFeedData(90)));
         using var scope = _factory.Services.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
         var bottleEventId = await db.Events
-            .Where(ev => ev.BabyId == babyId && ev.Type == EventType.Feed)
+            .Where(ev => ev.BabyId == babyId && ev.Type == EventType.Bottle)
             .Select(ev => ev.Id)
             .SingleAsync(TestContext.Current.CancellationToken);
         var service = scope.ServiceProvider.GetRequiredService<IEventService>();
@@ -1340,7 +1338,7 @@ public class EventServiceTests : IClassFixture<AuthApiFactory>
         var eventId = await SeedEventAndGetIdAsync(
             babyId,
             userId,
-            EventType.Feed,
+            EventType.Bottle,
             new DateTimeOffset(2026, 7, 3, 12, 0, 0, TimeSpan.Zero),
             new DateTimeOffset(2026, 7, 3, 12, 0, 0, TimeSpan.Zero),
             SerializeBottleFeedData(new BottleFeedData(90)));
@@ -1383,7 +1381,7 @@ public class EventServiceTests : IClassFixture<AuthApiFactory>
         var eventId = await SeedEventAndGetIdAsync(
             babyId,
             userId,
-            EventType.Feed,
+            EventType.Bottle,
             fedAt,
             fedAt,
             SerializeBottleFeedData(new BottleFeedData(120)));
@@ -1585,7 +1583,7 @@ public class EventServiceTests : IClassFixture<AuthApiFactory>
         var eventId = await SeedEventAndGetIdAsync(
             babyId,
             userId,
-            EventType.Feed,
+            EventType.Bottle,
             fedAt,
             fedAt,
             SerializeBottleFeedData(new BottleFeedData(90)));
@@ -1627,7 +1625,7 @@ public class EventServiceTests : IClassFixture<AuthApiFactory>
         var eventId = await SeedEventAndGetIdAsync(
             babyId,
             userId,
-            EventType.Feed,
+            EventType.Bottle,
             fedAt,
             fedAt,
             SerializeBottleFeedData(new BottleFeedData(90)));
@@ -1827,7 +1825,7 @@ public class EventServiceTests : IClassFixture<AuthApiFactory>
         var eventId = await SeedEventAndGetIdAsync(
             babyId,
             userId,
-            EventType.Feed,
+            EventType.Breast,
             start,
             start.AddMinutes(12),
             SerializeBreastFeedData(data));
@@ -1868,7 +1866,7 @@ public class EventServiceTests : IClassFixture<AuthApiFactory>
         var eventId = await SeedEventAndGetIdAsync(
             babyId,
             userId,
-            EventType.Feed,
+            EventType.Breast,
             start,
             start.AddMinutes(12),
             SerializeBreastFeedData(new BreastFeedData([new BreastSegment("left", start, start.AddMinutes(12))])),
@@ -1902,7 +1900,7 @@ public class EventServiceTests : IClassFixture<AuthApiFactory>
         var eventId = await SeedEventAndGetIdAsync(
             babyId,
             userId,
-            EventType.Feed,
+            EventType.Breast,
             start,
             start.AddMinutes(12),
             SerializeBreastFeedData(new BreastFeedData([new BreastSegment("left", start, start.AddMinutes(12))])));
@@ -1947,7 +1945,7 @@ public class EventServiceTests : IClassFixture<AuthApiFactory>
         var eventId = await SeedEventAndGetIdAsync(
             babyId,
             userId,
-            EventType.Feed,
+            EventType.Breast,
             start,
             start.AddMinutes(20),
             SerializeBreastFeedData(new BreastFeedData(
@@ -1988,7 +1986,7 @@ public class EventServiceTests : IClassFixture<AuthApiFactory>
         var eventId = await SeedEventAndGetIdAsync(
             babyId,
             userId,
-            EventType.Feed,
+            EventType.Breast,
             start,
             start.AddMinutes(12),
             SerializeBreastFeedData(new BreastFeedData([new BreastSegment("left", start, start.AddMinutes(12))])));
@@ -2024,7 +2022,7 @@ public class EventServiceTests : IClassFixture<AuthApiFactory>
         var eventId = await SeedEventAndGetIdAsync(
             babyId,
             userId,
-            EventType.Feed,
+            EventType.Breast,
             start,
             start.AddMinutes(10),
             SerializeBreastFeedData(new BreastFeedData([new BreastSegment("left", start, start.AddMinutes(10))])));
@@ -2101,7 +2099,7 @@ public class EventServiceTests : IClassFixture<AuthApiFactory>
         var eventId = await SeedEventAndGetIdAsync(
             babyId,
             userId,
-            EventType.Feed,
+            EventType.Breast,
             start,
             start.AddMinutes(12),
             SerializeBreastFeedData(new BreastFeedData([new BreastSegment("left", start, start.AddMinutes(12))])));
@@ -2147,7 +2145,7 @@ public class EventServiceTests : IClassFixture<AuthApiFactory>
         var eventId = await SeedEventAndGetIdAsync(
             babyId,
             userId,
-            EventType.Feed,
+            EventType.Breast,
             start,
             start.AddMinutes(12),
             SerializeBreastFeedData(new BreastFeedData([new BreastSegment("left", start, start.AddMinutes(12))])));
@@ -2187,7 +2185,7 @@ public class EventServiceTests : IClassFixture<AuthApiFactory>
         var eventId = await SeedEventAndGetIdAsync(
             babyId,
             userId,
-            EventType.Feed,
+            EventType.Breast,
             start,
             start.AddMinutes(12),
             SerializeBreastFeedData(new BreastFeedData([new BreastSegment("left", start, start.AddMinutes(12))])));
@@ -2223,51 +2221,6 @@ public class EventServiceTests : IClassFixture<AuthApiFactory>
     }
 
     [Fact]
-    public async Task EditEventAsync_Should_RejectSegments_ForAFeedWhoseTypeCannotBeRead()
-    {
-        var (userId, babyId) = await CreateUserWithBabyAsync();
-        var start = new DateTimeOffset(2026, 7, 3, 12, 0, 0, TimeSpan.Zero);
-
-        // Well-formed JSON carrying no `feedType` discriminator, so TryGetFeedType reports none.
-        // "Not bottle" must not be read as "breast" — accepting this would rewrite an
-        // unidentifiable row into a well-formed breastfeed, changing what kind of event it is.
-        var eventId = await SeedEventAndGetIdAsync(
-            babyId,
-            userId,
-            EventType.Feed,
-            start,
-            start.AddMinutes(12),
-            """{"somethingElse":true}""");
-        using var scope = _factory.Services.CreateScope();
-        var service = scope.ServiceProvider.GetRequiredService<IEventService>();
-
-        var result = await service.EditEventAsync(
-            userId,
-            eventId,
-            null,
-            null,
-            null,
-            null,
-            null,
-            null,
-            null,
-            null,
-            [new BreastSegment("left", start, start.AddMinutes(20))],
-            TestContext.Current.CancellationToken);
-
-        Assert.False(result.TryGetValue(out _, out var error));
-        var validation = Assert.IsType<ValidationException>(error);
-        Assert.NotNull(validation.Failures);
-        Assert.True(validation.Failures.ContainsKey("segments"));
-
-        using var verifyScope = _factory.Services.CreateScope();
-        var db = verifyScope.ServiceProvider.GetRequiredService<AppDbContext>();
-        var persisted = await db.Events.SingleAsync(ev => ev.Id == eventId, TestContext.Current.CancellationToken);
-        Assert.DoesNotContain("segments", persisted.Data, StringComparison.Ordinal);
-        Assert.DoesNotContain("breast", persisted.Data, StringComparison.Ordinal);
-    }
-
-    [Fact]
     public async Task EditEventAsync_Should_RejectSegments_ForActiveBreastfeedSession()
     {
         var (userId, babyId) = await CreateUserWithBabyAsync();
@@ -2275,7 +2228,7 @@ public class EventServiceTests : IClassFixture<AuthApiFactory>
         var eventId = await SeedEventAndGetIdAsync(
             babyId,
             userId,
-            EventType.Feed,
+            EventType.Breast,
             start,
             null,
             SerializeBreastFeedData(new BreastFeedData([new BreastSegment("left", start)])));
@@ -2310,10 +2263,10 @@ public class EventServiceTests : IClassFixture<AuthApiFactory>
         var eventId = await SeedEventAndGetIdAsync(
             babyId,
             userId,
-            EventType.Feed,
+            EventType.Bottle,
             at,
             at,
-            """{"feedType":"bottle","amountMl":120}""");
+            """{"amountMl":120}""");
         using var scope = _factory.Services.CreateScope();
         var service = scope.ServiceProvider.GetRequiredService<IEventService>();
 
@@ -2546,7 +2499,7 @@ public class EventServiceTests : IClassFixture<AuthApiFactory>
         var day = new DateTimeOffset(2026, 7, 2, 0, 0, 0, TimeSpan.Zero);
         await SeedEventAsync(babyId, userId, EventType.Diaper, day.AddHours(8), day.AddHours(8), SerializeDiaperData(new DiaperData(true, false)));
         await SeedEventAsync(babyId, userId, EventType.Sleep, day.AddHours(10), day.AddHours(11), "{}");
-        await SeedEventAsync(babyId, userId, EventType.Feed, day.AddHours(12), day.AddHours(12), SerializeBottleFeedData(new BottleFeedData(90)));
+        await SeedEventAsync(babyId, userId, EventType.Bottle, day.AddHours(12), day.AddHours(12), SerializeBottleFeedData(new BottleFeedData(90)));
         using var scope = _factory.Services.CreateScope();
         var service = scope.ServiceProvider.GetRequiredService<IEventService>();
 
@@ -2554,7 +2507,7 @@ public class EventServiceTests : IClassFixture<AuthApiFactory>
 
         Assert.True(result.TryGetValue(out var events, out _));
         Assert.Equal(3, events.Count);
-        Assert.Equal(EventType.Feed, events[0].Type);
+        Assert.Equal(EventType.Bottle, events[0].Type);
         Assert.Equal(EventType.Sleep, events[1].Type);
         Assert.Equal(EventType.Diaper, events[2].Type);
     }
@@ -3041,7 +2994,8 @@ public class EventServiceTests : IClassFixture<AuthApiFactory>
 
     [Theory]
     [InlineData(EventType.Sleep)]
-    [InlineData(EventType.Feed)]
+    [InlineData(EventType.Bottle)]
+    [InlineData(EventType.Breast)]
     [InlineData(EventType.Diaper)]
     public async Task EditEventAsync_Should_RejectMeasuredOnAndGrams_ForNonWeightKinds(EventType eventType)
     {
@@ -3050,7 +3004,8 @@ public class EventServiceTests : IClassFixture<AuthApiFactory>
         var data = eventType switch
         {
             EventType.Sleep => "{}",
-            EventType.Feed => SerializeBottleFeedData(new BottleFeedData(90)),
+            EventType.Bottle => SerializeBottleFeedData(new BottleFeedData(90)),
+            EventType.Breast => SerializeBreastFeedData(new BreastFeedData([new BreastSegment("left", at, at)])),
             _ => SerializeDiaperData(new DiaperData(true, false))
         };
         var eventId = await SeedEventAndGetIdAsync(babyId, userId, eventType, at, at, data);

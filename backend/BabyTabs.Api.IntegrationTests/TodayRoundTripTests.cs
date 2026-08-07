@@ -13,13 +13,8 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging.Abstractions;
 
 /// <summary>
-/// Guards the round-trip budget of the Today read. <c>GET /today</c> was collapsed from 7 sequential
-/// queries to 3 because each one costs a network hop to a managed Postgres — behaviour the rest of
-/// the suite verifies, but query *count* nothing else would notice regressing. Splitting the
-/// UNION ALL reads back apart, or reintroducing a second auth query, leaves every other test green.
-/// Vitamin D's dose-plus-logger-name read was folded into the existing second UNION ALL rather than
-/// adding a fourth command; this test seeds a dose alongside sleep/feed/diaper so a regression there
-/// is caught too.
+/// Guards the round-trip budget of the Today read. With SQLite all queries are local (no network
+/// hop), but the command count is still tracked to detect regressions in query composition.
 /// </summary>
 public class TodayRoundTripTests : IClassFixture<AuthApiFactory>
 {
@@ -41,16 +36,18 @@ public class TodayRoundTripTests : IClassFixture<AuthApiFactory>
         await SeedEventAsync(
             babyId,
             userId,
-            EventType.Feed,
+            EventType.Breast,
             at,
             at.AddMinutes(20),
-            """{"feedType":"breast","segments":[{"side":"left","startedAt":"2026-07-29T10:00:00+00:00","endedAt":"2026-07-29T10:20:00+00:00"}]}""");
+            """{"segments":[{"side":"left","startedAt":"2026-07-29T10:00:00+00:00","endedAt":"2026-07-29T10:20:00+00:00"}]}""");
         await SeedEventAsync(babyId, userId, EventType.VitaminD, at, at, """{"drops":5}""");
 
         var counter = new CommandCounter();
         var options = new DbContextOptionsBuilder<AppDbContext>()
-            .UseNpgsql(_factory.ConnectionString)
-            .AddInterceptors(counter)
+            .UseSqlite(_factory.ConnectionString)
+            .AddInterceptors(
+                new SqliteConnectionInterceptor(),
+                counter)
             .Options;
         await using var db = new AppDbContext(options);
         var service = new EfEventService(db, TimeProvider.System, NullLogger<EfEventService>.Instance);

@@ -31,38 +31,33 @@ internal sealed class EfLoginCodeService(
         var rawCode = GenerateRawCode();
         var now = timeProvider.GetUtcNow();
 
-        // Wrap the delete-prior-codes + insert-new-code steps in a single transaction (via the
-        // retry-aware execution strategy, since the DbContext is configured with
-        // EnableRetryOnFailure) so a concurrent issuance for the same user can't observe a state
-        // where both the old and new code are briefly live.
-        var strategy = db.Database.CreateExecutionStrategy();
-        await strategy.ExecuteAsync(async () =>
+        // Wrap the delete-prior-codes + insert-new-code steps in a single transaction so a
+        // concurrent issuance for the same user can't observe a state where both the old and new
+        // code are briefly live.
+        await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
+
+        var user = await db.Users.SingleOrDefaultAsync(u => u.Email == normalizedEmail, cancellationToken);
+        if (user is null)
         {
-            await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
+            user = new User { Email = normalizedEmail };
+            _ = db.Users.Add(user);
+        }
 
-            var user = await db.Users.SingleOrDefaultAsync(u => u.Email == normalizedEmail, cancellationToken);
-            if (user is null)
-            {
-                user = new User { Email = normalizedEmail };
-                _ = db.Users.Add(user);
-            }
+        _ = await db.LoginCodes
+            .Where(code => code.UserId == user.Id && code.ConsumedAt == null)
+            .ExecuteDeleteAsync(cancellationToken);
 
-            _ = await db.LoginCodes
-                .Where(code => code.UserId == user.Id && code.ConsumedAt == null)
-                .ExecuteDeleteAsync(cancellationToken);
-
-            _ = db.LoginCodes.Add(new LoginCode
-            {
-                UserId = user.Id,
-                User = user,
-                CodeHash = Hash(rawCode),
-                ExpiresAt = now + _codeLifetime,
-                CreatedAt = now
-            });
-
-            _ = await db.SaveChangesAsync(cancellationToken);
-            await transaction.CommitAsync(cancellationToken);
+        _ = db.LoginCodes.Add(new LoginCode
+        {
+            UserId = user.Id,
+            User = user,
+            CodeHash = Hash(rawCode),
+            ExpiresAt = now + _codeLifetime,
+            CreatedAt = now
         });
+
+        _ = await db.SaveChangesAsync(cancellationToken);
+        await transaction.CommitAsync(cancellationToken);
 
         return rawCode;
     }
