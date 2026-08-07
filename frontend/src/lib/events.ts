@@ -84,7 +84,7 @@ export type EventDetailResponse =
 
 export interface EventResponse {
 	id: string;
-	type: 'sleep' | 'feed' | 'diaper' | 'vitaminD';
+	type: 'sleep' | 'bottle' | 'breast' | 'diaper' | 'vitaminD';
 	startTime: string;
 	endTime: string | null;
 	notes: string | null;

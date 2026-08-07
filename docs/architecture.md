@@ -1,11 +1,11 @@
-# Architecture & Deploy-Flow — BabyTabs
+# Architecture & Image Publishing — BabyTabs
 
-Design doc for foundation. Reference for `docs/foundation-roadmap.md`. Names/contracts here
-are binding for T2–T11.
+Design doc for the current runtime and image publishing flow. The runtime target is one NAS-hosted
+container with persistent local SQLite storage.
 
 ## 1. Runtime shape — single container
 
-One Docker image, one Cloud Run service. SvelteKit built static (`adapter-static`), emitted
+One Docker image, one NAS-hosted container. SvelteKit built static (`adapter-static`), emitted
 straight into `backend/BabyTabs.Api/wwwroot` (no separate copy step — adapter-static's `pages`/
 `assets` options point there directly, see `frontend/vite.config.ts`), served by .NET. Backend
 owns `/api/*`; everything else falls to SPA `index.html` (client-side routing). The generated
@@ -14,7 +14,7 @@ folder before running the backend (a fresh clone has no `wwwroot` until then).
 
 ```
 ┌─────────────────────────────────────────┐
-│ Container (Cloud Run, port = $PORT/8080) │
+│ Container (NAS, port = $PORT/8080)       │
 │                                           │
 │   .NET app                               │
 │    ├─ /api/*  → controllers/minimal API  │
@@ -23,61 +23,44 @@ folder before running the backend (a fresh clone has no `wwwroot` until then).
 └─────────────────────────────────────────┘
 ```
 
-Rationale: one image, one deploy unit, one URL/origin (no CORS), cheapest Cloud Run
-footprint, scales to zero when idle.
+Rationale: one image, one deploy unit, one URL/origin (no CORS), and one local persistent
+database volume.
 
-## 2. GCP resource graph
+## 2. Image publishing flow
 
 ```
 GitHub repo (CI passes on main) ──> GitHub Actions (deploy.yml, workflow_run)
-                                     │  WIF (keyless, id-token: write)
+                                     │  GITHUB_TOKEN
                                      ▼
-                         google-github-actions/auth ──> short-lived GCP creds
+                        GitHub Container Registry (GHCR)
+                        ghcr.io/waldemarsson/babytabs
+                          ├── <full-commit-sha>
+                          └── latest (current validated main only)
                                      │
-                       ┌─────────────┴───────────────────┐
-                       ▼                                 ▼
-               Artifact Registry                  gcloud run deploy
-               `babytabs`                         (image swap only,
-                 │  (push SHA + latest tags)       no terraform)
-                 │                                        │
-                 └──────────image:SHA────────────────────>│
-                                                          ▼
-                                          ┌───────────────────────────────┐
-                                          │ Cloud Run service `babytabs`   │
-                                          │  min_instances=0, port 8080    │
-                                          │  env ConnectionStrings__Default │
-                                          │   <- Secret Manager             │
-                                          └──────────────┬─────────────────┘
-                                                         │ (network/SSL)
-                                                         ▼
-                                          Neon Postgres (external managed service)
-                                          (secret `babytabs-db-url` holds conn string)
+                                     ▼
+                         NAS pulls public linux/amd64 image
 ```
 
-Fixed names (must match across all tasks):
-- Artifact Registry repo: `babytabs`
-- Cloud Run service: `babytabs`
-- Secret Manager secret: `babytabs-db-url`
-- WIF pool: `github-pool`, provider: `github`
-- Terraform state bucket: `babytabs-tf-state`
-
-WIF trust is scoped to `waldemarsson/babytabs` on `main` only — no service-account keys are
-ever created or committed; CI/CD authenticate via short-lived OIDC-exchanged tokens.
+The immutable full-commit-SHA tag is the reproducible deployment reference. `latest` is a
+convenience tag that is updated only for the newest successfully validated `main` commit; NAS
+deployments should pin the SHA tag when reproducibility matters. The first publication can be
+private depending on GitHub package settings. An administrator must set the GHCR package visibility
+to **Public** in GitHub's package settings before the NAS can pull it anonymously.
 
 ## 3. Local development
 
 `docker-compose.yml` at repo root brings up:
-- `postgres` — local Postgres, matching prod major version.
+
 - `app` — the same single-container image (or a dev-mode equivalent), with
-  `ConnectionStrings__Default` pointed at the compose Postgres service.
+  `ConnectionStrings__Default` = `Data Source=/data/babytabs.db`.
 
 One command: `docker compose up` → `curl localhost:<port>/api/v1/health/ready` returns `200` (default
-ASP.NET Core health-check response), and the backend can reach the compose Postgres.
+ASP.NET Core health-check response), and the backend is ready.
 `.devcontainer/` remains
 the editor/codespace entry point and is untouched by this work; it may optionally shell out to
 compose for a full-stack dev loop.
 
-## 4. CI → CD flow
+## 4. CI → image publishing flow
 
 **CI (`ci.yml`, on `pull_request` and `push: branches: [main]`)** — no cloud auth, fast/free:
 1. Setup .NET + Node.
@@ -88,33 +71,35 @@ compose for a full-stack dev loop.
 
 **CD (`deploy.yml`, triggered by `workflow_run` when `ci.yml` succeeds on `main`)**:
 1. Check out the exact commit CI validated (`workflow_run.head_sha`, never the current `main` tip).
-2. `google-github-actions/auth` via WIF (`id-token: write`, no keys).
-3. Build the single Dockerfile image.
-4. Push to Artifact Registry `babytabs`, tagged with the commit SHA and `latest`.
-5. `gcloud run deploy babytabs --image <sha-tag>` — swaps the running revision's image only; Cloud Run service config (env vars, secrets, scaling) remains Terraform-owned and is applied separately.
-6. `scripts/smoke.sh "https://$APP_DOMAIN"` — curls `/api/v1/health/ready` with up to 10 retries at 5-second intervals; fails the job (non-zero, no suppression) if the endpoint never returns HTTP 200. Targets the production custom domain, not the Cloud Run `*.run.app` URL.
+2. Log into GHCR using the repository `GITHUB_TOKEN` with `contents: read` and `packages: write`.
+3. Build the single Dockerfile image for `linux/amd64` and publish
+   `ghcr.io/waldemarsson/babytabs:<full-commit-sha>` with OCI source metadata.
+4. Serialize publish runs and recheck that the validated SHA is still the current `main` tip before
+   updating `ghcr.io/waldemarsson/babytabs:latest`, so an older run cannot leave `latest` stale.
+5. The NAS pulls the public image and supplies a persistent local `/data` volume at runtime; NAS
+   configuration and rollout are outside this repository.
 
 ```
 PR / push to main ──> ci.yml (build+test+tf validate, no cloud auth)
 CI passes on main ──> deploy.yml (workflow_run)
-   checkout validated commit → auth (WIF)
-   → build image → push (Artifact Registry, SHA + latest tags)
-   → gcloud run deploy (image swap, no terraform)
-   → scripts/smoke.sh (curl /api/v1/health/ready, ≤10 retries, fail job if no 200)
+   checkout validated commit → log into GHCR with GITHUB_TOKEN
+   → build linux/amd64 image → push SHA tag
+   → current-main check → update latest tag when current
 ```
 
-## 5. Cost note — Neon
+## 5. Persistence — SQLite
 
-Cloud Run scales to zero (`min_instances = 0`) and costs ~$0 when idle. The database now runs
-in Neon (outside GCP runtime Terraform) and Cloud Run connects over the network using the
-Secret-Manager-provided `ConnectionStrings__Default` URI. Neon has its own free/scale-to-zero
-tier, so the runtime stack no longer carries a Cloud SQL standing-cost component.
+The application runs as one instance on the NAS and stores its SQLite database at
+`/data/babytabs.db` on a persistent local volume. SQLite uses WAL mode, foreign-key enforcement,
+a 30-second busy timeout, and full synchronous durability. The database file must not be opened
+remotely over SMB or NFS.
 
 ## 6. Stable contracts (recap)
 
 - Health checks (versioned, split by concern):
   - `GET /api/v1/health/live` → `200` liveness (process up).
-  - `GET /api/v1/health/ready` → `200` readiness (DB reachable). Used by the deploy smoke check.
+  - `GET /api/v1/health/ready` → `200` readiness (DB reachable); use it as the NAS container
+    orchestrator readiness probe.
   - Both use the ASP.NET Core `MapHealthChecks` default response (plain-text status, e.g. `Healthy`).
 - Auth endpoints (all under `/api/v1/auth/*`):
   - `GET /auth/antiforgery` — issues a CSRF request token (sets the HttpOnly antiforgery cookie; returns `{ token }` for the SPA to echo in `X-CSRF-TOKEN`).
@@ -146,9 +131,10 @@ tier, so the runtime stack no longer carries a Cloud SQL standing-cost component
 - **Breastfeed timing is edited through segments, never directly:** a breastfeed session's duration and left/right split are computed purely from `BreastFeedData.Segments`, so the event's own `StartTime`/`EndTime` are a window *around* those segments rather than an independent source of truth. `PATCH /api/v1/events/{eventId}` therefore takes a `segments` array that replaces the list wholesale and re-derives both boundaries from the first and last segment; `startTime`/`endTime` stay rejected for every feed, which is what stops the window and the segments it spans from being moved into disagreement. Legal only for a **completed breastfeed** — a bottle feed, an active session, and every non-feed type reject `segments`. A replacement list must be non-empty (delete the event instead), at most 20 entries, all sides `left`/`right`, all segments closed, each `endedAt >= startedAt`, strictly ordered and non-overlapping, and every timestamp within `[baby.BirthDate, today]` in Stockholm days. Gaps between consecutive segments are pauses and stay legal — they sit inside the window but outside the totals, since totals only ever sum segments. The frontend mirrors every rule it can evaluate in `frontend/src/lib/breastfeed-segments.ts` to block a bad save without a round trip, **in the same order**, so a list breaking several reports the same error on both sides. Two rules are backend-only: the side check (the client offers a two-value toggle, not free text) and the date range (the client doesn't know the baby's birth date) — which is why the date range is validated *last*, after every mirrored rule, so it can only ever fire on a list the client already considered valid. The service stays authoritative.
 - Routing: all API routes are versioned under `/api/v1/*`; the SPA fallback guards on the `/api`
   prefix, so any unmatched `/api/*` route 404s and all other paths serve `index.html`.
-- Container listens on `$PORT` (Cloud Run injects `8080`).
-- Backend DB config key: `ConnectionStrings__Default` (Secret Manager in prod, compose env
-  locally).
+- Container listens on `$PORT`, defaulting to `8080`.
+- Backend DB config key: `ConnectionStrings__Default` (set via compose env or NAS container env;
+  value format: `Data Source=/data/babytabs.db` — WAL, busy timeout, and FK enforcement are
+  applied per-connection by the runtime interceptor).
 
 ## 7. Backend layer boundary
 

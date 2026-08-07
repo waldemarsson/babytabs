@@ -359,7 +359,7 @@ public class BreastEndpointsTests : IClassFixture<AuthApiFactory>
         var start = new DateTimeOffset(2026, 7, 3, 10, 0, 0, TimeSpan.Zero);
         await SeedFeedEventAsync(
             babyId,
-            EventType.Feed,
+            EventType.Breast,
             start,
             null,
             new BreastFeedData([new BreastSegment("left", start, null)]),
@@ -401,7 +401,7 @@ public class BreastEndpointsTests : IClassFixture<AuthApiFactory>
         var start = new DateTimeOffset(2026, 7, 3, 10, 0, 0, TimeSpan.Zero);
         await SeedFeedEventAsync(
             babyId,
-            EventType.Feed,
+            EventType.Breast,
             start,
             start.AddMinutes(12),
             new BreastFeedData([new BreastSegment("left", start, start.AddMinutes(12))]));
@@ -426,7 +426,7 @@ public class BreastEndpointsTests : IClassFixture<AuthApiFactory>
             new BreastSegment("left", start, start.AddMinutes(5)),
             new BreastSegment("right", start.AddMinutes(5), start.AddMinutes(20))
         ]);
-        await SeedFeedEventAsync(babyId, EventType.Feed, start, start.AddMinutes(20), data);
+        await SeedFeedEventAsync(babyId, EventType.Breast, start, start.AddMinutes(20), data);
 
         var response = await client.GetAsync(
             $"/api/v1/babies/{babyId}/feeds/breast/recommendation",
@@ -448,7 +448,7 @@ public class BreastEndpointsTests : IClassFixture<AuthApiFactory>
             new BreastSegment("left", start, start.AddMinutes(7)),
             new BreastSegment("right", start.AddMinutes(7), start.AddMinutes(14))
         ]);
-        await SeedFeedEventAsync(babyId, EventType.Feed, start, start.AddMinutes(14), data);
+        await SeedFeedEventAsync(babyId, EventType.Breast, start, start.AddMinutes(14), data);
 
         var response = await client.GetAsync(
             $"/api/v1/babies/{babyId}/feeds/breast/recommendation",
@@ -467,7 +467,7 @@ public class BreastEndpointsTests : IClassFixture<AuthApiFactory>
         var bottleAt = new DateTimeOffset(2026, 7, 3, 12, 0, 0, TimeSpan.Zero);
         await SeedFeedEventAsync(
             babyId,
-            EventType.Feed,
+            EventType.Bottle,
             bottleAt,
             bottleAt,
             new BottleFeedData(90));
@@ -476,7 +476,7 @@ public class BreastEndpointsTests : IClassFixture<AuthApiFactory>
         var finishedBreast = new BreastFeedData([new BreastSegment("left", breastStart, breastStart.AddMinutes(10))]);
         await SeedFeedEventAsync(
             babyId,
-            EventType.Feed,
+            EventType.Breast,
             breastStart,
             breastStart.AddMinutes(10),
             finishedBreast);
@@ -611,7 +611,7 @@ public class BreastEndpointsTests : IClassFixture<AuthApiFactory>
         // as a zero row rather than being missing from the response.
         await SeedFeedEventAsync(
             babyId,
-            EventType.Feed,
+            EventType.Breast,
             new DateTimeOffset(2026, 7, 4, 10, 0, 0, TimeSpan.Zero),
             new DateTimeOffset(2026, 7, 4, 10, 10, 0, TimeSpan.Zero),
             new BreastFeedData(
@@ -623,7 +623,7 @@ public class BreastEndpointsTests : IClassFixture<AuthApiFactory>
             ]));
         await SeedFeedEventAsync(
             babyId,
-            EventType.Feed,
+            EventType.Breast,
             new DateTimeOffset(2026, 7, 10, 10, 0, 0, TimeSpan.Zero),
             new DateTimeOffset(2026, 7, 10, 10, 20, 0, TimeSpan.Zero),
             new BreastFeedData(
@@ -636,13 +636,13 @@ public class BreastEndpointsTests : IClassFixture<AuthApiFactory>
         // Just outside the range on both ends — must not shift a boundary total or leak in.
         await SeedFeedEventAsync(
             babyId,
-            EventType.Feed,
+            EventType.Breast,
             new DateTimeOffset(2026, 7, 3, 10, 0, 0, TimeSpan.Zero),
             new DateTimeOffset(2026, 7, 3, 10, 30, 0, TimeSpan.Zero),
             new BreastFeedData([new BreastSegment("left", new DateTimeOffset(2026, 7, 3, 10, 0, 0, TimeSpan.Zero), new DateTimeOffset(2026, 7, 3, 10, 30, 0, TimeSpan.Zero))]));
         await SeedFeedEventAsync(
             babyId,
-            EventType.Feed,
+            EventType.Breast,
             new DateTimeOffset(2026, 7, 11, 10, 0, 0, TimeSpan.Zero),
             new DateTimeOffset(2026, 7, 11, 10, 30, 0, TimeSpan.Zero),
             new BreastFeedData([new BreastSegment("left", new DateTimeOffset(2026, 7, 11, 10, 0, 0, TimeSpan.Zero), new DateTimeOffset(2026, 7, 11, 10, 30, 0, TimeSpan.Zero))]));
@@ -680,7 +680,7 @@ public class BreastEndpointsTests : IClassFixture<AuthApiFactory>
         // Session 1: a single 15-minute segment.
         await SeedFeedEventAsync(
             babyId,
-            EventType.Feed,
+            EventType.Breast,
             new DateTimeOffset(2026, 7, 5, 9, 0, 0, TimeSpan.Zero),
             new DateTimeOffset(2026, 7, 5, 9, 15, 0, TimeSpan.Zero),
             new BreastFeedData([new BreastSegment("left", new DateTimeOffset(2026, 7, 5, 9, 0, 0, TimeSpan.Zero), new DateTimeOffset(2026, 7, 5, 9, 15, 0, TimeSpan.Zero))]));
@@ -689,7 +689,7 @@ public class BreastEndpointsTests : IClassFixture<AuthApiFactory>
         var session2Start = new DateTimeOffset(2026, 7, 5, 14, 0, 0, TimeSpan.Zero);
         await SeedFeedEventAsync(
             babyId,
-            EventType.Feed,
+            EventType.Breast,
             session2Start,
             session2Start.AddMinutes(7),
             new BreastFeedData(
@@ -719,7 +719,7 @@ public class BreastEndpointsTests : IClassFixture<AuthApiFactory>
         // second segment's StartedAt is not itself a segment, so it must not count toward the total.
         await SeedFeedEventAsync(
             babyId,
-            EventType.Feed,
+            EventType.Breast,
             start,
             start.AddMinutes(12),
             new BreastFeedData(
@@ -753,7 +753,7 @@ public class BreastEndpointsTests : IClassFixture<AuthApiFactory>
 
         await SeedFeedEventAsync(
             babyId,
-            EventType.Feed,
+            EventType.Breast,
             start,
             end,
             new BreastFeedData([new BreastSegment("left", start, end)]));
@@ -782,7 +782,7 @@ public class BreastEndpointsTests : IClassFixture<AuthApiFactory>
         var end = start.AddMinutes(10);
         Assert.Equal(new DateOnly(2026, 10, 25), AppTimeZone.ToAppDate(start));
 
-        await SeedFeedEventAsync(babyId, EventType.Feed, start, end, new BreastFeedData([new BreastSegment("left", start, end)]));
+        await SeedFeedEventAsync(babyId, EventType.Breast, start, end, new BreastFeedData([new BreastSegment("left", start, end)]));
 
         var response = await client.GetAsync(
             $"/api/v1/babies/{babyId}/feeds/breast/history?endDate=2026-10-25&days=7",
@@ -805,7 +805,7 @@ public class BreastEndpointsTests : IClassFixture<AuthApiFactory>
         // query's `EndTime != null` filter regardless of its segment data.
         await SeedFeedEventAsync(
             babyId,
-            EventType.Feed,
+            EventType.Breast,
             day,
             null,
             new BreastFeedData([new BreastSegment("left", day)]));
@@ -813,19 +813,19 @@ public class BreastEndpointsTests : IClassFixture<AuthApiFactory>
         // Soft-deleted completed breastfeed — excluded by DeletedAt.
         await SeedFeedEventAsync(
             babyId,
-            EventType.Feed,
+            EventType.Breast,
             day.AddHours(1),
             day.AddHours(1).AddMinutes(10),
             new BreastFeedData([new BreastSegment("left", day.AddHours(1), day.AddHours(1).AddMinutes(10))]),
             deletedAt: day.AddHours(2));
 
-        // Completed bottle feed — a different feed type, excluded by the breast discriminator.
-        await SeedFeedEventAsync(babyId, EventType.Feed, day.AddHours(2), day.AddHours(2), new BottleFeedData(90));
+        // Completed bottle feed — a different event type, excluded by the Type filter.
+        await SeedFeedEventAsync(babyId, EventType.Bottle, day.AddHours(2), day.AddHours(2), new BottleFeedData(90));
 
         // Completed breastfeed one day before the requested range.
         await SeedFeedEventAsync(
             babyId,
-            EventType.Feed,
+            EventType.Breast,
             new DateTimeOffset(2026, 6, 20, 10, 0, 0, TimeSpan.Zero),
             new DateTimeOffset(2026, 6, 20, 10, 10, 0, TimeSpan.Zero),
             new BreastFeedData([new BreastSegment("left", new DateTimeOffset(2026, 6, 20, 10, 0, 0, TimeSpan.Zero), new DateTimeOffset(2026, 6, 20, 10, 10, 0, TimeSpan.Zero))]));
@@ -872,6 +872,44 @@ public class BreastEndpointsTests : IClassFixture<AuthApiFactory>
         };
         request.Headers.Add("X-CSRF-TOKEN", antiforgery!.Token);
         return await client.SendAsync(request, TestContext.Current.CancellationToken);
+    }
+
+    [Fact]
+    public async Task Recommendation_Should_StillWork_AfterManyBottleFeeds()
+    {
+        var (client, babyId) = await SignInWithBabyAsync();
+        var start = new DateTimeOffset(2026, 7, 3, 8, 0, 0, TimeSpan.Zero);
+
+        // Seed one completed breastfeed on the left side.
+        await SeedFeedEventAsync(
+            babyId,
+            EventType.Breast,
+            start,
+            start.AddMinutes(10),
+            new BreastFeedData([new BreastSegment("left", start, start.AddMinutes(10))]));
+
+        // Seed 10 bottle feeds after the breastfeed — the Type column ensures these never
+        // interfere with the breast query.
+        for (var i = 1; i <= 10; i++)
+        {
+            await SeedFeedEventAsync(
+                babyId,
+                EventType.Bottle,
+                start.AddMinutes(10 + i),
+                start.AddMinutes(10 + i),
+                new BottleFeedData(100 + i));
+        }
+
+        // The recommendation should still see the last completed breast session and recommend right.
+        var response = await client.GetAsync(
+            $"/api/v1/babies/{babyId}/feeds/breast/recommendation",
+            TestContext.Current.CancellationToken);
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        var body = await response.Content.ReadFromJsonAsync<BreastRecommendationResponse>(
+            AuthApiFactory.JsonOptions,
+            TestContext.Current.CancellationToken);
+        Assert.Equal("right", body!.Side);
     }
 
     private async Task SeedFeedEventAsync<TData>(

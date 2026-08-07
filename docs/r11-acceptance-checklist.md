@@ -1,11 +1,14 @@
 # R11 — Two-user MVP acceptance checklist
 
-Manual verification record for R11 (`docs/backend-roadmap.md`'s R11 row) — a live, two-account,
-one-household walkthrough of every `mvp.md` §20 bullet against the real dev stack (Postgres +
-.NET backend serving the built SPA), with a full page reload and a brand-new browser session
+Manual verification record for the completed R11 scope — a live, two-account, one-household
+walkthrough of the MVP acceptance criteria against the real dev stack (.NET backend serving the
+built SPA), with a full page reload and a brand-new browser session
 (fresh cookie jar, re-authenticated) for at least one user. This is the "ready script for R12 to
 port to Playwright" the R11 spec asked for — R1's equivalent pass was undocumented, which the
 roadmap calls out as a gap this task should not repeat.
+
+> Historical note: This acceptance record predates the SQLite migration; its Postgres commands and
+> evidence reflect the environment at the time of verification.
 
 ## Environment
 
