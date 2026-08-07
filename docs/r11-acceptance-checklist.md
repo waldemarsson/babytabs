@@ -7,8 +7,9 @@ built SPA), with a full page reload and a brand-new browser session
 port to Playwright" the R11 spec asked for — R1's equivalent pass was undocumented, which the
 roadmap calls out as a gap this task should not repeat.
 
-> Historical note: This acceptance record predates the SQLite migration; its Postgres commands and
-> evidence reflect the environment at the time of verification.
+> Historical note: This acceptance record predates the SQLite migration and the move off Cloud
+> Run; its Postgres commands, `scripts/smoke.sh` invocation, and evidence reflect the environment
+> at the time of verification, not the current one.
 
 ## Environment
 

@@ -1,22 +1,20 @@
 # Runbook — Resend sending domain for login codes
 
-BabyTabs emails a six-digit login code on every sign-in. Sending it needs two things Terraform
-cannot do: a domain verified in Resend, and DNS records added by hand in the `kaktus.nu` zone.
-This runbook covers both, plus how to tell a working setup from a silently broken one.
+BabyTabs emails a six-digit login code on every sign-in. Sending it needs two things no amount of
+application config can supply: a domain verified in Resend, and DNS records added by hand in the
+`kaktus.nu` zone. This runbook covers both, plus how to tell a working setup from a silently
+broken one.
 
-The app half is already wired. The API key is the only email setting that is a secret, so it is
-the only one Terraform carries: `Email__ApiKey` is projected into Cloud Run
-(`infra/cloud_run.tf`) from the `babytabs-resend-api-key` Secret Manager secret
-(`infra/secret.tf`). The sender address is ordinary config and lives in
-`backend/BabyTabs.Api/appsettings.json` (`Email:FromAddress`), with the display name defaulting
-to `BabyTabs` in `EmailOptions`.
+The app half is already wired. The API key is the only email setting that is a secret, and it
+reaches the app as the `Email__ApiKey` environment variable, injected into the container by the
+NAS deployment configuration — which lives outside this repository. The sender address is ordinary
+config and lives in `backend/BabyTabs.Api/appsettings.json` (`Email:FromAddress`), with the display
+name defaulting to `BabyTabs` in `EmailOptions`.
 
-**Order matters on the first deploy.** `Email__ApiKey` is projected at version `latest`, and Cloud
-Run resolves it when it creates the revision — so if `babytabs-resend-api-key` has no version yet,
-the revision never becomes ready and `terraform apply` fails. Run step 3 (add the API key) before
-the first apply that ships this change. There is no "boots without a key" fallback in this
-deployment: the log-only sender exists for local development, where nothing projects the secret at
-all.
+**A missing key is not a boot failure.** `EmailOptions.IsConfigured` is false without one, which
+selects the log-only sender — the mode local development runs in. On the NAS that would mean
+sign-in codes silently going to the container log instead of anyone's inbox, so treat "no
+`Email__ApiKey` in the container environment" as a deployment defect, not a fallback.
 
 ---
 
@@ -74,8 +72,8 @@ alone, so a domain whose only listed record is `resend._domainkey` is complete a
 there is nothing further to add, and Resend handles bounces on its own Return-Path domain.
 
 If the page also lists a Return-Path pair, add it in the `kaktus.nu` zone at the registrar (same
-place the Cloud Run domain-mapping CNAME lives). Shapes, for recognising them; copy the actual
-values from the dashboard, since the region appears in the MX host:
+place the app's own DNS records live). Shapes, for recognising them; copy the actual values from
+the dashboard, since the region appears in the MX host:
 
 | Name | Type | Value |
 |---|---|---|
@@ -116,34 +114,21 @@ dig +short TXT send.kaktus.nu
 
 ## 3. Add the API key
 
-Do this **before** the first `terraform apply` that ships the email change — see the ordering note
-at the top. The secret container is itself Terraform-managed, though, so on the first run it does
-not exist yet: create it on its own first, with a targeted apply that touches nothing else.
-
-```bash
-cd infra
-terraform apply -target=google_secret_manager_secret.resend_api_key
-```
-
-Then create a key in Resend (**API Keys** → **Create**) and add it as the secret's first version:
-
-```bash
-gcloud secrets versions add babytabs-resend-api-key --data-file=- \
-  --project babytabs-prod-501218
-# paste the key, then Ctrl-D
-```
+Create a key in Resend (**API Keys** → **Create**), then set it as `Email__ApiKey` in the
+container's environment on the NAS. The double underscore is .NET's separator for nested config,
+so it binds to `Email:ApiKey` — the same shape as `ConnectionStrings__Default`.
 
 Give the key **sending permission**, and either full access or a domain restriction set to
 `kaktus.nu`. Resend's key form scopes sending to *one* domain, and a key restricted to the wrong
 one is rejected at send time with a 403 that names the domain it refused — see the diagnostics
 table. A key's restriction cannot be edited after creation; changing it means a new key.
 
-Now the full `terraform apply` can run: the revision it creates resolves `latest` and finds a
-value. (`-target` is the right tool exactly once, here — creating the thing a later apply depends
-on. It is not a general workflow.)
+Configuration is read once at startup, so **restart the container** after setting or rotating the
+key — a running instance keeps the value it booted with.
 
-Cloud Run reads `latest` at container start, so **redeploy or restart the revision** after any
-later key rotation — an already-running container keeps the value it booted with.
+The key is a live credential: it belongs in whatever the NAS uses for container environment, never
+committed to this repository. Nothing here reads it from a file in the repo, and
+`appsettings.json` deliberately carries only the non-secret half of the email config.
 
 ## 4. Confirm end to end
 
@@ -173,10 +158,10 @@ contact address.
 
 | Symptom | Cause |
 |---|---|
-| `502` from `POST /auth/request-code`, "domain is not verified" in the Cloud Run log | Records missing or not yet propagated. The app fails loudly on purpose. |
+| `502` from `POST /auth/request-code`, "domain is not verified" in the container log | Records missing or not yet propagated. The app fails loudly on purpose. |
 | `502`, "This API key is not authorized to send emails from `<domain>`" in the log | The key's domain restriction does not cover `Email:FromAddress`'s domain. Restrictions are fixed at creation: make a new key, add a secret version, redeploy. |
-| `502`, "invalid api key" in the log | The key is wrong or revoked, or the revision predates the version you added. Rotate/redeploy. |
-| `terraform apply` fails, "Revision is not ready", secret version not found | `babytabs-resend-api-key` has no version. Run step 3, then apply again. |
+| `502`, "invalid api key" in the log | The key is wrong or revoked, or the container predates the value you set. Rotate, then restart the container. |
+| Codes appear in the container log instead of arriving | `Email__ApiKey` is not set in the container environment, so the log-only sender is active. See step 3. |
 | Mail accepted, never arrives | Almost always the sender address. Confirm `Email:FromAddress`'s domain equals the verified domain exactly. |
 | Mail arrives in spam, DMARC PASS | Reputation, not configuration. |
 | Personal mail to `@kaktus.nu` stops arriving | The root `MX` or root `TXT` was edited instead of the `send` sub-name. Restore iCloud's `MX` and `v=spf1 include:icloud.com ~all`. |
@@ -184,7 +169,7 @@ contact address.
 ## Changing the sending address later
 
 `Email:FromAddress` is a literal in `backend/BabyTabs.Api/appsettings.json`, so changing it is a
-code change and ships with a deploy rather than a `terraform apply`. Three things move together and
+code change and ships with a deploy rather than an environment edit. Three things move together and
 nothing enforces the pairing mechanically:
 
 1. the address's domain,

@@ -1,6 +1,0 @@
-project_id = "your-gcp-project-id"
-
-# The babytabs-db-url secret's value (the Neon connection string) is NOT
-# set by Terraform - add it manually after apply via the GCP Console
-# (Secret Manager > babytabs-db-url > New Version) or:
-#   gcloud secrets versions add babytabs-db-url --data-file=-

@@ -12,7 +12,6 @@ for deferred work, and [`docs/architecture.md`](./docs/architecture.md) for the 
 ```
 backend/    .NET app (SPA host + /api/*)
 frontend/   SvelteKit app (adapter-static)
-infra/      Terraform (infra/bootstrap = one-time setup, infra/ = runtime)
 docker/     Single-container Dockerfile
 .github/workflows/  CI (ci.yml) + image publishing (deploy.yml)
 docs/       Product spec, architecture, roadmap
