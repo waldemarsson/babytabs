@@ -40,6 +40,19 @@ export const en = {
 		hoursAndMinutes: (h: number, m: number) => `${h}h ${String(m).padStart(2, '0')}m`,
 		ago: (duration: string) => `${duration} ago`
 	},
+	// Elapsed age, in the units a caregiver uses at each stage — see `formatBabyAge` for which pair
+	// applies when. Top-level rather than under `settings.babies` because both the Today header and
+	// the Babies list render it.
+	age: {
+		newborn: 'Newborn',
+		days: (n: number) => `${n}d`,
+		weeks: (n: number) => `${n}w`,
+		months: (n: number) => `${n}mo`,
+		years: (n: number) => `${n}y`,
+		weeksAndDays: (w: number, d: number) => `${w}w ${d}d`,
+		monthsAndWeeks: (mo: number, w: number) => `${mo}mo ${w}w`,
+		yearsAndMonths: (y: number, mo: number) => `${y}y ${mo}mo`
+	},
 	auth: {
 		signIn: {
 			iconAlt: 'BabyTabs icon',
@@ -434,11 +447,7 @@ export const en = {
 		babies: {
 			title: 'Babies',
 			born: (date: string, age: string) => `Born ${date} · ${age}`,
-			addBaby: '+ Add baby',
-			ageNewborn: 'Newborn',
-			ageDays: (n: number) => `${n}d`,
-			ageWeeks: (n: number) => `${n}w`,
-			ageMonths: (n: number) => `${n}mo`
+			addBaby: '+ Add baby'
 		},
 		editBaby: {
 			title: 'Edit baby',
