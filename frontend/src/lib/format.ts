@@ -147,26 +147,71 @@ export function formatBirthDate(birthDate: string): string {
 	});
 }
 
-/** Formats the elapsed age since a `YYYY-MM-DD` birth date as "5mo"/"3w"/"2d"/"Newborn" — coarser
- *  than `formatDuration` (months/weeks/days, not hours/minutes), matching the Babies list card's
- *  "Born {date} · {age}" copy. */
+/** Whole calendar months between two UTC-midnight calendar days — 0 until the day-of-month comes
+ *  round again, so a baby born on the 30th turns "1mo" on the 30th and not three days early. */
+function wholeMonthsBetween(birth: Date, today: Date): number {
+	const months =
+		(today.getUTCFullYear() - birth.getUTCFullYear()) * 12 +
+		(today.getUTCMonth() - birth.getUTCMonth());
+	return today.getUTCDate() < birth.getUTCDate() ? months - 1 : months;
+}
+
+/** Formats the elapsed age since a `YYYY-MM-DD` birth date, coarsening as the baby grows — the
+ *  unit pair a caregiver actually uses at each stage:
+ *
+ *  | elapsed        | shown     |
+ *  | -------------- | --------- |
+ *  | the day itself | `Newborn` |
+ *  | 1–13 days      | `6d`      |
+ *  | 2w – <3mo      | `9w 2d`   |
+ *  | 3mo – <2y      | `5mo 2w`  |
+ *  | 2y+            | `2y 4mo`  |
+ *
+ *  A zero remainder is dropped (`3mo`, never `3mo 0w`). Days stand alone for the first fortnight
+ *  because "0w 5d" is noise, and years start at 24 months rather than 12 because the second year
+ *  is spoken in months — "18 months", not "1y 6mo".
+ *
+ *  Rendered next to the baby's name on Today and in the Babies list's "Born {date} · {age}" copy. */
 export function formatBabyAge(birthDate: string, now: Date): string {
 	// Compare calendar dates rather than instants: `birthDate` is a plain Y-M-D calendar date with
 	// no timezone of its own, and `now` is a real instant. "Today" is the Stockholm calendar date
 	// of that instant (never the device's), so both sides are mapped to UTC midnight of their own
 	// calendar day and diffed — which avoids the up-to-1-day drift a mixed instant/date diff has.
-	const birthUtcMidnight = Date.parse(`${birthDate}T00:00:00Z`);
-	const todayUtcMidnight = Date.parse(`${appDateString(now)}T00:00:00Z`);
-	const totalDays = Math.max(0, Math.floor((todayUtcMidnight - birthUtcMidnight) / 86_400_000));
-	if (totalDays === 0) return t().settings.babies.ageNewborn;
+	const birth = new Date(`${birthDate}T00:00:00Z`);
+	const today = new Date(`${appDateString(now)}T00:00:00Z`);
+	const totalDays = Math.max(0, Math.floor((today.getTime() - birth.getTime()) / 86_400_000));
+	if (totalDays === 0) return t().age.newborn;
+	if (totalDays < 14) return t().age.days(totalDays);
 
-	const months = Math.floor(totalDays / 30);
-	if (months >= 1) return t().settings.babies.ageMonths(months);
+	// Months are counted on the calendar, never as `totalDays / 30`: that divisor gains a day every
+	// month, which surfaces as a baby turning "3mo" a week early and "12mo" five days early.
+	const months = wholeMonthsBetween(birth, today);
 
-	const weeks = Math.floor(totalDays / 7);
-	if (weeks >= 1) return t().settings.babies.ageWeeks(weeks);
+	if (months < 3) {
+		const weeks = Math.floor(totalDays / 7);
+		const days = totalDays % 7;
+		return days === 0 ? t().age.weeks(weeks) : t().age.weeksAndDays(weeks, days);
+	}
 
-	return t().settings.babies.ageDays(totalDays);
+	if (months < 24) {
+		// The remainder is measured from the monthly anniversary, not from `totalDays % 30`, for the
+		// same reason. `Date.UTC` rolls a day-of-month the target month doesn't have forward (Aug 31
+		// + 6 months lands on Mar 3), which can put the anniversary one or two days *after* today —
+		// hence the clamp, which reads as the plain month with no remainder.
+		const anniversary = Date.UTC(
+			birth.getUTCFullYear(),
+			birth.getUTCMonth() + months,
+			birth.getUTCDate()
+		);
+		const weeks = Math.max(0, Math.floor((today.getTime() - anniversary) / (7 * 86_400_000)));
+		return weeks === 0 ? t().age.months(months) : t().age.monthsAndWeeks(months, weeks);
+	}
+
+	const years = Math.floor(months / 12);
+	const remainingMonths = months % 12;
+	return remainingMonths === 0
+		? t().age.years(years)
+		: t().age.yearsAndMonths(years, remainingMonths);
 }
 
 /** The timeline's details column. No event name — the row's icon carries that — so this is the
