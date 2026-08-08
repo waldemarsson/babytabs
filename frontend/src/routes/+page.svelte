@@ -11,6 +11,7 @@
 	import BreastIcon from '$lib/components/icons/BreastIcon.svelte';
 	import ChartsIcon from '$lib/components/icons/GrowthIcon.svelte';
 	import {
+		formatBabyAge,
 		formatDiaperBreakdown,
 		formatDiaperType,
 		formatElapsedSince,
@@ -516,7 +517,10 @@
 			<div class="header">
 				<div>
 					<div class="greeting">{greeting(now)}</div>
-					<div class="baby-name">{baby.name}</div>
+					<div class="baby-name">
+						{baby.name}
+						<span class="baby-age">{formatBabyAge(baby.birthDate, now)}</span>
+					</div>
 				</div>
 				<div class="header-actions">
 					<button
@@ -647,9 +651,21 @@
 	}
 
 	.baby-name {
+		display: flex;
+		align-items: baseline;
+		gap: 8px;
 		font-size: 20px;
 		font-weight: 700;
 		color: var(--color-text-primary);
+	}
+
+	/* Secondary weight and colour: the age rides along with the name rather than competing with it.
+	   The whitespace between the two in the markup generates no flex item, so `gap` owns the
+	   spacing. */
+	.baby-age {
+		font-size: 13px;
+		font-weight: 500;
+		color: var(--color-text-secondary);
 	}
 
 	.header-actions {

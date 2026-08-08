@@ -184,15 +184,36 @@ describe('formatBirthDate', () => {
 });
 
 describe('formatBabyAge', () => {
+	// Born 2026-07-30. Each case is a rung of the coarsening ladder or the boundary just below it.
 	it.each([
 		['the birth date itself', new Date(2026, 6, 30, 12, 0), 'Newborn'],
 		['one day', new Date(2026, 6, 31, 12, 0), '1d'],
-		['six days', new Date(2026, 7, 5, 12, 0), '6d'],
-		['seven days', new Date(2026, 7, 6, 12, 0), '1w'],
-		['twenty-nine days', new Date(2026, 7, 28, 12, 0), '4w'],
-		['thirty days', new Date(2026, 7, 29, 12, 0), '1mo']
+		// Days stand alone through the first fortnight rather than reading "1w 6d".
+		['thirteen days', new Date(2026, 7, 12, 12, 0), '13d'],
+		['fourteen days', new Date(2026, 7, 13, 12, 0), '2w'],
+		['sixteen days', new Date(2026, 7, 15, 12, 0), '2w 2d'],
+		// The day before three months is still weeks, and lands on an exact one.
+		['the day before three months', new Date(2026, 9, 29, 12, 0), '13w'],
+		['three months', new Date(2026, 9, 30, 12, 0), '3mo'],
+		['four and a half months', new Date(2026, 11, 14, 12, 0), '4mo 2w'],
+		// The second year is spoken in months all the way to the second birthday.
+		['the day before two years', new Date(2028, 6, 29, 12, 0), '23mo 4w'],
+		['two years', new Date(2028, 6, 30, 12, 0), '2y'],
+		['two years and four months', new Date(2028, 10, 30, 12, 0), '2y 4mo']
 	])('reports %s', (_label, now, expected) => {
 		expect(formatBabyAge('2026-07-30', now)).toBe(expected);
+	});
+
+	// What `totalDays / 30` got wrong: it gained a day a month, reaching "12mo" five days before the
+	// first birthday.
+	it('counts months on the calendar rather than in 30-day blocks', () => {
+		expect(formatBabyAge('2026-07-30', new Date(2027, 6, 25, 12, 0))).toBe('11mo 3w');
+		expect(formatBabyAge('2026-07-30', new Date(2027, 6, 30, 12, 0))).toBe('12mo');
+	});
+
+	// Aug 31 + 6 months has no Feb 31 to land on, so the anniversary rolls forward past `now`.
+	it('survives a monthly anniversary the target month is too short to hold', () => {
+		expect(formatBabyAge('2026-08-31', new Date(2027, 2, 1, 12, 0))).toBe('6mo');
 	});
 
 	it('never reports a negative age for a future birth date', () => {
