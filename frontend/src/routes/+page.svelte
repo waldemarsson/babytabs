@@ -240,7 +240,11 @@
 	});
 
 	/** The Sleep tile's preformatted status — awake/asleep from the same completed-sleep
-	 *  resolution `today-view-model.ts` uses for the hero, or the placeholder with no history. */
+	 *  resolution `today-view-model.ts` uses for the hero, or the placeholder with no history.
+	 *
+	 *  Only the awake branch says "ago": it counts from a moment that has passed (the last sleep
+	 *  ended), the way the Feed and Diaper tiles do. A running sleep's meta is a live duration of
+	 *  something still happening, so it stays bare — same as the Feed tile's running-side timer. */
 	const sleepTileStatus = $derived.by((): TileStatus => {
 		if (activeSleepStartedAt) {
 			return {
@@ -249,7 +253,7 @@
 			};
 		}
 		if (today.awakeSince) {
-			return { value: t().today.tiles.awake, meta: formatElapsedSince(today.awakeSince, now) };
+			return { value: t().today.tiles.awake, meta: formatRelativeTime(today.awakeSince, now) };
 		}
 		return { value: t().today.tiles.placeholder };
 	});
@@ -345,22 +349,20 @@
 		});
 	});
 
-	/** The Diaper tile's preformatted status. Its meta is today's running count, not the elapsed
-	 *  time its two siblings show — "10 min ago" since a change drives no decision the way time
-	 *  since the last feed does, and the count is what caregivers actually track.
+	/** The Diaper tile's preformatted status — time since the last change, the same "X ago" its Feed
+	 *  sibling shows. Today's running count used to live here instead, but the summary card below
+	 *  already carries it (`summaryRows`), and a tile is the wrong place to say a number twice.
 	 *
-	 *  With nothing logged today it falls back to that elapsed time, because the tile's two halves
-	 *  are scoped differently: `diaperCounts` is today-only, `lastDiaper` is unbounded (see
-	 *  `getToday`). Without the fallback, a morning before the first change would render last
-	 *  night's diaper type over an empty meta — the tile would lose its time context in exactly
-	 *  the case where that is the only context it has. */
+	 *  `lastDiaper` is unbounded where `diaperCounts` is today-only (see `getToday`), so this still
+	 *  reads correctly on a morning before the first change: last night's diaper with last night's
+	 *  elapsed time, rather than a type floating over an empty meta. */
 	const diaperTileStatus = $derived.by((): TileStatus => {
 		if (!today.lastDiaper) return { value: t().today.tiles.placeholder };
 
-		const value = formatDiaperType(today.lastDiaper.diaperType, today.lastDiaper.size);
-		return today.diaperCounts.total > 0
-			? { value, meta: t().today.tiles.diaperCount(today.diaperCounts.total) }
-			: { value, meta: formatRelativeTime(today.lastDiaper.at, now) };
+		return {
+			value: formatDiaperType(today.lastDiaper.diaperType, today.lastDiaper.size),
+			meta: formatRelativeTime(today.lastDiaper.at, now)
+		};
 	});
 
 	function handleAvatarClick() {

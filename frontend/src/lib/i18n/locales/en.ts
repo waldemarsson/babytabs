@@ -197,11 +197,7 @@ export const en = {
 			// A tile's value slot is ~101px at 320px of screen content, and "Not logged yet" needs
 			// 125 of them at 14.5px bold. The label directly above already names the category, so
 			// the shorter form loses nothing a caregiver needed.
-			placeholder: 'Not yet',
-			// The Diaper tile's meta. Every other tile puts an elapsed time there, but "10 min ago"
-			// since a change drives no decision the way "since the last feed" does — the running
-			// count is the diaper number caregivers actually track.
-			diaperCount: (n: number) => `${n} today`
+			placeholder: 'Not yet'
 		},
 		// The vitamin D cell — a peer in the tile grid, not the full-width strip it used to be.
 		// Taken needs no joined string: the clock time goes in the tile's meta slot and the
