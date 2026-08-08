@@ -15,27 +15,37 @@ var builder = WebApplication.CreateBuilder(args);
 var port = Environment.GetEnvironmentVariable("PORT") ?? "8080";
 builder.WebHost.UseUrls($"http://0.0.0.0:{port}");
 
-// One console format in every environment, so what you read locally is what you read on the NAS.
-// Each event - including exceptions - stays on exactly one line, so a log viewer never fragments
-// a stack trace across entries. This replaced AddJsonConsole(), which was inherited from Cloud
-// Logging: nothing parses the NAS log, so its cost (every non-ASCII character escaped to \uXXXX
-// by JavaScriptEncoder.Default, a State object restating the already-interpolated message, and no
-// timestamp unless one is configured) bought nothing back. Message templates are unaffected; only
-// the rendering changed.
+// This replaced AddJsonConsole(), which was inherited from Cloud Logging: nothing parses the NAS
+// log, so its cost (every non-ASCII character escaped to \uXXXX by JavaScriptEncoder.Default, a
+// State object restating the already-interpolated message, and no timestamp unless one is
+// configured) bought nothing back. Message templates are unaffected; only the rendering changed.
+//
+// The two decorative options differ per environment because the deployed log is read through
+// TrueNAS's viewer, which imposes both constraints below. Everything structural stays identical.
+var isDevelopment = builder.Environment.IsDevelopment();
+
 _ = builder.Logging.AddSimpleConsole(options =>
 {
+    // Every environment: each event - including exceptions - stays on exactly one line, so a
+    // viewer never fragments a stack trace across entries. This is what AddJsonConsole() was
+    // really providing, and it survives without the escaping.
     options.SingleLine = true;
-    options.TimestampFormat = "yyyy-MM-ddTHH:mm:ss.fffZ ";
 
-    // UTC in both environments, matching the rest of the app: instants are UTC everywhere, and
-    // only calendar days are Stockholm days (see AppTimeZone).
+    // The container runtime already stamps every line it captures, and TrueNAS emits no separator
+    // between that stamp and the payload - so a second timestamp renders as
+    // "2026-08-08 10:48:24.855889+00:002026-08-08T10:48:24.853Z". Nothing prepends anything to
+    // `dotnet run`, so keep ours locally. UTC either way, matching the rest of the app: instants
+    // are UTC everywhere and only calendar days are Stockholm days (see AppTimeZone).
+    options.TimestampFormat = isDevelopment ? "yyyy-MM-ddTHH:mm:ss.fffZ " : null;
     options.UseUtcTimestamp = true;
 
-    // Enabled, not Default: Default emits colour only when stdout is a terminal, and a container
-    // always has it redirected - so the deployed log would come out colourless. Enabled writes
-    // ANSI unconditionally, which assumes a viewer that renders it; a viewer that doesn't will
-    // show escape codes as literal text.
-    options.ColorBehavior = LoggerColorBehavior.Enabled;
+    // TrueNAS's log viewer does not interpret ANSI - colour codes arrive as literal "[32m" noise
+    // around every level. Disabled there; a terminal renders them properly, so keep them locally.
+    // Note Enabled, not Default, is what colours a redirected stream: Default suppresses colour
+    // whenever stdout is not a terminal, which includes `dotnet run` piped to a file.
+    options.ColorBehavior = isDevelopment
+        ? LoggerColorBehavior.Enabled
+        : LoggerColorBehavior.Disabled;
 });
 
 builder.Services.AddApi(builder.Configuration, builder.Environment);
