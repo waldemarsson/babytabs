@@ -148,7 +148,9 @@ public interface IEventService
     /// segment (not paused) or has no segment to resume on.</summary>
     public Task<Result<BreastFeedSummary>> ResumeBreastAsync(Guid userId, Guid eventId, CancellationToken ct = default);
 
-    /// <summary>Finishes an active breastfeeding session.</summary>
+    /// <summary>Finishes an active breastfeeding session, closing its open segment (if any) and
+    /// tightening the event's <c>StartTime</c>/<c>EndTime</c> window onto the first and last
+    /// segment — so finishing from a paused state leaves no trailing pause inside the window.</summary>
     public Task<Result<EventRecord>> FinishBreastAsync(Guid userId, Guid eventId, CancellationToken ct = default);
 
     /// <summary>Returns one <see cref="BreastfeedingDay"/> per Stockholm calendar day in the
