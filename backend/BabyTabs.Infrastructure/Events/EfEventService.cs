@@ -739,7 +739,7 @@ internal sealed class EfEventService(AppDbContext db, TimeProvider timeProvider,
         var currentSegmentIndex = FindOpenSegmentIndex(resolved.Data.Segments);
 
         // A paused session (by definition) has no open segment; finishing from a paused state is
-        // valid — it simply sets EndTime without closing a segment that isn't open.
+        // valid — it simply closes the window without closing a segment that isn't open.
         var updatedData = resolved.Data;
         if (currentSegmentIndex is not null)
         {
@@ -749,8 +749,18 @@ internal sealed class EfEventService(AppDbContext db, TimeProvider timeProvider,
             updatedData = resolved.Data with { Segments = updatedSegments };
         }
 
+        // Shrink the window onto the segments rather than onto the clock, the same way the segment
+        // editor re-derives both bounds: finishing from a paused state would otherwise leave the
+        // pause as padding after the last segment, and a session read as 20:00-20:30 while only
+        // 20:00-20:25 was ever a feed. With an open segment just closed at `endedAt` the trim is a
+        // no-op on the end; the start only ever moves for data that reached here already untidy.
+        var (startTime, endTime) = updatedData.Segments.Count > 0
+            ? (updatedData.Segments[0].StartedAt, updatedData.Segments[^1].EndedAt ?? endedAt)
+            : (resolved.Event.StartTime, endedAt);
+
         db.Entry(resolved.Event).Property(ev => ev.Data).CurrentValue = JsonSerializer.Serialize(updatedData, JsonSerializerOptions.Web);
-        db.Entry(resolved.Event).Property(ev => ev.EndTime).CurrentValue = endedAt;
+        db.Entry(resolved.Event).Property(ev => ev.StartTime).CurrentValue = startTime;
+        db.Entry(resolved.Event).Property(ev => ev.EndTime).CurrentValue = endTime;
         db.Entry(resolved.Event).Property(ev => ev.UpdatedAt).CurrentValue = endedAt;
         _ = await db.SaveChangesAsync(ct);
 

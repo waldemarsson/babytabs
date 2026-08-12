@@ -765,12 +765,12 @@ public class EventServiceTests : IClassFixture<AuthApiFactory>
         var service = scope.ServiceProvider.GetRequiredService<IEventService>();
 
         _factory.TimeProvider.Advance(TimeSpan.FromMinutes(10));
-        var finishedAt = _factory.TimeProvider.GetUtcNow();
 
         var result = await service.FinishBreastAsync(userId, eventId, TestContext.Current.CancellationToken);
 
         Assert.True(result.TryGetValue(out var record, out _));
-        Assert.Equal(finishedAt, record.EndTime);
+        // The 10 paused minutes before finishing are trimmed off the window, not kept as padding.
+        Assert.Equal(start.AddMinutes(5), record.EndTime);
         var detail = Assert.IsType<BreastfeedDetailRecord>(record.Detail);
         Assert.Equal(5, detail.LeftMinutes);
         Assert.Equal(0, detail.RightMinutes);
@@ -780,8 +780,8 @@ public class EventServiceTests : IClassFixture<AuthApiFactory>
         using var verifyScope = _factory.Services.CreateScope();
         var db = verifyScope.ServiceProvider.GetRequiredService<AppDbContext>();
         var persisted = await db.Events.SingleAsync(ev => ev.Id == eventId, TestContext.Current.CancellationToken);
-        _ = Assert.NotNull(persisted.EndTime);
-        Assert.True((persisted.EndTime.Value - finishedAt).Duration() < TimeSpan.FromMilliseconds(1));
+        Assert.Equal(start, persisted.StartTime);
+        Assert.Equal(start.AddMinutes(5), persisted.EndTime);
         var data = JsonSerializer.Deserialize<BreastFeedData>(persisted.Data, JsonSerializerOptions.Web);
         Assert.NotNull(data);
         _ = Assert.Single(data.Segments);
