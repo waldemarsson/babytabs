@@ -1,8 +1,13 @@
 <script lang="ts">
 	import Button from './Button.svelte';
 	import OfflineIcon from './icons/OfflineIcon.svelte';
-	import { canAutoReload, markAutoReload, probeServer, watchReachability } from '$lib/reachability';
-	import { t } from '$lib/i18n/state.svelte';
+	import {
+		canAutoReload,
+		markAutoReload,
+		probeServer,
+		watchReachability
+	} from '#lib/reachability.js';
+	import { t } from '#lib/i18n/state.svelte.js';
 
 	interface Props {
 		/** Seam for tests. Recovery has to be a *full document reload*, never `goto()`: the usual

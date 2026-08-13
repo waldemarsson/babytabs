@@ -1,4 +1,4 @@
-import { csrfFetch, parseErrorMessage } from '$lib/auth';
+import { csrfFetch, parseErrorMessage } from '#lib/auth.js';
 
 const API = '/api/v1';
 

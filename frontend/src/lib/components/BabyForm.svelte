@@ -1,9 +1,9 @@
 <script lang="ts">
 	import Button from './Button.svelte';
 	import TextField from './TextField.svelte';
-	import type { AvatarColor } from '$lib/households';
-	import { appDateParts, appDateString } from '$lib/app-timezone';
-	import { t } from '$lib/i18n/state.svelte';
+	import type { AvatarColor } from '#lib/households.js';
+	import { appDateParts, appDateString } from '#lib/app-timezone.js';
+	import { t } from '#lib/i18n/state.svelte.js';
 
 	interface Props {
 		name: string;

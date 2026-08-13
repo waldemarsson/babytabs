@@ -1,16 +1,16 @@
 <script lang="ts">
 	import { goto } from '$app/navigation';
 	import { resolve } from '$app/paths';
-	import PageHeader from '$lib/components/PageHeader.svelte';
-	import Button from '$lib/components/Button.svelte';
-	import ChartsTabs from '$lib/components/ChartsTabs.svelte';
-	import WeightChart from '$lib/components/WeightChart.svelte';
-	import GrowthIcon from '$lib/components/icons/GrowthIcon.svelte';
+	import PageHeader from '#lib/components/PageHeader.svelte';
+	import Button from '#lib/components/Button.svelte';
+	import ChartsTabs from '#lib/components/ChartsTabs.svelte';
+	import WeightChart from '#lib/components/WeightChart.svelte';
+	import GrowthIcon from '#lib/components/icons/GrowthIcon.svelte';
 	import { formatBirthDate } from '#lib/format.js';
-	import { requireOnboardedBaby } from '$lib/guard';
-	import type { HouseholdBaby } from '$lib/households';
-	import { t } from '$lib/i18n/state.svelte';
-	import { listWeights, type Weight } from '$lib/weights';
+	import { requireOnboardedBaby } from '#lib/guard.js';
+	import type { HouseholdBaby } from '#lib/households.js';
+	import { t } from '#lib/i18n/state.svelte.js';
+	import { listWeights, type Weight } from '#lib/weights.js';
 
 	type Status = 'loading' | 'ready' | 'error';
 

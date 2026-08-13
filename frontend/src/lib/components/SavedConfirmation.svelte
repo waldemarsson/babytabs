@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { t } from '$lib/i18n/state.svelte';
+	import { t } from '#lib/i18n/state.svelte.js';
 
 	interface SecondaryAction {
 		label: string;

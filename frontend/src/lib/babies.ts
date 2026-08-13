@@ -1,5 +1,5 @@
-import { csrfFetch, invalidateMeCache, parseErrorMessage } from '$lib/auth';
-import { invalidateHouseholdCache, type AvatarColor, type HouseholdBaby } from '$lib/households';
+import { csrfFetch, invalidateMeCache, parseErrorMessage } from '#lib/auth.js';
+import { invalidateHouseholdCache, type AvatarColor, type HouseholdBaby } from '#lib/households.js';
 
 const API = '/api/v1';
 

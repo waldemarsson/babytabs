@@ -1,9 +1,9 @@
 <script lang="ts">
 	import { goto } from '$app/navigation';
 	import { resolve } from '$app/paths';
-	import { getMe, needsOnboarding } from '$lib/auth';
-	import { createHousehold, getCurrentHousehold } from '$lib/households';
-	import { t } from '$lib/i18n/state.svelte';
+	import { getMe, needsOnboarding } from '#lib/auth.js';
+	import { createHousehold, getCurrentHousehold } from '#lib/households.js';
+	import { t } from '#lib/i18n/state.svelte.js';
 
 	type Status = 'loading' | 'ready' | 'creating' | 'error';
 

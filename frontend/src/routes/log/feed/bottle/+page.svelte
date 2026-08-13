@@ -1,13 +1,13 @@
 <script lang="ts">
 	import { goto } from '$app/navigation';
 	import { resolve } from '$app/paths';
-	import Button from '$lib/components/Button.svelte';
-	import PageHeader from '$lib/components/PageHeader.svelte';
-	import SavedConfirmation from '$lib/components/SavedConfirmation.svelte';
-	import { getMe, needsOnboarding } from '$lib/auth';
-	import { logBottle } from '$lib/bottles';
-	import { getCurrentHousehold, type HouseholdBaby } from '$lib/households';
-	import { t } from '$lib/i18n/state.svelte';
+	import Button from '#lib/components/Button.svelte';
+	import PageHeader from '#lib/components/PageHeader.svelte';
+	import SavedConfirmation from '#lib/components/SavedConfirmation.svelte';
+	import { getMe, needsOnboarding } from '#lib/auth.js';
+	import { logBottle } from '#lib/bottles.js';
+	import { getCurrentHousehold, type HouseholdBaby } from '#lib/households.js';
+	import { t } from '#lib/i18n/state.svelte.js';
 
 	type Status = 'loading' | 'ready' | 'saving' | 'error';
 

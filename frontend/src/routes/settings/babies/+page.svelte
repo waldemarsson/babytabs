@@ -1,15 +1,15 @@
 <script lang="ts">
 	import { goto } from '$app/navigation';
 	import { resolve } from '$app/paths';
-	import Avatar from '$lib/components/Avatar.svelte';
-	import BabyForm from '$lib/components/BabyForm.svelte';
-	import PageHeader from '$lib/components/PageHeader.svelte';
-	import { requireOnboardedUser } from '$lib/guard';
-	import { addBaby } from '$lib/babies';
-	import { getCurrentHousehold, type AvatarColor, type HouseholdBaby } from '$lib/households';
+	import Avatar from '#lib/components/Avatar.svelte';
+	import BabyForm from '#lib/components/BabyForm.svelte';
+	import PageHeader from '#lib/components/PageHeader.svelte';
+	import { requireOnboardedUser } from '#lib/guard.js';
+	import { addBaby } from '#lib/babies.js';
+	import { getCurrentHousehold, type AvatarColor, type HouseholdBaby } from '#lib/households.js';
 	import { formatBabyAge, formatBirthDate } from '#lib/format.js';
-	import { appDateString } from '$lib/app-timezone';
-	import { t } from '$lib/i18n/state.svelte';
+	import { appDateString } from '#lib/app-timezone.js';
+	import { t } from '#lib/i18n/state.svelte.js';
 
 	type Status = 'loading' | 'ready' | 'error';
 

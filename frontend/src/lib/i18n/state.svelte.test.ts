@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { getAvailableLocales, getLocale, getLocaleTag, setLocale } from '$lib/i18n/state.svelte';
+import { getAvailableLocales, getLocale, getLocaleTag, setLocale } from '#lib/i18n/state.svelte.js';
 
 const STORAGE_KEY = 'babytabs-locale';
 
@@ -67,7 +67,7 @@ describe('initial locale', () => {
 	it('restores a stored locale', async () => {
 		vi.stubGlobal('localStorage', fakeStorage({ [STORAGE_KEY]: 'en' }));
 
-		const state = await import('$lib/i18n/state.svelte');
+		const state = await import('#lib/i18n/state.svelte.js');
 
 		expect(state.getLocale()).toBe('en');
 	});
@@ -75,7 +75,7 @@ describe('initial locale', () => {
 	it('falls back to en when the stored value is not a registered locale', async () => {
 		vi.stubGlobal('localStorage', fakeStorage({ [STORAGE_KEY]: 'klingon' }));
 
-		const state = await import('$lib/i18n/state.svelte');
+		const state = await import('#lib/i18n/state.svelte.js');
 
 		expect(state.getLocale()).toBe('en');
 	});

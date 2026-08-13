@@ -1,5 +1,5 @@
-import { parseErrorMessage } from '$lib/auth';
-import type { BreastfeedingDay } from '$lib/breastfeeding-chart';
+import { parseErrorMessage } from '#lib/auth.js';
+import type { BreastfeedingDay } from '#lib/breastfeeding-chart.js';
 
 const API = '/api/v1';
 

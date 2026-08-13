@@ -1,16 +1,16 @@
 <script lang="ts">
 	import { goto } from '$app/navigation';
 	import { resolve } from '$app/paths';
-	import Button from '$lib/components/Button.svelte';
-	import SavedConfirmation from '$lib/components/SavedConfirmation.svelte';
-	import MoonIcon from '$lib/components/icons/MoonIcon.svelte';
-	import { getToday } from '$lib/events';
-	import { requireOnboardedBaby } from '$lib/guard';
-	import type { HouseholdBaby } from '$lib/households';
-	import { stopSleep } from '$lib/sleep';
+	import Button from '#lib/components/Button.svelte';
+	import SavedConfirmation from '#lib/components/SavedConfirmation.svelte';
+	import MoonIcon from '#lib/components/icons/MoonIcon.svelte';
+	import { getToday } from '#lib/events.js';
+	import { requireOnboardedBaby } from '#lib/guard.js';
+	import type { HouseholdBaby } from '#lib/households.js';
+	import { stopSleep } from '#lib/sleep.js';
 	import { formatClockTime, formatDuration, formatElapsedSince } from '#lib/format.js';
-	import { isOnline } from '$lib/online.svelte';
-	import { t } from '$lib/i18n/state.svelte';
+	import { isOnline } from '#lib/online.svelte.js';
+	import { t } from '#lib/i18n/state.svelte.js';
 
 	type Status = 'loading' | 'ready';
 	type SavedSleep = { durationMinutes: number; startedAt: string; endedAt: string };

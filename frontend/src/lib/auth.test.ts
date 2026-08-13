@@ -8,7 +8,7 @@ import {
 	needsOnboarding,
 	parseErrorMessage,
 	type MeResponse
-} from '$lib/auth';
+} from '#lib/auth.js';
 
 const ANTIFORGERY_URL = '/api/v1/auth/antiforgery';
 const ME_URL = '/api/v1/auth/me';

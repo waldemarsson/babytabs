@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { render } from 'vitest-browser-svelte';
 import TodaySummaryCard from './TodaySummaryCard.svelte';
-import type { SummaryRow } from '$lib/today-view-model';
+import type { SummaryRow } from '#lib/today-view-model.js';
 
 const SLEEP: SummaryRow = { kind: 'sleep', total: '6h 42m', breakdown: '4 naps' };
 const FEED: SummaryRow = { kind: 'feed', total: '1h 05m · 180 ml', breakdown: '6 feeds' };

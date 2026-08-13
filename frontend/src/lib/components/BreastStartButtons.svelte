@@ -1,7 +1,7 @@
 <script lang="ts">
-	import Spinner from '$lib/components/Spinner.svelte';
-	import type { BreastSide } from '$lib/breastfeed';
-	import { t } from '$lib/i18n/state.svelte';
+	import Spinner from '#lib/components/Spinner.svelte';
+	import type { BreastSide } from '#lib/breastfeed.js';
+	import { t } from '#lib/i18n/state.svelte.js';
 
 	interface Props {
 		suggestedSide: BreastSide;

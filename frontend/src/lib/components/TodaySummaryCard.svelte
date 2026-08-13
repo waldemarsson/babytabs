@@ -2,8 +2,8 @@
 	import SleepIcon from './icons/SleepIcon.svelte';
 	import BottleIcon from './icons/BottleIcon.svelte';
 	import DiaperIcon from './icons/DiaperIcon.svelte';
-	import { t } from '$lib/i18n/state.svelte';
-	import type { SummaryRow } from '$lib/today-view-model';
+	import { t } from '#lib/i18n/state.svelte.js';
+	import type { SummaryRow } from '#lib/today-view-model.js';
 
 	interface Props {
 		/** Today's totals, already formatted *and filtered* by the route: one row per event type

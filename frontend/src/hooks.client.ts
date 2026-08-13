@@ -1,5 +1,5 @@
 import type { HandleClientError } from '@sveltejs/kit';
-import { isNetworkError } from '$lib/reachability';
+import { isNetworkError } from '#lib/reachability.js';
 
 /** Extracts what the thrown value actually said, or `''` when it said nothing usable.
  *

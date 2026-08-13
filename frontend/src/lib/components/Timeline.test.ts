@@ -1,8 +1,8 @@
 import { describe, expect, it, vi } from 'vitest';
 import { render } from 'vitest-browser-svelte';
 import Timeline from './Timeline.svelte';
-import type { TimelineSection } from '$lib/today-view-model';
-import type { TimelineEvent } from '$lib/types';
+import type { TimelineSection } from '#lib/today-view-model.js';
+import type { TimelineEvent } from '#lib/types.js';
 
 function event(overrides: Partial<TimelineEvent> = {}): TimelineEvent {
 	return {

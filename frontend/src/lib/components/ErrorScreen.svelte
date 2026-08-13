@@ -3,8 +3,8 @@
 	import { resolve } from '$app/paths';
 	import Button from './Button.svelte';
 	import UnreachableScreen from './UnreachableScreen.svelte';
-	import { probeServer } from '$lib/reachability';
-	import { t } from '$lib/i18n/state.svelte';
+	import { probeServer } from '#lib/reachability.js';
+	import { t } from '#lib/i18n/state.svelte.js';
 
 	interface Props {
 		/** `page.status` at the boundary. */

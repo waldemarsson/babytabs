@@ -1,12 +1,12 @@
 <script lang="ts">
 	import { goto } from '$app/navigation';
 	import { resolve } from '$app/paths';
-	import BabyForm from '$lib/components/BabyForm.svelte';
-	import { getMe, needsOnboarding } from '$lib/auth';
-	import { addBaby } from '$lib/babies';
-	import { getCurrentHousehold, type AvatarColor } from '$lib/households';
-	import { appDateString } from '$lib/app-timezone';
-	import { t } from '$lib/i18n/state.svelte';
+	import BabyForm from '#lib/components/BabyForm.svelte';
+	import { getMe, needsOnboarding } from '#lib/auth.js';
+	import { addBaby } from '#lib/babies.js';
+	import { getCurrentHousehold, type AvatarColor } from '#lib/households.js';
+	import { appDateString } from '#lib/app-timezone.js';
+	import { t } from '#lib/i18n/state.svelte.js';
 
 	type Status = 'loading' | 'ready' | 'saving' | 'error';
 

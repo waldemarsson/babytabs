@@ -1,8 +1,8 @@
 <script lang="ts">
-	import '$lib/styles/global.css';
-	import { initOnlineTracking } from '$lib/online.svelte';
-	import { isUnreachable } from '$lib/unreachable.svelte';
-	import UnreachableScreen from '$lib/components/UnreachableScreen.svelte';
+	import '#lib/styles/global.css';
+	import { initOnlineTracking } from '#lib/online.svelte.js';
+	import { isUnreachable } from '#lib/unreachable.svelte.js';
+	import UnreachableScreen from '#lib/components/UnreachableScreen.svelte';
 
 	let { children } = $props();
 

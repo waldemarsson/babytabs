@@ -3,7 +3,7 @@
 // localStorage; the Today page now owns this as page-local `$state`, rebuilt fresh on every
 // refresh.
 
-import { appHour } from '$lib/app-timezone';
+import { appHour } from '#lib/app-timezone.js';
 import type {
 	DiaperCounts,
 	EventDetailResponse,
@@ -11,8 +11,8 @@ import type {
 	FeedSummary,
 	TodayResponse,
 	VitaminDSummary
-} from '$lib/events';
-import type { HouseholdPreferences } from '$lib/households';
+} from '#lib/events.js';
+import type { HouseholdPreferences } from '#lib/households.js';
 import type {
 	ActiveBreastfeed,
 	DiaperSize,
@@ -20,7 +20,7 @@ import type {
 	EventDetail,
 	FeedDetail,
 	TimelineEvent
-} from '$lib/types';
+} from '#lib/types.js';
 
 export interface TodayViewModel {
 	// Populated from the last *completed* sleep's end time (falling back to its start time when a

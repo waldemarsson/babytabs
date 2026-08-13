@@ -1,7 +1,7 @@
 <script lang="ts">
 	import type { Snippet } from 'svelte';
-	import Spinner from '$lib/components/Spinner.svelte';
-	import { t } from '$lib/i18n/state.svelte';
+	import Spinner from '#lib/components/Spinner.svelte';
+	import { t } from '#lib/i18n/state.svelte.js';
 
 	interface Props {
 		onrefresh: () => Promise<void>;

@@ -1,5 +1,5 @@
-import { csrfFetch, parseErrorMessage } from '$lib/auth';
-import type { EventResponse } from '$lib/events';
+import { csrfFetch, parseErrorMessage } from '#lib/auth.js';
+import type { EventResponse } from '#lib/events.js';
 
 const API = '/api/v1';
 

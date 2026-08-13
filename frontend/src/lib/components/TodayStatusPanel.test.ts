@@ -1,9 +1,9 @@
 import { describe, expect, it, vi } from 'vitest';
 import { render } from 'vitest-browser-svelte';
 import TodayStatusPanel from './TodayStatusPanel.svelte';
-import type { VitaminDSummary } from '$lib/events';
-import type { TileStatus, TrackedKind } from '$lib/today-view-model';
-import type { FeedDetail } from '$lib/types';
+import type { VitaminDSummary } from '#lib/events.js';
+import type { TileStatus, TrackedKind } from '#lib/today-view-model.js';
+import type { FeedDetail } from '#lib/types.js';
 
 /** Every kind enabled — what a household that tracks all four sends, and the baseline the
  *  pre-preferences cases below were written against. */

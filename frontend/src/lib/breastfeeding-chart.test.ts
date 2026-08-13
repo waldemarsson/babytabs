@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { buildBreastfeedingChart, type BreastfeedingDay } from '$lib/breastfeeding-chart';
+import { buildBreastfeedingChart, type BreastfeedingDay } from '#lib/breastfeeding-chart.js';
 
 const WIDTH = 300;
 const HEIGHT = 150;

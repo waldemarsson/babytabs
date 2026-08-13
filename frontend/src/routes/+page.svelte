@@ -1,15 +1,15 @@
 <script lang="ts">
 	import { goto } from '$app/navigation';
 	import { resolve } from '$app/paths';
-	import Avatar from '$lib/components/Avatar.svelte';
-	import OfflineBanner from '$lib/components/OfflineBanner.svelte';
-	import PullToRefresh from '$lib/components/PullToRefresh.svelte';
-	import Timeline from '$lib/components/Timeline.svelte';
-	import TodayStatusPanel from '$lib/components/TodayStatusPanel.svelte';
-	import TodaySummaryCard from '$lib/components/TodaySummaryCard.svelte';
-	import SleepIcon from '$lib/components/icons/SleepIcon.svelte';
-	import BreastIcon from '$lib/components/icons/BreastIcon.svelte';
-	import ChartsIcon from '$lib/components/icons/GrowthIcon.svelte';
+	import Avatar from '#lib/components/Avatar.svelte';
+	import OfflineBanner from '#lib/components/OfflineBanner.svelte';
+	import PullToRefresh from '#lib/components/PullToRefresh.svelte';
+	import Timeline from '#lib/components/Timeline.svelte';
+	import TodayStatusPanel from '#lib/components/TodayStatusPanel.svelte';
+	import TodaySummaryCard from '#lib/components/TodaySummaryCard.svelte';
+	import SleepIcon from '#lib/components/icons/SleepIcon.svelte';
+	import BreastIcon from '#lib/components/icons/BreastIcon.svelte';
+	import ChartsIcon from '#lib/components/icons/GrowthIcon.svelte';
 	import {
 		formatBabyAge,
 		formatDiaperBreakdown,
@@ -21,15 +21,15 @@
 		formatSleepTotal,
 		greeting
 	} from '#lib/format.js';
-	import { invalidateMeCache } from '$lib/auth';
-	import { requireOnboardedBaby } from '$lib/guard';
+	import { invalidateMeCache } from '#lib/auth.js';
+	import { requireOnboardedBaby } from '#lib/guard.js';
 	import {
 		getCurrentHousehold,
 		invalidateHouseholdCache,
 		type HouseholdBaby,
 		type HouseholdPreferences
-	} from '$lib/households';
-	import { deleteEvent, getEvents, getToday, type EventResponse } from '$lib/events';
+	} from '#lib/households.js';
+	import { deleteEvent, getEvents, getToday, type EventResponse } from '#lib/events.js';
 	import {
 		buildDailyTotals,
 		buildTodayViewModel,
@@ -41,13 +41,13 @@
 		type SummaryRow,
 		type TileStatus,
 		type TodayViewModel
-	} from '$lib/today-view-model';
-	import { appDateString, timelineDates } from '$lib/app-timezone';
-	import type { EventDetail, FeedDetail } from '$lib/types';
-	import { startSleep, stopSleep } from '$lib/sleep';
-	import { logVitaminD, logVitaminDWithRecovery } from '$lib/vitamin-d';
-	import { isOnline } from '$lib/online.svelte';
-	import { t } from '$lib/i18n/state.svelte';
+	} from '#lib/today-view-model.js';
+	import { appDateString, timelineDates } from '#lib/app-timezone.js';
+	import type { EventDetail, FeedDetail } from '#lib/types.js';
+	import { startSleep, stopSleep } from '#lib/sleep.js';
+	import { logVitaminD, logVitaminDWithRecovery } from '#lib/vitamin-d.js';
+	import { isOnline } from '#lib/online.svelte.js';
+	import { t } from '#lib/i18n/state.svelte.js';
 
 	type Status = 'loading' | 'ready';
 

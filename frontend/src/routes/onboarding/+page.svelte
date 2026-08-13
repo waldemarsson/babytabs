@@ -1,11 +1,11 @@
 <script lang="ts">
 	import { goto } from '$app/navigation';
 	import { resolve } from '$app/paths';
-	import Button from '$lib/components/Button.svelte';
-	import TextField from '$lib/components/TextField.svelte';
-	import { getMe, needsOnboarding, updateMe } from '$lib/auth';
-	import { getCurrentHousehold } from '$lib/households';
-	import { getLocale, t } from '$lib/i18n/state.svelte';
+	import Button from '#lib/components/Button.svelte';
+	import TextField from '#lib/components/TextField.svelte';
+	import { getMe, needsOnboarding, updateMe } from '#lib/auth.js';
+	import { getCurrentHousehold } from '#lib/households.js';
+	import { getLocale, t } from '#lib/i18n/state.svelte.js';
 
 	type Status = 'loading' | 'idle' | 'saving' | 'error';
 

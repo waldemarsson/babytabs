@@ -1,8 +1,8 @@
 // Shared cross-domain types for event details, the Today timeline, and breastfeed sessions.
-// Relocated from the now-retired `$lib/mock/state.svelte` (R11) — verbatim shapes, just moved so
+// Relocated from the now-retired `#lib/mock/state.svelte` (R11) — verbatim shapes, just moved so
 // they have a home independent of any mock/demo state.
 
-import type { BreastSideName } from '$lib/events';
+import type { BreastSideName } from '#lib/events.js';
 
 export type DiaperType = 'pee' | 'poop' | 'both' | 'empty';
 export type DiaperSize = 'small' | 'large';

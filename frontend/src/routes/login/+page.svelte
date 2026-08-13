@@ -1,11 +1,11 @@
 <script lang="ts">
 	import { goto } from '$app/navigation';
 	import { resolve } from '$app/paths';
-	import Button from '$lib/components/Button.svelte';
-	import TextField from '$lib/components/TextField.svelte';
-	import { requestLoginCode, verifyLoginCode } from '$lib/auth';
-	import { postLoginPath } from '$lib/post-login';
-	import { t } from '$lib/i18n/state.svelte';
+	import Button from '#lib/components/Button.svelte';
+	import TextField from '#lib/components/TextField.svelte';
+	import { requestLoginCode, verifyLoginCode } from '#lib/auth.js';
+	import { postLoginPath } from '#lib/post-login.js';
+	import { t } from '#lib/i18n/state.svelte.js';
 
 	type Screen = 'form' | 'sent';
 

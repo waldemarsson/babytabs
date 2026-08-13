@@ -1,11 +1,11 @@
 <script lang="ts">
 	import { goto } from '$app/navigation';
 	import { resolve } from '$app/paths';
-	import BreastStartButtons from '$lib/components/BreastStartButtons.svelte';
-	import Button from '$lib/components/Button.svelte';
-	import PageHeader from '$lib/components/PageHeader.svelte';
-	import SavedConfirmation from '$lib/components/SavedConfirmation.svelte';
-	import Spinner from '$lib/components/Spinner.svelte';
+	import BreastStartButtons from '#lib/components/BreastStartButtons.svelte';
+	import Button from '#lib/components/Button.svelte';
+	import PageHeader from '#lib/components/PageHeader.svelte';
+	import SavedConfirmation from '#lib/components/SavedConfirmation.svelte';
+	import Spinner from '#lib/components/Spinner.svelte';
 	import {
 		startBreastfeed,
 		switchBreastfeedSide,
@@ -15,13 +15,13 @@
 		takeStartedSession,
 		type BreastSessionResponse,
 		type BreastSide
-	} from '$lib/breastfeed';
-	import { getToday, type TodayResponse } from '$lib/events';
-	import { requireOnboardedBaby } from '$lib/guard';
-	import type { HouseholdBaby } from '$lib/households';
+	} from '#lib/breastfeed.js';
+	import { getToday, type TodayResponse } from '#lib/events.js';
+	import { requireOnboardedBaby } from '#lib/guard.js';
+	import type { HouseholdBaby } from '#lib/households.js';
 	import { formatDuration, formatTimer, sortedBreastSides } from '#lib/format.js';
-	import { isOnline } from '$lib/online.svelte';
-	import { t } from '$lib/i18n/state.svelte';
+	import { isOnline } from '#lib/online.svelte.js';
+	import { t } from '#lib/i18n/state.svelte.js';
 
 	type Status = 'loading' | 'ready';
 	type Step = 'side' | 'active' | 'saved';

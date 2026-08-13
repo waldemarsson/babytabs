@@ -1,5 +1,5 @@
-import { csrfFetch, parseErrorMessage } from '$lib/auth';
-import type { DiaperSize, DiaperType } from '$lib/types';
+import { csrfFetch, parseErrorMessage } from '#lib/auth.js';
+import type { DiaperSize, DiaperType } from '#lib/types.js';
 
 const API = '/api/v1';
 

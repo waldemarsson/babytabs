@@ -1,15 +1,15 @@
 <script lang="ts">
 	import { goto } from '$app/navigation';
 	import { resolve } from '$app/paths';
-	import PageHeader from '$lib/components/PageHeader.svelte';
-	import SavedConfirmation from '$lib/components/SavedConfirmation.svelte';
-	import Spinner from '$lib/components/Spinner.svelte';
-	import { getMe, needsOnboarding } from '$lib/auth';
-	import { getCurrentHousehold, type HouseholdBaby } from '$lib/households';
-	import { DIAPER_VARIATIONS, logDiaper } from '$lib/diapers';
-	import type { DiaperVariation } from '$lib/types';
+	import PageHeader from '#lib/components/PageHeader.svelte';
+	import SavedConfirmation from '#lib/components/SavedConfirmation.svelte';
+	import Spinner from '#lib/components/Spinner.svelte';
+	import { getMe, needsOnboarding } from '#lib/auth.js';
+	import { getCurrentHousehold, type HouseholdBaby } from '#lib/households.js';
+	import { DIAPER_VARIATIONS, logDiaper } from '#lib/diapers.js';
+	import type { DiaperVariation } from '#lib/types.js';
 	import { formatDiaperType } from '#lib/format.js';
-	import { t } from '$lib/i18n/state.svelte';
+	import { t } from '#lib/i18n/state.svelte.js';
 
 	type Status = 'loading' | 'ready' | 'saving' | 'error';
 

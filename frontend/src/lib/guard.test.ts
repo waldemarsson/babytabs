@@ -1,9 +1,9 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { goto } from '$app/navigation';
-import { getMe, type MeResponse } from '$lib/auth';
-import { getCurrentHousehold, type HouseholdResponse } from '$lib/households';
-import { requireOnboardedBaby, requireOnboardedUser } from '$lib/guard';
-import { clearUnreachable, isUnreachable } from '$lib/unreachable.svelte';
+import { getMe, type MeResponse } from '#lib/auth.js';
+import { getCurrentHousehold, type HouseholdResponse } from '#lib/households.js';
+import { requireOnboardedBaby, requireOnboardedUser } from '#lib/guard.js';
+import { clearUnreachable, isUnreachable } from '#lib/unreachable.svelte.js';
 
 vi.mock('$app/navigation', () => ({ goto: vi.fn() }));
 
@@ -13,11 +13,11 @@ vi.mock('$app/paths', () => ({ resolve: (path: string) => path }));
 
 // Only the two reads the guards branch on are mocked; `needsOnboarding` stays real, since it is
 // part of the decision under test.
-vi.mock('$lib/auth', async (importOriginal) => ({
-	...(await importOriginal<typeof import('$lib/auth')>()),
+vi.mock('#lib/auth.js', async (importOriginal) => ({
+	...(await importOriginal<typeof import('#lib/auth.js')>()),
 	getMe: vi.fn()
 }));
-vi.mock('$lib/households', () => ({ getCurrentHousehold: vi.fn() }));
+vi.mock('#lib/households.js', () => ({ getCurrentHousehold: vi.fn() }));
 
 const gotoMock = vi.mocked(goto);
 const getMeMock = vi.mocked(getMe);
