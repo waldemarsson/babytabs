@@ -217,9 +217,19 @@ Two paths reach the same recovery screen (`#lib/components/UnreachableScreen.sve
 neither can reach the other:
 - `src/routes/+error.svelte` for anything SvelteKit's boundary catches, e.g. a failed route-chunk
   import. `src/hooks.client.ts` exists to preserve the real error message, which a production build
-  otherwise replaces with the literal `"Internal Error"`.
+  otherwise replaces with the literal `"Internal Error"`. It does that **only** for errors thrown by
+  app code (`kind: 'unknown'`). SvelteKit also routes its own errors through the hook — a 404 is
+  `kind: 'framework'`, an `error()` call is `kind: 'app'` — and those already carry a safe message,
+  so the hook returns no `message` for them and SvelteKit's own is inherited. Returning one there
+  overwrites a 404's `"Not Found"` with an empty string, which is how the error screen ends up
+  reading `404 · No further detail`.
 - `src/routes/+layout.svelte`, via the `#lib/unreachable.svelte.js` flag, for the route guards — their
   failures are rejected promises inside component lifecycle, which no error boundary sees.
+
+Verifying this by hand needs the production origin (the backend serving `wwwroot`), **not**
+`vite dev`: with the backend stopped, the dev server answers `/api` itself with a proxy error, so
+the failure looks like a server that replied, `isNetworkError` is correctly `false`, and the guards
+redirect to `/login` instead of raising the outage screen. That is a dev-proxy artifact, not a bug.
 
 Error wording is only ever a hint (it varies per browser engine); both paths confirm with a live
 probe before showing the outage screen. Recovery is a full `location.reload()`, never `goto()` — a
