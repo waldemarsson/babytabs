@@ -20,7 +20,7 @@
 		formatRelativeTime,
 		formatSleepTotal,
 		greeting
-	} from '$lib/format';
+	} from '#lib/format.js';
 	import { invalidateMeCache } from '$lib/auth';
 	import { requireOnboardedBaby } from '$lib/guard';
 	import {

@@ -6,8 +6,8 @@ import {
 	toRequestSegments,
 	validateSegments,
 	type EditableSegment
-} from '$lib/breastfeed-segments';
-import { toDatetimeLocalValue } from '$lib/format';
+} from '#lib/breastfeed-segments.js';
+import { toDatetimeLocalValue } from '#lib/format.js';
 
 function segment(
 	side: EditableSegment['side'],
@@ -233,7 +233,7 @@ describe('summarizeSegments', () => {
 // zone and every screen fails to boot. Importing it first here is what makes that observable.
 describe('locale dictionary independence', () => {
 	it('builds its segment error strings without importing this module', async () => {
-		const { en } = await import('$lib/i18n/locales/en');
+		const { en } = await import('#lib/i18n/locales/en.js');
 		expect(en.log.breastfeed.errors.overMax(MAX_SEGMENTS)).toContain(String(MAX_SEGMENTS));
 	});
 });

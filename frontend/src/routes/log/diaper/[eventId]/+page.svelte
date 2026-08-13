@@ -8,7 +8,7 @@
 	import { getMe, needsOnboarding } from '$lib/auth';
 	import { DIAPER_VARIATIONS, diaperVariationToRequest } from '$lib/diapers';
 	import { editEvent } from '$lib/events';
-	import { formatDiaperType } from '$lib/format';
+	import { formatDiaperType } from '#lib/format.js';
 	import { getCurrentHousehold, type HouseholdBaby } from '$lib/households';
 	import type { DiaperVariation } from '$lib/types';
 	import { t } from '$lib/i18n/state.svelte';

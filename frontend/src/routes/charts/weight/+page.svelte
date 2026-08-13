@@ -6,7 +6,7 @@
 	import ChartsTabs from '$lib/components/ChartsTabs.svelte';
 	import WeightChart from '$lib/components/WeightChart.svelte';
 	import GrowthIcon from '$lib/components/icons/GrowthIcon.svelte';
-	import { formatBirthDate } from '$lib/format';
+	import { formatBirthDate } from '#lib/format.js';
 	import { requireOnboardedBaby } from '$lib/guard';
 	import type { HouseholdBaby } from '$lib/households';
 	import { t } from '$lib/i18n/state.svelte';

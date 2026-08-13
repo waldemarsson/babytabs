@@ -1,8 +1,8 @@
 <script lang="ts">
-	import { buildBreastfeedingChart } from '$lib/breastfeeding-chart';
-	import type { BreastfeedingDay } from '$lib/breastfeeding-chart';
-	import { formatDuration } from '$lib/format';
-	import { t } from '$lib/i18n/state.svelte';
+	import { buildBreastfeedingChart } from '#lib/breastfeeding-chart.js';
+	import type { BreastfeedingDay } from '#lib/breastfeeding-chart.js';
+	import { formatDuration } from '#lib/format.js';
+	import { t } from '#lib/i18n/state.svelte.js';
 
 	interface Props {
 		days: BreastfeedingDay[];

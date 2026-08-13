@@ -8,7 +8,7 @@
 	import { getCurrentHousehold, type HouseholdBaby } from '$lib/households';
 	import { DIAPER_VARIATIONS, logDiaper } from '$lib/diapers';
 	import type { DiaperVariation } from '$lib/types';
-	import { formatDiaperType } from '$lib/format';
+	import { formatDiaperType } from '#lib/format.js';
 	import { t } from '$lib/i18n/state.svelte';
 
 	type Status = 'loading' | 'ready' | 'saving' | 'error';

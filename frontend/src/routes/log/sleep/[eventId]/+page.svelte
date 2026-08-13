@@ -12,7 +12,7 @@
 		formatDuration,
 		toDatetimeLocalValue,
 		fromDatetimeLocalValue
-	} from '$lib/format';
+	} from '#lib/format.js';
 	import { getCurrentHousehold, type HouseholdBaby } from '$lib/households';
 	import { t } from '$lib/i18n/state.svelte';
 

@@ -5,7 +5,7 @@
 	import DiaperIcon from '$lib/components/icons/DiaperIcon.svelte';
 	import BreastIcon from '$lib/components/icons/BreastIcon.svelte';
 	import VitaminDIcon from '$lib/components/icons/VitaminDIcon.svelte';
-	import { formatEventDescription, formatEventTime } from '$lib/format';
+	import { formatEventDescription, formatEventTime } from '#lib/format.js';
 	import type { TimelineSection } from '$lib/today-view-model';
 	import type { EventDetail } from '$lib/types';
 	import { t } from '$lib/i18n/state.svelte';

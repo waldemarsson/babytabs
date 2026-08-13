@@ -19,7 +19,7 @@
 	import { getToday, type TodayResponse } from '$lib/events';
 	import { requireOnboardedBaby } from '$lib/guard';
 	import type { HouseholdBaby } from '$lib/households';
-	import { formatDuration, formatTimer, sortedBreastSides } from '$lib/format';
+	import { formatDuration, formatTimer, sortedBreastSides } from '#lib/format.js';
 	import { isOnline } from '$lib/online.svelte';
 	import { t } from '$lib/i18n/state.svelte';
 

@@ -6,7 +6,7 @@
 	import BreastIcon from './icons/BreastIcon.svelte';
 	import DiaperIcon from './icons/DiaperIcon.svelte';
 	import VitaminDIcon from './icons/VitaminDIcon.svelte';
-	import { formatClockTime } from '$lib/format';
+	import { formatClockTime } from '#lib/format.js';
 	import { t } from '$lib/i18n/state.svelte';
 	import type { VitaminDSummary } from '$lib/events';
 	import type { TileStatus, TrackedKind } from '$lib/today-view-model';

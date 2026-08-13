@@ -7,7 +7,7 @@
 	import { requireOnboardedUser } from '$lib/guard';
 	import { addBaby } from '$lib/babies';
 	import { getCurrentHousehold, type AvatarColor, type HouseholdBaby } from '$lib/households';
-	import { formatBabyAge, formatBirthDate } from '$lib/format';
+	import { formatBabyAge, formatBirthDate } from '#lib/format.js';
 	import { appDateString } from '$lib/app-timezone';
 	import { t } from '$lib/i18n/state.svelte';
 

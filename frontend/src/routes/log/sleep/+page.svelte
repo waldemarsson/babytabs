@@ -8,7 +8,7 @@
 	import { requireOnboardedBaby } from '$lib/guard';
 	import type { HouseholdBaby } from '$lib/households';
 	import { stopSleep } from '$lib/sleep';
-	import { formatClockTime, formatDuration, formatElapsedSince } from '$lib/format';
+	import { formatClockTime, formatDuration, formatElapsedSince } from '#lib/format.js';
 	import { isOnline } from '$lib/online.svelte';
 	import { t } from '$lib/i18n/state.svelte';
 

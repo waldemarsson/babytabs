@@ -1,5 +1,5 @@
-import type { BreastSegment, BreastSideName } from '$lib/events';
-import { fromDatetimeLocalValue, toDatetimeLocalValue } from '$lib/format';
+import type { BreastSegment, BreastSideName } from '#lib/events.js';
+import { fromDatetimeLocalValue, toDatetimeLocalValue } from '#lib/format.js';
 
 /** An editor row. Both times are `datetime-local` input values (`YYYY-MM-DDTHH:mm`), not ISO —
  *  they are whatever is currently in the two inputs, including empty while a new row is half

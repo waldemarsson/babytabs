@@ -16,7 +16,7 @@
 		type SegmentValidationError
 	} from '$lib/breastfeed-segments';
 	import { editEvent, getEvents, type BreastSideName, type EventResponse } from '$lib/events';
-	import { formatClockTime, formatDuration, fromDatetimeLocalValue } from '$lib/format';
+	import { formatClockTime, formatDuration, fromDatetimeLocalValue } from '#lib/format.js';
 	import { getCurrentHousehold, type HouseholdBaby } from '$lib/households';
 	import { t } from '$lib/i18n/state.svelte';
 
