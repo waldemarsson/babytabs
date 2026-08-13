@@ -32,6 +32,17 @@ cross-component (like the active locale).
 
 ## Effects
 
-Use `$effect` for side effects tied to component lifecycle (auth-gate redirects, event listeners,
-intervals) and always return a cleanup function when you register a listener/timer/interval — see
-`src/routes/+page.svelte`'s `online`/`offline` listener effect and its `setInterval` effect.
+Use `$effect` for side effects tied to component lifecycle (auth-gate redirects, intervals,
+polling watchers) and always return a cleanup function when you register a timer/interval — see
+`src/routes/+page.svelte`'s `setInterval` effect and `UnreachableScreen.svelte`'s reachability
+watcher.
+
+**Don't register `window`/`document` listeners from inside an `$effect`.** Declare them instead:
+`<svelte:window onpageshow={...} />`, `<svelte:document onvisibilitychange={...} />`, and
+`<svelte:window bind:online={get, set} />` for connectivity — Svelte owns registration and
+teardown, so there is no cleanup function to forget. The root layout and Today both use this
+shape.
+
+The one exception is a listener that needs options `<svelte:*>` cannot express: `PullToRefresh.svelte`
+registers its touch listeners with `{ passive: false }` because `preventDefault()` has no effect on
+a passive listener. Take the exception only for a reason of that kind, and say so in a comment.
