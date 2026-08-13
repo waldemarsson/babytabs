@@ -201,7 +201,7 @@
 </script>
 
 {#if status !== 'loading' && baby}
-	<div class="screen" class:saved-screen={status === 'saved'}>
+	<div class={['screen', { 'saved-screen': status === 'saved' }]}>
 		{#if status === 'saved'}
 			<SavedConfirmation
 				accentColor="var(--color-peach)"
@@ -229,8 +229,7 @@
 							<div class="sides" role="group" aria-label={t().log.breastfeed.segmentsLabel}>
 								<button
 									type="button"
-									class="side"
-									class:selected={segment.side === 'left'}
+									class={['side', { selected: segment.side === 'left' }]}
 									aria-pressed={segment.side === 'left'}
 									disabled={status === 'saving'}
 									onclick={() => setSide(index, 'left')}
@@ -239,8 +238,7 @@
 								</button>
 								<button
 									type="button"
-									class="side"
-									class:selected={segment.side === 'right'}
+									class={['side', { selected: segment.side === 'right' }]}
 									aria-pressed={segment.side === 'right'}
 									disabled={status === 'saving'}
 									onclick={() => setSide(index, 'right')}

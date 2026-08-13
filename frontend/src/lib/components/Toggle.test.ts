@@ -21,6 +21,18 @@ describe('Toggle', () => {
 		await expect.element(screen.getByRole('switch')).toHaveAttribute('aria-checked', expected);
 	});
 
+	it.each([[true], [false]])(
+		'skins the track as on=%s, which is what actually moves the thumb',
+		async (checked) => {
+			// `aria-checked` above covers what assistive tech announces; this covers what a sighted
+			// user sees, which is carried entirely by the class on the track.
+			await render(Toggle, { checked, label: 'Sleep', onchange: vi.fn() });
+
+			const track = document.querySelector('.toggle-track');
+			expect(track?.classList.contains('on')).toBe(checked);
+		}
+	);
+
 	it('reports the value it is moving to, not the one it had', async () => {
 		// The caller saves whatever arrives here, so an off-by-one negation would silently persist
 		// the opposite of what the caregiver tapped.

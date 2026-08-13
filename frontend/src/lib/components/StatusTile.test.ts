@@ -80,3 +80,24 @@ describe('StatusTile warning', () => {
 		expect(el.querySelector('.spinner')).not.toBeNull();
 	});
 });
+
+describe('StatusTile primary', () => {
+	// The two branches carry overlapping conditional classes, and the inert one is the easier
+	// place to drop a skin by accident, so both are asserted rather than just the tappable one.
+	it.each([
+		['button branch', { onclick: () => {} }, 'BUTTON'],
+		['inert div branch', {}, 'DIV']
+	])('applies the primary skin on the %s', async (_name, extra, tagName) => {
+		await render(StatusTile, props({ ...extra, primary: true }));
+
+		const el = tile();
+		expect(el.tagName).toBe(tagName);
+		expect(el.classList.contains('primary')).toBe(true);
+	});
+
+	it('leaves the primary skin off when the flag is unset', async () => {
+		await render(StatusTile, props({ onclick: () => {} }));
+
+		expect(tile().classList.contains('primary')).toBe(false);
+	});
+});

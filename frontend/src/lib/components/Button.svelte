@@ -29,13 +29,11 @@
 
 <button
 	{type}
-	class={variant}
-	class:pending
-	class:full-width={fullWidth}
+	class={[variant, { pending, 'full-width': fullWidth }]}
 	disabled={disabled || pending}
 	{onclick}
 >
-	<span class:sr-only={pending}>
+	<span class={{ 'sr-only': pending }}>
 		{@render children()}
 	</span>
 	{#if pending}

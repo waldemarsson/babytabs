@@ -31,6 +31,15 @@ describe('Button', () => {
 			const screen = await render(Button, { pending: true, children: label('Save') });
 
 			await expect.element(screen.getByRole('button')).toHaveTextContent('Save');
+			// "Hidden visually" is carried by the class alone — without it the label and the
+			// spinner would render on top of each other.
+			expect(document.querySelector('.sr-only')?.textContent).toContain('Save');
+		});
+
+		it('leaves the label visible when the button is idle', async () => {
+			await render(Button, { children: label('Save') });
+
+			expect(document.querySelector('.sr-only')).toBeNull();
 		});
 	});
 

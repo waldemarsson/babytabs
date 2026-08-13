@@ -101,7 +101,7 @@
 </script>
 
 {#if status !== 'loading' && baby}
-	<div class="screen" class:saved-screen={savedAmount}>
+	<div class={['screen', { 'saved-screen': savedAmount }]}>
 		{#if savedAmount}
 			<SavedConfirmation
 				accentColor="var(--color-peach)"
@@ -119,8 +119,7 @@
 			<div class="grid">
 				{#each PRESET_AMOUNTS as amount (amount)}
 					<button
-						class="tile"
-						class:selected={selectedAmount === amount}
+						class={['tile', { selected: selectedAmount === amount }]}
 						disabled={status === 'saving'}
 						onclick={() => selectPreset(amount)}
 					>

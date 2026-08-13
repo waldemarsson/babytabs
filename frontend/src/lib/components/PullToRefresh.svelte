@@ -142,8 +142,7 @@
 </script>
 
 <div
-	class="pull-indicator"
-	class:snapping={!dragging}
+	class={['pull-indicator', { snapping: !dragging }]}
 	style:height="{pullDistance}px"
 	style:opacity={Math.min(pullDistance / TRIGGER_PX, 1)}
 	aria-hidden="true"

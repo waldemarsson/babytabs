@@ -120,7 +120,7 @@
 
 	<div class="field">
 		<span class="field-label">{t().onboarding.baby.birthDateLabel}</span>
-		<div class="birthdate" class:invalid={dateError !== null}>
+		<div class={['birthdate', { invalid: dateError !== null }]}>
 			<select class="segment" bind:value={day} disabled={pending}>
 				{#each days as d (d)}
 					<option value={d}>{String(d).padStart(2, '0')}</option>
@@ -148,8 +148,7 @@
 			{#each AVATAR_COLORS as c (c.value)}
 				<button
 					type="button"
-					class="swatch"
-					class:selected={avatarColor === c.value}
+					class={['swatch', { selected: avatarColor === c.value }]}
 					style:background={c.hex}
 					style:box-shadow={avatarColor === c.value ? `0 0 0 3px ${c.ring}` : 'none'}
 					aria-label={t().onboarding.baby.avatarColorNames[c.value]}

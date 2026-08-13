@@ -118,7 +118,7 @@
 </script>
 
 {#if status !== 'loading' && baby}
-	<div class="screen" class:saved-screen={status === 'saved'}>
+	<div class={['screen', { 'saved-screen': status === 'saved' }]}>
 		{#if status === 'saved' && savedVariation}
 			<SavedConfirmation
 				accentColor="var(--color-sage)"
@@ -138,9 +138,13 @@
 			<div class="grid">
 				{#each DIAPER_VARIATIONS as variation (`${variation.diaperType}-${variation.size ?? 'empty'}`)}
 					<button
-						class="tile"
-						class:selected={selected.diaperType === variation.diaperType &&
-							selected.size === variation.size}
+						class={[
+							'tile',
+							{
+								selected:
+									selected.diaperType === variation.diaperType && selected.size === variation.size
+							}
+						]}
 						aria-label={formatDiaperType(variation.diaperType, variation.size)}
 						disabled={status === 'saving'}
 						onclick={() => (selected = variation)}

@@ -90,7 +90,7 @@
 </script>
 
 {#if status === 'ready' && baby}
-	<div class="screen" class:saved-screen={step === 'saved'}>
+	<div class={['screen', { 'saved-screen': step === 'saved' }]}>
 		{#if step === 'active' && activeSleepStartedAt}
 			<div class="content">
 				<div class="icon-outer">

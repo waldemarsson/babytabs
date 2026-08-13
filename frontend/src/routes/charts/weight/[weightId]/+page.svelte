@@ -106,7 +106,7 @@
 </script>
 
 {#if status !== 'loading' && baby}
-	<div class="screen" class:saved-screen={status === 'saved'}>
+	<div class={['screen', { 'saved-screen': status === 'saved' }]}>
 		{#if status === 'saved' && savedGrams}
 			<SavedConfirmation
 				accentColor="var(--color-sage)"

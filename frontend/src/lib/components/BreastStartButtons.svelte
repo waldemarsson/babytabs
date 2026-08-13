@@ -33,8 +33,12 @@
 </div>
 <div class="start-buttons">
 	{#each orderedSides as side, index (side)}
-		<button class="start-btn" class:primary={index === 0} {disabled} onclick={() => onstart(side)}>
-			<span class:sr-only={startingSide === side}>{startLabel(side)}</span>
+		<button
+			class={['start-btn', { primary: index === 0 }]}
+			{disabled}
+			onclick={() => onstart(side)}
+		>
+			<span class={{ 'sr-only': startingSide === side }}>{startLabel(side)}</span>
 			{#if startingSide === side}
 				<Spinner color={index === 0 ? 'var(--color-sage-text-on)' : 'var(--color-text-primary)'} />
 			{/if}

@@ -248,7 +248,7 @@
 </script>
 
 {#if status === 'ready' && baby}
-	<div class="screen" class:saved-screen={step === 'saved'}>
+	<div class={['screen', { 'saved-screen': step === 'saved' }]}>
 		{#if step === 'side'}
 			<PageHeader
 				title={t().log.breastfeed.sideTitle}
@@ -268,7 +268,7 @@
 			<div class="title">{t().log.breastfeed.activeTitle}</div>
 			<div class="subtitle">{t().log.breastfeed.total(formatDuration(totalMinutes * 60_000))}</div>
 
-			<div class="current-side-card" class:paused={session.isPaused}>
+			<div class={['current-side-card', { paused: session.isPaused }]}>
 				<div class="current-side-label">
 					{session.isPaused ? t().log.breastfeed.pausedLabel : t().log.breastfeed.currentSideLabel}
 				</div>
@@ -316,7 +316,7 @@
 			<div class="bottom-row">
 				{#if !session.isPaused}
 					<button class="switch-btn" disabled={!online || anyActionPending} onclick={handleSwitch}>
-						<span class:sr-only={switchPending}>
+						<span class={{ 'sr-only': switchPending }}>
 							{t().log.breastfeed.switchTo(
 								sideLabel(session.currentSide === 'left' ? 'right' : 'left')
 							)}
