@@ -1,21 +1,45 @@
 {
-	"extends": "./.svelte-kit/tsconfig.json",
+	"extends": "$app/tsconfig",
 	"compilerOptions": {
+		// Everything else (allowJs/checkJs, esModuleInterop, resolveJsonModule, skipLibCheck,
+		// moduleResolution, verbatimModuleSyntax, isolatedModules, ...) now comes from the
+		// generated `$app/tsconfig` (node_modules/$app/tsconfig.json) — only the options this repo
+		// adds on top of that baseline live here.
 		"rewriteRelativeImportExtensions": true,
-		"allowJs": true,
-		"checkJs": true,
-		"esModuleInterop": true,
-		"forceConsistentCasingInFileNames": true,
-		"resolveJsonModule": true,
-		"skipLibCheck": true,
 		"sourceMap": true,
 		"strict": true,
-		"noUncheckedIndexedAccess": true,
-		"moduleResolution": "bundler"
-	}
-	// Path aliases are handled by https://svelte.dev/docs/kit/configuration#alias
-	// except $lib which is handled by https://svelte.dev/docs/kit/configuration#files
-	//
-	// To make changes to top-level options such as include and exclude, we recommend extending
-	// the generated config; see https://svelte.dev/docs/kit/configuration#typescript
+		"noUncheckedIndexedAccess": true
+	},
+	// `$app/tsconfig` deliberately ships no include/exclude of its own — every consumer's file
+	// layout differs — so this repo supplies the equivalent of what `svelte-kit sync` used to bake
+	// into `.svelte-kit/tsconfig.json` before SvelteKit 3, paths adjusted to be relative to this
+	// file instead of `.svelte-kit/`. `scripts/**` is deliberately not included here: it's covered
+	// by `npm test` and ESLint, not svelte-check, matching its scope before this migration.
+	"include": [
+		".svelte-kit/ambient.d.ts",
+		".svelte-kit/env.d.ts",
+		".svelte-kit/non-ambient.d.ts",
+		".svelte-kit/types/**/$types.d.ts",
+		"vite.config.ts",
+		"src/**/*.js",
+		"src/**/*.ts",
+		"src/**/*.svelte",
+		"test/**/*.js",
+		"test/**/*.ts",
+		"test/**/*.svelte",
+		"tests/**/*.js",
+		"tests/**/*.ts",
+		"tests/**/*.svelte"
+	],
+	"exclude": [
+		"node_modules/**",
+		"src/service-worker.js",
+		"src/service-worker/**/*.js",
+		"src/service-worker.ts",
+		"src/service-worker/**/*.ts",
+		"src/service-worker.d.ts",
+		"src/service-worker/**/*.d.ts"
+	]
+	// Path aliases are handled by https://svelte.dev/docs/kit/configuration#alias;
+	// `#lib` is handled by the `imports` map in package.json, not by tsconfig `paths`.
 }
