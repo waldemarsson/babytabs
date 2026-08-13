@@ -1,4 +1,4 @@
-import type { HandleClientError } from '@sveltejs/kit';
+import type { HandleClientError } from '@sveltejs/kit/hooks';
 import { isNetworkError } from '#lib/reachability.js';
 
 /** Extracts what the thrown value actually said, or `''` when it said nothing usable.

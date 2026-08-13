@@ -441,7 +441,8 @@
 				size: event.detail.size ?? '',
 				notes: event.notes ?? ''
 			});
-			goto(resolve(`/log/diaper/${eventId}?${query.toString()}`));
+			const target = `${resolve('/log/diaper/[eventId]', { eventId })}?${query.toString()}`;
+			goto(target);
 			return;
 		}
 
@@ -451,7 +452,8 @@
 				amountMl: String(event.detail.amountMl),
 				notes: event.notes ?? ''
 			});
-			goto(resolve(`/log/feed/${eventId}?${query.toString()}`));
+			const target = `${resolve('/log/feed/[eventId]', { eventId })}?${query.toString()}`;
+			goto(target);
 			return;
 		}
 
@@ -466,7 +468,8 @@
 			// an event by the Stockholm day of its start — so deriving the date here reproduces the
 			// same day this row was fetched for, without tracking it alongside `eventsById`.
 			const query = new URLSearchParams({ date: appDateString(new Date(event.startTime)) });
-			goto(resolve(`/log/feed/breastfeed/${eventId}?${query.toString()}`));
+			const target = `${resolve('/log/feed/breastfeed/[eventId]', { eventId })}?${query.toString()}`;
+			goto(target);
 			return;
 		}
 
@@ -482,7 +485,8 @@
 				endTime: event.endTime,
 				notes: event.notes ?? ''
 			});
-			goto(resolve(`/log/sleep/${eventId}?${query.toString()}`));
+			const target = `${resolve('/log/sleep/[eventId]', { eventId })}?${query.toString()}`;
+			goto(target);
 		}
 	}
 

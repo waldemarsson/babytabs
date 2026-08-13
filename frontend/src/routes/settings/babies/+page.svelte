@@ -47,7 +47,7 @@
 	}
 
 	function goToBaby(babyId: string): void {
-		goto(resolve(`/settings/babies/${babyId}`));
+		goto(resolve('/settings/babies/[babyId]', { babyId }));
 	}
 
 	function goBack(): void {

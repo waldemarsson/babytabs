@@ -2,13 +2,15 @@ import { describe, expect, it } from 'vitest';
 import { handleError } from './hooks.client';
 
 // `handleError`'s signature is wider than anything this hook reads; the extra fields are
-// SvelteKit's and never influence the mapping.
+// SvelteKit's and never influence the mapping. `kind: 'unknown'` is what every case below actually
+// is — a value thrown by app code or a library it calls, not the `error()` helper (`'app'`) or a
+// SvelteKit-generated response like a 404 (`'framework'`) — and it's the one kind whose `error`
+// field is the raw thrown value, same as the hook's input shape before this migration.
 function handle(error: unknown) {
 	return handleError({
+		kind: 'unknown',
 		error,
-		event: {} as never,
-		status: 500,
-		message: 'Internal Error'
+		event: {} as never
 	});
 }
 
