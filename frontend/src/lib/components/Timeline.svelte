@@ -117,21 +117,18 @@
 	// element so it also catches a tap on another timeline row. Resolved by walking up from the
 	// target to its own row, so a tap on the confirm buttons — which live *inside* the confirming
 	// row — doesn't immediately cancel what it just pressed.
-	$effect(() => {
-		const handlePointerDown = (event: PointerEvent) => {
-			const activeDeleteId = deleteConfirmEventId;
-			if (!activeDeleteId) return;
-			const target = event.target;
-			if (!(target instanceof Element)) return;
-			if (target.closest('[data-event-id]')?.getAttribute('data-event-id') !== activeDeleteId) {
-				onCancelDelete?.();
-			}
-		};
-
-		window.addEventListener('pointerdown', handlePointerDown);
-		return () => window.removeEventListener('pointerdown', handlePointerDown);
-	});
+	function handlePointerDown(event: PointerEvent) {
+		const activeDeleteId = deleteConfirmEventId;
+		if (!activeDeleteId) return;
+		const target = event.target;
+		if (!(target instanceof Element)) return;
+		if (target.closest('[data-event-id]')?.getAttribute('data-event-id') !== activeDeleteId) {
+			onCancelDelete?.();
+		}
+	}
 </script>
+
+<svelte:window onpointerdown={handlePointerDown} />
 
 {#each sections as section (section.id)}
 	<div class="timeline">

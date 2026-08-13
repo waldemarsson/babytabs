@@ -1,13 +1,16 @@
 <script lang="ts">
 	import '#lib/styles/global.css';
-	import { initOnlineTracking } from '#lib/online.svelte.js';
+	import { isOnline, setOnline } from '#lib/online.svelte.js';
 	import { isUnreachable } from '#lib/unreachable.svelte.js';
 	import UnreachableScreen from '#lib/components/UnreachableScreen.svelte';
 
 	let { children } = $props();
-
-	$effect(() => initOnlineTracking());
 </script>
+
+<!-- Function binding rather than a listener effect: `bind:online` seeds from `navigator.onLine`
+     on mount and tracks the online/offline events itself, and the getter/setter pair keeps the
+     flag in the shared module every other screen reads it from. -->
+<svelte:window bind:online={isOnline, setOnline} />
 
 <svelte:head>
 	<link rel="icon" href="/icon.png" />

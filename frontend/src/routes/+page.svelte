@@ -190,31 +190,22 @@
 		return refresh().catch(() => {});
 	}
 
-	$effect(() => {
-		const refreshIfStale = () => {
-			if (document.visibilityState !== 'visible') return;
-			if (Date.now() - lastFetchedAt <= RESUME_REFRESH_STALE_MS) return;
-			// Re-anchor the relative-time labels too, otherwise "2h ago" stays up to one interval
-			// tick behind on resume.
-			now = new Date();
-			refreshQuietly();
-		};
+	function refreshIfStale() {
+		if (document.visibilityState !== 'visible') return;
+		if (Date.now() - lastFetchedAt <= RESUME_REFRESH_STALE_MS) return;
+		// Re-anchor the relative-time labels too, otherwise "2h ago" stays up to one interval
+		// tick behind on resume.
+		now = new Date();
+		refreshQuietly();
+	}
 
-		// `pageshow` also fires on a cold load — after the mount fetch is already in flight but
-		// before it resolves, so an unguarded handler would wipe the identity caches the guard
-		// had just populated and fire a duplicate Today/events pair. `persisted` is true only for
-		// the bfcache restore this is here to catch.
-		const refreshIfRestored = (event: PageTransitionEvent) => {
-			if (event.persisted) refreshIfStale();
-		};
-
-		document.addEventListener('visibilitychange', refreshIfStale);
-		window.addEventListener('pageshow', refreshIfRestored);
-		return () => {
-			document.removeEventListener('visibilitychange', refreshIfStale);
-			window.removeEventListener('pageshow', refreshIfRestored);
-		};
-	});
+	// `pageshow` also fires on a cold load — after the mount fetch is already in flight but
+	// before it resolves, so an unguarded handler would wipe the identity caches the guard
+	// had just populated and fire a duplicate Today/events pair. `persisted` is true only for
+	// the bfcache restore this is here to catch.
+	function refreshIfRestored(event: PageTransitionEvent) {
+		if (event.persisted) refreshIfStale();
+	}
 
 	$effect(() => {
 		const id = setInterval(() => (now = new Date()), 30_000);
@@ -510,6 +501,9 @@
 		}
 	}
 </script>
+
+<svelte:document onvisibilitychange={refreshIfStale} />
+<svelte:window onpageshow={refreshIfRestored} />
 
 {#if status === 'ready' && baby}
 	<PullToRefresh onrefresh={refreshQuietly}>
