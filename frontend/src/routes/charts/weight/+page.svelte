@@ -65,7 +65,6 @@
 			grams: String(weight.grams)
 		});
 		// The route portion uses typed params; append the edit fields as a query string.
-		// eslint-disable-next-line svelte/no-navigation-without-resolve
 		goto(resolve('/charts/weight/[weightId]', { weightId: weight.id }) + '?' + query.toString());
 	}
 </script>
