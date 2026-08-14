@@ -2,6 +2,7 @@
   <Folder Name="/Solution FIles/">
     <File Path=".editorconfig" />
     <File Path="Directory.Build.props" />
+    <File Path="Directory.Packages.props" />
     <File Path="global.json" />
   </Folder>
   <Project Path="BabyTabs.Api.IntegrationTests/BabyTabs.Api.IntegrationTests.csproj" />
