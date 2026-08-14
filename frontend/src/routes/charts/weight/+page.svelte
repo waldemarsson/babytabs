@@ -10,6 +10,7 @@
 	import { requireOnboardedBaby } from '#lib/guard.js';
 	import type { HouseholdBaby } from '#lib/households.js';
 	import { t } from '#lib/i18n/state.svelte.js';
+	import { buildWeightRows } from '#lib/weight-list.js';
 	import { listWeights, type Weight } from '#lib/weights.js';
 
 	type Status = 'loading' | 'ready' | 'error';
@@ -45,11 +46,7 @@
 		}
 	}
 
-	const weightsNewestFirst = $derived(
-		[...weights].sort((a, b) =>
-			a.measuredOn === b.measuredOn ? 0 : a.measuredOn < b.measuredOn ? 1 : -1
-		)
-	);
+	const weightRows = $derived(buildWeightRows(weights));
 
 	function goBack(): void {
 		goto(resolve('/'));
@@ -89,12 +86,17 @@
 
 			<Button onclick={goAdd}>{t().charts.addWeight}</Button>
 
-			{#if weightsNewestFirst.length > 0}
+			{#if weightRows.length > 0}
 				<div class="weight-list">
-					{#each weightsNewestFirst as weight (weight.id)}
+					{#each weightRows as { weight, deltaGrams } (weight.id)}
 						<button class="weight-row" onclick={() => goEdit(weight)}>
 							<span class="weight-date">{formatBirthDate(weight.measuredOn)}</span>
 							<span class="weight-grams">{t().charts.weightGrams(weight.grams)}</span>
+							{#if deltaGrams !== null}
+								<span class="weight-delta" class:loss={deltaGrams < 0}>
+									{t().charts.weightDelta(deltaGrams)}
+								</span>
+							{/if}
 						</button>
 					{/each}
 				</div>
@@ -165,6 +167,18 @@
 		font-weight: 600;
 		color: var(--color-text-primary);
 		flex: 1;
+	}
+	/* Sage for a gain, peach for a loss — peach rather than danger red, since a lighter reading is
+	   worth noticing but isn't in itself an error state. */
+	.weight-delta {
+		font-size: 13.5px;
+		font-weight: 700;
+		color: var(--color-sage);
+		min-width: 64px;
+		text-align: right;
+	}
+	.weight-delta.loss {
+		color: var(--color-peach);
 	}
 	.error {
 		font-size: 13px;
