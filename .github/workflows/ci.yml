@@ -37,9 +37,29 @@ jobs:
         working-directory: frontend
         run: npm run build
 
+      # --locked-mode makes packages.lock.json authoritative: a stale lock file, or a transitive
+      # graph that resolves differently here than locally, fails the build instead of silently
+      # restoring something else. Central Package Management makes those lock files the only
+      # committed record of what actually resolves, so leaving them unverified defeats the point.
+      - name: Restore backend
+        working-directory: backend
+        run: dotnet restore BabyTabs.slnx --locked-mode
+
       - name: Run backend tests
         working-directory: backend
-        run: dotnet test
+        run: dotnet test --no-restore
+
+      # NU1901-1904 are deliberately not build errors (see Directory.Build.props), so a package
+      # with a published advisory warns and is easily missed. This step is the one that fails.
+      - name: Check backend packages for advisories
+        working-directory: backend
+        run: |
+          advisories=$(dotnet list package --vulnerable --include-transitive 2>&1)
+          echo "$advisories"
+          if grep -q 'has the following vulnerable packages' <<< "$advisories"; then
+            echo "::error::Vulnerable NuGet packages found (see listing above)"
+            exit 1
+          fi
 
   frontend:
     runs-on: ubuntu-latest
