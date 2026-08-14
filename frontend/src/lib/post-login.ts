@@ -3,8 +3,8 @@
 // by verification already carries the household summary (including babyCount) the decision needs.
 // Keeping it pure also makes it testable without a browser or a fetch mock.
 
-import type { MeResponse } from '$lib/auth';
-import { needsOnboarding } from '$lib/auth';
+import type { MeResponse } from '#lib/auth.js';
+import { needsOnboarding } from '#lib/auth.js';
 
 /** The path to land on after a successful sign-in, in onboarding order: name, then household,
  *  then a first baby, then the app itself. */

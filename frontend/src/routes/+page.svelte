@@ -1,15 +1,15 @@
 <script lang="ts">
 	import { goto } from '$app/navigation';
 	import { resolve } from '$app/paths';
-	import Avatar from '$lib/components/Avatar.svelte';
-	import OfflineBanner from '$lib/components/OfflineBanner.svelte';
-	import PullToRefresh from '$lib/components/PullToRefresh.svelte';
-	import Timeline from '$lib/components/Timeline.svelte';
-	import TodayStatusPanel from '$lib/components/TodayStatusPanel.svelte';
-	import TodaySummaryCard from '$lib/components/TodaySummaryCard.svelte';
-	import SleepIcon from '$lib/components/icons/SleepIcon.svelte';
-	import BreastIcon from '$lib/components/icons/BreastIcon.svelte';
-	import ChartsIcon from '$lib/components/icons/GrowthIcon.svelte';
+	import Avatar from '#lib/components/Avatar.svelte';
+	import OfflineBanner from '#lib/components/OfflineBanner.svelte';
+	import PullToRefresh from '#lib/components/PullToRefresh.svelte';
+	import Timeline from '#lib/components/Timeline.svelte';
+	import TodayStatusPanel from '#lib/components/TodayStatusPanel.svelte';
+	import TodaySummaryCard from '#lib/components/TodaySummaryCard.svelte';
+	import SleepIcon from '#lib/components/icons/SleepIcon.svelte';
+	import BreastIcon from '#lib/components/icons/BreastIcon.svelte';
+	import ChartsIcon from '#lib/components/icons/GrowthIcon.svelte';
 	import {
 		formatBabyAge,
 		formatDiaperBreakdown,
@@ -20,16 +20,16 @@
 		formatRelativeTime,
 		formatSleepTotal,
 		greeting
-	} from '$lib/format';
-	import { invalidateMeCache } from '$lib/auth';
-	import { requireOnboardedBaby } from '$lib/guard';
+	} from '#lib/format.js';
+	import { invalidateMeCache } from '#lib/auth.js';
+	import { requireOnboardedBaby } from '#lib/guard.js';
 	import {
 		getCurrentHousehold,
 		invalidateHouseholdCache,
 		type HouseholdBaby,
 		type HouseholdPreferences
-	} from '$lib/households';
-	import { deleteEvent, getEvents, getToday, type EventResponse } from '$lib/events';
+	} from '#lib/households.js';
+	import { deleteEvent, getEvents, getToday, type EventResponse } from '#lib/events.js';
 	import {
 		buildDailyTotals,
 		buildTodayViewModel,
@@ -41,13 +41,13 @@
 		type SummaryRow,
 		type TileStatus,
 		type TodayViewModel
-	} from '$lib/today-view-model';
-	import { appDateString, timelineDates } from '$lib/app-timezone';
-	import type { EventDetail, FeedDetail } from '$lib/types';
-	import { startSleep, stopSleep } from '$lib/sleep';
-	import { logVitaminD, logVitaminDWithRecovery } from '$lib/vitamin-d';
-	import { isOnline } from '$lib/online.svelte';
-	import { t } from '$lib/i18n/state.svelte';
+	} from '#lib/today-view-model.js';
+	import { appDateString, timelineDates } from '#lib/app-timezone.js';
+	import type { EventDetail, FeedDetail } from '#lib/types.js';
+	import { startSleep, stopSleep } from '#lib/sleep.js';
+	import { logVitaminD, logVitaminDWithRecovery } from '#lib/vitamin-d.js';
+	import { isOnline } from '#lib/online.svelte.js';
+	import { t } from '#lib/i18n/state.svelte.js';
 
 	type Status = 'loading' | 'ready';
 
@@ -190,31 +190,22 @@
 		return refresh().catch(() => {});
 	}
 
-	$effect(() => {
-		const refreshIfStale = () => {
-			if (document.visibilityState !== 'visible') return;
-			if (Date.now() - lastFetchedAt <= RESUME_REFRESH_STALE_MS) return;
-			// Re-anchor the relative-time labels too, otherwise "2h ago" stays up to one interval
-			// tick behind on resume.
-			now = new Date();
-			refreshQuietly();
-		};
+	function refreshIfStale() {
+		if (document.visibilityState !== 'visible') return;
+		if (Date.now() - lastFetchedAt <= RESUME_REFRESH_STALE_MS) return;
+		// Re-anchor the relative-time labels too, otherwise "2h ago" stays up to one interval
+		// tick behind on resume.
+		now = new Date();
+		refreshQuietly();
+	}
 
-		// `pageshow` also fires on a cold load — after the mount fetch is already in flight but
-		// before it resolves, so an unguarded handler would wipe the identity caches the guard
-		// had just populated and fire a duplicate Today/events pair. `persisted` is true only for
-		// the bfcache restore this is here to catch.
-		const refreshIfRestored = (event: PageTransitionEvent) => {
-			if (event.persisted) refreshIfStale();
-		};
-
-		document.addEventListener('visibilitychange', refreshIfStale);
-		window.addEventListener('pageshow', refreshIfRestored);
-		return () => {
-			document.removeEventListener('visibilitychange', refreshIfStale);
-			window.removeEventListener('pageshow', refreshIfRestored);
-		};
-	});
+	// `pageshow` also fires on a cold load — after the mount fetch is already in flight but
+	// before it resolves, so an unguarded handler would wipe the identity caches the guard
+	// had just populated and fire a duplicate Today/events pair. `persisted` is true only for
+	// the bfcache restore this is here to catch.
+	function refreshIfRestored(event: PageTransitionEvent) {
+		if (event.persisted) refreshIfStale();
+	}
 
 	$effect(() => {
 		const id = setInterval(() => (now = new Date()), 30_000);
@@ -441,7 +432,8 @@
 				size: event.detail.size ?? '',
 				notes: event.notes ?? ''
 			});
-			goto(resolve(`/log/diaper/${eventId}?${query.toString()}`));
+			const target = `${resolve('/log/diaper/[eventId]', { eventId })}?${query.toString()}`;
+			goto(target);
 			return;
 		}
 
@@ -451,7 +443,8 @@
 				amountMl: String(event.detail.amountMl),
 				notes: event.notes ?? ''
 			});
-			goto(resolve(`/log/feed/${eventId}?${query.toString()}`));
+			const target = `${resolve('/log/feed/[eventId]', { eventId })}?${query.toString()}`;
+			goto(target);
 			return;
 		}
 
@@ -466,7 +459,8 @@
 			// an event by the Stockholm day of its start — so deriving the date here reproduces the
 			// same day this row was fetched for, without tracking it alongside `eventsById`.
 			const query = new URLSearchParams({ date: appDateString(new Date(event.startTime)) });
-			goto(resolve(`/log/feed/breastfeed/${eventId}?${query.toString()}`));
+			const target = `${resolve('/log/feed/breastfeed/[eventId]', { eventId })}?${query.toString()}`;
+			goto(target);
 			return;
 		}
 
@@ -482,7 +476,8 @@
 				endTime: event.endTime,
 				notes: event.notes ?? ''
 			});
-			goto(resolve(`/log/sleep/${eventId}?${query.toString()}`));
+			const target = `${resolve('/log/sleep/[eventId]', { eventId })}?${query.toString()}`;
+			goto(target);
 		}
 	}
 
@@ -506,6 +501,9 @@
 		}
 	}
 </script>
+
+<svelte:document onvisibilitychange={refreshIfStale} />
+<svelte:window onpageshow={refreshIfRestored} />
 
 {#if status === 'ready' && baby}
 	<PullToRefresh onrefresh={refreshQuietly}>

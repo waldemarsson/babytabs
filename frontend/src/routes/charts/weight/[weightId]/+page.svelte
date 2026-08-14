@@ -2,14 +2,14 @@
 	import { page } from '$app/state';
 	import { goto } from '$app/navigation';
 	import { resolve } from '$app/paths';
-	import Button from '$lib/components/Button.svelte';
-	import PageHeader from '$lib/components/PageHeader.svelte';
-	import SavedConfirmation from '$lib/components/SavedConfirmation.svelte';
-	import { requireOnboardedBaby } from '$lib/guard';
-	import { deleteEvent, editEvent } from '$lib/events';
-	import type { HouseholdBaby } from '$lib/households';
-	import { appDateString } from '$lib/app-timezone';
-	import { t } from '$lib/i18n/state.svelte';
+	import Button from '#lib/components/Button.svelte';
+	import PageHeader from '#lib/components/PageHeader.svelte';
+	import SavedConfirmation from '#lib/components/SavedConfirmation.svelte';
+	import { requireOnboardedBaby } from '#lib/guard.js';
+	import { deleteEvent, editEvent } from '#lib/events.js';
+	import type { HouseholdBaby } from '#lib/households.js';
+	import { appDateString } from '#lib/app-timezone.js';
+	import { t } from '#lib/i18n/state.svelte.js';
 
 	type Status = 'loading' | 'ready' | 'saving' | 'saved' | 'error';
 
@@ -106,7 +106,7 @@
 </script>
 
 {#if status !== 'loading' && baby}
-	<div class="screen" class:saved-screen={status === 'saved'}>
+	<div class={['screen', { 'saved-screen': status === 'saved' }]}>
 		{#if status === 'saved' && savedGrams}
 			<SavedConfirmation
 				accentColor="var(--color-sage)"

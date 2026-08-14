@@ -1,6 +1,6 @@
 <script lang="ts">
 	import OfflineIcon from './icons/OfflineIcon.svelte';
-	import { t } from '$lib/i18n/state.svelte';
+	import { t } from '#lib/i18n/state.svelte.js';
 </script>
 
 <div class="offline-banner">

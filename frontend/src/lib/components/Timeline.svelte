@@ -1,14 +1,14 @@
 <script lang="ts">
-	import Avatar from '$lib/components/Avatar.svelte';
-	import SleepIcon from '$lib/components/icons/SleepIcon.svelte';
-	import BottleIcon from '$lib/components/icons/BottleIcon.svelte';
-	import DiaperIcon from '$lib/components/icons/DiaperIcon.svelte';
-	import BreastIcon from '$lib/components/icons/BreastIcon.svelte';
-	import VitaminDIcon from '$lib/components/icons/VitaminDIcon.svelte';
-	import { formatEventDescription, formatEventTime } from '$lib/format';
-	import type { TimelineSection } from '$lib/today-view-model';
-	import type { EventDetail } from '$lib/types';
-	import { t } from '$lib/i18n/state.svelte';
+	import Avatar from '#lib/components/Avatar.svelte';
+	import SleepIcon from '#lib/components/icons/SleepIcon.svelte';
+	import BottleIcon from '#lib/components/icons/BottleIcon.svelte';
+	import DiaperIcon from '#lib/components/icons/DiaperIcon.svelte';
+	import BreastIcon from '#lib/components/icons/BreastIcon.svelte';
+	import VitaminDIcon from '#lib/components/icons/VitaminDIcon.svelte';
+	import { formatEventDescription, formatEventTime } from '#lib/format.js';
+	import type { TimelineSection } from '#lib/today-view-model.js';
+	import type { EventDetail } from '#lib/types.js';
+	import { t } from '#lib/i18n/state.svelte.js';
 
 	interface Props {
 		sections: TimelineSection[];
@@ -117,21 +117,18 @@
 	// element so it also catches a tap on another timeline row. Resolved by walking up from the
 	// target to its own row, so a tap on the confirm buttons — which live *inside* the confirming
 	// row — doesn't immediately cancel what it just pressed.
-	$effect(() => {
-		const handlePointerDown = (event: PointerEvent) => {
-			const activeDeleteId = deleteConfirmEventId;
-			if (!activeDeleteId) return;
-			const target = event.target;
-			if (!(target instanceof Element)) return;
-			if (target.closest('[data-event-id]')?.getAttribute('data-event-id') !== activeDeleteId) {
-				onCancelDelete?.();
-			}
-		};
-
-		window.addEventListener('pointerdown', handlePointerDown);
-		return () => window.removeEventListener('pointerdown', handlePointerDown);
-	});
+	function handlePointerDown(event: PointerEvent) {
+		const activeDeleteId = deleteConfirmEventId;
+		if (!activeDeleteId) return;
+		const target = event.target;
+		if (!(target instanceof Element)) return;
+		if (target.closest('[data-event-id]')?.getAttribute('data-event-id') !== activeDeleteId) {
+			onCancelDelete?.();
+		}
+	}
 </script>
+
+<svelte:window onpointerdown={handlePointerDown} />
 
 {#each sections as section (section.id)}
 	<div class="timeline">

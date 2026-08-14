@@ -1,20 +1,20 @@
 <script lang="ts">
 	import { goto } from '$app/navigation';
 	import { resolve } from '$app/paths';
-	import BreastStartButtons from '$lib/components/BreastStartButtons.svelte';
-	import PageHeader from '$lib/components/PageHeader.svelte';
-	import BottleIcon from '$lib/components/icons/BottleIcon.svelte';
+	import BreastStartButtons from '#lib/components/BreastStartButtons.svelte';
+	import PageHeader from '#lib/components/PageHeader.svelte';
+	import BottleIcon from '#lib/components/icons/BottleIcon.svelte';
 	import {
 		stashStartedSession,
 		startBreastfeed,
 		takeStartedSession,
 		type BreastSide
-	} from '$lib/breastfeed';
-	import { getToday } from '$lib/events';
-	import { requireOnboardedBaby } from '$lib/guard';
-	import type { HouseholdBaby } from '$lib/households';
-	import { isOnline } from '$lib/online.svelte';
-	import { t } from '$lib/i18n/state.svelte';
+	} from '#lib/breastfeed.js';
+	import { getToday } from '#lib/events.js';
+	import { requireOnboardedBaby } from '#lib/guard.js';
+	import type { HouseholdBaby } from '#lib/households.js';
+	import { isOnline } from '#lib/online.svelte.js';
+	import { t } from '#lib/i18n/state.svelte.js';
 
 	type Status = 'loading' | 'ready';
 

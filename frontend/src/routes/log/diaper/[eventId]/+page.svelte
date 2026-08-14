@@ -2,16 +2,16 @@
 	import { page } from '$app/state';
 	import { goto } from '$app/navigation';
 	import { resolve } from '$app/paths';
-	import Button from '$lib/components/Button.svelte';
-	import PageHeader from '$lib/components/PageHeader.svelte';
-	import SavedConfirmation from '$lib/components/SavedConfirmation.svelte';
-	import { getMe, needsOnboarding } from '$lib/auth';
-	import { DIAPER_VARIATIONS, diaperVariationToRequest } from '$lib/diapers';
-	import { editEvent } from '$lib/events';
-	import { formatDiaperType } from '$lib/format';
-	import { getCurrentHousehold, type HouseholdBaby } from '$lib/households';
-	import type { DiaperVariation } from '$lib/types';
-	import { t } from '$lib/i18n/state.svelte';
+	import Button from '#lib/components/Button.svelte';
+	import PageHeader from '#lib/components/PageHeader.svelte';
+	import SavedConfirmation from '#lib/components/SavedConfirmation.svelte';
+	import { getMe, needsOnboarding } from '#lib/auth.js';
+	import { DIAPER_VARIATIONS, diaperVariationToRequest } from '#lib/diapers.js';
+	import { editEvent } from '#lib/events.js';
+	import { formatDiaperType } from '#lib/format.js';
+	import { getCurrentHousehold, type HouseholdBaby } from '#lib/households.js';
+	import type { DiaperVariation } from '#lib/types.js';
+	import { t } from '#lib/i18n/state.svelte.js';
 
 	type Status = 'loading' | 'ready' | 'saving' | 'saved' | 'error';
 
@@ -118,7 +118,7 @@
 </script>
 
 {#if status !== 'loading' && baby}
-	<div class="screen" class:saved-screen={status === 'saved'}>
+	<div class={['screen', { 'saved-screen': status === 'saved' }]}>
 		{#if status === 'saved' && savedVariation}
 			<SavedConfirmation
 				accentColor="var(--color-sage)"
@@ -138,9 +138,13 @@
 			<div class="grid">
 				{#each DIAPER_VARIATIONS as variation (`${variation.diaperType}-${variation.size ?? 'empty'}`)}
 					<button
-						class="tile"
-						class:selected={selected.diaperType === variation.diaperType &&
-							selected.size === variation.size}
+						class={[
+							'tile',
+							{
+								selected:
+									selected.diaperType === variation.diaperType && selected.size === variation.size
+							}
+						]}
 						aria-label={formatDiaperType(variation.diaperType, variation.size)}
 						disabled={status === 'saving'}
 						onclick={() => (selected = variation)}

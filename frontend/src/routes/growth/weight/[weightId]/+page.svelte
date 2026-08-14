@@ -8,9 +8,8 @@
 		if (!weightId) return;
 		const target = `${resolve('/charts/weight/[weightId]', { weightId })}${page.url.search}`;
 		// The route portion is resolved above; retain the legacy URL's query verbatim for the edit form.
-		// eslint-disable-next-line svelte/no-navigation-without-resolve
 		goto(target, {
-			replaceState: true
+			replace: true
 		});
 	});
 </script>

@@ -1,5 +1,5 @@
-import type { HandleClientError } from '@sveltejs/kit';
-import { isNetworkError } from '$lib/reachability';
+import type { HandleClientError } from '@sveltejs/kit/hooks';
+import { isNetworkError } from '#lib/reachability.js';
 
 /** Extracts what the thrown value actually said, or `''` when it said nothing usable.
  *
@@ -36,9 +36,25 @@ function toMessage(error: unknown): string {
  * the user back on SvelteKit's bare fallback page.
  */
 // `satisfies` rather than an annotation: SvelteKit types the hook as returning
-// `MaybePromise<void | App.Error>`, which would hide `message`/`kind` from every caller and test.
-// This keeps the concrete return type visible while still proving the hook fits the contract.
-export const handleError = (({ error }) => ({
-	message: toMessage(error),
-	kind: isNetworkError(error) ? 'unreachable' : 'generic'
-})) satisfies HandleClientError;
+// `MaybePromise<AppErrorWithOptionalDefaults | ...>`, which would hide `message`/`kind` from every
+// caller and test. This keeps the concrete return type visible while still proving the hook fits
+// the contract.
+export const handleError = ((input) => {
+	// Only `kind: 'unknown'` is a raw value thrown by app code — the case this hook exists for,
+	// where a production build would otherwise replace the message with "Internal Error".
+	//
+	// SvelteKit 3 also routes *app* errors (the `error()` helper) and *framework* errors (a 404,
+	// say) through here, which SvelteKit 2 did not. Those already carry a safe message of their
+	// own, and their payload is not a thrown value at all — running it through `toMessage` yields
+	// `''` and overwrites, e.g., a 404's "Not Found" with nothing. Omitting `message` inherits
+	// theirs instead. `kind` is still required by `App.Error`, so it is always returned.
+	if (input.kind !== 'unknown') {
+		return { kind: 'generic' };
+	}
+
+	const { error } = input;
+	return {
+		message: toMessage(error),
+		kind: isNetworkError(error) ? 'unreachable' : 'generic'
+	};
+}) satisfies HandleClientError;

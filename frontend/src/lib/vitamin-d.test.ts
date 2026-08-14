@@ -1,6 +1,10 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { invalidateAntiforgeryToken } from '$lib/auth';
-import { logVitaminD, logVitaminDWithRecovery, VitaminDAlreadyLoggedError } from '$lib/vitamin-d';
+import { invalidateAntiforgeryToken } from '#lib/auth.js';
+import {
+	logVitaminD,
+	logVitaminDWithRecovery,
+	VitaminDAlreadyLoggedError
+} from '#lib/vitamin-d.js';
 
 const ANTIFORGERY_URL = '/api/v1/auth/antiforgery';
 const TARGET_URL = '/api/v1/babies/b1/vitamin-d';

@@ -4,7 +4,7 @@ import {
 	invalidateHouseholdCache,
 	saveHouseholdPreferences,
 	type HouseholdResponse
-} from '$lib/households';
+} from '#lib/households.js';
 
 const HOUSEHOLD_CACHE_TTL_MS = 60_000;
 

@@ -7,10 +7,10 @@
 
 import { goto } from '$app/navigation';
 import { resolve } from '$app/paths';
-import { getMe, needsOnboarding, type MeResponse } from '$lib/auth';
-import { getCurrentHousehold, type HouseholdBaby } from '$lib/households';
-import { isNetworkError, probeServer } from '$lib/reachability';
-import { reportUnreachable } from '$lib/unreachable.svelte';
+import { getMe, needsOnboarding, type MeResponse } from '#lib/auth.js';
+import { getCurrentHousehold, type HouseholdBaby } from '#lib/households.js';
+import { isNetworkError, probeServer } from '#lib/reachability.js';
+import { reportUnreachable } from '#lib/unreachable.svelte.js';
 
 /** True if `error` was a dead network rather than a rejected session — in which case the guard
  *  reports the outage instead of redirecting.

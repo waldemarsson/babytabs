@@ -10,16 +10,9 @@ export function isOnline(): boolean {
 	return network.online;
 }
 
-/** Wires the `online`/`offline` window listeners once, from the root layout. Call inside an
- *  `$effect` so the listeners are registered/cleaned up with the component lifecycle. */
-export function initOnlineTracking(): () => void {
-	network.online = navigator.onLine;
-	const goOnline = () => (network.online = true);
-	const goOffline = () => (network.online = false);
-	window.addEventListener('online', goOnline);
-	window.addEventListener('offline', goOffline);
-	return () => {
-		window.removeEventListener('online', goOnline);
-		window.removeEventListener('offline', goOffline);
-	};
+/** Records live browser connectivity. Wired from the root layout's `<svelte:window bind:online>`,
+ *  which seeds it from `navigator.onLine` on mount and updates it on every `online`/`offline`
+ *  event — so nothing here registers a listener of its own. */
+export function setOnline(value: boolean): void {
+	network.online = value;
 }

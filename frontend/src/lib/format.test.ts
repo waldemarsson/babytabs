@@ -27,9 +27,9 @@ import {
 	greeting,
 	sortedBreastSides,
 	toDatetimeLocalValue
-} from '$lib/format';
-import type { DailyTotals } from '$lib/today-view-model';
-import type { TimelineEvent } from '$lib/types';
+} from '#lib/format.js';
+import type { DailyTotals } from '#lib/today-view-model.js';
+import type { TimelineEvent } from '#lib/types.js';
 
 const MINUTE = 60_000;
 

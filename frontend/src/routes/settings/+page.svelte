@@ -1,11 +1,11 @@
 <script lang="ts">
 	import { goto } from '$app/navigation';
 	import { resolve } from '$app/paths';
-	import Avatar from '$lib/components/Avatar.svelte';
-	import PageHeader from '$lib/components/PageHeader.svelte';
-	import { getMe, type MeResponse } from '$lib/auth';
-	import { requireOnboardedUser } from '$lib/guard';
-	import { t } from '$lib/i18n/state.svelte';
+	import Avatar from '#lib/components/Avatar.svelte';
+	import PageHeader from '#lib/components/PageHeader.svelte';
+	import { getMe, type MeResponse } from '#lib/auth.js';
+	import { requireOnboardedUser } from '#lib/guard.js';
+	import { t } from '#lib/i18n/state.svelte.js';
 
 	type Status = 'loading' | 'ready' | 'error';
 

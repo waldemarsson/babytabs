@@ -33,7 +33,7 @@
 			<span class="toggle-hint">{hint}</span>
 		{/if}
 	</span>
-	<span class="toggle-track" class:on={checked} aria-hidden="true">
+	<span class={['toggle-track', { on: checked }]} aria-hidden="true">
 		<span class="toggle-thumb"></span>
 	</span>
 </button>

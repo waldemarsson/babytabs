@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import type { EventResponse, TodayResponse, VitaminDSummary } from '$lib/events';
-import type { HouseholdPreferences } from '$lib/households';
+import type { EventResponse, TodayResponse, VitaminDSummary } from '#lib/events.js';
+import type { HouseholdPreferences } from '#lib/households.js';
 import {
 	buildDailyTotals,
 	buildTodayViewModel,
@@ -11,8 +11,8 @@ import {
 	toTodayScreenLayout,
 	type DailyTotals,
 	type TodayViewModel
-} from '$lib/today-view-model';
-import type { DiaperType, TimelineEvent } from '$lib/types';
+} from '#lib/today-view-model.js';
+import type { DiaperType, TimelineEvent } from '#lib/types.js';
 
 const NO_DIAPERS = { total: 0, pee: 0, poop: 0, empty: 0 };
 

@@ -1,10 +1,10 @@
 <script lang="ts">
 	import { goto } from '$app/navigation';
 	import { resolve } from '$app/paths';
-	import Button from '$lib/components/Button.svelte';
-	import { getMe, needsOnboarding } from '$lib/auth';
-	import { getCurrentHousehold, joinHousehold } from '$lib/households';
-	import { t } from '$lib/i18n/state.svelte';
+	import Button from '#lib/components/Button.svelte';
+	import { getMe, needsOnboarding } from '#lib/auth.js';
+	import { getCurrentHousehold, joinHousehold } from '#lib/households.js';
+	import { t } from '#lib/i18n/state.svelte.js';
 
 	type Status = 'loading' | 'ready' | 'joining' | 'error';
 

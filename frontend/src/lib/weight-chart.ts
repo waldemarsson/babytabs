@@ -2,7 +2,7 @@
 // what this module computes; this is the single place AC19/AC20's y-axis rules live, so they can
 // be reasoned about (and, per the T5 gate, verified by inspection) independently of any markup.
 
-import type { Weight } from '$lib/weights';
+import type { Weight } from '#lib/weights.js';
 
 /** One plotted point: pixel position plus the source data, so the caller can render a tooltip or
  *  label without re-deriving it. */

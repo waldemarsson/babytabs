@@ -1,16 +1,16 @@
 <script lang="ts">
 	import { goto } from '$app/navigation';
 	import { resolve } from '$app/paths';
-	import { appDateString } from '$lib/app-timezone';
-	import { listBreastfeedingHistory, type BreastfeedingHistoryDays } from '$lib/breastfeeding';
-	import type { BreastfeedingDay } from '$lib/breastfeeding-chart';
-	import PageHeader from '$lib/components/PageHeader.svelte';
-	import BreastfeedingChart from '$lib/components/BreastfeedingChart.svelte';
-	import ChartsTabs from '$lib/components/ChartsTabs.svelte';
-	import Spinner from '$lib/components/Spinner.svelte';
-	import { requireOnboardedBaby } from '$lib/guard';
-	import type { HouseholdBaby } from '$lib/households';
-	import { t } from '$lib/i18n/state.svelte';
+	import { appDateString } from '#lib/app-timezone.js';
+	import { listBreastfeedingHistory, type BreastfeedingHistoryDays } from '#lib/breastfeeding.js';
+	import type { BreastfeedingDay } from '#lib/breastfeeding-chart.js';
+	import PageHeader from '#lib/components/PageHeader.svelte';
+	import BreastfeedingChart from '#lib/components/BreastfeedingChart.svelte';
+	import ChartsTabs from '#lib/components/ChartsTabs.svelte';
+	import Spinner from '#lib/components/Spinner.svelte';
+	import { requireOnboardedBaby } from '#lib/guard.js';
+	import type { HouseholdBaby } from '#lib/households.js';
+	import { t } from '#lib/i18n/state.svelte.js';
 
 	type Status = 'loading' | 'ready' | 'error';
 	type HistoryStatus = 'loading' | 'ready' | 'empty' | 'error';

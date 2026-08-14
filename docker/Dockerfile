@@ -6,7 +6,7 @@
 # ---- Stage 1: SvelteKit static build ----------------------------------------------------
 # Writes straight into backend/BabyTabs.Api/wwwroot (see frontend/vite.config.ts adapter-static
 # config) so the backend stage below just needs to publish normally — no extra copy step.
-FROM node:22-alpine AS frontend
+FROM node:24-alpine AS frontend
 WORKDIR /app
 COPY frontend/package.json frontend/package-lock.json ./frontend/
 RUN --mount=type=cache,target=/root/.npm \

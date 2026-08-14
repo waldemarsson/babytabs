@@ -1,19 +1,19 @@
 <script lang="ts">
 	import { goto } from '$app/navigation';
 	import { resolve } from '$app/paths';
-	import Avatar from '$lib/components/Avatar.svelte';
-	import PageHeader from '$lib/components/PageHeader.svelte';
-	import Button from '$lib/components/Button.svelte';
-	import TextField from '$lib/components/TextField.svelte';
-	import { getMe, logout, updateMe } from '$lib/auth';
-	import { requireOnboardedUser } from '$lib/guard';
+	import Avatar from '#lib/components/Avatar.svelte';
+	import PageHeader from '#lib/components/PageHeader.svelte';
+	import Button from '#lib/components/Button.svelte';
+	import TextField from '#lib/components/TextField.svelte';
+	import { getMe, logout, updateMe } from '#lib/auth.js';
+	import { requireOnboardedUser } from '#lib/guard.js';
 	import {
 		getAvailableLocales,
 		getLocale,
 		setLocale,
 		t,
 		type Locale
-	} from '$lib/i18n/state.svelte';
+	} from '#lib/i18n/state.svelte.js';
 
 	type Status = 'loading' | 'ready' | 'saving' | 'error';
 
