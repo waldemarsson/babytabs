@@ -5,12 +5,16 @@ container with persistent local SQLite storage.
 
 ## 1. Runtime shape — single container
 
-One Docker image, one NAS-hosted container. SvelteKit built static (`adapter-static`), emitted
+One Docker image, one NAS-hosted container. SvelteKit 3 built static (`adapter-static`), emitted
 straight into `backend/BabyTabs.Api/wwwroot` (no separate copy step — adapter-static's `pages`/
 `assets` options point there directly, see `frontend/vite.config.ts`), served by .NET. Backend
 owns `/api/*`; everything else falls to SPA `index.html` (client-side routing). The generated
 `wwwroot` contents are gitignored; run `npm run build` in `frontend/` to (re)populate the
 folder before running the backend (a fresh clone has no `wwwroot` until then).
+
+SvelteKit 3 is not yet stable: `@sveltejs/kit` and `@sveltejs/adapter-static` are pinned to exact
+prerelease versions in `frontend/package.json` (no `^`), deliberately, so an unrelated
+`npm install` cannot move the framework under the app. Moving to 3.0.0 stable is its own change.
 
 ```
 ┌─────────────────────────────────────────┐
@@ -204,18 +208,28 @@ tracks automating this in CI/CD.
 
 **Offline / unreachable-server behavior:** the app is reached from outside the household network
 over a VPN, so the common failure is *this origin* being unroutable while the device's internet is
-fine. `navigator.onLine` is `true` in that state and cannot detect it — `$lib/online.svelte` still
+fine. `navigator.onLine` is `true` in that state and cannot detect it — `#lib/online.svelte.js` still
 answers the different question it was built for (does the device have any connectivity, used to
 disable timer actions). Reachability instead means "`/api/v1/health/live` answered", implemented in
-`$lib/reachability.ts`.
+`#lib/reachability.js`.
 
-Two paths reach the same recovery screen (`$lib/components/UnreachableScreen.svelte`), because
+Two paths reach the same recovery screen (`#lib/components/UnreachableScreen.svelte`), because
 neither can reach the other:
 - `src/routes/+error.svelte` for anything SvelteKit's boundary catches, e.g. a failed route-chunk
   import. `src/hooks.client.ts` exists to preserve the real error message, which a production build
-  otherwise replaces with the literal `"Internal Error"`.
-- `src/routes/+layout.svelte`, via the `$lib/unreachable.svelte` flag, for the route guards — their
+  otherwise replaces with the literal `"Internal Error"`. It does that **only** for errors thrown by
+  app code (`kind: 'unknown'`). SvelteKit also routes its own errors through the hook — a 404 is
+  `kind: 'framework'`, an `error()` call is `kind: 'app'` — and those already carry a safe message,
+  so the hook returns no `message` for them and SvelteKit's own is inherited. Returning one there
+  overwrites a 404's `"Not Found"` with an empty string, which is how the error screen ends up
+  reading `404 · No further detail`.
+- `src/routes/+layout.svelte`, via the `#lib/unreachable.svelte.js` flag, for the route guards — their
   failures are rejected promises inside component lifecycle, which no error boundary sees.
+
+Verifying this by hand needs the production origin (the backend serving `wwwroot`), **not**
+`vite dev`: with the backend stopped, the dev server answers `/api` itself with a proxy error, so
+the failure looks like a server that replied, `isNetworkError` is correctly `false`, and the guards
+redirect to `/login` instead of raising the outage screen. That is a dev-proxy artifact, not a bug.
 
 Error wording is only ever a hint (it varies per browser engine); both paths confirm with a live
 probe before showing the outage screen. Recovery is a full `location.reload()`, never `goto()` — a

@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { resolve } from '$app/paths';
-	import { t } from '$lib/i18n/state.svelte';
+	import { t } from '#lib/i18n/state.svelte.js';
 
 	interface Props {
 		active: 'weight' | 'breastfeeding';

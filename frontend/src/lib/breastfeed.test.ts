@@ -3,7 +3,7 @@ import {
 	stashStartedSession,
 	takeStartedSession,
 	type BreastSessionResponse
-} from '$lib/breastfeed';
+} from '#lib/breastfeed.js';
 
 function session(overrides: Partial<BreastSessionResponse> = {}): BreastSessionResponse {
 	return {

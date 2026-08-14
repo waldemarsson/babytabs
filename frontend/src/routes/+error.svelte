@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { page } from '$app/state';
-	import ErrorScreen from '$lib/components/ErrorScreen.svelte';
+	import ErrorScreen from '#lib/components/ErrorScreen.svelte';
 
 	// A pure adapter over `page` — a SvelteKit route component may not declare custom props, so all
 	// the behavior (and its tests) live in `ErrorScreen.svelte`.

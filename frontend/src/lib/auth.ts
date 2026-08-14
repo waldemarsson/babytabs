@@ -2,7 +2,7 @@
 // Same-origin single-container deploy (see docs/architecture.md), so the browser's default
 // same-origin cookie handling is enough — no credentials: 'include' needed.
 
-import { t } from '$lib/i18n/state.svelte';
+import { t } from '#lib/i18n/state.svelte.js';
 
 const API = '/api/v1';
 

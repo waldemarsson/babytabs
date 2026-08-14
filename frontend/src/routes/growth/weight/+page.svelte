@@ -3,6 +3,6 @@
 	import { resolve } from '$app/paths';
 
 	$effect(() => {
-		goto(resolve('/charts/weight/new'), { replaceState: true });
+		goto(resolve('/charts/weight/new'), { replace: true });
 	});
 </script>

@@ -77,10 +77,7 @@
 {#if onclick}
 	<button
 		type="button"
-		class="status-tile"
-		class:primary
-		class:pending
-		class:warning
+		class={['status-tile', { primary, pending, warning }]}
 		disabled={disabled || pending}
 		aria-busy={pending}
 		{onclick}
@@ -88,7 +85,7 @@
 		{@render body()}
 	</button>
 {:else}
-	<div class="status-tile inert" class:primary class:warning>
+	<div class={['status-tile', 'inert', { primary, warning }]}>
 		{@render body()}
 	</div>
 {/if}

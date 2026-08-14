@@ -1,7 +1,7 @@
 <script lang="ts">
 	import type { Snippet } from 'svelte';
-	import Spinner from '$lib/components/Spinner.svelte';
-	import { t } from '$lib/i18n/state.svelte';
+	import Spinner from '#lib/components/Spinner.svelte';
+	import { t } from '#lib/i18n/state.svelte.js';
 
 	interface Props {
 		onrefresh: () => Promise<void>;
@@ -142,8 +142,7 @@
 </script>
 
 <div
-	class="pull-indicator"
-	class:snapping={!dragging}
+	class={['pull-indicator', { snapping: !dragging }]}
 	style:height="{pullDistance}px"
 	style:opacity={Math.min(pullDistance / TRIGGER_PX, 1)}
 	aria-hidden="true"

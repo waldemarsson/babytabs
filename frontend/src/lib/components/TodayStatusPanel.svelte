@@ -6,11 +6,11 @@
 	import BreastIcon from './icons/BreastIcon.svelte';
 	import DiaperIcon from './icons/DiaperIcon.svelte';
 	import VitaminDIcon from './icons/VitaminDIcon.svelte';
-	import { formatClockTime } from '$lib/format';
-	import { t } from '$lib/i18n/state.svelte';
-	import type { VitaminDSummary } from '$lib/events';
-	import type { TileStatus, TrackedKind } from '$lib/today-view-model';
-	import type { FeedDetail } from '$lib/types';
+	import { formatClockTime } from '#lib/format.js';
+	import { t } from '#lib/i18n/state.svelte.js';
+	import type { VitaminDSummary } from '#lib/events.js';
+	import type { TileStatus, TrackedKind } from '#lib/today-view-model.js';
+	import type { FeedDetail } from '#lib/types.js';
 
 	interface Props {
 		/** Which tiles to render, in render order — from `enabledTileKinds()`, which owns both the

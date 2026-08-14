@@ -1,14 +1,14 @@
 <script lang="ts">
 	import { goto } from '$app/navigation';
 	import { resolve } from '$app/paths';
-	import Button from '$lib/components/Button.svelte';
-	import PageHeader from '$lib/components/PageHeader.svelte';
-	import SavedConfirmation from '$lib/components/SavedConfirmation.svelte';
-	import { requireOnboardedBaby } from '$lib/guard';
-	import type { HouseholdBaby } from '$lib/households';
-	import { logWeight } from '$lib/weights';
-	import { appDateString } from '$lib/app-timezone';
-	import { t } from '$lib/i18n/state.svelte';
+	import Button from '#lib/components/Button.svelte';
+	import PageHeader from '#lib/components/PageHeader.svelte';
+	import SavedConfirmation from '#lib/components/SavedConfirmation.svelte';
+	import { requireOnboardedBaby } from '#lib/guard.js';
+	import type { HouseholdBaby } from '#lib/households.js';
+	import { logWeight } from '#lib/weights.js';
+	import { appDateString } from '#lib/app-timezone.js';
+	import { t } from '#lib/i18n/state.svelte.js';
 
 	type Status = 'loading' | 'ready' | 'saving' | 'error';
 
@@ -60,7 +60,7 @@
 </script>
 
 {#if status !== 'loading' && baby}
-	<div class="screen" class:saved-screen={savedGrams}>
+	<div class={['screen', { 'saved-screen': savedGrams }]}>
 		{#if savedGrams}
 			<SavedConfirmation
 				accentColor="var(--color-sage)"

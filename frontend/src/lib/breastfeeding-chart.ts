@@ -1,10 +1,10 @@
 // Pure bar-geometry math for the Growth breastfeeding history chart — no Svelte, no DOM, matching
 // `weight-chart.ts`'s precedent for this codebase (see 05-code-quality.md: logic worth testing on
-// its own is extracted to a framework-free `$lib/*.ts` module). `BreastfeedingChart.svelte` renders
+// its own is extracted to a framework-free `#lib/*.js` module). `BreastfeedingChart.svelte` renders
 // what this module computes.
 //
-// `BreastfeedingDay` is declared here (not imported from `$lib/breastfeeding`) because this module
-// is built one task ahead of that fetch wrapper; `$lib/breastfeeding` re-exports this type rather
+// `BreastfeedingDay` is declared here (not imported from `#lib/breastfeeding.js`) because this module
+// is built one task ahead of that fetch wrapper; `#lib/breastfeeding.js` re-exports this type rather
 // than redeclaring it, so there is exactly one definition.
 
 /** One Stockholm calendar day's total, as the backend's history endpoint returns it. */

@@ -1,12 +1,12 @@
 <script lang="ts">
 	import { goto } from '$app/navigation';
 	import { resolve } from '$app/paths';
-	import Avatar from '$lib/components/Avatar.svelte';
-	import PageHeader from '$lib/components/PageHeader.svelte';
-	import Button from '$lib/components/Button.svelte';
-	import Toggle from '$lib/components/Toggle.svelte';
-	import { getMe } from '$lib/auth';
-	import { requireOnboardedUser } from '$lib/guard';
+	import Avatar from '#lib/components/Avatar.svelte';
+	import PageHeader from '#lib/components/PageHeader.svelte';
+	import Button from '#lib/components/Button.svelte';
+	import Toggle from '#lib/components/Toggle.svelte';
+	import { getMe } from '#lib/auth.js';
+	import { requireOnboardedUser } from '#lib/guard.js';
 	import {
 		deleteHousehold,
 		getCurrentHousehold,
@@ -16,8 +16,8 @@
 		saveHouseholdPreferences,
 		type HouseholdPreferences,
 		type HouseholdResponse
-	} from '$lib/households';
-	import { getLocaleTag, t } from '$lib/i18n/state.svelte';
+	} from '#lib/households.js';
+	import { getLocaleTag, t } from '#lib/i18n/state.svelte.js';
 
 	type Status = 'loading' | 'ready' | 'error';
 	type ConfirmTarget = { kind: 'leave' } | { kind: 'delete' } | { kind: 'remove'; userId: string };

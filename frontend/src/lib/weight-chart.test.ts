@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { buildChartScale } from '$lib/weight-chart';
-import type { Weight } from '$lib/weights';
+import { buildChartScale } from '#lib/weight-chart.js';
+import type { Weight } from '#lib/weights.js';
 
 const WIDTH = 300;
 const HEIGHT = 200;

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { diaperVariationToRequest } from '$lib/diapers';
+import { diaperVariationToRequest } from '#lib/diapers.js';
 
 describe('diaperVariationToRequest', () => {
 	it.each([

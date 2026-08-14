@@ -3,8 +3,8 @@ import { render } from 'vitest-browser-svelte';
 import { page } from 'vitest/browser';
 import { tick } from 'svelte';
 import BreastfeedingChart from './BreastfeedingChart.svelte';
-import type { BreastfeedingDay } from '$lib/breastfeeding-chart';
-import { formatDuration } from '$lib/format';
+import type { BreastfeedingDay } from '#lib/breastfeeding-chart.js';
+import { formatDuration } from '#lib/format.js';
 
 function day(date: string, totalMinutes: number): BreastfeedingDay {
 	return { date, totalMinutes };

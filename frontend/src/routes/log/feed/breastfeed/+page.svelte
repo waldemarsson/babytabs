@@ -1,11 +1,11 @@
 <script lang="ts">
 	import { goto } from '$app/navigation';
 	import { resolve } from '$app/paths';
-	import BreastStartButtons from '$lib/components/BreastStartButtons.svelte';
-	import Button from '$lib/components/Button.svelte';
-	import PageHeader from '$lib/components/PageHeader.svelte';
-	import SavedConfirmation from '$lib/components/SavedConfirmation.svelte';
-	import Spinner from '$lib/components/Spinner.svelte';
+	import BreastStartButtons from '#lib/components/BreastStartButtons.svelte';
+	import Button from '#lib/components/Button.svelte';
+	import PageHeader from '#lib/components/PageHeader.svelte';
+	import SavedConfirmation from '#lib/components/SavedConfirmation.svelte';
+	import Spinner from '#lib/components/Spinner.svelte';
 	import {
 		startBreastfeed,
 		switchBreastfeedSide,
@@ -15,13 +15,13 @@
 		takeStartedSession,
 		type BreastSessionResponse,
 		type BreastSide
-	} from '$lib/breastfeed';
-	import { getToday, type TodayResponse } from '$lib/events';
-	import { requireOnboardedBaby } from '$lib/guard';
-	import type { HouseholdBaby } from '$lib/households';
-	import { formatDuration, formatTimer, sortedBreastSides } from '$lib/format';
-	import { isOnline } from '$lib/online.svelte';
-	import { t } from '$lib/i18n/state.svelte';
+	} from '#lib/breastfeed.js';
+	import { getToday, type TodayResponse } from '#lib/events.js';
+	import { requireOnboardedBaby } from '#lib/guard.js';
+	import type { HouseholdBaby } from '#lib/households.js';
+	import { formatDuration, formatTimer, sortedBreastSides } from '#lib/format.js';
+	import { isOnline } from '#lib/online.svelte.js';
+	import { t } from '#lib/i18n/state.svelte.js';
 
 	type Status = 'loading' | 'ready';
 	type Step = 'side' | 'active' | 'saved';
@@ -248,7 +248,7 @@
 </script>
 
 {#if status === 'ready' && baby}
-	<div class="screen" class:saved-screen={step === 'saved'}>
+	<div class={['screen', { 'saved-screen': step === 'saved' }]}>
 		{#if step === 'side'}
 			<PageHeader
 				title={t().log.breastfeed.sideTitle}
@@ -268,7 +268,7 @@
 			<div class="title">{t().log.breastfeed.activeTitle}</div>
 			<div class="subtitle">{t().log.breastfeed.total(formatDuration(totalMinutes * 60_000))}</div>
 
-			<div class="current-side-card" class:paused={session.isPaused}>
+			<div class={['current-side-card', { paused: session.isPaused }]}>
 				<div class="current-side-label">
 					{session.isPaused ? t().log.breastfeed.pausedLabel : t().log.breastfeed.currentSideLabel}
 				</div>
@@ -316,7 +316,7 @@
 			<div class="bottom-row">
 				{#if !session.isPaused}
 					<button class="switch-btn" disabled={!online || anyActionPending} onclick={handleSwitch}>
-						<span class:sr-only={switchPending}>
+						<span class={{ 'sr-only': switchPending }}>
 							{t().log.breastfeed.switchTo(
 								sideLabel(session.currentSide === 'left' ? 'right' : 'left')
 							)}

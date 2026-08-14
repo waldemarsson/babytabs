@@ -2,8 +2,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { render } from 'vitest-browser-svelte';
 import { createRawSnippet } from 'svelte';
 import Layout from './+layout.svelte';
-import { clearUnreachable, reportUnreachable } from '$lib/unreachable.svelte';
-import { en } from '$lib/i18n/locales/en';
+import { clearUnreachable, reportUnreachable } from '#lib/unreachable.svelte.js';
+import { en } from '#lib/i18n/locales/en.js';
 
 const CHILD_TEXT = 'today screen';
 

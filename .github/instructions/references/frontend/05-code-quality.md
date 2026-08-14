@@ -71,7 +71,7 @@ lifecycle and cleanup, `bind:` coercion, focus and scroll.
   the simulation.
 - **The simulated _device_ zone is pinned** — `TEST_DEVICE_ZONE` in `vite.config.ts`, currently
   `Pacific/Auckland`. This is the viewer's phone, **not** the app: the app resolves every calendar
-  day and clock time in `Europe/Stockholm` (`$lib/app-timezone`) wherever the device happens to be.
+  day and clock time in `Europe/Stockholm` (`#lib/app-timezone.js`) wherever the device happens to be.
   Three things follow, and all three bite:
   - **It is deliberately a zone the app never uses.** While the device was pinned to Stockholm too,
     the timezone assertions were unfalsifiable — code correctly pinning the app zone and code
@@ -132,5 +132,5 @@ code, 2-space for JSON/YAML.
 - Match the existing file style: tabs, single quotes, `interface Props` for component props,
   `camelCase` functions/variables, `PascalCase` component files.
 - `src/lib/index.ts` is the untouched SvelteKit scaffold placeholder, not a barrel file — import
-  directly from the specific module (`$lib/auth`, `$lib/format`, `$lib/guard`) rather than routing
+  directly from the specific module (`#lib/auth.js`, `#lib/format.js`, `#lib/guard.js`) rather than routing
   new exports through it.

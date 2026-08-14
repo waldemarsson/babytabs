@@ -1,8 +1,8 @@
-import { APP_TIME_ZONE, appDateString } from '$lib/app-timezone';
-import type { DiaperCounts } from '$lib/events';
-import { getLocaleTag, t } from '$lib/i18n/state.svelte';
-import type { DailyTotals } from '$lib/today-view-model';
-import type { DiaperSize, DiaperType, EventDetail, FeedDetail, TimelineEvent } from '$lib/types';
+import { APP_TIME_ZONE, appDateString } from '#lib/app-timezone.js';
+import type { DiaperCounts } from '#lib/events.js';
+import { getLocaleTag, t } from '#lib/i18n/state.svelte.js';
+import type { DailyTotals } from '#lib/today-view-model.js';
+import type { DiaperSize, DiaperType, EventDetail, FeedDetail, TimelineEvent } from '#lib/types.js';
 
 /** Formats a millisecond duration as "1h 24m" / "55 min" / "3h", matching the design's time labels. */
 export function formatDuration(ms: number): string {

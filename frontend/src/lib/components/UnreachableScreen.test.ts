@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { render } from 'vitest-browser-svelte';
 import UnreachableScreen from './UnreachableScreen.svelte';
-import { en } from '$lib/i18n/locales/en';
+import { en } from '#lib/i18n/locales/en.js';
 
 const COPY = en.errorPage.unreachable;
 

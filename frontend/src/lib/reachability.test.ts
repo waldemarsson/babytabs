@@ -6,7 +6,7 @@ import {
 	markAutoReload,
 	probeServer,
 	watchReachability
-} from '$lib/reachability';
+} from '#lib/reachability.js';
 
 describe('isNetworkError', () => {
 	// One case per engine, because the only signal a browser gives for a transport-level failure

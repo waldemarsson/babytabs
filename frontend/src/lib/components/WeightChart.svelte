@@ -1,6 +1,6 @@
 <script lang="ts">
-	import { buildChartScale } from '$lib/weight-chart';
-	import type { Weight } from '$lib/weights';
+	import { buildChartScale } from '#lib/weight-chart.js';
+	import type { Weight } from '#lib/weights.js';
 
 	interface Props {
 		weights: Weight[];
