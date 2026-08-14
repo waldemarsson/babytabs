@@ -68,7 +68,9 @@ compose for a full-stack dev loop.
 
 **CI (`ci.yml`, on `pull_request` and `push: branches: [main]`)** — no cloud auth, fast/free:
 1. Setup .NET + Node.
-2. Backend: `dotnet build` + `dotnet test`.
+2. Backend: `dotnet restore --locked-mode` (the lock files are authoritative — a stale one fails
+   the build), `dotnet test --no-restore`, then `dotnet list package --vulnerable
+   --include-transitive`, which fails the job on any advisory.
 3. Frontend: `npm ci`, then `lint`, `format:check`, `check` (svelte-check), `test` (Vitest unit
    suite), and `build`.
 
