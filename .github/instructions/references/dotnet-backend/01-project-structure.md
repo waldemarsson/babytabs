@@ -46,3 +46,43 @@ Apply these settings once at solution root so every project inherits them:
 
 ---
 
+## Directory.Packages.props (central package management)
+
+Package **versions** live in one file at the backend root; `.csproj` files declare only what they
+reference:
+
+```xml
+<!-- Directory.Packages.props -->
+<ManagePackageVersionsCentrally>true</ManagePackageVersionsCentrally>
+<CentralPackageVersionOverrideEnabled>false</CentralPackageVersionOverrideEnabled>
+...
+<PackageVersion Include="Microsoft.EntityFrameworkCore" Version="10.0.11" />
+```
+
+```xml
+<!-- any .csproj — no Version attribute -->
+<PackageReference Include="Microsoft.EntityFrameworkCore" />
+```
+
+- Adding a package means two edits: a `PackageVersion` centrally, a `PackageReference` in the project.
+- `CentralPackageVersionOverrideEnabled=false` makes a leftover `Version=` on a `PackageReference` a
+  build **error** rather than a silent override of the central value.
+- `PackageVersion` entries are grouped in labelled `ItemGroup`s (`Api`, `Infrastructure`, `Testing`),
+  alphabetical within each. The labels are documentation only — a package used by two layers still
+  gets one entry.
+
+> **Some `PackageVersion` entries are security floor pins, not real dependencies.** A package can be
+> listed solely to force a vulnerable *transitive* forward — `Microsoft.OpenApi` and
+> `SQLitePCLRaw.bundle_e_sqlite3` are both there for that reason and are referenced by no C# file.
+> Searching the codebase for usages will suggest they are dead; deleting them silently reintroduces
+> the advisory, because `NU1901`-`NU1904` are in `WarningsNotAsErrors` and will not fail the build.
+> Every such pin carries a comment saying so. Before removing any package reference, run:
+>
+> ```bash
+> dotnet list package --vulnerable --include-transitive
+> ```
+>
+> CI runs this too, and fails on a hit — that gate is the backstop, not the first line of defence.
+
+---
+

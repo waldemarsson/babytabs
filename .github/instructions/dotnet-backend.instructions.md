@@ -19,7 +19,7 @@ Read the file(s) whose topic your change touches. When a change spans several to
 
 | If your change touches… | Read |
 | --- | --- |
-| Solution/project layout, `Directory.Build.props` | `references/dotnet-backend/01-project-structure.md` |
+| Solution/project layout, `Directory.Build.props`, adding/removing NuGet packages | `references/dotnet-backend/01-project-structure.md` |
 | Controllers, `Program.cs`, Problem Details, exception handling, versioning, OpenAPI/Scalar | `references/dotnet-backend/02-api-design.md` |
 | HttpClient/Polly, health checks, rate limiting, server limits, observability | `references/dotnet-backend/03-resilience-observability.md` |
 | AuthN/AuthZ, CORS, secrets | `references/dotnet-backend/04-security.md` |
