@@ -362,6 +362,11 @@ export const en = {
 		addWeight: '+ Add weight',
 		backToCharts: 'Back to Charts',
 		weightGrams: (grams: number) => `${grams.toString().replace(/\B(?=(\d{3})+(?!\d))/g, ' ')} g`,
+		// Change since the previous measurement, shown on every weight row but the oldest. The sign
+		// is part of the string (typographic minus, not a hyphen) — an unchanged reading gets `±` so
+		// the row still reads as "compared", not as a gain of nothing.
+		weightDelta: (grams: number) =>
+			`${grams > 0 ? '+' : grams < 0 ? '−' : '±'}${en.charts.weightGrams(Math.abs(grams))}`,
 		empty: {
 			title: 'No weights yet',
 			subtitle: "Log your baby's weight to start tracking growth over time."
