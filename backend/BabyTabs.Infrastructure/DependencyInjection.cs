@@ -4,11 +4,13 @@ using BabyTabs.Domain.Auth;
 using BabyTabs.Domain.Email;
 using BabyTabs.Domain.Events;
 using BabyTabs.Domain.Households;
+using BabyTabs.Domain.Leaps;
 using BabyTabs.Infrastructure.Auth;
 using BabyTabs.Infrastructure.Email;
 using BabyTabs.Infrastructure.Events;
 using BabyTabs.Infrastructure.Extensions;
 using BabyTabs.Infrastructure.Households;
+using BabyTabs.Infrastructure.Leaps;
 using BabyTabs.Infrastructure.Persistence;
 using Microsoft.AspNetCore.DataProtection;
 using Microsoft.EntityFrameworkCore;
@@ -46,6 +48,7 @@ public static class DependencyInjection
         _ = services.AddScoped<IUserService, EfUserService>();
         _ = services.AddScoped<IHouseholdService, EfHouseholdService>();
         _ = services.AddScoped<IEventService, EfEventService>();
+        _ = services.AddScoped<ILeapService, EfLeapService>();
         _ = services.AddScoped<IDatabaseHealthChecker, EfDatabaseHealthChecker>();
 
         return services;

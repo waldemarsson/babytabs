@@ -26,15 +26,25 @@ public sealed record Household
     /// <summary>Whether the household tracks vitamin D.</summary>
     public bool TrackVitaminD { get; set; } = HouseholdPreferences.Default.TrackVitaminD;
 
+    /// <summary>Whether the household shows development leaps.</summary>
+    public bool TrackLeaps { get; set; } = HouseholdPreferences.Default.TrackLeaps;
+
     /// <summary>Whether an unlogged vitamin D dose warns at all.</summary>
     public bool VitaminDWarningEnabled { get; set; } = HouseholdPreferences.Default.VitaminDWarningEnabled;
 
     /// <summary>Clock hour from which an unlogged vitamin D dose is flagged late.</summary>
     public int VitaminDWarningHour { get; set; } = HouseholdPreferences.Default.VitaminDWarningHour;
 
-    /// <summary>Projects the six persisted columns into the value record the domain passes around.</summary>
+    /// <summary>Projects the seven persisted columns into the value record the domain passes around.</summary>
     public HouseholdPreferences ToPreferences() =>
-        new(TrackSleep, TrackFeed, TrackDiaper, TrackVitaminD, VitaminDWarningEnabled, VitaminDWarningHour);
+        new(
+            TrackSleep,
+            TrackFeed,
+            TrackDiaper,
+            TrackVitaminD,
+            TrackLeaps,
+            VitaminDWarningEnabled,
+            VitaminDWarningHour);
 
     /// <summary>Copies a validated preference set onto this household.</summary>
     public void ApplyPreferences(HouseholdPreferences preferences)
@@ -43,6 +53,7 @@ public sealed record Household
         TrackFeed = preferences.TrackFeed;
         TrackDiaper = preferences.TrackDiaper;
         TrackVitaminD = preferences.TrackVitaminD;
+        TrackLeaps = preferences.TrackLeaps;
         VitaminDWarningEnabled = preferences.VitaminDWarningEnabled;
         VitaminDWarningHour = preferences.VitaminDWarningHour;
     }

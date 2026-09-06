@@ -239,6 +239,7 @@ public class HouseholdEndpointsTests : IClassFixture<AuthApiFactory>
         Assert.True(household.Preferences.TrackFeed);
         Assert.True(household.Preferences.TrackDiaper);
         Assert.True(household.Preferences.TrackVitaminD);
+        Assert.True(household.Preferences.TrackLeaps);
         Assert.True(household.Preferences.VitaminDWarningEnabled);
         Assert.Equal(14, household.Preferences.VitaminDWarningHour);
     }
@@ -255,6 +256,7 @@ public class HouseholdEndpointsTests : IClassFixture<AuthApiFactory>
             trackFeed = true,
             trackDiaper = false,
             trackVitaminD = true,
+            trackLeaps = false,
             vitaminDWarningEnabled = false,
             vitaminDWarningHour = 7
         });
@@ -269,8 +271,42 @@ public class HouseholdEndpointsTests : IClassFixture<AuthApiFactory>
         Assert.True(household.Preferences.TrackFeed);
         Assert.False(household.Preferences.TrackDiaper);
         Assert.True(household.Preferences.TrackVitaminD);
+        Assert.False(household.Preferences.TrackLeaps);
         Assert.False(household.Preferences.VitaminDWarningEnabled);
         Assert.Equal(7, household.Preferences.VitaminDWarningHour);
+    }
+
+    /// <summary>
+    /// Pins the whole-object PUT semantics that every toggle shares: an omitted boolean binds to
+    /// <see langword="false"/> and switches the feature off. Asserted rather than assumed because
+    /// it is a live hazard for this app specifically — it is a PWA with a service worker, so a
+    /// caregiver running cached JS from before a new toggle existed will PUT without it and quietly
+    /// disable it. Recoverable (toggle it back once the new bundle loads) but worth being a
+    /// documented property rather than a surprise.
+    /// </summary>
+    [Fact]
+    public async Task PutPreferences_Should_DisableOmittedToggle_When_RequestPredatesIt()
+    {
+        var client = await SignInAsync();
+        _ = await PostWithCsrfAsync(client, "/api/v1/households", new { });
+
+        // Exactly the body an older client sends: every field it knew about, and no trackLeaps.
+        var updated = await PutWithCsrfAsync(client, "/api/v1/households/current/preferences", new
+        {
+            trackSleep = true,
+            trackFeed = true,
+            trackDiaper = true,
+            trackVitaminD = true,
+            vitaminDWarningEnabled = true,
+            vitaminDWarningHour = 14
+        });
+        Assert.Equal(HttpStatusCode.OK, updated.StatusCode);
+
+        var current = await client.GetAsync("/api/v1/households/current", TestContext.Current.CancellationToken);
+        var household = await current.Content.ReadFromJsonAsync<HouseholdResponse>(AuthApiFactory.JsonOptions, TestContext.Current.CancellationToken);
+
+        Assert.False(household!.Preferences.TrackLeaps);
+        Assert.True(household.Preferences.TrackSleep);
     }
 
     [Theory]

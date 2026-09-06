@@ -31,10 +31,13 @@ public interface IHouseholdService
         CancellationToken ct = default);
 
     /// <summary>Adds a baby to the caller household.</summary>
+    /// <remarks><paramref name="dueDate"/> is optional; see <see cref="Baby.DueDate"/> for why it
+    /// exists and what null means. Range checks live at the API boundary, not here.</remarks>
     public Task<Result<BabyRecord>> AddBabyAsync(
         Guid userId,
         string name,
         DateOnly birthDate,
+        DateOnly? dueDate,
         AvatarColor avatarColor,
         CancellationToken ct = default);
 
@@ -74,11 +77,14 @@ public interface IHouseholdService
     public Task<Result<bool>> DeleteHouseholdAsync(Guid userId, CancellationToken ct = default);
 
     /// <summary>Updates a baby's profile fields. Same membership check as <see cref="GetBabyAsync"/>.</summary>
+    /// <remarks>A whole-profile replace, like <c>PATCH /auth/me</c>: passing a null
+    /// <paramref name="dueDate"/> clears a previously set one rather than leaving it alone.</remarks>
     public Task<Result<BabyRecord>> UpdateBabyAsync(
         Guid userId,
         Guid babyId,
         string name,
         DateOnly birthDate,
+        DateOnly? dueDate,
         AvatarColor avatarColor,
         CancellationToken ct = default);
 

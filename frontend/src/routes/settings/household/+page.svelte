@@ -297,6 +297,16 @@
 							disabled={preferencesPending}
 							onchange={(trackVitaminD) => applyPreferences({ trackVitaminD })}
 						/>
+						<!-- Unlike the four above, this one gates a reference surface rather than a
+						     logging one — turning it off hides the Today card and the leaps screen and
+						     keeps every mark already recorded. -->
+						<Toggle
+							label={t().settings.household.tracking.leaps}
+							hint={t().settings.household.tracking.leapsHint}
+							checked={preferences.trackLeaps}
+							disabled={preferencesPending}
+							onchange={(trackLeaps) => applyPreferences({ trackLeaps })}
+						/>
 					</div>
 
 					<!-- Turning everything off is allowed; say what it leaves behind rather than

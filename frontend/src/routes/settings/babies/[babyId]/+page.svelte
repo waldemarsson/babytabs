@@ -16,6 +16,7 @@
 	let babyId = $state('');
 	let name = $state('');
 	let birthDate = $state('');
+	let dueDate = $state<string | null>(null);
 	let avatarColor: AvatarColor = $state('sage');
 	let errorMessage = $state('');
 	let removePending = $state(false);
@@ -43,6 +44,7 @@
 				babyId = baby.id;
 				name = baby.name;
 				birthDate = baby.birthDate;
+				dueDate = baby.dueDate;
 				avatarColor = baby.avatarColor;
 				status = 'ready';
 			})
@@ -55,12 +57,13 @@
 	async function handleSave(values: {
 		name: string;
 		birthDate: string;
+		dueDate: string | null;
 		avatarColor: AvatarColor;
 	}): Promise<void> {
 		status = 'saving';
 		errorMessage = '';
 		try {
-			await updateBaby(babyId, values.name, values.birthDate, values.avatarColor);
+			await updateBaby(babyId, values.name, values.birthDate, values.dueDate, values.avatarColor);
 			goto(resolve('/settings/babies'));
 		} catch (err) {
 			errorMessage = err instanceof Error ? err.message : String(err);
@@ -94,6 +97,7 @@
 			<BabyForm
 				bind:name
 				bind:birthDate
+				bind:dueDate
 				bind:avatarColor
 				onSubmit={handleSave}
 				submitLabel={t().settings.editBaby.saveChanges}
