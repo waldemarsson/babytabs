@@ -98,14 +98,20 @@ export function leapOrigin(birthDate: string, dueDate: string | null | undefined
  * this is not the `toISOString()` day-shift trap. Both inputs are already Stockholm calendar dates
  * (see `app-timezone.ts`), and the difference between two calendar dates is zone-independent.
  */
-function daysBetween(from: string, to: string): number {
+export function daysBetween(from: string, to: string): number {
 	const start = Date.parse(`${from}T00:00:00Z`);
 	const end = Date.parse(`${to}T00:00:00Z`);
 	return Math.round((end - start) / 86_400_000);
 }
 
-/** The `YYYY-MM-DD` that is `days` after `date`. Same UTC-parse reasoning as `daysBetween`. */
-function addDays(date: string, days: number): string {
+/**
+ * The `YYYY-MM-DD` that is `days` after `date`. Same UTC-parse reasoning as `daysBetween`.
+ *
+ * Exported alongside `daysBetween` because `development-notes.ts` runs the identical arithmetic
+ * from the identical origin; a second copy of the UTC-parse reasoning is a second place for it to
+ * drift.
+ */
+export function addDays(date: string, days: number): string {
 	const at = new Date(`${date}T00:00:00Z`);
 	at.setUTCDate(at.getUTCDate() + days);
 	return at.toISOString().slice(0, 10);

@@ -49,6 +49,7 @@ public class HouseholdPreferencesTests
         Assert.True(defaults.TrackFeed);
         Assert.True(defaults.TrackDiaper);
         Assert.True(defaults.TrackVitaminD);
+        Assert.True(defaults.TrackDevelopment);
         Assert.True(defaults.VitaminDWarningEnabled);
         Assert.Equal(14, defaults.VitaminDWarningHour);
         Assert.Null(defaults.Validate());

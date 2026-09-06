@@ -166,7 +166,7 @@ public static class HouseholdEndpoints
                 snapshot.Preferences.TrackFeed,
                 snapshot.Preferences.TrackDiaper,
                 snapshot.Preferences.TrackVitaminD,
-                snapshot.Preferences.TrackLeaps,
+                snapshot.Preferences.TrackDevelopment,
                 snapshot.Preferences.VitaminDWarningEnabled,
                 snapshot.Preferences.VitaminDWarningHour));
 
@@ -200,7 +200,7 @@ public record HouseholdResponse(
 /// <param name="TrackFeed">Whether feeds are offered on the home screen.</param>
 /// <param name="TrackDiaper">Whether diapers are offered on the home screen.</param>
 /// <param name="TrackVitaminD">Whether vitamin D is offered on the home screen.</param>
-/// <param name="TrackLeaps">Whether development leaps are offered at all.</param>
+/// <param name="TrackDevelopment">Whether the development notes and leaps are offered at all.</param>
 /// <param name="VitaminDWarningEnabled">Whether an unlogged dose warns at all.</param>
 /// <param name="VitaminDWarningHour">Clock hour from which an unlogged dose is flagged late.</param>
 public record HouseholdPreferencesResponse(
@@ -208,7 +208,7 @@ public record HouseholdPreferencesResponse(
     bool TrackFeed,
     bool TrackDiaper,
     bool TrackVitaminD,
-    bool TrackLeaps,
+    bool TrackDevelopment,
     bool VitaminDWarningEnabled,
     int VitaminDWarningHour);
 
@@ -221,7 +221,7 @@ public record HouseholdPreferencesResponse(
 /// <param name="TrackFeed">Whether feeds are offered on the home screen.</param>
 /// <param name="TrackDiaper">Whether diapers are offered on the home screen.</param>
 /// <param name="TrackVitaminD">Whether vitamin D is offered on the home screen.</param>
-/// <param name="TrackLeaps">Whether development leaps are offered at all.</param>
+/// <param name="TrackDevelopment">Whether the development notes and leaps are offered at all.</param>
 /// <param name="VitaminDWarningEnabled">Whether an unlogged dose warns at all.</param>
 /// <param name="VitaminDWarningHour">Clock hour from which an unlogged dose is flagged late.</param>
 public record HouseholdPreferencesRequest(
@@ -229,7 +229,7 @@ public record HouseholdPreferencesRequest(
     bool TrackFeed,
     bool TrackDiaper,
     bool TrackVitaminD,
-    bool TrackLeaps,
+    bool TrackDevelopment,
     bool VitaminDWarningEnabled,
     int VitaminDWarningHour)
 {
@@ -240,7 +240,7 @@ public record HouseholdPreferencesRequest(
             TrackFeed,
             TrackDiaper,
             TrackVitaminD,
-            TrackLeaps,
+            TrackDevelopment,
             VitaminDWarningEnabled,
             VitaminDWarningHour);
 }

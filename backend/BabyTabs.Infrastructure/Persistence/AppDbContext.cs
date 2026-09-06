@@ -78,8 +78,8 @@ internal sealed class AppDbContext(DbContextOptions<AppDbContext> options)
                 .HasDefaultValue(HouseholdPreferences.Default.TrackDiaper);
             _ = entity.Property(h => h.TrackVitaminD)
                 .HasDefaultValue(HouseholdPreferences.Default.TrackVitaminD);
-            _ = entity.Property(h => h.TrackLeaps)
-                .HasDefaultValue(HouseholdPreferences.Default.TrackLeaps);
+            _ = entity.Property(h => h.TrackDevelopment)
+                .HasDefaultValue(HouseholdPreferences.Default.TrackDevelopment);
             _ = entity.Property(h => h.VitaminDWarningEnabled)
                 .HasDefaultValue(HouseholdPreferences.Default.VitaminDWarningEnabled);
             _ = entity.Property(h => h.VitaminDWarningHour)
