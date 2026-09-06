@@ -53,15 +53,28 @@ const BAR_GAP_FRACTION = 0.3;
  *  spaced bar per day (zero-height for a day with no completed feeds), and a thinned set of x-axis
  *  date ticks that always keeps the first and last day labeled. Returns empty geometry for an empty
  *  `days` array so the caller can render its own empty state.
+ *
+ *  `localeTag` is a BCP-47 tag for the bar/axis date labels, passed in rather than read from
+ *  `getLocaleTag()` here so this module keeps no `#lib/i18n` import — see `weight-chart.ts`.
  */
 export function buildBreastfeedingChart(
 	days: BreastfeedingDay[],
 	width: number,
-	height: number
+	height: number,
+	localeTag: string
 ): BreastfeedingChartScale {
 	if (days.length === 0) {
 		return { bars: [], yTicks: [], xTicks: [], yMax: 0 };
 	}
+
+	// Allocated once per build rather than once per bar: a 90-day range is 90 labels, and building
+	// a `DateTimeFormat` is the expensive part. It used to be a module-scope constant, which is no
+	// longer possible now that the locale varies.
+	const dateFormatter = new Intl.DateTimeFormat(localeTag, {
+		month: 'short',
+		day: 'numeric',
+		timeZone: 'UTC'
+	});
 
 	const maxTotal = Math.max(...days.map((day) => day.totalMinutes));
 	const { yMax, step } = computeYAxis(maxTotal);
@@ -75,7 +88,7 @@ export function buildBreastfeedingChart(
 		return {
 			date: day.date,
 			totalMinutes: day.totalMinutes,
-			label: formatShortDate(day.date),
+			label: formatShortDate(day.date, dateFormatter),
 			x: index * slotWidth + barGap / 2,
 			y: height - barHeight,
 			width: barWidth,
@@ -117,23 +130,16 @@ function niceStep(range: number, targetTicks: number): number {
 	return niceNormalized * magnitude;
 }
 
-/** Shared formatter for `formatShortDate`, hoisted to module scope so building a chart with up to
- *  90 bars doesn't allocate a new `Intl.DateTimeFormat` per bar — the formatter itself is stateless
- *  and locale/timezone-fixed, so a single shared instance is safe to reuse across calls. */
-const SHORT_DATE_FORMATTER = new Intl.DateTimeFormat('en', {
-	month: 'short',
-	day: 'numeric',
-	timeZone: 'UTC'
-});
-
-/** Formats a `YYYY-MM-DD` date as a short, locale-independent label ("Jul 1"). Parsed and
- *  formatted at UTC on purpose (see `weight-chart.ts`'s `formatAxisDate`) so the label reads the
- *  same regardless of the viewing device's timezone — the date string is a Stockholm calendar day
- *  already; re-interpreting it in the device's local zone (e.g. via a bare `new Date(date)`, which
- *  most engines parse as UTC midnight then would format back out in local time) risks rendering the
- *  wrong day for a device west of Stockholm. */
-function formatShortDate(date: string): string {
-	return SHORT_DATE_FORMATTER.format(new Date(`${date}T00:00:00Z`));
+/** Formats a `YYYY-MM-DD` date as a short label — "Jul 1" under `en-US`, "1 juli" under `sv-SE`.
+ *  Takes the caller's formatter, which is built once per chart (see `buildBreastfeedingChart`).
+ *
+ *  Parsed and formatted at UTC on purpose, in every locale (see `weight-chart.ts`'s
+ *  `formatAxisDate`) so the label reads the same regardless of the viewing device's timezone — the
+ *  date string is a Stockholm calendar day already; re-interpreting it in the device's local zone
+ *  (e.g. via a bare `new Date(date)`, which most engines parse as UTC midnight then would format
+ *  back out in local time) risks rendering the wrong day for a device west of Stockholm. */
+function formatShortDate(date: string, formatter: Intl.DateTimeFormat): string {
+	return formatter.format(new Date(`${date}T00:00:00Z`));
 }
 
 /** Builds the x-axis date ticks — one per bar for up to seven days, otherwise an evenly

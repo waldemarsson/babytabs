@@ -9,6 +9,7 @@ import {
 	parseErrorMessage,
 	type MeResponse
 } from '#lib/auth.js';
+import { getLocale, setLocale } from '#lib/i18n/state.svelte.js';
 
 const ANTIFORGERY_URL = '/api/v1/auth/antiforgery';
 const ME_URL = '/api/v1/auth/me';
@@ -286,6 +287,57 @@ describe('getMe', () => {
 		);
 
 		await expect(getMe()).rejects.toThrow('Server error');
+	});
+
+	// The signed-in user's saved language is what they see — not `localStorage`, and not the
+	// unauthenticated `sv` default. Each of these starts from the suite-wide `en` pin (see
+	// `src/test-setup.ts`) and asserts where the locale lands after the response is parsed.
+	describe('server language', () => {
+		it('becomes the active locale', async () => {
+			vi.stubGlobal(
+				'fetch',
+				vi.fn(async () => jsonResponse(me({ language: 'sv' })))
+			);
+
+			await getMe();
+
+			expect(getLocale()).toBe('sv');
+		});
+
+		it('switches back to en for an account that stored en', async () => {
+			setLocale('sv');
+			vi.stubGlobal(
+				'fetch',
+				vi.fn(async () => jsonResponse(me({ language: 'en' })))
+			);
+
+			await getMe();
+
+			expect(getLocale()).toBe('en');
+		});
+
+		it('leaves the locale alone for a code this build has no dictionary for', async () => {
+			vi.stubGlobal(
+				'fetch',
+				vi.fn(async () => jsonResponse(me({ language: 'klingon' })))
+			);
+
+			await getMe();
+
+			expect(getLocale()).toBe('en');
+		});
+
+		it('leaves the locale alone when there is no session', async () => {
+			setLocale('sv');
+			vi.stubGlobal(
+				'fetch',
+				vi.fn(async () => new Response(null, { status: 401 }))
+			);
+
+			await getMe();
+
+			expect(getLocale()).toBe('sv');
+		});
 	});
 });
 

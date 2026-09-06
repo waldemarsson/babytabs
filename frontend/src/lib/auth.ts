@@ -2,7 +2,7 @@
 // Same-origin single-container deploy (see docs/architecture.md), so the browser's default
 // same-origin cookie handling is enough — no credentials: 'include' needed.
 
-import { t } from '#lib/i18n/state.svelte.js';
+import { setLocale, t, toLocale } from '#lib/i18n/state.svelte.js';
 
 const API = '/api/v1';
 
@@ -163,7 +163,25 @@ export async function verifyLoginCode(email: string, code: string): Promise<MeRe
 	}
 
 	invalidateMeCache();
-	return res.json();
+	return adoptServerLocale(await res.json());
+}
+
+/** Adopts the signed-in user's saved `language` as the active locale.
+ *
+ *  Applied wherever a `MeResponse` arrives from the server, which makes the stored preference —
+ *  not `localStorage`, and not the unauthenticated `sv` default — what a signed-in user actually
+ *  sees. Without this, shipping a second locale would have switched every existing account (all of
+ *  which stored `en`, the only option there used to be) to Swedish behind their back, while the
+ *  Account picker went on reading "English" and would have flipped them back on the next Save.
+ *
+ *  Ignores a code this build has no dictionary for, rather than falling back to the default: a
+ *  server that accepts a locale the client hasn't shipped yet should leave the UI where it is. */
+function adoptServerLocale(me: MeResponse): MeResponse {
+	const locale = toLocale(me.language);
+	if (locale) {
+		setLocale(locale);
+	}
+	return me;
 }
 
 async function fetchMe(): Promise<MeResponse | null> {
@@ -174,7 +192,7 @@ async function fetchMe(): Promise<MeResponse | null> {
 	if (!res.ok) {
 		throw new Error(await parseErrorMessage(res));
 	}
-	return res.json();
+	return adoptServerLocale(await res.json());
 }
 
 // `requireOnboardedBaby()` (guard.ts) calls `getMe()` on every single page navigation — Today,
@@ -229,7 +247,7 @@ export async function updateMe(name: string, language: string): Promise<MeRespon
 		throw new Error(await parseErrorMessage(res));
 	}
 	invalidateMeCache();
-	return res.json();
+	return adoptServerLocale(await res.json());
 }
 
 /** True when a signed-in user still needs to complete onboarding. */
