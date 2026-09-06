@@ -119,8 +119,8 @@ public sealed class DevelopmentLeapsMigrationTests : IDisposable
         await context.Database.MigrateAsync(token);
 
         var household = await context.Households.SingleAsync(h => h.Id == householdId, token);
-        Assert.True(household.TrackLeaps);
-        Assert.Equal(HouseholdPreferences.Default.TrackLeaps, household.ToPreferences().TrackLeaps);
+        Assert.True(household.TrackDevelopment);
+        Assert.Equal(HouseholdPreferences.Default.TrackDevelopment, household.ToPreferences().TrackDevelopment);
     }
 
     /// <summary>The unique index is real, not just modelled — a second mark for the same leap on the

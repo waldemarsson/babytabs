@@ -24,7 +24,7 @@ function prefs(overrides: Partial<HouseholdPreferences> = {}): HouseholdPreferen
 		trackFeed: true,
 		trackDiaper: true,
 		trackVitaminD: true,
-		trackLeaps: true,
+		trackDevelopment: true,
 		vitaminDWarningEnabled: true,
 		vitaminDWarningHour: 14,
 		...overrides

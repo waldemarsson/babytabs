@@ -239,7 +239,7 @@ public class HouseholdEndpointsTests : IClassFixture<AuthApiFactory>
         Assert.True(household.Preferences.TrackFeed);
         Assert.True(household.Preferences.TrackDiaper);
         Assert.True(household.Preferences.TrackVitaminD);
-        Assert.True(household.Preferences.TrackLeaps);
+        Assert.True(household.Preferences.TrackDevelopment);
         Assert.True(household.Preferences.VitaminDWarningEnabled);
         Assert.Equal(14, household.Preferences.VitaminDWarningHour);
     }
@@ -256,7 +256,7 @@ public class HouseholdEndpointsTests : IClassFixture<AuthApiFactory>
             trackFeed = true,
             trackDiaper = false,
             trackVitaminD = true,
-            trackLeaps = false,
+            trackDevelopment = false,
             vitaminDWarningEnabled = false,
             vitaminDWarningHour = 7
         });
@@ -271,7 +271,7 @@ public class HouseholdEndpointsTests : IClassFixture<AuthApiFactory>
         Assert.True(household.Preferences.TrackFeed);
         Assert.False(household.Preferences.TrackDiaper);
         Assert.True(household.Preferences.TrackVitaminD);
-        Assert.False(household.Preferences.TrackLeaps);
+        Assert.False(household.Preferences.TrackDevelopment);
         Assert.False(household.Preferences.VitaminDWarningEnabled);
         Assert.Equal(7, household.Preferences.VitaminDWarningHour);
     }
@@ -290,7 +290,7 @@ public class HouseholdEndpointsTests : IClassFixture<AuthApiFactory>
         var client = await SignInAsync();
         _ = await PostWithCsrfAsync(client, "/api/v1/households", new { });
 
-        // Exactly the body an older client sends: every field it knew about, and no trackLeaps.
+        // Exactly the body an older client sends: every field it knew about, and no trackDevelopment.
         var updated = await PutWithCsrfAsync(client, "/api/v1/households/current/preferences", new
         {
             trackSleep = true,
@@ -305,7 +305,7 @@ public class HouseholdEndpointsTests : IClassFixture<AuthApiFactory>
         var current = await client.GetAsync("/api/v1/households/current", TestContext.Current.CancellationToken);
         var household = await current.Content.ReadFromJsonAsync<HouseholdResponse>(AuthApiFactory.JsonOptions, TestContext.Current.CancellationToken);
 
-        Assert.False(household!.Preferences.TrackLeaps);
+        Assert.False(household!.Preferences.TrackDevelopment);
         Assert.True(household.Preferences.TrackSleep);
     }
 

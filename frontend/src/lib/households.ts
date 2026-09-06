@@ -29,9 +29,10 @@ export interface HouseholdPreferences {
 	trackFeed: boolean;
 	trackDiaper: boolean;
 	trackVitaminD: boolean;
-	/** Whether development leaps are offered at all — hides both the Today card and the leaps
-	 *  screen. Existing marks are retained, not deleted, so switching it back on restores them. */
-	trackLeaps: boolean;
+	/** Whether the development surface is offered at all — hides both the Today block and the
+	 *  development screen, weekly notes and leaps alike. Existing leap marks are retained, not
+	 *  deleted, so switching it back on restores them. */
+	trackDevelopment: boolean;
 	/** Whether an unlogged dose warns at all — independent of `trackVitaminD`, so a household can
 	 *  keep the tile and drop the nag. */
 	vitaminDWarningEnabled: boolean;

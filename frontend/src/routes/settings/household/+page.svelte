@@ -298,14 +298,14 @@
 							onchange={(trackVitaminD) => applyPreferences({ trackVitaminD })}
 						/>
 						<!-- Unlike the four above, this one gates a reference surface rather than a
-						     logging one — turning it off hides the Today card and the leaps screen and
-						     keeps every mark already recorded. -->
+						     logging one — turning it off hides the Today block and the development
+						     screen, and keeps every leap mark already recorded. -->
 						<Toggle
-							label={t().settings.household.tracking.leaps}
-							hint={t().settings.household.tracking.leapsHint}
-							checked={preferences.trackLeaps}
+							label={t().settings.household.tracking.development}
+							hint={t().settings.household.tracking.developmentHint}
+							checked={preferences.trackDevelopment}
 							disabled={preferencesPending}
-							onchange={(trackLeaps) => applyPreferences({ trackLeaps })}
+							onchange={(trackDevelopment) => applyPreferences({ trackDevelopment })}
 						/>
 					</div>
 

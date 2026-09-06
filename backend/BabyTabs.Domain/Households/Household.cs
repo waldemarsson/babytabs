@@ -27,7 +27,7 @@ public sealed record Household
     public bool TrackVitaminD { get; set; } = HouseholdPreferences.Default.TrackVitaminD;
 
     /// <summary>Whether the household shows development leaps.</summary>
-    public bool TrackLeaps { get; set; } = HouseholdPreferences.Default.TrackLeaps;
+    public bool TrackDevelopment { get; set; } = HouseholdPreferences.Default.TrackDevelopment;
 
     /// <summary>Whether an unlogged vitamin D dose warns at all.</summary>
     public bool VitaminDWarningEnabled { get; set; } = HouseholdPreferences.Default.VitaminDWarningEnabled;
@@ -42,7 +42,7 @@ public sealed record Household
             TrackFeed,
             TrackDiaper,
             TrackVitaminD,
-            TrackLeaps,
+            TrackDevelopment,
             VitaminDWarningEnabled,
             VitaminDWarningHour);
 
@@ -53,7 +53,7 @@ public sealed record Household
         TrackFeed = preferences.TrackFeed;
         TrackDiaper = preferences.TrackDiaper;
         TrackVitaminD = preferences.TrackVitaminD;
-        TrackLeaps = preferences.TrackLeaps;
+        TrackDevelopment = preferences.TrackDevelopment;
         VitaminDWarningEnabled = preferences.VitaminDWarningEnabled;
         VitaminDWarningHour = preferences.VitaminDWarningHour;
     }
