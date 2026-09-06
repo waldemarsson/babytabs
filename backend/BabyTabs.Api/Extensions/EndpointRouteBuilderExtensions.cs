@@ -9,6 +9,7 @@ using BabyTabs.Api.Events;
 using BabyTabs.Api.Feeds;
 using BabyTabs.Api.Growth;
 using BabyTabs.Api.Households;
+using BabyTabs.Api.Leaps;
 using BabyTabs.Api.Sleep;
 using BabyTabs.Api.VitaminD;
 using Microsoft.AspNetCore.Diagnostics.HealthChecks;
@@ -59,6 +60,7 @@ public static class EndpointRouteBuilderExtensions
         _ = v1.MapSleepEndpoints();
         _ = v1.MapWeightEndpoints();
         _ = v1.MapVitaminDEndpoints();
+        _ = v1.MapLeapEndpoints();
 
         _ = endpoints.MapFallback(HandleFallbackAsync);
 

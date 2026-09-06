@@ -57,7 +57,7 @@ public class HouseholdServiceTests : IClassFixture<AuthApiFactory>
 
         var created = await service.CreateHouseholdAsync(ownerId, TestContext.Current.CancellationToken);
         Assert.True(created.TryGetValue(out var ownerSnapshot, out _));
-        var addBaby = await service.AddBabyAsync(ownerId, "Elsa", new DateOnly(2026, 6, 14), AvatarColor.Sage, TestContext.Current.CancellationToken);
+        var addBaby = await service.AddBabyAsync(ownerId, "Elsa", new DateOnly(2026, 6, 14), dueDate: null, AvatarColor.Sage, TestContext.Current.CancellationToken);
         Assert.True(addBaby.TryGetValue(out _, out _));
 
         var joined = await service.JoinHouseholdAsync(joinerId, ownerSnapshot.InviteCode.ToLowerInvariant(), TestContext.Current.CancellationToken);
@@ -126,13 +126,13 @@ public class HouseholdServiceTests : IClassFixture<AuthApiFactory>
 
         var created = await service.CreateHouseholdAsync(ownerId, TestContext.Current.CancellationToken);
         Assert.True(created.TryGetValue(out _, out _));
-        var added = await service.AddBabyAsync(ownerId, " Nova ", new DateOnly(2026, 1, 7), AvatarColor.Blue, TestContext.Current.CancellationToken);
+        var added = await service.AddBabyAsync(ownerId, " Nova ", new DateOnly(2026, 1, 7), dueDate: null, AvatarColor.Blue, TestContext.Current.CancellationToken);
         var snapshot = await service.GetCurrentHouseholdAsync(ownerId, TestContext.Current.CancellationToken);
         var withoutHousehold = await service.AddBabyAsync(
             noHouseholdUserId,
             "Noah",
             new DateOnly(2026, 1, 7),
-            AvatarColor.Blue, TestContext.Current.CancellationToken);
+            dueDate: null, AvatarColor.Blue, TestContext.Current.CancellationToken);
 
         Assert.True(added.TryGetValue(out var baby, out _));
         Assert.Equal("Nova", baby.Name);
@@ -154,7 +154,7 @@ public class HouseholdServiceTests : IClassFixture<AuthApiFactory>
         var otherHousehold = await service.CreateHouseholdAsync(otherId, TestContext.Current.CancellationToken);
         Assert.True(ownerHousehold.TryGetValue(out _, out _));
         Assert.True(otherHousehold.TryGetValue(out _, out _));
-        var added = await service.AddBabyAsync(ownerId, "Mio", new DateOnly(2026, 3, 9), AvatarColor.Peach, TestContext.Current.CancellationToken);
+        var added = await service.AddBabyAsync(ownerId, "Mio", new DateOnly(2026, 3, 9), dueDate: null, AvatarColor.Peach, TestContext.Current.CancellationToken);
         Assert.True(added.TryGetValue(out var baby, out _));
 
         var ownHousehold = await service.GetBabyAsync(ownerId, baby.Id, TestContext.Current.CancellationToken);
@@ -275,7 +275,7 @@ public class HouseholdServiceTests : IClassFixture<AuthApiFactory>
         Assert.True(created.TryGetValue(out var household, out _));
         var joined = await service.JoinHouseholdAsync(memberId, household.InviteCode, TestContext.Current.CancellationToken);
         Assert.True(joined.TryGetValue(out _, out _));
-        var addBaby = await service.AddBabyAsync(ownerId, "Nova", new DateOnly(2026, 1, 1), AvatarColor.Blue, TestContext.Current.CancellationToken);
+        var addBaby = await service.AddBabyAsync(ownerId, "Nova", new DateOnly(2026, 1, 1), dueDate: null, AvatarColor.Blue, TestContext.Current.CancellationToken);
         Assert.True(addBaby.TryGetValue(out var baby, out _));
         var logged = await eventService.LogDiaperAsync(
             memberId,
@@ -357,7 +357,7 @@ public class HouseholdServiceTests : IClassFixture<AuthApiFactory>
         var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
         var created = await service.CreateHouseholdAsync(ownerId, TestContext.Current.CancellationToken);
         Assert.True(created.TryGetValue(out var household, out _));
-        var addBaby = await service.AddBabyAsync(ownerId, "Nova", new DateOnly(2026, 1, 1), AvatarColor.Blue, TestContext.Current.CancellationToken);
+        var addBaby = await service.AddBabyAsync(ownerId, "Nova", new DateOnly(2026, 1, 1), dueDate: null, AvatarColor.Blue, TestContext.Current.CancellationToken);
         Assert.True(addBaby.TryGetValue(out var baby, out _));
 
         var deleted = await service.DeleteHouseholdAsync(ownerId, TestContext.Current.CancellationToken);
@@ -379,10 +379,10 @@ public class HouseholdServiceTests : IClassFixture<AuthApiFactory>
         var service = scope.ServiceProvider.GetRequiredService<IHouseholdService>();
         var created = await service.CreateHouseholdAsync(ownerId, TestContext.Current.CancellationToken);
         Assert.True(created.TryGetValue(out _, out _));
-        var added = await service.AddBabyAsync(ownerId, "Nova", new DateOnly(2026, 1, 1), AvatarColor.Blue, TestContext.Current.CancellationToken);
+        var added = await service.AddBabyAsync(ownerId, "Nova", new DateOnly(2026, 1, 1), dueDate: null, AvatarColor.Blue, TestContext.Current.CancellationToken);
         Assert.True(added.TryGetValue(out var baby, out _));
 
-        var updated = await service.UpdateBabyAsync(ownerId, baby.Id, " Nova Updated ", new DateOnly(2026, 2, 2), AvatarColor.Peach, TestContext.Current.CancellationToken);
+        var updated = await service.UpdateBabyAsync(ownerId, baby.Id, " Nova Updated ", new DateOnly(2026, 2, 2), dueDate: null, AvatarColor.Peach, TestContext.Current.CancellationToken);
 
         Assert.True(updated.TryGetValue(out var updatedBaby, out _));
         Assert.Equal("Nova Updated", updatedBaby.Name);
@@ -401,10 +401,10 @@ public class HouseholdServiceTests : IClassFixture<AuthApiFactory>
         Assert.True(created.TryGetValue(out _, out _));
         var otherHousehold = await service.CreateHouseholdAsync(otherId, TestContext.Current.CancellationToken);
         Assert.True(otherHousehold.TryGetValue(out _, out _));
-        var added = await service.AddBabyAsync(ownerId, "Nova", new DateOnly(2026, 1, 1), AvatarColor.Blue, TestContext.Current.CancellationToken);
+        var added = await service.AddBabyAsync(ownerId, "Nova", new DateOnly(2026, 1, 1), dueDate: null, AvatarColor.Blue, TestContext.Current.CancellationToken);
         Assert.True(added.TryGetValue(out var baby, out _));
 
-        var result = await service.UpdateBabyAsync(otherId, baby.Id, "Nova", new DateOnly(2026, 1, 1), AvatarColor.Blue, TestContext.Current.CancellationToken);
+        var result = await service.UpdateBabyAsync(otherId, baby.Id, "Nova", new DateOnly(2026, 1, 1), dueDate: null, AvatarColor.Blue, TestContext.Current.CancellationToken);
 
         Assert.False(result.TryGetValue(out _, out var error));
         _ = Assert.IsType<ForbiddenException>(error);
@@ -419,7 +419,7 @@ public class HouseholdServiceTests : IClassFixture<AuthApiFactory>
         var created = await service.CreateHouseholdAsync(ownerId, TestContext.Current.CancellationToken);
         Assert.True(created.TryGetValue(out _, out _));
 
-        var result = await service.UpdateBabyAsync(ownerId, Guid.NewGuid(), "Nova", new DateOnly(2026, 1, 1), AvatarColor.Blue, TestContext.Current.CancellationToken);
+        var result = await service.UpdateBabyAsync(ownerId, Guid.NewGuid(), "Nova", new DateOnly(2026, 1, 1), dueDate: null, AvatarColor.Blue, TestContext.Current.CancellationToken);
 
         Assert.False(result.TryGetValue(out _, out var error));
         _ = Assert.IsType<NotFoundException>(error);
@@ -433,7 +433,7 @@ public class HouseholdServiceTests : IClassFixture<AuthApiFactory>
         var service = scope.ServiceProvider.GetRequiredService<IHouseholdService>();
         var created = await service.CreateHouseholdAsync(ownerId, TestContext.Current.CancellationToken);
         Assert.True(created.TryGetValue(out _, out _));
-        var added = await service.AddBabyAsync(ownerId, "Nova", new DateOnly(2026, 1, 1), AvatarColor.Blue, TestContext.Current.CancellationToken);
+        var added = await service.AddBabyAsync(ownerId, "Nova", new DateOnly(2026, 1, 1), dueDate: null, AvatarColor.Blue, TestContext.Current.CancellationToken);
         Assert.True(added.TryGetValue(out var baby, out _));
 
         var removed = await service.RemoveBabyAsync(ownerId, baby.Id, TestContext.Current.CancellationToken);

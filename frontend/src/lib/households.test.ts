@@ -20,12 +20,15 @@ function household(overrides: Partial<HouseholdResponse> = {}): HouseholdRespons
 		id: 'h1',
 		inviteCode: 'ABC123',
 		members: [{ userId: 'u1', name: 'Ada', isAdmin: true, joinedAt: '2026-07-01T10:00:00Z' }],
-		babies: [{ id: 'b1', name: 'Nova', birthDate: '2026-06-14', avatarColor: 'sage' }],
+		babies: [
+			{ id: 'b1', name: 'Nova', birthDate: '2026-06-14', dueDate: null, avatarColor: 'sage' }
+		],
 		preferences: {
 			trackSleep: true,
 			trackFeed: true,
 			trackDiaper: true,
 			trackVitaminD: true,
+			trackLeaps: true,
 			vitaminDWarningEnabled: true,
 			vitaminDWarningHour: 14
 		},

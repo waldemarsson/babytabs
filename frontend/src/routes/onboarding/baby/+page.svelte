@@ -13,6 +13,7 @@
 	let status: Status = $state('loading');
 	let name = $state('');
 	let birthDate = $state(appDateString(new Date()));
+	let dueDate = $state<string | null>(null);
 	let avatarColor: AvatarColor = $state('sage');
 	let errorMessage = $state('');
 
@@ -55,12 +56,13 @@
 	async function handleSubmit(values: {
 		name: string;
 		birthDate: string;
+		dueDate: string | null;
 		avatarColor: AvatarColor;
 	}): Promise<void> {
 		status = 'saving';
 		errorMessage = '';
 		try {
-			await addBaby(values.name, values.birthDate, values.avatarColor);
+			await addBaby(values.name, values.birthDate, values.dueDate, values.avatarColor);
 			goto(resolve('/onboarding/invite'));
 		} catch (err) {
 			errorMessage = err instanceof Error ? err.message : String(err);
@@ -79,6 +81,7 @@
 			<BabyForm
 				bind:name
 				bind:birthDate
+				bind:dueDate
 				bind:avatarColor
 				onSubmit={handleSubmit}
 				submitLabel={t().onboarding.baby.submit}

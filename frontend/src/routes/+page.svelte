@@ -10,6 +10,10 @@
 	import SleepIcon from '#lib/components/icons/SleepIcon.svelte';
 	import BreastIcon from '#lib/components/icons/BreastIcon.svelte';
 	import ChartsIcon from '#lib/components/icons/GrowthIcon.svelte';
+	import LeapIcon from '#lib/components/icons/LeapIcon.svelte';
+	import LeapCard from '#lib/components/LeapCard.svelte';
+	import { buildLeapStates, cardLeap, leapOrigin, type LeapMark } from '#lib/leap-schedule.js';
+	import { getLeapMarks, setLeapMark } from '#lib/leaps.js';
 	import {
 		formatBabyAge,
 		formatDiaperBreakdown,
@@ -365,6 +369,63 @@
 		goto(resolve('/charts/weight'));
 	}
 
+	function handleLeapsClick() {
+		goto(resolve('/leaps'));
+	}
+
+	// Marks are the server's, so they load alongside the rest of the screen rather than being
+	// derived. An empty object is the honest default: every leap then derives from age, which is
+	// what an unmarked baby looks like anyway, so a failed fetch degrades to the calendar rather
+	// than to a blank card.
+	let leapMarks: Partial<Record<number, LeapMark>> = $state({});
+	let leapPending = $state(false);
+	let leapError = $state('');
+
+	$effect(() => {
+		const babyId = baby?.id;
+		if (!babyId || !preferences?.trackLeaps) return;
+		getLeapMarks(babyId)
+			.then((marks) => {
+				leapMarks = marks;
+			})
+			.catch(() => {
+				// Deliberately silent: leaps are a secondary surface, and a caregiver opening the app
+				// to log a feed should not meet an error banner about a reference calendar.
+			});
+	});
+
+	// `$derived.by` rather than a bare `$derived` expression: `baby` and `preferences` are only ever
+	// assigned inside callbacks, so at this point in the component body TypeScript still narrows
+	// them to their `null` initialiser — and a truthy check against `null` narrows to `never`. A
+	// function body resets that narrowing. The same applies on the leaps overview.
+	const leapStates = $derived.by(() => {
+		const current = baby;
+		if (!current) return [];
+		return buildLeapStates(
+			leapOrigin(current.birthDate, current.dueDate),
+			leapMarks,
+			appDateString(now)
+		);
+	});
+
+	// `trackLeaps` gates the surface, not the data: switching it off hides the card and leaves every
+	// recorded mark in place.
+	const todayLeap = $derived.by(() => (preferences?.trackLeaps ? cardLeap(leapStates) : null));
+
+	async function handleLeapMark(mark: LeapMark) {
+		if (!baby || !todayLeap || leapPending) return;
+		leapPending = true;
+		leapError = '';
+		try {
+			await setLeapMark(baby.id, todayLeap.number, mark);
+			leapMarks = { ...leapMarks, [todayLeap.number]: mark };
+		} catch {
+			leapError = t().leaps.actions.saveError;
+		} finally {
+			leapPending = false;
+		}
+	}
+
 	async function handleSleepAction() {
 		if (!baby || sleepActionPending) return;
 		sleepActionPending = true;
@@ -521,6 +582,11 @@
 					</div>
 				</div>
 				<div class="header-actions">
+					{#if preferences?.trackLeaps}
+						<button class="charts-button" onclick={handleLeapsClick} aria-label={t().leaps.navAria}>
+							<LeapIcon size={20} color="var(--color-text-secondary)" />
+						</button>
+					{/if}
 					<button
 						class="charts-button"
 						onclick={handleChartsClick}
@@ -604,6 +670,19 @@
 
 			{#if summaryRows.length > 0}
 				<TodaySummaryCard rows={summaryRows} />
+			{/if}
+
+			<!-- Above the timeline, below the day's own numbers: what already happened comes first,
+			     then what is coming. Rendered only when `cardLeap` picked something, so most days
+			     between leaps this is simply absent. -->
+			{#if todayLeap}
+				<LeapCard
+					leap={todayLeap}
+					onmark={handleLeapMark}
+					pending={leapPending}
+					errorMessage={leapError}
+					onopen={handleLeapsClick}
+				/>
 			{/if}
 
 			{#if layout.showEmptyCard}
