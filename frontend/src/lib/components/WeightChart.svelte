@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { getLocaleTag, t } from '#lib/i18n/state.svelte.js';
 	import { buildChartScale } from '#lib/weight-chart.js';
 	import type { Weight } from '#lib/weights.js';
 
@@ -19,7 +20,9 @@
 	const PLOT_WIDTH = VIEW_WIDTH - MARGIN_LEFT - MARGIN_RIGHT;
 	const PLOT_HEIGHT = VIEW_HEIGHT - MARGIN_TOP - MARGIN_BOTTOM;
 
-	const scale = $derived(buildChartScale(weights, PLOT_WIDTH, PLOT_HEIGHT));
+	// `getLocaleTag()` is read inside the $derived, not hoisted into a const, so switching language
+	// rebuilds the axis labels rather than leaving the previous locale's dates on screen.
+	const scale = $derived(buildChartScale(weights, PLOT_WIDTH, PLOT_HEIGHT, getLocaleTag()));
 
 	// A single point has nothing to connect — a lone dot, no polyline (AC18).
 	const polylinePoints = $derived(
@@ -38,7 +41,7 @@
 		class="chart"
 		viewBox={`0 0 ${VIEW_WIDTH} ${VIEW_HEIGHT}`}
 		role="img"
-		aria-label="Weight over time"
+		aria-label={t().charts.weightChartAriaLabel}
 	>
 		{#each scale.yTicks as tick (tick.value)}
 			<line

@@ -10,8 +10,9 @@
 	import {
 		getAvailableLocales,
 		getLocale,
-		setLocale,
+		getLocaleName,
 		t,
+		toLocale,
 		type Locale
 	} from '#lib/i18n/state.svelte.js';
 
@@ -25,10 +26,6 @@
 	let language: Locale = $state(getLocale());
 	let errorMessage = $state('');
 
-	function isRegisteredLocale(value: string): value is Locale {
-		return (languageOptions as string[]).includes(value);
-	}
-
 	$effect(() => {
 		requireOnboardedUser()
 			.then(async (result) => {
@@ -40,7 +37,7 @@
 				}
 				name = me.name ?? '';
 				email = me.email;
-				language = isRegisteredLocale(me.language) ? me.language : getLocale();
+				language = toLocale(me.language) ?? getLocale();
 				status = 'ready';
 			})
 			.catch((err) => {
@@ -55,10 +52,10 @@
 		status = 'saving';
 		errorMessage = '';
 		try {
+			// No `setLocale` here: `updateMe` adopts the language off the response it gets back,
+			// so the switch happens immediately and from the server's copy of the value rather
+			// than this form's — the same source every other screen reads it from.
 			await updateMe(name.trim(), language);
-			// Applies the just-saved language to this session's locale immediately, rather than
-			// waiting for a reload — the server value is the signed-in source of truth either way.
-			setLocale(language);
 			status = 'ready';
 		} catch (err) {
 			errorMessage = err instanceof Error ? err.message : String(err);
@@ -110,8 +107,10 @@
 					bind:value={language}
 					disabled={status === 'saving'}
 				>
+					<!-- Value stays the locale code (that is what `updateMe` persists); only the
+					     visible text is the language's own name for itself. -->
 					{#each languageOptions as option (option)}
-						<option value={option}>{option}</option>
+						<option value={option}>{getLocaleName(option)}</option>
 					{/each}
 				</select>
 			</div>

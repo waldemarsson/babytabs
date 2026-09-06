@@ -366,6 +366,36 @@ public partial class AuthEndpointsTests : IClassFixture<AuthApiFactory>
         Assert.Equal("en", me.Language);
     }
 
+    /// <summary><c>PATCH /auth/me</c> accepts <c>sv</c> — the second locale the frontend ships a
+    /// dictionary for. Guards the half of the contract that lives in configuration: the
+    /// <c>SupportedLanguages</c> section and the frontend's registered locales have to agree, and
+    /// nothing but a test crossing the boundary notices when they drift.</summary>
+    [Fact]
+    public async Task UpdateMe_Should_PersistSwedish_When_LanguageIsSv()
+    {
+        var email = $"patch-sv-{Guid.NewGuid()}@example.com";
+        var client = _factory.CreateClient();
+        _ = await RequestAndVerifyAsync(client, email);
+
+        var antiforgery = await client.GetFromJsonAsync<AntiforgeryTokenResponse>("/api/v1/auth/antiforgery", TestContext.Current.CancellationToken);
+        using var patchRequest = new HttpRequestMessage(HttpMethod.Patch, "/api/v1/auth/me")
+        {
+            Content = JsonContent.Create(new UpdateMeRequest("Baby Tabs", "sv"))
+        };
+        patchRequest.Headers.Add("X-CSRF-TOKEN", antiforgery!.Token);
+
+        var patchResponse = await client.SendAsync(patchRequest, TestContext.Current.CancellationToken);
+
+        Assert.Equal(HttpStatusCode.OK, patchResponse.StatusCode);
+        var me = await patchResponse.Content.ReadFromJsonAsync<MeResponse>(TestContext.Current.CancellationToken);
+        Assert.Equal("sv", me!.Language);
+
+        // Read back through a fresh request, not just the PATCH response, so this covers
+        // persistence rather than echo.
+        var reread = await client.GetFromJsonAsync<MeResponse>("/api/v1/auth/me", TestContext.Current.CancellationToken);
+        Assert.Equal("sv", reread!.Language);
+    }
+
     /// <summary><c>PATCH /auth/me</c> rejects empty/whitespace names with a validation problem.</summary>
     [Fact]
     public async Task UpdateMe_Should_ReturnValidationProblem_When_NameIsWhitespace()

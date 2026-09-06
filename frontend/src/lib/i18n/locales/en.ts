@@ -367,6 +367,10 @@ export const en = {
 		// the row still reads as "compared", not as a gain of nothing.
 		weightDelta: (grams: number) =>
 			`${grams > 0 ? '+' : grams < 0 ? '−' : '±'}${en.charts.weightGrams(Math.abs(grams))}`,
+		// The weight chart's `role="img"` accessible name. Sits at this level rather than beside
+		// `breastfeeding.chartAriaLabel` because the weight chart has no screen object of its own —
+		// `charts.add` and `charts.edit` are its two forms, and neither owns the chart itself.
+		weightChartAriaLabel: 'Weight over time',
 		empty: {
 			title: 'No weights yet',
 			subtitle: "Log your baby's weight to start tracking growth over time."

@@ -12,7 +12,11 @@ public sealed class SupportedLanguagesOptions
     /// <summary>Configuration section these options bind to.</summary>
     public const string SectionKey = "SupportedLanguages";
 
-    /// <summary>Accepted language codes. Defaults to just <c>en</c>.</summary>
+    /// <summary>
+    /// Accepted language codes. The default matches what <c>appsettings.json</c> configures and
+    /// what the frontend ships dictionaries for; it is a fallback for a host with no
+    /// <c>SupportedLanguages</c> section at all, not an independent source of truth.
+    /// </summary>
     [MinLength(1)]
-    public IReadOnlyList<string> Languages { get; init; } = ["en"];
+    public IReadOnlyList<string> Languages { get; init; } = ["en", "sv"];
 }
