@@ -45,14 +45,27 @@ function household(babies: HouseholdResponse['babies']): HouseholdResponse {
 			trackFeed: true,
 			trackDiaper: true,
 			trackVitaminD: true,
+			trackLeaps: true,
 			vitaminDWarningEnabled: true,
 			vitaminDWarningHour: 14
 		}
 	};
 }
 
-const NOVA = { id: 'b1', name: 'Nova', birthDate: '2026-06-14', avatarColor: 'sage' } as const;
-const ORION = { id: 'b2', name: 'Orion', birthDate: '2026-07-02', avatarColor: 'blue' } as const;
+const NOVA = {
+	id: 'b1',
+	name: 'Nova',
+	birthDate: '2026-06-14',
+	dueDate: null,
+	avatarColor: 'sage'
+} as const;
+const ORION = {
+	id: 'b2',
+	name: 'Orion',
+	birthDate: '2026-07-02',
+	dueDate: null,
+	avatarColor: 'blue'
+} as const;
 
 beforeEach(() => {
 	vi.clearAllMocks();

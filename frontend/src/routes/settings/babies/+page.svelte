@@ -21,6 +21,7 @@
 	let addErrorMessage = $state('');
 	let newName = $state('');
 	let newBirthDate = $state(appDateString(new Date()));
+	let newDueDate = $state<string | null>(null);
 	let newAvatarColor: AvatarColor = $state('sage');
 	const now = new Date();
 
@@ -57,6 +58,7 @@
 	function openAddForm(): void {
 		newName = '';
 		newBirthDate = appDateString(new Date());
+		newDueDate = null;
 		newAvatarColor = 'sage';
 		addErrorMessage = '';
 		addingBaby = true;
@@ -69,12 +71,13 @@
 	async function handleAddBaby(values: {
 		name: string;
 		birthDate: string;
+		dueDate: string | null;
 		avatarColor: AvatarColor;
 	}): Promise<void> {
 		addPending = true;
 		addErrorMessage = '';
 		try {
-			await addBaby(values.name, values.birthDate, values.avatarColor);
+			await addBaby(values.name, values.birthDate, values.dueDate, values.avatarColor);
 			addingBaby = false;
 			await refresh();
 		} catch (err) {
@@ -130,6 +133,7 @@
 					<BabyForm
 						bind:name={newName}
 						bind:birthDate={newBirthDate}
+						bind:dueDate={newDueDate}
 						bind:avatarColor={newAvatarColor}
 						onSubmit={handleAddBaby}
 						submitLabel={t().onboarding.baby.submit}

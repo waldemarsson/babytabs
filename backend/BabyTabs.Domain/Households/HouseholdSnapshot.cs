@@ -11,8 +11,14 @@ public sealed record MemberRecord(Guid UserId, string? Name, bool IsAdmin, DateT
 /// <param name="Id">Baby id.</param>
 /// <param name="Name">Baby display name.</param>
 /// <param name="BirthDate">Baby birth date.</param>
+/// <param name="DueDate">Expected due date, or null when not supplied. See <see cref="Baby.DueDate"/>.</param>
 /// <param name="AvatarColor">Baby avatar swatch.</param>
-public sealed record BabyRecord(Guid Id, string Name, DateOnly BirthDate, AvatarColor AvatarColor);
+public sealed record BabyRecord(
+    Guid Id,
+    string Name,
+    DateOnly BirthDate,
+    DateOnly? DueDate,
+    AvatarColor AvatarColor);
 
 /// <summary>Read-model projection for the household screen payload.</summary>
 /// <param name="Id">Household id.</param>

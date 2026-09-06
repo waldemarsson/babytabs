@@ -166,6 +166,7 @@ public static class HouseholdEndpoints
                 snapshot.Preferences.TrackFeed,
                 snapshot.Preferences.TrackDiaper,
                 snapshot.Preferences.TrackVitaminD,
+                snapshot.Preferences.TrackLeaps,
                 snapshot.Preferences.VitaminDWarningEnabled,
                 snapshot.Preferences.VitaminDWarningHour));
 
@@ -199,6 +200,7 @@ public record HouseholdResponse(
 /// <param name="TrackFeed">Whether feeds are offered on the home screen.</param>
 /// <param name="TrackDiaper">Whether diapers are offered on the home screen.</param>
 /// <param name="TrackVitaminD">Whether vitamin D is offered on the home screen.</param>
+/// <param name="TrackLeaps">Whether development leaps are offered at all.</param>
 /// <param name="VitaminDWarningEnabled">Whether an unlogged dose warns at all.</param>
 /// <param name="VitaminDWarningHour">Clock hour from which an unlogged dose is flagged late.</param>
 public record HouseholdPreferencesResponse(
@@ -206,6 +208,7 @@ public record HouseholdPreferencesResponse(
     bool TrackFeed,
     bool TrackDiaper,
     bool TrackVitaminD,
+    bool TrackLeaps,
     bool VitaminDWarningEnabled,
     int VitaminDWarningHour);
 
@@ -218,6 +221,7 @@ public record HouseholdPreferencesResponse(
 /// <param name="TrackFeed">Whether feeds are offered on the home screen.</param>
 /// <param name="TrackDiaper">Whether diapers are offered on the home screen.</param>
 /// <param name="TrackVitaminD">Whether vitamin D is offered on the home screen.</param>
+/// <param name="TrackLeaps">Whether development leaps are offered at all.</param>
 /// <param name="VitaminDWarningEnabled">Whether an unlogged dose warns at all.</param>
 /// <param name="VitaminDWarningHour">Clock hour from which an unlogged dose is flagged late.</param>
 public record HouseholdPreferencesRequest(
@@ -225,12 +229,20 @@ public record HouseholdPreferencesRequest(
     bool TrackFeed,
     bool TrackDiaper,
     bool TrackVitaminD,
+    bool TrackLeaps,
     bool VitaminDWarningEnabled,
     int VitaminDWarningHour)
 {
     /// <summary>Maps the wire shape onto the domain value record (range checks live there).</summary>
     public HouseholdPreferences ToPreferences() =>
-        new(TrackSleep, TrackFeed, TrackDiaper, TrackVitaminD, VitaminDWarningEnabled, VitaminDWarningHour);
+        new(
+            TrackSleep,
+            TrackFeed,
+            TrackDiaper,
+            TrackVitaminD,
+            TrackLeaps,
+            VitaminDWarningEnabled,
+            VitaminDWarningHour);
 }
 
 /// <summary>Response body for an invite-code rotation.</summary>

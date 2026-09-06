@@ -15,7 +15,7 @@ namespace BabyTabs.Infrastructure.Migrations
         protected override void BuildModel(ModelBuilder modelBuilder)
         {
 #pragma warning disable 612, 618
-            modelBuilder.HasAnnotation("ProductVersion", "10.0.9");
+            modelBuilder.HasAnnotation("ProductVersion", "10.0.11");
 
             modelBuilder.Entity("BabyTabs.Domain.Auth.LoginCode", b =>
                 {
@@ -160,6 +160,9 @@ namespace BabyTabs.Infrastructure.Migrations
                     b.Property<long>("CreatedAt")
                         .HasColumnType("INTEGER");
 
+                    b.Property<DateOnly?>("DueDate")
+                        .HasColumnType("TEXT");
+
                     b.Property<Guid>("HouseholdId")
                         .HasColumnType("TEXT");
 
@@ -193,6 +196,11 @@ namespace BabyTabs.Infrastructure.Migrations
                         .HasDefaultValue(true);
 
                     b.Property<bool>("TrackFeed")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("INTEGER")
+                        .HasDefaultValue(true);
+
+                    b.Property<bool>("TrackLeaps")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("INTEGER")
                         .HasDefaultValue(true);
@@ -252,6 +260,38 @@ namespace BabyTabs.Infrastructure.Migrations
                         .IsUnique();
 
                     b.ToTable("HouseholdMembers");
+                });
+
+            modelBuilder.Entity("BabyTabs.Domain.Leaps.BabyLeapMark", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("TEXT");
+
+                    b.Property<Guid>("BabyId")
+                        .HasColumnType("TEXT");
+
+                    b.Property<int>("LeapNumber")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("Mark")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<long>("MarkedAt")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<Guid>("MarkedByUserId")
+                        .HasColumnType("TEXT");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("MarkedByUserId");
+
+                    b.HasIndex("BabyId", "LeapNumber")
+                        .IsUnique();
+
+                    b.ToTable("BabyLeapMarks");
                 });
 
             modelBuilder.Entity("Microsoft.AspNetCore.DataProtection.EntityFrameworkCore.DataProtectionKey", b =>
@@ -319,6 +359,23 @@ namespace BabyTabs.Infrastructure.Migrations
                         .IsRequired();
 
                     b.Navigation("Household");
+                });
+
+            modelBuilder.Entity("BabyTabs.Domain.Leaps.BabyLeapMark", b =>
+                {
+                    b.HasOne("BabyTabs.Domain.Households.Baby", "Baby")
+                        .WithMany()
+                        .HasForeignKey("BabyId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("BabyTabs.Domain.Auth.User", null)
+                        .WithMany()
+                        .HasForeignKey("MarkedByUserId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Baby");
                 });
 #pragma warning restore 612, 618
         }

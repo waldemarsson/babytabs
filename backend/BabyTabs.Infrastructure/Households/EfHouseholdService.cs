@@ -173,6 +173,7 @@ internal sealed class EfHouseholdService(AppDbContext db) : IHouseholdService
         Guid userId,
         string name,
         DateOnly birthDate,
+        DateOnly? dueDate,
         AvatarColor avatarColor,
         CancellationToken ct = default)
     {
@@ -187,6 +188,7 @@ internal sealed class EfHouseholdService(AppDbContext db) : IHouseholdService
             HouseholdId = householdId.Value,
             Name = name.Trim(),
             BirthDate = birthDate,
+            DueDate = dueDate,
             AvatarColor = avatarColor
         };
         _ = db.Babies.Add(baby);
@@ -333,6 +335,7 @@ internal sealed class EfHouseholdService(AppDbContext db) : IHouseholdService
         Guid babyId,
         string name,
         DateOnly birthDate,
+        DateOnly? dueDate,
         AvatarColor avatarColor,
         CancellationToken ct = default)
     {
@@ -352,10 +355,17 @@ internal sealed class EfHouseholdService(AppDbContext db) : IHouseholdService
         var trimmedName = name.Trim();
         db.Entry(baby).Property(existing => existing.Name).CurrentValue = trimmedName;
         db.Entry(baby).Property(existing => existing.BirthDate).CurrentValue = birthDate;
+        db.Entry(baby).Property(existing => existing.DueDate).CurrentValue = dueDate;
         db.Entry(baby).Property(existing => existing.AvatarColor).CurrentValue = avatarColor;
         _ = await db.SaveChangesAsync(ct);
 
-        return ToBabyRecord(baby with { Name = trimmedName, BirthDate = birthDate, AvatarColor = avatarColor });
+        return ToBabyRecord(baby with
+        {
+            Name = trimmedName,
+            BirthDate = birthDate,
+            DueDate = dueDate,
+            AvatarColor = avatarColor
+        });
     }
 
     /// <inheritdoc />
@@ -393,14 +403,14 @@ internal sealed class EfHouseholdService(AppDbContext db) : IHouseholdService
             .AsNoTracking()
             .Where(baby => baby.HouseholdId == householdId)
             .OrderBy(baby => baby.CreatedAt)
-            .Select(baby => new BabyRecord(baby.Id, baby.Name, baby.BirthDate, baby.AvatarColor))
+            .Select(baby => new BabyRecord(baby.Id, baby.Name, baby.BirthDate, baby.DueDate, baby.AvatarColor))
             .ToListAsync(ct);
 
         return new HouseholdSnapshot(household.Id, household.InviteCode, members, babies, household.ToPreferences());
     }
 
     private static BabyRecord ToBabyRecord(Baby baby) =>
-        new(baby.Id, baby.Name, baby.BirthDate, baby.AvatarColor);
+        new(baby.Id, baby.Name, baby.BirthDate, baby.DueDate, baby.AvatarColor);
 
     private Task<bool> UserHasHouseholdAsync(Guid userId, CancellationToken ct) =>
         db.HouseholdMembers.AnyAsync(member => member.UserId == userId, ct);

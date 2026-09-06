@@ -3,6 +3,7 @@ namespace BabyTabs.Infrastructure.Persistence;
 using BabyTabs.Domain.Auth;
 using BabyTabs.Domain.Events;
 using BabyTabs.Domain.Households;
+using BabyTabs.Domain.Leaps;
 using Microsoft.AspNetCore.DataProtection.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Storage.ValueConversion;
@@ -28,6 +29,10 @@ internal sealed class AppDbContext(DbContextOptions<AppDbContext> options)
 
     /// <summary>Logged baby-care events (sleep, feed, diaper).</summary>
     public DbSet<BabyEvent> Events => Set<BabyEvent>();
+
+    /// <summary>Caregiver marks against development leaps. Only leaps someone has an opinion about
+    /// have rows; the catalogue itself is client-side content and has no table.</summary>
+    public DbSet<BabyLeapMark> BabyLeapMarks => Set<BabyLeapMark>();
 
     /// <summary>Data Protection key ring, persisted so every instance shares the same keys.</summary>
     public DbSet<DataProtectionKey> DataProtectionKeys => Set<DataProtectionKey>();
@@ -73,6 +78,8 @@ internal sealed class AppDbContext(DbContextOptions<AppDbContext> options)
                 .HasDefaultValue(HouseholdPreferences.Default.TrackDiaper);
             _ = entity.Property(h => h.TrackVitaminD)
                 .HasDefaultValue(HouseholdPreferences.Default.TrackVitaminD);
+            _ = entity.Property(h => h.TrackLeaps)
+                .HasDefaultValue(HouseholdPreferences.Default.TrackLeaps);
             _ = entity.Property(h => h.VitaminDWarningEnabled)
                 .HasDefaultValue(HouseholdPreferences.Default.VitaminDWarningEnabled);
             _ = entity.Property(h => h.VitaminDWarningHour)
@@ -104,6 +111,29 @@ internal sealed class AppDbContext(DbContextOptions<AppDbContext> options)
                 .WithMany()
                 .HasForeignKey(baby => baby.HouseholdId)
                 .OnDelete(DeleteBehavior.Cascade);
+        });
+
+        _ = modelBuilder.Entity<BabyLeapMark>(entity =>
+        {
+            // Stored as its name, not its ordinal: the value stays readable in the database and
+            // reordering the enum can never silently re-label existing rows.
+            _ = entity.Property(mark => mark.Mark).HasConversion<string>();
+
+            _ = entity
+                .HasOne(mark => mark.Baby)
+                .WithMany()
+                .HasForeignKey(mark => mark.BabyId)
+                .OnDelete(DeleteBehavior.Cascade);
+
+            _ = entity
+                .HasOne<User>()
+                .WithMany()
+                .HasForeignKey(mark => mark.MarkedByUserId)
+                .OnDelete(DeleteBehavior.Restrict);
+
+            // One mark per leap per baby. Re-marking updates this row; the service relies on the
+            // index to make a duplicate insert impossible rather than trusting a read-then-write.
+            _ = entity.HasIndex(mark => new { mark.BabyId, mark.LeapNumber }).IsUnique();
         });
 
         _ = modelBuilder.Entity<BabyEvent>(entity =>

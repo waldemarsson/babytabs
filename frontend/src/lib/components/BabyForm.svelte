@@ -8,8 +8,16 @@
 	interface Props {
 		name: string;
 		birthDate: string;
+		/** Optional expected due date. Null means "not given", which is the normal state — it is
+		 *  only collected because the development-leap timeline is measured from it. */
+		dueDate: string | null;
 		avatarColor: AvatarColor;
-		onSubmit: (values: { name: string; birthDate: string; avatarColor: AvatarColor }) => void;
+		onSubmit: (values: {
+			name: string;
+			birthDate: string;
+			dueDate: string | null;
+			avatarColor: AvatarColor;
+		}) => void;
 		submitLabel: string;
 		pending: boolean;
 		/** Optional API/network error banner shown above the submit button (birth-date validity is
@@ -20,6 +28,7 @@
 	let {
 		name = $bindable(),
 		birthDate = $bindable(),
+		dueDate = $bindable(),
 		avatarColor = $bindable(),
 		onSubmit,
 		submitLabel,
@@ -82,6 +91,38 @@
 		birthDate = toIsoDate(year, month, day);
 	});
 
+	// The due date runs on its own three segments, shown only once the caregiver asks for them.
+	// Seeded from whatever was already stored, or from the birth date when the field is first
+	// opened — a due date is always near the birth date, so that is the closest useful start.
+	const initialDue = parseBirthDate(dueDate ?? birthDate);
+	let showDueDate = $state(dueDate !== null);
+	let dueDay = $state(initialDue.day);
+	let dueMonth = $state(initialDue.month);
+	let dueYear = $state(initialDue.year);
+
+	const maxDueDay = $derived(new Date(dueYear, dueMonth, 0).getDate());
+	const dueDays = $derived(Array.from({ length: maxDueDay }, (_, i) => i + 1));
+
+	$effect(() => {
+		if (dueDay > maxDueDay) dueDay = maxDueDay;
+	});
+
+	$effect(() => {
+		dueDate = showDueDate ? toIsoDate(dueYear, dueMonth, dueDay) : null;
+	});
+
+	/** Mirrors the backend's rule (see `BabyEndpoints.TryValidateDueDate`) so the error appears
+	 *  before the round trip rather than after it. */
+	const MAX_DUE_DATE_OFFSET_DAYS = 60;
+
+	const dueDateError = $derived.by(() => {
+		if (dueDate === null) return null;
+		const offsetDays = Math.abs(
+			(Date.parse(`${dueDate}T00:00:00Z`) - Date.parse(`${birthDate}T00:00:00Z`)) / 86_400_000
+		);
+		return offsetDays > MAX_DUE_DATE_OFFSET_DAYS ? t().onboarding.baby.dueDateRangeError : null;
+	});
+
 	// Compared as `YYYY-MM-DD` strings, which sort correctly and involve no instant — so the bound
 	// this rejects on is exactly the Stockholm date the backend validates against, never a device
 	// day that could be one ahead of it.
@@ -95,12 +136,12 @@
 	const swatchColor = $derived(
 		AVATAR_COLORS.find((c) => c.value === avatarColor)?.hex ?? 'var(--color-sage)'
 	);
-	const valid = $derived(name.trim().length > 0 && dateError === null);
+	const valid = $derived(name.trim().length > 0 && dateError === null && dueDateError === null);
 
 	function submit(event: SubmitEvent): void {
 		event.preventDefault();
 		if (!valid) return;
-		onSubmit({ name: name.trim(), birthDate, avatarColor });
+		onSubmit({ name: name.trim(), birthDate, dueDate, avatarColor });
 	}
 </script>
 
@@ -118,27 +159,106 @@
 		autocomplete="off"
 	/>
 
-	<div class="field">
-		<span class="field-label">{t().onboarding.baby.birthDateLabel}</span>
-		<div class={['birthdate', { invalid: dateError !== null }]}>
-			<select class="segment" bind:value={day} disabled={pending}>
-				{#each days as d (d)}
+	<!-- One shape for both dates. A snippet rather than a second component: the two pickers share
+	     this markup and nothing else, and the `bind:` plumbing a component would need buys nothing
+	     over passing the three values in. -->
+	{#snippet dateSegments(
+		dayValue: number,
+		setDay: (value: number) => void,
+		monthValue: number,
+		setMonth: (value: number) => void,
+		yearValue: number,
+		setYear: (value: number) => void,
+		dayOptions: number[],
+		invalid: boolean
+	)}
+		<div class={['birthdate', { invalid }]}>
+			<select
+				class="segment"
+				value={dayValue}
+				onchange={(e) => setDay(Number(e.currentTarget.value))}
+				disabled={pending}
+			>
+				{#each dayOptions as d (d)}
 					<option value={d}>{String(d).padStart(2, '0')}</option>
 				{/each}
 			</select>
-			<select class="segment" bind:value={month} disabled={pending}>
+			<select
+				class="segment"
+				value={monthValue}
+				onchange={(e) => setMonth(Number(e.currentTarget.value))}
+				disabled={pending}
+			>
 				{#each MONTHS as m (m)}
 					<option value={m}>{String(m).padStart(2, '0')}</option>
 				{/each}
 			</select>
-			<select class="segment year" bind:value={year} disabled={pending}>
+			<select
+				class="segment year"
+				value={yearValue}
+				onchange={(e) => setYear(Number(e.currentTarget.value))}
+				disabled={pending}
+			>
 				{#each YEARS as y (y)}
 					<option value={y}>{y}</option>
 				{/each}
 			</select>
 		</div>
+	{/snippet}
+
+	<div class="field">
+		<span class="field-label">{t().onboarding.baby.birthDateLabel}</span>
+		{@render dateSegments(
+			day,
+			(v) => (day = v),
+			month,
+			(v) => (month = v),
+			year,
+			(v) => (year = v),
+			days,
+			dateError !== null
+		)}
 		{#if dateError}
 			<p class="field-error">{dateError}</p>
+		{/if}
+	</div>
+
+	<!-- Optional, and closed by default: most babies arrive near their due date, where the birth
+	     date is a fine stand-in. It earns its place for the ones that did not. -->
+	<div class="field">
+		<span class="field-label">{t().onboarding.baby.dueDateLabel}</span>
+		{#if showDueDate}
+			{@render dateSegments(
+				dueDay,
+				(v) => (dueDay = v),
+				dueMonth,
+				(v) => (dueMonth = v),
+				dueYear,
+				(v) => (dueYear = v),
+				dueDays,
+				dueDateError !== null
+			)}
+			<button
+				type="button"
+				class="link-button"
+				disabled={pending}
+				onclick={() => (showDueDate = false)}
+			>
+				{t().onboarding.baby.dueDateRemove}
+			</button>
+			{#if dueDateError}
+				<p class="field-error">{dueDateError}</p>
+			{/if}
+		{:else}
+			<button
+				type="button"
+				class="link-button"
+				disabled={pending}
+				onclick={() => (showDueDate = true)}
+			>
+				{t().onboarding.baby.dueDateAdd}
+			</button>
+			<p class="field-hint">{t().onboarding.baby.dueDateHint}</p>
 		{/if}
 	</div>
 
@@ -216,6 +336,29 @@
 
 	.birthdate.invalid {
 		border-color: var(--color-danger);
+	}
+
+	.link-button {
+		align-self: flex-start;
+		background: none;
+		border: none;
+		padding: 4px 0;
+		font-family: inherit;
+		font-size: 13px;
+		font-weight: 600;
+		color: var(--color-sage);
+		cursor: pointer;
+	}
+
+	.link-button:disabled {
+		opacity: 0.6;
+		cursor: default;
+	}
+
+	.field-hint {
+		font-size: 12px;
+		color: var(--color-text-secondary);
+		margin: 0;
 	}
 
 	.segment {

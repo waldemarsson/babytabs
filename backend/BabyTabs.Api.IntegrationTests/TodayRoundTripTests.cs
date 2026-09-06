@@ -72,7 +72,7 @@ public class TodayRoundTripTests : IClassFixture<AuthApiFactory>
         var householdService = scope.ServiceProvider.GetRequiredService<IHouseholdService>();
         var household = await householdService.CreateHouseholdAsync(user.Id);
         Assert.True(household.TryGetValue(out _, out _));
-        var baby = await householdService.AddBabyAsync(user.Id, "Elsa", new DateOnly(2026, 6, 14), AvatarColor.Sage);
+        var baby = await householdService.AddBabyAsync(user.Id, "Elsa", new DateOnly(2026, 6, 14), dueDate: null, AvatarColor.Sage);
         Assert.True(baby.TryGetValue(out var babyRecord, out _));
 
         return (user.Id, babyRecord.Id);

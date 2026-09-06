@@ -46,6 +46,124 @@ public class BabyEndpointsTests : IClassFixture<AuthApiFactory>
         Assert.True(problem!.Errors.ContainsKey("name"));
     }
 
+    /// <summary>The optional due date round-trips. It exists only so the development-leap timeline
+    /// can be measured from the right origin — a baby born early reaches each leap later than the
+    /// birth date alone would predict.</summary>
+    [Fact]
+    public async Task PostBabies_Should_PersistDueDate_When_Supplied()
+    {
+        var client = await SignInWithHouseholdAsync();
+
+        var create = await PostWithCsrfAsync(client, "/api/v1/babies", new
+        {
+            name = "Elsa",
+            birthDate = "2026-06-14",
+            dueDate = "2026-07-10",
+            avatarColor = "sage"
+        });
+
+        Assert.Equal(HttpStatusCode.OK, create.StatusCode);
+        var created = await create.Content.ReadFromJsonAsync<BabyResponse>(AuthApiFactory.JsonOptions, TestContext.Current.CancellationToken);
+        Assert.Equal(new DateOnly(2026, 7, 10), created!.DueDate);
+
+        // Read back through a fresh request, so this covers persistence rather than echo.
+        var reread = await client.GetFromJsonAsync<BabyResponse>(
+            $"/api/v1/babies/{created.Id}",
+            AuthApiFactory.JsonOptions,
+            TestContext.Current.CancellationToken);
+        Assert.Equal(new DateOnly(2026, 7, 10), reread!.DueDate);
+    }
+
+    /// <summary>Omitting the field leaves it null — the normal state for every baby created before
+    /// this feature, and for anyone who does not remember the date.</summary>
+    [Fact]
+    public async Task PostBabies_Should_LeaveDueDateNull_When_Omitted()
+    {
+        var client = await SignInWithHouseholdAsync();
+
+        var create = await PostWithCsrfAsync(client, "/api/v1/babies", new
+        {
+            name = "Elsa",
+            birthDate = "2026-06-14",
+            avatarColor = "sage"
+        });
+
+        Assert.Equal(HttpStatusCode.OK, create.StatusCode);
+        var created = await create.Content.ReadFromJsonAsync<BabyResponse>(AuthApiFactory.JsonOptions, TestContext.Current.CancellationToken);
+        Assert.Null(created!.DueDate);
+    }
+
+    /// <summary>A whole-profile replace, like <c>PATCH /auth/me</c>: sending null clears a due date
+    /// rather than leaving the stored one alone.</summary>
+    [Fact]
+    public async Task PatchBabies_Should_ClearDueDate_When_SentAsNull()
+    {
+        var client = await SignInWithHouseholdAsync();
+        var create = await PostWithCsrfAsync(client, "/api/v1/babies", new
+        {
+            name = "Elsa",
+            birthDate = "2026-06-14",
+            dueDate = "2026-07-10",
+            avatarColor = "sage"
+        });
+        var created = await create.Content.ReadFromJsonAsync<BabyResponse>(AuthApiFactory.JsonOptions, TestContext.Current.CancellationToken);
+
+        var patch = await PatchWithCsrfAsync(client, $"/api/v1/babies/{created!.Id}", new
+        {
+            name = "Elsa",
+            birthDate = "2026-06-14",
+            dueDate = (string?)null,
+            avatarColor = "sage"
+        });
+
+        Assert.Equal(HttpStatusCode.OK, patch.StatusCode);
+        var updated = await patch.Content.ReadFromJsonAsync<BabyResponse>(AuthApiFactory.JsonOptions, TestContext.Current.CancellationToken);
+        Assert.Null(updated!.DueDate);
+    }
+
+    /// <summary>A due date months from the birth date is a mistyped year, not an obstetric history.
+    /// Rejected in both directions, and field-scoped so the message actually reaches the caregiver
+    /// rather than surfacing as the bare status title.</summary>
+    [Theory]
+    [InlineData("2026-01-01")]
+    [InlineData("2026-12-01")]
+    public async Task PostBabies_Should_ReturnValidationProblem_When_DueDateIsFarFromBirthDate(string dueDate)
+    {
+        var client = await SignInWithHouseholdAsync();
+
+        var response = await PostWithCsrfAsync(client, "/api/v1/babies", new
+        {
+            name = "Elsa",
+            birthDate = "2026-06-14",
+            dueDate,
+            avatarColor = "sage"
+        });
+
+        Assert.Equal(HttpStatusCode.UnprocessableEntity, response.StatusCode);
+        var problem = await response.Content.ReadFromJsonAsync<ValidationProblemDetails>(TestContext.Current.CancellationToken);
+        Assert.True(problem!.Errors.ContainsKey("dueDate"));
+    }
+
+    /// <summary>A due date before the birth date is accepted: a baby born after its due date is
+    /// ordinary, and the leap timeline then simply runs from the earlier origin.</summary>
+    [Fact]
+    public async Task PostBabies_Should_AcceptDueDate_When_BeforeBirthDate()
+    {
+        var client = await SignInWithHouseholdAsync();
+
+        var response = await PostWithCsrfAsync(client, "/api/v1/babies", new
+        {
+            name = "Elsa",
+            birthDate = "2026-06-14",
+            dueDate = "2026-06-01",
+            avatarColor = "sage"
+        });
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        var created = await response.Content.ReadFromJsonAsync<BabyResponse>(AuthApiFactory.JsonOptions, TestContext.Current.CancellationToken);
+        Assert.Equal(new DateOnly(2026, 6, 1), created!.DueDate);
+    }
+
     [Fact]
     public async Task BabyEndpoints_Should_RoundTripAvatarColorAsLowercase()
     {

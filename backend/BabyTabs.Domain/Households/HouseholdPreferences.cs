@@ -12,6 +12,11 @@ using BabyTabs.Domain.Common;
 /// <param name="TrackFeed">Whether feeds are offered on the home screen.</param>
 /// <param name="TrackDiaper">Whether diapers are offered on the home screen.</param>
 /// <param name="TrackVitaminD">Whether vitamin D is offered on the home screen.</param>
+/// <param name="TrackLeaps">
+/// Whether development leaps are offered at all — the Today card and the leaps screen both
+/// disappear when this is off. Unlike the four above it gates a reference feature rather than a
+/// logging one, so switching it off hides the surface without touching the marks already recorded.
+/// </param>
 /// <param name="VitaminDWarningEnabled">
 /// Whether an unlogged dose warns at all. Independent of <paramref name="TrackVitaminD"/> so a
 /// household can keep the tile and drop the nag.
@@ -24,6 +29,7 @@ public sealed record HouseholdPreferences(
     bool TrackFeed,
     bool TrackDiaper,
     bool TrackVitaminD,
+    bool TrackLeaps,
     bool VitaminDWarningEnabled,
     int VitaminDWarningHour)
 {
@@ -41,19 +47,20 @@ public sealed record HouseholdPreferences(
 
     /// <summary>
     /// What every household gets until it says otherwise: track everything, warn at 14:00. Also
-    /// what the migration backfills onto existing rows, so this change is invisible until someone
-    /// opts out.
+    /// what each migration backfills onto existing rows, so a newly added preference is invisible
+    /// until someone opts out.
     /// </summary>
     public static HouseholdPreferences Default { get; } = new(
         TrackSleep: true,
         TrackFeed: true,
         TrackDiaper: true,
         TrackVitaminD: true,
+        TrackLeaps: true,
         VitaminDWarningEnabled: true,
         VitaminDWarningHour: DefaultWarningHour);
 
     /// <summary>
-    /// Rejects an out-of-range warning hour. The only field that can be wrong — the other five are
+    /// Rejects an out-of-range warning hour. The only field that can be wrong — the other six are
     /// booleans, which the model binder has already constrained.
     /// </summary>
     /// <returns>The validation failure, or <see langword="null"/> when the values are acceptable.</returns>

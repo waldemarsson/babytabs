@@ -105,6 +105,14 @@ export const en = {
 			nameLabel: "Baby's name",
 			birthDateLabel: 'Birth date',
 			birthDateFutureError: "Birth date can't be in the future.",
+			// Optional, and collected only for the development-leap timeline, which is measured from
+			// the due date rather than the birth date.
+			dueDateLabel: 'Due date (optional)',
+			dueDateAdd: '+ Add a due date',
+			dueDateRemove: 'Remove due date',
+			dueDateHint:
+				'Only needed if your baby arrived early or late. Used to time development leaps.',
+			dueDateRangeError: 'Due date must be within 60 days of the birth date.',
 			avatarColorLabel: 'Avatar color',
 			avatarColorNames: {
 				sage: 'Sage',
@@ -403,6 +411,137 @@ export const en = {
 			error: 'Could not load the breastfeeding history.'
 		}
 	},
+	// Development leaps ("utvecklingssprång") — the fussy, clingy weeks a baby goes through while
+	// something new is coming together. This is popular parenting literature, not settled
+	// developmental science, so every string below describes a guide and none of them frames a leap
+	// as a milestone a baby is failing to reach. Windows and week numbers live in
+	// `leap-schedule.ts`; anything a caregiver reads lives here.
+	leaps: {
+		title: 'Development leaps',
+		navAria: 'Development leaps',
+		// Sits under the overview title. The one place the framework itself is characterised, so a
+		// caregiver knows how much weight to give a date on this screen.
+		disclaimer: 'A rough guide, not a schedule. Every baby runs to their own clock.',
+		numbered: (n: number) => `Leap ${n}`,
+		status: {
+			upcoming: 'Coming up',
+			ongoing: 'Happening now',
+			past: 'Passed',
+			inProgress: 'In progress',
+			completed: 'Done'
+		},
+		// The Today card. Three lines at most: which leap, when, and what it is about.
+		card: {
+			startsInDays: (days: number) => (days === 1 ? 'Starts tomorrow' : `Starts in ${days} days`),
+			startsToday: 'Starts today',
+			startedDaysAgo: (days: number) =>
+				days === 0
+					? 'Started today'
+					: days === 1
+						? 'Started yesterday'
+						: `Started ${days} days ago`,
+			openEnded: 'No fixed end — mark it done when it passes'
+		},
+		actions: {
+			markInProgress: 'Mark as started',
+			markCompleted: 'Mark as done',
+			clearMark: 'Clear',
+			saveError: 'Could not save. Please try again.'
+		},
+		overview: {
+			// Shown when the timeline is running off the birth date because no due date was given.
+			// Leaps are counted from the due date, so this is knowingly approximate for a baby born
+			// early — the note offers the fix rather than presenting a confident wrong date.
+			birthDateFallback: 'Dates are based on the birth date. Add a due date for a closer fit.',
+			addDueDate: 'Add a due date',
+			dateRange: (start: string, end: string) => `${start} – ${end}`,
+			openEndedRange: (start: string) => `From ${start}`,
+			markedBy: (name: string) => `Marked by ${name}`,
+			readMore: 'Read more',
+			// Credit sits once at the foot of the screen rather than per leap: the source covers all
+			// ten on a single page, so ten identical links would be noise. The descriptions above are
+			// this app's own words — the link is where to find the fuller account.
+			sourceNote: 'Leap timings on this screen follow babyhjälp.se’s guide to utvecklingssprång.',
+			sourceLink: 'Read more at babyhjalp.se',
+			allPassedTitle: 'All ten leaps are behind you',
+			allPassedSubtitle: 'The list stays here if you want to look back over it.'
+		},
+		// One entry per leap: a short name and a sentence about what the baby is working on. Written
+		// for this app rather than copied from any source — the week numbers are facts about a
+		// published framework, the prose is ours.
+		catalogue: {
+			leap1: {
+				name: 'Sensations',
+				description:
+					'Sights, sounds and touch start arriving more sharply. Expect a baby who is more alert, and more easily overwhelmed by it.',
+				detail:
+					'Around now the world stops being a blur. Light, sound and touch arrive with more definition, and a baby who was mostly sleeping starts genuinely looking at things. The flip side is that there is no filter yet — the same sharpness that makes a face interesting makes a busy room exhausting. Quiet rooms, dimmer light and skin contact usually do more than entertainment.'
+			},
+			leap2: {
+				name: 'Patterns',
+				description:
+					'Repeating shapes and sounds begin to make sense. Hands become fascinating, and the first deliberate grabs appear.',
+				detail:
+					'Repetition starts to register. Your baby notices that a shape stays the same shape, that a sound comes back, and — the big one — that the hands moving at the edge of their vision belong to them. Expect long stretches of staring at their own fingers, the first swipes at things within reach, and a wider range of noises than the newborn repertoire.'
+			},
+			leap3: {
+				name: 'Nuances',
+				description:
+					'Small differences in what they see and hear come into focus, and their own voice becomes something to experiment with.',
+				detail:
+					'Fine distinctions arrive: between two similar sounds, two similar faces, two shades of one colour. Their own voice becomes a toy, so expect experiments with pitch and volume. Movements smooth out too — reaching stops being a lunge and becomes a reach, and things go straight to the mouth, because that is where the best information is. A short leap, often over inside a week.'
+			},
+			leap4: {
+				name: 'Events',
+				description:
+					'One thing leading to another starts to click. Reaching, grasping and mouthing get noticeably more deliberate.',
+				detail:
+					'This is where cause and effect lands. Drop the spoon, the spoon falls, someone picks it up — and it can be done again. Vision reaches roughly adult range, so the far side of the room becomes interesting. Grip turns deliberate rather than reflexive. One of the longer leaps, and often one of the harder ones for sleep.'
+			},
+			leap5: {
+				name: 'Relationships',
+				description:
+					'Distance becomes real — in, out, near, far. Often the leap where separation suddenly matters a great deal.',
+				detail:
+					'Distance becomes real. Your baby starts to grasp in, out, near and far — and therefore that you can be somewhere they are not. That understanding is usually what separation anxiety is made of, and it arrives alongside more mobility, just as they get the means to follow you. Going and coming back, visibly and often, tends to help more than slipping out unseen.'
+			},
+			leap6: {
+				name: 'Categories',
+				description:
+					'Things start to sort into kinds. Taking apart becomes a favourite occupation, and hands get much more precise.',
+				detail:
+					'Things start sorting into kinds: dogs are one thing, cars another, and a new dog is recognisably a dog. Taking apart is the research method of choice. Fine motor control improves noticeably — pincer grip, dropping things on purpose, putting one object inside another. Expect strong opinions about food, and a lot of testing what belongs where.'
+			},
+			leap7: {
+				name: 'Sequences',
+				description:
+					'Order begins to matter: putting together rather than pulling apart, and a firm opinion about how it should go.',
+				detail:
+					'Order starts to matter. Where the last leap was about taking apart, this one is about putting together — stacking, posting, fitting — and doing it in the right sequence. That same sense of correct order shows up as willfulness: their way is now a thing they have, and being interrupted mid-sequence is a genuine grievance. Letting them finish, where you can, saves a lot of tears.'
+			},
+			leap8: {
+				name: 'Programs',
+				description:
+					'Whole routines are understood as routines. "I can do it myself" arrives, along with the moods that come with it.',
+				detail:
+					'A routine gets understood as a routine — not just “we do these things” but “this is how getting dressed goes”, with steps that can be varied. “I can do it myself” arrives in force, along with the moods of wanting to do something they cannot quite manage yet. Building in extra time is usually cheaper than the argument.'
+			},
+			leap9: {
+				name: 'Principles',
+				description:
+					'Rules can be thought about, and therefore tested. Expect negotiation, role-play, and deliberate boundary-checking.',
+				detail:
+					'Rules become things that can be thought about, and therefore tested — repeatedly, and with close attention on your reaction. Role-play starts, negotiation starts, and so does deliberate boundary-checking that can look like defiance but is closer to research. The source gives this leap no clear end; mark it done when it feels done.'
+			},
+			leap10: {
+				name: 'Systems',
+				description:
+					'They begin to see themselves inside a family and to apply their own rules selectively. A sense of time starts forming.',
+				detail:
+					'Your child begins to see themselves as part of something — a family, a household with its own way of doing things — and to apply their own principles selectively depending on where they are. A sense of time develops: before, after, later, tomorrow. Like the previous leap, this one has no stated end.'
+			}
+		}
+	},
 	settings: {
 		home: {
 			title: 'Settings',
@@ -444,6 +583,8 @@ export const en = {
 				feed: 'Feeds',
 				diaper: 'Diapers',
 				vitaminD: 'Vitamin D',
+				leaps: 'Development leaps',
+				leapsHint: 'Hides the leap card and screen. Anything you have marked is kept.',
 				nothingTracked: 'Nothing is tracked — your home screen will just show the timeline.',
 				warningHeading: 'Vitamin D reminder',
 				warningEnabled: 'Warn if the dose is late',

@@ -107,6 +107,12 @@ export const sv: Dictionary = {
 			nameLabel: 'Barnets namn',
 			birthDateLabel: 'Födelsedatum',
 			birthDateFutureError: 'Födelsedatumet kan inte vara i framtiden.',
+			dueDateLabel: 'Beräknat födelsedatum (valfritt)',
+			dueDateAdd: '+ Lägg till beräknat födelsedatum',
+			dueDateRemove: 'Ta bort beräknat födelsedatum',
+			dueDateHint:
+				'Behövs bara om barnet kom tidigt eller sent. Används för att tajma utvecklingssprången.',
+			dueDateRangeError: 'Beräknat födelsedatum måste ligga inom 60 dagar från födelsedatumet.',
 			avatarColorLabel: 'Avatarfärg',
 			avatarColorNames: {
 				sage: 'Salvia',
@@ -354,6 +360,125 @@ export const sv: Dictionary = {
 			error: 'Kunde inte ladda amningshistoriken.'
 		}
 	},
+	// Utvecklingssprång — se den engelska ordboken för varför formuleringarna är hållna som en
+	// vägledning och aldrig som en milstolpe barnet missar. Namnen följer den svenska
+	// "X i fokus"-formen som källan använder.
+	leaps: {
+		title: 'Utvecklingssprång',
+		navAria: 'Utvecklingssprång',
+		disclaimer: 'En ungefärlig vägledning, inte ett schema. Varje barn har sin egen takt.',
+		numbered: (n: number) => `Språng ${n}`,
+		status: {
+			upcoming: 'På väg',
+			ongoing: 'Pågår nu',
+			past: 'Passerat',
+			inProgress: 'Pågår',
+			completed: 'Klart'
+		},
+		card: {
+			startsInDays: (days: number) => (days === 1 ? 'Börjar imorgon' : `Börjar om ${days} dagar`),
+			startsToday: 'Börjar idag',
+			startedDaysAgo: (days: number) =>
+				days === 0
+					? 'Började idag'
+					: days === 1
+						? 'Började igår'
+						: `Började för ${days} dagar sedan`,
+			openEnded: 'Inget bestämt slut – markera som klart när det passerat'
+		},
+		actions: {
+			markInProgress: 'Markera som påbörjat',
+			markCompleted: 'Markera som klart',
+			clearMark: 'Rensa',
+			saveError: 'Kunde inte spara. Försök igen.'
+		},
+		overview: {
+			birthDateFallback:
+				'Datumen utgår från födelsedatumet. Lägg till beräknat födelsedatum för bättre träff.',
+			addDueDate: 'Lägg till beräknat födelsedatum',
+			dateRange: (start: string, end: string) => `${start} – ${end}`,
+			openEndedRange: (start: string) => `Från ${start}`,
+			markedBy: (name: string) => `Markerat av ${name}`,
+			readMore: 'Läs mer',
+			sourceNote:
+				'Tidpunkterna på den här skärmen följer babyhjälp.se:s guide till utvecklingssprång.',
+			sourceLink: 'Läs mer på babyhjalp.se',
+			allPassedTitle: 'Alla tio språng är avklarade',
+			allPassedSubtitle: 'Listan finns kvar om du vill titta tillbaka.'
+		},
+		catalogue: {
+			leap1: {
+				name: 'Upplevelser i fokus',
+				description:
+					'Syn, ljud och beröring blir skarpare. Räkna med ett vaknare barn som också lättare blir överväldigat.',
+				detail:
+					'Runt nu slutar världen vara suddig. Ljus, ljud och beröring kommer fram tydligare, och ett barn som mest sovit börjar verkligen titta på saker. Baksidan är att det ännu inte finns något filter — samma skärpa som gör ett ansikte intressant gör ett stimmigt rum utmattande. Tysta rum, dämpat ljus och hud mot hud gör oftast mer nytta än underhållning.'
+			},
+			leap2: {
+				name: 'Mönster i fokus',
+				description:
+					'Former och ljud som återkommer börjar hänga ihop. Händerna blir spännande och de första medvetna greppen dyker upp.',
+				detail:
+					'Upprepning börjar registreras. Barnet märker att en form förblir samma form, att ett ljud kommer tillbaka och — det stora — att händerna som rör sig i utkanten av synfältet hör till dem själva. Räkna med långa stunder av stirrande på de egna fingrarna, de första svepen mot saker inom räckhåll och fler ljud än den nyfödda repertoaren.'
+			},
+			leap3: {
+				name: 'Nyanser i fokus',
+				description:
+					'Små skillnader i det barnet ser och hör träder fram, och den egna rösten blir något att experimentera med.',
+				detail:
+					'Fina skillnader dyker upp: mellan två snarlika ljud, två snarlika ansikten, två nyanser av samma färg. Den egna rösten blir en leksak, så räkna med experiment med tonhöjd och volym. Rörelserna blir jämnare — att sträcka sig blir en sträckning i stället för ett kast, och saker åker rakt i munnen, för det är där den bästa informationen finns. Ett kort språng, ofta över inom en vecka.'
+			},
+			leap4: {
+				name: 'Händelser i fokus',
+				description:
+					'Att en sak leder till en annan börjar falla på plats. Att sträcka sig, gripa och smaka blir tydligt mer avsiktligt.',
+				detail:
+					'Här landar orsak och verkan. Släpp skeden, skeden faller, någon plockar upp den — och det går att göra om. Synen når ungefär vuxen räckvidd, så andra sidan rummet blir intressant. Greppet blir avsiktligt i stället för reflexmässigt. Ett av de längre sprången, och ofta ett av de jobbigare för sömnen.'
+			},
+			leap5: {
+				name: 'Relationer i fokus',
+				description:
+					'Avstånd blir verkligt – i, ur, nära, långt bort. Ofta språnget då separation plötsligt betyder mycket.',
+				detail:
+					'Avstånd blir verkligt. Barnet börjar förstå i, ur, nära och långt bort — och därmed att du kan vara någon annanstans än de. Den insikten är oftast det separationsångest består av, och den kommer samtidigt som rörligheten ökar, precis när de får medlen att följa efter dig. Att gå och komma tillbaka, synligt och ofta, hjälper i regel mer än att smita ut.'
+			},
+			leap6: {
+				name: 'Kategorisering i fokus',
+				description:
+					'Saker börjar sorteras i sorter. Att ta isär blir en favoritsysselsättning och händerna blir betydligt mer precisa.',
+				detail:
+					'Saker börjar sorteras i sorter: hundar är en sak, bilar en annan, och en ny hund går att känna igen som hund. Att ta isär är den valda forskningsmetoden. Finmotoriken blir märkbart bättre — pincettgrepp, att med flit släppa saker, att lägga ett föremål i ett annat. Räkna med starka åsikter om mat och mycket testande av vad som hör hemma var.'
+			},
+			leap7: {
+				name: 'Sekvenser i fokus',
+				description:
+					'Ordning börjar spela roll: att sätta ihop i stället för att plocka isär, och en bestämd åsikt om hur det ska gå till.',
+				detail:
+					'Ordning börjar spela roll. Där förra språnget handlade om att ta isär handlar det här om att sätta ihop — stapla, stoppa i, passa in — och att göra det i rätt följd. Samma känsla för rätt ordning visar sig som egen vilja: deras sätt är nu något de har, och att bli avbruten mitt i en sekvens är en verklig oförrätt. Att låta dem göra klart, när det går, sparar många tårar.'
+			},
+			leap8: {
+				name: 'Program i fokus',
+				description:
+					'Hela rutiner förstås som rutiner. "Kan själv" gör entré, tillsammans med humöret som följer med.',
+				detail:
+					'En rutin förstås som en rutin — inte bara ”vi gör de här sakerna” utan ”så här går påklädning till”, med steg som kan varieras. ”Kan själv” gör entré på allvar, tillsammans med humöret av att vilja göra något man ännu inte riktigt klarar. Att bygga in extra tid är oftast billigare än bråket.'
+			},
+			leap9: {
+				name: 'Principer i fokus',
+				description:
+					'Regler går att tänka på, och därmed att testa. Räkna med förhandling, rollek och medvetet gränstestande.',
+				detail:
+					'Regler blir något att tänka på, och därmed att testa — upprepat, och med uppmärksamheten riktad på din reaktion. Rollek börjar, förhandling börjar, och likaså medvetet gränstestande som kan se ut som trots men ligger närmare forskning. Källan ger det här språnget inget tydligt slut; markera som klart när det känns klart.'
+			},
+			leap10: {
+				name: 'System i fokus',
+				description:
+					'Barnet börjar se sig själv i en familj och tillämpar sina egna regler selektivt. En känsla för tid växer fram.',
+				detail:
+					'Barnet börjar se sig själv som del av något — en familj, ett hushåll med sitt eget sätt att göra saker — och tillämpar sina egna principer selektivt beroende på var det befinner sig. En tidsuppfattning växer fram: före, efter, sedan, imorgon. Precis som förra språnget har det här inget angivet slut.'
+			}
+		}
+	},
 	settings: {
 		home: {
 			title: 'Inställningar',
@@ -396,6 +521,8 @@ export const sv: Dictionary = {
 				feed: 'Matningar',
 				diaper: 'Blöjor',
 				vitaminD: 'D-vitamin',
+				leaps: 'Utvecklingssprång',
+				leapsHint: 'Döljer språngkortet och skärmen. Det du har markerat sparas.',
 				nothingTracked: 'Inget spåras – din startskärm visar bara tidslinjen.',
 				warningHeading: 'Påminnelse om D-vitamin',
 				warningEnabled: 'Varna om dosen är sen',

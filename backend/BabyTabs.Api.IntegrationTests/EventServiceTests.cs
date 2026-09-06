@@ -3036,7 +3036,7 @@ public class EventServiceTests : IClassFixture<AuthApiFactory>
         Assert.True(loggedBeforeMove.TryGetValue(out var oldRecord, out _));
 
         var updateBaby = await householdService.UpdateBabyAsync(
-            userId, babyId, "Elsa", new DateOnly(2026, 7, 1), AvatarColor.Sage, TestContext.Current.CancellationToken);
+            userId, babyId, "Elsa", new DateOnly(2026, 7, 1), dueDate: null, AvatarColor.Sage, TestContext.Current.CancellationToken);
         Assert.True(updateBaby.TryGetValue(out _, out _));
 
         // The existing weight (dated before the new birth date) must still be readable, unchanged.
@@ -3064,7 +3064,7 @@ public class EventServiceTests : IClassFixture<AuthApiFactory>
 
         // Birth date moves later than the weight's own date.
         var updateBaby = await householdService.UpdateBabyAsync(
-            userId, babyId, "Elsa", new DateOnly(2026, 7, 1), AvatarColor.Sage, TestContext.Current.CancellationToken);
+            userId, babyId, "Elsa", new DateOnly(2026, 7, 1), dueDate: null, AvatarColor.Sage, TestContext.Current.CancellationToken);
         Assert.True(updateBaby.TryGetValue(out _, out _));
 
         // A grams-only edit of the pre-existing (now pre-birth-date) weight still succeeds.
@@ -3138,7 +3138,7 @@ public class EventServiceTests : IClassFixture<AuthApiFactory>
         var (userId, firstBabyId) = await CreateUserWithBabyAsync();
         using var scope = _factory.Services.CreateScope();
         var householdService = scope.ServiceProvider.GetRequiredService<IHouseholdService>();
-        var secondBaby = await householdService.AddBabyAsync(userId, "Otto", new DateOnly(2026, 6, 14), AvatarColor.Sage, TestContext.Current.CancellationToken);
+        var secondBaby = await householdService.AddBabyAsync(userId, "Otto", new DateOnly(2026, 6, 14), dueDate: null, AvatarColor.Sage, TestContext.Current.CancellationToken);
         Assert.True(secondBaby.TryGetValue(out var secondBabyRecord, out _));
         var service = scope.ServiceProvider.GetRequiredService<IEventService>();
 
@@ -3361,7 +3361,7 @@ public class EventServiceTests : IClassFixture<AuthApiFactory>
         var householdService = scope.ServiceProvider.GetRequiredService<IHouseholdService>();
         var household = await householdService.CreateHouseholdAsync(user.Id);
         Assert.True(household.TryGetValue(out _, out _));
-        var baby = await householdService.AddBabyAsync(user.Id, "Elsa", new DateOnly(2026, 6, 14), AvatarColor.Sage);
+        var baby = await householdService.AddBabyAsync(user.Id, "Elsa", new DateOnly(2026, 6, 14), dueDate: null, AvatarColor.Sage);
         Assert.True(baby.TryGetValue(out var babyRecord, out _));
 
         return (user.Id, babyRecord.Id);

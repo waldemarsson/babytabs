@@ -6,12 +6,13 @@ const API = '/api/v1';
 export async function addBaby(
 	name: string,
 	birthDate: string,
+	dueDate: string | null,
 	avatarColor: AvatarColor
 ): Promise<HouseholdBaby> {
 	const res = await csrfFetch(`${API}/babies`, {
 		method: 'POST',
 		headers: { 'Content-Type': 'application/json' },
-		body: JSON.stringify({ name, birthDate, avatarColor })
+		body: JSON.stringify({ name, birthDate, dueDate, avatarColor })
 	});
 	if (!res.ok) {
 		throw new Error(await parseErrorMessage(res));
@@ -26,12 +27,15 @@ export async function updateBaby(
 	babyId: string,
 	name: string,
 	birthDate: string,
+	dueDate: string | null,
 	avatarColor: AvatarColor
 ): Promise<HouseholdBaby> {
 	const res = await csrfFetch(`${API}/babies/${babyId}`, {
 		method: 'PATCH',
 		headers: { 'Content-Type': 'application/json' },
-		body: JSON.stringify({ name, birthDate, avatarColor })
+		// Sent even when null: this is a whole-profile replace, so omitting it would be
+		// indistinguishable from clearing it.
+		body: JSON.stringify({ name, birthDate, dueDate, avatarColor })
 	});
 	if (!res.ok) {
 		throw new Error(await parseErrorMessage(res));

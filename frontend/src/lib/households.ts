@@ -15,6 +15,9 @@ export interface HouseholdBaby {
 	id: string;
 	name: string;
 	birthDate: string;
+	/** Expected due date, or null when none was given. The origin the development-leap timeline is
+	 *  measured from — see `leap-schedule.ts`'s `leapOrigin`. */
+	dueDate: string | null;
 	avatarColor: AvatarColor;
 }
 
@@ -26,6 +29,9 @@ export interface HouseholdPreferences {
 	trackFeed: boolean;
 	trackDiaper: boolean;
 	trackVitaminD: boolean;
+	/** Whether development leaps are offered at all — hides both the Today card and the leaps
+	 *  screen. Existing marks are retained, not deleted, so switching it back on restores them. */
+	trackLeaps: boolean;
 	/** Whether an unlogged dose warns at all — independent of `trackVitaminD`, so a household can
 	 *  keep the tile and drop the nag. */
 	vitaminDWarningEnabled: boolean;
