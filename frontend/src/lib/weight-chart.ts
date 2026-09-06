@@ -50,8 +50,18 @@ const X_INSET_FRACTION = 0.06;
  *  validation range (AC19), and a thinned set of x-axis date ticks (AC14, edge cases). Returns an
  *  empty `points` array for zero weights so the caller can render the empty state instead of an
  *  empty chart (AC17).
+ *
+ *  `localeTag` is a BCP-47 tag for the axis date labels, passed in rather than read from
+ *  `getLocaleTag()` here: this module stays free of any `#lib/i18n` import so it remains
+ *  framework-free and testable on its own, and a caller can render a chart in a chosen locale
+ *  without touching global state. `WeightChart.svelte` supplies the active one.
  */
-export function buildChartScale(weights: Weight[], width: number, height: number): ChartScale {
+export function buildChartScale(
+	weights: Weight[],
+	width: number,
+	height: number,
+	localeTag: string
+): ChartScale {
 	if (weights.length === 0) {
 		return { points: [], yTicks: [], xTicks: [], yMin: 0, yMax: 0 };
 	}
@@ -80,7 +90,14 @@ export function buildChartScale(weights: Weight[], width: number, height: number
 		yTicks.push({ value, y: mapY(value, yMin, ySpan, height) });
 	}
 
-	const xTicks = buildXTicks(weights, times, timeMin, timeMax, width);
+	// One formatter for the whole build, not one per tick — same reasoning as the breastfeeding
+	// chart's, and it can no longer be hoisted to module scope now that the locale is a parameter.
+	const dateFormatter = new Intl.DateTimeFormat(localeTag, {
+		month: 'short',
+		day: 'numeric',
+		timeZone: 'UTC'
+	});
+	const xTicks = buildXTicks(weights, times, timeMin, timeMax, width, dateFormatter);
 
 	return { points, yTicks, xTicks, yMin, yMax };
 }
@@ -158,13 +175,13 @@ function mapY(grams: number, yMin: number, ySpan: number, height: number): numbe
 	return height - ((grams - yMin) / ySpan) * height;
 }
 
-/** Formats a `YYYY-MM-DD` date as a short, locale-independent axis label ("Jul 1") — deliberately
- *  not routed through the app's `t()`/locale machinery, so this module stays framework-free and
- *  independently testable; `en` is the only locale today (see `frontend/CLAUDE.md`'s i18n rules). */
-function formatAxisDate(measuredOn: string): string {
-	return new Intl.DateTimeFormat('en', { month: 'short', day: 'numeric', timeZone: 'UTC' }).format(
-		new Date(`${measuredOn}T00:00:00Z`)
-	);
+/** Formats a `YYYY-MM-DD` date as a short axis label — "Jul 1" under `en-US`, "1 juli" under
+ *  `sv-SE`. Takes the formatter rather than a locale tag so the caller owns the allocation.
+ *  Parsed and formatted at UTC on purpose, whatever the locale: the date string is already a
+ *  Stockholm calendar day, and re-interpreting it in the device's zone would shift the label by a
+ *  day for a device west of Stockholm. */
+function formatAxisDate(measuredOn: string, formatter: Intl.DateTimeFormat): string {
+	return formatter.format(new Date(`${measuredOn}T00:00:00Z`));
 }
 
 /** Builds the x-axis date ticks, thinned to at most `MAX_X_TICKS` — one per unique date when the
@@ -175,7 +192,8 @@ function buildXTicks(
 	times: number[],
 	timeMin: number,
 	timeMax: number,
-	width: number
+	width: number,
+	dateFormatter: Intl.DateTimeFormat
 ): { label: string; x: number }[] {
 	const seen = new Set<string>();
 	const uniqueDates: { measuredOn: string; x: number }[] = [];
@@ -191,7 +209,10 @@ function buildXTicks(
 	});
 
 	if (uniqueDates.length <= MAX_X_TICKS) {
-		return uniqueDates.map((entry) => ({ label: formatAxisDate(entry.measuredOn), x: entry.x }));
+		return uniqueDates.map((entry) => ({
+			label: formatAxisDate(entry.measuredOn, dateFormatter),
+			x: entry.x
+		}));
 	}
 
 	const lastIndex = uniqueDates.length - 1;
@@ -208,7 +229,7 @@ function buildXTicks(
 		if (!candidate) {
 			continue;
 		}
-		ticks.push({ label: formatAxisDate(candidate.measuredOn), x: candidate.x });
+		ticks.push({ label: formatAxisDate(candidate.measuredOn, dateFormatter), x: candidate.x });
 	}
 	return ticks;
 }

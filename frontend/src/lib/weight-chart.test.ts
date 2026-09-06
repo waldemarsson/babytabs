@@ -5,6 +5,12 @@ import type { Weight } from '#lib/weights.js';
 const WIDTH = 300;
 const HEIGHT = 200;
 
+// The locale tag the axis-label assertions below are written against. Passed explicitly at every
+// call site rather than defaulted inside the builder, so a chart's dates can never silently fall
+// back to English once a second locale exists; `localizes axis dates` covers the other tag.
+const EN = 'en-US';
+const SV = 'sv-SE';
+
 // The backend's validation range for a weight. AC19 says the y-domain is data-driven, so the
 // domain must never widen out to this — a 3.9-4.2 kg history plotted on a 200-30000 g axis is a
 // flat line.
@@ -17,7 +23,7 @@ function weight(measuredOn: string, grams: number, id = measuredOn): Weight {
 
 describe('buildChartScale', () => {
 	it('returns no points for an empty history, so the caller can render the empty state', () => {
-		const scale = buildChartScale([], WIDTH, HEIGHT);
+		const scale = buildChartScale([], WIDTH, HEIGHT, EN);
 
 		expect(scale.points).toEqual([]);
 		expect(scale.yTicks).toEqual([]);
@@ -29,7 +35,8 @@ describe('buildChartScale', () => {
 			const scale = buildChartScale(
 				[weight('2026-07-01', 3800), weight('2026-07-15', 4600)],
 				WIDTH,
-				HEIGHT
+				HEIGHT,
+				EN
 			);
 
 			expect(scale.yMin).toBeGreaterThan(0);
@@ -41,7 +48,8 @@ describe('buildChartScale', () => {
 			const scale = buildChartScale(
 				[weight('2026-07-01', 3800), weight('2026-07-15', 4600)],
 				WIDTH,
-				HEIGHT
+				HEIGHT,
+				EN
 			);
 
 			expect(scale.yMin).toBeGreaterThan(VALIDATION_MIN);
@@ -49,7 +57,7 @@ describe('buildChartScale', () => {
 		});
 
 		it('synthesizes a window around a single reading', () => {
-			const scale = buildChartScale([weight('2026-07-01', 4000)], WIDTH, HEIGHT);
+			const scale = buildChartScale([weight('2026-07-01', 4000)], WIDTH, HEIGHT, EN);
 
 			expect(scale.yMin).toBeGreaterThan(0);
 			expect(scale.yMin).toBeLessThan(4000);
@@ -57,11 +65,12 @@ describe('buildChartScale', () => {
 		});
 
 		it('synthesizes the same window for several identical readings', () => {
-			const single = buildChartScale([weight('2026-07-01', 4000)], WIDTH, HEIGHT);
+			const single = buildChartScale([weight('2026-07-01', 4000)], WIDTH, HEIGHT, EN);
 			const repeated = buildChartScale(
 				[weight('2026-07-01', 4000), weight('2026-07-08', 4000), weight('2026-07-15', 4000)],
 				WIDTH,
-				HEIGHT
+				HEIGHT,
+				EN
 			);
 
 			expect(repeated.yMin).toBe(single.yMin);
@@ -72,14 +81,15 @@ describe('buildChartScale', () => {
 			const scale = buildChartScale(
 				[weight('2026-07-01', 4000), weight('2026-07-15', 4010)],
 				WIDTH,
-				HEIGHT
+				HEIGHT,
+				EN
 			);
 
 			expect(scale.yMax - scale.yMin).toBeGreaterThanOrEqual(200);
 		});
 
 		it('always spans at least one tick step', () => {
-			const scale = buildChartScale([weight('2026-07-01', 4000)], WIDTH, HEIGHT);
+			const scale = buildChartScale([weight('2026-07-01', 4000)], WIDTH, HEIGHT, EN);
 
 			expect(scale.yMax).toBeGreaterThan(scale.yMin);
 			expect(scale.yTicks.length).toBeGreaterThan(1);
@@ -91,7 +101,8 @@ describe('buildChartScale', () => {
 			const scale = buildChartScale(
 				[weight('2026-07-01', 3800), weight('2026-07-15', 4600)],
 				WIDTH,
-				HEIGHT
+				HEIGHT,
+				EN
 			);
 			const [first, second] = scale.points;
 
@@ -102,7 +113,8 @@ describe('buildChartScale', () => {
 			const scale = buildChartScale(
 				[weight('2026-07-01', 3800), weight('2026-07-08', 4100), weight('2026-07-15', 4600)],
 				WIDTH,
-				HEIGHT
+				HEIGHT,
+				EN
 			);
 
 			// Held off both edges by X_INSET_FRACTION (6% of 300 = 18px), so the outermost readings
@@ -114,7 +126,8 @@ describe('buildChartScale', () => {
 			const scale = buildChartScale(
 				[weight('2026-07-01', 3800), weight('2026-07-15', 4600)],
 				WIDTH,
-				HEIGHT
+				HEIGHT,
+				EN
 			);
 			const [first, last] = scale.points;
 
@@ -127,14 +140,15 @@ describe('buildChartScale', () => {
 			const scale = buildChartScale(
 				[weight('2026-07-01', 4000, 'a'), weight('2026-07-01', 4200, 'b')],
 				WIDTH,
-				HEIGHT
+				HEIGHT,
+				EN
 			);
 
 			expect(scale.points.map((point) => point.x)).toEqual([WIDTH / 2, WIDTH / 2]);
 		});
 
 		it('carries the source data through so the caller need not re-derive it', () => {
-			const scale = buildChartScale([weight('2026-07-01', 4000, 'w1')], WIDTH, HEIGHT);
+			const scale = buildChartScale([weight('2026-07-01', 4000, 'w1')], WIDTH, HEIGHT, EN);
 
 			expect(scale.points[0]).toMatchObject({
 				id: 'w1',
@@ -149,7 +163,8 @@ describe('buildChartScale', () => {
 			const scale = buildChartScale(
 				[weight('2026-07-01', 3800), weight('2026-07-15', 4600)],
 				WIDTH,
-				HEIGHT
+				HEIGHT,
+				EN
 			);
 
 			expect(scale.xTicks.map((tick) => tick.label)).toEqual(['Jul 1', 'Jul 15']);
@@ -159,7 +174,8 @@ describe('buildChartScale', () => {
 			const scale = buildChartScale(
 				[weight('2026-07-01', 4000, 'a'), weight('2026-07-01', 4200, 'b')],
 				WIDTH,
-				HEIGHT
+				HEIGHT,
+				EN
 			);
 
 			expect(scale.xTicks).toHaveLength(1);
@@ -179,11 +195,29 @@ describe('buildChartScale', () => {
 				weight('2026-07-19', 4250)
 			];
 
-			const labels = buildChartScale(weights, WIDTH, HEIGHT).xTicks.map((tick) => tick.label);
+			const labels = buildChartScale(weights, WIDTH, HEIGHT, EN).xTicks.map((tick) => tick.label);
 
 			expect(labels.length).toBeLessThanOrEqual(6);
 			expect(labels[0]).toBe('Jul 1');
 			expect(labels[labels.length - 1]).toBe('Jul 19');
+		});
+
+		// The whole point of taking a tag rather than hardcoding one: the same history, same
+		// thinning, different words. Only the label text may differ between the two — tick count and
+		// x positions are geometry and must not move with the locale.
+		it('localizes axis dates without disturbing the geometry', () => {
+			const weights = [
+				weight('2026-07-01', 3800),
+				weight('2026-07-15', 4200),
+				weight('2026-07-19', 4250)
+			];
+
+			const english = buildChartScale(weights, WIDTH, HEIGHT, EN).xTicks;
+			const swedish = buildChartScale(weights, WIDTH, HEIGHT, SV).xTicks;
+
+			expect(english.map((tick) => tick.label)).toEqual(['Jul 1', 'Jul 15', 'Jul 19']);
+			expect(swedish.map((tick) => tick.label)).toEqual(['1 juli', '15 juli', '19 juli']);
+			expect(swedish.map((tick) => tick.x)).toEqual(english.map((tick) => tick.x));
 		});
 	});
 });

@@ -2,7 +2,7 @@
 	import { buildBreastfeedingChart } from '#lib/breastfeeding-chart.js';
 	import type { BreastfeedingDay } from '#lib/breastfeeding-chart.js';
 	import { formatDuration } from '#lib/format.js';
-	import { t } from '#lib/i18n/state.svelte.js';
+	import { getLocaleTag, t } from '#lib/i18n/state.svelte.js';
 
 	interface Props {
 		days: BreastfeedingDay[];
@@ -22,7 +22,9 @@
 	const PLOT_WIDTH = VIEW_WIDTH - MARGIN_LEFT - MARGIN_RIGHT;
 	const PLOT_HEIGHT = VIEW_HEIGHT - MARGIN_TOP - MARGIN_BOTTOM;
 
-	const scale = $derived(buildBreastfeedingChart(days, PLOT_WIDTH, PLOT_HEIGHT));
+	// Locale read inside the $derived so a language switch rebuilds the bar/axis date labels; see
+	// `WeightChart.svelte`.
+	const scale = $derived(buildBreastfeedingChart(days, PLOT_WIDTH, PLOT_HEIGHT, getLocaleTag()));
 
 	// Which bar's detail is currently shown to a sighted user (pointer hover or keyboard focus).
 	// Every bar always carries its own aria-label regardless of this state, for screen readers.

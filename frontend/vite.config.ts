@@ -87,7 +87,10 @@ export default defineConfig({
 					// tree entirely; component tests get a real browser instead (below).
 					environment: 'node',
 					// The Node process is the "device" for this project.
-					env: { TZ: TEST_DEVICE_ZONE }
+					env: { TZ: TEST_DEVICE_ZONE },
+					// Pins the locale to `en`; see the file's own header for why the suite doesn't
+					// inherit the app's Swedish default.
+					setupFiles: ['./src/test-setup.ts']
 				}
 			},
 			{
@@ -117,7 +120,10 @@ export default defineConfig({
 					},
 					// Still set, for the Node half of the run (test files are transformed and the
 					// non-browser globals evaluated there).
-					env: { TZ: TEST_DEVICE_ZONE }
+					env: { TZ: TEST_DEVICE_ZONE },
+					// Same locale pin as the unit project — this one runs inside the browser, where
+					// it also clears any `babytabs-locale` a previous file left in localStorage.
+					setupFiles: ['./src/test-setup.ts']
 				}
 			}
 		],

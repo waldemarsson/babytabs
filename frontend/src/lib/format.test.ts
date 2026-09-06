@@ -7,7 +7,7 @@
 //     `formatClockTime`, `formatEventTime`, `formatBabyAge`.
 //   - Auckland (UTC+12 in July) for the three deliberately device-local functions: `greeting` and
 //     the `datetime-local` pair.
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it } from 'vitest';
 import {
 	formatBabyAge,
 	formatBirthDate,
@@ -28,6 +28,7 @@ import {
 	sortedBreastSides,
 	toDatetimeLocalValue
 } from '#lib/format.js';
+import { setLocale } from '#lib/i18n/state.svelte.js';
 import type { DailyTotals } from '#lib/today-view-model.js';
 import type { TimelineEvent } from '#lib/types.js';
 
@@ -346,6 +347,58 @@ describe('formatFeedTotal', () => {
 	// outright on a day with no feeds at all.
 	it('shows the empty marker when both units are zero', () => {
 		expect(formatFeedTotal(totals({ feedCount: 1 }))).toBe('—');
+	});
+});
+
+// Swedish output, at the one layer that actually assembles it. Everything else in this file runs
+// under the suite-wide `en` pin (`src/test-setup.ts`); these switch the locale deliberately and put
+// it back afterwards.
+//
+// The point is not to re-test the formatting logic — that is locale-independent and covered above —
+// but to pin the copy conventions the Swedish dictionary was written to, which are otherwise just
+// strings in a file that nothing reads back. A duration silently becoming "1h 24m" or an age
+// "5mo 2w" in a Swedish UI is exactly the kind of regression a type-checked dictionary cannot catch.
+describe('Swedish formatting', () => {
+	afterEach(() => {
+		setLocale('en');
+	});
+
+	// The same three inputs the English cases above use, so the two sets can be read side by side.
+	it('formats durations with Swedish unit abbreviations', () => {
+		setLocale('sv');
+
+		expect(formatDuration(55 * MINUTE)).toBe('55 min');
+		expect(formatDuration(180 * MINUTE)).toBe('3 h');
+		expect(formatDuration(84 * MINUTE)).toBe('1 h 24 min');
+	});
+
+	it('formats relative time with the Swedish trailing "sedan"', () => {
+		setLocale('sv');
+
+		expect(formatRelativeTime('2026-07-30T13:05:00Z', new Date('2026-07-30T14:00:00Z'))).toBe(
+			'55 min sedan'
+		);
+	});
+
+	// Same birth date and same rungs as the English ladder above, so a coarsening rule that only
+	// works in one locale shows up as a difference between the two lists.
+	it('formats ages with Swedish unit abbreviations, coarsening the same way', () => {
+		setLocale('sv');
+
+		expect(formatBabyAge('2026-07-30', new Date(2026, 6, 30, 12, 0))).toBe('Nyfödd');
+		expect(formatBabyAge('2026-07-30', new Date(2026, 7, 12, 12, 0))).toBe('13 d');
+		expect(formatBabyAge('2026-07-30', new Date(2026, 7, 15, 12, 0))).toBe('2 v 2 d');
+		expect(formatBabyAge('2026-07-30', new Date(2026, 11, 14, 12, 0))).toBe('4 mån 2 v');
+		expect(formatBabyAge('2026-07-30', new Date(2028, 10, 30, 12, 0))).toBe('2 år 4 mån');
+	});
+
+	// Swedish adjectives agree with gender ("liten kiss" but "litet bajs"), so the sized-diaper key
+	// reorders instead of prefixing the size the way English does.
+	it('names a sized diaper without adjective agreement', () => {
+		setLocale('sv');
+
+		expect(formatDiaperType('pee', 'small')).toBe('Kiss · liten');
+		expect(formatDiaperType('poop', 'large')).toBe('Bajs · stor');
 	});
 });
 
