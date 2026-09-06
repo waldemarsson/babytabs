@@ -364,9 +364,6 @@ export const sv: Dictionary = {
 	// vägledning och aldrig som en milstolpe barnet missar. Namnen följer den svenska
 	// "X i fokus"-formen som källan använder.
 	leaps: {
-		title: 'Utvecklingssprång',
-		navAria: 'Utvecklingssprång',
-		disclaimer: 'En ungefärlig vägledning, inte ett schema. Varje barn har sin egen takt.',
 		numbered: (n: number) => `Språng ${n}`,
 		status: {
 			upcoming: 'På väg',
@@ -383,8 +380,7 @@ export const sv: Dictionary = {
 					? 'Började idag'
 					: days === 1
 						? 'Började igår'
-						: `Började för ${days} dagar sedan`,
-			openEnded: 'Inget bestämt slut – markera som klart när det passerat'
+						: `Började för ${days} dagar sedan`
 		},
 		actions: {
 			markInProgress: 'Markera som påbörjat',
@@ -399,12 +395,7 @@ export const sv: Dictionary = {
 			dateRange: (start: string, end: string) => `${start} – ${end}`,
 			openEndedRange: (start: string) => `Från ${start}`,
 			markedBy: (name: string) => `Markerat av ${name}`,
-			readMore: 'Läs mer',
-			sourceNote:
-				'Tidpunkterna på den här skärmen följer babyhjälp.se:s guide till utvecklingssprång.',
-			sourceLink: 'Läs mer på babyhjalp.se',
-			allPassedTitle: 'Alla tio språng är avklarade',
-			allPassedSubtitle: 'Listan finns kvar om du vill titta tillbaka.'
+			readMore: 'Läs mer'
 		},
 		catalogue: {
 			leap1: {
@@ -479,6 +470,239 @@ export const sv: Dictionary = {
 			}
 		}
 	},
+	// Veckovisa utvecklingsnoteringar — vad som förändras hos bebisen just nu, vecka för vecka och
+	// sedan månad för månad. Åldrarna kommer från Rikshandboken i barnhälsovård och 1177; läsningen
+	// mellan deras nyckelåldrar är appens egen, vilket är varför varje post är mjuk i tiden och
+	// ingen påstår en daterad händelse. Bara posterna som ligger på en av Rikshandbokens
+	// nyckelåldrar (vecka 4, 7, 26, 44 och månad 18) nämner BVC — de övriga lånar inte auktoritet
+	// de saknar. Hållpunkterna bor i `development-notes.ts`; allt en förälder läser bor här.
+	development: {
+		title: 'Utveckling',
+		navAria: 'Utveckling',
+		blockAria: 'Vad som förändras den här veckan',
+		weekLabel: (n: number) => `Vecka ${n}`,
+		monthLabel: (n: number) => `Månad ${n}`,
+		overview: {
+			now: 'Nu',
+			upcoming: 'Snart',
+			past: 'Tidigare',
+			sourceNote: 'Åldrarna här följer Rikshandboken i barnhälsovård och 1177.',
+			sourceOwnWords: 'Veckorna däremellan är vår egen läsning.',
+			disclaimer: 'Alla barn utvecklas i sin egen takt. Det här är en guide, inte en checklista.',
+			allDoneTitle: 'Förbi den sista noteringen',
+			allDoneSubtitle: 'Listan ligger kvar om du vill se tillbaka på den.'
+		},
+		notes: {
+			week0: {
+				name: 'De första dygnen',
+				body: 'De första dygnen är mest sömn, värme och hud. Din bebis ser skarpast på ungefär det avstånd som finns mellan era ansikten när du håller hen, och känner redan igen din röst. Ingenting här behöver övas.'
+			},
+			week1: {
+				name: 'Hud och doft',
+				body: 'Doften gör mycket av jobbet så här tidigt — din bebis känner din långt innan hen ser dig tydligt. Ljud skrämmer lätt och lugnar sig lika snabbt i famnen. Att vara nära är hela grejen just nu.'
+			},
+			week2: {
+				name: 'Ansiktets avstånd',
+				body: 'Ansikten slår allt annat, och det skarpaste seendet ligger ungefär en underarm bort. Tydliga kontraster håller kvar blicken längre än mjuka mönster. Du gör redan det som spelar roll varje gång du tittar tillbaka.'
+			},
+			week3: {
+				name: 'Blicken följer',
+				body: 'Runt den här tiden börjar blicken följa något som rör sig långsamt förbi, tappa det, och hitta det igen. Det kostar riktig ansträngning, så det kommer och går. Långsamt är det som gör det möjligt.'
+			},
+			week4: {
+				name: 'Kontakt och lugn',
+				body: 'Vid ungefär en månad fäster de flesta blicken på ett ansikte, reagerar på ett plötsligt ljud och lugnar sig av en känd röst — det som fyraveckorsbesöket på BVC tittar efter. De vakna stunderna är fortfarande korta och oregelbundna. Det du lagt märke till hemma är värt att säga högt där.'
+			},
+			week5: {
+				name: 'Ljud får svar',
+				body: 'Någon gång nu kommer de första vokalljuden — långa, öppna och riktade mot dig snarare än ut i luften. Lämnar du en paus efter ett av dem kommer det ofta ett till. Den pausen är där samtalet börjar.'
+			},
+			week6: {
+				name: 'Blicken stannar kvar',
+				body: 'Ögonkontakten börjar räcka längre än en blick, och det blir tydligare att det är just dig hen tittar på. De vakna stunderna växer med den. Att bli betraktad så noga är tröttsamt för er båda.'
+			},
+			week7: {
+				name: 'Det första leendet',
+				body: 'Någon gång mellan sex och åtta veckor kommer leendet som är riktat mot dig och inte ett reflexleende i sömnen — det som BVC frågar om vid det här besöket. Det kommer lättast när ni är nära och ostörda. Det är också det första hen kan göra för att ändra hur du känner dig.'
+			},
+			week8: {
+				name: 'Samtal utan ord',
+				body: 'Ljud, pauser och miner börjar ordna sig i turer. Vänta efter varje läte, så kommer det oftast ett svar. Det här är språk långt innan några ord finns i det.'
+			},
+			week9: {
+				name: 'Färgerna kommer fram',
+				body: 'Under de här veckorna börjar världen sortera sig i färger i stället för i ljust och mörkt. Starka, tydliga färger går fram först; pasteller dröjer. Svartvita böcker slutar vara de enda som är värda att hålla upp.'
+			},
+			week10: {
+				name: 'Händerna möts',
+				body: 'Någon gång nu hittar händerna varandra på mitten och blir granskade som något nytt. Att föra ihop dem är ett steg mot att föra dem till en leksak. Det behöver inte uppmuntras — det kommer av sig självt.'
+			},
+			week11: {
+				name: 'Ljud får riktning',
+				body: 'Ett ljud från sidan börjar vrida huvudet och inte bara ögonen. Det går långsamt i början, och hamnar ofta lite fel. Att prata därifrån du råkar stå ger något att öva mot.'
+			},
+			week12: {
+				name: 'Huvudet lyfter',
+				body: 'På magen börjar huvudet komma upp och stanna uppe en stund. 1177 ger det här ett brett spann — någonstans mellan en och fem månader — så bredden är det normala, inte ett schema. Kort och ofta slår långt och olyckligt.'
+			},
+			week13: {
+				name: 'Att sträcka sig',
+				body: 'Att slå efter saker kommer långt före att greppa dem, och missar mest. Något som hänger inom räckhåll får mycket användning. Missarna är övningen.'
+			},
+			week14: {
+				name: 'Allt till munnen',
+				body: 'Munnen blir det viktigaste redskapet för att ta reda på vad något är. Det handlar om undersökning, inte om hunger. Det är också nu det börjar spela roll vad som ligger på golvet.'
+			},
+			week15: {
+				name: 'Skratt på riktigt',
+				body: 'Skrattet blir ett riktigt ljud runt den här tiden, och det går att upprepa — vilket betyder att det kommer att upprepas. Det som orsakade det testas direkt igen. Det gör du också.'
+			},
+			week16: {
+				name: 'Ett grepp med avsikt',
+				body: 'Greppandet slutar vara en reflex och börjar bli riktat, även om 1177 ger det viljemässiga greppet ett spann från två till sex månader. Hår, glasögon och det som ligger på din tallrik är alla lovliga mål. Inget löst är säkert härifrån.'
+			},
+			week17: {
+				name: 'Rullningen närmar sig',
+				body: 'Att gunga, vrida sig och sparka över på sidan kommer oftast före själva rullningen. Första gången händer ofta när ingen tittar. Skötbordet slutar vara någonstans man går ifrån.'
+			},
+			week18: {
+				name: 'Ansikten hen känner',
+				body: 'Kända ansikten börjar få ett annat mottagande än nya. Det handlar om igenkänning, inte om blyghet — den kommer senare. Besökare kan behöva ta det långsammare än de tänkt sig.'
+			},
+			week19: {
+				name: 'Två händer, en sak',
+				body: 'Saker börjar hållas med båda händerna, vändas på och granskas från mer än ett håll. Att vrida runt något är hur det blir begripligt. Enkla saker fungerar bättre än roriga för det här.'
+			},
+			week20: {
+				name: 'Rullar runt',
+				body: 'Någonstans i spannet tre till åtta månader rullar de flesta åt ett håll, och så småningom åt det andra. Vissa gör det en gång och tappar sedan intresset i veckor. Golvyta betyder mer än utrustning.'
+			},
+			week21: {
+				name: 'Röster och humör',
+				body: 'Ditt tonfall landar innan dina ord gör det — en skarp röst registreras, en varm lugnar. Hens egna ljud börjar också bära humör. Det är värt att lägga märke till hur mycket som redan avläses.'
+			},
+			week22: {
+				name: 'Sitter med stöd',
+				body: 'Uppallad ser världen annorlunda ut, och händerna blir lediga i sittande. 1177 lägger att sitta med stöd någonstans mellan fyra och nio månader. Tid på golvet är det som bygger det.'
+			},
+			week23: {
+				name: 'Joller med kanter',
+				body: 'Konsonanterna kommer och gör jollret till stavelser — ba, da, ga, upprepade för ljudets skull. Att härma tillbaka ger oftast en runda till. Det är övning, och den vill ha publik.'
+			},
+			week24: {
+				name: 'Tittar när du äter',
+				body: 'Måltiderna följs noga, och händerna sträcker sig efter det som ligger på din tallrik. Intresse kommer före mognad, och de två är inte samma sak. Att titta på är hur det börjar.'
+			},
+			week25: {
+				name: 'Byter hand',
+				body: 'Något som hålls i den ena handen börjar ta sig över till den andra, med flit. Det låter litet och är det inte — det kräver två händer som följer samma plan. Att hålla två saker samtidigt kommer strax efter.'
+			},
+			week26: {
+				name: 'Ett halvår',
+				body: 'Runt ett halvår sitter många med stöd, rullar åt något håll, sträcker sig efter det de vill ha och flyttar över det från hand till hand, samtidigt som jollret får konsonanter. Det här är en av åldrarna då BVC tittar närmare, så det är ett bra tillfälle att summera vad du själv lagt märke till. Spridningen mellan barn är stor och helt vanlig.'
+			},
+			week28: {
+				name: 'Sitter stadigare',
+				body: 'Sittandet börjar hålla utan händerna ute för balans, även om det fortfarande välter regelbundet. 1177 ger sittande utan stöd ett spann på fem till tio månader. Något mjukt bakom sparar en hel del dramatik.'
+			},
+			week30: {
+				name: 'Att ta sig fram',
+				body: 'Åla, rulla, hasa — metoden spelar långt mindre roll än avsikten. 1177 påpekar att en del barn hoppar över krypandet helt och går direkt till att gå. Allt som förflyttar räknas.'
+			},
+			week32: {
+				name: 'Hör sitt namn',
+				body: 'Det egna namnet börjar dra uppmärksamheten ur vad som än pågår. Det fungerar bäst när det inte konkurrerar med så mycket. Att använda det före en fråga i stället för mitt i den hjälper.'
+			},
+			week34: {
+				name: 'Reser sig upp',
+				body: 'Möblerna blir ett redskap, och att resa sig visar sig vara lättare än att sätta sig ner igen — vilket oftast är hur du får veta om det. 1177 lägger det här någonstans mellan sex och sexton månader. Det som är lågt och stabilt är det som används.'
+			},
+			week36: {
+				name: 'Finns kvar ändå',
+				body: 'Något som försvinner ur synfältet börjar letas efter i stället för glömmas bort. Det är också därför det blir jobbigare att lämna rummet ett tag. Titt-ut är samma idé, lekt för nöjes skull.'
+			},
+			week38: {
+				name: 'Pekar på saker',
+				body: 'Pekandet börjar handla om att visa dig något snarare än att få det. Att följa pekningen och sätta ord på det som finns där är hela svaret. Det är ett av de första riktiga samtalen ni delar.'
+			},
+			week40: {
+				name: 'Går längs möbler',
+				body: 'Sidsteg längs soffan kommer långt före steg tvärs över rummet. Bara fötter greppar bättre än strumpor på de flesta golv. Att ramla är en del av metoden, inte ett misslyckande i den.'
+			},
+			week42: {
+				name: 'Härmar dig',
+				body: 'Att torka, borsta, peta på en telefon — runt den här tiden börjar allt du gör härmas, uppriktigt och dåligt. Att bli härmad är ett effektivt sätt att upptäcka sina egna vanor. Det gör också vanliga sysslor kortvarigt intressanta.'
+			},
+			week44: {
+				name: 'Pincettgreppet',
+				body: 'Greppet förfinas någon gång nu — tumme och pekfinger i stället för hela handen, något 1177 lägger mellan nio och tolv månader och som gör varenda smula på golvet till ett projekt. Runt tio månader tittar BVC på hur din bebis rör sig, leker och tar kontakt. Små föremål förtjänar en extra titt nu.'
+			},
+			week46: {
+				name: 'Orden är på väg',
+				body: 'Ljud börjar sätta sig till något som betyder samma sak varje gång, ofta långt innan det låter som ett ord. Förståelsen ligger långt före talet. Att sätta ord på det hen redan tittar på ger mer än att förhöra.'
+			},
+			week48: {
+				name: 'Förstår nej',
+				body: 'Ett tydligt nej börjar registreras, även om att rätta sig efter det är en annan förmåga som kommer senare. Färre nej och mer undanflyttat är oftast det lättare bytet. Konsekvens betyder mer än volym.'
+			},
+			week50: {
+				name: 'Står själv',
+				body: 'Några sekunders stående utan att hålla i sig dyker oftast upp före första steget. Det slutar ofta i ett förvånat sittande. 1177 lägger att gå själv någonstans mellan åtta och arton månader.'
+			},
+			month12: {
+				name: 'Ettårsdagen',
+				body: 'Efter ett år är spridningen mellan barn som störst — några går och har ett ord, andra gör ingetdera, och båda är vanliga. Det de delar är avsikt: de vill ha något bestämt och låter dig veta det. Att jämföra är det minst användbara som finns att göra.'
+			},
+			month13: {
+				name: 'De första stegen',
+				body: 'Gåendet kommer någonstans i ett mycket brett spann, och de första stegen är oftast ett vinglande mellan två personer. Händerna går upp för balans, inte för hjälp. Skor är för utomhus; inomhus gör bara fötter mer nytta.'
+			},
+			month14: {
+				name: 'Ord som betyder',
+				body: 'En handfull ord börjar betyda samma sak varje gång, även när de bara halvt låter som ord. Förståelsen ligger fortfarande långt före talet. Att upprepa tillbaka vad hen menade, i sin helhet, är det som gör jobbet.'
+			},
+			month15: {
+				name: 'Visar och delar',
+				body: 'Saker börjar bäras fram till dig — en sten, en strumpa, något oidentifierbart. Poängen är delandet, inte föremålet. Att ta emot ordentligt är hela leken.'
+			},
+			month16: {
+				name: 'Klättrar överallt',
+				body: 'Allt med en höjd brukar bli en väg upp vid den här tiden. Omdömet ligger långt efter förmågan i det här skedet. Att möblera om det klättringsbara är lättare än att titta oavbrutet.'
+			},
+			month17: {
+				name: 'Låtsasleken börjar',
+				body: 'En tom kopp börjar drickas ur, en telefon pratas i. Att låtsas kräver att hålla en sak i huvudet medan man tittar på en annan, och det är nytt. Att haka på är bättre än att rätta.'
+			},
+			month18: {
+				name: 'Ord och egen vilja',
+				body: 'Runt arton månader har de flesta ord som betyder samma sak varje gång och förstår betydligt fler, och BVC tittar på språk, lek och kontakt vid det här besöket. Leken blir låtsaslek, och viljan kommer samtidigt. Att veta vad man vill innan man kan säga det är frustrerande, och det märks.'
+			},
+			month19: {
+				name: 'Stora känslor',
+				body: 'Känslorna kommer i full storlek utan något sätt att förklara dem. Att vänta ut det i närheten fungerar oftast bättre än att resonera sig igenom det. Det går över fortare med sällskap än med instruktioner.'
+			},
+			month20: {
+				name: 'Två ord ihop',
+				body: 'Två ord börjar komma som ett par — mer mjölk, pappa sko. Det här är grammatik som startar, inte bara ordförråd som växer. Att bygga ut det till en hel mening är det användbara svaret.'
+			},
+			month21: {
+				name: 'Gör det själv',
+				body: 'Skor, skedar, blixtlås — allt blir något att försöka med själv, dåligt och långsamt. Att lägga in tid för försöket sparar bråket. Hjälp som erbjuds innan den efterfrågas avvisas oftast.'
+			},
+			month22: {
+				name: 'Andra barn',
+				body: 'Andra barn börjar iakttas noga, och lekas bredvid snarare än med. Att dela med sig ligger fortfarande utanför räckhåll ett tag till. Två likadana saker förebygger det mesta.'
+			},
+			month23: {
+				name: 'Sorterar och staplar',
+				body: 'Saker börjar sättas i ordning — efter storlek, efter färg, efter någon egen regel. Att bli avbruten mitt i en sekvens är en verklig oförrätt. Att låta den bli klar går oftast fortare än alternativet.'
+			},
+			month24: {
+				name: 'Två år',
+				body: 'Efter två år börjar meningarna komma, låtsasleken har handling och åsikterna är bestämda. Härifrån går förändringarna långsammare och mindre efter schema, och det är där den här listan slutar. Det som följer mäts bättre i månader än i veckor.'
+			}
+		}
+	},
 	settings: {
 		home: {
 			title: 'Inställningar',
@@ -521,8 +745,9 @@ export const sv: Dictionary = {
 				feed: 'Matningar',
 				diaper: 'Blöjor',
 				vitaminD: 'D-vitamin',
-				leaps: 'Utvecklingssprång',
-				leapsHint: 'Döljer språngkortet och skärmen. Det du har markerat sparas.',
+				development: 'Utveckling',
+				developmentHint:
+					'Döljer veckans notering på startsidan och utvecklingsskärmen. Det du har markerat sparas.',
 				nothingTracked: 'Inget spåras – din startskärm visar bara tidslinjen.',
 				warningHeading: 'Påminnelse om D-vitamin',
 				warningEnabled: 'Varna om dosen är sen',

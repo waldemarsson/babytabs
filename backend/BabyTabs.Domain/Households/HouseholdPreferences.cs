@@ -12,10 +12,11 @@ using BabyTabs.Domain.Common;
 /// <param name="TrackFeed">Whether feeds are offered on the home screen.</param>
 /// <param name="TrackDiaper">Whether diapers are offered on the home screen.</param>
 /// <param name="TrackVitaminD">Whether vitamin D is offered on the home screen.</param>
-/// <param name="TrackLeaps">
-/// Whether development leaps are offered at all — the Today card and the leaps screen both
-/// disappear when this is off. Unlike the four above it gates a reference feature rather than a
-/// logging one, so switching it off hides the surface without touching the marks already recorded.
+/// <param name="TrackDevelopment">
+/// Whether the development surface is offered at all — the Today block and the development screen
+/// both disappear when this is off, taking the weekly notes and the leaps with them. Unlike the
+/// four above it gates a reference feature rather than a logging one, so switching it off hides the
+/// surface without touching the leap marks already recorded.
 /// </param>
 /// <param name="VitaminDWarningEnabled">
 /// Whether an unlogged dose warns at all. Independent of <paramref name="TrackVitaminD"/> so a
@@ -29,7 +30,7 @@ public sealed record HouseholdPreferences(
     bool TrackFeed,
     bool TrackDiaper,
     bool TrackVitaminD,
-    bool TrackLeaps,
+    bool TrackDevelopment,
     bool VitaminDWarningEnabled,
     int VitaminDWarningHour)
 {
@@ -55,7 +56,7 @@ public sealed record HouseholdPreferences(
         TrackFeed: true,
         TrackDiaper: true,
         TrackVitaminD: true,
-        TrackLeaps: true,
+        TrackDevelopment: true,
         VitaminDWarningEnabled: true,
         VitaminDWarningHour: DefaultWarningHour);
 

@@ -28,7 +28,7 @@ function household(overrides: Partial<HouseholdResponse> = {}): HouseholdRespons
 			trackFeed: true,
 			trackDiaper: true,
 			trackVitaminD: true,
-			trackLeaps: true,
+			trackDevelopment: true,
 			vitaminDWarningEnabled: true,
 			vitaminDWarningHour: 14
 		},

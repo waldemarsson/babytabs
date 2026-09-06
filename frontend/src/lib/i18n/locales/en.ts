@@ -417,11 +417,6 @@ export const en = {
 	// as a milestone a baby is failing to reach. Windows and week numbers live in
 	// `leap-schedule.ts`; anything a caregiver reads lives here.
 	leaps: {
-		title: 'Development leaps',
-		navAria: 'Development leaps',
-		// Sits under the overview title. The one place the framework itself is characterised, so a
-		// caregiver knows how much weight to give a date on this screen.
-		disclaimer: 'A rough guide, not a schedule. Every baby runs to their own clock.',
 		numbered: (n: number) => `Leap ${n}`,
 		status: {
 			upcoming: 'Coming up',
@@ -430,17 +425,12 @@ export const en = {
 			inProgress: 'In progress',
 			completed: 'Done'
 		},
-		// The Today card. Three lines at most: which leap, when, and what it is about.
+		// The leap line on the Today block: which leap, and when. One line, under the week note.
 		card: {
 			startsInDays: (days: number) => (days === 1 ? 'Starts tomorrow' : `Starts in ${days} days`),
 			startsToday: 'Starts today',
 			startedDaysAgo: (days: number) =>
-				days === 0
-					? 'Started today'
-					: days === 1
-						? 'Started yesterday'
-						: `Started ${days} days ago`,
-			openEnded: 'No fixed end — mark it done when it passes'
+				days === 0 ? 'Started today' : days === 1 ? 'Started yesterday' : `Started ${days} days ago`
 		},
 		actions: {
 			markInProgress: 'Mark as started',
@@ -457,14 +447,7 @@ export const en = {
 			dateRange: (start: string, end: string) => `${start} – ${end}`,
 			openEndedRange: (start: string) => `From ${start}`,
 			markedBy: (name: string) => `Marked by ${name}`,
-			readMore: 'Read more',
-			// Credit sits once at the foot of the screen rather than per leap: the source covers all
-			// ten on a single page, so ten identical links would be noise. The descriptions above are
-			// this app's own words — the link is where to find the fuller account.
-			sourceNote: 'Leap timings on this screen follow babyhjälp.se’s guide to utvecklingssprång.',
-			sourceLink: 'Read more at babyhjalp.se',
-			allPassedTitle: 'All ten leaps are behind you',
-			allPassedSubtitle: 'The list stays here if you want to look back over it.'
+			readMore: 'Read more'
 		},
 		// One entry per leap: a short name and a sentence about what the baby is working on. Written
 		// for this app rather than copied from any source — the week numbers are facts about a
@@ -542,6 +525,243 @@ export const en = {
 			}
 		}
 	},
+	// Weekly development notes — what is changing for the baby right now, week after week and then
+	// month after month. The ages come from Rikshandboken i barnhälsovård and 1177; the reading
+	// between their key ages is this app's own, which is why every entry hedges its timing and none
+	// of them claims a dated event. Only the entries sitting on one of Rikshandboken's nyckelåldrar
+	// (weeks 4, 7, 26, 44 and month 18) mention BVC — the rest do not borrow authority they lack.
+	// Anchors live in `development-notes.ts`; anything a caregiver reads lives here.
+	development: {
+		title: 'Development',
+		navAria: 'Development',
+		blockAria: 'What is changing this week',
+		weekLabel: (n: number) => `Week ${n}`,
+		monthLabel: (n: number) => `Month ${n}`,
+		overview: {
+			now: 'Now',
+			upcoming: 'Coming up',
+			past: 'Earlier',
+			// The credit is careful about what it credits: the two sources set the key ages, and the
+			// weeks in between are ours. Naming them as Swedish child-health sources rather than
+			// assuming the English reader knows them.
+			sourceNote:
+				'The ages here follow Rikshandboken i barnhälsovård and 1177, the Swedish child-health sources.',
+			sourceOwnWords: 'The week-by-week reading between those ages is our own.',
+			disclaimer: 'Every baby develops at their own pace. This is a guide, not a checklist.',
+			allDoneTitle: 'Past the last note',
+			allDoneSubtitle: 'The list stays here if you want to look back over it.'
+		},
+		notes: {
+			week0: {
+				name: 'The first days',
+				body: 'The first days are mostly sleep, warmth and skin. Your baby sees best at about the distance between your face and theirs when you are holding them, and already treats your voice as something familiar. Nothing here needs practising.'
+			},
+			week1: {
+				name: 'Skin and smell',
+				body: 'Smell does much of the work this early — your baby knows yours long before they can see you clearly. Sounds startle easily and settle just as quickly when they are held. Being close is the whole of it right now.'
+			},
+			week2: {
+				name: 'Face distance',
+				body: 'Faces beat everything else on offer, and the sharpest view is roughly a forearm away. High-contrast patterns hold attention longer than soft ones. You are already doing the useful thing every time you look back.'
+			},
+			week3: {
+				name: 'Eyes that follow',
+				body: 'Around now the eyes start following something moving slowly across their view, losing it, and finding it again. It takes real effort, so it comes and goes. Slow is what makes it possible.'
+			},
+			week4: {
+				name: 'Contact and calm',
+				body: 'By about a month most babies fix on a face, react to a sudden sound and settle to a familiar voice — the things the four-week visit at BVC looks at. Alert stretches are still short and irregular. What you have noticed at home is worth saying out loud there.'
+			},
+			week5: {
+				name: 'Sounds get answers',
+				body: 'Somewhere in here the first vowel sounds arrive — long, open, and aimed at you rather than at nothing in particular. Leaving a gap after one tends to invite another. That gap is where conversation starts.'
+			},
+			week6: {
+				name: 'The gaze holds',
+				body: 'Eye contact starts lasting longer than a glance, and it becomes clearer that it is you being looked at. Alert stretches grow with it. Being watched this closely is tiring for both of you.'
+			},
+			week7: {
+				name: 'The first real smile',
+				body: 'Somewhere between six and eight weeks comes a smile aimed at you rather than a sleepy reflex — the one BVC asks about at this visit. It comes most easily when you are close and undistracted. It is also the first thing your baby can do to change how you feel.'
+			},
+			week8: {
+				name: 'Talking without words',
+				body: 'Sounds, pauses and expressions start arranging themselves into turns. Wait after each noise and another usually comes back. This is language working long before any words are in it.'
+			},
+			week9: {
+				name: 'Colour arrives',
+				body: 'Over these weeks the world sorts itself into colours rather than light and dark. Strong, saturated colours land first; pastels take longer. Black-and-white books stop being the only ones worth holding up.'
+			},
+			week10: {
+				name: 'Hands find each other',
+				body: 'Somewhere in here the hands find each other in the middle and get inspected like something new. Bringing them together is a step towards bringing them to a toy. It needs no encouraging — it arrives on its own.'
+			},
+			week11: {
+				name: 'Sound gets direction',
+				body: 'A sound off to one side starts turning the head rather than only the eyes. It is slow at first, and often aimed at the wrong place. Talking from wherever you happen to be gives it something to work with.'
+			},
+			week12: {
+				name: 'Heads up',
+				body: 'On their stomach the head starts coming up and staying up for a moment. 1177 gives this a wide window — anywhere from one to five months — so the range is normal rather than a schedule. Short and often beats long and miserable.'
+			},
+			week13: {
+				name: 'Reaching begins',
+				body: 'Batting at things comes well before grabbing them, and mostly misses. Anything hanging within arm’s reach gets a lot of use. The misses are the practice.'
+			},
+			week14: {
+				name: 'All to the mouth',
+				body: 'The mouth becomes the main instrument for working out what something is. This is investigation rather than hunger. It is also the point at which what is on the floor starts to matter.'
+			},
+			week15: {
+				name: 'Laughing out loud',
+				body: 'Laughter turns into a real sound around now, and it is repeatable — which means it will be repeated. Whatever caused it gets tried again immediately. So do you.'
+			},
+			week16: {
+				name: 'A grip with intent',
+				body: 'Grabbing stops being reflex and starts being aimed, though 1177 gives intentional grasping a window from two to six months. Hair, glasses and whatever is on your plate are all fair targets. Nothing loose is safe from here on.'
+			},
+			week17: {
+				name: 'Rolling is coming',
+				body: 'Rocking, twisting and kicking onto one side usually arrive before the roll itself. It often happens for the first time when nobody is watching. Changing tables stop being somewhere to step away from.'
+			},
+			week18: {
+				name: 'Faces they know',
+				body: 'Familiar faces start getting a different reception from new ones. This is recognition rather than shyness, which comes later. Visitors may need a slower approach than they expect.'
+			},
+			week19: {
+				name: 'Two hands, one thing',
+				body: 'Objects start being held in both hands, turned over, and looked at from more than one angle. Turning something around is how it gets understood. Simple things work better than busy ones for this.'
+			},
+			week20: {
+				name: 'Rolling over',
+				body: 'Somewhere in the three-to-eight-month window most babies roll one way, and eventually the other. Some manage it once and then lose interest for weeks. Floor space matters more than equipment.'
+			},
+			week21: {
+				name: 'Voices and moods',
+				body: 'Your tone starts landing before your words do — a sharp voice registers, a warm one settles. Their own sounds begin carrying mood too. It is worth noticing how much is already being read.'
+			},
+			week22: {
+				name: 'Sitting with support',
+				body: 'Propped up, the world looks different, and hands come free while sitting. 1177 puts sitting with support somewhere between four and nine months. Time on the floor is what builds it.'
+			},
+			week23: {
+				name: 'Babble with edges',
+				body: 'Consonants arrive and turn cooing into syllables — ba, da, ga, repeated for the sound of it. Repeating them back usually buys another round. It is practice, and it wants an audience.'
+			},
+			week24: {
+				name: 'Watching you eat',
+				body: 'Meals get watched closely, and hands reach for whatever is on your plate. Interest comes before readiness, and the two are not the same thing. Watching is how it starts.'
+			},
+			week25: {
+				name: 'Passing it over',
+				body: 'Something held in one hand starts making its way to the other, deliberately. It sounds small and is not — it needs both hands working to one plan. Holding two things at once follows soon after.'
+			},
+			week26: {
+				name: 'Half a year',
+				body: 'Around six months many babies sit with support, roll somewhere, reach for what they want and pass it from hand to hand, while babble picks up consonants. This is one of the ages BVC looks more closely, so it is worth taking stock of what you have noticed. The spread between babies here is wide and entirely ordinary.'
+			},
+			week28: {
+				name: 'Sitting steadier',
+				body: 'Sitting starts holding without hands out for balance, though toppling is still routine. 1177 gives unaided sitting a five-to-ten-month window. Something soft behind them saves a good deal of drama.'
+			},
+			week30: {
+				name: 'Getting somewhere',
+				body: 'Shuffling, rolling, commando-crawling — the method matters far less than the intent. 1177 notes that some babies skip crawling altogether and go straight to walking. Whatever moves them counts.'
+			},
+			week32: {
+				name: 'Name recognition',
+				body: 'Their own name starts pulling attention out of whatever else is going on. It works best when it is not competing with much. Using it before a request rather than in the middle of one helps.'
+			},
+			week34: {
+				name: 'Pulling to stand',
+				body: 'Furniture becomes a tool, and standing up turns out to be easier than sitting back down — which is usually how you find out about it. 1177 puts this anywhere from six to sixteen months. Low, stable things are the ones that get used.'
+			},
+			week36: {
+				name: 'Still there unseen',
+				body: 'Something that goes out of sight starts being looked for rather than forgotten. It is also why leaving the room gets harder for a while. Hiding and finding games are the same idea, played for fun.'
+			},
+			week38: {
+				name: 'Pointing at things',
+				body: 'Pointing starts being about showing you something rather than getting it. Following the point and naming what is there is the whole of the response. It is one of the first real conversations you share.'
+			},
+			week40: {
+				name: 'Cruising the furniture',
+				body: 'Sideways steps along the sofa come well before steps across the room. Bare feet grip better than socks on most floors. Falling is part of the method rather than a failure of it.'
+			},
+			week42: {
+				name: 'Copying you',
+				body: 'Wiping, brushing, tapping at a phone — around now whatever you do starts getting copied, sincerely and badly. Being copied is an efficient way to notice your own habits. It also makes ordinary chores briefly interesting.'
+			},
+			week44: {
+				name: 'Thumb and finger',
+				body: 'The grip refines somewhere in here — thumb and forefinger instead of the whole hand, which 1177 places between nine and twelve months and which turns every crumb on the floor into a project. Around ten months BVC looks at how your baby moves, plays and makes contact. Small objects deserve a second look now.'
+			},
+			week46: {
+				name: 'First words forming',
+				body: 'Sounds start settling into something that means the same thing each time, often long before it sounds like a word. Understanding runs well ahead of speaking. Naming what they are already looking at does more than quizzing them.'
+			},
+			week48: {
+				name: 'Understanding no',
+				body: 'A firm no starts registering, though acting on it is a separate skill that arrives later. Fewer nos and more moving things out of reach is usually the easier trade. Consistency matters more than volume.'
+			},
+			week50: {
+				name: 'Standing alone',
+				body: 'A few seconds of standing with nothing held onto usually turns up before the first step. It often ends in a surprised sit-down. 1177 puts walking unaided anywhere from eight to eighteen months.'
+			},
+			month12: {
+				name: 'The first birthday',
+				body: 'A year in, the range between babies is at its widest — some walk and have a word, others do neither, and both are ordinary. What they share is intent: they want something specific and will let you know. Comparing is the least useful thing available.'
+			},
+			month13: {
+				name: 'First steps',
+				body: 'Walking arrives somewhere inside a very wide window, and the first steps are usually a stagger between two people. Hands go up for balance rather than for help. Shoes are for outside; indoors, bare feet do more.'
+			},
+			month14: {
+				name: 'Words with meaning',
+				body: 'A handful of words start meaning the same thing every time, even when they only half sound like words. Understanding stays far ahead of speaking. Repeating back what they meant, in full, does the work.'
+			},
+			month15: {
+				name: 'Showing and sharing',
+				body: 'Things start being brought to you — a stone, a sock, something unidentifiable. The point is the sharing rather than the object. Receiving it properly is the whole game.'
+			},
+			month16: {
+				name: 'Climbing everything',
+				body: 'Anything with a height tends to become a route around now. Judgement lags a long way behind ability at this stage. Rearranging what is climbable is easier than watching constantly.'
+			},
+			month17: {
+				name: 'Pretend begins',
+				body: 'An empty cup starts getting drunk from, a phone talked into. Pretending means holding one thing in mind while looking at another, which is new. Joining in beats correcting.'
+			},
+			month18: {
+				name: 'Words and a will',
+				body: 'Around eighteen months most children have words that mean the same thing each time and understand a good many more, and BVC looks at language, play and contact at this visit. Play turns pretend, and the will arrives alongside it. Knowing what you want before you can say it is frustrating, and it shows.'
+			},
+			month19: {
+				name: 'Big feelings',
+				body: 'Feelings arrive at full size with no way to explain them. Waiting it out nearby tends to work better than reasoning through it. It passes faster with company than with instruction.'
+			},
+			month20: {
+				name: 'Two words together',
+				body: 'Two words start arriving as a pair — more milk, daddy shoe. This is grammar starting rather than vocabulary merely growing. Expanding it back into a full sentence is the useful reply.'
+			},
+			month21: {
+				name: 'Doing it themselves',
+				body: 'Shoes, spoons, zips — all of it becomes something to attempt alone, badly and slowly. Building in time for the attempt saves the argument. Help offered before it is wanted is usually refused.'
+			},
+			month22: {
+				name: 'Other children',
+				body: 'Other children start getting watched closely, and played alongside rather than with. Sharing is genuinely beyond them for a while yet. Two of the same thing prevents most of the trouble.'
+			},
+			month23: {
+				name: 'Sorting and stacking',
+				body: 'Things start being put in order — by size, by colour, by some rule of their own. Interrupting a sequence halfway is a real grievance. Letting it finish is usually quicker than the alternative.'
+			},
+			month24: {
+				name: 'Two years old',
+				body: 'Two years in, sentences are forming, pretend play has plots, and opinions are firm. From here the changes come slower and less on a schedule, which is where this list stops. What follows is better measured in months than in weeks.'
+			}
+		}
+	},
 	settings: {
 		home: {
 			title: 'Settings',
@@ -583,8 +803,9 @@ export const en = {
 				feed: 'Feeds',
 				diaper: 'Diapers',
 				vitaminD: 'Vitamin D',
-				leaps: 'Development leaps',
-				leapsHint: 'Hides the leap card and screen. Anything you have marked is kept.',
+				development: 'Development',
+				developmentHint:
+					'Hides the weekly note on Today and the development screen. Anything you have marked is kept.',
 				nothingTracked: 'Nothing is tracked — your home screen will just show the timeline.',
 				warningHeading: 'Vitamin D reminder',
 				warningEnabled: 'Warn if the dose is late',

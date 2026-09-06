@@ -93,6 +93,11 @@ lifecycle and cleanup, `bind:` coercion, focus and scroll.
   hold singletons (`cachedMe`, `cachedHousehold`, `cachedAntiforgeryToken`, `startedSession`)
   that survive between tests in a file. Drain them via the exported invalidators, or the suite
   passes in isolation and fails in sequence. `npx vitest run --sequence.shuffle` catches this.
+- **Pin a viewport with `page.viewport()`, never `window.resizeTo()`** — `resizeTo` is a no-op for
+  a non-popup window, so a test that calls it and then asserts a layout measurement silently runs
+  against whatever the default viewport was and passes for the wrong reason. Use
+  `await page.viewport(w, h)` from `@vitest/browser/context`, and assert `window.innerHeight` (or
+  `innerWidth`) once before the measurement so the test fails if the pin ever stops working.
 - **Measure narrow-viewport layout at 320px, not 360** — a screen's outer element commonly carries
   side padding (e.g. `.today`'s 20px), so 360px (the design's narrowest target phone) never
   actually reaches the content; measuring there flatters every child by the padding and can hide

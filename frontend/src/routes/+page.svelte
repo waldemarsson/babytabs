@@ -11,9 +11,10 @@
 	import BreastIcon from '#lib/components/icons/BreastIcon.svelte';
 	import ChartsIcon from '#lib/components/icons/GrowthIcon.svelte';
 	import LeapIcon from '#lib/components/icons/LeapIcon.svelte';
-	import LeapCard from '#lib/components/LeapCard.svelte';
+	import DevelopmentCard from '#lib/components/DevelopmentCard.svelte';
+	import { buildNoteStates, currentNote } from '#lib/development-notes.js';
 	import { buildLeapStates, cardLeap, leapOrigin, type LeapMark } from '#lib/leap-schedule.js';
-	import { getLeapMarks, setLeapMark } from '#lib/leaps.js';
+	import { getLeapMarks } from '#lib/leaps.js';
 	import {
 		formatBabyAge,
 		formatDiaperBreakdown,
@@ -369,8 +370,8 @@
 		goto(resolve('/charts/weight'));
 	}
 
-	function handleLeapsClick() {
-		goto(resolve('/leaps'));
+	function handleDevelopmentClick() {
+		goto(resolve('/development'));
 	}
 
 	// Marks are the server's, so they load alongside the rest of the screen rather than being
@@ -378,12 +379,10 @@
 	// what an unmarked baby looks like anyway, so a failed fetch degrades to the calendar rather
 	// than to a blank card.
 	let leapMarks: Partial<Record<number, LeapMark>> = $state({});
-	let leapPending = $state(false);
-	let leapError = $state('');
 
 	$effect(() => {
 		const babyId = baby?.id;
-		if (!babyId || !preferences?.trackLeaps) return;
+		if (!babyId || !preferences?.trackDevelopment) return;
 		getLeapMarks(babyId)
 			.then((marks) => {
 				leapMarks = marks;
@@ -408,23 +407,24 @@
 		);
 	});
 
-	// `trackLeaps` gates the surface, not the data: switching it off hides the card and leaves every
-	// recorded mark in place.
-	const todayLeap = $derived.by(() => (preferences?.trackLeaps ? cardLeap(leapStates) : null));
+	// `trackDevelopment` gates the surface, not the data: switching it off hides the block and leaves
+	// every recorded mark in place.
+	const todayLeap = $derived.by(() =>
+		preferences?.trackDevelopment ? cardLeap(leapStates) : null
+	);
 
-	async function handleLeapMark(mark: LeapMark) {
-		if (!baby || !todayLeap || leapPending) return;
-		leapPending = true;
-		leapError = '';
-		try {
-			await setLeapMark(baby.id, todayLeap.number, mark);
-			leapMarks = { ...leapMarks, [todayLeap.number]: mark };
-		} catch {
-			leapError = t().leaps.actions.saveError;
-		} finally {
-			leapPending = false;
-		}
-	}
+	// `now` reticks every 30s for the elapsed-time displays, but a calendar day is all the catalogue
+	// cares about — so the note depends on the day string rather than the instant, and its 52 entries
+	// are rebuilt when the date rolls over instead of twice a minute.
+	const appToday = $derived(appDateString(now));
+
+	// The week note, from the same origin as the leaps. Nothing is fetched for it — the catalogue
+	// ships with the app, so this is pure arithmetic over data already here.
+	const todayNote = $derived.by(() => {
+		const current = baby;
+		if (!current || !preferences?.trackDevelopment) return null;
+		return currentNote(buildNoteStates(leapOrigin(current.birthDate, current.dueDate), appToday));
+	});
 
 	async function handleSleepAction() {
 		if (!baby || sleepActionPending) return;
@@ -582,8 +582,12 @@
 					</div>
 				</div>
 				<div class="header-actions">
-					{#if preferences?.trackLeaps}
-						<button class="charts-button" onclick={handleLeapsClick} aria-label={t().leaps.navAria}>
+					{#if preferences?.trackDevelopment}
+						<button
+							class="charts-button"
+							onclick={handleDevelopmentClick}
+							aria-label={t().development.navAria}
+						>
 							<LeapIcon size={20} color="var(--color-text-secondary)" />
 						</button>
 					{/if}
@@ -603,6 +607,12 @@
 					</button>
 				</div>
 			</div>
+
+			<!-- Directly under the name, above the action tiles: this is the answer to "what is
+			     changing this week", which only works if it is the first thing after the baby's name.
+			     At one line it can afford that position, which the 140px leap card it replaced could
+			     not. It renders nothing at all when there is neither a note nor a leap. -->
+			<DevelopmentCard note={todayNote} leap={todayLeap} onopen={handleDevelopmentClick} />
 
 			<!-- Heroes: running sessions only. The awake/last-sleep state that used to render here now
 			     lives in the Sleep tile below, which also owns the elapsed-time display (accepted
@@ -670,19 +680,6 @@
 
 			{#if summaryRows.length > 0}
 				<TodaySummaryCard rows={summaryRows} />
-			{/if}
-
-			<!-- Above the timeline, below the day's own numbers: what already happened comes first,
-			     then what is coming. Rendered only when `cardLeap` picked something, so most days
-			     between leaps this is simply absent. -->
-			{#if todayLeap}
-				<LeapCard
-					leap={todayLeap}
-					onmark={handleLeapMark}
-					pending={leapPending}
-					errorMessage={leapError}
-					onopen={handleLeapsClick}
-				/>
 			{/if}
 
 			{#if layout.showEmptyCard}
