@@ -265,8 +265,11 @@
 				<p role="alert" class="error">{errorMessage}</p>
 			{/if}
 		{:else if step === 'active' && session}
-			<div class="title">{t().log.breastfeed.activeTitle}</div>
-			<div class="subtitle">{t().log.breastfeed.total(formatDuration(totalMinutes * 60_000))}</div>
+			<PageHeader
+				title={t().log.breastfeed.activeTitle}
+				context={t().log.breastfeed.total(formatDuration(totalMinutes * 60_000))}
+				onback={handleBackToToday}
+			/>
 
 			<div class={['current-side-card', { paused: session.isPaused }]}>
 				<div class="current-side-label">
@@ -360,18 +363,6 @@
 
 	.screen.saved-screen {
 		padding: 0;
-	}
-
-	.title {
-		font-size: 24px;
-		font-weight: 800;
-		color: var(--color-text-primary);
-	}
-
-	.subtitle {
-		font-size: 14px;
-		color: var(--color-text-secondary);
-		margin-top: -10px;
 	}
 
 	.current-side-card {
