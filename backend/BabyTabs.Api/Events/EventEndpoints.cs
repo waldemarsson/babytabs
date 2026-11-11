@@ -180,7 +180,8 @@ public static class EventEndpoints
             record.EndTime,
             record.Notes,
             ToEventDetailResponse(record.Detail),
-            record.LoggedByName);
+            record.LoggedByName,
+            record.DayMinutes);
 
     private static EventDetailResponse ToEventDetailResponse(EventDetailRecord detail) => detail switch
     {
@@ -288,6 +289,10 @@ public record BreastFeedSummaryResponse(
 /// <param name="Notes">Optional free-text note.</param>
 /// <param name="Detail">Type-specific display detail.</param>
 /// <param name="LoggedByName">Display name of the user who created the event, when available.</param>
+/// <param name="DayMinutes">Minutes of this event inside the requested day — served only by
+/// <c>GET /babies/{babyId}/events?date=</c>, and only for sleep and breastfeed (a midnight-crossing
+/// session is listed on each day it overlaps with that day's share). <see langword="null"/> for
+/// instant kinds and on every mutation response.</param>
 public record EventResponse(
     Guid Id,
     EventType Type,
@@ -295,7 +300,8 @@ public record EventResponse(
     DateTimeOffset? EndTime,
     string? Notes,
     EventDetailResponse Detail,
-    string? LoggedByName);
+    string? LoggedByName,
+    int? DayMinutes);
 
 /// <summary>Base type for a timeline entry's type-specific display detail, discriminated by <c>kind</c>.</summary>
 [JsonPolymorphic(TypeDiscriminatorPropertyName = "kind")]

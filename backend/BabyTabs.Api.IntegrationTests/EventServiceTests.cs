@@ -1782,6 +1782,35 @@ public class EventServiceTests : IClassFixture<AuthApiFactory>
     }
 
     [Fact]
+    public async Task EditEventAsync_Should_RejectStartTimeInTheFuture_ForSleep()
+    {
+        var (userId, babyId) = await CreateUserWithBabyAsync();
+        var start = DateTimeOffset.UtcNow.AddHours(-1);
+        var eventId = await SeedEventAndGetIdAsync(babyId, userId, EventType.Sleep, start, null, "{}");
+        using var scope = _factory.Services.CreateScope();
+        var service = scope.ServiceProvider.GetRequiredService<IEventService>();
+
+        var result = await service.EditEventAsync(
+            userId,
+            eventId,
+            DateTimeOffset.UtcNow.AddHours(1),
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            TestContext.Current.CancellationToken);
+
+        Assert.False(result.TryGetValue(out _, out var error));
+        var validation = Assert.IsType<ValidationException>(error);
+        Assert.NotNull(validation.Failures);
+        Assert.True(validation.Failures.ContainsKey("startTime"));
+    }
+
+    [Fact]
     public async Task EditEventAsync_Should_ReturnValidationError_ForFieldIllegalForEventType()
     {
         var (userId, babyId) = await CreateUserWithBabyAsync();
@@ -2590,6 +2619,222 @@ public class EventServiceTests : IClassFixture<AuthApiFactory>
         Assert.True(nextResult.TryGetValue(out var nextEvents, out _));
         Assert.Equal(2, events.Count);
         _ = Assert.Single(nextEvents);
+    }
+
+    [Fact]
+    public async Task GetEventsForDateAsync_Should_ReturnOvernightSleepOnBothDays_WithEachDaysMinutes()
+    {
+        var day1 = new DateOnly(2026, 7, 1);
+        var day2 = day1.AddDays(1);
+        var (midnight, _) = AppTimeZone.DayRange(day2);
+        var (userId, babyId) = await CreateUserWithBabyAsync();
+        // 22:00 -> 06:00 Stockholm.
+        var sleepId = await SeedEventAndGetIdAsync(babyId, userId, EventType.Sleep, midnight.AddHours(-2), midnight.AddHours(6), "{}");
+        using var scope = _factory.Services.CreateScope();
+        var service = CreateServiceWithClock(scope, midnight.AddDays(2));
+
+        var first = await service.GetEventsForDateAsync(userId, babyId, day1, TestContext.Current.CancellationToken);
+        var second = await service.GetEventsForDateAsync(userId, babyId, day2, TestContext.Current.CancellationToken);
+
+        Assert.True(first.TryGetValue(out var firstEvents, out _));
+        Assert.True(second.TryGetValue(out var secondEvents, out _));
+        var onFirst = Assert.Single(firstEvents);
+        var onSecond = Assert.Single(secondEvents);
+        Assert.Equal(sleepId, onFirst.Id);
+        Assert.Equal(sleepId, onSecond.Id);
+        Assert.Equal(120, onFirst.DayMinutes);
+        Assert.Equal(360, onSecond.DayMinutes);
+        // The row itself still describes the whole session.
+        Assert.Equal(480, Assert.IsType<SleepDetailRecord>(onSecond.Detail).DurationMinutes);
+    }
+
+    [Fact]
+    public async Task GetEventsForDateAsync_Should_CountOnlyTodaysMinutes_When_RunningSleepStartedYesterday()
+    {
+        var today = new DateOnly(2026, 7, 2);
+        var (midnight, _) = AppTimeZone.DayRange(today);
+        var now = midnight.AddMinutes(197);
+        var (userId, babyId) = await CreateUserWithBabyAsync();
+        await SeedEventAsync(babyId, userId, EventType.Sleep, midnight.AddHours(-2), null, "{}");
+        using var scope = _factory.Services.CreateScope();
+        var service = CreateServiceWithClock(scope, now);
+
+        var onToday = await service.GetEventsForDateAsync(userId, babyId, today, TestContext.Current.CancellationToken);
+        var onYesterday = await service.GetEventsForDateAsync(userId, babyId, today.AddDays(-1), TestContext.Current.CancellationToken);
+
+        Assert.True(onToday.TryGetValue(out var todayEvents, out _));
+        Assert.True(onYesterday.TryGetValue(out var yesterdayEvents, out _));
+        Assert.Equal(197, Assert.Single(todayEvents).DayMinutes);
+        Assert.Equal(120, Assert.Single(yesterdayEvents).DayMinutes);
+    }
+
+    [Fact]
+    public async Task GetEventsForDateAsync_Should_ClampRunningSleepToZero_When_RequestedDayStartsAfterNow()
+    {
+        var tomorrow = new DateOnly(2026, 7, 2);
+        var (midnight, _) = AppTimeZone.DayRange(tomorrow);
+        var (userId, babyId) = await CreateUserWithBabyAsync();
+        await SeedEventAsync(babyId, userId, EventType.Sleep, midnight.AddHours(-1), null, "{}");
+        using var scope = _factory.Services.CreateScope();
+        var service = CreateServiceWithClock(scope, midnight.AddMinutes(-30));
+
+        var result = await service.GetEventsForDateAsync(userId, babyId, tomorrow, TestContext.Current.CancellationToken);
+
+        Assert.True(result.TryGetValue(out var events, out _));
+        Assert.Equal(0, Assert.Single(events).DayMinutes);
+    }
+
+    [Fact]
+    public async Task GetEventsForDateAsync_Should_SplitBreastfeedSegmentsAtMidnight_AndSkipThePause()
+    {
+        var day1 = new DateOnly(2026, 7, 1);
+        var day2 = day1.AddDays(1);
+        var (midnight, _) = AppTimeZone.DayRange(day2);
+        var (userId, babyId) = await CreateUserWithBabyAsync();
+        var data = new BreastFeedData(
+        [
+            new BreastSegment("left", midnight.AddMinutes(-10), midnight.AddMinutes(5)),
+            new BreastSegment("right", midnight.AddMinutes(10), midnight.AddMinutes(20)),
+        ]);
+        await SeedEventAsync(babyId, userId, EventType.Breast, midnight.AddMinutes(-10), midnight.AddMinutes(20), SerializeBreastFeedData(data));
+        using var scope = _factory.Services.CreateScope();
+        var service = CreateServiceWithClock(scope, midnight.AddDays(1));
+
+        var first = await service.GetEventsForDateAsync(userId, babyId, day1, TestContext.Current.CancellationToken);
+        var second = await service.GetEventsForDateAsync(userId, babyId, day2, TestContext.Current.CancellationToken);
+
+        Assert.True(first.TryGetValue(out var firstEvents, out _));
+        Assert.True(second.TryGetValue(out var secondEvents, out _));
+        Assert.Equal(10, Assert.Single(firstEvents).DayMinutes);
+        Assert.Equal(15, Assert.Single(secondEvents).DayMinutes);
+    }
+
+    [Fact]
+    public async Task GetEventsForDateAsync_Should_CountNothingForPausedBreastfeed_AfterMidnight()
+    {
+        var day1 = new DateOnly(2026, 7, 1);
+        var day2 = day1.AddDays(1);
+        var (midnight, _) = AppTimeZone.DayRange(day2);
+        var (userId, babyId) = await CreateUserWithBabyAsync();
+        // Active (EndTime null) but paused: the only segment is closed before midnight.
+        var data = new BreastFeedData([new BreastSegment("left", midnight.AddMinutes(-30), midnight.AddMinutes(-10))]);
+        await SeedEventAsync(babyId, userId, EventType.Breast, midnight.AddMinutes(-30), null, SerializeBreastFeedData(data));
+        using var scope = _factory.Services.CreateScope();
+        var service = CreateServiceWithClock(scope, midnight.AddHours(1));
+
+        var first = await service.GetEventsForDateAsync(userId, babyId, day1, TestContext.Current.CancellationToken);
+        var second = await service.GetEventsForDateAsync(userId, babyId, day2, TestContext.Current.CancellationToken);
+
+        Assert.True(first.TryGetValue(out var firstEvents, out _));
+        Assert.True(second.TryGetValue(out var secondEvents, out _));
+        Assert.Equal(20, Assert.Single(firstEvents).DayMinutes);
+        Assert.Equal(0, Assert.Single(secondEvents).DayMinutes);
+    }
+
+    [Fact]
+    public async Task GetEventsForDateAsync_Should_MatchDurationMinutes_When_BreastfeedIsInsideTheDay()
+    {
+        // Per-side rounding: left 10m40s -> 11, right 5m40s -> 6, so 17 — while the raw 16m20s
+        // total would round to 16. dayMinutes must round the same way as durationMinutes.
+        var date = new DateOnly(2026, 7, 2);
+        var (dayStart, _) = AppTimeZone.DayRange(date);
+        var start = dayStart.AddHours(10);
+        var (userId, babyId) = await CreateUserWithBabyAsync();
+        var data = new BreastFeedData(
+        [
+            new BreastSegment("left", start, start.AddSeconds(640)),
+            new BreastSegment("right", start.AddSeconds(640), start.AddSeconds(980)),
+        ]);
+        await SeedEventAsync(babyId, userId, EventType.Breast, start, start.AddSeconds(980), SerializeBreastFeedData(data));
+        using var scope = _factory.Services.CreateScope();
+        var service = CreateServiceWithClock(scope, dayStart.AddDays(1));
+
+        var result = await service.GetEventsForDateAsync(userId, babyId, date, TestContext.Current.CancellationToken);
+
+        Assert.True(result.TryGetValue(out var events, out _));
+        var breast = Assert.Single(events);
+        var detail = Assert.IsType<BreastfeedDetailRecord>(breast.Detail);
+        Assert.Equal(17, detail.DurationMinutes);
+        Assert.Equal(detail.DurationMinutes, breast.DayMinutes);
+    }
+
+    [Fact]
+    public async Task GetEventsForDateAsync_Should_OmitSessions_When_TheyStartedMoreThan24HoursBeforeTheDay_OrEndAtItsStart()
+    {
+        var date = new DateOnly(2026, 7, 2);
+        var (dayStart, _) = AppTimeZone.DayRange(date);
+        var (userId, babyId) = await CreateUserWithBabyAsync();
+        var tooOld = dayStart.AddHours(-24).AddMinutes(-1);
+        await SeedEventAsync(babyId, userId, EventType.Sleep, tooOld, null, "{}");
+        await SeedEventAsync(babyId, userId, EventType.Sleep, tooOld, dayStart.AddHours(1), "{}");
+        var openBreast = new BreastFeedData([new BreastSegment("left", tooOld, null)]);
+        await SeedEventAsync(babyId, userId, EventType.Breast, tooOld, null, SerializeBreastFeedData(openBreast));
+        await SeedEventAsync(babyId, userId, EventType.Sleep, dayStart.AddHours(-3), dayStart, "{}");
+        var endsAtMidnight = new BreastFeedData([new BreastSegment("right", dayStart.AddMinutes(-20), dayStart)]);
+        await SeedEventAsync(babyId, userId, EventType.Breast, dayStart.AddMinutes(-20), dayStart, SerializeBreastFeedData(endsAtMidnight));
+        using var scope = _factory.Services.CreateScope();
+        var service = CreateServiceWithClock(scope, dayStart.AddHours(2));
+
+        var result = await service.GetEventsForDateAsync(userId, babyId, date, TestContext.Current.CancellationToken);
+
+        Assert.True(result.TryGetValue(out var events, out _));
+        Assert.Empty(events);
+    }
+
+    [Fact]
+    public async Task GetEventsForDateAsync_Should_ReturnInstantsOnlyOnTheirOwnDay_WithNullDayMinutes()
+    {
+        var date = new DateOnly(2026, 7, 2);
+        var (dayStart, _) = AppTimeZone.DayRange(date);
+        var (userId, babyId) = await CreateUserWithBabyAsync();
+        var atMidnight = await SeedEventAndGetIdAsync(babyId, userId, EventType.Diaper, dayStart, dayStart, SerializeDiaperData(new DiaperData(true, false)));
+        var lastTick = dayStart.AddMilliseconds(-1);
+        var beforeMidnight = await SeedEventAndGetIdAsync(babyId, userId, EventType.Bottle, lastTick, lastTick, SerializeBottleFeedData(new BottleFeedData(90)));
+        var zeroLengthSleep = await SeedEventAndGetIdAsync(babyId, userId, EventType.Sleep, lastTick, lastTick, "{}");
+        using var scope = _factory.Services.CreateScope();
+        var service = CreateServiceWithClock(scope, dayStart.AddHours(2));
+
+        var onDay = await service.GetEventsForDateAsync(userId, babyId, date, TestContext.Current.CancellationToken);
+        var onPrevious = await service.GetEventsForDateAsync(userId, babyId, date.AddDays(-1), TestContext.Current.CancellationToken);
+
+        Assert.True(onDay.TryGetValue(out var dayEvents, out _));
+        Assert.True(onPrevious.TryGetValue(out var previousEvents, out _));
+        var diaper = Assert.Single(dayEvents);
+        Assert.Equal(atMidnight, diaper.Id);
+        Assert.Null(diaper.DayMinutes);
+        Assert.Equal(
+            new[] { zeroLengthSleep, beforeMidnight }.Order(),
+            previousEvents.Select(ev => ev.Id).Order());
+        Assert.Null(previousEvents.Single(ev => ev.Id == beforeMidnight).DayMinutes);
+        Assert.Equal(0, previousEvents.Single(ev => ev.Id == zeroLengthSleep).DayMinutes);
+    }
+
+    [Theory]
+    [InlineData("2026-03-28T21:00:00Z", "2026-03-29T04:00:00Z", "2026-03-29", 120, 300)]
+    [InlineData("2026-10-24T20:00:00Z", "2026-10-25T05:00:00Z", "2026-10-25", 120, 420)]
+    public async Task GetEventsForDateAsync_Should_SplitAcrossDstMidnight(
+        string startUtc,
+        string endUtc,
+        string dstDate,
+        int previousDayMinutes,
+        int dstDayMinutes)
+    {
+        // 22:00 -> 06:00 Stockholm into a 23-hour (spring) or 25-hour (autumn) day.
+        var date = DateOnly.Parse(dstDate, CultureInfo.InvariantCulture);
+        var start = DateTimeOffset.Parse(startUtc, CultureInfo.InvariantCulture);
+        var end = DateTimeOffset.Parse(endUtc, CultureInfo.InvariantCulture);
+        var (userId, babyId) = await CreateUserWithBabyAsync();
+        await SeedEventAsync(babyId, userId, EventType.Sleep, start, end, "{}");
+        using var scope = _factory.Services.CreateScope();
+        var service = CreateServiceWithClock(scope, end.AddDays(2));
+
+        var previous = await service.GetEventsForDateAsync(userId, babyId, date.AddDays(-1), TestContext.Current.CancellationToken);
+        var onDst = await service.GetEventsForDateAsync(userId, babyId, date, TestContext.Current.CancellationToken);
+
+        Assert.True(previous.TryGetValue(out var previousEvents, out _));
+        Assert.True(onDst.TryGetValue(out var dstEvents, out _));
+        Assert.Equal(previousDayMinutes, Assert.Single(previousEvents).DayMinutes);
+        Assert.Equal(dstDayMinutes, Assert.Single(dstEvents).DayMinutes);
     }
 
     [Fact]

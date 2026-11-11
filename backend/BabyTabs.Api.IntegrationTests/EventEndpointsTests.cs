@@ -2,6 +2,7 @@ namespace BabyTabs.Api.IntegrationTests;
 
 using System.Net;
 using System.Net.Http.Json;
+using System.Text.Json;
 using BabyTabs.Api.Auth;
 using BabyTabs.Api.Babies;
 using BabyTabs.Api.Events;
@@ -211,6 +212,32 @@ public class EventEndpointsTests : IClassFixture<AuthApiFactory>
         Assert.Equal(10, detail.RightMinutes);
         Assert.Equal(25, detail.DurationMinutes);
         Assert.False(detail.IsActive);
+    }
+
+    [Fact]
+    public async Task GetEvents_Should_ServeDayMinutesPerDay_ButNullOnMutationResponses()
+    {
+        var (client, babyId) = await SignInWithBabyAsync();
+        var (midnight, _) = AppTimeZone.DayRange(new DateOnly(2026, 7, 2));
+        var sleepId = await SeedEventAsync(babyId, EventType.Sleep, midnight.AddHours(-2), midnight.AddHours(6), "{}");
+        var diaperAt = midnight.AddHours(7);
+        _ = await SeedEventAsync(babyId, EventType.Diaper, diaperAt, diaperAt, """{"pee":true,"poop":false}""");
+
+        var day1 = await client.GetFromJsonAsync<EventResponse[]>(
+            $"/api/v1/babies/{babyId}/events?date=2026-07-01", AuthApiFactory.JsonOptions, TestContext.Current.CancellationToken);
+        var day2 = await client.GetFromJsonAsync<EventResponse[]>(
+            $"/api/v1/babies/{babyId}/events?date=2026-07-02", AuthApiFactory.JsonOptions, TestContext.Current.CancellationToken);
+        var patch = await PatchWithCsrfAsync(client, $"/api/v1/events/{sleepId}", new { });
+
+        Assert.Equal(120, Assert.Single(day1!).DayMinutes);
+        Assert.Equal(2, day2!.Length);
+        Assert.Equal(360, day2.Single(ev => ev.Id == sleepId).DayMinutes);
+        Assert.Null(day2.Single(ev => ev.Type == EventType.Diaper).DayMinutes);
+        Assert.Equal(HttpStatusCode.OK, patch.StatusCode);
+        using var patched = await JsonDocument.ParseAsync(
+            await patch.Content.ReadAsStreamAsync(TestContext.Current.CancellationToken),
+            cancellationToken: TestContext.Current.CancellationToken);
+        Assert.Equal(JsonValueKind.Null, patched.RootElement.GetProperty("dayMinutes").ValueKind);
     }
 
     [Fact]

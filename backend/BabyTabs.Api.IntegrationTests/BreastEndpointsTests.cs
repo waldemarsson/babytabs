@@ -1,5 +1,6 @@
 namespace BabyTabs.Api.IntegrationTests;
 
+using System.Globalization;
 using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
@@ -740,23 +741,25 @@ public class BreastEndpointsTests : IClassFixture<AuthApiFactory>
     }
 
     [Fact]
-    public async Task History_Should_AssignWholeCrossMidnightSession_ToItsStartDay()
+    public async Task History_Should_SplitCrossMidnightSegments_IntoEachDay_AndSkipThePause()
     {
         var (client, babyId) = await SignInWithBabyAsync();
 
-        // 2026-07-05 23:45 Stockholm (summer, UTC+2) through 2026-07-06 00:20 Stockholm — 35
-        // minutes that cross the Stockholm midnight boundary within a single session.
-        var start = new DateTimeOffset(2026, 7, 5, 21, 45, 0, TimeSpan.Zero);
-        var end = new DateTimeOffset(2026, 7, 5, 22, 20, 0, TimeSpan.Zero);
-        Assert.Equal(new DateOnly(2026, 7, 5), AppTimeZone.ToAppDate(start));
-        Assert.Equal(new DateOnly(2026, 7, 6), AppTimeZone.ToAppDate(end));
-
+        // 2026-07-05 23:50 -> 00:05 Stockholm on the left, a 5-minute pause, then 00:10 -> 00:20 on
+        // the right: 10 minutes belong to 07-05 and 5 + 10 to 07-06; the pause counts nowhere.
+        var (midnight, _) = AppTimeZone.DayRange(new DateOnly(2026, 7, 6));
+        var start = midnight.AddMinutes(-10);
+        var end = midnight.AddMinutes(20);
         await SeedFeedEventAsync(
             babyId,
             EventType.Breast,
             start,
             end,
-            new BreastFeedData([new BreastSegment("left", start, end)]));
+            new BreastFeedData(
+            [
+                new BreastSegment("left", start, midnight.AddMinutes(5)),
+                new BreastSegment("right", midnight.AddMinutes(10), end)
+            ]));
 
         var response = await client.GetAsync(
             $"/api/v1/babies/{babyId}/feeds/breast/history?endDate=2026-07-06&days=7",
@@ -765,10 +768,54 @@ public class BreastEndpointsTests : IClassFixture<AuthApiFactory>
         var body = await response.Content.ReadFromJsonAsync<BreastfeedingDayResponse[]>(
             AuthApiFactory.JsonOptions,
             TestContext.Current.CancellationToken);
-        var startDay = body!.Single(d => d.Date == new DateOnly(2026, 7, 5));
-        var nextDay = body!.Single(d => d.Date == new DateOnly(2026, 7, 6));
-        Assert.Equal(35, startDay.TotalMinutes);
-        Assert.Equal(0, nextDay.TotalMinutes);
+        Assert.Equal(10, body!.Single(d => d.Date == new DateOnly(2026, 7, 5)).TotalMinutes);
+        Assert.Equal(15, body!.Single(d => d.Date == new DateOnly(2026, 7, 6)).TotalMinutes);
+    }
+
+    [Fact]
+    public async Task History_Should_CountTheInWindowPart_When_SessionStartedTheDayBeforeTheWindow()
+    {
+        var (client, babyId) = await SignInWithBabyAsync();
+
+        // The window's first day is 2026-06-30; the session starts 23:40 on 06-29 and runs 30 min.
+        var (midnight, _) = AppTimeZone.DayRange(new DateOnly(2026, 6, 30));
+        var start = midnight.AddMinutes(-20);
+        var end = midnight.AddMinutes(10);
+        await SeedFeedEventAsync(babyId, EventType.Breast, start, end, new BreastFeedData([new BreastSegment("left", start, end)]));
+
+        var response = await client.GetAsync(
+            $"/api/v1/babies/{babyId}/feeds/breast/history?endDate=2026-07-06&days=7",
+            TestContext.Current.CancellationToken);
+
+        var body = await response.Content.ReadFromJsonAsync<BreastfeedingDayResponse[]>(
+            AuthApiFactory.JsonOptions,
+            TestContext.Current.CancellationToken);
+        Assert.Equal(new DateOnly(2026, 6, 30), body![0].Date);
+        Assert.Equal(10, body[0].TotalMinutes);
+        Assert.Equal(10, body.Sum(d => d.TotalMinutes));
+    }
+
+    [Theory]
+    [InlineData("2026-03-29")]
+    [InlineData("2026-10-25")]
+    public async Task History_Should_SplitAtDstMidnight(string dstDate)
+    {
+        var (client, babyId) = await SignInWithBabyAsync();
+        var date = DateOnly.Parse(dstDate, CultureInfo.InvariantCulture);
+        var (midnight, _) = AppTimeZone.DayRange(date);
+        var start = midnight.AddMinutes(-15);
+        var end = midnight.AddMinutes(25);
+        await SeedFeedEventAsync(babyId, EventType.Breast, start, end, new BreastFeedData([new BreastSegment("left", start, end)]));
+
+        var response = await client.GetAsync(
+            $"/api/v1/babies/{babyId}/feeds/breast/history?endDate={dstDate}&days=7",
+            TestContext.Current.CancellationToken);
+
+        var body = await response.Content.ReadFromJsonAsync<BreastfeedingDayResponse[]>(
+            AuthApiFactory.JsonOptions,
+            TestContext.Current.CancellationToken);
+        Assert.Equal(15, body!.Single(d => d.Date == date.AddDays(-1)).TotalMinutes);
+        Assert.Equal(25, body!.Single(d => d.Date == date).TotalMinutes);
     }
 
     [Fact]

@@ -31,6 +31,10 @@ export interface TimelineEvent {
 	endedAt: string | null;
 	detail: EventDetail;
 	loggedByInitial: string;
+	// Minutes of this event inside the day whose list it came from — see `EventResponse.dayMinutes`.
+	// The day's totals sum this — falling back to `detail.durationMinutes` only when this is null —
+	// so a sleep crossing midnight counts only its own share on each day. Null for the instant kinds.
+	dayMinutes: number | null;
 }
 
 export interface ActiveBreastfeed {
