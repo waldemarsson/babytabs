@@ -13,7 +13,7 @@ for deferred work, and [`docs/architecture.md`](./docs/architecture.md) for the 
 backend/    .NET app (SPA host + /api/*)
 frontend/   SvelteKit app (adapter-static)
 docker/     Single-container Dockerfile
-.github/workflows/  CI (ci.yml) + image publishing (deploy.yml)
+.github/workflows/  CI (ci.yml) + releases (release.yml)
 docs/       Product spec, architecture, roadmap
 ```
 
@@ -33,18 +33,23 @@ a dev-only setup; the production single-container image is `docker/Dockerfile` (
 
 ## Deploy
 
-When `ci.yml` completes successfully on `main`, `.github/workflows/deploy.yml` fires
-automatically (via `workflow_run`): it checks out the exact validated commit, builds the
-single `linux/amd64` image from `docker/Dockerfile`, and publishes it to
-`ghcr.io/waldemarsson/babytabs` with the full commit SHA. It updates the `latest` tag only when
-that commit is still the current `main` tip. NAS deployment configuration is outside this
-repository; it must pull the image and mount persistent local storage at `/data`.
+Merging to `main` does not build anything; `ci.yml` runs on pull requests only. To publish a
+release, tag a commit on `main` and push the tag:
+
+```bash
+git tag v0.0.1      # v<version> or v<version>-<suffix>
+git push origin v0.0.1
+```
+
+`<version>` must match `version` in `frontend/package.json` (bump it there for a new version), or
+the workflow fails before building. `.github/workflows/release.yml` then builds the single
+`linux/amd64` image from `docker/Dockerfile`, publishes it to `ghcr.io/waldemarsson/babytabs` as
+`:<tag>`, `:<full-commit-sha>` and `:latest`, and creates a GitHub release named after the tag.
+NAS deployment configuration is outside this repository; it must pull the image and mount
+persistent local storage at `/data`.
 
 The workflow uses the repository `GITHUB_TOKEN`; no repository variables or external registry
 credentials are required. Before anonymous NAS pulls work, an administrator must set the GHCR
 package visibility to **Public** in GitHub's package settings.
-
-> **Note:** `workflow_run`-triggered workflows only fire after `deploy.yml` is merged to the
-> default branch — the very first merge activates it for all subsequent CI runs.
 
 Full design: [`docs/architecture.md`](./docs/architecture.md).
