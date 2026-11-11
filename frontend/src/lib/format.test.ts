@@ -258,6 +258,7 @@ describe('formatEventTime', () => {
 			endedAt: null,
 			detail: { kind: 'sleep', durationMinutes: 90 },
 			loggedByInitial: 'A',
+			dayMinutes: null,
 			...overrides
 		};
 	}

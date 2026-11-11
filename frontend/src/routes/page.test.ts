@@ -80,7 +80,7 @@ function stubApi(options: { birthDate?: string; trackDevelopment?: boolean } = {
 				vitaminD: null
 			});
 		}
-		if (url.includes('/events')) return jsonResponse({ events: [] });
+		if (url.includes('/events')) return jsonResponse([]);
 		throw new Error(`Unexpected fetch: ${url}`);
 	});
 

@@ -3,7 +3,7 @@
 // localStorage; the Today page now owns this as page-local `$state`, rebuilt fresh on every
 // refresh.
 
-import { appHour } from '#lib/app-timezone.js';
+import { appDateString, appHour, timelineDates } from '#lib/app-timezone.js';
 import type {
 	DiaperCounts,
 	EventDetailResponse,
@@ -38,14 +38,33 @@ export interface TodayViewModel {
 	/** Yesterday's timeline, rendered as a second section below today's — at 01:00 a strictly
 	 *  today-only screen is all but empty, which reads as data loss rather than as a quiet night.
 	 *  A calendar-day split is used rather than a rolling 24h window so the boundary stays
-	 *  predictable and both sections keep the backend's existing per-date endpoint. */
+	 *  predictable and both sections keep the backend's existing per-date endpoint. A sleep or
+	 *  breastfeed crossing midnight is listed in both, each copy carrying its own day's minutes. */
 	yesterdayEvents: TimelineEvent[];
+	/** When the two `/events?date=` lists were requested (ISO). A running sleep's served
+	 *  `dayMinutes` is a snapshot as of then, so the totals add the time elapsed since. */
+	fetchedAt: string;
+	/** The Stockholm `YYYY-MM-DD` date `events` was fetched for. */
+	todayDate: string;
+	/** The Stockholm `YYYY-MM-DD` date `yesterdayEvents` was fetched for. */
+	yesterdayDate: string;
 }
 
 /** One rendered timeline heading and the rows beneath it. */
 export interface TimelineSection {
 	id: 'today' | 'yesterday';
+	/** The Stockholm `YYYY-MM-DD` date this section's rows were fetched for — what a row's start is
+	 *  compared against to mark a session carried over from the day before. */
+	date: string;
 	events: TimelineEvent[];
+}
+
+/** Identifies one rendered timeline row. An event id alone is not enough: a session crossing
+ *  midnight is listed in both sections, and row state (delete confirmation, pending delete, a
+ *  press in progress) must react on the copy that was touched, not on both. */
+export interface TimelineRowKey {
+	sectionId: TimelineSection['id'];
+	eventId: string;
 }
 
 /** A pre-formatted status pair — built by the route (which owns `now` and the format.ts helpers)
@@ -88,13 +107,24 @@ function elapsedMinutes(startedAt: string, now: Date): number {
 /** Totals one day's timeline events for the summary card. Vitamin D and diapers are skipped —
  *  the strip above the card already reports the dose, and diaper counts come from `/today`.
  *
- *  `now` resolves the *running sleep only*, which is recomputed here as `now - at` so the total
- *  ticks with the route's minute interval instead of freezing at whatever the last fetch returned.
- *  A running breastfeed deliberately keeps its served `durationMinutes` instead: the backend sums
- *  the session's per-side segments including the open one (`EfEventService.MapFeedDetail`), which
- *  excludes paused time — recomputing it from `at` here would silently count the pauses. Sleep has
- *  no pause concept, so it has no such trap. */
-export function buildDailyTotals(events: TimelineEvent[], now: Date): DailyTotals {
+ *  Minutes come from each row's served `dayMinutes` — only the part of the session inside this day
+ *  — so a sleep or breastfeed crossing midnight counts its own share on each day, and once per day
+ *  in the counts. (A breastfeed paused across midnight still counts as a feed on the later day with
+ *  zero minutes — rare, and accepted.) `durationMinutes` is only a fallback for a row served
+ *  without `dayMinutes`.
+ *
+ *  `now` resolves the *running sleep only*: its served minutes are a snapshot as of `fetchedAt`, so
+ *  the time elapsed since then is added on top and the total ticks with the route's minute interval
+ *  instead of freezing at whatever the last fetch returned. Counting forward from the fetch rather
+ *  than back from `at` is what keeps a sleep that started yesterday from adding yesterday's hours
+ *  here, with no Stockholm-midnight math on the client. A running breastfeed deliberately keeps its
+ *  served minutes instead: the backend sums the session's per-side segments including the open one,
+ *  which excludes paused time — ticking it forward would silently count a pause in progress. */
+export function buildDailyTotals(
+	events: TimelineEvent[],
+	now: Date,
+	fetchedAt: string
+): DailyTotals {
 	const totals: DailyTotals = {
 		sleepMinutes: 0,
 		sleepCount: 0,
@@ -106,13 +136,13 @@ export function buildDailyTotals(events: TimelineEvent[], now: Date): DailyTotal
 	for (const event of events) {
 		switch (event.detail.kind) {
 			case 'sleep':
-				totals.sleepMinutes += event.endedAt
-					? event.detail.durationMinutes
-					: elapsedMinutes(event.at, now);
+				totals.sleepMinutes +=
+					(event.dayMinutes ?? event.detail.durationMinutes) +
+					(event.endedAt ? 0 : elapsedMinutes(fetchedAt, now));
 				totals.sleepCount += 1;
 				break;
 			case 'breastfeed':
-				totals.breastfeedMinutes += event.detail.durationMinutes;
+				totals.breastfeedMinutes += event.dayMinutes ?? event.detail.durationMinutes;
 				totals.feedCount += 1;
 				break;
 			case 'bottle':
@@ -139,7 +169,8 @@ export interface TodayScreenLayout {
  *  combinations are testable without a page harness — the interesting ones are asymmetric and easy
  *  to get subtly wrong:
  *
- *  - An empty day is dropped rather than rendering a bare heading over nothing. On a quiet morning
+ *  - An empty day is dropped rather than rendering a bare heading over nothing. A session carried
+ *    over from yesterday is enough to make today non-empty — it is in today's list. On a quiet morning
  *    the empty card already says today has nothing in it; an empty "Today" heading would just
  *    repeat that.
  *  - `showEmptyCard` is **today-only** — that card speaks about today specifically.
@@ -155,8 +186,8 @@ export function toTodayScreenLayout(model: TodayViewModel): TodayScreenLayout {
 	return {
 		sections: (
 			[
-				{ id: 'today', events: model.events },
-				{ id: 'yesterday', events: model.yesterdayEvents }
+				{ id: 'today', date: model.todayDate, events: model.events },
+				{ id: 'yesterday', date: model.yesterdayDate, events: model.yesterdayEvents }
 			] satisfies TimelineSection[]
 		).filter((section) => section.events.length > 0),
 		showEmptyCard: !model.awakeSince && !hasToday && !model.activeBreastfeed,
@@ -258,21 +289,32 @@ export function isVitaminDLate(
 /** True when today's dose is untaken, yesterday logged at least one event, and none of them was a
  *  vitamin D dose — a quiet note that yesterday's dose was never given. The empty-yesterday guard
  *  is what keeps a brand-new household's first morning from opening with a reproach (`spec.md`'s
- *  first-day-of-use edge case).
+ *  first-day-of-use edge case). Only events that *started* on `yesterdayDate` count as yesterday
+ *  having logged something: a sleep carried over from the day before is listed in yesterday's
+ *  section too, but nobody logged it yesterday.
  *
  *  Rides the warning switch rather than the tracking toggle alone: it is the same family of nag as
  *  the late warning, so silencing one silences both. */
 export function missedVitaminDYesterday(
 	vitaminD: VitaminDSummary | null,
 	yesterdayEvents: TimelineEvent[],
+	yesterdayDate: string,
 	preferences: HouseholdPreferences | null
 ): boolean {
 	if (!warningApplies(preferences)) return false;
+	const startedYesterday = yesterdayEvents.filter((event) => !startedBefore(event, yesterdayDate));
 	return (
 		vitaminD === null &&
-		yesterdayEvents.length > 0 &&
-		!yesterdayEvents.some((event) => event.detail.kind === 'vitaminD')
+		startedYesterday.length > 0 &&
+		!startedYesterday.some((event) => event.detail.kind === 'vitaminD')
 	);
+}
+
+/** Whether `event` started on a Stockholm day before `date` (`YYYY-MM-DD`) — i.e. it is a session
+ *  carried over into that day's list from an earlier one. `YYYY-MM-DD` strings order the same as
+ *  the dates they name, so a string comparison is a date comparison. */
+export function startedBefore(event: TimelineEvent, date: string): boolean {
+	return appDateString(new Date(event.at)) < date;
 }
 
 /** Narrows to a loaded preference set that both tracks vitamin D and wants to be warned — the
@@ -348,12 +390,18 @@ function toEndedAt(event: EventResponse): string | null {
  *
  *  `events` and `yesterdayEvents` arrive already separated: each is one `/events?date=` response
  *  for a Stockholm calendar date, in the server's order. This function maps shapes — it does not
- *  decide which day a row belongs to, and does not re-sort. `diaperCounts` likewise comes straight
- *  from `/today`, which tallies the same Stockholm day the today timeline covers. */
+ *  decide which day a row belongs to, and does not re-sort; a session crossing midnight arrives in
+ *  both lists and stays in both. `diaperCounts` likewise comes straight from `/today`, which
+ *  tallies the same Stockholm day the today timeline covers.
+ *
+ *  `fetchedAt` is the instant the caller resolved its dates from (`timelineDates(fetchedAt)`); the
+ *  two section dates are re-derived from it here so they can never disagree with what was asked
+ *  for. */
 export function buildTodayViewModel(
 	today: TodayResponse,
 	events: EventResponse[],
-	yesterdayEvents: EventResponse[] = []
+	yesterdayEvents: EventResponse[],
+	fetchedAt: Date
 ): TodayViewModel {
 	const lastSleep =
 		today.lastSleep && !today.lastSleep.isActive
@@ -364,6 +412,7 @@ export function buildTodayViewModel(
 			: null;
 
 	const lastFeed = today.lastFeed ? toFeedDetail(today.lastFeed) : null;
+	const [todayDate, yesterdayDate] = timelineDates(fetchedAt);
 
 	return {
 		// The last *completed* sleep's end (already resolved above, with the same start-time
@@ -376,7 +425,10 @@ export function buildTodayViewModel(
 		diaperCounts: today.diaperCounts,
 		vitaminD: today.vitaminD,
 		events: events.map(toTimelineEvent),
-		yesterdayEvents: yesterdayEvents.map(toTimelineEvent)
+		yesterdayEvents: yesterdayEvents.map(toTimelineEvent),
+		fetchedAt: fetchedAt.toISOString(),
+		todayDate,
+		yesterdayDate
 	};
 }
 
@@ -386,6 +438,7 @@ function toTimelineEvent(event: EventResponse): TimelineEvent {
 		at: event.startTime,
 		endedAt: toEndedAt(event),
 		detail: toEventDetail(event.detail),
-		loggedByInitial: event.loggedByName?.[0]?.toUpperCase() ?? '?'
+		loggedByInitial: event.loggedByName?.[0]?.toUpperCase() ?? '?',
+		dayMinutes: event.dayMinutes
 	};
 }

@@ -1,6 +1,7 @@
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { render } from 'vitest-browser-svelte';
 import Timeline from './Timeline.svelte';
+import { setLocale } from '#lib/i18n/state.svelte.js';
 import type { TimelineSection } from '#lib/today-view-model.js';
 import type { TimelineEvent } from '#lib/types.js';
 
@@ -11,18 +12,28 @@ function event(overrides: Partial<TimelineEvent> = {}): TimelineEvent {
 		endedAt: '2026-07-31T10:05:00Z',
 		detail: { kind: 'bottle', amountMl: 90 },
 		loggedByInitial: 'A',
+		dayMinutes: null,
 		...overrides
 	};
 }
 
+const SECTION_DATES: Record<TimelineSection['id'], string> = {
+	today: '2026-07-31',
+	yesterday: '2026-07-30'
+};
+
 function sections(...defs: [TimelineSection['id'], TimelineEvent[]][]): TimelineSection[] {
-	return defs.map(([id, events]) => ({ id, events }));
+	return defs.map(([id, events]) => ({ id, date: SECTION_DATES[id], events }));
 }
 
+const TODAY_E1 = { sectionId: 'today', eventId: 'e1' } as const;
+
 /** The rendered row for an event id. Rows carry `data-event-id` for exactly this reason — they have
- *  no accessible name of their own, being a grid of time/icon/description/avatar. */
-function row(eventId: string): HTMLElement {
-	const element = document.querySelector<HTMLElement>(`[data-event-id="${eventId}"]`);
+ *  no accessible name of their own, being a grid of time/icon/description/avatar. A session crossing
+ *  midnight is rendered once per section, so `sectionId` picks the copy; without it, the first. */
+function row(eventId: string, sectionId?: TimelineSection['id']): HTMLElement {
+	const section = sectionId ? `[data-section-id="${sectionId}"]` : '';
+	const element = document.querySelector<HTMLElement>(`[data-event-id="${eventId}"]${section}`);
 	if (!element) throw new Error(`no rendered row for event ${eventId}`);
 	return element;
 }
@@ -222,7 +233,7 @@ describe('Timeline', () => {
 
 			await longPress('e1');
 
-			expect(onEventLongPress).toHaveBeenCalledExactlyOnceWith('e1');
+			expect(onEventLongPress).toHaveBeenCalledExactlyOnceWith(TODAY_E1);
 		});
 
 		it('retains long-press-to-delete on a vitamin D row', async () => {
@@ -234,7 +245,7 @@ describe('Timeline', () => {
 
 			await longPress('e1');
 
-			expect(onEventLongPress).toHaveBeenCalledExactlyOnceWith('e1');
+			expect(onEventLongPress).toHaveBeenCalledExactlyOnceWith(TODAY_E1);
 		});
 	});
 
@@ -265,7 +276,7 @@ describe('Timeline', () => {
 
 			await longPress('e1');
 
-			expect(onEventLongPress).toHaveBeenCalledExactlyOnceWith('e1');
+			expect(onEventLongPress).toHaveBeenCalledExactlyOnceWith(TODAY_E1);
 			expect(onEventTap).not.toHaveBeenCalled();
 		});
 
@@ -312,29 +323,141 @@ describe('Timeline', () => {
 		});
 	});
 
+	describe('a session listed in both sections', () => {
+		// 22:00 -> 06:00 Stockholm across the 07-30/07-31 midnight.
+		const overnight = event({
+			at: '2026-07-30T20:00:00Z',
+			endedAt: '2026-07-31T04:00:00Z',
+			detail: { kind: 'sleep', durationMinutes: 480 },
+			dayMinutes: 360
+		});
+		const both = sections(
+			['today', [overnight]],
+			['yesterday', [{ ...overnight, dayMinutes: 120 }]]
+		);
+		const YESTERDAY_E1 = { sectionId: 'yesterday', eventId: 'e1' } as const;
+
+		afterEach(() => {
+			setLocale('en');
+		});
+
+		/** The previous-day note of a rendered row, or null when it has none. */
+		function marker(sectionId: TimelineSection['id']): HTMLElement | null {
+			return row('e1', sectionId).querySelector<HTMLElement>('.timeline-time-marker');
+		}
+
+		it('marks the previous-day start only on the later day’s copy, keeping the full range and duration', async () => {
+			const screen = await render(Timeline, { sections: both });
+
+			// The range itself is unchanged on both copies; only the later day's carries the note.
+			expect(screen.getByText('22:00–06:00').elements()).toHaveLength(2);
+			expect(marker('today')?.textContent).toBe('prev. day');
+			expect(marker('yesterday')).toBeNull();
+			expect(row('e1', 'today').textContent).toContain('8h');
+			expect(row('e1', 'yesterday').textContent).toContain('8h');
+		});
+
+		// A separate element, not a suffix on the range: inline, it made the shared no-wrap time
+		// column wide enough to squeeze every description in the section on a 320px screen.
+		it('renders the note as its own line beneath the range, not inside it', async () => {
+			await render(Timeline, { sections: both });
+
+			const range = row('e1', 'today').querySelector<HTMLElement>('.timeline-time-range');
+			const note = marker('today');
+			expect(range?.textContent).toBe('22:00–06:00');
+			expect(note).not.toBeNull();
+			expect(range?.contains(note)).toBe(false);
+			expect(note!.getBoundingClientRect().top).toBeGreaterThanOrEqual(
+				range!.getBoundingClientRect().bottom
+			);
+		});
+
+		it('marks the previous-day start in Swedish', async () => {
+			setLocale('sv');
+			await render(Timeline, { sections: both });
+
+			expect(marker('today')?.textContent).toBe('dagen innan');
+		});
+
+		// A running session has the narrowest range ("22:00 –"), and Swedish the longest note — the
+		// combination most likely to push the column wider than the time range needs.
+		it('never widens the time column beyond the range', async () => {
+			setLocale('sv');
+			const running = { ...overnight, endedAt: null };
+			await render(Timeline, { sections: sections(['today', [running]]) });
+
+			const column = row('e1').querySelector<HTMLElement>('.timeline-time')!;
+			const range = column.querySelector<HTMLElement>('.timeline-time-range')!;
+			const textWidth = document.createRange();
+			textWidth.selectNodeContents(range);
+			expect(marker('today')).not.toBeNull();
+			expect(column.getBoundingClientRect().width).toBeLessThanOrEqual(
+				Math.ceil(textWidth.getBoundingClientRect().width) + 1
+			);
+		});
+
+		it('opens the delete confirmation only on the copy it was raised for', async () => {
+			await render(Timeline, { sections: both, deleteConfirmRow: YESTERDAY_E1 });
+
+			expect(row('e1', 'yesterday').textContent).toContain('Delete this event?');
+			expect(row('e1', 'today').textContent).not.toContain('Delete this event?');
+		});
+
+		it('shows the in-flight delete only on the copy being deleted', async () => {
+			const screen = await render(Timeline, {
+				sections: both,
+				deleteConfirmRow: YESTERDAY_E1,
+				deletePendingRow: YESTERDAY_E1
+			});
+
+			await expect.element(screen.getByRole('button', { name: 'Deleting…' })).toBeDisabled();
+			expect(screen.getByRole('button', { name: 'Deleting…' }).elements()).toHaveLength(1);
+		});
+
+		it('reports a long press with the section of the copy that was held', async () => {
+			const onEventLongPress = vi.fn();
+			await render(Timeline, { sections: both, onEventLongPress });
+
+			row('e1', 'yesterday').dispatchEvent(pointer('pointerdown'));
+			await new Promise((resolve) => setTimeout(resolve, 600));
+			row('e1', 'yesterday').dispatchEvent(pointer('pointerup'));
+
+			expect(onEventLongPress).toHaveBeenCalledExactlyOnceWith(YESTERDAY_E1);
+		});
+
+		it('treats a press on the other copy as outside the confirming row', async () => {
+			const onCancelDelete = vi.fn();
+			await render(Timeline, { sections: both, deleteConfirmRow: YESTERDAY_E1, onCancelDelete });
+
+			row('e1', 'today').dispatchEvent(pointer('pointerdown'));
+
+			expect(onCancelDelete).toHaveBeenCalledOnce();
+		});
+	});
+
 	describe('delete confirmation', () => {
 		const confirming = {
 			sections: sections(['today', [event()]]),
-			deleteConfirmEventId: 'e1'
+			deleteConfirmRow: TODAY_E1
 		};
 
 		it('replaces the row details with the prompt only on the confirming row', async () => {
 			const screen = await render(Timeline, {
 				sections: sections(['today', [event({ id: 'e1' }), event({ id: 'e2' })]]),
-				deleteConfirmEventId: 'e1'
+				deleteConfirmRow: TODAY_E1
 			});
 
 			await expect.element(screen.getByText('Delete this event?')).toBeInTheDocument();
 			expect(screen.getByRole('button', { name: 'Delete' }).elements()).toHaveLength(1);
 		});
 
-		it('calls onConfirmDelete with the row id', async () => {
+		it('calls onConfirmDelete with the row’s section and id', async () => {
 			const onConfirmDelete = vi.fn();
 			const screen = await render(Timeline, { ...confirming, onConfirmDelete });
 
 			await screen.getByRole('button', { name: 'Delete' }).click();
 
-			expect(onConfirmDelete).toHaveBeenCalledExactlyOnceWith('e1');
+			expect(onConfirmDelete).toHaveBeenCalledExactlyOnceWith(TODAY_E1);
 		});
 
 		it('calls onCancelDelete from the Cancel button', async () => {
@@ -350,7 +473,7 @@ describe('Timeline', () => {
 			const onCancelDelete = vi.fn();
 			await render(Timeline, {
 				sections: sections(['today', [event({ id: 'e1' }), event({ id: 'e2' })]]),
-				deleteConfirmEventId: 'e1',
+				deleteConfirmRow: TODAY_E1,
 				onCancelDelete
 			});
 
@@ -379,7 +502,7 @@ describe('Timeline', () => {
 			const onEventTap = vi.fn();
 			await render(Timeline, {
 				sections: sections(['today', [event({ id: 'e1' }), event({ id: 'e2' })]]),
-				deleteConfirmEventId: 'e1',
+				deleteConfirmRow: TODAY_E1,
 				onEventTap
 			});
 
@@ -391,7 +514,7 @@ describe('Timeline', () => {
 		it('disables both buttons and swaps the label while the delete is in flight', async () => {
 			const screen = await render(Timeline, {
 				...confirming,
-				deletePendingEventId: 'e1'
+				deletePendingRow: TODAY_E1
 			});
 
 			await expect.element(screen.getByRole('button', { name: 'Deleting…' })).toBeDisabled();

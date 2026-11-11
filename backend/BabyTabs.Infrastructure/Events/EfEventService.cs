@@ -26,6 +26,12 @@ internal sealed class EfEventService(AppDbContext db, TimeProvider timeProvider,
     /// <summary>Maximum accepted weight, in grams — rejects an obvious typo (e.g. <c>420000</c>).</summary>
     private const int MaxGrams = 30000;
 
+    /// <summary>How far before a day's start a sleep or breastfeed may have begun and still be
+    /// listed on that day (see <see cref="GetEventsForDateAsync"/> and
+    /// <see cref="GetBreastfeedingHistoryAsync"/>). A fixed span on instants, not a calendar-day
+    /// boundary — it only bounds the index range scan.</summary>
+    private static readonly TimeSpan DayOverlapLookback = TimeSpan.FromHours(24);
+
     /// <inheritdoc />
     public async Task<Result<TodaySummary>> GetTodayAsync(
         Guid userId,
@@ -106,10 +112,21 @@ internal sealed class EfEventService(AppDbContext db, TimeProvider timeProvider,
 
         var (dayStart, dayEnd) = AppTimeZone.DayRange(forDate);
 
+        // Every timeline event overlapping [dayStart, dayEnd): instants that started in the day, plus
+        // sleeps and breastfeeds carried over from before midnight that end after it (or are still
+        // running). The carry-over is bounded by a fixed lookback rather than an EndTime predicate,
+        // so the whole filter stays a StartTime range seek on IX_Events_BabyId_StartTime; a session
+        // older than the lookback is deliberately absent from later days, which also keeps an
+        // orphaned never-finished breastfeed from showing up on every day after it.
+        var lookbackStart = dayStart - DayOverlapLookback;
         var eventsWithLoggedByNames = await (
             from ev in db.Events.AsNoTracking()
-            where ev.BabyId == babyId && ev.DeletedAt == null && ev.StartTime >= dayStart && ev.StartTime < dayEnd
+            where ev.BabyId == babyId && ev.DeletedAt == null
                 && EventTypeSets.TimelineKinds.Contains(ev.Type)
+                && ev.StartTime >= lookbackStart && ev.StartTime < dayEnd
+                && (ev.StartTime >= dayStart
+                    || ((ev.Type == EventType.Sleep || ev.Type == EventType.Breast)
+                        && (ev.EndTime == null || ev.EndTime > dayStart)))
             join user in db.Users on ev.CreatedByUserId equals user.Id into users
             from user in users.DefaultIfEmpty()
             orderby ev.StartTime descending
@@ -119,8 +136,28 @@ internal sealed class EfEventService(AppDbContext db, TimeProvider timeProvider,
         var now = timeProvider.GetUtcNow();
         return eventsWithLoggedByNames
             .Select(e => MapEventRecord(e.Event, now, e.Name))
+            .Select(record => record with { DayMinutes = ComputeDayMinutes(record, forDate, now) })
             .ToList();
     }
+
+    /// <summary>A session's minutes inside <paramref name="date"/> — see
+    /// <see cref="EventRecord.DayMinutes"/>. Sleep rounds its clipped span once. Breastfeed sums
+    /// each side's clipped segments and rounds per side, exactly like
+    /// <see cref="BreastfeedDetailRecord.DurationMinutes"/>, so a session wholly inside the day reads
+    /// the same on both; pauses between segments count on neither day. Open intervals run to
+    /// <paramref name="now"/>, and clipping keeps a day that starts after now at zero.</summary>
+    private static int? ComputeDayMinutes(EventRecord record, DateOnly date, DateTimeOffset now) => record.Detail switch
+    {
+        SleepDetailRecord => (int)Math.Round(AppTimeZone.OverlapWithDay(date, record.StartTime, record.EndTime ?? now).TotalMinutes),
+        BreastfeedDetailRecord breast =>
+            SideDayMinutes(breast.Segments, "left", date, now) + SideDayMinutes(breast.Segments, "right", date, now),
+        _ => null
+    };
+
+    private static int SideDayMinutes(IReadOnlyList<BreastSegment> segments, string side, DateOnly date, DateTimeOffset now) =>
+        (int)Math.Round(segments
+            .Where(s => s.Side == side)
+            .Sum(s => AppTimeZone.OverlapWithDay(date, s.StartedAt, s.EndedAt ?? now).TotalMinutes));
 
     /// <inheritdoc />
     public async Task<Result<EventRecord>> LogDiaperAsync(
@@ -506,6 +543,11 @@ internal sealed class EfEventService(AppDbContext db, TimeProvider timeProvider,
                 return ValidationException.ForField("endTime", "Active sleep sessions must be stopped via stop sleep.");
             }
 
+            if (startTime > timeProvider.GetUtcNow())
+            {
+                return ValidationException.ForField("startTime", "startTime must not be in the future.");
+            }
+
             var effectiveStart = startTime ?? existingEvent.StartTime;
             var effectiveEnd = endTime ?? existingEvent.EndTime;
             if (effectiveEnd is not null && effectiveEnd.Value < effectiveStart)
@@ -786,18 +828,24 @@ internal sealed class EfEventService(AppDbContext db, TimeProvider timeProvider,
         var (_, rangeEnd) = AppTimeZone.DayRange(endDate);
 
         // One bounded range query: completed (EndTime set), non-deleted breastfeeds whose event
-        // started within the requested window. The Type column is the sole discriminator now — no
-        // JSON extraction needed to tell breast feeds from bottle feeds.
+        // started within the requested window — or up to the shared lookback before it, so a
+        // session that crossed into the window's first day still contributes that day's share.
+        // The Type column is the sole discriminator — no JSON extraction needed to tell breast
+        // feeds from bottle feeds.
+        var lookbackStart = rangeStart - DayOverlapLookback;
         var rows = await db.Events
             .AsNoTracking()
             .Where(e => e.BabyId == babyId && e.Type == EventType.Breast && e.EndTime != null && e.DeletedAt == null
-                && e.StartTime >= rangeStart && e.StartTime < rangeEnd)
+                && e.StartTime >= lookbackStart && e.StartTime < rangeEnd)
             .Select(e => new SupportingEventRow { Id = e.Id, Type = e.Type, StartTime = e.StartTime, Data = e.Data, LoggedByName = null })
             .ToListAsync(ct);
 
-        // Raw (unrounded) minutes per Stockholm day, summed across every session that started that
-        // day before rounding once per day — rounding per-session first and summing the rounded
-        // values would drift the daily total away from the sum of actual segment durations.
+        // Raw (unrounded) minutes per Stockholm day. Each closed segment is split at every Stockholm
+        // midnight it crosses and each part counted on its own day (pauses between segments are not
+        // segments, so they count nowhere). Parts are summed across sessions before rounding once
+        // per day — rounding per-session first and summing the rounded values would drift the daily
+        // total away from the sum of actual segment durations. Parts outside the window are dropped
+        // by the per-day read below.
         var rawMinutesByDate = new Dictionary<DateOnly, double>();
         foreach (var row in rows)
         {
@@ -807,8 +855,10 @@ internal sealed class EfEventService(AppDbContext db, TimeProvider timeProvider,
                 continue;
             }
 
-            var day = AppTimeZone.ToAppDate(row.StartTime);
-            rawMinutesByDate[day] = rawMinutesByDate.GetValueOrDefault(day) + RawClosedSegmentMinutes(data.Segments);
+            foreach (var (day, duration) in ClosedSegmentMinutesByDay(data.Segments))
+            {
+                rawMinutesByDate[day] = rawMinutesByDate.GetValueOrDefault(day) + duration.TotalMinutes;
+            }
         }
 
         var history = new List<BreastfeedingDay>(days);
@@ -1330,10 +1380,10 @@ internal sealed class EfEventService(AppDbContext db, TimeProvider timeProvider,
                 var day = AppTimeZone.ToAppDate(at);
                 if (day < birthDate || day > today)
                 {
-                    // A mistyped year is otherwise silently durable: the history chart buckets a
-                    // session by its StartTime, and the next-side recommendation reads the most
-                    // recent completed session, so one far-future segment skews both until someone
-                    // finds and re-edits that row.
+                    // A mistyped year is otherwise silently durable: the history chart counts each
+                    // segment on the Stockholm days it spans, and the next-side recommendation reads
+                    // the most recent completed session, so one far-future segment skews both until
+                    // someone finds and re-edits that row.
                     return ValidationException.ForField(
                         "segments",
                         $"segments[{i}] must fall between the baby's birth date and today.");
@@ -1352,15 +1402,16 @@ internal sealed class EfEventService(AppDbContext db, TimeProvider timeProvider,
             .Where(s => s.Side == side && s.EndedAt is not null)
             .Sum(s => (s.EndedAt!.Value - s.StartedAt).TotalMinutes));
 
-    /// <summary>Unrounded total closed-segment minutes across both sides — used by the history
-    /// aggregation, which rounds once per day rather than once per side per session (see
-    /// <see cref="GetBreastfeedingHistoryAsync"/>). An open (paused-through or still-active)
-    /// segment never reaches here in practice, since the caller only queries completed events, but
-    /// the <c>EndedAt is not null</c> filter is kept for defense in depth.</summary>
-    private static double RawClosedSegmentMinutes(IReadOnlyList<BreastSegment> segments) =>
+    /// <summary>Unrounded closed-segment durations across both sides, split at Stockholm midnight
+    /// into per-day parts — used by the history aggregation, which rounds once per day rather than
+    /// once per side per session (see <see cref="GetBreastfeedingHistoryAsync"/>). An open
+    /// (paused-through or still-active) segment never reaches here in practice, since the caller
+    /// only queries completed events, but the <c>EndedAt is not null</c> filter is kept for defense
+    /// in depth.</summary>
+    private static IEnumerable<(DateOnly Date, TimeSpan Duration)> ClosedSegmentMinutesByDay(IReadOnlyList<BreastSegment> segments) =>
         segments
             .Where(s => s.EndedAt is not null)
-            .Sum(s => (s.EndedAt!.Value - s.StartedAt).TotalMinutes);
+            .SelectMany(s => AppTimeZone.SplitByDay(s.StartedAt, s.EndedAt!.Value));
 
     private async Task<EventRecord> MapEventRecordWithLoggedByNameAsync(BabyEvent ev, DateTimeOffset now, CancellationToken ct)
     {

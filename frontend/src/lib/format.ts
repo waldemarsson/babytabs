@@ -235,9 +235,13 @@ export function formatEventDescription(detail: EventDetail): string {
 }
 
 /** The timeline's time column: `14:00–14:30` for a finished sleep/breastfeed, `14:00 –` for one
- *  still running, and a bare `14:00` for the instant kinds. A range that crosses midnight
- *  (`22:00–04:00`) gets no rollover marker — nothing in this app spans more than one night, so the
- *  later time can only be the next morning.
+ *  still running, and a bare `14:00` for the instant kinds. Always the event's full range, whichever
+ *  day's section the row sits in.
+ *
+ *  A range that crosses midnight (`22:00–04:00`) gets no rollover marker here — nothing in this app
+ *  spans more than one night, so the later time can only be the next morning. Such a session is
+ *  listed under both days; under the later one `Timeline.svelte` renders a separate "prev. day"
+ *  line beneath this range, so `22:00` doesn't read as tonight's.
  *
  *  The shape is chosen by `detail.kind`, never by whether `endedAt` is set: the backend stores
  *  `EndTime == StartTime` on bottle, diaper, and vitamin D events, so keying off the timestamp

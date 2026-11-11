@@ -16,6 +16,11 @@ import type { DiaperType, TimelineEvent } from '#lib/types.js';
 
 const NO_DIAPERS = { total: 0, pee: 0, poop: 0, empty: 0 };
 
+/** 12:30 Stockholm on 2026-07-30 — the instant the fixtures' two timeline lists were requested. */
+const FETCHED_AT = new Date('2026-07-30T10:30:00Z');
+const FETCHED_AT_ISO = FETCHED_AT.toISOString();
+const YESTERDAY = '2026-07-30';
+
 /** A household that tracks everything and warns at the historical 14:00 — the baseline the
  *  pre-preferences assertions were written against, so they keep meaning what they meant. */
 function prefs(overrides: Partial<HouseholdPreferences> = {}): HouseholdPreferences {
@@ -65,13 +70,14 @@ function event(overrides: Partial<EventResponse> = {}): EventResponse {
 		notes: null,
 		detail: { kind: 'bottle', amountMl: 90 },
 		loggedByName: 'Ada',
+		dayMinutes: null,
 		...overrides
 	};
 }
 
 describe('buildTodayViewModel', () => {
 	it('reports a genuinely empty day as empty', () => {
-		const model = buildTodayViewModel(today(), []);
+		const model = buildTodayViewModel(today(), [], [], FETCHED_AT);
 
 		expect(model).toMatchObject({
 			awakeSince: null,
@@ -95,7 +101,9 @@ describe('buildTodayViewModel', () => {
 						durationMinutes: 90
 					}
 				}),
-				[]
+				[],
+				[],
+				FETCHED_AT
 			);
 
 			expect(model.lastSleep).toEqual({
@@ -115,7 +123,9 @@ describe('buildTodayViewModel', () => {
 						durationMinutes: null
 					}
 				}),
-				[]
+				[],
+				[],
+				FETCHED_AT
 			);
 
 			expect(model.lastSleep).toBeNull();
@@ -132,7 +142,9 @@ describe('buildTodayViewModel', () => {
 						durationMinutes: null
 					}
 				}),
-				[]
+				[],
+				[],
+				FETCHED_AT
 			);
 
 			expect(model.lastSleep).toEqual({
@@ -156,7 +168,9 @@ describe('buildTodayViewModel', () => {
 						durationMinutes: 90
 					}
 				}),
-				[]
+				[],
+				[],
+				FETCHED_AT
 			);
 
 			expect(model.awakeSince).toBe('2026-07-30T14:30:00Z');
@@ -173,7 +187,9 @@ describe('buildTodayViewModel', () => {
 						durationMinutes: null
 					}
 				}),
-				[]
+				[],
+				[],
+				FETCHED_AT
 			);
 
 			expect(model.awakeSince).toBe('2026-07-30T13:00:00Z');
@@ -190,14 +206,16 @@ describe('buildTodayViewModel', () => {
 						durationMinutes: null
 					}
 				}),
-				[]
+				[],
+				[],
+				FETCHED_AT
 			);
 
 			expect(model.awakeSince).toBeNull();
 		});
 
 		it('is null when there is no sleep history at all', () => {
-			const model = buildTodayViewModel(today(), []);
+			const model = buildTodayViewModel(today(), [], [], FETCHED_AT);
 
 			expect(model.awakeSince).toBeNull();
 		});
@@ -207,13 +225,13 @@ describe('buildTodayViewModel', () => {
 		it('passes through a taken dose', () => {
 			const dose = vitaminDSummary();
 
-			const model = buildTodayViewModel(today({ vitaminD: dose }), []);
+			const model = buildTodayViewModel(today({ vitaminD: dose }), [], [], FETCHED_AT);
 
 			expect(model.vitaminD).toEqual(dose);
 		});
 
 		it('reports null when nothing has been logged for the requested date', () => {
-			const model = buildTodayViewModel(today({ vitaminD: null }), []);
+			const model = buildTodayViewModel(today({ vitaminD: null }), [], [], FETCHED_AT);
 
 			expect(model.vitaminD).toBeNull();
 		});
@@ -223,7 +241,9 @@ describe('buildTodayViewModel', () => {
 		it('reports a bottle', () => {
 			const model = buildTodayViewModel(
 				today({ lastFeed: { kind: 'bottle', at: '2026-07-30T12:05:00Z', amountMl: 90 } }),
-				[]
+				[],
+				[],
+				FETCHED_AT
 			);
 
 			expect(model.lastFeed).toEqual({
@@ -248,7 +268,9 @@ describe('buildTodayViewModel', () => {
 						isPaused: false
 					}
 				}),
-				[]
+				[],
+				[],
+				FETCHED_AT
 			);
 
 			expect(model.lastFeed?.detail).toEqual({
@@ -275,7 +297,9 @@ describe('buildTodayViewModel', () => {
 						isPaused: false
 					}
 				}),
-				[]
+				[],
+				[],
+				FETCHED_AT
 			);
 
 			// The two slots are mutually exclusive: the Today page renders the live session in the
@@ -303,7 +327,9 @@ describe('buildTodayViewModel', () => {
 						isPaused: false
 					}
 				}),
-				[]
+				[],
+				[],
+				FETCHED_AT
 			);
 
 			expect(model.activeBreastfeed).toBeNull();
@@ -312,7 +338,7 @@ describe('buildTodayViewModel', () => {
 
 	describe('timeline events', () => {
 		it('maps an event onto the timeline shape', () => {
-			const model = buildTodayViewModel(today(), [event()]);
+			const model = buildTodayViewModel(today(), [event()], [], FETCHED_AT);
 
 			expect(model.events).toEqual([
 				{
@@ -320,31 +346,75 @@ describe('buildTodayViewModel', () => {
 					at: '2026-07-30T12:05:00Z',
 					endedAt: '2026-07-30T12:05:00Z',
 					detail: { kind: 'bottle', amountMl: 90 },
-					loggedByInitial: 'A'
+					loggedByInitial: 'A',
+					dayMinutes: null
 				}
 			]);
 		});
 
+		it('carries each copy’s own day minutes when a session is listed on both days', () => {
+			const overnight = {
+				id: 'night',
+				type: 'sleep' as const,
+				startTime: '2026-07-29T20:00:00Z',
+				endTime: '2026-07-30T04:00:00Z',
+				detail: { kind: 'sleep' as const, durationMinutes: 480, isActive: false }
+			};
+
+			const model = buildTodayViewModel(
+				today(),
+				[event({ ...overnight, dayMinutes: 360 })],
+				[event({ ...overnight, dayMinutes: 120 })],
+				FETCHED_AT
+			);
+
+			expect(model.events[0]).toMatchObject({ id: 'night', dayMinutes: 360 });
+			expect(model.yesterdayEvents[0]).toMatchObject({ id: 'night', dayMinutes: 120 });
+		});
+
+		it('stamps the fetch instant and resolves both section dates from it in Stockholm', () => {
+			// 00:30 Stockholm on 07-31, while UTC still reads 07-30.
+			const fetchedAt = new Date('2026-07-30T22:30:00Z');
+
+			const model = buildTodayViewModel(today(), [], [], fetchedAt);
+
+			expect(model).toMatchObject({
+				fetchedAt: '2026-07-30T22:30:00.000Z',
+				todayDate: '2026-07-31',
+				yesterdayDate: '2026-07-30'
+			});
+		});
+
 		it('drops the end time of a still-running event', () => {
-			const model = buildTodayViewModel(today(), [
-				event({
-					type: 'sleep',
-					endTime: '2026-07-30T14:00:00Z',
-					detail: { kind: 'sleep', durationMinutes: 60, isActive: true }
-				})
-			]);
+			const model = buildTodayViewModel(
+				today(),
+				[
+					event({
+						type: 'sleep',
+						endTime: '2026-07-30T14:00:00Z',
+						detail: { kind: 'sleep', durationMinutes: 60, isActive: true }
+					})
+				],
+				[],
+				FETCHED_AT
+			);
 
 			expect(model.events[0]!.endedAt).toBeNull();
 		});
 
 		it('keeps the end time of a finished event', () => {
-			const model = buildTodayViewModel(today(), [
-				event({
-					type: 'sleep',
-					endTime: '2026-07-30T14:00:00Z',
-					detail: { kind: 'sleep', durationMinutes: 60, isActive: false }
-				})
-			]);
+			const model = buildTodayViewModel(
+				today(),
+				[
+					event({
+						type: 'sleep',
+						endTime: '2026-07-30T14:00:00Z',
+						detail: { kind: 'sleep', durationMinutes: 60, isActive: false }
+					})
+				],
+				[],
+				FETCHED_AT
+			);
 
 			expect(model.events[0]!.endedAt).toBe('2026-07-30T14:00:00Z');
 		});
@@ -352,20 +422,25 @@ describe('buildTodayViewModel', () => {
 		// The timeline's own detail mapping, distinct from the lastFeed path above: a field
 		// transposed here renders as "18 min · L0/R0" with nothing else failing.
 		it('carries every minute field of a breastfeed through to the timeline', () => {
-			const model = buildTodayViewModel(today(), [
-				event({
-					type: 'breast',
-					endTime: '2026-07-30T12:23:00Z',
-					detail: {
-						kind: 'breastfeed',
-						durationMinutes: 18,
-						leftMinutes: 10,
-						rightMinutes: 8,
-						isActive: false,
-						segments: []
-					}
-				})
-			]);
+			const model = buildTodayViewModel(
+				today(),
+				[
+					event({
+						type: 'breast',
+						endTime: '2026-07-30T12:23:00Z',
+						detail: {
+							kind: 'breastfeed',
+							durationMinutes: 18,
+							leftMinutes: 10,
+							rightMinutes: 8,
+							isActive: false,
+							segments: []
+						}
+					})
+				],
+				[],
+				FETCHED_AT
+			);
 
 			expect(model.events[0]!.detail).toEqual({
 				kind: 'breastfeed',
@@ -376,9 +451,12 @@ describe('buildTodayViewModel', () => {
 		});
 
 		it('carries a diaper type through to the timeline', () => {
-			const model = buildTodayViewModel(today(), [
-				event({ type: 'diaper', detail: { kind: 'diaper', diaperType: 'both', size: 'large' } })
-			]);
+			const model = buildTodayViewModel(
+				today(),
+				[event({ type: 'diaper', detail: { kind: 'diaper', diaperType: 'both', size: 'large' } })],
+				[],
+				FETCHED_AT
+			);
 
 			expect(model.events[0]!.detail).toEqual({
 				kind: 'diaper',
@@ -388,27 +466,35 @@ describe('buildTodayViewModel', () => {
 		});
 
 		it('carries a vitamin D dose through to the timeline', () => {
-			const model = buildTodayViewModel(today(), [
-				event({ type: 'vitaminD', detail: { kind: 'vitaminD', drops: 5 } })
-			]);
+			const model = buildTodayViewModel(
+				today(),
+				[event({ type: 'vitaminD', detail: { kind: 'vitaminD', drops: 5 } })],
+				[],
+				FETCHED_AT
+			);
 
 			expect(model.events[0]!.detail).toEqual({ kind: 'vitaminD', drops: 5 });
 		});
 
 		it('carries a sleep duration through to the timeline', () => {
-			const model = buildTodayViewModel(today(), [
-				event({
-					type: 'sleep',
-					endTime: '2026-07-30T13:05:00Z',
-					detail: { kind: 'sleep', durationMinutes: 60, isActive: false }
-				})
-			]);
+			const model = buildTodayViewModel(
+				today(),
+				[
+					event({
+						type: 'sleep',
+						endTime: '2026-07-30T13:05:00Z',
+						detail: { kind: 'sleep', durationMinutes: 60, isActive: false }
+					})
+				],
+				[],
+				FETCHED_AT
+			);
 
 			expect(model.events[0]!.detail).toEqual({ kind: 'sleep', durationMinutes: 60 });
 		});
 
 		it('uppercases the logger initial', () => {
-			const model = buildTodayViewModel(today(), [event({ loggedByName: 'ada' })]);
+			const model = buildTodayViewModel(today(), [event({ loggedByName: 'ada' })], [], FETCHED_AT);
 
 			expect(model.events[0]!.loggedByInitial).toBe('A');
 		});
@@ -417,7 +503,7 @@ describe('buildTodayViewModel', () => {
 			['a missing name', null],
 			['an empty name', '']
 		])('falls back to "?" for %s', (_label, loggedByName) => {
-			const model = buildTodayViewModel(today(), [event({ loggedByName })]);
+			const model = buildTodayViewModel(today(), [event({ loggedByName })], [], FETCHED_AT);
 
 			expect(model.events[0]!.loggedByInitial).toBe('?');
 		});
@@ -426,7 +512,8 @@ describe('buildTodayViewModel', () => {
 			const model = buildTodayViewModel(
 				today(),
 				[event({ id: 'today-1' })],
-				[event({ id: 'yesterday-1', startTime: '2026-07-29T22:00:00Z' })]
+				[event({ id: 'yesterday-1', startTime: '2026-07-29T22:00:00Z' })],
+				FETCHED_AT
 			);
 
 			expect(model.events.map((e) => e.id)).toEqual(['today-1']);
@@ -444,7 +531,8 @@ describe('buildTodayViewModel', () => {
 						detail: { kind: 'sleep', durationMinutes: 60, isActive: true },
 						loggedByName: 'ada'
 					})
-				]
+				],
+				FETCHED_AT
 			);
 
 			expect(model.yesterdayEvents[0]).toMatchObject({
@@ -455,7 +543,7 @@ describe('buildTodayViewModel', () => {
 		});
 
 		it('reports no yesterday events when the caller omits them', () => {
-			const model = buildTodayViewModel(today(), [event()]);
+			const model = buildTodayViewModel(today(), [event()], [], FETCHED_AT);
 
 			expect(model.yesterdayEvents).toEqual([]);
 		});
@@ -468,7 +556,7 @@ describe('buildTodayViewModel', () => {
 			at: '2026-07-30T11:00:00Z'
 		};
 
-		const model = buildTodayViewModel(today({ lastDiaper }), []);
+		const model = buildTodayViewModel(today({ lastDiaper }), [], [], FETCHED_AT);
 
 		expect(model.lastDiaper).toEqual(lastDiaper);
 	});
@@ -489,17 +577,23 @@ describe('buildTodayViewModel', () => {
 		it("takes the server's tally verbatim", () => {
 			const counts = { total: 3, pee: 2, poop: 2, empty: 1 };
 
-			const model = buildTodayViewModel(today({ diaperCounts: counts }), [diaper('d1', 'pee')]);
+			const model = buildTodayViewModel(
+				today({ diaperCounts: counts }),
+				[diaper('d1', 'pee')],
+				[],
+				FETCHED_AT
+			);
 
 			expect(model.diaperCounts).toEqual(counts);
 		});
 
 		it('does not recount from the timeline rows', () => {
-			const model = buildTodayViewModel(today(), [
-				diaper('d1', 'pee'),
-				diaper('d2', 'both'),
-				diaper('d3', 'empty')
-			]);
+			const model = buildTodayViewModel(
+				today(),
+				[diaper('d1', 'pee'), diaper('d2', 'both'), diaper('d3', 'empty')],
+				[],
+				FETCHED_AT
+			);
 
 			expect(model.diaperCounts).toEqual(NO_DIAPERS);
 		});
@@ -510,7 +604,8 @@ describe('buildTodayViewModel', () => {
 			const model = buildTodayViewModel(
 				today(),
 				[event({ id: 'noon' }), event({ id: 'breakfast' })],
-				[event({ id: 'evening' }), event({ id: 'lunch' })]
+				[event({ id: 'evening' }), event({ id: 'lunch' })],
+				FETCHED_AT
 			);
 
 			expect(model.events.map((e) => e.id)).toEqual(['noon', 'breakfast']);
@@ -523,7 +618,8 @@ describe('buildTodayViewModel', () => {
 			const model = buildTodayViewModel(
 				today(),
 				[event({ id: 'night-feed', startTime: '2026-07-31T23:00:00Z' })],
-				[event({ id: 'evening', startTime: '2026-07-31T21:30:00Z' })]
+				[event({ id: 'evening', startTime: '2026-07-31T21:30:00Z' })],
+				FETCHED_AT
 			);
 
 			expect(model.events.map((e) => e.id)).toEqual(['night-feed']);
@@ -539,7 +635,8 @@ describe('toTodayScreenLayout', () => {
 			at: '2026-07-31T12:05:00Z',
 			endedAt: '2026-07-31T12:05:00Z',
 			detail: { kind: 'bottle', amountMl: 90 },
-			loggedByInitial: 'A'
+			loggedByInitial: 'A',
+			dayMinutes: null
 		};
 	}
 
@@ -554,6 +651,9 @@ describe('toTodayScreenLayout', () => {
 			vitaminD: null,
 			events: [],
 			yesterdayEvents: [],
+			fetchedAt: FETCHED_AT_ISO,
+			todayDate: '2026-07-31',
+			yesterdayDate: YESTERDAY,
 			...overrides
 		};
 	}
@@ -563,6 +663,17 @@ describe('toTodayScreenLayout', () => {
 		currentSideStartedAt: '2026-07-31T12:00:00Z',
 		isPaused: false
 	};
+
+	it('stamps each section with the date it was fetched for', () => {
+		const layout = toTodayScreenLayout(
+			model({ events: [timelineEvent('t1')], yesterdayEvents: [timelineEvent('y1')] })
+		);
+
+		expect(layout.sections.map(({ id, date }) => [id, date])).toEqual([
+			['today', '2026-07-31'],
+			['yesterday', YESTERDAY]
+		]);
+	});
 
 	it('renders both sections, today first, on an ordinary day', () => {
 		const layout = toTodayScreenLayout(
@@ -620,6 +731,8 @@ describe('toTodayScreenLayout', () => {
 
 describe('buildDailyTotals', () => {
 	const NOW = new Date('2026-07-31T15:00:00Z');
+	/** Ten minutes before `NOW` — when the lists the rows came from were requested. */
+	const FETCHED = '2026-07-31T14:50:00Z';
 
 	function timelineEvent(overrides: Partial<TimelineEvent> = {}): TimelineEvent {
 		return {
@@ -628,6 +741,7 @@ describe('buildDailyTotals', () => {
 			endedAt: '2026-07-31T12:05:00Z',
 			detail: { kind: 'bottle', amountMl: 90 },
 			loggedByInitial: 'A',
+			dayMinutes: null,
 			...overrides
 		};
 	}
@@ -648,7 +762,7 @@ describe('buildDailyTotals', () => {
 	}
 
 	it('reports zeroes for a day with nothing logged', () => {
-		expect(buildDailyTotals([], NOW)).toEqual({
+		expect(buildDailyTotals([], NOW, FETCHED)).toEqual({
 			sleepMinutes: 0,
 			sleepCount: 0,
 			breastfeedMinutes: 0,
@@ -658,39 +772,96 @@ describe('buildDailyTotals', () => {
 	});
 
 	it('sums finished sleeps and counts the naps', () => {
-		const totals = buildDailyTotals([sleep(90), sleep(45), sleep(30)], NOW);
+		const totals = buildDailyTotals([sleep(90), sleep(45), sleep(30)], NOW, FETCHED);
 
 		expect(totals.sleepMinutes).toBe(165);
 		expect(totals.sleepCount).toBe(3);
 	});
 
 	// The chosen behaviour: the total ticks up during a nap rather than reading stale for two hours.
-	it('counts a running sleep’s elapsed time so far, not its served duration', () => {
-		const running = sleep(0, { at: '2026-07-31T14:30:00Z', endedAt: null });
+	it('ticks a running sleep forward from its served day minutes by the time since the fetch', () => {
+		const running = sleep(20, { at: '2026-07-31T14:30:00Z', endedAt: null, dayMinutes: 20 });
 
-		const totals = buildDailyTotals([sleep(60), running], NOW);
+		const totals = buildDailyTotals([sleep(60, { dayMinutes: 60 }), running], NOW, FETCHED);
 
 		expect(totals.sleepMinutes).toBe(90);
 		expect(totals.sleepCount).toBe(2);
 	});
 
-	// Guards against a clock skew between device and server rendering a negative total.
-	it('floors a running sleep that appears to start in the future at zero', () => {
-		const totals = buildDailyTotals([sleep(0, { at: '2026-07-31T15:10:00Z', endedAt: null })], NOW);
+	// 22:00 yesterday to now: the served 197 minutes are today's share as of the fetch, and only the
+	// ten minutes since are added — never the two hours before midnight.
+	it('adds only today’s minutes for a running sleep that started yesterday', () => {
+		const overnight = sleep(317, {
+			at: '2026-07-30T20:00:00Z',
+			endedAt: null,
+			dayMinutes: 197
+		});
 
-		expect(totals.sleepMinutes).toBe(0);
+		const totals = buildDailyTotals([overnight], NOW, FETCHED);
+
+		expect(totals.sleepMinutes).toBe(207);
+		expect(totals.sleepCount).toBe(1);
+	});
+
+	it('counts a finished overnight sleep’s share of this day once, not its full duration', () => {
+		const overnight = sleep(480, {
+			at: '2026-07-30T20:00:00Z',
+			endedAt: '2026-07-31T04:00:00Z',
+			dayMinutes: 360
+		});
+
+		const totals = buildDailyTotals([overnight, sleep(45, { dayMinutes: 45 })], NOW, FETCHED);
+
+		expect(totals.sleepMinutes).toBe(405);
+		expect(totals.sleepCount).toBe(2);
+	});
+
+	// Guards against a clock skew between the fetch stamp and the tick rendering a shrinking total.
+	it('never subtracts time when the fetch stamp is ahead of now', () => {
+		const totals = buildDailyTotals(
+			[sleep(15, { at: '2026-07-31T14:30:00Z', endedAt: null, dayMinutes: 15 })],
+			NOW,
+			'2026-07-31T15:10:00Z'
+		);
+
+		expect(totals.sleepMinutes).toBe(15);
+	});
+
+	it('falls back to the served duration for a row without day minutes', () => {
+		const totals = buildDailyTotals([sleep(30), breastfeed(10, 5)], NOW, FETCHED);
+
+		expect(totals).toMatchObject({ sleepMinutes: 30, breastfeedMinutes: 15 });
+	});
+
+	it('sums each breastfeed’s day minutes and counts it as a feed even at zero', () => {
+		const acrossMidnight = timelineEvent({
+			detail: { kind: 'breastfeed', durationMinutes: 25, leftMinutes: 15, rightMinutes: 10 },
+			dayMinutes: 15
+		});
+		// Paused across midnight: listed on this day, with nothing of it inside the day.
+		const pausedOver = timelineEvent({
+			id: 'e2',
+			endedAt: null,
+			detail: { kind: 'breastfeed', durationMinutes: 20, leftMinutes: 20, rightMinutes: 0 },
+			dayMinutes: 0
+		});
+
+		const totals = buildDailyTotals([acrossMidnight, pausedOver], NOW, FETCHED);
+
+		expect(totals).toMatchObject({ breastfeedMinutes: 15, feedCount: 2 });
 	});
 
 	// Unlike sleep, this stays on the served value — it already excludes paused time, which
-	// recomputing from `at` would silently count.
+	// ticking it forward would silently count a pause in progress.
 	it('keeps a running breastfeed’s served duration rather than recomputing it', () => {
 		const running = timelineEvent({
 			at: '2026-07-31T14:00:00Z',
 			endedAt: null,
-			detail: { kind: 'breastfeed', durationMinutes: 12, leftMinutes: 12, rightMinutes: 0 }
+			detail: { kind: 'breastfeed', durationMinutes: 12, leftMinutes: 12, rightMinutes: 0 },
+			dayMinutes: 12
 		});
 
-		const totals = buildDailyTotals([running], NOW);
+		const totals = buildDailyTotals([running], NOW, FETCHED);
 
 		expect(totals.breastfeedMinutes).toBe(12);
 		expect(totals.feedCount).toBe(1);
@@ -703,7 +874,8 @@ describe('buildDailyTotals', () => {
 				timelineEvent({ detail: { kind: 'bottle', amountMl: 90 } }),
 				breastfeed(5, 0)
 			],
-			NOW
+			NOW,
+			FETCHED
 		);
 
 		expect(totals).toMatchObject({ breastfeedMinutes: 23, bottleMl: 90, feedCount: 3 });
@@ -715,7 +887,8 @@ describe('buildDailyTotals', () => {
 				timelineEvent({ detail: { kind: 'diaper', diaperType: 'both', size: 'small' } }),
 				timelineEvent({ detail: { kind: 'vitaminD', drops: 5 } })
 			],
-			NOW
+			NOW,
+			FETCHED
 		);
 
 		expect(totals.feedCount).toBe(0);
@@ -954,12 +1127,13 @@ describe('missedVitaminDYesterday', () => {
 			endedAt: '2026-07-30T20:00:00Z',
 			detail: { kind: 'bottle', amountMl: 90 },
 			loggedByInitial: 'A',
+			dayMinutes: null,
 			...overrides
 		};
 	}
 
 	it('is true for a non-empty yesterday with no vitamin D entry', () => {
-		expect(missedVitaminDYesterday(null, [timelineEvent()], PREFS)).toBe(true);
+		expect(missedVitaminDYesterday(null, [timelineEvent()], YESTERDAY, PREFS)).toBe(true);
 	});
 
 	it('is false when yesterday holds a vitamin D entry', () => {
@@ -968,28 +1142,48 @@ describe('missedVitaminDYesterday', () => {
 			timelineEvent({ id: 'y2', detail: { kind: 'vitaminD', drops: 5 } })
 		];
 
-		expect(missedVitaminDYesterday(null, events, PREFS)).toBe(false);
+		expect(missedVitaminDYesterday(null, events, YESTERDAY, PREFS)).toBe(false);
+	});
+
+	// A sleep from the day before yesterday that ran past midnight is listed in yesterday's section,
+	// but nobody logged anything yesterday.
+	it('ignores a session carried over into yesterday from the day before', () => {
+		const carriedOver = timelineEvent({
+			at: '2026-07-29T20:00:00Z',
+			endedAt: '2026-07-30T04:00:00Z',
+			detail: { kind: 'sleep', durationMinutes: 480 },
+			dayMinutes: 360
+		});
+
+		expect(missedVitaminDYesterday(null, [carriedOver], YESTERDAY, PREFS)).toBe(false);
+		expect(missedVitaminDYesterday(null, [carriedOver, timelineEvent()], YESTERDAY, PREFS)).toBe(
+			true
+		);
 	});
 
 	it('is false when yesterday is empty — the first-day-of-use guard', () => {
-		expect(missedVitaminDYesterday(null, [], PREFS)).toBe(false);
+		expect(missedVitaminDYesterday(null, [], YESTERDAY, PREFS)).toBe(false);
 	});
 
 	it('is false whenever today’s dose is taken, regardless of yesterday', () => {
-		expect(missedVitaminDYesterday(vitaminDSummary(), [timelineEvent()], PREFS)).toBe(false);
-		expect(missedVitaminDYesterday(vitaminDSummary(), [], PREFS)).toBe(false);
+		expect(missedVitaminDYesterday(vitaminDSummary(), [timelineEvent()], YESTERDAY, PREFS)).toBe(
+			false
+		);
+		expect(missedVitaminDYesterday(vitaminDSummary(), [], YESTERDAY, PREFS)).toBe(false);
 	});
 
 	it('is silenced by the warning switch and by vitamin D tracking being off', () => {
 		const events = [timelineEvent()];
 
-		expect(missedVitaminDYesterday(null, events, prefs({ vitaminDWarningEnabled: false }))).toBe(
+		expect(
+			missedVitaminDYesterday(null, events, YESTERDAY, prefs({ vitaminDWarningEnabled: false }))
+		).toBe(false);
+		expect(missedVitaminDYesterday(null, events, YESTERDAY, prefs({ trackVitaminD: false }))).toBe(
 			false
 		);
-		expect(missedVitaminDYesterday(null, events, prefs({ trackVitaminD: false }))).toBe(false);
 	});
 
 	it('is false before preferences load', () => {
-		expect(missedVitaminDYesterday(null, [timelineEvent()], null)).toBe(false);
+		expect(missedVitaminDYesterday(null, [timelineEvent()], YESTERDAY, null)).toBe(false);
 	});
 });

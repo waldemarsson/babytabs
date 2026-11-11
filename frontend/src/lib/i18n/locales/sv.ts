@@ -223,6 +223,7 @@ export const sv: Dictionary = {
 			deleting: 'Raderar…',
 			timeRange: (start: string, end: string) => `${start}–${end}`,
 			timeRangeOngoing: (start: string) => `${start} –`,
+			previousDayMarker: 'dagen innan',
 			breastfeed: (
 				duration: string,
 				firstLabel: string,
@@ -307,6 +308,8 @@ export const sv: Dictionary = {
 			endTimeLabel: 'Sluttid',
 			activeTitle: (babyName: string) => `${babyName} sover`,
 			startedAgo: (duration: string) => `Startade för ${duration} sedan`,
+			changeStart: 'Ändra starttid',
+			startInFuture: 'Starttiden kan inte ligga i framtiden.',
 			stop: 'Stoppa sömn',
 			savedTitle: 'Tupplur loggad',
 			saved: (duration: string, startClock: string, endClock: string) =>
