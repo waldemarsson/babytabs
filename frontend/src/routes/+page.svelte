@@ -45,6 +45,7 @@
 		toTodayScreenLayout,
 		type SummaryRow,
 		type TileStatus,
+		type TimelineRowKey,
 		type TodayViewModel
 	} from '#lib/today-view-model.js';
 	import { appDateString, timelineDates } from '#lib/app-timezone.js';
@@ -69,12 +70,16 @@
 	let sleepActionError = $state('');
 	let vitaminDActionPending = $state(false);
 	let vitaminDActionError = $state('');
-	let deleteConfirmEventId = $state<string | null>(null);
-	let deletePendingEventId = $state<string | null>(null);
+	// Keyed by section as well as event id: a session crossing midnight is listed under both days,
+	// and only the copy that was held should show the prompt.
+	let deleteConfirmRow = $state<TimelineRowKey | null>(null);
+	let deletePendingRow = $state<TimelineRowKey | null>(null);
 	let deleteActionError = $state('');
 	let eventsById: Record<string, EventResponse> = $state({});
 
 	function emptyToday(): TodayViewModel {
+		const fetchedAt = new Date();
+		const [todayDate, yesterdayDate] = timelineDates(fetchedAt);
 		return {
 			awakeSince: null,
 			activeBreastfeed: null,
@@ -84,7 +89,10 @@
 			diaperCounts: { total: 0, pee: 0, poop: 0, empty: 0 },
 			vitaminD: null,
 			events: [],
-			yesterdayEvents: []
+			yesterdayEvents: [],
+			fetchedAt: fetchedAt.toISOString(),
+			todayDate,
+			yesterdayDate
 		};
 	}
 
@@ -155,8 +163,12 @@
 		// Yesterday is fetched alongside today so the timeline still has something to show in the
 		// small hours; it rides the same round trip rather than lazy-loading on scroll. Two named
 		// Stockholm dates, each rendered as its own section — the backend owns the day boundary
-		// (`AppTimeZone.DayRange`), so there is nothing to over-fetch or re-bucket here.
-		const [todayDate, yesterdayDate] = timelineDates(new Date());
+		// (`AppTimeZone.DayRange`) and which rows overlap each day, so there is nothing to
+		// over-fetch or re-bucket here. A sleep or breastfeed crossing midnight comes back in both
+		// lists, each copy carrying its own day's `dayMinutes` — which is why `eventsById` below is
+		// only ever an id → event lookup and never a source of per-day minutes.
+		const fetchedAt = new Date();
+		const [todayDate, yesterdayDate] = timelineDates(fetchedAt);
 		const [todayResponse, todayEvents, yesterdayEvents] = await Promise.all([
 			getToday(babyId, todayDate),
 			getEvents(babyId, todayDate),
@@ -165,7 +177,7 @@
 		eventsById = Object.fromEntries(
 			[...todayEvents, ...yesterdayEvents].map((event) => [event.id, event])
 		);
-		today = buildTodayViewModel(todayResponse, todayEvents, yesterdayEvents);
+		today = buildTodayViewModel(todayResponse, todayEvents, yesterdayEvents, fetchedAt);
 		loaded = true;
 		syncActiveSleepState(todayResponse);
 		// Stamped here, not in `refresh()`, so every fetch path feeds the resume throttle — a
@@ -284,8 +296,8 @@
 	});
 
 	/** Today's totals for the summary card. Recomputed on the minute tick as well as on refetch,
-	 *  because `buildDailyTotals` resolves a running sleep against `now`. */
-	const dailyTotals = $derived(buildDailyTotals(today.events, now));
+	 *  because `buildDailyTotals` ticks a running sleep forward from the fetch to `now`. */
+	const dailyTotals = $derived(buildDailyTotals(today.events, now, today.fetchedAt));
 
 	/** The status tiles this household gets. A running sleep or breastfeed keeps its tile whatever
 	 *  the toggles say — that tile is the only stop control on the screen (`enabledTileKinds`). */
@@ -307,7 +319,7 @@
 	 *  logged something, and none of it was a vitamin D dose. `today.yesterdayEvents` is refetched
 	 *  alongside today on every refresh, so no request is added for this either. */
 	const vitaminDMissedYesterday = $derived(
-		missedVitaminDYesterday(today.vitaminD, today.yesterdayEvents, preferences)
+		missedVitaminDYesterday(today.vitaminD, today.yesterdayEvents, today.yesterdayDate, preferences)
 	);
 
 	/** The summary card's rows, in the status tile row's order, carrying only the types that have
@@ -473,8 +485,8 @@
 
 	/** `Timeline` recognises the gesture; the route only decides what a completed long press
 	 *  means — open the delete confirmation on that row, clearing any error from a previous try. */
-	function handleEventLongPress(eventId: string): void {
-		deleteConfirmEventId = eventId;
+	function handleEventLongPress(row: TimelineRowKey): void {
+		deleteConfirmRow = row;
 		deleteActionError = '';
 	}
 
@@ -516,9 +528,9 @@
 			}
 
 			// The one edit screen that fetches its own event: a segment list is far too large to
-			// round-trip through a query string. It needs the day to fetch, and the backend buckets
-			// an event by the Stockholm day of its start — so deriving the date here reproduces the
-			// same day this row was fetched for, without tracking it alongside `eventsById`.
+			// round-trip through a query string. It needs a day to fetch, and every event is listed
+			// under the Stockholm day of its start — so deriving the date here finds it even when the
+			// tapped row is the copy of a midnight-crossing session listed under the later day.
 			const query = new URLSearchParams({ date: appDateString(new Date(event.startTime)) });
 			const target = `${resolve('/log/feed/breastfeed/[eventId]', { eventId })}?${query.toString()}`;
 			goto(target);
@@ -543,22 +555,22 @@
 	}
 
 	function cancelDeleteConfirm(): void {
-		deleteConfirmEventId = null;
+		deleteConfirmRow = null;
 		deleteActionError = '';
 	}
 
-	async function confirmDeleteEvent(eventId: string): Promise<void> {
-		if (!baby || deletePendingEventId) return;
-		deletePendingEventId = eventId;
+	async function confirmDeleteEvent(row: TimelineRowKey): Promise<void> {
+		if (!baby || deletePendingRow) return;
+		deletePendingRow = row;
 		deleteActionError = '';
 		try {
-			await deleteEvent(eventId);
-			deleteConfirmEventId = null;
+			await deleteEvent(row.eventId);
+			deleteConfirmRow = null;
 			await refreshTodayAndTimeline();
 		} catch (err) {
 			deleteActionError = err instanceof Error ? err.message : String(err);
 		} finally {
-			deletePendingEventId = null;
+			deletePendingRow = null;
 		}
 	}
 </script>
@@ -692,8 +704,8 @@
 
 			<Timeline
 				sections={layout.sections}
-				{deleteConfirmEventId}
-				{deletePendingEventId}
+				{deleteConfirmRow}
+				{deletePendingRow}
 				onEventTap={handleEventTap}
 				onEventLongPress={handleEventLongPress}
 				onCancelDelete={cancelDeleteConfirm}

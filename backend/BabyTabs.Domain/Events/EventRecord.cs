@@ -8,6 +8,11 @@ namespace BabyTabs.Domain.Events;
 /// <param name="Notes">Optional free-text note.</param>
 /// <param name="Detail">Type-specific display detail.</param>
 /// <param name="LoggedByName">Display name of the user who created the event, when available.</param>
+/// <param name="DayMinutes">Minutes of this event that fall inside the Stockholm day it was read
+/// for. Set only by <see cref="IEventService.GetEventsForDateAsync"/>, and only for sleep and
+/// breastfeed — a session crossing midnight is listed on every day it overlaps, counting just that
+/// day's share (a still-running one clipped to now). <see langword="null"/> for instant kinds and
+/// on every non-day-scoped read (mutation responses).</param>
 public sealed record EventRecord(
     Guid Id,
     EventType Type,
@@ -15,7 +20,8 @@ public sealed record EventRecord(
     DateTimeOffset? EndTime,
     string? Notes,
     EventDetailRecord Detail,
-    string? LoggedByName);
+    string? LoggedByName,
+    int? DayMinutes = null);
 
 /// <summary>Base type for a timeline entry's type-specific display detail.</summary>
 public abstract record EventDetailRecord;

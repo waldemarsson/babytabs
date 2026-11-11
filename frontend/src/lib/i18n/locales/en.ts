@@ -258,6 +258,9 @@ export const en = {
 			// shows its start and an open-ended dash.
 			timeRange: (start: string, end: string) => `${start}–${end}`,
 			timeRangeOngoing: (start: string) => `${start} –`,
+			// A second, smaller line under the range of a session listed under the day after the one
+			// it started on — so its start time doesn't read as this evening's.
+			previousDayMarker: 'prev. day',
 			// Details column. No event name here — the row's icon names the event, so repeating
 			// "Breastfed"/"Bottle"/"Diaper" in text would just cost width.
 			breastfeed: (

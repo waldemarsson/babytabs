@@ -6,7 +6,11 @@
 	import BreastIcon from '#lib/components/icons/BreastIcon.svelte';
 	import VitaminDIcon from '#lib/components/icons/VitaminDIcon.svelte';
 	import { formatEventDescription, formatEventTime } from '#lib/format.js';
-	import type { TimelineSection } from '#lib/today-view-model.js';
+	import {
+		startedBefore,
+		type TimelineRowKey,
+		type TimelineSection
+	} from '#lib/today-view-model.js';
 	import type { EventDetail } from '#lib/types.js';
 	import { t } from '#lib/i18n/state.svelte.js';
 
@@ -14,23 +18,25 @@
 		sections: TimelineSection[];
 		/** The row currently showing its delete confirmation, or `null`. Owned by the caller: the
 		 *  confirmation is one step of a delete that the caller finishes, so splitting the state
-		 *  across the boundary would leave two half-machines. */
-		deleteConfirmEventId?: string | null;
+		 *  across the boundary would leave two half-machines. Keyed by section as well as event, so
+		 *  a session listed under both days opens the prompt only on the copy that was held. */
+		deleteConfirmRow?: TimelineRowKey | null;
 		/** The row whose delete is in flight — disables both confirm buttons and swaps the label. */
-		deletePendingEventId?: string | null;
-		/** A completed tap (short press, no drag): open this event for editing. */
+		deletePendingRow?: TimelineRowKey | null;
+		/** A completed tap (short press, no drag): open this event for editing. Either copy of a
+		 *  two-day session opens the same event, so this stays keyed by event alone. */
 		onEventTap?: (eventId: string, kind: EventDetail['kind']) => void;
-		/** A completed long press: the caller should set `deleteConfirmEventId` to this row. */
-		onEventLongPress?: (eventId: string) => void;
+		/** A completed long press: the caller should set `deleteConfirmRow` to this row. */
+		onEventLongPress?: (row: TimelineRowKey) => void;
 		/** Cancel pressed, or a pointer landed outside the confirming row. */
 		onCancelDelete?: () => void;
-		onConfirmDelete?: (eventId: string) => void;
+		onConfirmDelete?: (row: TimelineRowKey) => void;
 	}
 
 	let {
 		sections,
-		deleteConfirmEventId = null,
-		deletePendingEventId = null,
+		deleteConfirmRow = null,
+		deletePendingRow = null,
 		onEventTap,
 		onEventLongPress,
 		onCancelDelete,
@@ -43,10 +49,14 @@
 	// this, any small drag-to-scroll that starts on a row reads as a tap and opens Edit.
 	const TAP_MOVE_TOLERANCE_PX = 10;
 
-	let longPressTrackingEventId = $state<string | null>(null);
+	let longPressTrackingRow = $state<TimelineRowKey | null>(null);
 	let longPressTimer: ReturnType<typeof setTimeout> | null = null;
 	let pointerStartX = 0;
 	let pointerStartY = 0;
+
+	function isRow(key: TimelineRowKey | null, row: TimelineRowKey): boolean {
+		return key?.sectionId === row.sectionId && key.eventId === row.eventId;
+	}
 
 	function sectionHeading(id: TimelineSection['id']): string {
 		return id === 'today' ? t().today.timeline.heading : t().today.timeline.yesterdayHeading;
@@ -73,40 +83,40 @@
 		}
 	}
 
-	function handleRowPointerDown(eventId: string, event: PointerEvent): void {
-		if (deletePendingEventId || deleteConfirmEventId) return;
+	function handleRowPointerDown(row: TimelineRowKey, event: PointerEvent): void {
+		if (deletePendingRow || deleteConfirmRow) return;
 		clearLongPressTimer();
-		longPressTrackingEventId = eventId;
+		longPressTrackingRow = row;
 		pointerStartX = event.clientX;
 		pointerStartY = event.clientY;
 		longPressTimer = setTimeout(() => {
-			if (longPressTrackingEventId !== eventId) return;
-			longPressTrackingEventId = null;
+			if (!isRow(longPressTrackingRow, row)) return;
+			longPressTrackingRow = null;
 			longPressTimer = null;
-			onEventLongPress?.(eventId);
+			onEventLongPress?.(row);
 		}, LONG_PRESS_MS);
 	}
 
-	function handleRowPointerMove(eventId: string, event: PointerEvent): void {
-		if (longPressTrackingEventId !== eventId) return;
+	function handleRowPointerMove(row: TimelineRowKey, event: PointerEvent): void {
+		if (!isRow(longPressTrackingRow, row)) return;
 		const dx = event.clientX - pointerStartX;
 		const dy = event.clientY - pointerStartY;
-		if (Math.hypot(dx, dy) > TAP_MOVE_TOLERANCE_PX) cancelRowLongPress(eventId);
+		if (Math.hypot(dx, dy) > TAP_MOVE_TOLERANCE_PX) cancelRowLongPress(row);
 	}
 
-	function cancelRowLongPress(eventId: string): void {
-		if (longPressTrackingEventId !== eventId) return;
-		longPressTrackingEventId = null;
+	function cancelRowLongPress(row: TimelineRowKey): void {
+		if (!isRow(longPressTrackingRow, row)) return;
+		longPressTrackingRow = null;
 		clearLongPressTimer();
 	}
 
-	function handleRowPointerUp(eventId: string, kind: EventDetail['kind']): void {
+	function handleRowPointerUp(row: TimelineRowKey, kind: EventDetail['kind']): void {
 		// Still tracking means the long-press timer never fired and no drag cancelled it — so this
-		// was a tap. A released long press has already cleared the tracking id.
-		const wasTrackingLongPress = longPressTrackingEventId === eventId;
-		cancelRowLongPress(eventId);
-		if (!wasTrackingLongPress || deletePendingEventId || deleteConfirmEventId) return;
-		onEventTap?.(eventId, kind);
+		// was a tap. A released long press has already cleared the tracking row.
+		const wasTrackingLongPress = isRow(longPressTrackingRow, row);
+		cancelRowLongPress(row);
+		if (!wasTrackingLongPress || deletePendingRow || deleteConfirmRow) return;
+		onEventTap?.(row.eventId, kind);
 	}
 
 	$effect(() => {
@@ -118,11 +128,19 @@
 	// target to its own row, so a tap on the confirm buttons — which live *inside* the confirming
 	// row — doesn't immediately cancel what it just pressed.
 	function handlePointerDown(event: PointerEvent) {
-		const activeDeleteId = deleteConfirmEventId;
-		if (!activeDeleteId) return;
+		const activeDeleteRow = deleteConfirmRow;
+		if (!activeDeleteRow) return;
 		const target = event.target;
 		if (!(target instanceof Element)) return;
-		if (target.closest('[data-event-id]')?.getAttribute('data-event-id') !== activeDeleteId) {
+		const rowElement = target.closest('[data-event-id]');
+		const pressedRow = rowElement && {
+			sectionId: rowElement.getAttribute('data-section-id'),
+			eventId: rowElement.getAttribute('data-event-id')
+		};
+		if (
+			pressedRow?.sectionId !== activeDeleteRow.sectionId ||
+			pressedRow.eventId !== activeDeleteRow.eventId
+		) {
 			onCancelDelete?.();
 		}
 	}
@@ -137,17 +155,24 @@
 		</div>
 		<div class="timeline-list">
 			{#each section.events as event (event.id)}
+				{@const row = { sectionId: section.id, eventId: event.id }}
 				<div
 					class="timeline-row"
 					role="listitem"
 					data-event-id={event.id}
-					onpointerdown={(e) => handleRowPointerDown(event.id, e)}
-					onpointermove={(e) => handleRowPointerMove(event.id, e)}
-					onpointerup={() => handleRowPointerUp(event.id, event.detail.kind)}
-					onpointerleave={() => cancelRowLongPress(event.id)}
-					onpointercancel={() => cancelRowLongPress(event.id)}
+					data-section-id={section.id}
+					onpointerdown={(e) => handleRowPointerDown(row, e)}
+					onpointermove={(e) => handleRowPointerMove(row, e)}
+					onpointerup={() => handleRowPointerUp(row, event.detail.kind)}
+					onpointerleave={() => cancelRowLongPress(row)}
+					onpointercancel={() => cancelRowLongPress(row)}
 				>
-					<span class="timeline-time">{formatEventTime(event)}</span>
+					<span class="timeline-time">
+						<span class="timeline-time-range">{formatEventTime(event)}</span>
+						{#if startedBefore(event, section.date)}
+							<span class="timeline-time-marker">{t().today.timeline.previousDayMarker}</span>
+						{/if}
+					</span>
 					<div class="timeline-icon" style:background={eventIconBackground(event.detail.kind)}>
 						{#if event.detail.kind === 'sleep'}
 							<SleepIcon size={14} />
@@ -161,7 +186,7 @@
 							<DiaperIcon size={14} />
 						{/if}
 					</div>
-					{#if deleteConfirmEventId === event.id}
+					{#if isRow(deleteConfirmRow, row)}
 						<div class="timeline-confirm">
 							<span class="timeline-confirm-label">{t().today.timeline.confirmDeletePrompt}</span>
 							<div class="timeline-confirm-actions">
@@ -169,17 +194,17 @@
 									type="button"
 									class="timeline-confirm-button"
 									onclick={() => onCancelDelete?.()}
-									disabled={deletePendingEventId === event.id}
+									disabled={isRow(deletePendingRow, row)}
 								>
 									{t().today.timeline.cancelDelete}
 								</button>
 								<button
 									type="button"
 									class="timeline-confirm-button danger"
-									onclick={() => onConfirmDelete?.(event.id)}
-									disabled={deletePendingEventId === event.id}
+									onclick={() => onConfirmDelete?.(row)}
+									disabled={isRow(deletePendingRow, row)}
 								>
-									{deletePendingEventId === event.id
+									{isRow(deletePendingRow, row)
 										? t().today.timeline.deleting
 										: t().today.timeline.confirmDelete}
 								</button>
@@ -252,7 +277,22 @@
 		font-size: 12.5px;
 		color: var(--color-text-tertiary);
 		font-variant-numeric: tabular-nums;
+	}
+
+	.timeline-time-range {
+		display: block;
 		white-space: nowrap;
+	}
+
+	/* The carried-over session's "prev. day" note. `contain: inline-size` gives it zero intrinsic
+	   width, so it can never widen the shared `auto` time column: the column stays as wide as the
+	   widest time range, and the note wraps within that width instead. */
+	.timeline-time-marker {
+		display: block;
+		contain: inline-size;
+		white-space: normal;
+		font-size: 10.5px;
+		line-height: 1.2;
 	}
 
 	.timeline-icon {

@@ -90,6 +90,11 @@ export interface EventResponse {
 	notes: string | null;
 	detail: EventDetailResponse;
 	loggedByName: string | null;
+	/** Minutes of this event inside the requested day. Served only by `getEvents` (`/events?date=`)
+	 *  and only for sleep and breastfeed: a session crossing Stockholm midnight is listed on every
+	 *  day it overlaps, each copy carrying just that day's share (a running one clipped to the
+	 *  server's now). `null` for the instant kinds and on every mutation response. */
+	dayMinutes: number | null;
 }
 
 /** `date` scopes the day-scoped part of the summary — `diaperCounts` — to that Stockholm calendar

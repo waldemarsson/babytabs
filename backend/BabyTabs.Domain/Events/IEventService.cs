@@ -23,7 +23,12 @@ public interface IEventService
         DateOnly? forDate = null,
         CancellationToken ct = default);
 
-    /// <summary>Returns the reverse-chronological event timeline for a Stockholm calendar day.</summary>
+    /// <summary>Returns the reverse-chronological event timeline for a Stockholm calendar day: every
+    /// timeline event overlapping <c>[dayStart, dayEnd)</c>. Instant kinds appear on the day they
+    /// happened; a sleep or breastfeed crossing midnight (finished or still running) appears on
+    /// every day it overlaps, with <see cref="EventRecord.DayMinutes"/> carrying just that day's
+    /// share. Sessions that started more than 24 hours before the day's start are not carried over
+    /// onto it.</summary>
     public Task<Result<IReadOnlyList<EventRecord>>> GetEventsForDateAsync(
         Guid userId,
         Guid babyId,
@@ -156,9 +161,10 @@ public interface IEventService
     /// <summary>Returns one <see cref="BreastfeedingDay"/> per Stockholm calendar day in the
     /// inclusive range <c>[endDate - (days - 1), endDate]</c>, oldest first. Every day in the range
     /// is present, including days with no completed breastfeed segments (<c>TotalMinutes = 0</c>).
-    /// A completed session's full duration is attributed to the local day its event
-    /// <c>StartTime</c> falls on, even when the session crosses midnight. Active, deleted, and
-    /// non-breastfeed feed events never contribute.</summary>
+    /// Each segment of a completed session is split at Stockholm midnight and every part counted on
+    /// the day it fell on, so a session crossing midnight contributes to both days and its pauses to
+    /// neither. Sessions that started up to 24 hours before the range still contribute their
+    /// in-range part. Active, deleted, and non-breastfeed feed events never contribute.</summary>
     /// <param name="userId">The caller, for household authorization.</param>
     /// <param name="babyId">The baby to summarize.</param>
     /// <param name="endDate">The last (most recent) Stockholm calendar day in the range.</param>

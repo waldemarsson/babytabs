@@ -96,10 +96,112 @@ public class AppTimeZoneTests
     }
 
     [Fact]
+    public void OverlapWithDay_Should_ReturnOnlyTheMinutesInsideTheDay_When_IntervalCrossesBothMidnights()
+    {
+        var (start, end) = AppTimeZone.DayRange(SummerDate);
+
+        var overlap = AppTimeZone.OverlapWithDay(SummerDate, start.AddHours(-2), end.AddHours(3));
+
+        Assert.Equal(TimeSpan.FromHours(24), overlap);
+    }
+
+    [Fact]
+    public void OverlapWithDay_Should_ClipTheStart_When_IntervalStartsOnThePreviousDay()
+    {
+        var (start, _) = AppTimeZone.DayRange(SummerDate);
+
+        Assert.Equal(TimeSpan.FromHours(6), AppTimeZone.OverlapWithDay(SummerDate, start.AddHours(-2), start.AddHours(6)));
+        Assert.Equal(TimeSpan.FromHours(2), AppTimeZone.OverlapWithDay(SummerDate.AddDays(-1), start.AddHours(-2), start.AddHours(6)));
+    }
+
+    [Fact]
+    public void OverlapWithDay_Should_ReturnZero_When_IntervalEndsExactlyAtDayStart()
+    {
+        var (start, _) = AppTimeZone.DayRange(SummerDate);
+
+        Assert.Equal(TimeSpan.Zero, AppTimeZone.OverlapWithDay(SummerDate, start.AddHours(-2), start));
+    }
+
+    [Fact]
+    public void OverlapWithDay_Should_ReturnZero_When_IntervalLiesAfterTheDay()
+    {
+        var (_, end) = AppTimeZone.DayRange(SummerDate);
+
+        Assert.Equal(TimeSpan.Zero, AppTimeZone.OverlapWithDay(SummerDate, end.AddHours(1), end.AddHours(2)));
+    }
+
+    [Fact]
+    public void OverlapWithDay_Should_ReturnZero_When_EndPrecedesStart()
+    {
+        var (start, _) = AppTimeZone.DayRange(SummerDate);
+
+        Assert.Equal(TimeSpan.Zero, AppTimeZone.OverlapWithDay(SummerDate, start.AddHours(3), start.AddHours(1)));
+    }
+
+    [Theory]
+    [MemberData(nameof(DstDates))]
+    public void OverlapWithDay_Should_CoverTheWholeDstDay_When_IntervalSpansIt(DateOnly date, int expectedHours)
+    {
+        var (start, end) = AppTimeZone.DayRange(date);
+
+        Assert.Equal(TimeSpan.FromHours(expectedHours), AppTimeZone.OverlapWithDay(date, start.AddHours(-1), end.AddHours(1)));
+    }
+
+    [Fact]
+    public void SplitByDay_Should_AttributeEachPartToItsOwnDay_When_IntervalCrossesMidnight()
+    {
+        var (_, end) = AppTimeZone.DayRange(SummerDate);
+
+        var parts = AppTimeZone.SplitByDay(end.AddMinutes(-10), end.AddMinutes(5));
+
+        Assert.Equal(
+            [(SummerDate, TimeSpan.FromMinutes(10)), (SummerDate.AddDays(1), TimeSpan.FromMinutes(5))],
+            parts);
+    }
+
+    [Fact]
+    public void SplitByDay_Should_ReturnOnePart_When_IntervalEndsExactlyAtMidnight()
+    {
+        var (start, end) = AppTimeZone.DayRange(SummerDate);
+
+        var parts = AppTimeZone.SplitByDay(start.AddHours(20), end);
+
+        Assert.Equal([(SummerDate, TimeSpan.FromHours(4))], parts);
+    }
+
+    [Fact]
+    public void SplitByDay_Should_ReturnNothing_When_IntervalIsEmpty()
+    {
+        var (start, _) = AppTimeZone.DayRange(SummerDate);
+
+        Assert.Empty(AppTimeZone.SplitByDay(start, start));
+        Assert.Empty(AppTimeZone.SplitByDay(start.AddHours(1), start));
+    }
+
+    [Fact]
+    public void SplitByDay_Should_SpanSeveralDays_When_IntervalCoversAWholeDstDay()
+    {
+        var (start, end) = AppTimeZone.DayRange(FallBackDate);
+
+        var parts = AppTimeZone.SplitByDay(start.AddHours(-1), end.AddHours(1));
+
+        Assert.Equal(
+            [
+                (FallBackDate.AddDays(-1), TimeSpan.FromHours(1)),
+                (FallBackDate, TimeSpan.FromHours(25)),
+                (FallBackDate.AddDays(1), TimeSpan.FromHours(1)),
+            ],
+            parts);
+    }
+
+    [Fact]
     public void EnsureAvailable_Should_NotThrow() => AppTimeZone.EnsureAvailable();
 
     [Fact]
     public void Id_Should_BeTheStockholmIanaId() => Assert.Equal("Europe/Stockholm", AppTimeZone.Id);
+
+    public static TheoryData<DateOnly, int> DstDates() =>
+        new() { { SpringForwardDate, 23 }, { FallBackDate, 25 } };
 
     public static TheoryData<DateOnly> AdjacentDatePairs() =>
         [SummerDate, WinterDate, SpringForwardDate.AddDays(-1), SpringForwardDate, FallBackDate.AddDays(-1), FallBackDate];
