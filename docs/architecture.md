@@ -33,21 +33,21 @@ database volume.
 ## 2. Image publishing flow
 
 ```
-GitHub repo (CI passes on main) ──> GitHub Actions (deploy.yml, workflow_run)
+GitHub repo (v* tag pushed)     ──> GitHub Actions (release.yml)
                                      │  GITHUB_TOKEN
                                      ▼
                         GitHub Container Registry (GHCR)
                         ghcr.io/waldemarsson/babytabs
-                          ├── <full-commit-sha>
-                          └── latest (current validated main only)
+                          ├── <tag>, <full-commit-sha>
+                          └── latest (most recent release)
                                      │
                                      ▼
                          NAS pulls public linux/amd64 image
 ```
 
-The immutable full-commit-SHA tag is the reproducible deployment reference. `latest` is a
-convenience tag that is updated only for the newest successfully validated `main` commit; NAS
-deployments should pin the SHA tag when reproducibility matters. The first publication can be
+The release tag (and the matching full-commit-SHA tag) is the reproducible deployment reference.
+`latest` is a convenience tag that points at the most recently pushed release; NAS deployments
+should pin the release tag when reproducibility matters. The first publication can be
 private depending on GitHub package settings. An administrator must set the GHCR package visibility
 to **Public** in GitHub's package settings before the NAS can pull it anonymously.
 
@@ -64,9 +64,10 @@ ASP.NET Core health-check response), and the backend is ready.
 the editor/codespace entry point and is untouched by this work; it may optionally shell out to
 compose for a full-stack dev loop.
 
-## 4. CI → image publishing flow
+## 4. CI and release flow
 
-**CI (`ci.yml`, on `pull_request` and `push: branches: [main]`)** — no cloud auth, fast/free:
+**CI (`ci.yml`, on `pull_request` to `main`)** — no cloud auth. Not re-run on merge, to save
+Actions minutes:
 1. Setup .NET + Node.
 2. Backend: `dotnet restore --locked-mode` (the lock files are authoritative — a stale one fails
    the build), `dotnet test --no-restore`, then `dotnet list package --vulnerable
@@ -74,22 +75,21 @@ compose for a full-stack dev loop.
 3. Frontend: `npm ci`, then `lint`, `format:check`, `check` (svelte-check), `test` (Vitest unit
    suite), and `build`.
 
-**CD (`deploy.yml`, triggered by `workflow_run` when `ci.yml` succeeds on `main`)**:
-1. Check out the exact commit CI validated (`workflow_run.head_sha`, never the current `main` tip).
-2. Log into GHCR using the repository `GITHUB_TOKEN` with `contents: read` and `packages: write`.
+**Release (`release.yml`, on push of a `v*` tag)** — merging to `main` builds nothing:
+1. Fail unless the tag is `v<version>` or `v<version>-<suffix>`, where `<version>` is
+   `frontend/package.json`'s `version`.
+2. Log into GHCR using the repository `GITHUB_TOKEN` with `contents: write` and `packages: write`.
 3. Build the single Dockerfile image for `linux/amd64` and publish
-   `ghcr.io/waldemarsson/babytabs:<full-commit-sha>` with OCI source metadata.
-4. Serialize publish runs and recheck that the validated SHA is still the current `main` tip before
-   updating `ghcr.io/waldemarsson/babytabs:latest`, so an older run cannot leave `latest` stale.
+   `ghcr.io/waldemarsson/babytabs:<tag>`, `:<full-commit-sha>` and `:latest` with OCI metadata.
+4. Create a GitHub release for the tag with generated notes.
 5. The NAS pulls the public image and supplies a persistent local `/data` volume at runtime; NAS
    configuration and rollout are outside this repository.
 
 ```
-PR / push to main ──> ci.yml (build+test+tf validate, no cloud auth)
-CI passes on main ──> deploy.yml (workflow_run)
-   checkout validated commit → log into GHCR with GITHUB_TOKEN
-   → build linux/amd64 image → push SHA tag
-   → current-main check → update latest tag when current
+PR to main   ──> ci.yml (build + test)
+push v* tag  ──> release.yml
+   version check → log into GHCR with GITHUB_TOKEN
+   → build linux/amd64 image → push <tag>, <sha>, latest → GitHub release
 ```
 
 ## 5. Persistence — SQLite
