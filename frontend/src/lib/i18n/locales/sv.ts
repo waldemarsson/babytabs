@@ -308,6 +308,8 @@ export const sv: Dictionary = {
 			endTimeLabel: 'Sluttid',
 			activeTitle: (babyName: string) => `${babyName} sover`,
 			startedAgo: (duration: string) => `Startade för ${duration} sedan`,
+			changeStart: 'Ändra starttid',
+			startInFuture: 'Starttiden kan inte ligga i framtiden.',
 			stop: 'Stoppa sömn',
 			savedTitle: 'Tupplur loggad',
 			saved: (duration: string, startClock: string, endClock: string) =>

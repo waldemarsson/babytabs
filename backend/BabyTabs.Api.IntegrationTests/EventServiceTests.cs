@@ -1782,6 +1782,35 @@ public class EventServiceTests : IClassFixture<AuthApiFactory>
     }
 
     [Fact]
+    public async Task EditEventAsync_Should_RejectStartTimeInTheFuture_ForSleep()
+    {
+        var (userId, babyId) = await CreateUserWithBabyAsync();
+        var start = DateTimeOffset.UtcNow.AddHours(-1);
+        var eventId = await SeedEventAndGetIdAsync(babyId, userId, EventType.Sleep, start, null, "{}");
+        using var scope = _factory.Services.CreateScope();
+        var service = scope.ServiceProvider.GetRequiredService<IEventService>();
+
+        var result = await service.EditEventAsync(
+            userId,
+            eventId,
+            DateTimeOffset.UtcNow.AddHours(1),
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            TestContext.Current.CancellationToken);
+
+        Assert.False(result.TryGetValue(out _, out var error));
+        var validation = Assert.IsType<ValidationException>(error);
+        Assert.NotNull(validation.Failures);
+        Assert.True(validation.Failures.ContainsKey("startTime"));
+    }
+
+    [Fact]
     public async Task EditEventAsync_Should_ReturnValidationError_ForFieldIllegalForEventType()
     {
         var (userId, babyId) = await CreateUserWithBabyAsync();

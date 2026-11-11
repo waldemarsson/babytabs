@@ -543,6 +543,11 @@ internal sealed class EfEventService(AppDbContext db, TimeProvider timeProvider,
                 return ValidationException.ForField("endTime", "Active sleep sessions must be stopped via stop sleep.");
             }
 
+            if (startTime > timeProvider.GetUtcNow())
+            {
+                return ValidationException.ForField("startTime", "startTime must not be in the future.");
+            }
+
             var effectiveStart = startTime ?? existingEvent.StartTime;
             var effectiveEnd = endTime ?? existingEvent.EndTime;
             if (effectiveEnd is not null && effectiveEnd.Value < effectiveStart)

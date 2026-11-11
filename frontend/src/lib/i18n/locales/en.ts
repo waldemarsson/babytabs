@@ -357,6 +357,8 @@ export const en = {
 			endTimeLabel: 'End time',
 			activeTitle: (babyName: string) => `${babyName} is sleeping`,
 			startedAgo: (duration: string) => `Started ${duration} ago`,
+			changeStart: 'Change start time',
+			startInFuture: "The start time can't be in the future.",
 			stop: 'Stop sleep',
 			savedTitle: 'Nap logged',
 			saved: (duration: string, startClock: string, endClock: string) =>
