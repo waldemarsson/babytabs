@@ -447,6 +447,10 @@
 				const started = await startSleep(baby.id);
 				activeSleepStartedAt = started.startTime;
 				activeSleepEventId = started.id;
+				// Brings the running sleep into the timeline, where tapping it opens the start-time
+				// editor. The sleep has started either way, so a failed refetch is not reported as an
+				// error on the tile.
+				await refreshTodayAndTimeline().catch(() => {});
 				return;
 			}
 
@@ -458,6 +462,10 @@
 		} finally {
 			sleepActionPending = false;
 		}
+	}
+
+	function handleOpenActiveSleep() {
+		goto(resolve('/log/sleep'));
 	}
 
 	function handleFeedAction() {
@@ -632,38 +640,42 @@
 			     breastfeeding get the same treatment, per the design handoff; both can be running at
 			     once, in which case both cards stack. -->
 			{#if activeSleepStartedAt}
-				<div class="hero-card">
-					<div class="hero-row">
-						<div class="hero-badge">
+				<!-- Opens the running sleep screen, where its start time can be corrected. -->
+				<button type="button" class="hero-card hero-button" onclick={handleOpenActiveSleep}>
+					<span class="hero-row">
+						<span class="hero-badge">
 							<SleepIcon size={18} />
-						</div>
-						<div>
-							<div class="hero-title">{t().log.sleep.activeTitle(baby.name)}</div>
-							<div class="hero-subtitle">
+						</span>
+						<span class="hero-text">
+							<span class="hero-title">{t().log.sleep.activeTitle(baby.name)}</span>
+							<span class="hero-subtitle">
 								{t().log.sleep.startedAgo(formatElapsedSince(activeSleepStartedAt, now))}
-							</div>
-						</div>
-					</div>
-				</div>
+							</span>
+						</span>
+						<span class="hero-chevron" aria-hidden="true">›</span>
+					</span>
+				</button>
 			{/if}
 
 			{#if today.activeBreastfeed}
-				<div class="hero-card">
-					<div class="hero-row">
-						<div class="hero-badge">
+				<!-- Opens the running breastfeed screen, same as the Feed tile does while it runs. -->
+				<button type="button" class="hero-card hero-button" onclick={handleFeedAction}>
+					<span class="hero-row">
+						<span class="hero-badge">
 							<BreastIcon size={18} />
-						</div>
-						<div>
-							<div class="hero-title">{t().today.activeFeed.heroTitle(baby.name)}</div>
-							<div class="hero-subtitle">
+						</span>
+						<span class="hero-text">
+							<span class="hero-title">{t().today.activeFeed.heroTitle(baby.name)}</span>
+							<span class="hero-subtitle">
 								{t().today.activeFeed.heroSubtitle(
 									breastSideLabel(today.activeBreastfeed.currentSide),
 									activeFeedElapsed || t().today.activeFeed.paused
 								)}
-							</div>
-						</div>
-					</div>
-				</div>
+							</span>
+						</span>
+						<span class="hero-chevron" aria-hidden="true">›</span>
+					</span>
+				</button>
 			{/if}
 
 			<TodayStatusPanel
@@ -815,6 +827,29 @@
 
 	.hero-subtitle {
 		font-size: 14px;
+		color: var(--color-text-secondary);
+	}
+
+	.hero-button {
+		width: 100%;
+		border: none;
+		text-align: left;
+		font-family: inherit;
+		cursor: pointer;
+	}
+
+	.hero-text {
+		flex: 1;
+		min-width: 0;
+	}
+
+	.hero-title,
+	.hero-subtitle {
+		display: block;
+	}
+
+	.hero-chevron {
+		font-size: 22px;
 		color: var(--color-text-secondary);
 	}
 

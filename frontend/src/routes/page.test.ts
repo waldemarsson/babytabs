@@ -34,8 +34,13 @@ function birthDateDaysAgo(days: number): string {
  * Stubs everything Today fetches. `trackDevelopment` is the switch under test in half these cases,
  * so it is a parameter rather than a constant.
  */
-function stubApi(options: { birthDate?: string; trackDevelopment?: boolean } = {}) {
+function stubApi(
+	options: { birthDate?: string; trackDevelopment?: boolean; breastfeeding?: boolean } = {}
+) {
 	const leapRequests: string[] = [];
+	const eventRequests: string[] = [];
+	// Set by a sleep start, so later `/today` fetches report it as running — as the server would.
+	let runningSleepStartedAt: string | null = null;
 
 	const fetchMock = vi.fn(async (input: RequestInfo | URL) => {
 		const url = String(input);
@@ -72,20 +77,45 @@ function stubApi(options: { birthDate?: string; trackDevelopment?: boolean } = {
 		}
 		if (url.includes('/today')) {
 			return jsonResponse({
-				lastSleep: null,
-				lastFeed: null,
+				lastSleep: runningSleepStartedAt && {
+					eventId: 'e1',
+					isActive: true,
+					startedAt: runningSleepStartedAt,
+					endedAt: null,
+					durationMinutes: null
+				},
+				lastFeed: options.breastfeeding
+					? {
+							kind: 'breastfeed',
+							eventId: 'f1',
+							at: new Date().toISOString(),
+							isActive: true,
+							leftMinutes: 0,
+							rightMinutes: 0,
+							currentSide: 'left',
+							currentSideStartedAt: new Date().toISOString(),
+							isPaused: false
+						}
+					: null,
 				lastDiaper: null,
 				suggestedNextBreastSide: null,
 				diaperCounts: { total: 0, pee: 0, poop: 0, empty: 0 },
 				vitaminD: null
 			});
 		}
-		if (url.includes('/events')) return jsonResponse([]);
+		if (url.endsWith('/sleep/start')) {
+			runningSleepStartedAt = new Date().toISOString();
+			return jsonResponse({ id: 'e1', startTime: runningSleepStartedAt, endTime: null });
+		}
+		if (url.includes('/events')) {
+			eventRequests.push(url);
+			return jsonResponse([]);
+		}
 		throw new Error(`Unexpected fetch: ${url}`);
 	});
 
 	vi.stubGlobal('fetch', fetchMock);
-	return leapRequests;
+	return { leapRequests, eventRequests };
 }
 
 beforeEach(() => {
@@ -199,11 +229,49 @@ describe('Today: the development block', () => {
 		});
 
 		it('does not fetch leap marks it has nowhere to show', async () => {
-			const leapRequests = stubApi({ trackDevelopment: false });
+			const { leapRequests } = stubApi({ trackDevelopment: false });
 			const screen = await render(Page);
 			await expect.element(screen.getByText('Nova')).toBeInTheDocument();
 
 			expect(leapRequests).toHaveLength(0);
 		});
+	});
+});
+
+describe('Today: starting a sleep', () => {
+	// The running sleep's timeline row is the way into its start-time editor, so it must appear
+	// without waiting for a pull or a resume.
+	it('refetches the timeline', async () => {
+		const { eventRequests } = stubApi({});
+		const screen = await render(Page);
+		await expect.element(screen.getByText('Nova')).toBeInTheDocument();
+		await vi.waitFor(() => expect(eventRequests.length).toBeGreaterThan(0));
+		const before = eventRequests.length;
+
+		await screen.getByRole('button', { name: /^Sleep/ }).click();
+
+		await vi.waitFor(() => expect(eventRequests.length).toBeGreaterThan(before));
+	});
+
+	it('opens the running sleep from its hero card', async () => {
+		stubApi({});
+		const screen = await render(Page);
+		await expect.element(screen.getByText('Nova')).toBeInTheDocument();
+
+		await screen.getByRole('button', { name: /^Sleep/ }).click();
+		await screen.getByRole('button', { name: /Nova is sleeping/ }).click();
+
+		expect(goto).toHaveBeenCalledWith('/log/sleep');
+	});
+});
+
+describe('Today: a running breastfeed', () => {
+	it('opens the running breastfeed from its hero card', async () => {
+		stubApi({ breastfeeding: true });
+		const screen = await render(Page);
+
+		await screen.getByRole('button', { name: /Nova is feeding/ }).click();
+
+		expect(goto).toHaveBeenCalledWith('/log/feed/breastfeed');
 	});
 });
