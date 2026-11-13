@@ -1,5 +1,5 @@
 import { parseErrorMessage } from '#lib/auth.js';
-import type { BreastfeedingDay } from '#lib/breastfeeding-chart.js';
+import type { DailyDurationDay } from '#lib/daily-duration-chart.js';
 
 const API = '/api/v1';
 
@@ -7,10 +7,9 @@ const API = '/api/v1';
  *  backend's `days` query parameter, which rejects any other value. */
 export type BreastfeedingHistoryDays = 7 | 30 | 90;
 
-// Re-exported (not redeclared) from `breastfeeding-chart.ts`, which needs this shape for its pure
-// geometry math and is built independently of this fetch wrapper — see that module's header
-// comment. This keeps exactly one definition of the shape.
-export type { BreastfeedingDay };
+/** One day of the breastfeeding history — an alias (not a redeclaration) of the shared
+ *  `daily-duration-chart.ts` shape, so there is exactly one definition. */
+export type BreastfeedingDay = DailyDurationDay;
 
 /** One baby's daily completed-breastfeeding totals for the trailing `days` calendar days ending on
  *  `endDate` (a `YYYY-MM-DD` Stockholm calendar date — see `appDateString`), oldest first. Always

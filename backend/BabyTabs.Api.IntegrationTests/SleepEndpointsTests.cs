@@ -5,12 +5,15 @@ using System.Net.Http.Json;
 using BabyTabs.Api.Auth;
 using BabyTabs.Api.Babies;
 using BabyTabs.Api.Events;
+using BabyTabs.Api.Sleep;
+using BabyTabs.Domain.Common;
 using BabyTabs.Domain.Events;
 using BabyTabs.Infrastructure.Persistence;
+using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 
-/// <summary>HTTP integration tests for sleep start/stop endpoints.</summary>
+/// <summary>HTTP integration tests for sleep start/stop and history endpoints.</summary>
 public class SleepEndpointsTests : IClassFixture<AuthApiFactory>
 {
     private readonly AuthApiFactory _factory;
@@ -211,6 +214,127 @@ public class SleepEndpointsTests : IClassFixture<AuthApiFactory>
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
     }
 
+    [Fact]
+    public async Task GetSleepHistory_Should_ReturnUnauthorized_WhenNotAuthenticated()
+    {
+        var client = _factory.CreateClient();
+
+        var response = await client.GetAsync(
+            $"/api/v1/babies/{Guid.NewGuid()}/sleep/history?endDate=2026-07-10&days=30",
+            TestContext.Current.CancellationToken);
+
+        Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
+    }
+
+    [Fact]
+    public async Task GetSleepHistory_Should_ReturnNotFound_ForUnknownBaby()
+    {
+        var (client, _) = await SignInWithBabyAsync();
+
+        var response = await client.GetAsync(
+            $"/api/v1/babies/{Guid.NewGuid()}/sleep/history?endDate=2026-07-10&days=30",
+            TestContext.Current.CancellationToken);
+
+        Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
+    }
+
+    [Fact]
+    public async Task GetSleepHistory_Should_ReturnForbidden_ForBabyInAnotherHousehold()
+    {
+        var (_, babyId) = await SignInWithBabyAsync();
+        var (outsider, _) = await SignInWithBabyAsync();
+
+        var response = await outsider.GetAsync(
+            $"/api/v1/babies/{babyId}/sleep/history?endDate=2026-07-10&days=30",
+            TestContext.Current.CancellationToken);
+
+        Assert.Equal(HttpStatusCode.Forbidden, response.StatusCode);
+    }
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData("2026/07/10")]
+    [InlineData("10-07-2026")]
+    [InlineData("not-a-date")]
+    public async Task GetSleepHistory_Should_ReturnUnprocessableEntity_ForMalformedEndDate(string? endDate)
+    {
+        var (client, babyId) = await SignInWithBabyAsync();
+        var query = endDate is null ? "days=30" : $"endDate={endDate}&days=30";
+
+        var response = await client.GetAsync(
+            $"/api/v1/babies/{babyId}/sleep/history?{query}",
+            TestContext.Current.CancellationToken);
+
+        Assert.Equal(HttpStatusCode.UnprocessableEntity, response.StatusCode);
+        var problem = await response.Content.ReadFromJsonAsync<ValidationProblemDetails>(TestContext.Current.CancellationToken);
+        Assert.True(problem!.Errors.ContainsKey("endDate"));
+    }
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData("0")]
+    [InlineData("1")]
+    [InlineData("10")]
+    [InlineData("365")]
+    [InlineData("not-a-number")]
+    public async Task GetSleepHistory_Should_ReturnUnprocessableEntity_ForUnsupportedDays(string? days)
+    {
+        var (client, babyId) = await SignInWithBabyAsync();
+        var query = days is null ? "endDate=2026-07-10" : $"endDate=2026-07-10&days={days}";
+
+        var response = await client.GetAsync(
+            $"/api/v1/babies/{babyId}/sleep/history?{query}",
+            TestContext.Current.CancellationToken);
+
+        Assert.Equal(HttpStatusCode.UnprocessableEntity, response.StatusCode);
+        var problem = await response.Content.ReadFromJsonAsync<ValidationProblemDetails>(TestContext.Current.CancellationToken);
+        Assert.True(problem!.Errors.ContainsKey("days"));
+    }
+
+    [Theory]
+    [InlineData(7)]
+    [InlineData(30)]
+    [InlineData(90)]
+    public async Task GetSleepHistory_Should_ReturnExactlyNRows_EndingAtEndDate(int days)
+    {
+        var (client, babyId) = await SignInWithBabyAsync();
+
+        var response = await client.GetAsync(
+            $"/api/v1/babies/{babyId}/sleep/history?endDate=2026-07-10&days={days}",
+            TestContext.Current.CancellationToken);
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        var body = await response.Content.ReadFromJsonAsync<SleepDayResponse[]>(
+            AuthApiFactory.JsonOptions,
+            TestContext.Current.CancellationToken);
+        Assert.Equal(days, body!.Length);
+        Assert.Equal(new DateOnly(2026, 7, 10), body[^1].Date);
+        Assert.Equal(new DateOnly(2026, 7, 10).AddDays(-(days - 1)), body[0].Date);
+        Assert.All(body, row => Assert.Equal(0, row.TotalMinutes));
+    }
+
+    [Fact]
+    public async Task GetSleepHistory_Should_SplitOvernightSleep_AndSkipRunningAndDeletedSleeps()
+    {
+        var (client, babyId) = await SignInWithBabyAsync();
+
+        // 22:00 on 07-05 -> 06:00 on 07-06 Stockholm: 120 + 360 minutes.
+        var (midnight, _) = AppTimeZone.DayRange(new DateOnly(2026, 7, 6));
+        await SeedSleepAsync(babyId, midnight.AddHours(-2), midnight.AddHours(6));
+        await SeedSleepAsync(babyId, midnight.AddHours(10), endTime: null);
+        await SeedSleepAsync(babyId, midnight.AddHours(12), midnight.AddHours(13), deletedAt: midnight.AddHours(14));
+
+        var response = await client.GetAsync(
+            $"/api/v1/babies/{babyId}/sleep/history?endDate=2026-07-06&days=7",
+            TestContext.Current.CancellationToken);
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        var body = await response.Content.ReadFromJsonAsync<SleepDayResponse[]>(
+            AuthApiFactory.JsonOptions,
+            TestContext.Current.CancellationToken);
+        Assert.Equal([0, 0, 0, 0, 0, 120, 360], [.. body!.Select(row => row.TotalMinutes)]);
+    }
+
     private async Task<(HttpClient Client, Guid BabyId)> SignInWithBabyAsync()
     {
         var email = $"sleep-endpoint-{Guid.NewGuid()}@example.com";
@@ -231,6 +355,36 @@ public class SleepEndpointsTests : IClassFixture<AuthApiFactory>
         var baby = await createBaby.Content.ReadFromJsonAsync<BabyResponse>(AuthApiFactory.JsonOptions, TestContext.Current.CancellationToken);
 
         return (client, baby!.Id);
+    }
+
+    private async Task SeedSleepAsync(
+        Guid babyId,
+        DateTimeOffset startTime,
+        DateTimeOffset? endTime,
+        DateTimeOffset? deletedAt = null)
+    {
+        using var scope = _factory.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+        var householdId = await db.Babies
+            .Where(baby => baby.Id == babyId)
+            .Select(baby => baby.HouseholdId)
+            .SingleAsync(TestContext.Current.CancellationToken);
+        var userId = await db.HouseholdMembers
+            .Where(member => member.HouseholdId == householdId)
+            .Select(member => member.UserId)
+            .FirstAsync(TestContext.Current.CancellationToken);
+
+        _ = db.Events.Add(new BabyEvent
+        {
+            BabyId = babyId,
+            Type = EventType.Sleep,
+            StartTime = startTime,
+            EndTime = endTime,
+            CreatedByUserId = userId,
+            Data = "{}",
+            DeletedAt = deletedAt
+        });
+        _ = await db.SaveChangesAsync(TestContext.Current.CancellationToken);
     }
 
     private static async Task<HttpResponseMessage> PostWithCsrfAsync(HttpClient client, string path, object body)

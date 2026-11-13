@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { buildBreastfeedingChart, type BreastfeedingDay } from '#lib/breastfeeding-chart.js';
+import { buildDailyDurationChart, type DailyDurationDay } from '#lib/daily-duration-chart.js';
 
 const WIDTH = 300;
 const HEIGHT = 150;
@@ -16,7 +16,7 @@ function days(
 	startDate: string,
 	n: number,
 	totalsByIndex: Record<number, number> = {}
-): BreastfeedingDay[] {
+): DailyDurationDay[] {
 	const start = new Date(`${startDate}T00:00:00Z`);
 	return Array.from({ length: n }, (_, i) => {
 		const d = new Date(start);
@@ -25,9 +25,9 @@ function days(
 	});
 }
 
-describe('buildBreastfeedingChart', () => {
+describe('buildDailyDurationChart', () => {
 	it('returns empty geometry for an empty range', () => {
-		const scale = buildBreastfeedingChart([], WIDTH, HEIGHT, EN);
+		const scale = buildDailyDurationChart([], WIDTH, HEIGHT, EN);
 
 		expect(scale.bars).toEqual([]);
 		expect(scale.yTicks).toEqual([]);
@@ -37,7 +37,7 @@ describe('buildBreastfeedingChart', () => {
 
 	describe('7/30/90-day geometry', () => {
 		it.each([7, 30, 90])('renders exactly %i evenly spaced bars', (n) => {
-			const scale = buildBreastfeedingChart(days('2026-07-01', n, { 0: 20 }), WIDTH, HEIGHT, EN);
+			const scale = buildDailyDurationChart(days('2026-07-01', n, { 0: 20 }), WIDTH, HEIGHT, EN);
 
 			expect(scale.bars).toHaveLength(n);
 			// Evenly spaced: each bar's slot is width/n wide, so consecutive bar left edges are a
@@ -58,7 +58,7 @@ describe('buildBreastfeedingChart', () => {
 
 	describe('all-zero and flat totals', () => {
 		it('gives every bar zero height when every day is zero, with a legible non-zero y-axis', () => {
-			const scale = buildBreastfeedingChart(days('2026-07-01', 30), WIDTH, HEIGHT, EN);
+			const scale = buildDailyDurationChart(days('2026-07-01', 30), WIDTH, HEIGHT, EN);
 
 			expect(scale.bars.every((bar) => bar.height === 0)).toBe(true);
 			expect(scale.bars.every((bar) => bar.y === HEIGHT)).toBe(true);
@@ -68,7 +68,7 @@ describe('buildBreastfeedingChart', () => {
 		it('keeps a flat (identical, non-zero) total off the very top of the plot', () => {
 			const totals: Record<number, number> = {};
 			for (let i = 0; i < 7; i++) totals[i] = 20;
-			const scale = buildBreastfeedingChart(days('2026-07-01', 7, totals), WIDTH, HEIGHT, EN);
+			const scale = buildDailyDurationChart(days('2026-07-01', 7, totals), WIDTH, HEIGHT, EN);
 
 			expect(scale.yMax).toBeGreaterThan(20);
 			for (const bar of scale.bars) {
@@ -80,14 +80,14 @@ describe('buildBreastfeedingChart', () => {
 
 	describe('y-domain/ticks', () => {
 		it('is always zero-anchored, never cropped to the data minimum', () => {
-			const scale = buildBreastfeedingChart(days('2026-07-01', 7, { 3: 45 }), WIDTH, HEIGHT, EN);
+			const scale = buildDailyDurationChart(days('2026-07-01', 7, { 3: 45 }), WIDTH, HEIGHT, EN);
 
 			expect(scale.yTicks[0]!.value).toBe(0);
 			expect(scale.yTicks[0]!.y).toBe(HEIGHT);
 		});
 
 		it('produces ticks whose y positions decrease as the value increases', () => {
-			const scale = buildBreastfeedingChart(days('2026-07-01', 7, { 3: 45 }), WIDTH, HEIGHT, EN);
+			const scale = buildDailyDurationChart(days('2026-07-01', 7, { 3: 45 }), WIDTH, HEIGHT, EN);
 
 			for (let i = 1; i < scale.yTicks.length; i++) {
 				expect(scale.yTicks[i]!.y).toBeLessThan(scale.yTicks[i - 1]!.y);
@@ -96,7 +96,7 @@ describe('buildBreastfeedingChart', () => {
 		});
 
 		it("the tallest bar's height corresponds to its share of yMax", () => {
-			const scale = buildBreastfeedingChart(days('2026-07-01', 7, { 3: 45 }), WIDTH, HEIGHT, EN);
+			const scale = buildDailyDurationChart(days('2026-07-01', 7, { 3: 45 }), WIDTH, HEIGHT, EN);
 
 			const tallest = scale.bars[3]!;
 			expect(tallest.height).toBeCloseTo((45 / scale.yMax) * HEIGHT);
@@ -105,7 +105,7 @@ describe('buildBreastfeedingChart', () => {
 
 	describe('x-axis ticks', () => {
 		it('labels every day in a seven-day range in chronological order', () => {
-			const scale = buildBreastfeedingChart(days('2026-07-27', 7), WIDTH, HEIGHT, EN);
+			const scale = buildDailyDurationChart(days('2026-07-27', 7), WIDTH, HEIGHT, EN);
 
 			expect(scale.xTicks).toHaveLength(7);
 			expect(scale.xTicks.map((tick) => tick.label)).toEqual([
@@ -120,7 +120,7 @@ describe('buildBreastfeedingChart', () => {
 		});
 
 		it('thins a 30-day range to at most six labels, keeping the first and last', () => {
-			const scale = buildBreastfeedingChart(days('2026-07-01', 30), WIDTH, HEIGHT, EN);
+			const scale = buildDailyDurationChart(days('2026-07-01', 30), WIDTH, HEIGHT, EN);
 
 			expect(scale.xTicks.length).toBeLessThanOrEqual(6);
 			expect(scale.xTicks[0]!.label).toBe('Jul 1');
@@ -128,7 +128,7 @@ describe('buildBreastfeedingChart', () => {
 		});
 
 		it('thins a 90-day range to at most six labels, keeping the first and last', () => {
-			const scale = buildBreastfeedingChart(days('2026-05-01', 90), WIDTH, HEIGHT, EN);
+			const scale = buildDailyDurationChart(days('2026-05-01', 90), WIDTH, HEIGHT, EN);
 
 			expect(scale.xTicks.length).toBeLessThanOrEqual(6);
 			expect(scale.xTicks[0]!.label).toBe('May 1');
@@ -139,8 +139,8 @@ describe('buildBreastfeedingChart', () => {
 		it('localizes the date labels without disturbing the geometry', () => {
 			const range = days('2026-07-01', 7, { 2: 33 });
 
-			const english = buildBreastfeedingChart(range, WIDTH, HEIGHT, EN);
-			const swedish = buildBreastfeedingChart(range, WIDTH, HEIGHT, SV);
+			const english = buildDailyDurationChart(range, WIDTH, HEIGHT, EN);
+			const swedish = buildDailyDurationChart(range, WIDTH, HEIGHT, SV);
 
 			expect(english.xTicks[0]!.label).toBe('Jul 1');
 			expect(swedish.xTicks[0]!.label).toBe('1 juli');
@@ -162,7 +162,7 @@ describe('buildBreastfeedingChart', () => {
 		// via the device's local timezone would silently roll a day near midnight. Labels here must
 		// read the calendar date literally, independent of that device zone.
 		it('formats the bar label from the date string alone, unaffected by the device timezone', () => {
-			const scale = buildBreastfeedingChart(days('2026-01-01', 7), WIDTH, HEIGHT, EN);
+			const scale = buildDailyDurationChart(days('2026-01-01', 7), WIDTH, HEIGHT, EN);
 
 			expect(scale.bars.map((bar) => bar.label)).toEqual([
 				'Jan 1',
@@ -176,8 +176,87 @@ describe('buildBreastfeedingChart', () => {
 		});
 	});
 
+	describe("the 'hours' y-axis (sleep)", () => {
+		const tickValues = (scale: { yTicks: { value: number }[] }) =>
+			scale.yTicks.map((tick) => tick.value);
+
+		it('steps a 20-hour day in 6-hour gridlines up to 24h, so the tallest bar stays legible', () => {
+			const scale = buildDailyDurationChart(
+				days('2026-07-01', 7, { 2: 20 * 60, 4: 13 * 60 }),
+				WIDTH,
+				HEIGHT,
+				EN,
+				'hours'
+			);
+
+			expect(tickValues(scale)).toEqual([0, 360, 720, 1080, 1440]);
+			expect(scale.yMax).toBe(1440);
+			expect(scale.bars[2]!.height).toBeLessThan(HEIGHT);
+		});
+
+		it('steps a typical 14-hour day in whole-hour gridlines', () => {
+			const scale = buildDailyDurationChart(
+				days('2026-07-01', 30, { 5: 14 * 60 + 20 }),
+				WIDTH,
+				HEIGHT,
+				EN,
+				'hours'
+			);
+
+			const values = tickValues(scale);
+			expect(values[0]).toBe(0);
+			expect(values.length).toBeGreaterThan(2);
+			for (const value of values) expect(value % 60).toBe(0);
+			expect(scale.yMax).toBeGreaterThan(14 * 60 + 20);
+		});
+
+		it('uses hourly gridlines for a 3-hour day', () => {
+			const scale = buildDailyDurationChart(
+				days('2026-07-01', 7, { 0: 180 }),
+				WIDTH,
+				HEIGHT,
+				EN,
+				'hours'
+			);
+
+			expect(tickValues(scale)).toEqual([0, 60, 120, 180, 240]);
+		});
+
+		it('falls back to half-hour gridlines when the range holds only short naps', () => {
+			const scale = buildDailyDurationChart(
+				days('2026-07-01', 7, { 3: 25 }),
+				WIDTH,
+				HEIGHT,
+				EN,
+				'hours'
+			);
+
+			expect(tickValues(scale)).toEqual([0, 30]);
+		});
+
+		it('changes only the y-domain, never the bar slots or date labels', () => {
+			const range = days('2026-07-01', 30, { 4: 600, 9: 45 });
+
+			const minutes = buildDailyDurationChart(range, WIDTH, HEIGHT, EN);
+			const hours = buildDailyDurationChart(range, WIDTH, HEIGHT, EN, 'hours');
+
+			expect(hours.bars.map((bar) => [bar.x, bar.width, bar.label])).toEqual(
+				minutes.bars.map((bar) => [bar.x, bar.width, bar.label])
+			);
+			expect(hours.xTicks).toEqual(minutes.xTicks);
+		});
+	});
+
+	it("defaults to the 'minutes' y-axis", () => {
+		const range = days('2026-07-01', 7, { 3: 45 });
+
+		expect(buildDailyDurationChart(range, WIDTH, HEIGHT, EN)).toEqual(
+			buildDailyDurationChart(range, WIDTH, HEIGHT, EN, 'minutes')
+		);
+	});
+
 	it('carries the source date and total through each bar so the caller need not re-derive them', () => {
-		const scale = buildBreastfeedingChart(days('2026-07-01', 7, { 2: 33 }), WIDTH, HEIGHT, EN);
+		const scale = buildDailyDurationChart(days('2026-07-01', 7, { 2: 33 }), WIDTH, HEIGHT, EN);
 
 		expect(scale.bars[2]).toMatchObject({ date: '2026-07-03', totalMinutes: 33, label: 'Jul 3' });
 	});

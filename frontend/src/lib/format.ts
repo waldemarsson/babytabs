@@ -110,6 +110,14 @@ export function formatSleepTotal(minutes: number): string {
 	return formatDuration(minutes * 60_000);
 }
 
+/** A y-axis gridline label for an hour-stepped duration chart (the Charts sleep tab): whole hours
+ *  read "0h", "4h", "8h" — the origin included, so the axis reads in one unit — and the half-hour
+ *  steps a range of only short naps gets fall back to `formatDuration` ("30 min", "1h 30m"). */
+export function formatHourAxisLabel(minutes: number): string {
+	if (minutes % 60 === 0) return t().duration.hours(minutes / 60);
+	return formatDuration(minutes * 60_000);
+}
+
 /** The summary card's feed total: `1h 05m · 180 ml` on a mixed day, and just the half the day had
  *  otherwise. The two are still never added — a minute at the breast and a millilitre of formula
  *  aren't the same thing — they only share a line, which the row layout has room for where the old

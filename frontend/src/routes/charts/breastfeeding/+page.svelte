@@ -2,12 +2,16 @@
 	import { goto } from '$app/navigation';
 	import { resolve } from '$app/paths';
 	import { appDateString } from '#lib/app-timezone.js';
-	import { listBreastfeedingHistory, type BreastfeedingHistoryDays } from '#lib/breastfeeding.js';
-	import type { BreastfeedingDay } from '#lib/breastfeeding-chart.js';
+	import {
+		listBreastfeedingHistory,
+		type BreastfeedingDay,
+		type BreastfeedingHistoryDays
+	} from '#lib/breastfeeding.js';
 	import PageHeader from '#lib/components/PageHeader.svelte';
-	import BreastfeedingChart from '#lib/components/BreastfeedingChart.svelte';
 	import ChartsTabs from '#lib/components/ChartsTabs.svelte';
+	import DailyDurationChart from '#lib/components/DailyDurationChart.svelte';
 	import Spinner from '#lib/components/Spinner.svelte';
+	import { formatDuration } from '#lib/format.js';
 	import { requireOnboardedBaby } from '#lib/guard.js';
 	import type { HouseholdBaby } from '#lib/households.js';
 	import { t } from '#lib/i18n/state.svelte.js';
@@ -80,10 +84,10 @@
 								onclick={() => selectHistoryDays(days)}
 							>
 								{days === 7
-									? t().charts.breastfeeding.range.sevenDays
+									? t().charts.range.sevenDays
 									: days === 30
-										? t().charts.breastfeeding.range.thirtyDays
-										: t().charts.breastfeeding.range.ninetyDays}
+										? t().charts.range.thirtyDays
+										: t().charts.range.ninetyDays}
 							</button>
 						{/each}
 					</div>
@@ -93,11 +97,18 @@
 				{:else if historyStatus === 'error'}
 					<p role="alert" class="error">{t().charts.breastfeeding.error}</p>
 				{:else if historyStatus === 'empty'}
-					<div class="breastfeeding-status">
-						<span>{t().charts.breastfeeding.empty.subtitle}</span>
+					<div class="empty-state">
+						<div class="empty-title">{t().charts.breastfeeding.empty.title}</div>
+						<div class="empty-subtitle">{t().charts.breastfeeding.empty.subtitle}</div>
 					</div>
 				{:else}
-					<BreastfeedingChart days={history} />
+					<DailyDurationChart
+						days={history}
+						ariaLabel={t().charts.breastfeeding.chartAriaLabel}
+						formatBarDetail={(date, minutes) =>
+							t().charts.breastfeeding.barDetail(date, formatDuration(minutes * 60_000))}
+						formatYTick={(minutes) => t().duration.minutes(minutes)}
+					/>
 				{/if}
 			</div>
 		</div>
@@ -168,6 +179,23 @@
 		font-size: 13.5px;
 		color: var(--color-text-secondary);
 		text-align: center;
+	}
+	.empty-state {
+		padding: 22px 0;
+		display: flex;
+		flex-direction: column;
+		align-items: center;
+		text-align: center;
+		gap: 4px;
+	}
+	.empty-title {
+		font-size: 17px;
+		font-weight: 700;
+		color: var(--color-text-primary);
+	}
+	.empty-subtitle {
+		font-size: 13.5px;
+		color: var(--color-text-secondary);
 	}
 	.error {
 		font-size: 13px;

@@ -3,7 +3,7 @@ import { render } from 'vitest-browser-svelte';
 import ChartsTabs from './ChartsTabs.svelte';
 
 describe('ChartsTabs', () => {
-	it('renders Weight and Breastfeeding links to their Charts routes', async () => {
+	it('renders Weight, Breastfeeding and Sleep links to their Charts routes', async () => {
 		const screen = await render(ChartsTabs, { active: 'weight' });
 
 		await expect
@@ -12,11 +12,15 @@ describe('ChartsTabs', () => {
 		await expect
 			.element(screen.getByRole('link', { name: 'Breastfeeding' }))
 			.toHaveAttribute('href', '/charts/breastfeeding');
+		await expect
+			.element(screen.getByRole('link', { name: 'Sleep' }))
+			.toHaveAttribute('href', '/charts/sleep');
 	});
 
 	it.each([
 		['weight', 'Weight'],
-		['breastfeeding', 'Breastfeeding']
+		['breastfeeding', 'Breastfeeding'],
+		['sleep', 'Sleep']
 	] as const)('marks only the %s tab as the current page', async (active, label) => {
 		const screen = await render(ChartsTabs, { active });
 
@@ -27,7 +31,7 @@ describe('ChartsTabs', () => {
 		expect(currentLinks).toHaveLength(1);
 	});
 
-	it('keeps both tabs within a 320px-wide container', async () => {
+	it('keeps all three tabs within a 320px-wide container', async () => {
 		document.body.style.width = '320px';
 		try {
 			await render(ChartsTabs, { active: 'weight' });
