@@ -27,9 +27,9 @@ internal sealed class EfEventService(AppDbContext db, TimeProvider timeProvider,
     private const int MaxGrams = 30000;
 
     /// <summary>How far before a day's start a sleep or breastfeed may have begun and still be
-    /// listed on that day (see <see cref="GetEventsForDateAsync"/> and
-    /// <see cref="GetBreastfeedingHistoryAsync"/>). A fixed span on instants, not a calendar-day
-    /// boundary — it only bounds the index range scan.</summary>
+    /// listed on that day (see <see cref="GetEventsForDateAsync"/>,
+    /// <see cref="GetBreastfeedingHistoryAsync"/> and <see cref="GetSleepHistoryAsync"/>). A fixed
+    /// span on instants, not a calendar-day boundary — it only bounds the index range scan.</summary>
     private static readonly TimeSpan DayOverlapLookback = TimeSpan.FromHours(24);
 
     /// <inheritdoc />
@@ -866,6 +866,58 @@ internal sealed class EfEventService(AppDbContext db, TimeProvider timeProvider,
         {
             var rawMinutes = rawMinutesByDate.GetValueOrDefault(date);
             history.Add(new BreastfeedingDay(date, (int)Math.Round(rawMinutes)));
+        }
+
+        return history;
+    }
+
+    /// <inheritdoc />
+    public async Task<Result<IReadOnlyList<SleepDay>>> GetSleepHistoryAsync(
+        Guid userId,
+        Guid babyId,
+        DateOnly endDate,
+        int days,
+        CancellationToken ct = default)
+    {
+        var authorized = await ResolveAuthorizedBabyAsync(userId, babyId, ct);
+        if (!authorized.TryGetValue(out _, out var authError))
+        {
+            return authError;
+        }
+
+        var startDate = endDate.AddDays(-(days - 1));
+        var (rangeStart, _) = AppTimeZone.DayRange(startDate);
+        var (_, rangeEnd) = AppTimeZone.DayRange(endDate);
+
+        // One bounded range query: completed (EndTime set), non-deleted sleeps that started within
+        // the requested window — or up to the shared lookback before it, so an overnight sleep that
+        // crossed into the window's first day still contributes that day's share. A sleep's window
+        // is its whole duration, so only the two instants are read; the "{}" payload is not.
+        var lookbackStart = rangeStart - DayOverlapLookback;
+        var sleeps = await db.Events
+            .AsNoTracking()
+            .Where(e => e.BabyId == babyId && e.Type == EventType.Sleep && e.EndTime != null && e.DeletedAt == null
+                && e.StartTime >= lookbackStart && e.StartTime < rangeEnd)
+            .Select(e => new { e.StartTime, EndTime = e.EndTime!.Value })
+            .ToListAsync(ct);
+
+        // Raw (unrounded) minutes per Stockholm day, split at every Stockholm midnight a sleep
+        // crosses and summed across sleeps before rounding once per day — the same rule as
+        // GetBreastfeedingHistoryAsync. Parts outside the window are dropped by the per-day read below.
+        var rawMinutesByDate = new Dictionary<DateOnly, double>();
+        foreach (var sleep in sleeps)
+        {
+            foreach (var (day, duration) in AppTimeZone.SplitByDay(sleep.StartTime, sleep.EndTime))
+            {
+                rawMinutesByDate[day] = rawMinutesByDate.GetValueOrDefault(day) + duration.TotalMinutes;
+            }
+        }
+
+        var history = new List<SleepDay>(days);
+        for (var date = startDate; date <= endDate; date = date.AddDays(1))
+        {
+            var rawMinutes = rawMinutesByDate.GetValueOrDefault(date);
+            history.Add(new SleepDay(date, (int)Math.Round(rawMinutes)));
         }
 
         return history;

@@ -3,7 +3,7 @@
 	import { t } from '#lib/i18n/state.svelte.js';
 
 	interface Props {
-		active: 'weight' | 'breastfeeding';
+		active: 'weight' | 'breastfeeding' | 'sleep';
 	}
 
 	let { active }: Props = $props();
@@ -19,12 +19,15 @@
 	>
 		{t().charts.tabs.breastfeeding}
 	</a>
+	<a href={resolve('/charts/sleep')} aria-current={active === 'sleep' ? 'page' : undefined}>
+		{t().charts.tabs.sleep}
+	</a>
 </nav>
 
 <style>
 	.tabs {
 		display: grid;
-		grid-template-columns: repeat(2, minmax(0, 1fr));
+		grid-template-columns: repeat(3, minmax(0, 1fr));
 		gap: 4px;
 		padding: 4px;
 		background: var(--color-surface);

@@ -178,6 +178,26 @@ public interface IEventService
         int days,
         CancellationToken ct = default);
 
+    /// <summary>Returns one <see cref="SleepDay"/> per Stockholm calendar day in the inclusive
+    /// range <c>[endDate - (days - 1), endDate]</c>, oldest first. Every day in the range is
+    /// present, including days with no completed sleep (<c>TotalMinutes = 0</c>). Each completed
+    /// sleep is split at every Stockholm midnight it crosses and every part counted on the day it
+    /// fell on, so an overnight sleep contributes to both days. Sleeps that started up to 24 hours
+    /// before the range still contribute their in-range part. Running (unstopped) and deleted
+    /// sleeps never contribute.</summary>
+    /// <param name="userId">The caller, for household authorization.</param>
+    /// <param name="babyId">The baby to summarize.</param>
+    /// <param name="endDate">The last (most recent) Stockholm calendar day in the range.</param>
+    /// <param name="days">The number of trailing days to return; the caller validates this against
+    /// the endpoint's supported set (7/30/90) before calling.</param>
+    /// <param name="ct">Cancellation token.</param>
+    public Task<Result<IReadOnlyList<SleepDay>>> GetSleepHistoryAsync(
+        Guid userId,
+        Guid babyId,
+        DateOnly endDate,
+        int days,
+        CancellationToken ct = default);
+
     /// <summary>Logs the shared once-per-Stockholm-day vitamin D dose (fixed
     /// <see cref="VitaminDData.DailyDrops"/> drops), timestamped at server time. Returns a conflict
     /// when a non-deleted dose already exists for this baby on the current Stockholm date

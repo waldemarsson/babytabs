@@ -20,6 +20,7 @@ import {
 	formatEventTime,
 	formatFeedSummary,
 	formatFeedTotal,
+	formatHourAxisLabel,
 	formatRelativeTime,
 	formatSleepTotal,
 	formatTimer,
@@ -316,6 +317,18 @@ describe('formatSleepTotal', () => {
 	});
 });
 
+describe('formatHourAxisLabel', () => {
+	it.each([
+		['the origin', 0, '0h'],
+		['whole hours', 240, '4h'],
+		['a long day', 1440, '24h'],
+		['a half-hour step', 30, '30 min'],
+		['an hour and a half', 90, '1h 30m']
+	])('formats %s', (_, minutes, expected) => {
+		expect(formatHourAxisLabel(minutes)).toBe(expected);
+	});
+});
+
 describe('formatFeedTotal', () => {
 	function totals(overrides: Partial<DailyTotals> = {}): DailyTotals {
 		return {
@@ -371,6 +384,14 @@ describe('Swedish formatting', () => {
 		expect(formatDuration(55 * MINUTE)).toBe('55 min');
 		expect(formatDuration(180 * MINUTE)).toBe('3 h');
 		expect(formatDuration(84 * MINUTE)).toBe('1 h 24 min');
+	});
+
+	it('formats hour-axis labels with the Swedish hour abbreviation', () => {
+		setLocale('sv');
+
+		expect(formatHourAxisLabel(0)).toBe('0 h');
+		expect(formatHourAxisLabel(480)).toBe('8 h');
+		expect(formatHourAxisLabel(30)).toBe('30 min');
 	});
 
 	it('formats relative time with the Swedish trailing "sedan"', () => {

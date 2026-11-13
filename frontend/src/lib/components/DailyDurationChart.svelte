@@ -1,18 +1,28 @@
 <script lang="ts">
-	import { buildBreastfeedingChart } from '#lib/breastfeeding-chart.js';
-	import type { BreastfeedingDay } from '#lib/breastfeeding-chart.js';
-	import { formatDuration } from '#lib/format.js';
-	import { getLocaleTag, t } from '#lib/i18n/state.svelte.js';
+	import { buildDailyDurationChart } from '#lib/daily-duration-chart.js';
+	import type { DailyDurationDay, DailyDurationYAxis } from '#lib/daily-duration-chart.js';
+	import { getLocaleTag } from '#lib/i18n/state.svelte.js';
 
+	// The copy is the caller's: this chart is shared by the breastfeeding and sleep tabs, so the
+	// accessible name and both label formatters come in as props. Pass them as `t()` reads/calls at
+	// the use site so a language switch re-renders them (see 06-i18n.md).
 	interface Props {
-		days: BreastfeedingDay[];
+		days: DailyDurationDay[];
+		/** The chart's `role="img"` accessible name. */
+		ariaLabel: string;
+		/** A bar's accessible name and visible detail, from its short date label and its total. */
+		formatBarDetail: (dateLabel: string, totalMinutes: number) => string;
+		/** A y-axis gridline label, from its value in minutes. */
+		formatYTick: (minutes: number) => string;
+		/** The y-axis step rule — see `DailyDurationYAxis`. */
+		yAxis?: DailyDurationYAxis;
 	}
 
-	let { days }: Props = $props();
+	let { days, ariaLabel, formatBarDetail, formatYTick, yAxis = 'minutes' }: Props = $props();
 
 	// Fixed card geometry, matching WeightChart's precedent; the bar math itself only ever sees the
-	// plot area (inside the margins reserved here for the y-axis minute labels and the x-axis date
-	// labels) via `buildBreastfeedingChart`.
+	// plot area (inside the margins reserved here for the y-axis duration labels and the x-axis date
+	// labels) via `buildDailyDurationChart`.
 	const VIEW_WIDTH = 340;
 	const VIEW_HEIGHT = 200;
 	const MARGIN_LEFT = 60;
@@ -24,7 +34,9 @@
 
 	// Locale read inside the $derived so a language switch rebuilds the bar/axis date labels; see
 	// `WeightChart.svelte`.
-	const scale = $derived(buildBreastfeedingChart(days, PLOT_WIDTH, PLOT_HEIGHT, getLocaleTag()));
+	const scale = $derived(
+		buildDailyDurationChart(days, PLOT_WIDTH, PLOT_HEIGHT, getLocaleTag(), yAxis)
+	);
 
 	// Which bar's detail is currently shown to a sighted user (pointer hover or keyboard focus).
 	// Every bar always carries its own aria-label regardless of this state, for screen readers.
@@ -33,7 +45,7 @@
 	function detailFor(index: number): string {
 		const bar = scale.bars[index];
 		if (!bar) return '';
-		return t().charts.breastfeeding.barDetail(bar.label, formatDuration(bar.totalMinutes * 60_000));
+		return formatBarDetail(bar.label, bar.totalMinutes);
 	}
 
 	function activate(index: number): void {
@@ -51,7 +63,7 @@
 			class="chart"
 			viewBox={`0 0 ${VIEW_WIDTH} ${VIEW_HEIGHT}`}
 			role="img"
-			aria-label={t().charts.breastfeeding.chartAriaLabel}
+			aria-label={ariaLabel}
 		>
 			{#each scale.yTicks as tick (tick.value)}
 				<line
@@ -62,7 +74,7 @@
 					class="gridline"
 				/>
 				<text x={MARGIN_LEFT - 6} y={tick.y + MARGIN_TOP} class="y-label">
-					{t().duration.minutes(tick.value)}
+					{formatYTick(tick.value)}
 				</text>
 			{/each}
 
@@ -75,7 +87,7 @@
 			<g role="table">
 				<g role="row">
 					{#each scale.bars as bar, index (bar.date)}
-						<!-- The visible bar can be zero-height (a day with no completed feeds),
+						<!-- The visible bar can be zero-height (a day with nothing recorded),
 						     which leaves it with no hit area of its own — the invisible
 						     full-height rect below is the actual pointer/keyboard target for
 						     every bar, including zero-height ones. -->

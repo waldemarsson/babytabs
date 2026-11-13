@@ -1,7 +1,7 @@
 # BabyTabs
 
 PWA for tracking baby sleep, feeding, diapers, weight, and a daily vitamin D dose, with charts for
-weight and breastfeeding. The SvelteKit static frontend and .NET backend run in one container,
+weight, breastfeeding, and sleep. The SvelteKit static frontend and .NET backend run in one container,
 with SQLite persisted on NAS-local storage.
 
 See [`docs/mvp.md`](./docs/mvp.md) for product scope, [`docs/active-roadmap.md`](./docs/active-roadmap.md)

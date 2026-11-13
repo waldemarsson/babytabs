@@ -1,21 +1,26 @@
-// Pure bar-geometry math for the Growth breastfeeding history chart — no Svelte, no DOM, matching
-// `weight-chart.ts`'s precedent for this codebase (see 05-code-quality.md: logic worth testing on
-// its own is extracted to a framework-free `#lib/*.js` module). `BreastfeedingChart.svelte` renders
-// what this module computes.
+// Pure bar-geometry math for the Charts daily-duration bar charts (breastfeeding and sleep) — no
+// Svelte, no DOM, matching `weight-chart.ts`'s precedent for this codebase (see 05-code-quality.md:
+// logic worth testing on its own is extracted to a framework-free `#lib/*.js` module).
+// `DailyDurationChart.svelte` renders what this module computes.
 //
-// `BreastfeedingDay` is declared here (not imported from `#lib/breastfeeding.js`) because this module
-// is built one task ahead of that fetch wrapper; `#lib/breastfeeding.js` re-exports this type rather
-// than redeclaring it, so there is exactly one definition.
+// `DailyDurationDay` is declared here once; `#lib/breastfeeding.js` and `#lib/sleep.js` alias it as
+// `BreastfeedingDay`/`SleepDay` rather than redeclaring it, so both history endpoints share one
+// definition of the shape they return.
 
-/** One Stockholm calendar day's total, as the backend's history endpoint returns it. */
-export interface BreastfeedingDay {
+/** One Stockholm calendar day's total, as the backend's history endpoints return it. */
+export interface DailyDurationDay {
 	date: string;
 	totalMinutes: number;
 }
 
+/** How the y-axis picks its gridline step. `minutes` rounds to 1/2/5 × a power of ten minutes
+ *  (breastfeeding: "20 min", "40 min"); `hours` rounds to whole-hour steps (half an hour for a
+ *  range of only short naps) so labels read "4h", "8h" rather than "240 min" (sleep). */
+export type DailyDurationYAxis = 'minutes' | 'hours';
+
 /** One plotted bar: pixel geometry plus the source data and a pre-formatted short date label, so
  *  the caller can build an accessible name/tooltip without re-deriving the date format. */
-export interface BreastfeedingBar {
+export interface DailyDurationBar {
 	date: string;
 	totalMinutes: number;
 	/** Short, locale-independent date label ("Jul 1") — see `formatShortDate`. */
@@ -28,8 +33,8 @@ export interface BreastfeedingBar {
 
 /** The full set of pixel-space data the chart component needs: the bars, the zero-anchored y-axis
  *  gridlines/labels, and the (possibly thinned) x-axis date ticks. */
-export interface BreastfeedingChartScale {
-	bars: BreastfeedingBar[];
+export interface DailyDurationChartScale {
+	bars: DailyDurationBar[];
 	yTicks: { value: number; y: number }[];
 	xTicks: { label: string; x: number }[];
 	yMax: number;
@@ -48,21 +53,28 @@ const MAX_X_TICKS = 6;
 /** Fraction of each day's horizontal slot left as a gap between bars. */
 const BAR_GAP_FRACTION = 0.3;
 
-/** Builds the pure bar geometry/axis data for the breastfeeding history chart: a zero-anchored
+/** Candidate `hours` y-axis steps, in minutes, smallest first — the first one at least as large as
+ *  the rough step wins. Past the last, the step grows in whole multiples of it. */
+const HOUR_STEPS_MINUTES = [30, 60, 120, 180, 240, 360, 480, 720];
+
+/** Builds the pure bar geometry/axis data for a daily-duration history chart: a zero-anchored
  *  (never data-cropped) y-domain with a "nice" rounded top and matching gridlines, one evenly
- *  spaced bar per day (zero-height for a day with no completed feeds), and a thinned set of x-axis
+ *  spaced bar per day (zero-height for a day with nothing recorded), and a thinned set of x-axis
  *  date ticks that always keeps the first and last day labeled. Returns empty geometry for an empty
  *  `days` array so the caller can render its own empty state.
  *
  *  `localeTag` is a BCP-47 tag for the bar/axis date labels, passed in rather than read from
  *  `getLocaleTag()` here so this module keeps no `#lib/i18n` import — see `weight-chart.ts`.
+ *  `yAxis` picks the gridline step rule (see `DailyDurationYAxis`); only the step changes, never
+ *  the bar geometry.
  */
-export function buildBreastfeedingChart(
-	days: BreastfeedingDay[],
+export function buildDailyDurationChart(
+	days: DailyDurationDay[],
 	width: number,
 	height: number,
-	localeTag: string
-): BreastfeedingChartScale {
+	localeTag: string,
+	yAxis: DailyDurationYAxis = 'minutes'
+): DailyDurationChartScale {
 	if (days.length === 0) {
 		return { bars: [], yTicks: [], xTicks: [], yMax: 0 };
 	}
@@ -77,13 +89,13 @@ export function buildBreastfeedingChart(
 	});
 
 	const maxTotal = Math.max(...days.map((day) => day.totalMinutes));
-	const { yMax, step } = computeYAxis(maxTotal);
+	const { yMax, step } = computeYAxis(maxTotal, yAxis);
 
 	const slotWidth = width / days.length;
 	const barWidth = slotWidth * (1 - BAR_GAP_FRACTION);
 	const barGap = slotWidth - barWidth;
 
-	const bars: BreastfeedingBar[] = days.map((day, index) => {
+	const bars: DailyDurationBar[] = days.map((day, index) => {
 		const barHeight = yMax > 0 ? Math.min((day.totalMinutes / yMax) * height, height) : 0;
 		return {
 			date: day.date,
@@ -108,9 +120,9 @@ export function buildBreastfeedingChart(
  *  to a round tick value (never cropped to the data, unlike the weight chart's data-bracketing
  *  domain), with a floor so an all-zero range still renders a legible axis. Also returns the tick
  *  step so the caller doesn't re-derive it for `yTicks`. */
-function computeYAxis(maxTotal: number): { yMax: number; step: number } {
+function computeYAxis(maxTotal: number, yAxis: DailyDurationYAxis): { yMax: number; step: number } {
 	const target = maxTotal <= 0 ? MIN_Y_MAX_MINUTES : maxTotal * (1 + PADDING_FRACTION);
-	const step = niceStep(target, 4);
+	const step = yAxis === 'hours' ? niceHourStep(target, 4) : niceStep(target, 4);
 	const yMax = Math.ceil(target / step) * step;
 	return { yMax, step };
 }
@@ -130,8 +142,21 @@ function niceStep(range: number, targetTicks: number): number {
 	return niceNormalized * magnitude;
 }
 
+/** Picks a whole-hour tick step (in minutes) for a range, aiming for roughly `targetTicks`
+ *  gridlines: the smallest of `HOUR_STEPS_MINUTES` that covers the rough step, so a 20-hour day
+ *  gets 6-hour gridlines and a 3-hour day hourly ones. Half an hour is the floor, so a range with
+ *  only short naps still gets more than one gridline. */
+function niceHourStep(range: number, targetTicks: number): number {
+	const roughStep = range / Math.max(targetTicks, 1);
+	const largest = HOUR_STEPS_MINUTES[HOUR_STEPS_MINUTES.length - 1] ?? 720;
+	return (
+		HOUR_STEPS_MINUTES.find((candidate) => candidate >= roughStep) ??
+		Math.ceil(roughStep / largest) * largest
+	);
+}
+
 /** Formats a `YYYY-MM-DD` date as a short label — "Jul 1" under `en-US`, "1 juli" under `sv-SE`.
- *  Takes the caller's formatter, which is built once per chart (see `buildBreastfeedingChart`).
+ *  Takes the caller's formatter, which is built once per chart (see `buildDailyDurationChart`).
  *
  *  Parsed and formatted at UTC on purpose, in every locale (see `weight-chart.ts`'s
  *  `formatAxisDate`) so the label reads the same regardless of the viewing device's timezone — the
@@ -145,7 +170,7 @@ function formatShortDate(date: string, formatter: Intl.DateTimeFormat): string {
 /** Builds the x-axis date ticks — one per bar for up to seven days, otherwise an evenly
  * index-spaced sample of a long range that always includes the first and last bar, so labels remain
  * readable. */
-function buildXTicks(bars: BreastfeedingBar[]): { label: string; x: number }[] {
+function buildXTicks(bars: DailyDurationBar[]): { label: string; x: number }[] {
 	if (bars.length <= 7) {
 		return bars.map((bar) => ({ label: bar.label, x: bar.x + bar.width / 2 }));
 	}
