@@ -321,7 +321,13 @@ export const sv: Dictionary = {
 		tabs: {
 			label: 'Diagramtyp',
 			weight: 'Vikt',
-			breastfeeding: 'Amning'
+			breastfeeding: 'Amning',
+			sleep: 'Sömn'
+		},
+		range: {
+			sevenDays: '7 dagar',
+			thirtyDays: '30 dagar',
+			ninetyDays: '90 dagar'
 		},
 		addWeight: '+ Lägg till vikt',
 		backToCharts: 'Tillbaka till Diagram',
@@ -351,16 +357,21 @@ export const sv: Dictionary = {
 			title: 'Amning',
 			chartAriaLabel: 'Amningsminuter per dag',
 			barDetail: (date: string, duration: string) => `${date}: ${duration}`,
-			range: {
-				sevenDays: '7 dagar',
-				thirtyDays: '30 dagar',
-				ninetyDays: '90 dagar'
-			},
 			empty: {
 				title: 'Inga amningspass än',
 				subtitle: 'Avslutade pass i det här intervallet visas här som ett dagligt diagram.'
 			},
 			error: 'Kunde inte ladda amningshistoriken.'
+		},
+		sleep: {
+			title: 'Sömn',
+			chartAriaLabel: 'Sömn per dag',
+			barDetail: (date: string, duration: string) => `${date}: ${duration}`,
+			empty: {
+				title: 'Ingen sömn loggad än',
+				subtitle: 'Avslutad sömn i det här intervallet visas här som ett dagligt diagram.'
+			},
+			error: 'Kunde inte ladda sömnhistoriken.'
 		}
 	},
 	// Utvecklingssprång — se den engelska ordboken för varför formuleringarna är hållna som en

@@ -370,7 +370,14 @@ export const en = {
 		tabs: {
 			label: 'Chart type',
 			weight: 'Weight',
-			breastfeeding: 'Breastfeeding'
+			breastfeeding: 'Breastfeeding',
+			sleep: 'Sleep'
+		},
+		// The 7/30/90-day toggle shared by the breastfeeding and sleep history tabs.
+		range: {
+			sevenDays: '7 days',
+			thirtyDays: '30 days',
+			ninetyDays: '90 days'
 		},
 		addWeight: '+ Add weight',
 		backToCharts: 'Back to Charts',
@@ -404,16 +411,21 @@ export const en = {
 			title: 'Breastfeeding',
 			chartAriaLabel: 'Breastfeeding minutes per day',
 			barDetail: (date: string, duration: string) => `${date}: ${duration}`,
-			range: {
-				sevenDays: '7 days',
-				thirtyDays: '30 days',
-				ninetyDays: '90 days'
-			},
 			empty: {
 				title: 'No breastfeeding sessions yet',
 				subtitle: 'Completed sessions in this range will show up here as a daily chart.'
 			},
 			error: 'Could not load the breastfeeding history.'
+		},
+		sleep: {
+			title: 'Sleep',
+			chartAriaLabel: 'Sleep per day',
+			barDetail: (date: string, duration: string) => `${date}: ${duration}`,
+			empty: {
+				title: 'No sleep logged yet',
+				subtitle: 'Completed sleeps in this range will show up here as a daily chart.'
+			},
+			error: 'Could not load the sleep history.'
 		}
 	},
 	// Development leaps ("utvecklingssprång") — the fussy, clingy weeks a baby goes through while
