@@ -242,6 +242,18 @@ export function formatEventDescription(detail: EventDetail): string {
 	}
 }
 
+/** A grouped sleep row's time column: the first member's start to the last member's end. */
+export function formatSleepGroupTime(group: { at: string; endedAt: string | null }): string {
+	const startedAt = formatClockTime(group.at);
+	if (!group.endedAt) return t().today.timeline.timeRangeOngoing(startedAt);
+	return t().today.timeline.timeRange(startedAt, formatClockTime(group.endedAt));
+}
+
+/** A grouped sleep row's details: real sleep time plus how many segments it spans. */
+export function formatSleepGroupDescription(totalMinutes: number, count: number): string {
+	return t().today.timeline.sleepGroup(formatDuration(totalMinutes * 60_000), count);
+}
+
 /** The timeline's time column: `14:00–14:30` for a finished sleep/breastfeed, `14:00 –` for one
  *  still running, and a bare `14:00` for the instant kinds. Always the event's full range, whichever
  *  day's section the row sits in.

@@ -5,6 +5,7 @@ import {
 	buildDailyTotals,
 	buildTodayViewModel,
 	enabledTileKinds,
+	groupTimelineEvents,
 	isVitaminDLate,
 	missedVitaminDYesterday,
 	summaryRowKinds,
@@ -1185,5 +1186,62 @@ describe('missedVitaminDYesterday', () => {
 
 	it('is false before preferences load', () => {
 		expect(missedVitaminDYesterday(null, [timelineEvent()], YESTERDAY, null)).toBe(false);
+	});
+});
+
+describe('groupTimelineEvents', () => {
+	function sleep(id: string, start: string, end: string | null, minutes: number): TimelineEvent {
+		return {
+			id,
+			at: `2026-07-30T${start}:00Z`,
+			endedAt: end ? `2026-07-30T${end}:00Z` : null,
+			detail: { kind: 'sleep', durationMinutes: minutes },
+			loggedByInitial: 'A',
+			dayMinutes: minutes
+		};
+	}
+
+	it('groups sleeps less than 15 minutes apart and counts only real sleep time', () => {
+		const items = groupTimelineEvents([
+			sleep('b', '15:25', '15:40', 15),
+			sleep('a', '15:00', '15:15', 15)
+		]);
+		expect(items).toHaveLength(1);
+		const group = items[0]!;
+		if (group.kind !== 'sleepGroup') throw new Error('expected a group');
+		expect(group.at).toBe('2026-07-30T15:00:00Z');
+		expect(group.endedAt).toBe('2026-07-30T15:40:00Z');
+		expect(group.totalMinutes).toBe(30);
+		expect(group.events.map((e) => e.id)).toEqual(['b', 'a']);
+	});
+
+	it('keeps sleeps 15 minutes or more apart separate', () => {
+		const items = groupTimelineEvents([
+			sleep('b', '15:30', '15:40', 10),
+			sleep('a', '15:00', '15:15', 15)
+		]);
+		expect(items.map((i) => i.kind)).toEqual(['event', 'event']);
+	});
+
+	it('leaves other events in place', () => {
+		const diaper: TimelineEvent = {
+			id: 'd',
+			at: '2026-07-30T15:20:00Z',
+			endedAt: '2026-07-30T15:20:00Z',
+			detail: { kind: 'diaper', diaperType: 'pee', size: null },
+			loggedByInitial: 'A',
+			dayMinutes: null
+		};
+		const items = groupTimelineEvents([
+			sleep('b', '15:25', '15:40', 15),
+			diaper,
+			sleep('a', '15:00', '15:15', 15)
+		]);
+		expect(items.map((i) => i.kind)).toEqual(['sleepGroup', 'event']);
+	});
+
+	it('does not change daily totals', () => {
+		const events = [sleep('b', '15:25', '15:40', 15), sleep('a', '15:00', '15:15', 15)];
+		expect(buildDailyTotals(events, FETCHED_AT, FETCHED_AT_ISO).sleepMinutes).toBe(30);
 	});
 });
