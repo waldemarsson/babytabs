@@ -59,6 +59,78 @@ export interface TimelineSection {
 	events: TimelineEvent[];
 }
 
+/** Sleeps whose gap (previous end → next start) is shorter than this render as one timeline row. */
+export const SLEEP_GROUP_GAP_MINUTES = 15;
+
+/** Two or more sleeps close enough together to render as a single timeline row. */
+export interface SleepGroup {
+	kind: 'sleepGroup';
+	/** The newest member's id — stable key for the row and its expanded state. */
+	id: string;
+	/** Members, in the same (newest-first) order they arrived in. */
+	events: TimelineEvent[];
+	/** Start of the earliest member. */
+	at: string;
+	/** End of the latest member, or null while that member is still running. */
+	endedAt: string | null;
+	/** Real sleep time: the members' own minutes summed, never the gaps between them. */
+	totalMinutes: number;
+}
+
+export type TimelineItem = { kind: 'event'; event: TimelineEvent } | SleepGroup;
+
+/** Collapses sleeps less than {@link SLEEP_GROUP_GAP_MINUTES} apart into one {@link SleepGroup}.
+ *  Display only: daily totals and counts are still computed from the underlying events, so only
+ *  real sleep time is counted. The group takes the place of its newest member; other event kinds
+ *  keep their positions. */
+export function groupTimelineEvents(events: TimelineEvent[]): TimelineItem[] {
+	const sleeps = events
+		.filter((e) => e.detail.kind === 'sleep')
+		.sort((a, b) => new Date(a.at).getTime() - new Date(b.at).getTime());
+
+	const clusters: TimelineEvent[][] = [];
+	for (const sleep of sleeps) {
+		const current = clusters[clusters.length - 1];
+		const previous = current?.[current.length - 1];
+		const gapMs =
+			previous?.endedAt != null
+				? new Date(sleep.at).getTime() - new Date(previous.endedAt).getTime()
+				: Infinity;
+		if (current && gapMs < SLEEP_GROUP_GAP_MINUTES * 60_000) current.push(sleep);
+		else clusters.push([sleep]);
+	}
+
+	const groupByNewestId = new Map<string, SleepGroup>();
+	const hidden = new Set<string>();
+	for (const cluster of clusters) {
+		if (cluster.length < 2) continue;
+		const first = cluster[0]!;
+		const last = cluster[cluster.length - 1]!;
+		const ordered = events.filter((e) => cluster.includes(e));
+		const newest = ordered[0]!;
+		groupByNewestId.set(newest.id, {
+			kind: 'sleepGroup',
+			id: newest.id,
+			events: ordered,
+			at: first.at,
+			endedAt: last.endedAt,
+			totalMinutes: cluster.reduce(
+				(sum, e) =>
+					sum + (e.dayMinutes ?? (e.detail.kind === 'sleep' ? e.detail.durationMinutes : 0)),
+				0
+			)
+		});
+		for (const e of ordered.slice(1)) hidden.add(e.id);
+	}
+
+	const items: TimelineItem[] = [];
+	for (const event of events) {
+		if (hidden.has(event.id)) continue;
+		items.push(groupByNewestId.get(event.id) ?? { kind: 'event', event });
+	}
+	return items;
+}
+
 /** Identifies one rendered timeline row. An event id alone is not enough: a session crossing
  *  midnight is listed in both sections, and row state (delete confirmation, pending delete, a
  *  press in progress) must react on the copy that was touched, not on both. */

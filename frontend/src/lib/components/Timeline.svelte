@@ -1,17 +1,24 @@
 <script lang="ts">
+	import { SvelteSet } from 'svelte/reactivity';
 	import Avatar from '#lib/components/Avatar.svelte';
 	import SleepIcon from '#lib/components/icons/SleepIcon.svelte';
 	import BottleIcon from '#lib/components/icons/BottleIcon.svelte';
 	import DiaperIcon from '#lib/components/icons/DiaperIcon.svelte';
 	import BreastIcon from '#lib/components/icons/BreastIcon.svelte';
 	import VitaminDIcon from '#lib/components/icons/VitaminDIcon.svelte';
-	import { formatEventDescription, formatEventTime } from '#lib/format.js';
 	import {
+		formatEventDescription,
+		formatEventTime,
+		formatSleepGroupDescription,
+		formatSleepGroupTime
+	} from '#lib/format.js';
+	import {
+		groupTimelineEvents,
 		startedBefore,
 		type TimelineRowKey,
 		type TimelineSection
 	} from '#lib/today-view-model.js';
-	import type { EventDetail } from '#lib/types.js';
+	import type { EventDetail, TimelineEvent } from '#lib/types.js';
 	import { t } from '#lib/i18n/state.svelte.js';
 
 	interface Props {
@@ -48,6 +55,13 @@
 	// events implicitly capture to their start element, so pointerleave never fires) — without
 	// this, any small drag-to-scroll that starts on a row reads as a tap and opens Edit.
 	const TAP_MOVE_TOLERANCE_PX = 10;
+
+	// Grouped sleep rows the user has tapped open, keyed `sectionId:groupId`.
+	const expandedGroups = new SvelteSet<string>();
+
+	function toggleGroup(key: string): void {
+		if (!expandedGroups.delete(key)) expandedGroups.add(key);
+	}
 
 	let longPressTrackingRow = $state<TimelineRowKey | null>(null);
 	let longPressTimer: ReturnType<typeof setTimeout> | null = null;
@@ -148,78 +162,108 @@
 
 <svelte:window onpointerdown={handlePointerDown} />
 
+{#snippet eventRow(section: TimelineSection, event: TimelineEvent, nested: boolean)}
+	{@const row = { sectionId: section.id, eventId: event.id }}
+	<div
+		class="timeline-row"
+		class:nested
+		role="listitem"
+		data-event-id={event.id}
+		data-section-id={section.id}
+		onpointerdown={(e) => handleRowPointerDown(row, e)}
+		onpointermove={(e) => handleRowPointerMove(row, e)}
+		onpointerup={() => handleRowPointerUp(row, event.detail.kind)}
+		onpointerleave={() => cancelRowLongPress(row)}
+		onpointercancel={() => cancelRowLongPress(row)}
+	>
+		<span class="timeline-time">
+			<span class="timeline-time-range">{formatEventTime(event)}</span>
+			{#if startedBefore(event, section.date)}
+				<span class="timeline-time-marker">{t().today.timeline.previousDayMarker}</span>
+			{/if}
+		</span>
+		<div class="timeline-icon" style:background={eventIconBackground(event.detail.kind)}>
+			{#if event.detail.kind === 'sleep'}
+				<SleepIcon size={14} />
+			{:else if event.detail.kind === 'breastfeed'}
+				<BreastIcon size={14} color="var(--color-peach)" />
+			{:else if event.detail.kind === 'bottle'}
+				<BottleIcon size={14} />
+			{:else if event.detail.kind === 'vitaminD'}
+				<VitaminDIcon size={14} />
+			{:else}
+				<DiaperIcon size={14} />
+			{/if}
+		</div>
+		{#if isRow(deleteConfirmRow, row)}
+			<div class="timeline-confirm">
+				<span class="timeline-confirm-label">{t().today.timeline.confirmDeletePrompt}</span>
+				<div class="timeline-confirm-actions">
+					<button
+						type="button"
+						class="timeline-confirm-button"
+						onclick={() => onCancelDelete?.()}
+						disabled={isRow(deletePendingRow, row)}
+					>
+						{t().today.timeline.cancelDelete}
+					</button>
+					<button
+						type="button"
+						class="timeline-confirm-button danger"
+						onclick={() => onConfirmDelete?.(row)}
+						disabled={isRow(deletePendingRow, row)}
+					>
+						{isRow(deletePendingRow, row)
+							? t().today.timeline.deleting
+							: t().today.timeline.confirmDelete}
+					</button>
+				</div>
+			</div>
+		{:else}
+			<span class="timeline-description">{formatEventDescription(event.detail)}</span>
+			<Avatar initial={event.loggedByInitial} size={22} background="#34383c" fontSize={10.5} />
+		{/if}
+	</div>
+{/snippet}
+
 {#each sections as section (section.id)}
 	<div class="timeline">
 		<div class="timeline-header">
 			<span class="timeline-title">{sectionHeading(section.id)}</span>
 		</div>
 		<div class="timeline-list">
-			{#each section.events as event (event.id)}
-				{@const row = { sectionId: section.id, eventId: event.id }}
-				<div
-					class="timeline-row"
-					role="listitem"
-					data-event-id={event.id}
-					data-section-id={section.id}
-					onpointerdown={(e) => handleRowPointerDown(row, e)}
-					onpointermove={(e) => handleRowPointerMove(row, e)}
-					onpointerup={() => handleRowPointerUp(row, event.detail.kind)}
-					onpointerleave={() => cancelRowLongPress(row)}
-					onpointercancel={() => cancelRowLongPress(row)}
-				>
-					<span class="timeline-time">
-						<span class="timeline-time-range">{formatEventTime(event)}</span>
-						{#if startedBefore(event, section.date)}
-							<span class="timeline-time-marker">{t().today.timeline.previousDayMarker}</span>
-						{/if}
-					</span>
-					<div class="timeline-icon" style:background={eventIconBackground(event.detail.kind)}>
-						{#if event.detail.kind === 'sleep'}
+			{#each groupTimelineEvents(section.events) as item (item.kind === 'event' ? item.event.id : `group:${item.id}`)}
+				{#if item.kind === 'event'}
+					{@render eventRow(section, item.event, false)}
+				{:else}
+					{@const groupKey = `${section.id}:${item.id}`}
+					<div
+						class="timeline-row timeline-group"
+						role="listitem"
+						data-group-id={item.id}
+						data-section-id={section.id}
+					>
+						<span class="timeline-time">
+							<span class="timeline-time-range">{formatSleepGroupTime(item)}</span>
+						</span>
+						<div class="timeline-icon" style:background={eventIconBackground('sleep')}>
 							<SleepIcon size={14} />
-						{:else if event.detail.kind === 'breastfeed'}
-							<BreastIcon size={14} color="var(--color-peach)" />
-						{:else if event.detail.kind === 'bottle'}
-							<BottleIcon size={14} />
-						{:else if event.detail.kind === 'vitaminD'}
-							<VitaminDIcon size={14} />
-						{:else}
-							<DiaperIcon size={14} />
-						{/if}
-					</div>
-					{#if isRow(deleteConfirmRow, row)}
-						<div class="timeline-confirm">
-							<span class="timeline-confirm-label">{t().today.timeline.confirmDeletePrompt}</span>
-							<div class="timeline-confirm-actions">
-								<button
-									type="button"
-									class="timeline-confirm-button"
-									onclick={() => onCancelDelete?.()}
-									disabled={isRow(deletePendingRow, row)}
-								>
-									{t().today.timeline.cancelDelete}
-								</button>
-								<button
-									type="button"
-									class="timeline-confirm-button danger"
-									onclick={() => onConfirmDelete?.(row)}
-									disabled={isRow(deletePendingRow, row)}
-								>
-									{isRow(deletePendingRow, row)
-										? t().today.timeline.deleting
-										: t().today.timeline.confirmDelete}
-								</button>
-							</div>
 						</div>
-					{:else}
-						<span class="timeline-description">{formatEventDescription(event.detail)}</span>
-						<Avatar
-							initial={event.loggedByInitial}
-							size={22}
-							background="#34383c"
-							fontSize={10.5}
-						/>
+						<button
+							type="button"
+							class="timeline-description timeline-group-toggle"
+							aria-expanded={expandedGroups.has(groupKey)}
+							onclick={() => toggleGroup(groupKey)}
+							>{formatSleepGroupDescription(item.totalMinutes, item.events.length)}</button
+						>
+						<span></span>
+					</div>
+					{#if expandedGroups.has(groupKey)}
+						{#each item.events as member (member.id)}
+							{@render eventRow(section, member, true)}
+						{/each}
 					{/if}
-				</div>
+				{/if}
 			{/each}
 		</div>
 	</div>
@@ -265,6 +309,19 @@
 		user-select: none;
 		-webkit-user-select: none;
 		touch-action: manipulation;
+	}
+
+	.timeline-group-toggle {
+		background: none;
+		border: none;
+		padding: 0;
+		font: inherit;
+		text-align: left;
+		cursor: pointer;
+	}
+
+	.timeline-row.nested {
+		opacity: 0.8;
 	}
 
 	.timeline-row:last-child {

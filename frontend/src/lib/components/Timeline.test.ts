@@ -521,4 +521,35 @@ describe('Timeline', () => {
 			await expect.element(screen.getByRole('button', { name: 'Cancel' })).toBeDisabled();
 		});
 	});
+
+	describe('grouped sleeps', () => {
+		const sleep = (id: string, at: string, endedAt: string, minutes: number) =>
+			event({
+				id,
+				at,
+				endedAt,
+				detail: { kind: 'sleep', durationMinutes: minutes },
+				dayMinutes: minutes
+			});
+		const grouped = () =>
+			sections([
+				'today',
+				[
+					sleep('s2', '2026-07-31T13:25:00Z', '2026-07-31T13:40:00Z', 15),
+					sleep('s1', '2026-07-31T13:00:00Z', '2026-07-31T13:15:00Z', 15),
+					event()
+				]
+			]);
+
+		it('shows one row with the merged range and real sleep total, expandable to the segments', async () => {
+			await render(Timeline, { sections: grouped() });
+			expect(document.querySelector('[data-event-id="s1"]')).toBeNull();
+			const toggle = document.querySelector<HTMLButtonElement>('.timeline-group-toggle');
+			expect(toggle?.textContent).toContain('30');
+			expect(toggle?.getAttribute('aria-expanded')).toBe('false');
+			toggle?.click();
+			await expect.poll(() => document.querySelector('[data-event-id="s1"]')).not.toBeNull();
+			expect(document.querySelector('[data-event-id="s2"]')).not.toBeNull();
+		});
+	});
 });

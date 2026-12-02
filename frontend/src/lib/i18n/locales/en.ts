@@ -261,6 +261,7 @@ export const en = {
 			// A second, smaller line under the range of a session listed under the day after the one
 			// it started on — so its start time doesn't read as this evening's.
 			previousDayMarker: 'prev. day',
+			sleepGroup: (duration: string, count: number) => `${duration} · ${count} sleeps`,
 			// Details column. No event name here — the row's icon names the event, so repeating
 			// "Breastfed"/"Bottle"/"Diaper" in text would just cost width.
 			breastfeed: (
