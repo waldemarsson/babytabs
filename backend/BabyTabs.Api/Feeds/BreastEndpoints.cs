@@ -102,6 +102,13 @@ public static class BreastEndpoints
             return ValidationException.ForField("days", "days must be 7, 30, or 90.").ToProblem();
         }
 
+        // The window and its Stockholm day bounds are computed by date arithmetic that throws
+        // past either end of the calendar; a date that close to it is a malformed request.
+        if (parsedEndDate.DayNumber <= parsedDays || parsedEndDate == DateOnly.MaxValue)
+        {
+            return ValidationException.ForField("endDate", "endDate is out of range.").ToProblem();
+        }
+
         var result = await eventService.GetBreastfeedingHistoryAsync(userId, babyId, parsedEndDate, parsedDays, cancellationToken);
         return await result.ToHttpResultAsync(history =>
             Task.FromResult(Results.Ok(history.Select(ToBreastfeedingDayResponse).ToList())));

@@ -124,6 +124,12 @@ public static class EventEndpoints
             return Results.Unauthorized();
         }
 
+        // JSON allows `null` array entries; refuse them here rather than dereference one below.
+        if (request.Segments?.Any(segment => segment is null) == true)
+        {
+            return ValidationException.ForField("segments", "segments must not contain null entries.").ToProblem();
+        }
+
         var result = await eventService.EditEventAsync(
             userId,
             eventId,
