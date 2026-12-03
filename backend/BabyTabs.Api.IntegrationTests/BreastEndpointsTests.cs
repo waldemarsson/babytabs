@@ -908,6 +908,60 @@ public class BreastEndpointsTests : IClassFixture<AuthApiFactory>
         Assert.True(problem!.Errors.ContainsKey("endDate"));
     }
 
+    /// <summary>A second breastfeed cannot start while the baby's latest one is still running.</summary>
+    [Fact]
+    public async Task StartBreast_Should_Return409_When_TheLatestBreastfeedIsStillRunning()
+    {
+        var (client, babyId) = await SignInWithBabyAsync();
+        var first = await PostWithCsrfAsync(client, $"/api/v1/babies/{babyId}/feeds/breast/start", new { side = "left" });
+        Assert.Equal(HttpStatusCode.OK, first.StatusCode);
+
+        var second = await PostWithCsrfAsync(client, $"/api/v1/babies/{babyId}/feeds/breast/start", new { side = "right" });
+
+        Assert.Equal(HttpStatusCode.Conflict, second.StatusCode);
+        using var scope = _factory.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+        var breastfeeds = await db.Events.CountAsync(ev => ev.BabyId == babyId && ev.Type == EventType.Breast, TestContext.Current.CancellationToken);
+        Assert.Equal(1, breastfeeds);
+    }
+
+    /// <summary>
+    /// An older never-finished breastfeed, superseded by a later session, is no longer shown as
+    /// running anywhere, so it must not block a new start: nothing in the app could finish it.
+    /// </summary>
+    [Fact]
+    public async Task StartBreast_Should_Succeed_When_OnlyAnOlderSupersededBreastfeedIsUnfinished()
+    {
+        var (client, babyId) = await SignInWithBabyAsync();
+        var now = _factory.TimeProvider.GetUtcNow();
+        using (var scope = _factory.Services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+            _ = db.Events.Add(new BabyEvent
+            {
+                BabyId = babyId,
+                Type = EventType.Breast,
+                StartTime = now.AddDays(-3),
+                CreatedByUserId = Guid.NewGuid(),
+                Data = """{"segments":[]}"""
+            });
+            _ = db.Events.Add(new BabyEvent
+            {
+                BabyId = babyId,
+                Type = EventType.Breast,
+                StartTime = now.AddDays(-2),
+                EndTime = now.AddDays(-2).AddMinutes(10),
+                CreatedByUserId = Guid.NewGuid(),
+                Data = """{"segments":[]}"""
+            });
+            _ = await db.SaveChangesAsync(TestContext.Current.CancellationToken);
+        }
+
+        var response = await PostWithCsrfAsync(client, $"/api/v1/babies/{babyId}/feeds/breast/start", new { side = "left" });
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+    }
+
     private async Task<(HttpClient Client, Guid BabyId)> SignInWithBabyAsync()
     {
         var email = $"breast-endpoint-{Guid.NewGuid()}@example.com";

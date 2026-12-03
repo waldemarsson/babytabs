@@ -30,6 +30,7 @@ public static class BreastEndpoints
             .Produces<BreastSessionResponse>()
             .ProducesProblem(StatusCodes.Status403Forbidden)
             .ProducesProblem(StatusCodes.Status404NotFound)
+            .ProducesProblem(StatusCodes.Status409Conflict)
             .ProducesValidationProblem(StatusCodes.Status422UnprocessableEntity);
 
         _ = group.MapPost("/events/{eventId:guid}/feeds/breast/switch", SwitchBreastAsync)

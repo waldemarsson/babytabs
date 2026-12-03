@@ -664,6 +664,15 @@ internal sealed class EfEventService(AppDbContext db, TimeProvider timeProvider,
             return authError;
         }
 
+        // Only the baby's latest breastfeed counts as running: that is the session the Today card
+        // offers to switch, pause and finish. An older never-finished row superseded by a later
+        // session is shown nowhere, so letting it block every new start would be a dead end.
+        var latestBreastfeed = await LatestOfTypeQuery(babyId, EventType.Breast).SingleOrDefaultAsync(ct);
+        if (latestBreastfeed is { EndTime: null })
+        {
+            return new ConflictException("A breastfeed is already running for this baby; finish it first.");
+        }
+
         var startedAt = timeProvider.GetUtcNow();
         var recommendedSide = BreastRecommendation.Recommend(await GetLastCompletedBreastDataAsync(babyId, ct));
         var breastData = new BreastFeedData(
