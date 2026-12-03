@@ -249,6 +249,19 @@ describe('formatEventDescription', () => {
 	])('describes %s without naming it, since the row icon does that', (_label, detail, expected) => {
 		expect(formatEventDescription(detail)).toBe(expected);
 	});
+
+	// A session crossing midnight leads with the day's share, the part the day's totals count.
+	it('leads a midnight-crossing session with its share of the day', () => {
+		expect(formatEventDescription({ kind: 'sleep', durationMinutes: 70 }, 40)).toBe(
+			'40 min (1h 10m)'
+		);
+		expect(
+			formatEventDescription(
+				{ kind: 'breastfeed', durationMinutes: 18, leftMinutes: 10, rightMinutes: 8 },
+				5
+			)
+		).toBe('5 min (18 min) · L10/R8');
+	});
 });
 
 describe('formatEventTime', () => {
@@ -375,6 +388,14 @@ describe('formatFeedTotal', () => {
 describe('Swedish formatting', () => {
 	afterEach(() => {
 		setLocale('en');
+	});
+
+	it('formats a midnight-crossing session’s share of the day', () => {
+		setLocale('sv');
+
+		expect(formatEventDescription({ kind: 'sleep', durationMinutes: 128 }, 102)).toBe(
+			'1 h 42 min (2 h 08 min)'
+		);
 	});
 
 	// The same three inputs the English cases above use, so the two sets can be read side by side.

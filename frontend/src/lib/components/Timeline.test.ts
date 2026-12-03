@@ -346,15 +346,25 @@ describe('Timeline', () => {
 			return row('e1', sectionId).querySelector<HTMLElement>('.timeline-time-marker');
 		}
 
-		it('marks the previous-day start only on the later day’s copy, keeping the full range and duration', async () => {
+		it('marks which way each copy crosses midnight, keeping the full range and duration', async () => {
 			const screen = await render(Timeline, { sections: both });
 
-			// The range itself is unchanged on both copies; only the later day's carries the note.
+			// The range itself is unchanged on both copies; each carries its own direction's note.
 			expect(screen.getByText('22:00–06:00').elements()).toHaveLength(2);
 			expect(marker('today')?.textContent).toBe('prev. day');
-			expect(marker('yesterday')).toBeNull();
+			expect(marker('yesterday')?.textContent).toBe('into today');
 			expect(row('e1', 'today').textContent).toContain('8h');
 			expect(row('e1', 'yesterday').textContent).toContain('8h');
+		});
+
+		// The day's totals count only this share, so without it the row's 8h and the totals disagree.
+		it('leads each copy with its day’s share, keeping the full length alongside', async () => {
+			await render(Timeline, { sections: both });
+
+			const description = (id: TimelineSection['id']) =>
+				row('e1', id).querySelector('.timeline-description')?.textContent;
+			expect(description('today')).toBe('6h (8h)');
+			expect(description('yesterday')).toBe('2h (8h)');
 		});
 
 		// A separate element, not a suffix on the range: inline, it made the shared no-wrap time
@@ -377,6 +387,7 @@ describe('Timeline', () => {
 			await render(Timeline, { sections: both });
 
 			expect(marker('today')?.textContent).toBe('dagen innan');
+			expect(marker('yesterday')?.textContent).toBe('till idag');
 		});
 
 		// A running session has the narrowest range ("22:00 –"), and Swedish the longest note — the
@@ -550,6 +561,20 @@ describe('Timeline', () => {
 			toggle?.click();
 			await expect.poll(() => document.querySelector('[data-event-id="s1"]')).not.toBeNull();
 			expect(document.querySelector('[data-event-id="s2"]')).not.toBeNull();
+		});
+
+		it('marks a group that started the day before', async () => {
+			await render(Timeline, {
+				sections: sections([
+					'today',
+					[
+						sleep('s2', '2026-07-30T23:25:00Z', '2026-07-31T01:00:00Z', 95),
+						sleep('s1', '2026-07-30T21:00:00Z', '2026-07-30T23:15:00Z', 135)
+					]
+				])
+			});
+			const group = document.querySelector<HTMLElement>('[data-group-id="s2"]');
+			expect(group?.querySelector('.timeline-time-marker')?.textContent).toBe('prev. day');
 		});
 	});
 });
