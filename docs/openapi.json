@@ -1,0 +1,4664 @@
+{
+  "openapi": "3.1.1",
+  "info": {
+    "title": "BabyTabs API",
+    "description": "Contract for BabyTabs clients. Authentication is the `babytabs_auth` session cookie set by `POST /api/v1/auth/verify`. Every mutating endpoint also needs the `X-CSRF-TOKEN` header, holding the token from `GET /api/v1/auth/antiforgery` (which also sets the matching antiforgery cookie). Errors are RFC 9457 problem details unless a response says otherwise; field validation failures are `422` with an `errors` map. Instants are ISO-8601 UTC; calendar days (`YYYY-MM-DD`) are Europe/Stockholm days.",
+    "version": "v1"
+  },
+  "paths": {
+    "/api/v1/auth/antiforgery": {
+      "get": {
+        "tags": [
+          "AuthEndpoints"
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AntiforgeryTokenResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/auth/logout": {
+      "post": {
+        "tags": [
+          "AuthEndpoints"
+        ],
+        "parameters": [
+          {
+            "name": "X-CSRF-TOKEN",
+            "in": "header",
+            "description": "Token from `GET /api/v1/auth/antiforgery`, sent together with the antiforgery cookie it set.",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "400": {
+            "description": "Antiforgery token missing or invalid (problem details), or: The request body could not be read, e.g. malformed JSON or an unknown enum value (empty body).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No valid session cookie. Empty body."
+          }
+        },
+        "security": [
+          {
+            "cookieAuth": [ ]
+          }
+        ]
+      }
+    },
+    "/api/v1/auth/me": {
+      "get": {
+        "tags": [
+          "AuthEndpoints"
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MeResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No valid session cookie. Empty body."
+          }
+        },
+        "security": [
+          {
+            "cookieAuth": [ ]
+          }
+        ]
+      },
+      "patch": {
+        "tags": [
+          "AuthEndpoints"
+        ],
+        "parameters": [
+          {
+            "name": "X-CSRF-TOKEN",
+            "in": "header",
+            "description": "Token from `GET /api/v1/auth/antiforgery`, sent together with the antiforgery cookie it set.",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateMeRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MeResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Antiforgery token missing or invalid (problem details), or: The request body could not be read, e.g. malformed JSON or an unknown enum value (empty body).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No valid session cookie. Empty body."
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation failed; `errors` maps each field to its messages.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "cookieAuth": [ ]
+          }
+        ]
+      }
+    },
+    "/api/v1/auth/request-code": {
+      "post": {
+        "tags": [
+          "AuthEndpoints"
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RequestCodeRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "400": {
+            "description": "The request body could not be read, e.g. malformed JSON or an unknown enum value (empty body)."
+          },
+          "422": {
+            "description": "Validation failed; `errors` maps each field to its messages.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limited. The per-client-IP limiter answers with an empty body; the endpoint's own limit answers with problem details.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "Bad Gateway",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/auth/verify": {
+      "post": {
+        "tags": [
+          "AuthEndpoints"
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/VerifyRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MeResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The request body could not be read, e.g. malformed JSON or an unknown enum value (empty body)."
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation failed; `errors` maps each field to its messages.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limited. The per-client-IP limiter answers with an empty body."
+          }
+        }
+      }
+    },
+    "/api/v1/babies": {
+      "post": {
+        "tags": [
+          "BabyEndpoints"
+        ],
+        "parameters": [
+          {
+            "name": "X-CSRF-TOKEN",
+            "in": "header",
+            "description": "Token from `GET /api/v1/auth/antiforgery`, sent together with the antiforgery cookie it set.",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AddBabyRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BabyResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Antiforgery token missing or invalid (problem details), or: The request body could not be read, e.g. malformed JSON or an unknown enum value (empty body).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No valid session cookie. Empty body."
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation failed; `errors` maps each field to its messages.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "cookieAuth": [ ]
+          }
+        ]
+      }
+    },
+    "/api/v1/babies/{babyId}": {
+      "get": {
+        "tags": [
+          "BabyEndpoints"
+        ],
+        "parameters": [
+          {
+            "name": "babyId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BabyResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No valid session cookie. Empty body."
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "cookieAuth": [ ]
+          }
+        ]
+      },
+      "patch": {
+        "tags": [
+          "BabyEndpoints"
+        ],
+        "parameters": [
+          {
+            "name": "babyId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "X-CSRF-TOKEN",
+            "in": "header",
+            "description": "Token from `GET /api/v1/auth/antiforgery`, sent together with the antiforgery cookie it set.",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateBabyRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BabyResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Antiforgery token missing or invalid (problem details), or: The request body could not be read, e.g. malformed JSON or an unknown enum value (empty body).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No valid session cookie. Empty body."
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation failed; `errors` maps each field to its messages.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "cookieAuth": [ ]
+          }
+        ]
+      },
+      "delete": {
+        "tags": [
+          "BabyEndpoints"
+        ],
+        "parameters": [
+          {
+            "name": "babyId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "X-CSRF-TOKEN",
+            "in": "header",
+            "description": "Token from `GET /api/v1/auth/antiforgery`, sent together with the antiforgery cookie it set.",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "400": {
+            "description": "Antiforgery token missing or invalid (problem details), or: The request body could not be read, e.g. malformed JSON or an unknown enum value (empty body).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No valid session cookie. Empty body."
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "cookieAuth": [ ]
+          }
+        ]
+      }
+    },
+    "/api/v1/babies/{babyId}/diapers": {
+      "post": {
+        "tags": [
+          "DiaperEndpoints"
+        ],
+        "parameters": [
+          {
+            "name": "babyId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "X-CSRF-TOKEN",
+            "in": "header",
+            "description": "Token from `GET /api/v1/auth/antiforgery`, sent together with the antiforgery cookie it set.",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LogDiaperRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EventResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Antiforgery token missing or invalid (problem details), or: The request body could not be read, e.g. malformed JSON or an unknown enum value (empty body).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No valid session cookie. Empty body."
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation failed; `errors` maps each field to its messages.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "cookieAuth": [ ]
+          }
+        ]
+      }
+    },
+    "/api/v1/babies/{babyId}/events": {
+      "get": {
+        "tags": [
+          "EventEndpoints"
+        ],
+        "parameters": [
+          {
+            "name": "babyId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "date",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/EventResponse"
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No valid session cookie. Empty body."
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation failed; `errors` maps each field to its messages.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "cookieAuth": [ ]
+          }
+        ]
+      }
+    },
+    "/api/v1/babies/{babyId}/feeds/bottle": {
+      "post": {
+        "tags": [
+          "BottleEndpoints"
+        ],
+        "parameters": [
+          {
+            "name": "babyId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "X-CSRF-TOKEN",
+            "in": "header",
+            "description": "Token from `GET /api/v1/auth/antiforgery`, sent together with the antiforgery cookie it set.",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LogBottleRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EventResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Antiforgery token missing or invalid (problem details), or: The request body could not be read, e.g. malformed JSON or an unknown enum value (empty body).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No valid session cookie. Empty body."
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation failed; `errors` maps each field to its messages.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "cookieAuth": [ ]
+          }
+        ]
+      }
+    },
+    "/api/v1/babies/{babyId}/feeds/breast/history": {
+      "get": {
+        "tags": [
+          "BreastEndpoints"
+        ],
+        "parameters": [
+          {
+            "name": "babyId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "endDate",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "days",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/BreastfeedingDayResponse"
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No valid session cookie. Empty body."
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation failed; `errors` maps each field to its messages.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "cookieAuth": [ ]
+          }
+        ]
+      }
+    },
+    "/api/v1/babies/{babyId}/feeds/breast/recommendation": {
+      "get": {
+        "tags": [
+          "BreastEndpoints"
+        ],
+        "parameters": [
+          {
+            "name": "babyId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BreastRecommendationResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No valid session cookie. Empty body."
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "cookieAuth": [ ]
+          }
+        ]
+      }
+    },
+    "/api/v1/babies/{babyId}/feeds/breast/start": {
+      "post": {
+        "tags": [
+          "BreastEndpoints"
+        ],
+        "parameters": [
+          {
+            "name": "babyId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "X-CSRF-TOKEN",
+            "in": "header",
+            "description": "Token from `GET /api/v1/auth/antiforgery`, sent together with the antiforgery cookie it set.",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/StartBreastRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BreastSessionResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Antiforgery token missing or invalid (problem details), or: The request body could not be read, e.g. malformed JSON or an unknown enum value (empty body).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No valid session cookie. Empty body."
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation failed; `errors` maps each field to its messages.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "cookieAuth": [ ]
+          }
+        ]
+      }
+    },
+    "/api/v1/babies/{babyId}/leaps": {
+      "get": {
+        "tags": [
+          "LeapEndpoints"
+        ],
+        "parameters": [
+          {
+            "name": "babyId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LeapMarksResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No valid session cookie. Empty body."
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "cookieAuth": [ ]
+          }
+        ]
+      }
+    },
+    "/api/v1/babies/{babyId}/leaps/{leapNumber}": {
+      "put": {
+        "tags": [
+          "LeapEndpoints"
+        ],
+        "parameters": [
+          {
+            "name": "babyId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "leapNumber",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          },
+          {
+            "name": "X-CSRF-TOKEN",
+            "in": "header",
+            "description": "Token from `GET /api/v1/auth/antiforgery`, sent together with the antiforgery cookie it set.",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SetLeapMarkRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LeapMarkResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Antiforgery token missing or invalid (problem details), or: The request body could not be read, e.g. malformed JSON or an unknown enum value (empty body).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No valid session cookie. Empty body."
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation failed; `errors` maps each field to its messages.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "cookieAuth": [ ]
+          }
+        ]
+      },
+      "delete": {
+        "tags": [
+          "LeapEndpoints"
+        ],
+        "parameters": [
+          {
+            "name": "babyId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "leapNumber",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          },
+          {
+            "name": "X-CSRF-TOKEN",
+            "in": "header",
+            "description": "Token from `GET /api/v1/auth/antiforgery`, sent together with the antiforgery cookie it set.",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "400": {
+            "description": "Antiforgery token missing or invalid (problem details), or: The request body could not be read, e.g. malformed JSON or an unknown enum value (empty body).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No valid session cookie. Empty body."
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation failed; `errors` maps each field to its messages.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "cookieAuth": [ ]
+          }
+        ]
+      }
+    },
+    "/api/v1/babies/{babyId}/sleep/history": {
+      "get": {
+        "tags": [
+          "SleepEndpoints"
+        ],
+        "parameters": [
+          {
+            "name": "babyId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "endDate",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "days",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/SleepDayResponse"
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No valid session cookie. Empty body."
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation failed; `errors` maps each field to its messages.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "cookieAuth": [ ]
+          }
+        ]
+      }
+    },
+    "/api/v1/babies/{babyId}/sleep/start": {
+      "post": {
+        "tags": [
+          "SleepEndpoints"
+        ],
+        "parameters": [
+          {
+            "name": "babyId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "X-CSRF-TOKEN",
+            "in": "header",
+            "description": "Token from `GET /api/v1/auth/antiforgery`, sent together with the antiforgery cookie it set.",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EventResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Antiforgery token missing or invalid (problem details), or: The request body could not be read, e.g. malformed JSON or an unknown enum value (empty body).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No valid session cookie. Empty body."
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "cookieAuth": [ ]
+          }
+        ]
+      }
+    },
+    "/api/v1/babies/{babyId}/today": {
+      "get": {
+        "tags": [
+          "EventEndpoints"
+        ],
+        "parameters": [
+          {
+            "name": "babyId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "date",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TodayResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No valid session cookie. Empty body."
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation failed; `errors` maps each field to its messages.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "cookieAuth": [ ]
+          }
+        ]
+      }
+    },
+    "/api/v1/babies/{babyId}/vitamin-d": {
+      "post": {
+        "tags": [
+          "VitaminDEndpoints"
+        ],
+        "parameters": [
+          {
+            "name": "babyId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "X-CSRF-TOKEN",
+            "in": "header",
+            "description": "Token from `GET /api/v1/auth/antiforgery`, sent together with the antiforgery cookie it set.",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EventResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Antiforgery token missing or invalid (problem details), or: The request body could not be read, e.g. malformed JSON or an unknown enum value (empty body).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No valid session cookie. Empty body."
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "cookieAuth": [ ]
+          }
+        ]
+      }
+    },
+    "/api/v1/babies/{babyId}/weights": {
+      "post": {
+        "tags": [
+          "WeightEndpoints"
+        ],
+        "parameters": [
+          {
+            "name": "babyId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "X-CSRF-TOKEN",
+            "in": "header",
+            "description": "Token from `GET /api/v1/auth/antiforgery`, sent together with the antiforgery cookie it set.",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LogWeightRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WeightResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Antiforgery token missing or invalid (problem details), or: The request body could not be read, e.g. malformed JSON or an unknown enum value (empty body).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No valid session cookie. Empty body."
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation failed; `errors` maps each field to its messages.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "cookieAuth": [ ]
+          }
+        ]
+      },
+      "get": {
+        "tags": [
+          "WeightEndpoints"
+        ],
+        "parameters": [
+          {
+            "name": "babyId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/WeightResponse"
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No valid session cookie. Empty body."
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "cookieAuth": [ ]
+          }
+        ]
+      }
+    },
+    "/api/v1/events/{eventId}": {
+      "delete": {
+        "tags": [
+          "EventEndpoints"
+        ],
+        "parameters": [
+          {
+            "name": "eventId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "X-CSRF-TOKEN",
+            "in": "header",
+            "description": "Token from `GET /api/v1/auth/antiforgery`, sent together with the antiforgery cookie it set.",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "400": {
+            "description": "Antiforgery token missing or invalid (problem details), or: The request body could not be read, e.g. malformed JSON or an unknown enum value (empty body).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No valid session cookie. Empty body."
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "cookieAuth": [ ]
+          }
+        ]
+      },
+      "patch": {
+        "tags": [
+          "EventEndpoints"
+        ],
+        "parameters": [
+          {
+            "name": "eventId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "X-CSRF-TOKEN",
+            "in": "header",
+            "description": "Token from `GET /api/v1/auth/antiforgery`, sent together with the antiforgery cookie it set.",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EditEventRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EventResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Antiforgery token missing or invalid (problem details), or: The request body could not be read, e.g. malformed JSON or an unknown enum value (empty body).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No valid session cookie. Empty body."
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation failed; `errors` maps each field to its messages.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "cookieAuth": [ ]
+          }
+        ]
+      }
+    },
+    "/api/v1/events/{eventId}/feeds/breast/finish": {
+      "post": {
+        "tags": [
+          "BreastEndpoints"
+        ],
+        "parameters": [
+          {
+            "name": "eventId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "X-CSRF-TOKEN",
+            "in": "header",
+            "description": "Token from `GET /api/v1/auth/antiforgery`, sent together with the antiforgery cookie it set.",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EventResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Antiforgery token missing or invalid (problem details), or: The request body could not be read, e.g. malformed JSON or an unknown enum value (empty body).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No valid session cookie. Empty body."
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "cookieAuth": [ ]
+          }
+        ]
+      }
+    },
+    "/api/v1/events/{eventId}/feeds/breast/pause": {
+      "post": {
+        "tags": [
+          "BreastEndpoints"
+        ],
+        "parameters": [
+          {
+            "name": "eventId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "X-CSRF-TOKEN",
+            "in": "header",
+            "description": "Token from `GET /api/v1/auth/antiforgery`, sent together with the antiforgery cookie it set.",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BreastSessionResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Antiforgery token missing or invalid (problem details), or: The request body could not be read, e.g. malformed JSON or an unknown enum value (empty body).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No valid session cookie. Empty body."
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "cookieAuth": [ ]
+          }
+        ]
+      }
+    },
+    "/api/v1/events/{eventId}/feeds/breast/resume": {
+      "post": {
+        "tags": [
+          "BreastEndpoints"
+        ],
+        "parameters": [
+          {
+            "name": "eventId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "X-CSRF-TOKEN",
+            "in": "header",
+            "description": "Token from `GET /api/v1/auth/antiforgery`, sent together with the antiforgery cookie it set.",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BreastSessionResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Antiforgery token missing or invalid (problem details), or: The request body could not be read, e.g. malformed JSON or an unknown enum value (empty body).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No valid session cookie. Empty body."
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "cookieAuth": [ ]
+          }
+        ]
+      }
+    },
+    "/api/v1/events/{eventId}/feeds/breast/switch": {
+      "post": {
+        "tags": [
+          "BreastEndpoints"
+        ],
+        "parameters": [
+          {
+            "name": "eventId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "X-CSRF-TOKEN",
+            "in": "header",
+            "description": "Token from `GET /api/v1/auth/antiforgery`, sent together with the antiforgery cookie it set.",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BreastSessionResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Antiforgery token missing or invalid (problem details), or: The request body could not be read, e.g. malformed JSON or an unknown enum value (empty body).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No valid session cookie. Empty body."
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "cookieAuth": [ ]
+          }
+        ]
+      }
+    },
+    "/api/v1/events/{eventId}/sleep/stop": {
+      "post": {
+        "tags": [
+          "SleepEndpoints"
+        ],
+        "parameters": [
+          {
+            "name": "eventId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "X-CSRF-TOKEN",
+            "in": "header",
+            "description": "Token from `GET /api/v1/auth/antiforgery`, sent together with the antiforgery cookie it set.",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EventResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Antiforgery token missing or invalid (problem details), or: The request body could not be read, e.g. malformed JSON or an unknown enum value (empty body).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No valid session cookie. Empty body."
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "cookieAuth": [ ]
+          }
+        ]
+      }
+    },
+    "/api/v1/health/live": {
+      "get": {
+        "tags": [
+          "Health"
+        ],
+        "summary": "Liveness: the process is up. Anonymous and free of database work.",
+        "responses": {
+          "200": {
+            "description": "Healthy",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Unhealthy",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/health/ready": {
+      "get": {
+        "tags": [
+          "Health"
+        ],
+        "summary": "Readiness: the database is reachable.",
+        "responses": {
+          "200": {
+            "description": "Healthy",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Unhealthy",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/households": {
+      "post": {
+        "tags": [
+          "HouseholdEndpoints"
+        ],
+        "parameters": [
+          {
+            "name": "X-CSRF-TOKEN",
+            "in": "header",
+            "description": "Token from `GET /api/v1/auth/antiforgery`, sent together with the antiforgery cookie it set.",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HouseholdResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Antiforgery token missing or invalid (problem details), or: The request body could not be read, e.g. malformed JSON or an unknown enum value (empty body).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No valid session cookie. Empty body."
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "cookieAuth": [ ]
+          }
+        ]
+      },
+      "delete": {
+        "tags": [
+          "HouseholdEndpoints"
+        ],
+        "parameters": [
+          {
+            "name": "X-CSRF-TOKEN",
+            "in": "header",
+            "description": "Token from `GET /api/v1/auth/antiforgery`, sent together with the antiforgery cookie it set.",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "400": {
+            "description": "Antiforgery token missing or invalid (problem details), or: The request body could not be read, e.g. malformed JSON or an unknown enum value (empty body).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No valid session cookie. Empty body."
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "cookieAuth": [ ]
+          }
+        ]
+      }
+    },
+    "/api/v1/households/current": {
+      "get": {
+        "tags": [
+          "HouseholdEndpoints"
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HouseholdResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No valid session cookie. Empty body."
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "cookieAuth": [ ]
+          }
+        ]
+      }
+    },
+    "/api/v1/households/current/preferences": {
+      "put": {
+        "tags": [
+          "HouseholdEndpoints"
+        ],
+        "parameters": [
+          {
+            "name": "X-CSRF-TOKEN",
+            "in": "header",
+            "description": "Token from `GET /api/v1/auth/antiforgery`, sent together with the antiforgery cookie it set.",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/HouseholdPreferencesRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HouseholdResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Antiforgery token missing or invalid (problem details), or: The request body could not be read, e.g. malformed JSON or an unknown enum value (empty body).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No valid session cookie. Empty body."
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation failed; `errors` maps each field to its messages.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "cookieAuth": [ ]
+          }
+        ]
+      }
+    },
+    "/api/v1/households/invite": {
+      "post": {
+        "tags": [
+          "HouseholdEndpoints"
+        ],
+        "parameters": [
+          {
+            "name": "X-CSRF-TOKEN",
+            "in": "header",
+            "description": "Token from `GET /api/v1/auth/antiforgery`, sent together with the antiforgery cookie it set.",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InviteCodeResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Antiforgery token missing or invalid (problem details), or: The request body could not be read, e.g. malformed JSON or an unknown enum value (empty body).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No valid session cookie. Empty body."
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "cookieAuth": [ ]
+          }
+        ]
+      }
+    },
+    "/api/v1/households/join": {
+      "post": {
+        "tags": [
+          "HouseholdEndpoints"
+        ],
+        "parameters": [
+          {
+            "name": "X-CSRF-TOKEN",
+            "in": "header",
+            "description": "Token from `GET /api/v1/auth/antiforgery`, sent together with the antiforgery cookie it set.",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/JoinHouseholdRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HouseholdResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Antiforgery token missing or invalid (problem details), or: The request body could not be read, e.g. malformed JSON or an unknown enum value (empty body).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No valid session cookie. Empty body."
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "cookieAuth": [ ]
+          }
+        ]
+      }
+    },
+    "/api/v1/households/leave": {
+      "post": {
+        "tags": [
+          "HouseholdEndpoints"
+        ],
+        "parameters": [
+          {
+            "name": "X-CSRF-TOKEN",
+            "in": "header",
+            "description": "Token from `GET /api/v1/auth/antiforgery`, sent together with the antiforgery cookie it set.",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "400": {
+            "description": "Antiforgery token missing or invalid (problem details), or: The request body could not be read, e.g. malformed JSON or an unknown enum value (empty body).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No valid session cookie. Empty body."
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "cookieAuth": [ ]
+          }
+        ]
+      }
+    },
+    "/api/v1/households/members/{userId}": {
+      "delete": {
+        "tags": [
+          "HouseholdEndpoints"
+        ],
+        "parameters": [
+          {
+            "name": "userId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "X-CSRF-TOKEN",
+            "in": "header",
+            "description": "Token from `GET /api/v1/auth/antiforgery`, sent together with the antiforgery cookie it set.",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "400": {
+            "description": "Antiforgery token missing or invalid (problem details), or: The request body could not be read, e.g. malformed JSON or an unknown enum value (empty body).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No valid session cookie. Empty body."
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "cookieAuth": [ ]
+          }
+        ]
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "AddBabyRequest": {
+        "required": [
+          "name",
+          "birthDate",
+          "avatarColor"
+        ],
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "description": "Baby name."
+          },
+          "birthDate": {
+            "type": "string",
+            "description": "Baby birth date.",
+            "format": "date"
+          },
+          "dueDate": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Expected due date. Optional — omit or send null when not known.",
+            "format": "date"
+          },
+          "avatarColor": {
+            "description": "Baby avatar swatch.",
+            "$ref": "#/components/schemas/AvatarColor"
+          }
+        },
+        "description": "Request body for `POST /babies`."
+      },
+      "AntiforgeryTokenResponse": {
+        "required": [
+          "token"
+        ],
+        "type": "object",
+        "properties": {
+          "token": {
+            "type": "string",
+            "description": "The antiforgery request token to send in the X-CSRF-TOKEN header."
+          }
+        },
+        "description": "Response body for `GET /auth/antiforgery`."
+      },
+      "AvatarColor": {
+        "enum": [
+          "sage",
+          "peach",
+          "blue",
+          "lavender"
+        ],
+        "description": "Avatar palette for baby profile circles."
+      },
+      "BabyResponse": {
+        "required": [
+          "id",
+          "name",
+          "birthDate",
+          "dueDate",
+          "avatarColor"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "Baby id.",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string",
+            "description": "Baby name."
+          },
+          "birthDate": {
+            "type": "string",
+            "description": "Birth date.",
+            "format": "date"
+          },
+          "dueDate": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Expected due date, or null when none was supplied.",
+            "format": "date"
+          },
+          "avatarColor": {
+            "description": "Avatar swatch.",
+            "$ref": "#/components/schemas/AvatarColor"
+          }
+        },
+        "description": "Response body for a baby read/mutation operation."
+      },
+      "BreastfeedingDayResponse": {
+        "required": [
+          "date",
+          "totalMinutes"
+        ],
+        "type": "object",
+        "properties": {
+          "date": {
+            "type": "string",
+            "description": "The Stockholm calendar day this total covers.",
+            "format": "date"
+          },
+          "totalMinutes": {
+            "type": "integer",
+            "description": "Completed breastfeed segment time falling inside\n    Date (a segment crossing midnight is split between the days), in whole\n    minutes; zero for a day with no completed segments.",
+            "format": "int32"
+          }
+        },
+        "description": "Response body for one day of `GET /babies/{babyId}/feeds/breast/history`."
+      },
+      "BreastRecommendationResponse": {
+        "required": [
+          "side"
+        ],
+        "type": "object",
+        "properties": {
+          "side": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Recommended side, or `null` when no recommendation exists."
+          }
+        },
+        "description": "Response body for breastfeed recommendation endpoint."
+      },
+      "BreastSegmentResponse": {
+        "required": [
+          "side",
+          "startedAt",
+          "endedAt"
+        ],
+        "type": "object",
+        "properties": {
+          "side": {
+            "type": "string",
+            "description": "`\"left\"` or `\"right\"`."
+          },
+          "startedAt": {
+            "type": "string",
+            "description": "When this segment started.",
+            "format": "date-time"
+          },
+          "endedAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "When it ended; `null` while it is the open segment of an\n    active session.",
+            "format": "date-time"
+          }
+        },
+        "description": "One side segment within a breastfeeding session."
+      },
+      "BreastSessionResponse": {
+        "required": [
+          "eventId",
+          "isActive",
+          "leftMinutes",
+          "rightMinutes",
+          "currentSide",
+          "currentSideStartedAt",
+          "isPaused"
+        ],
+        "type": "object",
+        "properties": {
+          "eventId": {
+            "type": "string",
+            "description": "Breastfeed event id.",
+            "format": "uuid"
+          },
+          "isActive": {
+            "type": "boolean",
+            "description": "Whether the session is still active."
+          },
+          "leftMinutes": {
+            "type": "integer",
+            "description": "Accumulated closed-segment minutes on the left side.",
+            "format": "int32"
+          },
+          "rightMinutes": {
+            "type": "integer",
+            "description": "Accumulated closed-segment minutes on the right side.",
+            "format": "int32"
+          },
+          "currentSide": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The side the session is on while active, or `null` when\n    not active."
+          },
+          "currentSideStartedAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Current open segment start time; `null` while\n    paused or when not active.",
+            "format": "date-time"
+          },
+          "isPaused": {
+            "type": "boolean",
+            "description": "Whether the session is active but currently paused (no open segment)."
+          }
+        },
+        "description": "Response body for breastfeed start/switch endpoints."
+      },
+      "DiaperCountsResponse": {
+        "required": [
+          "total",
+          "pee",
+          "poop",
+          "empty"
+        ],
+        "type": "object",
+        "properties": {
+          "total": {
+            "type": "integer",
+            "description": "All diaper events logged today.",
+            "format": "int32"
+          },
+          "pee": {
+            "type": "integer",
+            "description": "Diapers where pee was true (includes \"both\").",
+            "format": "int32"
+          },
+          "poop": {
+            "type": "integer",
+            "description": "Diapers where poop was true (includes \"both\").",
+            "format": "int32"
+          },
+          "empty": {
+            "type": "integer",
+            "description": "Diapers where neither pee nor poop was true.",
+            "format": "int32"
+          }
+        },
+        "description": "Today's diaper tallies."
+      },
+      "DiaperSize": {
+        "enum": [
+          "small",
+          "large",
+          null
+        ]
+      },
+      "DiaperSummaryResponse": {
+        "required": [
+          "diaperType",
+          "size",
+          "at"
+        ],
+        "type": "object",
+        "properties": {
+          "diaperType": {
+            "type": "string",
+            "description": "One of `\"pee\"`, `\"poop\"`, `\"both\"`, `\"empty\"`."
+          },
+          "size": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "description": "The content amount, or `null` for an empty diaper.",
+                "$ref": "#/components/schemas/DiaperSize"
+              }
+            ]
+          },
+          "at": {
+            "type": "string",
+            "description": "When the diaper was changed.",
+            "format": "date-time"
+          }
+        },
+        "description": "Latest diaper event payload."
+      },
+      "EditEventRequest": {
+        "type": "object",
+        "properties": {
+          "startTime": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "New start time for sleep events; `null` leaves unchanged.",
+            "format": "date-time"
+          },
+          "endTime": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "New end time for completed sleep events; `null` leaves unchanged.",
+            "format": "date-time"
+          },
+          "notes": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Updated notes; string string.Empty clears the value."
+          },
+          "pee": {
+            "type": [
+              "null",
+              "boolean"
+            ],
+            "description": "Updated diaper pee value for diaper events; `null` leaves unchanged."
+          },
+          "poop": {
+            "type": [
+              "null",
+              "boolean"
+            ],
+            "description": "Updated diaper poop value for diaper events; `null` leaves unchanged."
+          },
+          "size": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "description": "Updated diaper size for diaper events; `null` leaves unchanged unless the final diaper is empty.",
+                "$ref": "#/components/schemas/DiaperSize"
+              }
+            ]
+          },
+          "amountMl": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "description": "Updated bottle amount for bottle-feed events; `null` leaves unchanged.",
+            "format": "int32"
+          },
+          "measuredOn": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Updated measurement date for weight events; `null` leaves unchanged.",
+            "format": "date"
+          },
+          "grams": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "description": "Updated weight in grams for weight events; `null` leaves unchanged.",
+            "format": "int32"
+          },
+          "segments": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/EditSegmentRequest"
+            },
+            "description": "Replacement segment list for a completed breastfeed event, which also\n    re-derives that event's start and end; `null` leaves unchanged. A breastfeed's\n    timing is edited only through this list — StartTime and\n    EndTime are rejected for every feed."
+          }
+        },
+        "description": "Request body for `PATCH /events/{eventId}`."
+      },
+      "EditSegmentRequest": {
+        "required": [
+          "side",
+          "startedAt"
+        ],
+        "type": "object",
+        "properties": {
+          "side": {
+            "type": "string",
+            "description": "`\"left\"` or `\"right\"`."
+          },
+          "startedAt": {
+            "type": "string",
+            "description": "When this segment started.",
+            "format": "date-time"
+          },
+          "endedAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "When it ended. Nullable on the wire only so that omitting it fails\n    validation with a message naming the offending segment, rather than failing deserialization\n    with a framework error the caregiver can do nothing with — every submitted segment must be\n    closed.",
+            "format": "date-time"
+          }
+        },
+        "description": "One segment within IReadOnlyList&lt;EditSegmentRequest&gt;? EditEventRequest.Segments."
+      },
+      "EventDetailResponse": {
+        "required": [
+          "kind"
+        ],
+        "type": "object",
+        "anyOf": [
+          {
+            "$ref": "#/components/schemas/EventDetailResponseSleepDetailResponse"
+          },
+          {
+            "$ref": "#/components/schemas/EventDetailResponseBottleDetailResponse"
+          },
+          {
+            "$ref": "#/components/schemas/EventDetailResponseBreastfeedDetailResponse"
+          },
+          {
+            "$ref": "#/components/schemas/EventDetailResponseDiaperDetailResponse"
+          },
+          {
+            "$ref": "#/components/schemas/EventDetailResponseWeightDetailResponse"
+          },
+          {
+            "$ref": "#/components/schemas/EventDetailResponseVitaminDDetailResponse"
+          }
+        ],
+        "description": "Base type for a timeline entry's type-specific display detail, discriminated by `kind`.",
+        "discriminator": {
+          "propertyName": "kind",
+          "mapping": {
+            "sleep": "#/components/schemas/EventDetailResponseSleepDetailResponse",
+            "bottle": "#/components/schemas/EventDetailResponseBottleDetailResponse",
+            "breastfeed": "#/components/schemas/EventDetailResponseBreastfeedDetailResponse",
+            "diaper": "#/components/schemas/EventDetailResponseDiaperDetailResponse",
+            "weight": "#/components/schemas/EventDetailResponseWeightDetailResponse",
+            "vitaminD": "#/components/schemas/EventDetailResponseVitaminDDetailResponse"
+          }
+        }
+      },
+      "EventDetailResponseBottleDetailResponse": {
+        "required": [
+          "amountMl"
+        ],
+        "properties": {
+          "kind": {
+            "enum": [
+              "bottle"
+            ],
+            "type": "string"
+          },
+          "amountMl": {
+            "type": "integer",
+            "description": "Bottle amount in milliliters.",
+            "format": "int32"
+          }
+        },
+        "description": "Bottle feed timeline detail."
+      },
+      "EventDetailResponseBreastfeedDetailResponse": {
+        "required": [
+          "durationMinutes",
+          "leftMinutes",
+          "rightMinutes",
+          "isActive",
+          "segments"
+        ],
+        "properties": {
+          "kind": {
+            "enum": [
+              "breastfeed"
+            ],
+            "type": "string"
+          },
+          "durationMinutes": {
+            "type": "integer",
+            "description": "Total elapsed/session minutes across both sides.",
+            "format": "int32"
+          },
+          "leftMinutes": {
+            "type": "integer",
+            "description": "Minutes on the left side.",
+            "format": "int32"
+          },
+          "rightMinutes": {
+            "type": "integer",
+            "description": "Minutes on the right side.",
+            "format": "int32"
+          },
+          "isActive": {
+            "type": "boolean",
+            "description": "Whether the session is still ongoing."
+          },
+          "segments": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/BreastSegmentResponse"
+            },
+            "description": "The session's side segments, oldest first, so a client can prefill the\n    edit screen without a second fetch. The minute totals above can't be reversed back into\n    segments — they say nothing about ordering or where the pauses fell."
+          }
+        },
+        "description": "Breastfeed timeline detail."
+      },
+      "EventDetailResponseDiaperDetailResponse": {
+        "required": [
+          "diaperType",
+          "size"
+        ],
+        "properties": {
+          "kind": {
+            "enum": [
+              "diaper"
+            ],
+            "type": "string"
+          },
+          "diaperType": {
+            "type": "string",
+            "description": "One of `\"pee\"`, `\"poop\"`, `\"both\"`, `\"empty\"`."
+          },
+          "size": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "description": "The content amount, or `null` for an empty diaper.",
+                "$ref": "#/components/schemas/DiaperSize"
+              }
+            ]
+          }
+        },
+        "description": "Diaper timeline detail."
+      },
+      "EventDetailResponseSleepDetailResponse": {
+        "required": [
+          "durationMinutes",
+          "isActive"
+        ],
+        "properties": {
+          "kind": {
+            "enum": [
+              "sleep"
+            ],
+            "type": "string"
+          },
+          "durationMinutes": {
+            "type": "integer",
+            "description": "Elapsed/total minutes.",
+            "format": "int32"
+          },
+          "isActive": {
+            "type": "boolean",
+            "description": "Whether the sleep session is still ongoing."
+          }
+        },
+        "description": "Sleep timeline detail."
+      },
+      "EventDetailResponseVitaminDDetailResponse": {
+        "required": [
+          "drops"
+        ],
+        "properties": {
+          "kind": {
+            "enum": [
+              "vitaminD"
+            ],
+            "type": "string"
+          },
+          "drops": {
+            "type": "integer",
+            "description": "The number of drops given.",
+            "format": "int32"
+          }
+        },
+        "description": "Vitamin D timeline detail."
+      },
+      "EventDetailResponseWeightDetailResponse": {
+        "required": [
+          "grams"
+        ],
+        "properties": {
+          "kind": {
+            "enum": [
+              "weight"
+            ],
+            "type": "string"
+          },
+          "grams": {
+            "type": "integer",
+            "description": "The measured weight in grams.",
+            "format": "int32"
+          }
+        },
+        "description": "Weight detail. Only ever reached via the `PATCH /events/{id}` response — weight\n    never appears on the Today day timeline."
+      },
+      "EventResponse": {
+        "required": [
+          "id",
+          "type",
+          "startTime",
+          "endTime",
+          "notes",
+          "detail",
+          "loggedByName",
+          "dayMinutes"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "Event id.",
+            "format": "uuid"
+          },
+          "type": {
+            "description": "Event kind.",
+            "$ref": "#/components/schemas/EventType"
+          },
+          "startTime": {
+            "type": "string",
+            "description": "Start timestamp.",
+            "format": "date-time"
+          },
+          "endTime": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "End timestamp; `null` if still active.",
+            "format": "date-time"
+          },
+          "notes": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Optional free-text note."
+          },
+          "detail": {
+            "description": "Type-specific display detail.",
+            "$ref": "#/components/schemas/EventDetailResponse"
+          },
+          "loggedByName": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Display name of the user who created the event, when available."
+          },
+          "dayMinutes": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "description": "Minutes of this event inside the requested day — served only by\n    `GET /babies/{babyId}/events?date=`, and only for sleep and breastfeed (a midnight-crossing\n    session is listed on each day it overlaps with that day's share). `null` for\n    instant kinds and on every mutation response.",
+            "format": "int32"
+          }
+        },
+        "description": "A single timeline entry (mvp.md §13.2 example)."
+      },
+      "EventType": {
+        "enum": [
+          "sleep",
+          "bottle",
+          "breast",
+          "diaper",
+          "weight",
+          "vitaminD"
+        ],
+        "description": "Discriminates the kind of a logged BabyEvent. Stored lowercase in Postgres\n            (see the EF conversion in `AppDbContext`) per the events-table stable contract."
+      },
+      "FeedSummaryResponse": {
+        "required": [
+          "kind"
+        ],
+        "type": "object",
+        "anyOf": [
+          {
+            "$ref": "#/components/schemas/FeedSummaryResponseBottleFeedSummaryResponse"
+          },
+          {
+            "$ref": "#/components/schemas/FeedSummaryResponseBreastFeedSummaryResponse"
+          }
+        ],
+        "description": "Base type for the latest feed event payload, discriminated by `kind`.",
+        "discriminator": {
+          "propertyName": "kind",
+          "mapping": {
+            "bottle": "#/components/schemas/FeedSummaryResponseBottleFeedSummaryResponse",
+            "breastfeed": "#/components/schemas/FeedSummaryResponseBreastFeedSummaryResponse"
+          }
+        }
+      },
+      "FeedSummaryResponseBottleFeedSummaryResponse": {
+        "required": [
+          "amountMl",
+          "at"
+        ],
+        "properties": {
+          "kind": {
+            "enum": [
+              "bottle"
+            ],
+            "type": "string"
+          },
+          "amountMl": {
+            "type": "integer",
+            "description": "Bottle amount in milliliters.",
+            "format": "int32"
+          },
+          "at": {
+            "type": "string",
+            "description": "Feed start timestamp.",
+            "format": "date-time"
+          }
+        },
+        "description": "A completed bottle feed."
+      },
+      "FeedSummaryResponseBreastFeedSummaryResponse": {
+        "required": [
+          "eventId",
+          "isActive",
+          "leftMinutes",
+          "rightMinutes",
+          "currentSide",
+          "currentSideStartedAt",
+          "isPaused",
+          "at"
+        ],
+        "properties": {
+          "kind": {
+            "enum": [
+              "breastfeed"
+            ],
+            "type": "string"
+          },
+          "eventId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The event id for this session, or `null` when unavailable.",
+            "format": "uuid"
+          },
+          "isActive": {
+            "type": "boolean",
+            "description": "Whether the session is still ongoing."
+          },
+          "leftMinutes": {
+            "type": "integer",
+            "description": "Total minutes on the left side across closed segments so far.",
+            "format": "int32"
+          },
+          "rightMinutes": {
+            "type": "integer",
+            "description": "Total minutes on the right side across closed segments so far.",
+            "format": "int32"
+          },
+          "currentSide": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The side the session is on whenever IsActive is\n    `true`, or `null` when not active."
+          },
+          "currentSideStartedAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "When the currently open segment started, so the frontend can\n    render live elapsed time; `null` while paused or when not active.",
+            "format": "date-time"
+          },
+          "isPaused": {
+            "type": "boolean",
+            "description": "Whether the session is active but currently paused (no open segment)."
+          },
+          "at": {
+            "type": "string",
+            "description": "Feed start timestamp.",
+            "format": "date-time"
+          }
+        },
+        "description": "A breastfeeding session, completed or active."
+      },
+      "HouseholdBabyResponse": {
+        "required": [
+          "id",
+          "name",
+          "birthDate",
+          "avatarColor"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "Baby id.",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string",
+            "description": "Baby name."
+          },
+          "birthDate": {
+            "type": "string",
+            "description": "Baby birth date.",
+            "format": "date"
+          },
+          "avatarColor": {
+            "description": "Baby avatar color.",
+            "$ref": "#/components/schemas/AvatarColor"
+          }
+        },
+        "description": "Baby payload as embedded in household responses."
+      },
+      "HouseholdPreferencesRequest": {
+        "required": [
+          "trackSleep",
+          "trackFeed",
+          "trackDiaper",
+          "trackVitaminD",
+          "trackDevelopment",
+          "vitaminDWarningEnabled",
+          "vitaminDWarningHour"
+        ],
+        "type": "object",
+        "properties": {
+          "trackSleep": {
+            "type": "boolean",
+            "description": "Whether sleep is offered on the home screen."
+          },
+          "trackFeed": {
+            "type": "boolean",
+            "description": "Whether feeds are offered on the home screen."
+          },
+          "trackDiaper": {
+            "type": "boolean",
+            "description": "Whether diapers are offered on the home screen."
+          },
+          "trackVitaminD": {
+            "type": "boolean",
+            "description": "Whether vitamin D is offered on the home screen."
+          },
+          "trackDevelopment": {
+            "type": "boolean",
+            "description": "Whether the development notes and leaps are offered at all."
+          },
+          "vitaminDWarningEnabled": {
+            "type": "boolean",
+            "description": "Whether an unlogged dose warns at all."
+          },
+          "vitaminDWarningHour": {
+            "type": "integer",
+            "description": "Clock hour from which an unlogged dose is flagged late.",
+            "format": "int32"
+          }
+        },
+        "description": "Request body for `PUT /households/current/preferences`. A full replacement rather than a\npatch: the client always holds the complete set, and last-write-wins is easier to reason about\nwhen two caregivers edit at once."
+      },
+      "HouseholdPreferencesResponse": {
+        "required": [
+          "trackSleep",
+          "trackFeed",
+          "trackDiaper",
+          "trackVitaminD",
+          "trackDevelopment",
+          "vitaminDWarningEnabled",
+          "vitaminDWarningHour"
+        ],
+        "type": "object",
+        "properties": {
+          "trackSleep": {
+            "type": "boolean",
+            "description": "Whether sleep is offered on the home screen."
+          },
+          "trackFeed": {
+            "type": "boolean",
+            "description": "Whether feeds are offered on the home screen."
+          },
+          "trackDiaper": {
+            "type": "boolean",
+            "description": "Whether diapers are offered on the home screen."
+          },
+          "trackVitaminD": {
+            "type": "boolean",
+            "description": "Whether vitamin D is offered on the home screen."
+          },
+          "trackDevelopment": {
+            "type": "boolean",
+            "description": "Whether the development notes and leaps are offered at all."
+          },
+          "vitaminDWarningEnabled": {
+            "type": "boolean",
+            "description": "Whether an unlogged dose warns at all."
+          },
+          "vitaminDWarningHour": {
+            "type": "integer",
+            "description": "Clock hour from which an unlogged dose is flagged late.",
+            "format": "int32"
+          }
+        },
+        "description": "Tracking preferences as carried on a household read/mutation response. Embedded in\nHouseholdResponse rather than served from its own endpoint so the client's home\nscreen gets them on a request it already makes."
+      },
+      "HouseholdResponse": {
+        "required": [
+          "id",
+          "inviteCode",
+          "members",
+          "babies",
+          "preferences"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "Household id.",
+            "format": "uuid"
+          },
+          "inviteCode": {
+            "type": "string",
+            "description": "Current invite code."
+          },
+          "members": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/MemberResponse"
+            },
+            "description": "Household members."
+          },
+          "babies": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/HouseholdBabyResponse"
+            },
+            "description": "Household babies."
+          },
+          "preferences": {
+            "description": "What the household tracks, and its vitamin D warning settings.",
+            "$ref": "#/components/schemas/HouseholdPreferencesResponse"
+          }
+        },
+        "description": "Response body for a household read/mutation operation."
+      },
+      "HouseholdSummaryResponse": {
+        "required": [
+          "id",
+          "memberCount",
+          "babyCount"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "Household id.",
+            "format": "uuid"
+          },
+          "memberCount": {
+            "type": "integer",
+            "description": "Number of members in the household.",
+            "format": "int32"
+          },
+          "babyCount": {
+            "type": "integer",
+            "description": "Number of babies in the household.",
+            "format": "int32"
+          }
+        },
+        "description": "Lightweight household summary embedded in MeResponse."
+      },
+      "HttpValidationProblemDetails": {
+        "type": "object",
+        "properties": {
+          "type": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "title": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "status": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          },
+          "detail": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "instance": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "errors": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            }
+          }
+        }
+      },
+      "InviteCodeResponse": {
+        "required": [
+          "inviteCode"
+        ],
+        "type": "object",
+        "properties": {
+          "inviteCode": {
+            "type": "string",
+            "description": "The new invite code."
+          }
+        },
+        "description": "Response body for an invite-code rotation."
+      },
+      "JoinHouseholdRequest": {
+        "required": [
+          "code"
+        ],
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string",
+            "description": "Household invite code."
+          }
+        },
+        "description": "Request body for `POST /households/join`."
+      },
+      "LeapMark": {
+        "enum": [
+          "inProgress",
+          "completed"
+        ],
+        "description": "A caregiver's own judgement about a development leap, which overrides whatever the client's\nage-derived window says. Stored as a string (see the EF conversion in `AppDbContext`) so\nthe persisted value stays readable and reordering the enum can never re-label existing rows."
+      },
+      "LeapMarkResponse": {
+        "required": [
+          "leapNumber",
+          "mark",
+          "markedAt",
+          "markedByName"
+        ],
+        "type": "object",
+        "properties": {
+          "leapNumber": {
+            "type": "integer",
+            "description": "Which leap in the catalogue, 1–10.",
+            "format": "int32"
+          },
+          "mark": {
+            "description": "What the caregiver recorded.",
+            "$ref": "#/components/schemas/LeapMark"
+          },
+          "markedAt": {
+            "type": "string",
+            "description": "UTC instant the mark was last set.",
+            "format": "date-time"
+          },
+          "markedByName": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Display name of the member who set it, if known."
+          }
+        },
+        "description": "One caregiver mark against one leap."
+      },
+      "LeapMarksResponse": {
+        "required": [
+          "marks"
+        ],
+        "type": "object",
+        "properties": {
+          "marks": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/LeapMarkResponse"
+            },
+            "description": "Every mark recorded for the baby. Leaps with no mark are simply absent —\n    their status is derived client-side from the baby's age."
+          }
+        },
+        "description": "Response body for `GET /babies/{babyId}/leaps`."
+      },
+      "LogBottleRequest": {
+        "type": "object",
+        "properties": {
+          "amountMl": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "description": "Bottle feed amount in milliliters.",
+            "format": "int32"
+          },
+          "fedAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "When the feed happened; defaults to the server's current time when omitted.",
+            "format": "date-time"
+          },
+          "notes": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Optional free-text note."
+          }
+        },
+        "description": "Request body for `POST /babies/{babyId}/feeds/bottle`."
+      },
+      "LogDiaperRequest": {
+        "required": [
+          "pee",
+          "poop"
+        ],
+        "type": "object",
+        "properties": {
+          "pee": {
+            "type": "boolean",
+            "description": "Whether the diaper contained pee."
+          },
+          "poop": {
+            "type": "boolean",
+            "description": "Whether the diaper contained poop."
+          },
+          "size": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "description": "The amount of contents, required for a non-empty diaper and absent for an empty one.",
+                "$ref": "#/components/schemas/DiaperSize"
+              }
+            ]
+          },
+          "changedAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "When the diaper was changed; defaults to the server's current time when omitted.",
+            "format": "date-time"
+          },
+          "notes": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Optional free-text note."
+          }
+        },
+        "description": "Request body for `POST /babies/{babyId}/diapers` (mvp.md §15.6)."
+      },
+      "LogWeightRequest": {
+        "required": [
+          "measuredOn",
+          "grams"
+        ],
+        "type": "object",
+        "properties": {
+          "measuredOn": {
+            "type": "string",
+            "description": "The calendar date the weight was measured on.",
+            "format": "date"
+          },
+          "grams": {
+            "type": "integer",
+            "description": "The measured weight in grams.",
+            "format": "int32"
+          },
+          "notes": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Optional free-text note."
+          }
+        },
+        "description": "Request body for `POST /babies/{babyId}/weights`."
+      },
+      "MemberResponse": {
+        "required": [
+          "userId",
+          "name",
+          "isAdmin",
+          "joinedAt"
+        ],
+        "type": "object",
+        "properties": {
+          "userId": {
+            "type": "string",
+            "description": "User id.",
+            "format": "uuid"
+          },
+          "name": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Display name."
+          },
+          "isAdmin": {
+            "type": "boolean",
+            "description": "Whether member is an admin."
+          },
+          "joinedAt": {
+            "type": "string",
+            "description": "UTC instant the member joined the household.",
+            "format": "date-time"
+          }
+        },
+        "description": "Household member payload."
+      },
+      "MeResponse": {
+        "required": [
+          "id",
+          "email",
+          "name",
+          "language",
+          "household"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "The authenticated user's id.",
+            "format": "uuid"
+          },
+          "email": {
+            "type": "string",
+            "description": "The authenticated user's email."
+          },
+          "name": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The authenticated user's display name, if completed onboarding."
+          },
+          "language": {
+            "type": "string",
+            "description": "The user's preferred UI language."
+          },
+          "household": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "description": "A lightweight household summary, or `null` pre-household.",
+                "$ref": "#/components/schemas/HouseholdSummaryResponse"
+              }
+            ]
+          }
+        },
+        "description": "Identity payload for the current session."
+      },
+      "ProblemDetails": {
+        "type": "object",
+        "properties": {
+          "type": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "title": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "status": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          },
+          "detail": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "instance": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
+      "RequestCodeRequest": {
+        "required": [
+          "email"
+        ],
+        "type": "object",
+        "properties": {
+          "email": {
+            "type": "string",
+            "description": "The email address to send a login code to."
+          }
+        },
+        "description": "Request body for `POST /auth/request-code`."
+      },
+      "SetLeapMarkRequest": {
+        "required": [
+          "mark"
+        ],
+        "type": "object",
+        "properties": {
+          "mark": {
+            "description": "What the caregiver is recording about this leap.",
+            "$ref": "#/components/schemas/LeapMark"
+          }
+        },
+        "description": "Request body for `PUT /babies/{babyId}/leaps/{leapNumber}`."
+      },
+      "SleepDayResponse": {
+        "required": [
+          "date",
+          "totalMinutes"
+        ],
+        "type": "object",
+        "properties": {
+          "date": {
+            "type": "string",
+            "description": "The Stockholm calendar day this total covers.",
+            "format": "date"
+          },
+          "totalMinutes": {
+            "type": "integer",
+            "description": "Completed sleep falling inside Date (an overnight\n    sleep is split at midnight), in whole minutes; zero for a day with no completed sleep.",
+            "format": "int32"
+          }
+        },
+        "description": "Response body for one day of `GET /babies/{babyId}/sleep/history`."
+      },
+      "SleepSummaryResponse": {
+        "required": [
+          "eventId",
+          "isActive",
+          "startedAt",
+          "endedAt",
+          "durationMinutes"
+        ],
+        "type": "object",
+        "properties": {
+          "eventId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The event id for the latest sleep row, or `null` when unavailable.",
+            "format": "uuid"
+          },
+          "isActive": {
+            "type": "boolean",
+            "description": "Whether the sleep session is still ongoing."
+          },
+          "startedAt": {
+            "type": "string",
+            "description": "Sleep start timestamp.",
+            "format": "date-time"
+          },
+          "endedAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Sleep end timestamp, or `null` while active.",
+            "format": "date-time"
+          },
+          "durationMinutes": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "description": "`null` while active — the frontend renders live elapsed time from StartedAt.",
+            "format": "int32"
+          }
+        },
+        "description": "Latest sleep event payload."
+      },
+      "StartBreastRequest": {
+        "required": [
+          "side"
+        ],
+        "type": "object",
+        "properties": {
+          "side": {
+            "type": "string",
+            "description": "Initial side, `\"left\"` or `\"right\"`."
+          }
+        },
+        "description": "Request body for `POST /babies/{babyId}/feeds/breast/start`."
+      },
+      "TodayResponse": {
+        "required": [
+          "lastSleep",
+          "lastFeed",
+          "lastDiaper",
+          "suggestedNextBreastSide",
+          "diaperCounts",
+          "vitaminD"
+        ],
+        "type": "object",
+        "properties": {
+          "lastSleep": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "description": "The latest sleep event, completed or active.",
+                "$ref": "#/components/schemas/SleepSummaryResponse"
+              }
+            ]
+          },
+          "lastFeed": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "description": "The latest feed event (bottle or breastfeed), completed or active.",
+                "$ref": "#/components/schemas/FeedSummaryResponse"
+              }
+            ]
+          },
+          "lastDiaper": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "description": "The latest diaper event.",
+                "$ref": "#/components/schemas/DiaperSummaryResponse"
+              }
+            ]
+          },
+          "suggestedNextBreastSide": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Recommended next breastfeeding side (`\"left\"`/`\"right\"`), or `null` with no prior session."
+          },
+          "diaperCounts": {
+            "description": "Today's diaper tallies (§16.4).",
+            "$ref": "#/components/schemas/DiaperCountsResponse"
+          },
+          "vitaminD": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "description": "The requested Stockholm date's vitamin D dose, or `null`\n    when no non-deleted dose exists for that date.",
+                "$ref": "#/components/schemas/VitaminDSummaryResponse"
+              }
+            ]
+          }
+        },
+        "description": "Response body for `GET /babies/{babyId}/today` (mvp.md §13, §16)."
+      },
+      "UpdateBabyRequest": {
+        "required": [
+          "name",
+          "birthDate",
+          "avatarColor"
+        ],
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "description": "Baby name."
+          },
+          "birthDate": {
+            "type": "string",
+            "description": "Baby birth date.",
+            "format": "date"
+          },
+          "dueDate": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Expected due date, or null to clear a previously set one.",
+            "format": "date"
+          },
+          "avatarColor": {
+            "description": "Baby avatar swatch.",
+            "$ref": "#/components/schemas/AvatarColor"
+          }
+        },
+        "description": "Request body for `PATCH /babies/{babyId}`."
+      },
+      "UpdateMeRequest": {
+        "required": [
+          "name",
+          "language"
+        ],
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "description": "The display name to persist for the authenticated user."
+          },
+          "language": {
+            "type": "string",
+            "description": "The preferred UI language to persist."
+          }
+        },
+        "description": "Request body for `PATCH /auth/me` (whole-profile replace, not a partial patch)."
+      },
+      "VerifyRequest": {
+        "required": [
+          "email",
+          "code"
+        ],
+        "type": "object",
+        "properties": {
+          "email": {
+            "type": "string",
+            "description": "The address the code was sent to."
+          },
+          "code": {
+            "type": "string",
+            "description": "The six-digit code to exchange for a session."
+          }
+        },
+        "description": "Request body for `POST /auth/verify`. Carries the email as well as the code because six\ndigits are not unique across accounts — the code alone identifies nobody."
+      },
+      "VitaminDSummaryResponse": {
+        "required": [
+          "eventId",
+          "at",
+          "loggedByName"
+        ],
+        "type": "object",
+        "properties": {
+          "eventId": {
+            "type": "string",
+            "description": "The event id, for the delete-then-relog correction path.",
+            "format": "uuid"
+          },
+          "at": {
+            "type": "string",
+            "description": "When the dose was given.",
+            "format": "date-time"
+          },
+          "loggedByName": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Display name of the household member who logged it, when available."
+          }
+        },
+        "description": "The requested Stockholm date's vitamin D dose payload."
+      },
+      "WeightResponse": {
+        "required": [
+          "id",
+          "measuredOn",
+          "grams",
+          "notes",
+          "loggedByName"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "Event id.",
+            "format": "uuid"
+          },
+          "measuredOn": {
+            "type": "string",
+            "description": "The calendar date the weight was measured on.",
+            "format": "date"
+          },
+          "grams": {
+            "type": "integer",
+            "description": "The measured weight in grams.",
+            "format": "int32"
+          },
+          "notes": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Optional free-text note."
+          },
+          "loggedByName": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Display name of the user who logged this weight, when available."
+          }
+        },
+        "description": "Response body for a single weight (`POST`/`GET /babies/{babyId}/weights`)."
+      }
+    },
+    "securitySchemes": {
+      "cookieAuth": {
+        "type": "apiKey",
+        "description": "Session cookie issued by `POST /api/v1/auth/verify`; 30-day sliding expiry.",
+        "name": "babytabs_auth",
+        "in": "cookie"
+      }
+    }
+  },
+  "tags": [
+    {
+      "name": "AuthEndpoints"
+    },
+    {
+      "name": "HouseholdEndpoints"
+    },
+    {
+      "name": "BabyEndpoints"
+    },
+    {
+      "name": "EventEndpoints"
+    },
+    {
+      "name": "DiaperEndpoints"
+    },
+    {
+      "name": "BottleEndpoints"
+    },
+    {
+      "name": "BreastEndpoints"
+    },
+    {
+      "name": "SleepEndpoints"
+    },
+    {
+      "name": "WeightEndpoints"
+    },
+    {
+      "name": "VitaminDEndpoints"
+    },
+    {
+      "name": "LeapEndpoints"
+    }
+  ]
+}
