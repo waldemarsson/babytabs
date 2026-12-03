@@ -179,15 +179,25 @@ function wholeMonthsBetween(birth: Date, today: Date): number {
  *  because "0w 5d" is noise, and years start at 24 months rather than 12 because the second year
  *  is spoken in months — "18 months", not "1y 6mo".
  *
- *  Rendered next to the baby's name on Today and in the Babies list's "Born {date} · {age}" copy. */
+ *  Rendered next to the baby's name on Today and in the Babies list's "Born {date} · {age}" copy.
+ *  A future birth date clamps to `Newborn`. */
 export function formatBabyAge(birthDate: string, now: Date): string {
 	// Compare calendar dates rather than instants: `birthDate` is a plain Y-M-D calendar date with
 	// no timezone of its own, and `now` is a real instant. "Today" is the Stockholm calendar date
-	// of that instant (never the device's), so both sides are mapped to UTC midnight of their own
-	// calendar day and diffed — which avoids the up-to-1-day drift a mixed instant/date diff has.
+	// of that instant (never the device's), so the instant is mapped to that calendar day first —
+	// which avoids the up-to-1-day drift a mixed instant/date diff has.
+	return formatBabyAgeOn(birthDate, appDateString(now)) ?? t().age.newborn;
+}
+
+/** The age `formatBabyAge` shows on the calendar day `onDate` (`YYYY-MM-DD`), for a date that isn't
+ *  today — the weight list's age at each measurement. Both sides are plain calendar dates, mapped
+ *  to UTC midnight of their own day and diffed. `null` for a date before the birth date: that is
+ *  bad data (a birth date edited after the fact), not a newborn. */
+export function formatBabyAgeOn(birthDate: string, onDate: string): string | null {
 	const birth = new Date(`${birthDate}T00:00:00Z`);
-	const today = new Date(`${appDateString(now)}T00:00:00Z`);
-	const totalDays = Math.max(0, Math.floor((today.getTime() - birth.getTime()) / 86_400_000));
+	const today = new Date(`${onDate}T00:00:00Z`);
+	const totalDays = Math.floor((today.getTime() - birth.getTime()) / 86_400_000);
+	if (totalDays < 0) return null;
 	if (totalDays === 0) return t().age.newborn;
 	if (totalDays < 14) return t().age.days(totalDays);
 
