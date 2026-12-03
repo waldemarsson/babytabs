@@ -6,7 +6,7 @@
 	import ChartsTabs from '#lib/components/ChartsTabs.svelte';
 	import WeightChart from '#lib/components/WeightChart.svelte';
 	import GrowthIcon from '#lib/components/icons/GrowthIcon.svelte';
-	import { formatBirthDate } from '#lib/format.js';
+	import { formatBabyAgeOn, formatBirthDate } from '#lib/format.js';
 	import { requireOnboardedBaby } from '#lib/guard.js';
 	import type { HouseholdBaby } from '#lib/households.js';
 	import { t } from '#lib/i18n/state.svelte.js';
@@ -89,8 +89,14 @@
 			{#if weightRows.length > 0}
 				<div class="weight-list">
 					{#each weightRows as { weight, deltaGrams } (weight.id)}
+						{@const age = formatBabyAgeOn(baby.birthDate, weight.measuredOn)}
 						<button class="weight-row" onclick={() => goEdit(weight)}>
-							<span class="weight-date">{formatBirthDate(weight.measuredOn)}</span>
+							<span class="weight-when">
+								<span class="weight-date">{formatBirthDate(weight.measuredOn)}</span>
+								{#if age !== null}
+									<span class="weight-age">{age}</span>
+								{/if}
+							</span>
 							<span class="weight-grams">{t().charts.weightGrams(weight.grams)}</span>
 							{#if deltaGrams !== null}
 								<span class="weight-delta" class:loss={deltaGrams < 0}>
@@ -162,11 +168,21 @@
 		width: 100%;
 		color: inherit;
 	}
+	.weight-when {
+		flex: 1;
+		display: flex;
+		flex-direction: column;
+	}
 	.weight-date {
 		font-size: 14.5px;
 		font-weight: 600;
 		color: var(--color-text-primary);
-		flex: 1;
+	}
+	/* The same secondary line as the Babies list's "Born {date} · {age}". */
+	.weight-age {
+		font-size: 12.5px;
+		color: var(--color-text-secondary);
+		margin-top: 2px;
 	}
 	/* Sage for a gain, peach for a loss — peach rather than danger red, since a lighter reading is
 	   worth noticing but isn't in itself an error state. */
