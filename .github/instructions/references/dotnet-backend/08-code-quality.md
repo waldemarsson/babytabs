@@ -1,7 +1,8 @@
 ## Accessibility / Code Quality
 
 - `InternalsVisibleTo` — use `internal` visibility for implementation details. Grant test projects access via `InternalsVisibleTo` in the `.csproj`, not by making things `public`.
-- Constants over magic strings — define route strings, policy names, scheme names, tag names as `const` in a dedicated `Constants/` folder, **one static class per file** (e.g. `Constants/ApiRoutes.cs`, `Constants/RateLimitPolicies.cs`), not one big grab-bag class/file.
+- Constants over magic strings — define shared route prefixes, policy names, scheme names, tag names as `const` in a dedicated `Constants/` folder, **one static class per file** (e.g. `Constants/ApiRoutes.cs`, `Constants/RateLimitPolicies.cs`), not one big grab-bag class/file.
+  - **Exception: endpoint route templates stay inline** at their `MapGet`/`MapPost`/… call (e.g. `group.MapGet("/babies/{babyId:guid}/sleep/history", …)`). Each template is used once, and reading it beside its handler is what makes the endpoint file self-describing; a constant would only move it out of sight. Only prefixes used by more than one place (e.g. `ApiRoutes.VersionedApiPrefix`, `ApiRoutes.ApiPrefix`) belong in `Constants/`.
 - Separate extension method files by concern (`ServiceCollectionExtensions`, `ApplicationBuilderExtensions`, `WebApplicationExtensions`) rather than one giant `Startup`.
 - `sealed` on classes that aren't designed for inheritance (e.g. exception handlers, health checks).
 
