@@ -13,7 +13,9 @@
 		formatSleepGroupTime
 	} from '#lib/format.js';
 	import {
+		endedAfter,
 		groupTimelineEvents,
+		partialDayMinutes,
 		startedBefore,
 		type TimelineRowKey,
 		type TimelineSection
@@ -162,6 +164,16 @@
 
 <svelte:window onpointerdown={handlePointerDown} />
 
+<!-- A session crossing midnight is listed under both days; the note says which way it crosses, so
+     its start (or end) time doesn't read as belonging to this section's day. -->
+{#snippet dayMarker(section: TimelineSection, span: { at: string; endedAt: string | null })}
+	{#if startedBefore(span, section.date)}
+		<span class="timeline-time-marker">{t().today.timeline.previousDayMarker}</span>
+	{:else if endedAfter(span, section.date)}
+		<span class="timeline-time-marker">{t().today.timeline.nextDayMarker}</span>
+	{/if}
+{/snippet}
+
 {#snippet eventRow(section: TimelineSection, event: TimelineEvent, nested: boolean)}
 	{@const row = { sectionId: section.id, eventId: event.id }}
 	<div
@@ -178,9 +190,7 @@
 	>
 		<span class="timeline-time">
 			<span class="timeline-time-range">{formatEventTime(event)}</span>
-			{#if startedBefore(event, section.date)}
-				<span class="timeline-time-marker">{t().today.timeline.previousDayMarker}</span>
-			{/if}
+			{@render dayMarker(section, event)}
 		</span>
 		<div class="timeline-icon" style:background={eventIconBackground(event.detail.kind)}>
 			{#if event.detail.kind === 'sleep'}
@@ -220,7 +230,9 @@
 				</div>
 			</div>
 		{:else}
-			<span class="timeline-description">{formatEventDescription(event.detail)}</span>
+			<span class="timeline-description"
+				>{formatEventDescription(event.detail, partialDayMinutes(event, section.date))}</span
+			>
 			<Avatar initial={event.loggedByInitial} size={22} background="#34383c" fontSize={10.5} />
 		{/if}
 	</div>
@@ -245,6 +257,7 @@
 					>
 						<span class="timeline-time">
 							<span class="timeline-time-range">{formatSleepGroupTime(item)}</span>
+							{@render dayMarker(section, item)}
 						</span>
 						<div class="timeline-icon" style:background={eventIconBackground('sleep')}>
 							<SleepIcon size={14} />

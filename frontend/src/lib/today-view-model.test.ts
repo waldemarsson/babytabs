@@ -6,6 +6,7 @@ import {
 	buildTodayViewModel,
 	enabledTileKinds,
 	groupTimelineEvents,
+	partialDayMinutes,
 	isVitaminDLate,
 	missedVitaminDYesterday,
 	summaryRowKinds,
@@ -1223,7 +1224,7 @@ describe('groupTimelineEvents', () => {
 		expect(items.map((i) => i.kind)).toEqual(['event', 'event']);
 	});
 
-	it('leaves other events in place', () => {
+	it('splits at any other event between two sleeps', () => {
 		const diaper: TimelineEvent = {
 			id: 'd',
 			at: '2026-07-30T15:20:00Z',
@@ -1237,11 +1238,60 @@ describe('groupTimelineEvents', () => {
 			diaper,
 			sleep('a', '15:00', '15:15', 15)
 		]);
-		expect(items.map((i) => i.kind)).toEqual(['sleepGroup', 'event']);
+		expect(items.map((i) => i.kind)).toEqual(['event', 'event', 'event']);
+	});
+
+	it('still groups the back-to-back sleeps on either side of another event', () => {
+		const feed: TimelineEvent = {
+			id: 'f',
+			at: '2026-07-30T14:50:00Z',
+			endedAt: '2026-07-30T14:55:00Z',
+			detail: { kind: 'bottle', amountMl: 60 },
+			loggedByInitial: 'A',
+			dayMinutes: null
+		};
+		const items = groupTimelineEvents([
+			sleep('b', '15:25', '15:40', 15),
+			sleep('a', '15:00', '15:15', 15),
+			feed,
+			sleep('z', '14:00', '14:45', 45)
+		]);
+		expect(items.map((i) => i.kind)).toEqual(['sleepGroup', 'event', 'event']);
 	});
 
 	it('does not change daily totals', () => {
 		const events = [sleep('b', '15:25', '15:40', 15), sleep('a', '15:00', '15:15', 15)];
 		expect(buildDailyTotals(events, FETCHED_AT, FETCHED_AT_ISO).sleepMinutes).toBe(30);
+	});
+});
+
+describe('partialDayMinutes', () => {
+	// 22:00 -> 06:00 Stockholm across the 07-30/07-31 midnight.
+	const overnight: TimelineEvent = {
+		id: 'e1',
+		at: '2026-07-30T20:00:00Z',
+		endedAt: '2026-07-31T04:00:00Z',
+		detail: { kind: 'sleep', durationMinutes: 480 },
+		loggedByInitial: 'A',
+		dayMinutes: 360
+	};
+
+	it('gives each day its share of a session crossing midnight', () => {
+		expect(partialDayMinutes(overnight, '2026-07-31')).toBe(360);
+		expect(partialDayMinutes({ ...overnight, dayMinutes: 120 }, '2026-07-30')).toBe(120);
+	});
+
+	it('is null for a session inside the day', () => {
+		const nap = { ...overnight, at: '2026-07-31T10:00:00Z', endedAt: '2026-07-31T11:00:00Z' };
+		expect(
+			partialDayMinutes(
+				{ ...nap, dayMinutes: 60, detail: { kind: 'sleep', durationMinutes: 60 } },
+				'2026-07-31'
+			)
+		).toBeNull();
+	});
+
+	it('is null for a running session', () => {
+		expect(partialDayMinutes({ ...overnight, endedAt: null }, '2026-07-31')).toBeNull();
 	});
 });

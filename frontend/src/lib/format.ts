@@ -222,17 +222,30 @@ export function formatBabyAge(birthDate: string, now: Date): string {
 		: t().age.yearsAndMonths(years, remainingMonths);
 }
 
+function formatSessionDuration(totalMinutes: number, dayMinutes: number | null): string {
+	const total = formatDuration(totalMinutes * 60_000);
+	if (dayMinutes == null) return total;
+	return t().today.timeline.partialDuration(formatDuration(dayMinutes * 60_000), total);
+}
+
 /** The timeline's details column. No event name — the row's icon carries that — so this is the
- *  event's substance only: how long, how much, which sides, which kind of diaper. */
-export function formatEventDescription(detail: EventDetail): string {
+ *  event's substance only: how long, how much, which sides, which kind of diaper.
+ *
+ *  `dayMinutes` is set for a session crossing midnight (see `partialDayMinutes`): the row then leads
+ *  with that day's share — what the day's totals count — and keeps the full length in parentheses,
+ *  `40 min (1h 10m)`. */
+export function formatEventDescription(
+	detail: EventDetail,
+	dayMinutes: number | null = null
+): string {
 	switch (detail.kind) {
 		case 'sleep':
-			return formatDuration(detail.durationMinutes * 60_000);
+			return formatSessionDuration(detail.durationMinutes, dayMinutes);
 		case 'bottle':
 			return t().today.timeline.bottle(detail.amountMl);
 		case 'breastfeed':
 			return t().today.timeline.breastfeed(
-				formatDuration(detail.durationMinutes * 60_000),
+				formatSessionDuration(detail.durationMinutes, dayMinutes),
 				...sortedBreastSides(detail.leftMinutes, detail.rightMinutes)
 			);
 		case 'diaper':

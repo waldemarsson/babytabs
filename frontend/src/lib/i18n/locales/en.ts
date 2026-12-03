@@ -261,6 +261,11 @@ export const en = {
 			// A second, smaller line under the range of a session listed under the day after the one
 			// it started on — so its start time doesn't read as this evening's.
 			previousDayMarker: 'prev. day',
+			// The matching line under a session listed under the day before the one it ended on.
+			nextDayMarker: 'into today',
+			// A midnight-crossing session leads with its share of this section's day — the part the
+			// day's totals count — and keeps its full length alongside.
+			partialDuration: (dayShare: string, total: string) => `${dayShare} (${total})`,
 			sleepGroup: (duration: string, count: number) => `${duration} · ${count} sleeps`,
 			// Details column. No event name here — the row's icon names the event, so repeating
 			// "Breastfed"/"Bottle"/"Diaper" in text would just cost width.
