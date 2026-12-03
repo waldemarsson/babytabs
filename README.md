@@ -6,6 +6,7 @@ with SQLite persisted on NAS-local storage.
 
 See [`docs/mvp.md`](./docs/mvp.md) for product scope, [`docs/active-roadmap.md`](./docs/active-roadmap.md)
 for deferred work, and [`docs/architecture.md`](./docs/architecture.md) for the runtime/deploy design.
+The native iOS client is planned in [`docs/ios-roadmap.md`](./docs/ios-roadmap.md).
 
 ## Repo layout
 
