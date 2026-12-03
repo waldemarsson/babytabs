@@ -5,8 +5,10 @@ using System.Net.Http.Json;
 using System.Text.RegularExpressions;
 using BabyTabs.Api.Auth;
 using BabyTabs.Domain.Email;
+using BabyTabs.Infrastructure.Persistence;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.TestHost;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 
@@ -183,6 +185,32 @@ public partial class AuthEndpointsTests : IClassFixture<AuthApiFactory>
         var withFreshCode = await client.PostAsJsonAsync("/api/v1/auth/verify", new VerifyRequest(email, freshCode), TestContext.Current.CancellationToken);
 
         Assert.Equal(HttpStatusCode.OK, withFreshCode.StatusCode);
+    }
+
+    /// <summary>
+    /// Concurrent wrong guesses cannot spend more than the cap: each guess claims an attempt
+    /// before its comparison, so a burst of parallel requests gets no more comparisons against
+    /// the code than a sequential attacker would.
+    /// </summary>
+    [Fact]
+    public async Task Verify_Should_CompareAtMostMaxAttemptsGuesses_When_GuessesArriveConcurrently()
+    {
+        var email = $"parallel-{Guid.NewGuid()}@example.com";
+        var client = _factory.CreateClient();
+        _ = await client.PostAsJsonAsync("/api/v1/auth/request-code", new RequestCodeRequest(email), TestContext.Current.CancellationToken);
+        var wrong = WrongCodeFor(_factory.Emails.LastCodeTo(email));
+
+        var responses = await Task.WhenAll(Enumerable.Range(0, 40).Select(_ =>
+            _factory.CreateClient().PostAsJsonAsync("/api/v1/auth/verify", new VerifyRequest(email, wrong), TestContext.Current.CancellationToken)));
+
+        Assert.All(responses, response => Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode));
+        using var scope = _factory.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+        var attempts = await db.LoginCodes
+            .Where(code => code.User!.Email == email)
+            .Select(code => code.Attempts)
+            .SingleAsync(TestContext.Current.CancellationToken);
+        Assert.Equal(5, attempts);
     }
 
     /// <summary>Codes are scoped to their owner: one user's code does not sign another user in.</summary>
