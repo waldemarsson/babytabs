@@ -772,6 +772,28 @@ public class EventEndpointsTests : IClassFixture<AuthApiFactory>
         Assert.Equal(HttpStatusCode.NotFound, deleted.StatusCode);
     }
 
+    /// <summary>
+    /// A breastfeed row whose data is valid JSON in the wrong shape (passes the json_valid CHECK)
+    /// is skipped like any other malformed row instead of failing the whole Today and timeline
+    /// responses for every member of the household.
+    /// </summary>
+    [Theory]
+    [InlineData("{}")]
+    [InlineData("""{"segments":null}""")]
+    [InlineData("""{"segments":[null]}""")]
+    public async Task GetTodayAndEvents_Should_Succeed_When_ABreastfeedRowHasNoUsableSegments(string data)
+    {
+        var (client, babyId) = await SignInWithBabyAsync();
+        var start = new DateTimeOffset(2026, 7, 2, 8, 0, 0, TimeSpan.Zero);
+        _ = await SeedEventAsync(babyId, EventType.Breast, start, start.AddMinutes(10), data);
+
+        var events = await client.GetAsync($"/api/v1/babies/{babyId}/events?date=2026-07-02", TestContext.Current.CancellationToken);
+        var today = await client.GetAsync($"/api/v1/babies/{babyId}/today?date=2026-07-02", TestContext.Current.CancellationToken);
+
+        Assert.Equal(HttpStatusCode.OK, events.StatusCode);
+        Assert.Equal(HttpStatusCode.OK, today.StatusCode);
+    }
+
     private async Task<(HttpClient Client, Guid BabyId)> SignInWithBabyAsync()
     {
         var (client, babyId, _) = await SignInWithBabyAndUserAsync();
