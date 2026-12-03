@@ -8,6 +8,8 @@ using Microsoft.EntityFrameworkCore;
 /// <summary>EF Core implementation of <see cref="ILeapService"/>, backed by SQLite.</summary>
 internal sealed class EfLeapService(AppDbContext db) : ILeapService
 {
+    private const string MarkUniqueColumns = "BabyLeapMarks.BabyId, BabyLeapMarks.LeapNumber";
+
     /// <inheritdoc />
     public async Task<Result<IReadOnlyList<BabyLeapMarkRecord>>> GetMarksAsync(
         Guid userId,
@@ -49,8 +51,7 @@ internal sealed class EfLeapService(AppDbContext db) : ILeapService
             return BabyNotFound(babyId);
         }
 
-        var existing = await db.BabyLeapMarks
-            .SingleOrDefaultAsync(m => m.BabyId == babyId && m.LeapNumber == leapNumber, cancellationToken);
+        var existing = await FindMarkAsync(babyId, leapNumber, cancellationToken);
 
         if (existing is null)
         {
@@ -62,18 +63,27 @@ internal sealed class EfLeapService(AppDbContext db) : ILeapService
                 MarkedByUserId = userId
             };
             _ = db.BabyLeapMarks.Add(existing);
+
+            try
+            {
+                _ = await db.SaveChangesAsync(cancellationToken);
+            }
+            catch (DbUpdateException ex) when (SqliteConstraintErrors.IsUniqueViolation(ex, MarkUniqueColumns))
+            {
+                // Another request (a second caregiver, or a double-tap) inserted this leap's row
+                // between the read above and this insert. Re-mark that row, as if it had been read.
+                db.Entry(existing).State = EntityState.Detached;
+                existing = await FindMarkAsync(babyId, leapNumber, cancellationToken)
+                    ?? throw new InvalidOperationException("The conflicting leap mark row is missing.");
+                Remark(existing, mark, userId);
+                _ = await db.SaveChangesAsync(cancellationToken);
+            }
         }
         else
         {
-            // Re-marking replaces the row rather than appending: the unique index forbids a second
-            // row for the same leap, and this feature does not promise a history of who changed
-            // their mind. All three fields move together — see BabyLeapMark's mutability note.
-            existing.Mark = mark;
-            existing.MarkedAt = DateTimeOffset.UtcNow;
-            existing.MarkedByUserId = userId;
+            Remark(existing, mark, userId);
+            _ = await db.SaveChangesAsync(cancellationToken);
         }
-
-        _ = await db.SaveChangesAsync(cancellationToken);
 
         var markedByName = await db.Users
             .Where(user => user.Id == userId)
@@ -126,6 +136,19 @@ internal sealed class EfLeapService(AppDbContext db) : ILeapService
                 baby => db.HouseholdMembers.Any(
                     member => member.UserId == userId && member.HouseholdId == baby.HouseholdId),
                 cancellationToken);
+
+    private Task<BabyLeapMark?> FindMarkAsync(Guid babyId, int leapNumber, CancellationToken cancellationToken) =>
+        db.BabyLeapMarks.SingleOrDefaultAsync(m => m.BabyId == babyId && m.LeapNumber == leapNumber, cancellationToken);
+
+    // Re-marking replaces the row rather than appending: the unique index forbids a second row for
+    // the same leap, and this feature does not promise a history of who changed their mind. All
+    // three fields move together — see BabyLeapMark's mutability note.
+    private static void Remark(BabyLeapMark existing, LeapMark mark, Guid userId)
+    {
+        existing.Mark = mark;
+        existing.MarkedAt = DateTimeOffset.UtcNow;
+        existing.MarkedByUserId = userId;
+    }
 
     private static NotFoundException BabyNotFound(Guid babyId) =>
         new($"Baby '{babyId}' was not found.");
