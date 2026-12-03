@@ -4,6 +4,8 @@ A native SwiftUI client for BabyTabs, built by the software factory one mileston
 each milestone as one Multica issue in **Plan** only after the previous one passed QA; the Planner
 splits within a milestone when `factory-spec` says so.
 
+The issue texts to paste into Multica are in [`ios-issues.md`](./ios-issues.md).
+
 ## Decisions
 
 | Decision | Chosen |
