@@ -29,3 +29,9 @@ backend/BabyTabs.Api/wwwroot/*
 
 # trailmix workflow artifacts (local, not shared)
 .trailmix/
+
+# Xcode per-user state
+xcuserdata/
+
+# Factory evidence (screenshots, test results)
+.evidence/

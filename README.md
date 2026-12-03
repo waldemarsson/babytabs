@@ -12,6 +12,7 @@ for deferred work, and [`docs/architecture.md`](./docs/architecture.md) for the 
 ```
 backend/    .NET app (SPA host + /api/*)
 frontend/   SvelteKit app (adapter-static)
+ios/        Native iOS app (Xcode project, SwiftUI)
 docker/     Single-container Dockerfile
 .github/workflows/  CI (ci.yml) + releases (release.yml)
 docs/       Product spec, architecture, roadmap
