@@ -320,6 +320,34 @@ public class BabyEndpointsTests : IClassFixture<AuthApiFactory>
         return client;
     }
 
+    /// <summary>
+    /// The enum converter also accepts integers, so a number outside <see cref="AvatarColor"/> must
+    /// be refused on create and on update rather than stored.
+    /// </summary>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task SaveBaby_Should_Return422_When_AvatarColorIsNotADefinedValue(bool update)
+    {
+        var client = await SignInWithHouseholdAsync();
+        var body = new { name = "Elsa", birthDate = "2026-06-14", avatarColor = 42 };
+        HttpResponseMessage response;
+        if (update)
+        {
+            var created = await PostWithCsrfAsync(client, "/api/v1/babies", new { name = "Elsa", birthDate = "2026-06-14", avatarColor = "sage" });
+            var baby = await created.Content.ReadFromJsonAsync<BabyResponse>(AuthApiFactory.JsonOptions, TestContext.Current.CancellationToken);
+            response = await PatchWithCsrfAsync(client, $"/api/v1/babies/{baby!.Id}", body);
+        }
+        else
+        {
+            response = await PostWithCsrfAsync(client, "/api/v1/babies", body);
+        }
+
+        Assert.Equal(HttpStatusCode.UnprocessableEntity, response.StatusCode);
+        var problem = await response.Content.ReadFromJsonAsync<ValidationProblemDetails>(TestContext.Current.CancellationToken);
+        Assert.True(problem!.Errors.ContainsKey("avatarColor"));
+    }
+
     private async Task<HttpClient> SignInWithHouseholdAsync()
     {
         var client = await SignInAsync();

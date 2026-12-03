@@ -664,6 +664,27 @@ public class EventEndpointsTests : IClassFixture<AuthApiFactory>
         Assert.True(problem.Errors.ContainsKey("segments"));
     }
 
+    /// <summary>A null entry in the segment list is a field error, not a server error.</summary>
+    [Fact]
+    public async Task PatchEvent_Should_ReturnValidationProblem_WhenASegmentIsNull()
+    {
+        var (client, babyId) = await SignInWithBabyAsync();
+        var start = new DateTimeOffset(2026, 7, 2, 8, 0, 0, TimeSpan.Zero);
+        var eventId = await SeedEventAsync(
+            babyId,
+            EventType.Breast,
+            start,
+            start.AddMinutes(10),
+            """{"segments":[{"side":"left","startedAt":"2026-07-02T08:00:00Z","endedAt":"2026-07-02T08:10:00Z"}]}""");
+
+        var patch = await PatchWithCsrfAsync(client, $"/api/v1/events/{eventId}", new { segments = new object?[] { null } });
+
+        Assert.Equal(HttpStatusCode.UnprocessableEntity, patch.StatusCode);
+        var problem = await patch.Content.ReadFromJsonAsync<ValidationProblemDetails>(cancellationToken: TestContext.Current.CancellationToken);
+        Assert.NotNull(problem);
+        Assert.True(problem.Errors.ContainsKey("segments"));
+    }
+
     [Fact]
     public async Task PatchEvent_Should_ReturnValidationProblem_WhenBreastfeedSegmentHasNoEnd()
     {

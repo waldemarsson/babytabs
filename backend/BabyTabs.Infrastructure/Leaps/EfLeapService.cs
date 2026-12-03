@@ -44,6 +44,12 @@ internal sealed class EfLeapService(AppDbContext db) : ILeapService
             return InvalidLeapNumber();
         }
 
+        // The enum converter also accepts integers, so an undefined number reaches here.
+        if (!Enum.IsDefined(mark))
+        {
+            return ValidationException.ForField("mark", "Mark is not a recognised value.");
+        }
+
         if (!await CallerCanSeeBabyAsync(userId, babyId, cancellationToken))
         {
             return BabyNotFound(babyId);

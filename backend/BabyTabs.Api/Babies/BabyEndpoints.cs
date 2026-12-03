@@ -50,6 +50,11 @@ public static class BabyEndpoints
             return addDueDateError!.ToProblem();
         }
 
+        if (!Enum.IsDefined(request.AvatarColor))
+        {
+            return InvalidAvatarColor().ToProblem();
+        }
+
         var result = await householdService.AddBabyAsync(
             userId,
             request.Name,
@@ -107,6 +112,11 @@ public static class BabyEndpoints
             return updateDueDateError!.ToProblem();
         }
 
+        if (!Enum.IsDefined(request.AvatarColor))
+        {
+            return InvalidAvatarColor().ToProblem();
+        }
+
         var result = await householdService.UpdateBabyAsync(
             userId,
             babyId,
@@ -140,6 +150,10 @@ public static class BabyEndpoints
 
     private static bool TryGetUserId(ClaimsPrincipal user, out Guid userId) =>
         Guid.TryParse(user.FindFirstValue(ClaimTypes.NameIdentifier), out userId);
+
+    // The enum converter also accepts integers, so an undefined number would otherwise be stored.
+    private static ValidationException InvalidAvatarColor() =>
+        ValidationException.ForField("avatarColor", "Avatar color is not a recognised value.");
 
     /// <summary>
     /// How far a due date may sit from the birth date in either direction. A gestation can end

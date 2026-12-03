@@ -160,6 +160,22 @@ public class LeapEndpointsTests : IClassFixture<AuthApiFactory>
         Assert.Equal(LeapMark.InProgress, mark.Mark);
     }
 
+    /// <summary>
+    /// The enum converter also accepts integers, so a number outside <see cref="LeapMark"/> must be
+    /// refused rather than stored as a mark no client can display.
+    /// </summary>
+    [Fact]
+    public async Task PutMark_Should_Return422_When_MarkIsNotADefinedValue()
+    {
+        var (client, babyId) = await SignInWithBabyAsync();
+
+        var response = await PutWithCsrfAsync(client, $"/api/v1/babies/{babyId}/leaps/2", new { mark = 99 });
+
+        Assert.Equal(HttpStatusCode.UnprocessableEntity, response.StatusCode);
+        var problem = await response.Content.ReadFromJsonAsync<ValidationProblemDetails>(TestContext.Current.CancellationToken);
+        Assert.True(problem!.Errors.ContainsKey("mark"));
+    }
+
     private async Task<HttpClient> SignInAsync()
     {
         var client = _factory.CreateClient();
