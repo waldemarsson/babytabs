@@ -20,7 +20,7 @@ nonisolated enum APIError: Error, Equatable {
     case decoding
 }
 
-/// The hand-written client for `/api/v1`: JSON over `URLSession`, the cookie session and error
+/// The hand-written client for `/api/v1`: JSON over `URLSession`, the cookie session, CSRF and error
 /// mapping. Cookies are handled here rather than by URLSession so a stub `URLProtocol` (which
 /// bypasses URLSession's own cookie handling) can prove them; the behavior against the real backend
 /// is the same.
@@ -57,6 +57,9 @@ actor APIClient {
     let baseURL: URL
     private let session: URLSession
     private let cookieStorage: HTTPCookieStorage
+    /// The CSRF token, in memory only. Holding the fetch rather than its value lets concurrent first
+    /// mutations share one request.
+    private var csrfFetch: Task<String, Error>?
 
     init(baseURL: URL, session: URLSession = makeSession(), cookieStorage: HTTPCookieStorage = .shared) {
         self.baseURL = baseURL
@@ -73,7 +76,18 @@ actor APIClient {
             request.httpBody = try Self.jsonEncoder.encode(body)
             request.setValue("application/json", forHTTPHeaderField: "Content-Type")
         }
-        let (data, response) = try await perform(request)
+        let mutating = method != .get
+        if mutating {
+            request.setValue(try await csrfToken(), forHTTPHeaderField: Self.csrfHeader)
+        }
+        var (data, response) = try await perform(request)
+        // A stale token (the antiforgery cookie expired or was cleared) gets one fresh try, like
+        // the PWA's `csrfFetch`.
+        if mutating, Self.isAntiforgeryFailure(status: response.statusCode, body: data) {
+            invalidateCSRFToken()
+            request.setValue(try await csrfToken(), forHTTPHeaderField: Self.csrfHeader)
+            (data, response) = try await perform(request)
+        }
         if let error = Self.error(status: response.statusCode, body: data) {
             throw error
         }
@@ -92,6 +106,33 @@ actor APIClient {
     /// For endpoints that answer with no content; whatever body comes back is ignored.
     func send(_ method: HTTPMethod, _ path: String, query: [URLQueryItem] = [], body: (any Encodable & Sendable)? = nil) async throws {
         _ = try await data(method, path, query: query, body: body)
+    }
+
+    /// Drops the cached CSRF token. ASP.NET binds it to the signed-in user, so call this after
+    /// sign-in and sign-out.
+    func invalidateCSRFToken() {
+        csrfFetch = nil
+    }
+
+    private struct AntiforgeryToken: Decodable, Sendable {
+        let token: String
+    }
+
+    private static let csrfHeader = "X-CSRF-TOKEN"
+
+    private func csrfToken() async throws -> String {
+        if let csrfFetch {
+            return try await csrfFetch.value
+        }
+        let fetch = Task { try await request(.get, "/auth/antiforgery", as: AntiforgeryToken.self).token }
+        csrfFetch = fetch
+        do {
+            return try await fetch.value
+        } catch {
+            // A failed fetch isn't cached: the next mutation tries again.
+            if csrfFetch == fetch { csrfFetch = nil }
+            throw error
+        }
     }
 
     /// One round trip with the stored cookies attached and `Set-Cookie` stored; no status mapping.
@@ -129,6 +170,10 @@ actor APIClient {
     private struct Problem: Decodable {
         let detail: String?
         let errors: [String: [String]]?
+    }
+
+    private static func isAntiforgeryFailure(status: Int, body: Data) -> Bool {
+        status == 400 && (try? jsonDecoder.decode(Problem.self, from: body))?.detail == "Antiforgery token validation failed."
     }
 
     private static func error(status: Int, body: Data) -> APIError? {
