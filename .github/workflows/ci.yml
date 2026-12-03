@@ -103,3 +103,60 @@ jobs:
       - name: Build frontend
         working-directory: frontend
         run: npm run build
+
+  # Gates the macOS job below: macOS minutes are billed at a multiple on this private repo, so the
+  # iOS build runs only when the PR touches ios/ or this workflow. A job-level `if:` rather than a
+  # workflow `paths` filter, which would gate backend and frontend too.
+  ios-changes:
+    runs-on: ubuntu-latest
+    outputs:
+      ios: ${{ steps.diff.outputs.ios }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      # Three dots: the PR's own changes since the merge base, not what main gained meanwhile.
+      - name: Detect iOS changes
+        id: diff
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          if git diff --name-only "$BASE_SHA...$HEAD_SHA" | grep -qE '^(ios/|\.github/workflows/ci\.yml$)'; then
+            echo "ios=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "ios=false" >> "$GITHUB_OUTPUT"
+          fi
+
+  ios:
+    needs: ios-changes
+    if: needs.ios-changes.outputs.ios == 'true'
+    runs-on: xcode-27
+    timeout-minutes: 30
+    concurrency:
+      group: ios-${{ github.event.pull_request.number }}
+      cancel-in-progress: true
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      # The image defaults to 27.1; the factory builds with 27.2, so local and CI results agree.
+      - name: Select Xcode 27.2
+        run: sudo xcode-select -s /Applications/Xcode_27.2.app
+
+      - name: Build and test
+        run: >-
+          xcodebuild test
+          -project ios/BabyTabs.xcodeproj
+          -scheme BabyTabs
+          -destination 'platform=iOS Simulator,name=iPhone 17,OS=27.2'
+          -resultBundlePath ios-tests.xcresult
+
+      - name: Upload test results
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: ios-tests.xcresult
+          path: ios-tests.xcresult
