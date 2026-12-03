@@ -224,6 +224,8 @@ export const sv: Dictionary = {
 			timeRange: (start: string, end: string) => `${start}–${end}`,
 			timeRangeOngoing: (start: string) => `${start} –`,
 			previousDayMarker: 'dagen innan',
+			nextDayMarker: 'till idag',
+			partialDuration: (dayShare: string, total: string) => `${dayShare} (${total})`,
 			sleepGroup: (duration: string, count: number) => `${duration} · ${count} sömnpass`,
 			breastfeed: (
 				duration: string,

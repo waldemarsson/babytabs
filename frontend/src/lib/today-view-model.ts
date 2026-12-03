@@ -79,25 +79,30 @@ export interface SleepGroup {
 
 export type TimelineItem = { kind: 'event'; event: TimelineEvent } | SleepGroup;
 
-/** Collapses sleeps less than {@link SLEEP_GROUP_GAP_MINUTES} apart into one {@link SleepGroup}.
+/** Collapses back-to-back sleeps less than {@link SLEEP_GROUP_GAP_MINUTES} apart into one
+ *  {@link SleepGroup}. Any other event between two sleeps (a feed, a diaper) ends the group, so a
+ *  group never spans an event listed outside it and the timeline stays in time order.
  *  Display only: daily totals and counts are still computed from the underlying events, so only
- *  real sleep time is counted. The group takes the place of its newest member; other event kinds
- *  keep their positions. */
+ *  real sleep time is counted. The group takes the place of its newest member. */
 export function groupTimelineEvents(events: TimelineEvent[]): TimelineItem[] {
-	const sleeps = events
-		.filter((e) => e.detail.kind === 'sleep')
-		.sort((a, b) => new Date(a.at).getTime() - new Date(b.at).getTime());
+	const chronological = [...events].sort(
+		(a, b) => new Date(a.at).getTime() - new Date(b.at).getTime()
+	);
 
 	const clusters: TimelineEvent[][] = [];
-	for (const sleep of sleeps) {
-		const current = clusters[clusters.length - 1];
+	let current: TimelineEvent[] | null = null;
+	for (const event of chronological) {
+		if (event.detail.kind !== 'sleep') {
+			current = null;
+			continue;
+		}
 		const previous = current?.[current.length - 1];
 		const gapMs =
 			previous?.endedAt != null
-				? new Date(sleep.at).getTime() - new Date(previous.endedAt).getTime()
+				? new Date(event.at).getTime() - new Date(previous.endedAt).getTime()
 				: Infinity;
-		if (current && gapMs < SLEEP_GROUP_GAP_MINUTES * 60_000) current.push(sleep);
-		else clusters.push([sleep]);
+		if (current && gapMs < SLEEP_GROUP_GAP_MINUTES * 60_000) current.push(event);
+		else clusters.push((current = [event]));
 	}
 
 	const groupByNewestId = new Map<string, SleepGroup>();
@@ -385,8 +390,30 @@ export function missedVitaminDYesterday(
 /** Whether `event` started on a Stockholm day before `date` (`YYYY-MM-DD`) — i.e. it is a session
  *  carried over into that day's list from an earlier one. `YYYY-MM-DD` strings order the same as
  *  the dates they name, so a string comparison is a date comparison. */
-export function startedBefore(event: TimelineEvent, date: string): boolean {
+export function startedBefore(event: Pick<TimelineEvent, 'at'>, date: string): boolean {
 	return appDateString(new Date(event.at)) < date;
+}
+
+/** Whether `event` started on or before `date` and ended on a later Stockholm day — i.e. it is a
+ *  session that ran past midnight out of that day's list. A running session has no end yet, so it
+ *  never does. */
+export function endedAfter(event: Pick<TimelineEvent, 'at' | 'endedAt'>, date: string): boolean {
+	return (
+		event.endedAt != null &&
+		appDateString(new Date(event.at)) <= date &&
+		appDateString(new Date(event.endedAt)) > date
+	);
+}
+
+/** The minutes of a finished session that fall inside the section's day, when it crossed midnight
+ *  and only part of it counts there — the share the day's totals add, shown so the row's own
+ *  duration and the totals visibly agree. Null when the whole session counts, and for a running
+ *  session, whose served minutes are only a snapshot. */
+export function partialDayMinutes(event: TimelineEvent, date: string): number | null {
+	if (event.endedAt == null || event.dayMinutes == null) return null;
+	if (event.detail.kind !== 'sleep' && event.detail.kind !== 'breastfeed') return null;
+	if (!startedBefore(event, date) && !endedAfter(event, date)) return null;
+	return event.dayMinutes < event.detail.durationMinutes ? event.dayMinutes : null;
 }
 
 /** Narrows to a loaded preference set that both tracks vitamin D and wants to be warned — the
