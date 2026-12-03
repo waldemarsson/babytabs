@@ -772,6 +772,55 @@ public class EventEndpointsTests : IClassFixture<AuthApiFactory>
         Assert.Equal(HttpStatusCode.NotFound, deleted.StatusCode);
     }
 
+    /// <summary>
+    /// A completed sleep's new bounds must fall on Stockholm days between the baby's birth date and
+    /// today, like breastfeed segments: a mistyped year would otherwise be counted by the sleep
+    /// history and the Today card until someone found the row.
+    /// </summary>
+    [Theory]
+    [InlineData("endTime", 400)]
+    [InlineData("startTime", -1)]
+    public async Task PatchSleep_Should_Return422_When_ABoundFallsOutsideBirthToToday(string field, int offsetDays)
+    {
+        var (client, babyId) = await SignInWithBabyAsync();
+        var now = _factory.TimeProvider.GetUtcNow();
+        var sleepId = await SeedEventAsync(babyId, EventType.Sleep, now.AddHours(-2), now.AddHours(-1), "{}");
+        var outside = offsetDays > 0
+            ? now.AddDays(offsetDays)
+            : new DateTimeOffset(2026, 6, 13, 12, 0, 0, TimeSpan.Zero);
+
+        var response = await PatchWithCsrfAsync(client, $"/api/v1/events/{sleepId}", new Dictionary<string, object> { [field] = outside });
+
+        Assert.Equal(HttpStatusCode.UnprocessableEntity, response.StatusCode);
+        var problem = await response.Content.ReadFromJsonAsync<ValidationProblemDetails>(TestContext.Current.CancellationToken);
+        Assert.True(problem!.Errors.ContainsKey(field));
+    }
+
+    /// <summary>
+    /// A diaper or bottle logged on a day after today (or before birth) is rejected: the latest
+    /// event by start time is what the Today card shows, so a mistyped future time would stay the
+    /// "last diaper"/"last feed" until deleted, and neither type's time can be edited later.
+    /// </summary>
+    [Theory]
+    [InlineData("diapers", "changedAt", 2)]
+    [InlineData("diapers", "changedAt", -1)]
+    [InlineData("feeds/bottle", "fedAt", 2)]
+    [InlineData("feeds/bottle", "fedAt", -1)]
+    public async Task LogInstantEvent_Should_Return422_When_TimeFallsOutsideBirthToToday(string path, string field, int offsetDays)
+    {
+        var (client, babyId) = await SignInWithBabyAsync();
+        var at = offsetDays > 0
+            ? _factory.TimeProvider.GetUtcNow().AddDays(offsetDays)
+            : new DateTimeOffset(2026, 6, 13, 12, 0, 0, TimeSpan.Zero);
+        var body = new Dictionary<string, object> { [field] = at, ["pee"] = true, ["size"] = "small", ["amountMl"] = 90 };
+
+        var response = await PostWithCsrfAsync(client, $"/api/v1/babies/{babyId}/{path}", body);
+
+        Assert.Equal(HttpStatusCode.UnprocessableEntity, response.StatusCode);
+        var problem = await response.Content.ReadFromJsonAsync<ValidationProblemDetails>(TestContext.Current.CancellationToken);
+        Assert.True(problem!.Errors.ContainsKey(field));
+    }
+
     private async Task<(HttpClient Client, Guid BabyId)> SignInWithBabyAsync()
     {
         var (client, babyId, _) = await SignInWithBabyAndUserAsync();
