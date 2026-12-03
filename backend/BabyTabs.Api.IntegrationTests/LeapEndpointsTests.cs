@@ -176,6 +176,26 @@ public class LeapEndpointsTests : IClassFixture<AuthApiFactory>
         Assert.True(problem!.Errors.ContainsKey("mark"));
     }
 
+    /// <summary>
+    /// Two caregivers (or one double-tap) marking the same unmarked leap at once both succeed: the
+    /// loser of the insert race updates the winner's row instead of failing on the unique index.
+    /// </summary>
+    [Fact]
+    public async Task PutMark_Should_SucceedForEveryRequest_When_TheSameLeapIsMarkedConcurrently()
+    {
+        var (client, babyId) = await SignInWithBabyAsync();
+
+        var responses = await Task.WhenAll(Enumerable.Range(0, 8).Select(_ =>
+            PutWithCsrfAsync(client, $"/api/v1/babies/{babyId}/leaps/3", new { mark = "inProgress" })));
+
+        Assert.All(responses, response => Assert.Equal(HttpStatusCode.OK, response.StatusCode));
+        var marks = await client.GetFromJsonAsync<LeapMarksResponse>(
+            $"/api/v1/babies/{babyId}/leaps",
+            AuthApiFactory.JsonOptions,
+            TestContext.Current.CancellationToken);
+        _ = Assert.Single(marks!.Marks);
+    }
+
     private async Task<HttpClient> SignInAsync()
     {
         var client = _factory.CreateClient();
