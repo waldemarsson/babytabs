@@ -196,6 +196,26 @@ public class LeapEndpointsTests : IClassFixture<AuthApiFactory>
         _ = Assert.Single(marks!.Marks);
     }
 
+    /// <summary>
+    /// A mark is stamped with the app's clock (the injected <see cref="TimeProvider"/>), on first
+    /// mark and on re-mark alike, so it agrees with every other server-set instant.
+    /// </summary>
+    [Fact]
+    public async Task PutMark_Should_StampMarkedAtFromTheAppClock()
+    {
+        var (client, babyId) = await SignInWithBabyAsync();
+
+        foreach (var mark in new[] { "inProgress", "completed" })
+        {
+            _factory.TimeProvider.Advance(TimeSpan.FromDays(3));
+            var response = await PutWithCsrfAsync(client, $"/api/v1/babies/{babyId}/leaps/4", new { mark });
+            Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+            var stored = await response.Content.ReadFromJsonAsync<LeapMarkResponse>(AuthApiFactory.JsonOptions, TestContext.Current.CancellationToken);
+
+            Assert.Equal(_factory.TimeProvider.GetUtcNow(), stored!.MarkedAt, TimeSpan.FromMilliseconds(1));
+        }
+    }
+
     private async Task<HttpClient> SignInAsync()
     {
         var client = _factory.CreateClient();

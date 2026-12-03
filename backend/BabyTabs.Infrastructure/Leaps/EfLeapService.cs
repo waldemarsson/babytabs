@@ -6,7 +6,7 @@ using BabyTabs.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
 
 /// <summary>EF Core implementation of <see cref="ILeapService"/>, backed by SQLite.</summary>
-internal sealed class EfLeapService(AppDbContext db) : ILeapService
+internal sealed class EfLeapService(AppDbContext db, TimeProvider timeProvider) : ILeapService
 {
     private const string MarkUniqueColumns = "BabyLeapMarks.BabyId, BabyLeapMarks.LeapNumber";
 
@@ -66,6 +66,7 @@ internal sealed class EfLeapService(AppDbContext db) : ILeapService
                 BabyId = babyId,
                 LeapNumber = leapNumber,
                 Mark = mark,
+                MarkedAt = timeProvider.GetUtcNow(),
                 MarkedByUserId = userId
             };
             _ = db.BabyLeapMarks.Add(existing);
@@ -81,13 +82,13 @@ internal sealed class EfLeapService(AppDbContext db) : ILeapService
                 db.Entry(existing).State = EntityState.Detached;
                 existing = await FindMarkAsync(babyId, leapNumber, cancellationToken)
                     ?? throw new InvalidOperationException("The conflicting leap mark row is missing.");
-                Remark(existing, mark, userId);
+                Remark(existing, mark, userId, timeProvider.GetUtcNow());
                 _ = await db.SaveChangesAsync(cancellationToken);
             }
         }
         else
         {
-            Remark(existing, mark, userId);
+            Remark(existing, mark, userId, timeProvider.GetUtcNow());
             _ = await db.SaveChangesAsync(cancellationToken);
         }
 
@@ -149,10 +150,10 @@ internal sealed class EfLeapService(AppDbContext db) : ILeapService
     // Re-marking replaces the row rather than appending: the unique index forbids a second row for
     // the same leap, and this feature does not promise a history of who changed their mind. All
     // three fields move together — see BabyLeapMark's mutability note.
-    private static void Remark(BabyLeapMark existing, LeapMark mark, Guid userId)
+    private static void Remark(BabyLeapMark existing, LeapMark mark, Guid userId, DateTimeOffset now)
     {
         existing.Mark = mark;
-        existing.MarkedAt = DateTimeOffset.UtcNow;
+        existing.MarkedAt = now;
         existing.MarkedByUserId = userId;
     }
 
