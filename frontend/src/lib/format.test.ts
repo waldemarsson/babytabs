@@ -10,6 +10,7 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import {
 	formatBabyAge,
+	formatBabyAgeOn,
 	formatBirthDate,
 	formatClockTime,
 	formatDiaperBreakdown,
@@ -235,6 +236,37 @@ describe('formatBabyAge', () => {
 	});
 });
 
+describe('formatBabyAgeOn', () => {
+	// Born 2026-07-30: the same ladder as `formatBabyAge`'s table above, keyed by calendar date. Both
+	// tables passing is what keeps the weight list's ages identical to Today's.
+	it.each([
+		['the birth date itself', '2026-07-30', 'Newborn'],
+		['one day', '2026-07-31', '1d'],
+		['thirteen days', '2026-08-12', '13d'],
+		['fourteen days', '2026-08-13', '2w'],
+		['sixteen days', '2026-08-15', '2w 2d'],
+		['the day before three months', '2026-10-29', '13w'],
+		['three months', '2026-10-30', '3mo'],
+		['four and a half months', '2026-12-14', '4mo 2w'],
+		['eleven months and three weeks', '2027-07-25', '11mo 3w'],
+		['twelve months', '2027-07-30', '12mo'],
+		['the day before two years', '2028-07-29', '23mo 4w'],
+		['two years', '2028-07-30', '2y'],
+		['two years and four months', '2028-11-30', '2y 4mo']
+	])('reports %s', (_label, onDate, expected) => {
+		expect(formatBabyAgeOn('2026-07-30', onDate)).toBe(expected);
+	});
+
+	it('survives a monthly anniversary the target month is too short to hold', () => {
+		expect(formatBabyAgeOn('2026-08-31', '2027-03-01')).toBe('6mo');
+	});
+
+	// A date before the birth date is bad data (a birth date edited after the fact), not a newborn.
+	it('reports no age for a date before the birth date', () => {
+		expect(formatBabyAgeOn('2026-07-30', '2026-07-29')).toBeNull();
+	});
+});
+
 describe('formatEventDescription', () => {
 	it.each([
 		['sleep', { kind: 'sleep', durationMinutes: 90 } as const, '1h 30m'],
@@ -433,6 +465,13 @@ describe('Swedish formatting', () => {
 		expect(formatBabyAge('2026-07-30', new Date(2026, 7, 15, 12, 0))).toBe('2 v 2 d');
 		expect(formatBabyAge('2026-07-30', new Date(2026, 11, 14, 12, 0))).toBe('4 mån 2 v');
 		expect(formatBabyAge('2026-07-30', new Date(2028, 10, 30, 12, 0))).toBe('2 år 4 mån');
+	});
+
+	it('formats an age on a given date in Swedish too', () => {
+		setLocale('sv');
+
+		expect(formatBabyAgeOn('2026-07-30', '2026-07-30')).toBe('Nyfödd');
+		expect(formatBabyAgeOn('2026-07-30', '2026-10-03')).toBe('9 v 2 d');
 	});
 
 	// Swedish adjectives agree with gender ("liten kiss" but "litet bajs"), so the sized-diaper key
