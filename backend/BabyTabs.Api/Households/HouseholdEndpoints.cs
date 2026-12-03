@@ -2,6 +2,7 @@ namespace BabyTabs.Api.Households;
 
 using System.Security.Claims;
 using BabyTabs.Api.Http;
+using BabyTabs.Domain.Common;
 using BabyTabs.Domain.Households;
 
 /// <summary>Maps household endpoints under <c>/households</c>.</summary>
@@ -40,7 +41,8 @@ public static class HouseholdEndpoints
             .RequireAntiforgeryToken()
             .Produces<HouseholdResponse>()
             .ProducesProblem(StatusCodes.Status404NotFound)
-            .ProducesProblem(StatusCodes.Status409Conflict);
+            .ProducesProblem(StatusCodes.Status409Conflict)
+            .ProducesValidationProblem(StatusCodes.Status422UnprocessableEntity);
 
         _ = group.MapPost("/leave", LeaveHouseholdAsync)
             .RequireAntiforgeryToken()
@@ -131,6 +133,11 @@ public static class HouseholdEndpoints
         if (!TryGetUserId(user, out var userId))
         {
             return Results.Unauthorized();
+        }
+
+        if (string.IsNullOrWhiteSpace(request.Code))
+        {
+            return ValidationException.ForField("code", "Invite code is required.").ToProblem();
         }
 
         var result = await householdService.JoinHouseholdAsync(userId, request.Code, cancellationToken);
