@@ -17,7 +17,11 @@ public static class BottleEndpoints
             .RequireAuthorization();
 
         _ = group.MapPost("/", LogBottleAsync)
-            .AddEndpointFilter<AntiforgeryEndpointFilter>();
+            .RequireAntiforgeryToken()
+            .Produces<EventResponse>()
+            .ProducesProblem(StatusCodes.Status403Forbidden)
+            .ProducesProblem(StatusCodes.Status404NotFound)
+            .ProducesValidationProblem(StatusCodes.Status422UnprocessableEntity);
 
         return endpoints;
     }

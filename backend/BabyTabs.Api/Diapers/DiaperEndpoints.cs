@@ -16,7 +16,11 @@ public static class DiaperEndpoints
             .RequireAuthorization();
 
         _ = group.MapPost("/", LogDiaperAsync)
-            .AddEndpointFilter<AntiforgeryEndpointFilter>();
+            .RequireAntiforgeryToken()
+            .Produces<EventResponse>()
+            .ProducesProblem(StatusCodes.Status403Forbidden)
+            .ProducesProblem(StatusCodes.Status404NotFound)
+            .ProducesValidationProblem(StatusCodes.Status422UnprocessableEntity);
 
         return endpoints;
     }

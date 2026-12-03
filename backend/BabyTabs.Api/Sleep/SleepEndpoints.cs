@@ -14,13 +14,25 @@ public static class SleepEndpoints
     {
         var group = endpoints.MapGroup(string.Empty).RequireAuthorization();
 
-        _ = group.MapGet("/babies/{babyId:guid}/sleep/history", GetSleepHistoryAsync);
+        _ = group.MapGet("/babies/{babyId:guid}/sleep/history", GetSleepHistoryAsync)
+            .Produces<List<SleepDayResponse>>()
+            .ProducesProblem(StatusCodes.Status403Forbidden)
+            .ProducesProblem(StatusCodes.Status404NotFound)
+            .ProducesValidationProblem(StatusCodes.Status422UnprocessableEntity);
 
         _ = group.MapPost("/babies/{babyId:guid}/sleep/start", StartSleepAsync)
-            .AddEndpointFilter<AntiforgeryEndpointFilter>();
+            .RequireAntiforgeryToken()
+            .Produces<EventResponse>()
+            .ProducesProblem(StatusCodes.Status403Forbidden)
+            .ProducesProblem(StatusCodes.Status404NotFound)
+            .ProducesProblem(StatusCodes.Status409Conflict);
 
         _ = group.MapPost("/events/{eventId:guid}/sleep/stop", StopSleepAsync)
-            .AddEndpointFilter<AntiforgeryEndpointFilter>();
+            .RequireAntiforgeryToken()
+            .Produces<EventResponse>()
+            .ProducesProblem(StatusCodes.Status403Forbidden)
+            .ProducesProblem(StatusCodes.Status404NotFound)
+            .ProducesProblem(StatusCodes.Status409Conflict);
 
         return endpoints;
     }

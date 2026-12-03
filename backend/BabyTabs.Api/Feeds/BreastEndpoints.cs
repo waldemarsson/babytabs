@@ -14,24 +14,51 @@ public static class BreastEndpoints
     {
         var group = endpoints.MapGroup(string.Empty).RequireAuthorization();
 
-        _ = group.MapGet("/babies/{babyId:guid}/feeds/breast/recommendation", GetBreastRecommendationAsync);
+        _ = group.MapGet("/babies/{babyId:guid}/feeds/breast/recommendation", GetBreastRecommendationAsync)
+            .Produces<BreastRecommendationResponse>()
+            .ProducesProblem(StatusCodes.Status403Forbidden)
+            .ProducesProblem(StatusCodes.Status404NotFound);
 
-        _ = group.MapGet("/babies/{babyId:guid}/feeds/breast/history", GetBreastfeedingHistoryAsync);
+        _ = group.MapGet("/babies/{babyId:guid}/feeds/breast/history", GetBreastfeedingHistoryAsync)
+            .Produces<List<BreastfeedingDayResponse>>()
+            .ProducesProblem(StatusCodes.Status403Forbidden)
+            .ProducesProblem(StatusCodes.Status404NotFound)
+            .ProducesValidationProblem(StatusCodes.Status422UnprocessableEntity);
 
         _ = group.MapPost("/babies/{babyId:guid}/feeds/breast/start", StartBreastAsync)
-            .AddEndpointFilter<AntiforgeryEndpointFilter>();
+            .RequireAntiforgeryToken()
+            .Produces<BreastSessionResponse>()
+            .ProducesProblem(StatusCodes.Status403Forbidden)
+            .ProducesProblem(StatusCodes.Status404NotFound)
+            .ProducesValidationProblem(StatusCodes.Status422UnprocessableEntity);
 
         _ = group.MapPost("/events/{eventId:guid}/feeds/breast/switch", SwitchBreastAsync)
-            .AddEndpointFilter<AntiforgeryEndpointFilter>();
+            .RequireAntiforgeryToken()
+            .Produces<BreastSessionResponse>()
+            .ProducesProblem(StatusCodes.Status403Forbidden)
+            .ProducesProblem(StatusCodes.Status404NotFound)
+            .ProducesProblem(StatusCodes.Status409Conflict);
 
         _ = group.MapPost("/events/{eventId:guid}/feeds/breast/pause", PauseBreastAsync)
-            .AddEndpointFilter<AntiforgeryEndpointFilter>();
+            .RequireAntiforgeryToken()
+            .Produces<BreastSessionResponse>()
+            .ProducesProblem(StatusCodes.Status403Forbidden)
+            .ProducesProblem(StatusCodes.Status404NotFound)
+            .ProducesProblem(StatusCodes.Status409Conflict);
 
         _ = group.MapPost("/events/{eventId:guid}/feeds/breast/resume", ResumeBreastAsync)
-            .AddEndpointFilter<AntiforgeryEndpointFilter>();
+            .RequireAntiforgeryToken()
+            .Produces<BreastSessionResponse>()
+            .ProducesProblem(StatusCodes.Status403Forbidden)
+            .ProducesProblem(StatusCodes.Status404NotFound)
+            .ProducesProblem(StatusCodes.Status409Conflict);
 
         _ = group.MapPost("/events/{eventId:guid}/feeds/breast/finish", FinishBreastAsync)
-            .AddEndpointFilter<AntiforgeryEndpointFilter>();
+            .RequireAntiforgeryToken()
+            .Produces<EventResponse>()
+            .ProducesProblem(StatusCodes.Status403Forbidden)
+            .ProducesProblem(StatusCodes.Status404NotFound)
+            .ProducesProblem(StatusCodes.Status409Conflict);
 
         return endpoints;
     }
@@ -185,8 +212,9 @@ public sealed record BreastRecommendationResponse(string? Side);
 
 /// <summary>Response body for one day of <c>GET /babies/{babyId}/feeds/breast/history</c>.</summary>
 /// <param name="Date">The Stockholm calendar day this total covers.</param>
-/// <param name="TotalMinutes">Sum of completed breastfeed segment durations for events that started
-/// on <paramref name="Date"/>, in whole minutes; zero for a day with no completed sessions.</param>
+/// <param name="TotalMinutes">Completed breastfeed segment time falling inside
+/// <paramref name="Date"/> (a segment crossing midnight is split between the days), in whole
+/// minutes; zero for a day with no completed segments.</param>
 public sealed record BreastfeedingDayResponse(DateOnly Date, int TotalMinutes);
 
 /// <summary>Response body for breastfeed start/switch endpoints.</summary>

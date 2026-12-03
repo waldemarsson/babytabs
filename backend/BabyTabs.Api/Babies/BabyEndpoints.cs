@@ -16,15 +16,28 @@ public static class BabyEndpoints
             .RequireAuthorization();
 
         _ = group.MapPost("/", AddBabyAsync)
-            .AddEndpointFilter<AntiforgeryEndpointFilter>();
+            .RequireAntiforgeryToken()
+            .Produces<BabyResponse>()
+            .ProducesProblem(StatusCodes.Status409Conflict)
+            .ProducesValidationProblem(StatusCodes.Status422UnprocessableEntity);
 
-        _ = group.MapGet("/{babyId:guid}", GetBabyAsync);
+        _ = group.MapGet("/{babyId:guid}", GetBabyAsync)
+            .Produces<BabyResponse>()
+            .ProducesProblem(StatusCodes.Status403Forbidden)
+            .ProducesProblem(StatusCodes.Status404NotFound);
 
         _ = group.MapPatch("/{babyId:guid}", UpdateBabyAsync)
-            .AddEndpointFilter<AntiforgeryEndpointFilter>();
+            .RequireAntiforgeryToken()
+            .Produces<BabyResponse>()
+            .ProducesProblem(StatusCodes.Status403Forbidden)
+            .ProducesProblem(StatusCodes.Status404NotFound)
+            .ProducesValidationProblem(StatusCodes.Status422UnprocessableEntity);
 
         _ = group.MapDelete("/{babyId:guid}", RemoveBabyAsync)
-            .AddEndpointFilter<AntiforgeryEndpointFilter>();
+            .RequireAntiforgeryToken()
+            .Produces(StatusCodes.Status200OK)
+            .ProducesProblem(StatusCodes.Status403Forbidden)
+            .ProducesProblem(StatusCodes.Status404NotFound);
 
         return endpoints;
     }

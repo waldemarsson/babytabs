@@ -18,8 +18,15 @@ public static class WeightEndpoints
             .RequireAuthorization();
 
         _ = group.MapPost("/", LogWeightAsync)
-            .AddEndpointFilter<AntiforgeryEndpointFilter>();
-        _ = group.MapGet("/", GetWeightsAsync);
+            .RequireAntiforgeryToken()
+            .Produces<WeightResponse>()
+            .ProducesProblem(StatusCodes.Status403Forbidden)
+            .ProducesProblem(StatusCodes.Status404NotFound)
+            .ProducesValidationProblem(StatusCodes.Status422UnprocessableEntity);
+        _ = group.MapGet("/", GetWeightsAsync)
+            .Produces<List<WeightResponse>>()
+            .ProducesProblem(StatusCodes.Status403Forbidden)
+            .ProducesProblem(StatusCodes.Status404NotFound);
 
         return endpoints;
     }

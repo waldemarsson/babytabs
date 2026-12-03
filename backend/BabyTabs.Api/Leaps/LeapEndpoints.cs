@@ -21,13 +21,21 @@ public static class LeapEndpoints
             .MapGroup("/babies/{babyId:guid}/leaps")
             .RequireAuthorization();
 
-        _ = group.MapGet("/", GetMarksAsync);
+        _ = group.MapGet("/", GetMarksAsync)
+            .Produces<LeapMarksResponse>()
+            .ProducesProblem(StatusCodes.Status404NotFound);
 
         _ = group.MapPut("/{leapNumber:int}", SetMarkAsync)
-            .AddEndpointFilter<AntiforgeryEndpointFilter>();
+            .RequireAntiforgeryToken()
+            .Produces<LeapMarkResponse>()
+            .ProducesProblem(StatusCodes.Status404NotFound)
+            .ProducesValidationProblem(StatusCodes.Status422UnprocessableEntity);
 
         _ = group.MapDelete("/{leapNumber:int}", ClearMarkAsync)
-            .AddEndpointFilter<AntiforgeryEndpointFilter>();
+            .RequireAntiforgeryToken()
+            .Produces(StatusCodes.Status204NoContent)
+            .ProducesProblem(StatusCodes.Status404NotFound)
+            .ProducesValidationProblem(StatusCodes.Status422UnprocessableEntity);
 
         return endpoints;
     }
