@@ -156,6 +156,15 @@ struct APIDateCodingTests {
         #expect(throws: DecodingError.self) { try decode(value) }
     }
 
+    // Right shape, impossible parts: rejected rather than rolled over into another instant.
+    @Test(arguments: [
+        "2026-13-45T25:61:00Z", "2026-02-30T10:00:00Z", "2026-07-29T24:00:00Z",
+        "2026-07-29T10:60:00Z", "2026-07-29T10:00:60Z", "2026-07-29T10:00:00+24:00", "2026-07-29T10:00:00+02:60",
+    ])
+    func rejectsImpossibleParts(value: String) {
+        #expect(throws: DecodingError.self) { try decode(value) }
+    }
+
     @Test func encodesUTCWithMilliseconds() throws {
         struct Out: Encodable { let at: Date }
         let date = Date(timeIntervalSince1970: 1_784_154_600)  // 2026-07-15T22:30:00Z

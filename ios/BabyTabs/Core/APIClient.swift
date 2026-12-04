@@ -202,14 +202,21 @@ nonisolated enum APIDate {
         let pattern = /([0-9]{4})-([0-9]{2})-([0-9]{2})T([0-9]{2}):([0-9]{2}):([0-9]{2})(\.[0-9]{1,7})?(Z|[+-][0-9]{2}:[0-9]{2})/
         guard let m = value.wholeMatch(of: pattern),
               let year = Int(m.1), let month = Int(m.2), let day = Int(m.3),
-              let hour = Int(m.4), let minute = Int(m.5), let second = Int(m.6),
-              let wall = utc.date(from: DateComponents(year: year, month: month, day: day, hour: hour, minute: minute, second: second))
+              let hour = Int(m.4), let minute = Int(m.5), let second = Int(m.6)
+        else { return nil }
+        // The round trip rejects impossible parts (month 13, hour 24, Feb 30) that `date(from:)`
+        // would otherwise roll over into a different, valid instant.
+        let parts = DateComponents(year: year, month: month, day: day, hour: hour, minute: minute, second: second)
+        guard let wall = utc.date(from: parts),
+              utc.dateComponents([.year, .month, .day, .hour, .minute, .second], from: wall) == parts
         else { return nil }
         let fraction = m.7.flatMap { Double("0" + $0) } ?? 0
         var offset = 0
         if m.8 != "Z" {
             let sign = m.8.first == "-" ? -1 : 1
-            guard let hours = Int(m.8.dropFirst().prefix(2)), let minutes = Int(m.8.suffix(2)) else { return nil }
+            guard let hours = Int(m.8.dropFirst().prefix(2)), let minutes = Int(m.8.suffix(2)),
+                  hours < 24, minutes < 60
+            else { return nil }
             offset = sign * (hours * 3600 + minutes * 60)
         }
         return Date(timeIntervalSince1970: wall.timeIntervalSince1970 - Double(offset) + fraction)
