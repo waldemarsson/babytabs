@@ -47,8 +47,8 @@ plist allows plain HTTP to local hosts; Release keeps App Transport Security ful
 Test action sets `TZ=Pacific/Auckland`, so a test that reads the device zone instead of
 `Europe/Stockholm` fails. CI's `ios` job runs only when a pull request touches `ios/` or `ci.yml`.
 
-The sign-in, onboarding and Today XCUITests (`ios/BabyTabsUITests/E2ETests.swift`,
-`E2ETodayTests.swift`) need the local backend and skip without it. `ios/scripts/e2e-test.sh` runs
+The XCUITests against the local backend (`ios/BabyTabsUITests/E2E*.swift`: sign-in and onboarding,
+Today, sleep, bottle/diaper/vitamin D) need it running and skip without it. `ios/scripts/e2e-test.sh` runs
 them against `docker compose up -d`: it follows the backend log so the tests can read their login
 codes, and runs them serially, a minute apart for the request-code rate limit, with the rate-limit
 test last. Set `BABYTABS_PORT` (read by `docker-compose.yml` too) when 8080 is taken.
