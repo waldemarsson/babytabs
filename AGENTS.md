@@ -6,3 +6,4 @@
 - iOS String Catalog: give every key an explicit `en` unit, or no `en.lproj` is built and English lookups can fall back to another table.
 - iOS XCUITest: pin the UI language per launch with `app.launchArguments += ["-babytabs-locale", "en"]` (UserDefaults argument domain); it doesn't touch the stored choice.
 - `docker compose -p <name> run -d …` containers survive `docker compose -p <name> down`; remove them with `docker rm -f <id>` first.
+- Factory GitHub token: `gh pr checks`, check-runs, statuses and Actions runs return 403; `gh pr view <pr> --json mergeStateStatus` is the only CI signal (`CLEAN` = passed or skipped, `UNSTABLE` = pending or failing).
