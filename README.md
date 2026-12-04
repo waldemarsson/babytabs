@@ -33,6 +33,20 @@ from `backend/`), using SQLite persistence at `/data/babytabs.db` via a named Do
 serves whatever's already built into `wwwroot` — rebuild the frontend after SPA changes. This is
 a dev-only setup; the production single-container image is `docker/Dockerfile` (see T6).
 
+## iOS app
+
+```
+xcodebuild test -project ios/BabyTabs.xcodeproj -scheme BabyTabs \
+  -destination 'platform=iOS Simulator,name=iPhone 17'
+```
+
+The API base URL is `BabyTabsAPIBaseURL` in `ios/Config/Info-<Configuration>.plist`; set
+`BABYTABS_API_URL` in the launch environment to point a run elsewhere (e.g.
+`SIMCTL_CHILD_BABYTABS_API_URL=http://localhost:18080 xcrun simctl launch …`). Only the Debug
+plist allows plain HTTP to local hosts; Release keeps App Transport Security fully on. The scheme's
+Test action sets `TZ=Pacific/Auckland`, so a test that reads the device zone instead of
+`Europe/Stockholm` fails. CI's `ios` job runs only when a pull request touches `ios/` or `ci.yml`.
+
 ## Deploy
 
 Merging to `main` does not build anything; `ci.yml` runs on pull requests only. To publish a
