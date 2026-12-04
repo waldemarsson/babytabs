@@ -21,7 +21,7 @@ struct RootView: View {
             case .join: JoinView(session: session)
             case .addBaby: AddBabyView(session: session)
             case .invite: InviteView(session: session)
-            case .home: HomeView(session: session)
+            case .home: TodayView(session: session)
             }
         }
         .task { await session.start() }

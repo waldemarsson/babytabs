@@ -48,8 +48,11 @@ final class E2ETests: E2ETestCase {
         app.buttons["skipButton"].tap()
 
         waitForHome(app, baby: "Elsa")
-        XCTAssertEqual(app.staticTexts["homeUserName"].label, "Signed in as Ann")
+        // I3 AC8: one baby, no picker.
+        XCTAssertFalse(app.buttons["babyPicker"].exists)
         shot(app, "07-home")
+        openAccount(app)
+        XCTAssertEqual(app.staticTexts["homeUserName"].label, "Signed in as Ann")
     }
 
     // AC2
@@ -66,8 +69,9 @@ final class E2ETests: E2ETestCase {
         app.buttons["joinButton"].tap()
 
         waitForHome(app, baby: "Maja")
-        XCTAssertEqual(app.staticTexts["homeUserName"].label, "Signed in as Bo")
         shot(app, "join-home")
+        openAccount(app)
+        XCTAssertEqual(app.staticTexts["homeUserName"].label, "Signed in as Bo")
     }
 
     // AC3
@@ -90,6 +94,7 @@ final class E2ETests: E2ETestCase {
         // Pinned to English for this launch: the account's Swedish must still win.
         app = launch(locale: "en", keepSession: true)
         waitForHome(app, baby: "Liv")
+        openAccount(app)
         XCTAssertEqual(app.buttons["logOutButton"].label, "Logga ut")
         XCTAssertEqual(app.staticTexts["homeUserName"].label, "Inloggad som Cia")
         shot(app, "restart-home-sv")
@@ -134,47 +139,6 @@ final class E2ERateLimitTests: E2ETestCase {
         XCTAssertTrue(error.exists, "no 429 after six resends")
         XCTAssertEqual(error.label, Self.tooManyRequests)
         shot(app, "rate-limited")
-    }
-}
-
-/// Seeds an account straight through the API, as the PWA would: request-code, verify, profile,
-/// household, baby.
-private struct API {
-    let baseURL: String
-    private let session = URLSession(configuration: .ephemeral)
-
-    init(baseURL: String) {
-        self.baseURL = baseURL
-    }
-
-    /// Returns the household's invite code.
-    @MainActor
-    func seedHousehold(email: String, name: String, baby: String, test: E2ETestCase) async throws -> String {
-        let before = test.codeCount(for: email)
-        _ = try await call("POST", "/auth/request-code", ["email": email])
-        let code = try test.code(for: email, after: before)
-        _ = try await call("POST", "/auth/verify", ["email": email, "code": code])
-        let token = try await call("GET", "/auth/antiforgery")["token"] as? String ?? ""
-        _ = try await call("PATCH", "/auth/me", ["name": name, "language": "en"], csrf: token)
-        _ = try await call("POST", "/households", [:], csrf: token)
-        _ = try await call("POST", "/babies", ["name": baby, "birthDate": "2026-10-01", "dueDate": NSNull(), "avatarColor": "sage"], csrf: token)
-        return try await call("GET", "/households/current")["inviteCode"] as? String ?? ""
-    }
-
-    private func call(_ method: String, _ path: String, _ body: [String: Any]? = nil, csrf: String? = nil) async throws -> [String: Any] {
-        var request = URLRequest(url: URL(string: baseURL + "/api/v1" + path)!)
-        request.httpMethod = method
-        if let body {
-            request.httpBody = try JSONSerialization.data(withJSONObject: body)
-            request.setValue("application/json", forHTTPHeaderField: "Content-Type")
-        }
-        request.setValue(csrf, forHTTPHeaderField: "X-CSRF-TOKEN")
-        let (data, response) = try await session.data(for: request)
-        let status = (response as? HTTPURLResponse)?.statusCode ?? 0
-        guard (200..<300).contains(status) else {
-            throw URLError(.badServerResponse, userInfo: [NSLocalizedDescriptionKey: "\(method) \(path) → \(status)"])
-        }
-        return (try? JSONSerialization.jsonObject(with: data)) as? [String: Any] ?? [:]
     }
 }
 

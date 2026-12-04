@@ -1,0 +1,330 @@
+import SwiftUI
+
+/// Where Today's entry points lead. None is built yet: each opens a placeholder that a later
+/// milestone replaces, without touching Today.
+enum TodayDestination: Hashable {
+    case sleep, feed, diaper, vitaminD, charts, development, settings
+
+    var title: LocalizedStringKey {
+        switch self {
+        case .sleep: "Sleep"
+        case .feed: "Feed"
+        case .diaper: "Diaper"
+        case .vitaminD: "Vitamin D"
+        case .charts: "Charts"
+        case .development: "Development"
+        case .settings: "Settings"
+        }
+    }
+}
+
+/// The hub (PWA `routes/+page.svelte`, handoff 1a "Stacked Cards"): the selected baby's day, read
+/// only. Running sessions, tiles and heroes show on today; a past day shows its summary and
+/// timeline.
+struct TodayView: View {
+    let session: AppSession
+
+    @State private var store: TodayStore
+    @State private var now = Date()
+    @Environment(\.locale) private var locale
+    @Environment(\.scenePhase) private var scenePhase
+
+    init(session: AppSession) {
+        self.session = session
+        _store = State(initialValue: TodayStore(session: session))
+    }
+
+    private var format: TodayFormat {
+        TodayFormat(language: locale.language.languageCode?.identifier == "sv" ? "sv" : "en")
+    }
+
+    var body: some View {
+        NavigationStack {
+            ScrollView {
+                VStack(alignment: .leading, spacing: 16) {
+                    if let baby = store.selectedBaby {
+                        header(baby)
+                        if store.followsToday, case .loaded(let model) = store.content {
+                            heroes(model, baby: baby)
+                            TileGrid(kinds: tileKinds(model), model: model, format: format, now: now, vitaminDLate: vitaminDLate(model))
+                        }
+                        DaySwitcher(store: store, format: format, today: AppTimeZone.appDateString(at: now))
+                        dayContent
+                    } else if case .failed(let error) = store.content {
+                        failure(error)
+                    } else {
+                        ProgressView().tint(Theme.Colors.sage).frame(maxWidth: .infinity).padding(.top, 80)
+                    }
+                }
+                .padding(.horizontal, Theme.Spacing.screenHorizontal)
+                .padding(.top, 24)
+                .padding(.bottom, 40)
+            }
+            .refreshable { await store.refresh() }
+            .background(Theme.Colors.bg)
+            .toolbar(.hidden, for: .navigationBar)
+            .navigationDestination(for: TodayDestination.self) { destination in
+                if destination == .settings {
+                    SettingsPlaceholderView(session: session)
+                } else {
+                    PlaceholderView(title: destination.title)
+                }
+            }
+        }
+        .task { await store.start() }
+        .task {
+            // Elapsed times come from server timestamps; this only re-renders them.
+            while !Task.isCancelled {
+                try? await Task.sleep(for: .seconds(1))
+                now = Date()
+            }
+        }
+        .onChange(of: scenePhase) { _, phase in
+            if phase == .active { Task { await store.refreshIfStale() } }
+        }
+    }
+
+    // MARK: Header
+
+    private func header(_ baby: Baby) -> some View {
+        HStack(alignment: .center) {
+            VStack(alignment: .leading, spacing: 2) {
+                Text(verbatim: format.greeting(now))
+                    .font(Theme.Fonts.caption)
+                    .foregroundStyle(Theme.Colors.textSecondary)
+                HStack(alignment: .firstTextBaseline, spacing: 8) {
+                    babyName(baby)
+                    Text(verbatim: format.babyAge(birthDate: baby.birthDate, now: now))
+                        .font(Theme.Fonts.caption)
+                        .foregroundStyle(Theme.Colors.textSecondary)
+                        .accessibilityIdentifier("babyAge")
+                }
+            }
+            Spacer()
+            HStack(spacing: 14) {
+                if store.preferences?.trackDevelopment == true {
+                    roundLink(.development, symbol: "sparkles", label: "Development")
+                }
+                roundLink(.charts, symbol: "chart.line.uptrend.xyaxis", label: "Charts")
+                NavigationLink(value: TodayDestination.settings) {
+                    Text(verbatim: String(baby.name.prefix(1)).uppercased())
+                        .font(Theme.Fonts.body)
+                        .foregroundStyle(Theme.Colors.textSecondary)
+                        .frame(width: 36, height: 36)
+                        .background(Theme.Colors.surfaceAlt, in: .circle)
+                }
+                .accessibilityLabel(Text("Account"))
+                .accessibilityIdentifier("accountButton")
+            }
+        }
+    }
+
+    @ViewBuilder
+    private func babyName(_ baby: Baby) -> some View {
+        let name = Text(verbatim: baby.name)
+            .font(Theme.Fonts.hero)
+            .foregroundStyle(Theme.Colors.textPrimary)
+        if store.babies.count > 1 {
+            Menu {
+                ForEach(store.babies, id: \.id) { option in
+                    Button {
+                        Task { await store.selectBaby(option.id) }
+                    } label: {
+                        if option.id == baby.id {
+                            Label { Text(verbatim: option.name) } icon: { Image(systemName: "checkmark") }
+                        } else {
+                            Text(verbatim: option.name)
+                        }
+                    }
+                    .accessibilityIdentifier("babyOption-\(option.name)")
+                }
+            } label: {
+                HStack(spacing: 4) {
+                    name.accessibilityIdentifier("homeBabyName")
+                    Image(systemName: "chevron.down")
+                        .font(Theme.Fonts.micro)
+                        .foregroundStyle(Theme.Colors.textSecondary)
+                }
+            }
+            .accessibilityLabel(Text(verbatim: baby.name))
+            .accessibilityHint(Text("Choose baby"))
+            .accessibilityIdentifier("babyPicker")
+        } else {
+            name.accessibilityIdentifier("homeBabyName")
+        }
+    }
+
+    private func roundLink(_ destination: TodayDestination, symbol: String, label: LocalizedStringKey) -> some View {
+        NavigationLink(value: destination) {
+            Image(systemName: symbol)
+                .font(.system(size: 17))
+                .foregroundStyle(Theme.Colors.textSecondary)
+                .frame(width: 36, height: 36)
+                .background(Theme.Colors.sageTintBg, in: .circle)
+        }
+        .accessibilityLabel(Text(label))
+    }
+
+    // MARK: Today only
+
+    @ViewBuilder
+    private func heroes(_ model: TodayViewModel, baby: Baby) -> some View {
+        if let start = model.runningSleepStartedAt {
+            HeroCard(
+                destination: .sleep,
+                symbol: "moon.zzz",
+                title: format.sleepingTitle(baby.name),
+                subtitle: format.sleepingSubtitle(start, now: now)
+            )
+            .accessibilityIdentifier("sleepHero")
+        }
+        if let active = model.activeBreastfeed {
+            HeroCard(
+                destination: .feed,
+                symbol: "circle.circle",
+                title: format.feedingTitle(baby.name),
+                subtitle: format.feedingSubtitle(active, now: now)
+            )
+            .accessibilityIdentifier("feedHero")
+        }
+    }
+
+    private func tileKinds(_ model: TodayViewModel) -> [TrackedKind] {
+        TodayRules.enabledTileKinds(store.preferences, running: RunningSessions(sleep: model.runningSleepStartedAt != nil, feed: model.activeBreastfeed != nil))
+    }
+
+    private func vitaminDLate(_ model: TodayViewModel) -> Bool {
+        TodayRules.isVitaminDLate(model.vitaminD, now: now, loaded: true, preferences: store.preferences)
+    }
+
+    // MARK: The selected day
+
+    @ViewBuilder
+    private var dayContent: some View {
+        switch store.content {
+        case .loading:
+            ProgressView().tint(Theme.Colors.sage).frame(maxWidth: .infinity).padding(.vertical, 32)
+        case .failed(let error):
+            failure(error)
+        case .loaded(let model):
+            loadedDay(model)
+        }
+    }
+
+    @ViewBuilder
+    private func loadedDay(_ model: TodayViewModel) -> some View {
+        let layout = TodayRules.toTodayScreenLayout(model, isToday: store.followsToday)
+        // Past-day totals never tick: they are computed as of the fetch.
+        let totals = TodayRules.buildDailyTotals(model.events, now: store.followsToday ? now : model.fetchedAt, fetchedAt: model.fetchedAt)
+        let rows = TodayRules.summaryRowKinds(totals, diaperCounts: model.diaperCounts, preferences: store.preferences)
+        if !rows.isEmpty {
+            SummaryCard(rows: rows, totals: totals, diaperCounts: model.diaperCounts, format: format)
+        }
+        if layout.showEmptyCard {
+            VStack(spacing: 4) {
+                Image(systemName: "moon.zzz")
+                    .font(.system(size: 30))
+                    .foregroundStyle(Theme.Colors.sage.opacity(0.5))
+                    .padding(.bottom, 4)
+                Text("Nothing logged yet today")
+                    .font(Theme.Fonts.cardTitle)
+                    .foregroundStyle(Theme.Colors.textPrimary)
+            }
+            .frame(maxWidth: .infinity)
+            .padding(22)
+            .background(Theme.Colors.surface, in: .rect(cornerRadius: 28))
+            .accessibilityElement(children: .combine)
+            .accessibilityIdentifier("emptyCard")
+        }
+        if layout.showEmptyDayLine {
+            Text(store.followsToday ? "Nothing logged yet today" : "Nothing logged this day")
+                .font(Theme.Fonts.secondary)
+                .foregroundStyle(Theme.Colors.textTertiary)
+                .frame(maxWidth: .infinity)
+                .padding(.vertical, 12)
+                .accessibilityIdentifier("emptyDayLine")
+        }
+        if layout.showTimeline {
+            TimelineList(events: model.events, date: model.date, isToday: store.followsToday, format: format)
+        }
+    }
+
+    private func failure(_ error: FlowError) -> some View {
+        VStack(alignment: .leading, spacing: 8) {
+            ErrorText(error: error)
+            Button("Try again") { Task { await store.start() } }
+                .buttonStyle(TextActionStyle())
+                .accessibilityIdentifier("retryButton")
+        }
+        .padding(.vertical, 12)
+    }
+}
+
+/// `‹  Today, Dec 4  ›`; forward is disabled on today.
+private struct DaySwitcher: View {
+    let store: TodayStore
+    let format: TodayFormat
+    let today: String
+
+    var body: some View {
+        HStack {
+            Button { Task { await store.showPreviousDay() } } label: { chevron("chevron.left") }
+                .accessibilityLabel(Text("Previous day"))
+                .accessibilityIdentifier("previousDayButton")
+            Spacer()
+            Text(verbatim: format.dayLabel(store.selectedDate, today: today))
+                .font(Theme.Fonts.cardTitle)
+                .foregroundStyle(Theme.Colors.textPrimary)
+                .accessibilityIdentifier("dayLabel")
+            Spacer()
+            Button { Task { await store.showNextDay() } } label: { chevron("chevron.right") }
+                .disabled(store.followsToday)
+                .accessibilityLabel(Text("Next day"))
+                .accessibilityIdentifier("nextDayButton")
+        }
+        .padding(.top, 4)
+    }
+
+    private func chevron(_ symbol: String) -> some View {
+        Image(systemName: symbol)
+            .font(.system(size: 15, weight: .semibold))
+            .foregroundStyle(store.followsToday && symbol == "chevron.right" ? Theme.Colors.textDisabled : Theme.Colors.textSecondary)
+            .frame(width: 36, height: 36)
+            .background(Theme.Colors.surface, in: .circle)
+    }
+}
+
+private struct HeroCard: View {
+    let destination: TodayDestination
+    let symbol: String
+    let title: String
+    let subtitle: String
+
+    var body: some View {
+        NavigationLink(value: destination) {
+            HStack(spacing: 12) {
+                Image(systemName: symbol)
+                    .font(.system(size: 17))
+                    .foregroundStyle(Theme.Colors.sage)
+                    .frame(width: 40, height: 40)
+                    .background(Theme.Colors.sageTintBg, in: .circle)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(verbatim: title)
+                        .font(Theme.Fonts.hero)
+                        .foregroundStyle(Theme.Colors.textPrimary)
+                    Text(verbatim: subtitle)
+                        .font(Theme.Fonts.secondary)
+                        .foregroundStyle(Theme.Colors.textSecondary)
+                        .accessibilityIdentifier("heroSubtitle")
+                }
+                Spacer(minLength: 0)
+                Image(systemName: "chevron.right")
+                    .foregroundStyle(Theme.Colors.textSecondary)
+            }
+            .padding(22)
+            .background(Theme.Colors.surface, in: .rect(cornerRadius: 28))
+            .contentShape(.rect)
+        }
+        .buttonStyle(.plain)
+    }
+}

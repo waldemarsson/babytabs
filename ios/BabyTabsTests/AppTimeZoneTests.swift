@@ -121,6 +121,33 @@ struct PreviousDateStringTests {
     }
 }
 
+struct NextDateStringTests {
+    @Test(arguments: [
+        ("2026-07-15", "2026-07-16"),
+        ("2026-07-31", "2026-08-01"),
+        ("2026-12-31", "2027-01-01"),
+        ("2028-02-28", "2028-02-29"),
+        ("2026-02-28", "2026-03-01"),
+        // DST: the 23-hour and 25-hour Stockholm days still step one calendar day.
+        ("2026-03-28", "2026-03-29"),
+        ("2026-03-29", "2026-03-30"),
+        ("2026-10-24", "2026-10-25"),
+        ("2026-10-25", "2026-10-26"),
+    ])
+    func mapsToTheDayAfter(date: String, expected: String) throws {
+        #expect(try AppTimeZone.nextDateString(date) == expected)
+    }
+
+    @Test func undoesPreviousDateString() throws {
+        #expect(try AppTimeZone.nextDateString(AppTimeZone.previousDateString("2026-03-30")) == "2026-03-30")
+    }
+
+    @Test func rejectsAnImpossibleDate() {
+        let error = #expect(throws: AppTimeZone.InvalidDate.self) { try AppTimeZone.nextDateString("2026-02-30") }
+        #expect(error.map { String(describing: $0) }?.contains("nextDateString expects a YYYY-MM-DD") == true)
+    }
+}
+
 struct AppDatePartsTests {
     @Test func splitsIntoOneBasedParts() {
         #expect(AppTimeZone.appDateParts(at: instant("2026-01-05T12:00:00Z")) == .init(year: 2026, month: 1, day: 5))

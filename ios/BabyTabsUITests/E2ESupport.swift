@@ -123,9 +123,86 @@ class E2ETestCase: XCTestCase {
         app.buttons["addBabyButton"].tap()
     }
 
+    /// Today's avatar → the Settings placeholder, which holds the signed-in name and Log out.
+    func openAccount(_ app: XCUIApplication) {
+        app.buttons["accountButton"].tap()
+        XCTAssertTrue(app.buttons["logOutButton"].waitForExistence(timeout: 10), "no account screen")
+    }
+
+    /// Today for `baby`: its name is a plain text with one baby, the picker button with two or more.
     func waitForHome(_ app: XCUIApplication, baby: String) {
-        let babyName = app.staticTexts["homeBabyName"]
+        let babyName = app.descendants(matching: .any).matching(NSPredicate(format: "identifier IN %@", ["homeBabyName", "babyPicker"])).firstMatch
         XCTAssertTrue(babyName.waitForExistence(timeout: 15), "no home screen")
         XCTAssertEqual(babyName.label, baby)
+    }
+}
+
+/// Seeds an account straight through the API, as the PWA would: request-code, verify, profile,
+/// household, baby.
+struct API {
+    let baseURL: String
+    private let session = URLSession(configuration: .ephemeral)
+
+    init(baseURL: String) {
+        self.baseURL = baseURL
+    }
+
+    /// Returns the household's invite code.
+    @MainActor
+    func seedHousehold(email: String, name: String, baby: String, test: E2ETestCase) async throws -> String {
+        let before = test.codeCount(for: email)
+        _ = try await call("POST", "/auth/request-code", ["email": email])
+        let code = try test.code(for: email, after: before)
+        _ = try await call("POST", "/auth/verify", ["email": email, "code": code])
+        let token = try await call("GET", "/auth/antiforgery")["token"] as? String ?? ""
+        _ = try await call("PATCH", "/auth/me", ["name": name, "language": "en"], csrf: token)
+        _ = try await call("POST", "/households", [:], csrf: token)
+        _ = try await call("POST", "/babies", ["name": baby, "birthDate": "2026-10-01", "dueDate": NSNull(), "avatarColor": "sage"], csrf: token)
+        return try await call("GET", "/households/current")["inviteCode"] as? String ?? ""
+    }
+
+    /// Signs a new account in and names it; the session's cookies stay with this `API`.
+    @MainActor
+    func signUp(email: String, name: String, test: E2ETestCase) async throws {
+        let before = test.codeCount(for: email)
+        _ = try await call("POST", "/auth/request-code", ["email": email])
+        let code = try test.code(for: email, after: before)
+        _ = try await call("POST", "/auth/verify", ["email": email, "code": code])
+        _ = try await call("PATCH", "/auth/me", ["name": name, "language": "en"], csrf: try await csrf())
+    }
+
+    func createHousehold() async throws {
+        _ = try await call("POST", "/households", [:], csrf: try await csrf())
+    }
+
+    /// Returns the new baby's id.
+    func addBaby(_ name: String) async throws -> String {
+        _ = try await call("POST", "/babies", ["name": name, "birthDate": "2026-10-01", "dueDate": NSNull(), "avatarColor": "sage"], csrf: try await csrf())
+        let babies = try await call("GET", "/households/current")["babies"] as? [[String: Any]] ?? []
+        return babies.last?["id"] as? String ?? ""
+    }
+
+    func logBottle(babyId: String, amountMl: Int) async throws {
+        _ = try await call("POST", "/babies/\(babyId)/feeds/bottle", ["amountMl": amountMl], csrf: try await csrf())
+    }
+
+    private func csrf() async throws -> String {
+        try await call("GET", "/auth/antiforgery")["token"] as? String ?? ""
+    }
+
+    private func call(_ method: String, _ path: String, _ body: [String: Any]? = nil, csrf: String? = nil) async throws -> [String: Any] {
+        var request = URLRequest(url: URL(string: baseURL + "/api/v1" + path)!)
+        request.httpMethod = method
+        if let body {
+            request.httpBody = try JSONSerialization.data(withJSONObject: body)
+            request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        }
+        request.setValue(csrf, forHTTPHeaderField: "X-CSRF-TOKEN")
+        let (data, response) = try await session.data(for: request)
+        let status = (response as? HTTPURLResponse)?.statusCode ?? 0
+        guard (200..<300).contains(status) else {
+            throw URLError(.badServerResponse, userInfo: [NSLocalizedDescriptionKey: "\(method) \(path) → \(status)"])
+        }
+        return (try? JSONSerialization.jsonObject(with: data)) as? [String: Any] ?? [:]
     }
 }

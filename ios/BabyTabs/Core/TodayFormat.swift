@@ -1,0 +1,287 @@
+import Foundation
+
+/// A tile's preformatted status: the bold value and the muted line under it.
+nonisolated struct TileStatus: Equatable, Sendable {
+    var value: String
+    var meta: String?
+}
+
+/// The Today formatters of `frontend/src/lib/format.ts`, in one UI language. Copy comes from the
+/// String Catalog's `en`/`sv` tables, so tests can check both whatever the device language is.
+nonisolated struct TodayFormat: Sendable {
+    let language: String
+    private let bundle: Bundle
+
+    init(language: String) {
+        self.language = language
+        // The language's own table, so a String Catalog lookup follows the app's choice rather
+        // than the device's preferred languages.
+        bundle = Bundle.main.path(forResource: language, ofType: "lproj").flatMap(Bundle.init(path:)) ?? .main
+    }
+
+    private func t(_ key: String.LocalizationValue) -> String {
+        String(localized: key, bundle: bundle)
+    }
+
+    // MARK: Durations
+
+    /// "1h 24m" / "55 min" / "3h"; rounded to the minute, never negative.
+    func duration(_ interval: TimeInterval) -> String {
+        let total = max(0, Int((interval / 60).rounded()))
+        let hours = total / 60, minutes = total % 60
+        if hours == 0 { return t("\(minutes) min") }
+        if minutes == 0 { return t("\(hours)h") }
+        let padded = String(format: "%02d", minutes)
+        return t("\(hours)h \(padded)m")
+    }
+
+    func elapsedSince(_ start: Date, now: Date) -> String {
+        duration(now.timeIntervalSince(start))
+    }
+
+    func relativeTime(_ at: Date, now: Date) -> String {
+        t("\(elapsedSince(at, now: now)) ago")
+    }
+
+    private static let stockholm: Calendar = {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = TimeZone(identifier: AppTimeZone.id)!
+        return calendar
+    }()
+
+    /// A 24-hour Stockholm clock time, "00:05" at midnight; the same in both languages.
+    static func clockTime(_ at: Date) -> String {
+        let time = stockholm.dateComponents([.hour, .minute], from: at)
+        return String(format: "%02d:%02d", time.hour!, time.minute!)
+    }
+
+    /// Device-local by design: the greeting follows the reader's own hour.
+    func greeting(_ now: Date, calendar: Calendar = .current) -> String {
+        let hour = calendar.component(.hour, from: now)
+        if hour < 12 { return t("Good morning") }
+        if hour < 18 { return t("Good afternoon") }
+        return t("Good evening")
+    }
+
+    // MARK: Feeds and diapers
+
+    func diaperType(_ type: DiaperType, size: DiaperSize?) -> String {
+        // Whole phrases rather than "\(size) \(type)": Swedish reorders and lowercases the size.
+        switch (type, size ?? .small) {
+        case (.empty, _): t("Empty")
+        case (.pee, .small): t("Small Pee")
+        case (.pee, .large): t("Large Pee")
+        case (.poop, .small): t("Small Poop")
+        case (.poop, .large): t("Large Poop")
+        case (.both, .small): t("Small Both")
+        case (.both, .large): t("Large Both")
+        }
+    }
+
+    /// The side with more minutes first; a tie goes to the left.
+    func sortedBreastSides(left: Int, right: Int) -> (String, Int, String, Int) {
+        left >= right ? (t("L"), left, t("R"), right) : (t("R"), right, t("L"), left)
+    }
+
+    /// The Feed tile's value for a finished feed; the icon names the method.
+    func feedSummary(_ detail: EventDetail) -> String {
+        guard case .breastfeed(_, let left, let right) = detail else { return t("Bottle") }
+        return sides(left: left, right: right)
+    }
+
+    private func sides(left: Int, right: Int) -> String {
+        let (first, firstMinutes, second, secondMinutes) = sortedBreastSides(left: left, right: right)
+        return "\(first)\(firstMinutes)/\(second)\(secondMinutes)"
+    }
+
+    func sideLabel(_ side: BreastSide) -> String {
+        side == .left ? t("Left") : t("Right")
+    }
+
+    /// Time on the current side, or "Paused" when no side runs.
+    func activeFeedStatus(_ active: ActiveBreastfeed, now: Date) -> String {
+        guard !active.isPaused, let start = active.currentSideStartedAt else { return t("Paused") }
+        return elapsedSince(start, now: now)
+    }
+
+    // MARK: Summary card
+
+    func sleepTotal(minutes: Int) -> String {
+        minutes <= 0 ? t("—") : duration(Double(minutes) * 60)
+    }
+
+    /// Breast minutes and bottle millilitres share a line but are never added.
+    func feedTotal(_ totals: DailyTotals) -> String {
+        let breast = totals.breastfeedMinutes > 0 ? duration(Double(totals.breastfeedMinutes) * 60) : nil
+        let bottle = totals.bottleMl > 0 ? t("\(totals.bottleMl) ml") : nil
+        if let breast, let bottle { return t("\(breast) · \(bottle)") }
+        return breast ?? bottle ?? t("—")
+    }
+
+    func diaperBreakdown(_ counts: DiaperCounts) -> String {
+        counts.empty > 0
+            ? t("\(counts.pee) pee · \(counts.poop) poop · \(counts.empty) empty")
+            : t("\(counts.pee) pee · \(counts.poop) poop")
+    }
+
+    func naps(_ count: Int) -> String {
+        count == 1 ? t("1 nap") : t("\(count) naps")
+    }
+
+    func feeds(_ count: Int) -> String {
+        count == 1 ? t("1 feed") : t("\(count) feeds")
+    }
+
+    // MARK: Baby age
+
+    /// The baby's age on today's Stockholm date; a future birth date reads as newborn.
+    func babyAge(birthDate: String, now: Date) -> String {
+        babyAge(birthDate: birthDate, on: AppTimeZone.appDateString(at: now)) ?? t("Newborn")
+    }
+
+    /// `formatBabyAgeOn`: Newborn, then days to two weeks, weeks to three months, months (and
+    /// weeks) to two years, then years and months. `nil` before the birth date.
+    func babyAge(birthDate: String, on date: String) -> String? {
+        guard let birth = Self.utcDate(birthDate), let day = Self.utcDate(date) else { return nil }
+        let utc = Self.utc
+        let totalDays = utc.dateComponents([.day], from: birth, to: day).day!
+        if totalDays < 0 { return nil }
+        if totalDays == 0 { return t("Newborn") }
+        if totalDays < 14 { return t("\(totalDays)d") }
+
+        // Calendar months; the remainder counts from the monthly anniversary.
+        let b = utc.dateComponents([.year, .month, .day], from: birth)
+        let n = utc.dateComponents([.year, .month, .day], from: day)
+        var months = (n.year! - b.year!) * 12 + (n.month! - b.month!)
+        if n.day! < b.day! { months -= 1 }
+
+        if months < 3 {
+            let weeks = totalDays / 7, days = totalDays % 7
+            return days == 0 ? t("\(weeks)w") : t("\(weeks)w \(days)d")
+        }
+        if months < 24 {
+            // Like JS `Date.UTC`, a day the target month lacks rolls forward (Aug 31 + 6 months →
+            // Mar 3), which can land after `day`; the clamp reads that as the plain month.
+            let rolled = utc.date(from: DateComponents(year: b.year!, month: b.month! + months, day: 1))!
+                .addingTimeInterval(Double(b.day! - 1) * 86_400)
+            let weeks = max(0, Int(floor(day.timeIntervalSince(rolled) / (7 * 86_400))))
+            return weeks == 0 ? t("\(months)mo") : t("\(months)mo \(weeks)w")
+        }
+        let years = months / 12, rest = months % 12
+        return rest == 0 ? t("\(years)y") : t("\(years)y \(rest)mo")
+    }
+
+    private static let utc: Calendar = {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = TimeZone(identifier: "UTC")!
+        return calendar
+    }()
+
+    private static func utcDate(_ date: String) -> Date? {
+        guard let m = date.wholeMatch(of: /([0-9]{4})-([0-9]{2})-([0-9]{2})/) else { return nil }
+        return utc.date(from: DateComponents(year: Int(m.1), month: Int(m.2), day: Int(m.3)))
+    }
+
+    // MARK: Timeline
+
+    /// The row's substance (the icon names the kind). A midnight-crossing session leads with its
+    /// share of the day: "40 min (1h 10m)".
+    func eventDescription(_ detail: EventDetail, dayMinutes: Int? = nil) -> String {
+        switch detail {
+        case .sleep(let minutes):
+            return sessionDuration(minutes, dayMinutes: dayMinutes)
+        case .bottle(let amountMl):
+            return t("\(amountMl) ml")
+        case .breastfeed(let minutes, let left, let right):
+            let (first, firstMinutes, second, secondMinutes) = sortedBreastSides(left: left, right: right)
+            return t("\(sessionDuration(minutes, dayMinutes: dayMinutes)) · \(first)\(firstMinutes)/\(second)\(secondMinutes)")
+        case .diaper(let type, let size):
+            return diaperType(type, size: size)
+        case .vitaminD(let drops):
+            return t("\(drops) drops")
+        }
+    }
+
+    private func sessionDuration(_ minutes: Int, dayMinutes: Int?) -> String {
+        let total = duration(Double(minutes) * 60)
+        guard let dayMinutes else { return total }
+        return t("\(duration(Double(dayMinutes) * 60)) (\(total))")
+    }
+
+    /// "14:00–15:30" for a finished sleep/breastfeed, "14:00 –" while it runs, a bare "14:00" for
+    /// the instant kinds (whose end equals their start), chosen by kind.
+    func eventTime(_ event: TimelineEvent) -> String {
+        switch event.detail.kind {
+        case .bottle, .diaper, .vitaminD: Self.clockTime(event.at)
+        case .sleep, .breastfeed: range(event.at, event.endedAt)
+        }
+    }
+
+    func sleepGroupTime(at: Date, endedAt: Date?) -> String {
+        range(at, endedAt)
+    }
+
+    private func range(_ start: Date, _ end: Date?) -> String {
+        let startText = Self.clockTime(start)
+        guard let end else { return t("\(startText) –") }
+        return t("\(startText)–\(Self.clockTime(end))")
+    }
+
+    func sleepGroupDescription(totalMinutes: Int, count: Int) -> String {
+        t("\(duration(Double(totalMinutes) * 60)) · \(count) sleeps")
+    }
+
+    /// The date switcher's label: "Today, Dec 4", "Yesterday, Dec 3", "Tue, Dec 1".
+    func dayLabel(_ date: String, today: String) -> String {
+        guard let day = Self.utcDate(date) else { return date }
+        let locale = Locale(identifier: language == "sv" ? "sv-SE" : "en-US")
+        var style = Date.FormatStyle(locale: locale, calendar: Self.utc, timeZone: Self.utc.timeZone).month(.abbreviated).day()
+        let monthDay = day.formatted(style)
+        if date == today { return t("Today, \(monthDay)") }
+        if let yesterday = try? AppTimeZone.previousDateString(today), date == yesterday { return t("Yesterday, \(monthDay)") }
+        style = style.weekday(.abbreviated)
+        return day.formatted(style)
+    }
+
+    // MARK: Heroes
+
+    func sleepingTitle(_ babyName: String) -> String { t("\(babyName) is sleeping") }
+
+    func sleepingSubtitle(_ start: Date, now: Date) -> String { t("Started \(elapsedSince(start, now: now)) ago") }
+
+    func feedingTitle(_ babyName: String) -> String { t("\(babyName) is feeding") }
+
+    /// "Left · 12 min", or "Left · Paused".
+    func feedingSubtitle(_ active: ActiveBreastfeed, now: Date) -> String {
+        t("\(sideLabel(active.currentSide)) · \(activeFeedStatus(active, now: now))")
+    }
+
+    // MARK: Tiles
+
+    /// Running sleep: "Asleep" + elapsed; else "Awake" + time since; else the placeholder.
+    func sleepTile(runningSince: Date?, awakeSince: Date?, now: Date) -> TileStatus {
+        if let runningSince { return TileStatus(value: t("Asleep"), meta: elapsedSince(runningSince, now: now)) }
+        if let awakeSince { return TileStatus(value: t("Awake"), meta: relativeTime(awakeSince, now: now)) }
+        return TileStatus(value: t("Not yet"))
+    }
+
+    /// A running breastfeed's side wins over the last finished feed.
+    func feedTile(active: ActiveBreastfeed?, lastFeed: LastFeed?, now: Date) -> TileStatus {
+        if let active { return TileStatus(value: sideLabel(active.currentSide), meta: activeFeedStatus(active, now: now)) }
+        if let lastFeed { return TileStatus(value: feedSummary(lastFeed.detail), meta: relativeTime(lastFeed.at, now: now)) }
+        return TileStatus(value: t("Not yet"))
+    }
+
+    func diaperTile(_ last: DiaperSummary?, now: Date) -> TileStatus {
+        guard let last else { return TileStatus(value: t("Not yet")) }
+        return TileStatus(value: diaperType(last.diaperType, size: last.size), meta: relativeTime(last.at, now: now))
+    }
+
+    /// Taken: who gave it and when (just the time without a name); else "Not given".
+    func vitaminDTile(_ dose: VitaminDSummary?) -> TileStatus {
+        guard let dose else { return TileStatus(value: t("Not given")) }
+        let at = Self.clockTime(dose.at)
+        guard let name = dose.loggedByName, !name.isEmpty else { return TileStatus(value: at) }
+        return TileStatus(value: name, meta: at)
+    }
+}

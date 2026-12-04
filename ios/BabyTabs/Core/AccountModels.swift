@@ -23,6 +23,22 @@ nonisolated struct Household: Decodable, Sendable, Equatable {
     let inviteCode: String
     /// Oldest first, so the newest baby is the last.
     let babies: [Baby]
+    /// `nil` when missing or undecodable: "not yet known", which never hides a tile or warns.
+    var preferences: HouseholdPreferences? = nil
+}
+
+extension Household {
+    private enum CodingKeys: String, CodingKey { case id, inviteCode, babies, preferences }
+
+    nonisolated init(from decoder: any Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        self.init(
+            id: try c.decode(UUID.self, forKey: .id),
+            inviteCode: try c.decode(String.self, forKey: .inviteCode),
+            babies: try c.decode([Baby].self, forKey: .babies),
+            preferences: try? c.decodeIfPresent(HouseholdPreferences.self, forKey: .preferences)
+        )
+    }
 }
 
 nonisolated struct Baby: Decodable, Sendable, Equatable {

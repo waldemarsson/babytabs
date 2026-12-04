@@ -1,0 +1,297 @@
+import Foundation
+import Testing
+@testable import BabyTabs
+
+// Ports the cases of frontend/src/lib/format.test.ts for the formatters Today uses, in English and
+// Swedish (copy from frontend/src/lib/i18n/locales/{en,sv}.ts). The scheme runs tests in
+// Pacific/Auckland, so anything pinned to Stockholm that leaks the device zone fails here.
+
+private func d(_ iso: String) -> Date { APIDate.parse(iso)! }
+private let en = TodayFormat(language: "en")
+private let sv = TodayFormat(language: "sv")
+private let minute: TimeInterval = 60
+
+@Suite struct FormatDurationTests {
+    @Test(arguments: [
+        (0, "0 min"), (55, "55 min"), (60, "1h"), (120, "2h"), (84, "1h 24m"), (61, "1h 01m"),
+    ])
+    func formats(minutes: Int, expected: String) {
+        #expect(en.duration(Double(minutes) * minute) == expected)
+    }
+
+    @Test func clampsANegativeDurationToZero() {
+        #expect(en.duration(-5 * minute) == "0 min")
+    }
+
+    @Test func roundsToTheNearestMinute() {
+        #expect(en.duration(90) == "2 min")
+    }
+
+    @Test func swedishUnits() {
+        #expect(sv.duration(55 * minute) == "55 min")
+        #expect(sv.duration(180 * minute) == "3 h")
+        #expect(sv.duration(84 * minute) == "1 h 24 min")
+    }
+
+    @Test func measuresBackFromNow() {
+        #expect(en.elapsedSince(d("2026-07-30T12:36:00Z"), now: d("2026-07-30T14:00:00Z")) == "1h 24m")
+    }
+
+    @Test func addsTheAgoSuffix() {
+        #expect(en.relativeTime(d("2026-07-30T13:05:00Z"), now: d("2026-07-30T14:00:00Z")) == "55 min ago")
+        #expect(sv.relativeTime(d("2026-07-30T13:05:00Z"), now: d("2026-07-30T14:00:00Z")) == "55 min sedan")
+    }
+}
+
+@Suite struct FormatClockTimeTests {
+    @Test(arguments: [
+        ("2026-07-30T12:05:00Z", "14:05"), // summer
+        ("2026-01-15T12:05:00Z", "13:05"), // winter
+        ("2026-03-29T00:59:00Z", "01:59"), // spring forward
+        ("2026-03-29T01:00:00Z", "03:00"),
+        ("2026-07-30T22:05:00Z", "00:05"), // midnight is 00, not 24
+        ("2026-01-15T23:00:00Z", "00:00"),
+        ("2026-10-25T00:30:00Z", "02:30"), // both passes through the repeated hour
+        ("2026-10-25T01:30:00Z", "02:30"),
+    ])
+    func stockholm24Hour(at: String, expected: String) {
+        #expect(TodayFormat.clockTime(d(at)) == expected)
+    }
+}
+
+@Suite struct GreetingTests {
+    // Device-local by design, like the PWA's: the reader's own hour.
+    private static let auckland: Calendar = {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = TimeZone(identifier: "Pacific/Auckland")!
+        return calendar
+    }()
+
+    @Test(arguments: [(6, 0, "Good morning"), (11, 59, "Good morning"), (12, 0, "Good afternoon"), (17, 59, "Good afternoon"), (18, 0, "Good evening")])
+    func greets(hour: Int, minute: Int, expected: String) {
+        let now = Self.auckland.date(from: DateComponents(year: 2026, month: 7, day: 30, hour: hour, minute: minute))!
+        #expect(en.greeting(now, calendar: Self.auckland) == expected)
+    }
+
+    @Test func swedish() {
+        let now = Self.auckland.date(from: DateComponents(year: 2026, month: 7, day: 30, hour: 19))!
+        #expect(sv.greeting(now, calendar: Self.auckland) == "God kväll")
+    }
+}
+
+@Suite struct FeedAndDiaperFormatTests {
+    @Test func putsTheLongerSideFirst() {
+        #expect(en.sortedBreastSides(left: 10, right: 8) == ("L", 10, "R", 8))
+        #expect(en.sortedBreastSides(left: 8, right: 10) == ("R", 10, "L", 8))
+        #expect(en.sortedBreastSides(left: 9, right: 9) == ("L", 9, "R", 9))
+        #expect(sv.sortedBreastSides(left: 8, right: 10) == ("H", 10, "V", 8))
+    }
+
+    @Test func feedSummaryLeavesTheMethodToTheIcon() {
+        #expect(en.feedSummary(.bottle(amountMl: 90)) == "Bottle")
+        #expect(en.feedSummary(.breastfeed(durationMinutes: 18, leftMinutes: 10, rightMinutes: 8)) == "L10/R8")
+        #expect(sv.feedSummary(.bottle(amountMl: 90)) == "Flaska")
+    }
+
+    @Test(arguments: [
+        (DiaperType.pee, DiaperSize?.some(.small), "Small Pee", "Kiss · liten"),
+        (.pee, .large, "Large Pee", "Kiss · stor"),
+        (.poop, .small, "Small Poop", "Bajs · liten"),
+        (.poop, .large, "Large Poop", "Bajs · stor"),
+        (.both, .small, "Small Both", "Båda · liten"),
+        (.both, .large, "Large Both", "Båda · stor"),
+        (.empty, nil, "Empty", "Torr"),
+    ])
+    func diaperType(type: DiaperType, size: DiaperSize?, english: String, swedish: String) {
+        #expect(en.diaperType(type, size: size) == english)
+        #expect(sv.diaperType(type, size: size) == swedish)
+    }
+
+    @Test func diaperBreakdown() {
+        #expect(en.diaperBreakdown(DiaperCounts(total: 8, pee: 5, poop: 3, empty: 0)) == "5 pee · 3 poop")
+        #expect(en.diaperBreakdown(DiaperCounts(total: 10, pee: 5, poop: 3, empty: 2)) == "5 pee · 3 poop · 2 empty")
+        #expect(sv.diaperBreakdown(DiaperCounts(total: 10, pee: 5, poop: 3, empty: 2)) == "5 kiss · 3 bajs · 2 torra")
+    }
+}
+
+@Suite struct FormatTotalsTests {
+    @Test func sleepTotal() {
+        #expect(en.sleepTotal(minutes: 402) == "6h 42m")
+        #expect(en.sleepTotal(minutes: 45) == "45 min")
+        #expect(en.sleepTotal(minutes: 0) == "—")
+    }
+
+    @Test func feedTotal() {
+        #expect(en.feedTotal(DailyTotals(breastfeedMinutes: 65, bottleMl: 180)) == "1h 05m · 180 ml")
+        #expect(en.feedTotal(DailyTotals(breastfeedMinutes: 65)) == "1h 05m")
+        #expect(en.feedTotal(DailyTotals(bottleMl: 180)) == "180 ml")
+        #expect(en.feedTotal(DailyTotals(feedCount: 1)) == "—")
+        #expect(sv.feedTotal(DailyTotals(breastfeedMinutes: 65, bottleMl: 180)) == "1 h 05 min · 180 ml")
+    }
+
+    @Test func napsAndFeeds() {
+        #expect(en.naps(1) == "1 nap" && en.naps(3) == "3 naps")
+        #expect(en.feeds(1) == "1 feed" && en.feeds(4) == "4 feeds")
+        #expect(sv.naps(1) == "1 tupplur" && sv.naps(3) == "3 tupplurar")
+        #expect(sv.feeds(1) == "1 matning" && sv.feeds(4) == "4 matningar")
+    }
+}
+
+@Suite struct FormatBabyAgeTests {
+    /// Noon in Stockholm on a calendar date (10:00Z in summer, 11:00Z in winter; both noon-ish).
+    private func noon(_ date: String) -> Date { d("\(date)T10:00:00Z") }
+
+    @Test(arguments: [
+        ("2026-07-30", "Newborn"), ("2026-07-31", "1d"), ("2026-08-12", "13d"), ("2026-08-13", "2w"),
+        ("2026-08-15", "2w 2d"), ("2026-10-29", "13w"), ("2026-10-30", "3mo"), ("2026-12-14", "4mo 2w"),
+        ("2027-07-25", "11mo 3w"), ("2027-07-30", "12mo"), ("2028-07-29", "23mo 4w"), ("2028-07-30", "2y"),
+        ("2028-11-30", "2y 4mo"),
+    ])
+    func ladder(onDate: String, expected: String) {
+        #expect(en.babyAge(birthDate: "2026-07-30", on: onDate) == expected)
+        #expect(en.babyAge(birthDate: "2026-07-30", now: noon(onDate)) == expected)
+    }
+
+    @Test func survivesAShortAnniversaryMonth() {
+        #expect(en.babyAge(birthDate: "2026-08-31", on: "2027-03-01") == "6mo")
+    }
+
+    @Test func noAgeBeforeBirthButNewbornForAFutureBirthDateToday() {
+        #expect(en.babyAge(birthDate: "2026-07-30", on: "2026-07-29") == nil)
+        #expect(en.babyAge(birthDate: "2026-08-30", now: noon("2026-07-30")) == "Newborn")
+    }
+
+    @Test func usesTheStockholmDayNotTheDeviceOrUTCDay() {
+        // 15:00 Stockholm on the 30th, already the 31st in Auckland.
+        #expect(en.babyAge(birthDate: "2026-07-30", now: d("2026-07-30T13:00:00Z")) == "Newborn")
+        // 00:30 Stockholm on the 31st, still the 30th in UTC.
+        #expect(en.babyAge(birthDate: "2026-07-30", now: d("2026-07-30T22:30:00Z")) == "1d")
+    }
+
+    @Test func swedish() {
+        #expect(sv.babyAge(birthDate: "2026-07-30", on: "2026-07-30") == "Nyfödd")
+        #expect(sv.babyAge(birthDate: "2026-07-30", on: "2026-08-12") == "13 d")
+        #expect(sv.babyAge(birthDate: "2026-07-30", on: "2026-08-15") == "2 v 2 d")
+        #expect(sv.babyAge(birthDate: "2026-07-30", on: "2026-12-14") == "4 mån 2 v")
+        #expect(sv.babyAge(birthDate: "2026-07-30", on: "2028-11-30") == "2 år 4 mån")
+        #expect(sv.babyAge(birthDate: "2026-07-30", on: "2026-10-03") == "9 v 2 d")
+    }
+}
+
+@Suite struct FormatTimelineTests {
+    private func event(_ detail: EventDetail = .sleep(durationMinutes: 90), endedAt: String?) -> TimelineEvent {
+        TimelineEvent(id: "e1", at: d("2026-07-30T12:00:00Z"), endedAt: endedAt.map(d), detail: detail, loggedByInitial: "A", dayMinutes: nil)
+    }
+
+    @Test(arguments: [
+        (EventDetail.sleep(durationMinutes: 90), "1h 30m", "1 h 30 min"),
+        (.bottle(amountMl: 90), "90 ml", "90 ml"),
+        (.breastfeed(durationMinutes: 18, leftMinutes: 10, rightMinutes: 8), "18 min · L10/R8", "18 min · V10/H8"),
+        (.diaper(.poop, size: .large), "Large Poop", "Bajs · stor"),
+        (.vitaminD(drops: 5), "5 drops", "5 droppar"),
+    ])
+    func describesWithoutNaming(detail: EventDetail, english: String, swedish: String) {
+        #expect(en.eventDescription(detail) == english)
+        #expect(sv.eventDescription(detail) == swedish)
+    }
+
+    @Test func leadsAMidnightCrossingSessionWithItsShare() {
+        #expect(en.eventDescription(.sleep(durationMinutes: 70), dayMinutes: 40) == "40 min (1h 10m)")
+        #expect(en.eventDescription(.breastfeed(durationMinutes: 18, leftMinutes: 10, rightMinutes: 8), dayMinutes: 5) == "5 min (18 min) · L10/R8")
+        #expect(sv.eventDescription(.sleep(durationMinutes: 128), dayMinutes: 102) == "1 h 42 min (2 h 08 min)")
+    }
+
+    @Test func eventTimeShapes() {
+        #expect(en.eventTime(event(endedAt: "2026-07-30T13:30:00Z")) == "14:00–15:30")
+        #expect(en.eventTime(event(endedAt: nil)) == "14:00 –")
+        #expect(en.eventTime(event(.breastfeed(durationMinutes: 10, leftMinutes: 10, rightMinutes: 0), endedAt: nil)) == "14:00 –")
+        #expect(en.eventTime(event(.breastfeed(durationMinutes: 18, leftMinutes: 10, rightMinutes: 8), endedAt: "2026-07-30T12:18:00Z")) == "14:00–14:18")
+    }
+
+    @Test(arguments: [EventDetail.bottle(amountMl: 90), .diaper(.pee, size: .small), .vitaminD(drops: 5)])
+    func instantKindsAreABareTime(detail: EventDetail) {
+        #expect(en.eventTime(event(detail, endedAt: "2026-07-30T12:00:00Z")) == "14:00")
+    }
+
+    @Test func sleepGroups() {
+        #expect(en.sleepGroupTime(at: d("2026-07-30T13:00:00Z"), endedAt: d("2026-07-30T13:40:00Z")) == "15:00–15:40")
+        #expect(en.sleepGroupTime(at: d("2026-07-30T13:00:00Z"), endedAt: nil) == "15:00 –")
+        #expect(en.sleepGroupDescription(totalMinutes: 30, count: 2) == "30 min · 2 sleeps")
+        #expect(sv.sleepGroupDescription(totalMinutes: 30, count: 2) == "30 min · 2 sömnpass")
+    }
+}
+
+@Suite struct DayLabelTests {
+    @Test func namesTodayAndYesterday() {
+        #expect(en.dayLabel("2026-12-04", today: "2026-12-04") == "Today, Dec 4")
+        #expect(en.dayLabel("2026-12-03", today: "2026-12-04") == "Yesterday, Dec 3")
+        #expect(en.dayLabel("2026-12-01", today: "2026-12-04") == "Tue, Dec 1")
+    }
+
+    @Test func swedish() {
+        #expect(sv.dayLabel("2026-12-04", today: "2026-12-04") == "Idag, 4 dec.")
+        #expect(sv.dayLabel("2026-12-03", today: "2026-12-04") == "Igår, 3 dec.")
+        #expect(sv.dayLabel("2026-12-01", today: "2026-12-04") == "tis 1 dec.")
+    }
+
+    // A label for a date must never drift to a neighbouring day in the device's zone.
+    @Test func keepsTheCalendarDateAcrossZones() {
+        #expect(en.dayLabel("2026-03-29", today: "2026-04-01") == "Sun, Mar 29")
+        #expect(en.dayLabel("2026-10-25", today: "2026-10-26") == "Yesterday, Oct 25")
+    }
+}
+
+@Suite struct TileStatusTests {
+    private let now = d("2026-07-30T14:00:00Z")
+
+    @Test func sleepTile() {
+        #expect(en.sleepTile(runningSince: d("2026-07-30T12:36:00Z"), awakeSince: nil, now: now) == TileStatus(value: "Asleep", meta: "1h 24m"))
+        #expect(en.sleepTile(runningSince: nil, awakeSince: d("2026-07-30T13:05:00Z"), now: now) == TileStatus(value: "Awake", meta: "55 min ago"))
+        #expect(en.sleepTile(runningSince: nil, awakeSince: nil, now: now) == TileStatus(value: "Not yet"))
+        #expect(sv.sleepTile(runningSince: nil, awakeSince: d("2026-07-30T13:05:00Z"), now: now) == TileStatus(value: "Vaken", meta: "55 min sedan"))
+    }
+
+    @Test func feedTile() {
+        let running = ActiveBreastfeed(currentSide: .left, currentSideStartedAt: d("2026-07-30T13:48:00Z"), isPaused: false)
+        let paused = ActiveBreastfeed(currentSide: .right, currentSideStartedAt: nil, isPaused: true)
+        let bottle = LastFeed(detail: .bottle(amountMl: 90), at: d("2026-07-30T13:05:00Z"))
+        #expect(en.feedTile(active: running, lastFeed: nil, now: now) == TileStatus(value: "Left", meta: "12 min"))
+        #expect(en.feedTile(active: paused, lastFeed: nil, now: now) == TileStatus(value: "Right", meta: "Paused"))
+        #expect(en.feedTile(active: nil, lastFeed: bottle, now: now) == TileStatus(value: "Bottle", meta: "55 min ago"))
+        #expect(en.feedTile(active: nil, lastFeed: nil, now: now) == TileStatus(value: "Not yet"))
+        #expect(sv.feedTile(active: paused, lastFeed: nil, now: now) == TileStatus(value: "Höger", meta: "Pausad"))
+    }
+
+    @Test func diaperTile() {
+        let last = DiaperSummary(diaperType: .pee, size: .small, at: d("2026-07-30T13:05:00Z"))
+        #expect(en.diaperTile(last, now: now) == TileStatus(value: "Small Pee", meta: "55 min ago"))
+        #expect(en.diaperTile(nil, now: now) == TileStatus(value: "Not yet"))
+    }
+
+    @Test func vitaminDTile() {
+        let dose = VitaminDSummary(eventId: "v1", at: d("2026-07-30T06:30:00Z"), loggedByName: "Ada")
+        #expect(en.vitaminDTile(dose) == TileStatus(value: "Ada", meta: "08:30"))
+        #expect(en.vitaminDTile(VitaminDSummary(eventId: "v1", at: d("2026-07-30T06:30:00Z"), loggedByName: nil)) == TileStatus(value: "08:30"))
+        #expect(en.vitaminDTile(nil) == TileStatus(value: "Not given"))
+        #expect(sv.vitaminDTile(nil) == TileStatus(value: "Ej given"))
+    }
+}
+
+@Suite struct HeroFormatTests {
+    private let now = d("2026-07-30T14:00:00Z")
+
+    @Test func runningSleep() {
+        #expect(en.sleepingTitle("Elsa") == "Elsa is sleeping")
+        #expect(en.sleepingSubtitle(d("2026-07-30T12:36:00Z"), now: now) == "Started 1h 24m ago")
+        #expect(sv.sleepingTitle("Elsa") == "Elsa sover")
+        #expect(sv.sleepingSubtitle(d("2026-07-30T12:36:00Z"), now: now) == "Startade för 1 h 24 min sedan")
+    }
+
+    @Test func runningBreastfeed() {
+        let running = ActiveBreastfeed(currentSide: .left, currentSideStartedAt: d("2026-07-30T13:48:00Z"), isPaused: false)
+        let paused = ActiveBreastfeed(currentSide: .left, currentSideStartedAt: nil, isPaused: true)
+        #expect(en.feedingTitle("Elsa") == "Elsa is feeding")
+        #expect(en.feedingSubtitle(running, now: now) == "Left · 12 min")
+        #expect(sv.feedingSubtitle(paused, now: now) == "Vänster · Pausad")
+    }
+}
