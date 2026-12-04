@@ -33,6 +33,38 @@
         }
       }
     },
+    "%@ is feeding" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ is feeding"
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ äter"
+          }
+        }
+      }
+    },
+    "%@ is sleeping" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ is sleeping"
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ sover"
+          }
+        }
+      }
+    },
     "%@ · %@" : {
       "localizations" : {
         "en" : {
@@ -433,6 +465,22 @@
         }
       }
     },
+    "Account" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Account"
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Konto"
+          }
+        }
+      }
+    },
     "Add baby" : {
       "localizations" : {
         "en" : {
@@ -657,6 +705,22 @@
         }
       }
     },
+    "Charts" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Charts"
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Diagram"
+          }
+        }
+      }
+    },
     "Check your email" : {
       "localizations" : {
         "en" : {
@@ -673,6 +737,22 @@
         }
       }
     },
+    "Choose baby" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Choose baby"
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Välj barn"
+          }
+        }
+      }
+    },
     "Code" : {
       "localizations" : {
         "en" : {
@@ -685,6 +765,38 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Kod"
+          }
+        }
+      }
+    },
+    "Collapsed" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Collapsed"
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hopfälld"
+          }
+        }
+      }
+    },
+    "Coming in a later version." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Coming in a later version."
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kommer i en senare version."
           }
         }
       }
@@ -749,6 +861,54 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Skapa ett nytt hushåll"
+          }
+        }
+      }
+    },
+    "Development" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Development"
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Utveckling"
+          }
+        }
+      }
+    },
+    "Diaper" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Diaper"
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Blöja"
+          }
+        }
+      }
+    },
+    "Diapers" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Diapers"
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Blöjor"
           }
         }
       }
@@ -861,6 +1021,38 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Ange koden som din partner delade med dig."
+          }
+        }
+      }
+    },
+    "Expanded" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Expanded"
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Expanderad"
+          }
+        }
+      }
+    },
+    "Feed" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Feed"
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mat"
           }
         }
       }
@@ -1169,6 +1361,22 @@
         }
       }
     },
+    "Next day" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Next day"
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nästa dag"
+          }
+        }
+      }
+    },
     "No household has that code. Check it and try again." : {
       "localizations" : {
         "en" : {
@@ -1217,6 +1425,38 @@
         }
       }
     },
+    "Nothing logged this day" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nothing logged this day"
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Inget loggat den här dagen"
+          }
+        }
+      }
+    },
+    "Nothing logged yet today" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nothing logged yet today"
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Inget loggat idag än"
+          }
+        }
+      }
+    },
     "Only needed if your baby arrived early or late. Used to time development leaps." : {
       "localizations" : {
         "en" : {
@@ -1261,6 +1501,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Persika"
+          }
+        }
+      }
+    },
+    "Previous day" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Previous day"
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Föregående dag"
           }
         }
       }
@@ -1377,6 +1633,22 @@
         }
       }
     },
+    "Settings" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Settings"
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Inställningar"
+          }
+        }
+      }
+    },
     "Share code" : {
       "localizations" : {
         "en" : {
@@ -1473,6 +1745,22 @@
         }
       }
     },
+    "Sleep" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sleep"
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sömn"
+          }
+        }
+      }
+    },
     "Small Both" : {
       "localizations" : {
         "en" : {
@@ -1565,6 +1853,38 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Börja spåra för ditt barn"
+          }
+        }
+      }
+    },
+    "Started %@ ago" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Started %@ ago"
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Startade för %@ sedan"
+          }
+        }
+      }
+    },
+    "Still not given this afternoon." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Still not given this afternoon."
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fortfarande inte given i eftermiddag."
           }
         }
       }
@@ -1681,6 +2001,22 @@
         }
       }
     },
+    "Vitamin D" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vitamin D"
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "D-vitamin"
+          }
+        }
+      }
+    },
     "We couldn't send the code right now. Try again in a moment." : {
       "localizations" : {
         "en" : {
@@ -1773,6 +2109,54 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Du kan lägga till fler barn senare."
+          }
+        }
+      }
+    },
+    "into next day" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "into next day"
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "till nästa dag"
+          }
+        }
+      }
+    },
+    "into today" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "into today"
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "till idag"
+          }
+        }
+      }
+    },
+    "prev. day" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "prev. day"
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "dagen innan"
           }
         }
       }

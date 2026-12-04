@@ -51,6 +51,15 @@ nonisolated enum Theme {
         /// Shown uppercase (`.textCase(.uppercase)`).
         static let micro = inter(12, .bold, relativeTo: .caption)
         static let button = inter(15, .bold, relativeTo: .body)
+        // Today's smaller sizes (PWA `routes/+page.svelte` and its Today components).
+        static let cardTitle = inter(17, .bold, relativeTo: .headline)
+        static let tileValue = inter(14.5, .bold, relativeTo: .subheadline)
+        static let row = inter(14.5, .regular, relativeTo: .subheadline)
+        static let caption = inter(13, .medium, relativeTo: .footnote)
+        static let rowTime = inter(12.5, .regular, relativeTo: .footnote)
+        static let meta = inter(11, .regular, relativeTo: .caption2)
+        /// Shown uppercase, tracked out.
+        static let tileLabel = inter(10, .bold, relativeTo: .caption2)
 
         private static func inter(_ size: CGFloat, _ weight: Font.Weight, relativeTo style: Font.TextStyle) -> Font {
             .custom(fontFamily, size: size, relativeTo: style).weight(weight)

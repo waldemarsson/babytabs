@@ -243,6 +243,19 @@ nonisolated struct TodayFormat: Sendable {
         return day.formatted(style)
     }
 
+    // MARK: Heroes
+
+    func sleepingTitle(_ babyName: String) -> String { t("\(babyName) is sleeping") }
+
+    func sleepingSubtitle(_ start: Date, now: Date) -> String { t("Started \(elapsedSince(start, now: now)) ago") }
+
+    func feedingTitle(_ babyName: String) -> String { t("\(babyName) is feeding") }
+
+    /// "Left · 12 min", or "Left · Paused".
+    func feedingSubtitle(_ active: ActiveBreastfeed, now: Date) -> String {
+        t("\(sideLabel(active.currentSide)) · \(activeFeedStatus(active, now: now))")
+    }
+
     // MARK: Tiles
 
     /// Running sleep: "Asleep" + elapsed; else "Awake" + time since; else the placeholder.

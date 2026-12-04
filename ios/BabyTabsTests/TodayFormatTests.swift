@@ -276,3 +276,22 @@ private let minute: TimeInterval = 60
         #expect(sv.vitaminDTile(nil) == TileStatus(value: "Ej given"))
     }
 }
+
+@Suite struct HeroFormatTests {
+    private let now = d("2026-07-30T14:00:00Z")
+
+    @Test func runningSleep() {
+        #expect(en.sleepingTitle("Elsa") == "Elsa is sleeping")
+        #expect(en.sleepingSubtitle(d("2026-07-30T12:36:00Z"), now: now) == "Started 1h 24m ago")
+        #expect(sv.sleepingTitle("Elsa") == "Elsa sover")
+        #expect(sv.sleepingSubtitle(d("2026-07-30T12:36:00Z"), now: now) == "Startade för 1 h 24 min sedan")
+    }
+
+    @Test func runningBreastfeed() {
+        let running = ActiveBreastfeed(currentSide: .left, currentSideStartedAt: d("2026-07-30T13:48:00Z"), isPaused: false)
+        let paused = ActiveBreastfeed(currentSide: .left, currentSideStartedAt: nil, isPaused: true)
+        #expect(en.feedingTitle("Elsa") == "Elsa is feeding")
+        #expect(en.feedingSubtitle(running, now: now) == "Left · 12 min")
+        #expect(sv.feedingSubtitle(paused, now: now) == "Vänster · Pausad")
+    }
+}
