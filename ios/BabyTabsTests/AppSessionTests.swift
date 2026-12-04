@@ -23,10 +23,15 @@ private final class Flag: Sendable {
 @MainActor
 @Suite(.timeLimit(.minutes(1)))
 struct AppSessionTests {
-    private let language = LanguageSetting(defaults: UserDefaults(suiteName: "session-\(UUID().uuidString)")!)
+    private let defaults = UserDefaults(suiteName: "session-\(UUID().uuidString)")!
+    private let language: LanguageSetting
+
+    init() {
+        language = LanguageSetting(defaults: defaults)
+    }
 
     private func session(_ stub: Stub) -> AppSession {
-        AppSession(client: stub.client(), language: language)
+        AppSession(client: stub.client(), language: language, defaults: defaults)
     }
 
     // Launch
@@ -201,6 +206,30 @@ struct AppSessionTests {
         #expect(session.screen == .signIn)
         #expect(session.me == nil)
         #expect(stub.cookies.cookies?.isEmpty ?? true)
+    }
+
+    // HTTPCookieStorage writes to disk lazily: an app killed right after signing out can find the
+    // deleted cookie again at the next launch, and the server would still accept it.
+    @Test func aCookieThatSurvivesSignOutIsDroppedAtTheNextLaunch() async throws {
+        let stub = Stub(routes: [
+            "/api/v1/auth/verify": .json(meJSON(), headers: ["Set-Cookie": authCookie]),
+            "/api/v1/auth/logout": Reply(status: 200),
+            "/api/v1/auth/me": .json(meJSON()),
+        ])
+        try await session(stub).verify(email: "a@example.com", code: "123456")
+        await session(stub).signOut()
+        for cookie in HTTPCookie.cookies(withResponseHeaderFields: ["Set-Cookie": authCookie], for: URL(string: "http://stub.test")!) {
+            stub.cookies.setCookie(cookie)
+        }
+
+        let relaunched = session(stub)
+        await relaunched.start()
+        #expect(stub.requests(to: "/api/v1/auth/me").last?.value(forHTTPHeaderField: "Cookie") == nil)
+
+        // Signing in again ends that: the next launch keeps the new session.
+        try await relaunched.verify(email: "a@example.com", code: "123456")
+        await session(stub).start()
+        #expect(stub.requests(to: "/api/v1/auth/me").last?.value(forHTTPHeaderField: "Cookie") == "babytabs_auth=session-abc")
     }
 
     @Test(arguments: [Reply(status: 200), .problem(status: 500)])

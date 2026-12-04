@@ -13,14 +13,24 @@ final class AppSession {
     /// The invite screen follows the first baby only on the create path, not on resume or join.
     @ObservationIgnored private var createdHousehold = false
 
-    init(client: APIClient, language: LanguageSetting) {
+    /// HTTPCookieStorage writes to disk lazily, so an app killed right after signing out can find
+    /// the deleted cookie again, and the server would still accept it. UserDefaults hands the
+    /// marker to cfprefsd at once; until the next sign-in, every launch drops the cookies again.
+    @ObservationIgnored private let defaults: UserDefaults
+    private static let signedOutKey = "babytabs-signed-out"
+
+    init(client: APIClient, language: LanguageSetting, defaults: UserDefaults = .standard) {
         self.client = client
         self.language = language
+        self.defaults = defaults
     }
 
     /// The launch check, and "Try again" on the unreachable screen: cookies are kept either way.
     func start() async {
         screen = .launching
+        if defaults.bool(forKey: Self.signedOutKey) {
+            await client.clearSession()
+        }
         do {
             adopt(try await client.me())
         } catch APIError.signedOut {
@@ -42,10 +52,12 @@ final class AppSession {
 
     func verify(email: String, code: String) async throws(FlowError) {
         do {
-            adopt(try await client.verifyLoginCode(
+            let me = try await client.verifyLoginCode(
                 email: email.trimmingCharacters(in: .whitespacesAndNewlines),
                 code: OnboardingRules.normalizeLoginCode(code)
-            ))
+            )
+            defaults.removeObject(forKey: Self.signedOutKey)
+            adopt(me)
         } catch {
             throw FlowError.verify(error)
         }
@@ -131,6 +143,7 @@ final class AppSession {
     }
 
     private func clearLocalSession() async {
+        defaults.set(true, forKey: Self.signedOutKey)
         await client.clearSession()
         me = nil
         createdHousehold = false

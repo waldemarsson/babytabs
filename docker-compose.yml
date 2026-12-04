@@ -14,7 +14,7 @@ services:
       PORT: '8080'
       ConnectionStrings__Default: 'Data Source=/data/babytabs.db'
     ports:
-      - '8080:8080'
+      - '${BABYTABS_PORT:-8080}:8080'
 
 volumes:
   babytabs-data:
