@@ -26,10 +26,15 @@ final class HealthCheck {
             do {
                 _ = try await client.data(.get, "/health/live")
                 result = .ok
+            } catch is CancellationError {
+                return  // a newer check owns the state
             } catch let error as APIError {
                 result = .failed(error)
             } catch {
-                return  // cancelled: a newer check owns the state
+                // Outside APIClient's contract (APIError or CancellationError). Loud in Debug; in
+                // Release show the generic failure rather than "Checking…" forever.
+                assertionFailure("Unexpected health check error: \(error)")
+                result = .failed(.decoding)
             }
             if !Task.isCancelled { state = result }
         }
