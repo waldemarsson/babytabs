@@ -177,9 +177,14 @@ internal sealed class EfEventService(AppDbContext db, TimeProvider timeProvider,
         }
 
         var authorized = await ResolveAuthorizedBabyAsync(userId, babyId, ct);
-        if (!authorized.TryGetValue(out _, out var authError))
+        if (!authorized.TryGetValue(out var baby, out var authError))
         {
             return authError;
+        }
+
+        if (changedAt is { } at && ValidateWithinBabysDays("changedAt", at, baby.BirthDate) is { } changedAtError)
+        {
+            return changedAtError;
         }
 
         var timestamp = changedAt ?? timeProvider.GetUtcNow();
@@ -214,9 +219,14 @@ internal sealed class EfEventService(AppDbContext db, TimeProvider timeProvider,
         }
 
         var authorized = await ResolveAuthorizedBabyAsync(userId, babyId, ct);
-        if (!authorized.TryGetValue(out _, out var authError))
+        if (!authorized.TryGetValue(out var baby, out var authError))
         {
             return authError;
+        }
+
+        if (fedAt is { } at && ValidateWithinBabysDays("fedAt", at, baby.BirthDate) is { } fedAtError)
+        {
+            return fedAtError;
         }
 
         var timestamp = fedAt ?? timeProvider.GetUtcNow();
@@ -548,6 +558,18 @@ internal sealed class EfEventService(AppDbContext db, TimeProvider timeProvider,
                 return ValidationException.ForField("startTime", "startTime must not be in the future.");
             }
 
+            // Only the bounds being set are checked, so editing the notes of an older row that
+            // predates this rule still works.
+            if (startTime is { } newStart && ValidateWithinBabysDays("startTime", newStart, baby.BirthDate) is { } startError)
+            {
+                return startError;
+            }
+
+            if (endTime is { } newEnd && ValidateWithinBabysDays("endTime", newEnd, baby.BirthDate) is { } endError)
+            {
+                return endError;
+            }
+
             var effectiveStart = startTime ?? existingEvent.StartTime;
             var effectiveEnd = endTime ?? existingEvent.EndTime;
             if (effectiveEnd is not null && effectiveEnd.Value < effectiveStart)
@@ -640,6 +662,15 @@ internal sealed class EfEventService(AppDbContext db, TimeProvider timeProvider,
         if (!authorized.TryGetValue(out _, out var authError))
         {
             return authError;
+        }
+
+        // Only the baby's latest breastfeed counts as running: that is the session the Today card
+        // offers to switch, pause and finish. An older never-finished row superseded by a later
+        // session is shown nowhere, so letting it block every new start would be a dead end.
+        var latestBreastfeed = await LatestOfTypeQuery(babyId, EventType.Breast).SingleOrDefaultAsync(ct);
+        if (latestBreastfeed is { EndTime: null })
+        {
+            return new ConflictException("A breastfeed is already running for this baby; finish it first.");
         }
 
         var startedAt = timeProvider.GetUtcNow();
@@ -1232,6 +1263,19 @@ internal sealed class EfEventService(AppDbContext db, TimeProvider timeProvider,
     }
 
     private static bool IsBreastSide(string side) => side is "left" or "right";
+
+    /// <summary>
+    /// Rejects a client-supplied instant whose Stockholm day is before the baby's birth date or
+    /// after today: the same bound breastfeed segments and weights get. Day-granular on purpose,
+    /// so a device clock a little ahead of the server's is not a validation error.
+    /// </summary>
+    private ValidationException? ValidateWithinBabysDays(string field, DateTimeOffset at, DateOnly birthDate)
+    {
+        var day = AppTimeZone.ToAppDate(at);
+        return day < birthDate || day > AppTimeZone.ToAppDate(timeProvider.GetUtcNow())
+            ? ValidationException.ForField(field, $"{field} must fall between the baby's birth date and today.")
+            : null;
+    }
 
     /// <summary>The first field in <c>EditEventAsync</c>'s request that is not editable for
     /// <paramref name="eventType"/>, or <see langword="null"/> when every supplied field is legal

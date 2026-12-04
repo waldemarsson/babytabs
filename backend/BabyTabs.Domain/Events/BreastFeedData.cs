@@ -18,4 +18,13 @@ namespace BabyTabs.Domain.Events;
 /// <see langword="null"/> <see cref="BreastSegment.EndedAt"/> is the active segment; when the
 /// session is paused, no entry has a <see langword="null"/> <see cref="BreastSegment.EndedAt"/>.</param>
 /// <param name="RecommendedStartSide">The side recommended at the time this session started, if any.</param>
-public sealed record BreastFeedData(IReadOnlyList<BreastSegment> Segments, string? RecommendedStartSide = null);
+public sealed record BreastFeedData(IReadOnlyList<BreastSegment> Segments, string? RecommendedStartSide = null)
+    : IWellFormedEventData
+{
+    /// <inheritdoc />
+    /// <remarks>
+    /// <c>{}</c>, <c>{"segments":null}</c> and <c>{"segments":[null]}</c> all deserialize, but
+    /// every reader of <see cref="Segments"/> walks the list and its entries.
+    /// </remarks>
+    public bool IsWellFormed() => Segments is not null && Segments.All(segment => segment is not null);
+}

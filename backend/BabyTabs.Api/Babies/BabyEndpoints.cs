@@ -16,15 +16,28 @@ public static class BabyEndpoints
             .RequireAuthorization();
 
         _ = group.MapPost("/", AddBabyAsync)
-            .AddEndpointFilter<AntiforgeryEndpointFilter>();
+            .RequireAntiforgeryToken()
+            .Produces<BabyResponse>()
+            .ProducesProblem(StatusCodes.Status409Conflict)
+            .ProducesValidationProblem(StatusCodes.Status422UnprocessableEntity);
 
-        _ = group.MapGet("/{babyId:guid}", GetBabyAsync);
+        _ = group.MapGet("/{babyId:guid}", GetBabyAsync)
+            .Produces<BabyResponse>()
+            .ProducesProblem(StatusCodes.Status403Forbidden)
+            .ProducesProblem(StatusCodes.Status404NotFound);
 
         _ = group.MapPatch("/{babyId:guid}", UpdateBabyAsync)
-            .AddEndpointFilter<AntiforgeryEndpointFilter>();
+            .RequireAntiforgeryToken()
+            .Produces<BabyResponse>()
+            .ProducesProblem(StatusCodes.Status403Forbidden)
+            .ProducesProblem(StatusCodes.Status404NotFound)
+            .ProducesValidationProblem(StatusCodes.Status422UnprocessableEntity);
 
         _ = group.MapDelete("/{babyId:guid}", RemoveBabyAsync)
-            .AddEndpointFilter<AntiforgeryEndpointFilter>();
+            .RequireAntiforgeryToken()
+            .Produces(StatusCodes.Status200OK)
+            .ProducesProblem(StatusCodes.Status403Forbidden)
+            .ProducesProblem(StatusCodes.Status404NotFound);
 
         return endpoints;
     }
@@ -48,6 +61,11 @@ public static class BabyEndpoints
         if (TryValidateDueDate(request.BirthDate, request.DueDate, out var addDueDateError))
         {
             return addDueDateError!.ToProblem();
+        }
+
+        if (!Enum.IsDefined(request.AvatarColor))
+        {
+            return InvalidAvatarColor().ToProblem();
         }
 
         var result = await householdService.AddBabyAsync(
@@ -107,6 +125,11 @@ public static class BabyEndpoints
             return updateDueDateError!.ToProblem();
         }
 
+        if (!Enum.IsDefined(request.AvatarColor))
+        {
+            return InvalidAvatarColor().ToProblem();
+        }
+
         var result = await householdService.UpdateBabyAsync(
             userId,
             babyId,
@@ -140,6 +163,10 @@ public static class BabyEndpoints
 
     private static bool TryGetUserId(ClaimsPrincipal user, out Guid userId) =>
         Guid.TryParse(user.FindFirstValue(ClaimTypes.NameIdentifier), out userId);
+
+    // The enum converter also accepts integers, so an undefined number would otherwise be stored.
+    private static ValidationException InvalidAvatarColor() =>
+        ValidationException.ForField("avatarColor", "Avatar color is not a recognised value.");
 
     /// <summary>
     /// How far a due date may sit from the birth date in either direction. A gestation can end

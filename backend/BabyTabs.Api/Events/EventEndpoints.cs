@@ -18,14 +18,29 @@ public static class EventEndpoints
             .MapGroup("/babies/{babyId:guid}")
             .RequireAuthorization();
 
-        _ = readGroup.MapGet("/today", GetTodayAsync);
-        _ = readGroup.MapGet("/events", GetEventsAsync);
+        _ = readGroup.MapGet("/today", GetTodayAsync)
+            .Produces<TodayResponse>()
+            .ProducesProblem(StatusCodes.Status403Forbidden)
+            .ProducesProblem(StatusCodes.Status404NotFound)
+            .ProducesValidationProblem(StatusCodes.Status422UnprocessableEntity);
+        _ = readGroup.MapGet("/events", GetEventsAsync)
+            .Produces<List<EventResponse>>()
+            .ProducesProblem(StatusCodes.Status403Forbidden)
+            .ProducesProblem(StatusCodes.Status404NotFound)
+            .ProducesValidationProblem(StatusCodes.Status422UnprocessableEntity);
 
         var mutationGroup = endpoints.MapGroup(string.Empty).RequireAuthorization();
         _ = mutationGroup.MapDelete("/events/{eventId:guid}", DeleteEventAsync)
-            .AddEndpointFilter<AntiforgeryEndpointFilter>();
+            .RequireAntiforgeryToken()
+            .Produces(StatusCodes.Status204NoContent)
+            .ProducesProblem(StatusCodes.Status403Forbidden)
+            .ProducesProblem(StatusCodes.Status404NotFound);
         _ = mutationGroup.MapPatch("/events/{eventId:guid}", EditEventAsync)
-            .AddEndpointFilter<AntiforgeryEndpointFilter>();
+            .RequireAntiforgeryToken()
+            .Produces<EventResponse>()
+            .ProducesProblem(StatusCodes.Status403Forbidden)
+            .ProducesProblem(StatusCodes.Status404NotFound)
+            .ProducesValidationProblem(StatusCodes.Status422UnprocessableEntity);
 
         return endpoints;
     }
@@ -107,6 +122,12 @@ public static class EventEndpoints
         if (!user.TryGetUserId(out var userId))
         {
             return Results.Unauthorized();
+        }
+
+        // JSON allows `null` array entries; refuse them here rather than dereference one below.
+        if (request.Segments?.Any(segment => segment is null) == true)
+        {
+            return ValidationException.ForField("segments", "segments must not contain null entries.").ToProblem();
         }
 
         var result = await eventService.EditEventAsync(

@@ -4,6 +4,7 @@ using System.Net;
 using System.Net.Http.Json;
 using BabyTabs.Api.Auth;
 using BabyTabs.Api.Households;
+using Microsoft.AspNetCore.Mvc;
 
 /// <summary>HTTP integration tests for <c>/api/v1/households/*</c> endpoints.</summary>
 public class HouseholdEndpointsTests : IClassFixture<AuthApiFactory>
@@ -456,6 +457,24 @@ public class HouseholdEndpointsTests : IClassFixture<AuthApiFactory>
         Assert.Equal(before.InviteCode, after.InviteCode);
         _ = Assert.Single(after.Members);
         _ = Assert.Single(after.Babies);
+    }
+
+    /// <summary>
+    /// A missing or blank invite code is a field error on <c>code</c>, not a server error (null) or
+    /// an "unknown code" 404 (blank).
+    /// </summary>
+    [Theory]
+    [InlineData(null)]
+    [InlineData("   ")]
+    public async Task Join_Should_Return422_When_CodeIsMissing(string? code)
+    {
+        var client = await SignInAsync();
+
+        var response = await PostWithCsrfAsync(client, "/api/v1/households/join", new { code });
+
+        Assert.Equal(HttpStatusCode.UnprocessableEntity, response.StatusCode);
+        var problem = await response.Content.ReadFromJsonAsync<ValidationProblemDetails>(TestContext.Current.CancellationToken);
+        Assert.True(problem!.Errors.ContainsKey("code"));
     }
 
     private static async Task<HttpResponseMessage> PutWithCsrfAsync(HttpClient client, string path, object body)

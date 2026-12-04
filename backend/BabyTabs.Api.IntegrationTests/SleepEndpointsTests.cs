@@ -335,6 +335,26 @@ public class SleepEndpointsTests : IClassFixture<AuthApiFactory>
         Assert.Equal([0, 0, 0, 0, 0, 120, 360], [.. body!.Select(row => row.TotalMinutes)]);
     }
 
+    /// <summary>
+    /// An endDate at the edge of the calendar is a field error, not a 500 from date arithmetic
+    /// running past <see cref="DateOnly.MinValue"/> or <see cref="DateOnly.MaxValue"/>.
+    /// </summary>
+    [Theory]
+    [InlineData("0001-01-05")]
+    [InlineData("9999-12-31")]
+    public async Task GetHistory_Should_Return422_When_EndDateIsAtTheCalendarEdge(string endDate)
+    {
+        var (client, babyId) = await SignInWithBabyAsync();
+
+        var response = await client.GetAsync(
+            $"/api/v1/babies/{babyId}/sleep/history?endDate={endDate}&days=30",
+            TestContext.Current.CancellationToken);
+
+        Assert.Equal(HttpStatusCode.UnprocessableEntity, response.StatusCode);
+        var problem = await response.Content.ReadFromJsonAsync<ValidationProblemDetails>(TestContext.Current.CancellationToken);
+        Assert.True(problem!.Errors.ContainsKey("endDate"));
+    }
+
     private async Task<(HttpClient Client, Guid BabyId)> SignInWithBabyAsync()
     {
         var email = $"sleep-endpoint-{Guid.NewGuid()}@example.com";

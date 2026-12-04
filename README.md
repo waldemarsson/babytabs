@@ -69,3 +69,16 @@ credentials are required. Before anonymous NAS pulls work, an administrator must
 package visibility to **Public** in GitHub's package settings.
 
 Full design: [`docs/architecture.md`](./docs/architecture.md).
+
+## API contract
+
+[`docs/openapi.json`](./docs/openapi.json) is the API's OpenAPI document, committed as the contract
+native clients are written against. `OpenApiEndpointTests` fails when it no longer matches what the
+API serves; after an intended API change, regenerate it and commit the diff:
+
+```bash
+cd backend && BABYTABS_UPDATE_OPENAPI=1 dotnet test BabyTabs.Api.IntegrationTests --filter FullyQualifiedName~OpenApiEndpointTests
+```
+
+Outside Production the running API also serves it at `/openapi/v1.json`, browsable with Scalar at
+`/scalar/v1`.

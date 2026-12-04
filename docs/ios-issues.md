@@ -47,8 +47,10 @@ Context
 - The PWA in frontend/ is the reference for behavior. The design handoff in
   frontend/design_handoff_babytabs/ (README.md + Baby Tracker.dc.html) is the reference for look:
   dark only, its tokens are final.
-- API reference: docs/architecture.md (auth, endpoints, conventions). All endpoints are under
-  /api/v1. Dates are ISO-8601 UTC on the wire.
+- API contract: docs/openapi.json (OpenAPI 3.1: every endpoint's request/response schemas,
+  status codes, cookie auth and X-CSRF-TOKEN header; a backend test keeps it in step with the
+  API). Write the client against it. docs/architecture.md explains the behavior behind it.
+  All endpoints are under /api/v1. Dates are ISO-8601 UTC on the wire.
 
 Scope
 1. CI: a macOS job in .github/workflows/ci.yml (runs on pull_request to main) that builds and
@@ -68,7 +70,8 @@ Scope
      GET /api/v1/auth/antiforgery (fetched once, refetched when a request fails on it).
    - JSON dates ISO-8601 with fractional seconds; decoding tolerant of unknown fields.
    - Errors mapped to: signed out (401), rate limited (429), server error (5xx, including the
-     502 from request-code), validation error (400 problem details with field errors),
+     502 from request-code), validation error (422 problem details with field errors),
+     bad request (400: CSRF token rejected, or a body the server could not read),
      unreachable (no response).
 6. Stockholm days: one helper that owns Europe/Stockholm calendar days, mirroring
    frontend/src/lib/app-timezone.ts and its tests (23- and 25-hour DST days, half-open ranges,

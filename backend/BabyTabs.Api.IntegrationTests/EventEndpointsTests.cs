@@ -664,6 +664,27 @@ public class EventEndpointsTests : IClassFixture<AuthApiFactory>
         Assert.True(problem.Errors.ContainsKey("segments"));
     }
 
+    /// <summary>A null entry in the segment list is a field error, not a server error.</summary>
+    [Fact]
+    public async Task PatchEvent_Should_ReturnValidationProblem_WhenASegmentIsNull()
+    {
+        var (client, babyId) = await SignInWithBabyAsync();
+        var start = new DateTimeOffset(2026, 7, 2, 8, 0, 0, TimeSpan.Zero);
+        var eventId = await SeedEventAsync(
+            babyId,
+            EventType.Breast,
+            start,
+            start.AddMinutes(10),
+            """{"segments":[{"side":"left","startedAt":"2026-07-02T08:00:00Z","endedAt":"2026-07-02T08:10:00Z"}]}""");
+
+        var patch = await PatchWithCsrfAsync(client, $"/api/v1/events/{eventId}", new { segments = new object?[] { null } });
+
+        Assert.Equal(HttpStatusCode.UnprocessableEntity, patch.StatusCode);
+        var problem = await patch.Content.ReadFromJsonAsync<ValidationProblemDetails>(cancellationToken: TestContext.Current.CancellationToken);
+        Assert.NotNull(problem);
+        Assert.True(problem.Errors.ContainsKey("segments"));
+    }
+
     [Fact]
     public async Task PatchEvent_Should_ReturnValidationProblem_WhenBreastfeedSegmentHasNoEnd()
     {
@@ -770,6 +791,77 @@ public class EventEndpointsTests : IClassFixture<AuthApiFactory>
 
         var deleted = await PatchWithCsrfAsync(client, $"/api/v1/events/{eventId}", new { notes = "x" });
         Assert.Equal(HttpStatusCode.NotFound, deleted.StatusCode);
+    }
+
+    /// <summary>
+    /// A completed sleep's new bounds must fall on Stockholm days between the baby's birth date and
+    /// today, like breastfeed segments: a mistyped year would otherwise be counted by the sleep
+    /// history and the Today card until someone found the row.
+    /// </summary>
+    [Theory]
+    [InlineData("endTime", 400)]
+    [InlineData("startTime", -1)]
+    public async Task PatchSleep_Should_Return422_When_ABoundFallsOutsideBirthToToday(string field, int offsetDays)
+    {
+        var (client, babyId) = await SignInWithBabyAsync();
+        var now = _factory.TimeProvider.GetUtcNow();
+        var sleepId = await SeedEventAsync(babyId, EventType.Sleep, now.AddHours(-2), now.AddHours(-1), "{}");
+        var outside = offsetDays > 0
+            ? now.AddDays(offsetDays)
+            : new DateTimeOffset(2026, 6, 13, 12, 0, 0, TimeSpan.Zero);
+
+        var response = await PatchWithCsrfAsync(client, $"/api/v1/events/{sleepId}", new Dictionary<string, object> { [field] = outside });
+
+        Assert.Equal(HttpStatusCode.UnprocessableEntity, response.StatusCode);
+        var problem = await response.Content.ReadFromJsonAsync<ValidationProblemDetails>(TestContext.Current.CancellationToken);
+        Assert.True(problem!.Errors.ContainsKey(field));
+    }
+
+    /// <summary>
+    /// A diaper or bottle logged on a day after today (or before birth) is rejected: the latest
+    /// event by start time is what the Today card shows, so a mistyped future time would stay the
+    /// "last diaper"/"last feed" until deleted, and neither type's time can be edited later.
+    /// </summary>
+    [Theory]
+    [InlineData("diapers", "changedAt", 2)]
+    [InlineData("diapers", "changedAt", -1)]
+    [InlineData("feeds/bottle", "fedAt", 2)]
+    [InlineData("feeds/bottle", "fedAt", -1)]
+    public async Task LogInstantEvent_Should_Return422_When_TimeFallsOutsideBirthToToday(string path, string field, int offsetDays)
+    {
+        var (client, babyId) = await SignInWithBabyAsync();
+        var at = offsetDays > 0
+            ? _factory.TimeProvider.GetUtcNow().AddDays(offsetDays)
+            : new DateTimeOffset(2026, 6, 13, 12, 0, 0, TimeSpan.Zero);
+        var body = new Dictionary<string, object> { [field] = at, ["pee"] = true, ["size"] = "small", ["amountMl"] = 90 };
+
+        var response = await PostWithCsrfAsync(client, $"/api/v1/babies/{babyId}/{path}", body);
+
+        Assert.Equal(HttpStatusCode.UnprocessableEntity, response.StatusCode);
+        var problem = await response.Content.ReadFromJsonAsync<ValidationProblemDetails>(TestContext.Current.CancellationToken);
+        Assert.True(problem!.Errors.ContainsKey(field));
+    }
+
+    /// <summary>
+    /// A breastfeed row whose data is valid JSON in the wrong shape (passes the json_valid CHECK)
+    /// is skipped like any other malformed row instead of failing the whole Today and timeline
+    /// responses for every member of the household.
+    /// </summary>
+    [Theory]
+    [InlineData("{}")]
+    [InlineData("""{"segments":null}""")]
+    [InlineData("""{"segments":[null]}""")]
+    public async Task GetTodayAndEvents_Should_Succeed_When_ABreastfeedRowHasNoUsableSegments(string data)
+    {
+        var (client, babyId) = await SignInWithBabyAsync();
+        var start = new DateTimeOffset(2026, 7, 2, 8, 0, 0, TimeSpan.Zero);
+        _ = await SeedEventAsync(babyId, EventType.Breast, start, start.AddMinutes(10), data);
+
+        var events = await client.GetAsync($"/api/v1/babies/{babyId}/events?date=2026-07-02", TestContext.Current.CancellationToken);
+        var today = await client.GetAsync($"/api/v1/babies/{babyId}/today?date=2026-07-02", TestContext.Current.CancellationToken);
+
+        Assert.Equal(HttpStatusCode.OK, events.StatusCode);
+        Assert.Equal(HttpStatusCode.OK, today.StatusCode);
     }
 
     private async Task<(HttpClient Client, Guid BabyId)> SignInWithBabyAsync()

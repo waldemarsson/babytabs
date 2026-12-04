@@ -23,24 +23,39 @@ public static class AuthEndpoints
     {
         var group = endpoints.MapGroup("/auth");
 
-        _ = group.MapGet("/antiforgery", GetAntiforgeryToken);
+        _ = group.MapGet("/antiforgery", GetAntiforgeryToken)
+            .Produces<AntiforgeryTokenResponse>();
 
         _ = group.MapPost("/request-code", RequestCodeAsync)
-            .RequireRateLimiting(RateLimitPolicies.LoginCodeRequest);
+            .RequireRateLimiting(RateLimitPolicies.LoginCodeRequest)
+            .Produces(StatusCodes.Status200OK)
+            .Produces(StatusCodes.Status400BadRequest)
+            .ProducesValidationProblem(StatusCodes.Status422UnprocessableEntity)
+            .ProducesProblem(StatusCodes.Status429TooManyRequests)
+            .ProducesProblem(StatusCodes.Status502BadGateway);
 
         _ = group.MapPost("/verify", VerifyAsync)
-            .RequireRateLimiting(RateLimitPolicies.LoginCodeVerify);
+            .RequireRateLimiting(RateLimitPolicies.LoginCodeVerify)
+            .Produces<MeResponse>()
+            .Produces(StatusCodes.Status400BadRequest)
+            .ProducesProblem(StatusCodes.Status401Unauthorized)
+            .ProducesValidationProblem(StatusCodes.Status422UnprocessableEntity);
 
         _ = group.MapPost("/logout", (Delegate)LogoutAsync)
-            .AddEndpointFilter<AntiforgeryEndpointFilter>()
-            .RequireAuthorization();
+            .RequireAntiforgeryToken()
+            .RequireAuthorization()
+            .Produces(StatusCodes.Status200OK);
 
         _ = group.MapGet("/me", Me)
-            .RequireAuthorization();
+            .RequireAuthorization()
+            .Produces<MeResponse>();
 
         _ = group.MapPatch("/me", UpdateMeAsync)
-            .AddEndpointFilter<AntiforgeryEndpointFilter>()
-            .RequireAuthorization();
+            .RequireAntiforgeryToken()
+            .RequireAuthorization()
+            .Produces<MeResponse>()
+            .ProducesProblem(StatusCodes.Status404NotFound)
+            .ProducesValidationProblem(StatusCodes.Status422UnprocessableEntity);
 
         return endpoints;
     }
