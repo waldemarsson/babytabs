@@ -41,7 +41,10 @@ struct StringCatalogTests {
         ("sv", "Try again", "Försök igen"),
         ("en", "Can't reach BabyTabs", "Can't reach BabyTabs"),
         ("sv", "Can't reach BabyTabs", "Når inte BabyTabs"),
-        ("sv", "Checking…", "Kontrollerar…"),
+        ("en", "Send code", "Send code"),
+        ("sv", "Send code", "Skicka kod"),
+        ("sv", "Enter a valid email address.", "Ange en giltig e-postadress."),
+        ("sv", "No household has that code. Check it and try again.", "Inget hushåll har den koden. Kontrollera den och försök igen."),
         ("sv", "Something went wrong", "Något gick fel"),
         ("sv", "Language", "Språk"),
     ])
