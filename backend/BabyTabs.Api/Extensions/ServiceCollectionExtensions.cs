@@ -7,6 +7,7 @@ using Asp.Versioning;
 using BabyTabs.Api.Auth;
 using BabyTabs.Api.Constants;
 using BabyTabs.Api.HealthChecks;
+using BabyTabs.Api.OpenApi;
 using BabyTabs.Api.Http;
 using BabyTabs.Api.Options;
 using BabyTabs.Infrastructure;
@@ -160,7 +161,7 @@ public static class ServiceCollectionExtensions
             {
                 // Default (".AspNetCore.Cookies") advertises the stack to anyone poking at
                 // Set-Cookie headers; use an app-specific name instead.
-                options.Cookie.Name = "babytabs_auth";
+                options.Cookie.Name = AuthCookie.Name;
                 options.Cookie.HttpOnly = true;
                 options.Cookie.SameSite = SameSiteMode.Lax;
 
@@ -213,6 +214,11 @@ public static class ServiceCollectionExtensions
                 options.ApiVersionReader = new UrlSegmentApiVersionReader();
             });
 
-        _ = services.AddOpenApi();
+        _ = services.AddOpenApi(options =>
+        {
+            _ = options.AddDocumentTransformer<ContractDocumentTransformer>();
+            _ = options.AddOperationTransformer<ContractOperationTransformer>();
+            _ = options.AddSchemaTransformer<IntegerSchemaTransformer>();
+        });
     }
 }

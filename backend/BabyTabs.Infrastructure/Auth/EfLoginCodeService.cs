@@ -85,17 +85,18 @@ internal sealed class EfLoginCodeService(
             return InvalidCode();
         }
 
-        if (!string.Equals(loginCode.CodeHash, Hash(code), StringComparison.Ordinal))
-        {
-            // Increment in the database rather than on the tracked entity: concurrent guesses
-            // would otherwise each read the same count and write back the same value, letting an
-            // attacker spend far more than MaxAttempts by simply firing requests in parallel.
-            _ = await db.LoginCodes
-                .Where(c => c.Id == loginCode.Id)
-                .ExecuteUpdateAsync(
-                    setters => setters.SetProperty(c => c.Attempts, c => c.Attempts + 1),
-                    cancellationToken);
+        // Claim an attempt before comparing, in one conditional UPDATE: the count read above is a
+        // snapshot, so concurrent guesses would all pass the check against it and each get a
+        // comparison. Only MaxAttempts claims can ever succeed, however the requests interleave.
+        // A correct guess spends an attempt too, which costs nothing: it consumes the code below.
+        var claimed = await db.LoginCodes
+            .Where(c => c.Id == loginCode.Id && c.Attempts < _maxAttempts)
+            .ExecuteUpdateAsync(
+                setters => setters.SetProperty(c => c.Attempts, c => c.Attempts + 1),
+                cancellationToken);
 
+        if (claimed == 0 || !string.Equals(loginCode.CodeHash, Hash(code), StringComparison.Ordinal))
+        {
             return InvalidCode();
         }
 

@@ -14,13 +14,25 @@ public static class SleepEndpoints
     {
         var group = endpoints.MapGroup(string.Empty).RequireAuthorization();
 
-        _ = group.MapGet("/babies/{babyId:guid}/sleep/history", GetSleepHistoryAsync);
+        _ = group.MapGet("/babies/{babyId:guid}/sleep/history", GetSleepHistoryAsync)
+            .Produces<List<SleepDayResponse>>()
+            .ProducesProblem(StatusCodes.Status403Forbidden)
+            .ProducesProblem(StatusCodes.Status404NotFound)
+            .ProducesValidationProblem(StatusCodes.Status422UnprocessableEntity);
 
         _ = group.MapPost("/babies/{babyId:guid}/sleep/start", StartSleepAsync)
-            .AddEndpointFilter<AntiforgeryEndpointFilter>();
+            .RequireAntiforgeryToken()
+            .Produces<EventResponse>()
+            .ProducesProblem(StatusCodes.Status403Forbidden)
+            .ProducesProblem(StatusCodes.Status404NotFound)
+            .ProducesProblem(StatusCodes.Status409Conflict);
 
         _ = group.MapPost("/events/{eventId:guid}/sleep/stop", StopSleepAsync)
-            .AddEndpointFilter<AntiforgeryEndpointFilter>();
+            .RequireAntiforgeryToken()
+            .Produces<EventResponse>()
+            .ProducesProblem(StatusCodes.Status403Forbidden)
+            .ProducesProblem(StatusCodes.Status404NotFound)
+            .ProducesProblem(StatusCodes.Status409Conflict);
 
         return endpoints;
     }
@@ -62,6 +74,13 @@ public static class SleepEndpoints
         if (!int.TryParse(days, out var parsedDays) || parsedDays is not (7 or 30 or 90))
         {
             return ValidationException.ForField("days", "days must be 7, 30, or 90.").ToProblem();
+        }
+
+        // The window and its Stockholm day bounds are computed by date arithmetic that throws
+        // past either end of the calendar; a date that close to it is a malformed request.
+        if (parsedEndDate.DayNumber <= parsedDays || parsedEndDate == DateOnly.MaxValue)
+        {
+            return ValidationException.ForField("endDate", "endDate is out of range.").ToProblem();
         }
 
         var result = await eventService.GetSleepHistoryAsync(userId, babyId, parsedEndDate, parsedDays, cancellationToken);

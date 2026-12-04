@@ -160,6 +160,62 @@ public class LeapEndpointsTests : IClassFixture<AuthApiFactory>
         Assert.Equal(LeapMark.InProgress, mark.Mark);
     }
 
+    /// <summary>
+    /// The enum converter also accepts integers, so a number outside <see cref="LeapMark"/> must be
+    /// refused rather than stored as a mark no client can display.
+    /// </summary>
+    [Fact]
+    public async Task PutMark_Should_Return422_When_MarkIsNotADefinedValue()
+    {
+        var (client, babyId) = await SignInWithBabyAsync();
+
+        var response = await PutWithCsrfAsync(client, $"/api/v1/babies/{babyId}/leaps/2", new { mark = 99 });
+
+        Assert.Equal(HttpStatusCode.UnprocessableEntity, response.StatusCode);
+        var problem = await response.Content.ReadFromJsonAsync<ValidationProblemDetails>(TestContext.Current.CancellationToken);
+        Assert.True(problem!.Errors.ContainsKey("mark"));
+    }
+
+    /// <summary>
+    /// Two caregivers (or one double-tap) marking the same unmarked leap at once both succeed: the
+    /// loser of the insert race updates the winner's row instead of failing on the unique index.
+    /// </summary>
+    [Fact]
+    public async Task PutMark_Should_SucceedForEveryRequest_When_TheSameLeapIsMarkedConcurrently()
+    {
+        var (client, babyId) = await SignInWithBabyAsync();
+
+        var responses = await Task.WhenAll(Enumerable.Range(0, 8).Select(_ =>
+            PutWithCsrfAsync(client, $"/api/v1/babies/{babyId}/leaps/3", new { mark = "inProgress" })));
+
+        Assert.All(responses, response => Assert.Equal(HttpStatusCode.OK, response.StatusCode));
+        var marks = await client.GetFromJsonAsync<LeapMarksResponse>(
+            $"/api/v1/babies/{babyId}/leaps",
+            AuthApiFactory.JsonOptions,
+            TestContext.Current.CancellationToken);
+        _ = Assert.Single(marks!.Marks);
+    }
+
+    /// <summary>
+    /// A mark is stamped with the app's clock (the injected <see cref="TimeProvider"/>), on first
+    /// mark and on re-mark alike, so it agrees with every other server-set instant.
+    /// </summary>
+    [Fact]
+    public async Task PutMark_Should_StampMarkedAtFromTheAppClock()
+    {
+        var (client, babyId) = await SignInWithBabyAsync();
+
+        foreach (var mark in new[] { "inProgress", "completed" })
+        {
+            _factory.TimeProvider.Advance(TimeSpan.FromDays(3));
+            var response = await PutWithCsrfAsync(client, $"/api/v1/babies/{babyId}/leaps/4", new { mark });
+            Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+            var stored = await response.Content.ReadFromJsonAsync<LeapMarkResponse>(AuthApiFactory.JsonOptions, TestContext.Current.CancellationToken);
+
+            Assert.Equal(_factory.TimeProvider.GetUtcNow(), stored!.MarkedAt, TimeSpan.FromMilliseconds(1));
+        }
+    }
+
     private async Task<HttpClient> SignInAsync()
     {
         var client = _factory.CreateClient();
