@@ -114,6 +114,14 @@ actor APIClient {
         csrfFetch = nil
     }
 
+    /// Forgets the session on this device: the API host's cookies and the cached CSRF token.
+    func clearSession() {
+        for cookie in cookieStorage.cookies(for: baseURL) ?? [] {
+            cookieStorage.deleteCookie(cookie)
+        }
+        invalidateCSRFToken()
+    }
+
     private struct AntiforgeryToken: Decodable, Sendable {
         let token: String
     }
