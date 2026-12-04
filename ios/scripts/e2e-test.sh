@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Runs the XCUITests that need the local backend (ios/BabyTabsUITests/E2ETests.swift).
+# Runs the XCUITests that need the local backend (ios/BabyTabsUITests/E2E*.swift).
 #
 #   docker compose up -d                 # from the repo root; API on http://localhost:8080
 #   ios/scripts/e2e-test.sh [xcodebuild args, e.g. -derivedDataPath …]
@@ -12,11 +12,11 @@
 #   BABYTABS_E2E_API_URL  the API (default http://localhost:${BABYTABS_PORT:-8080})
 #   COMPOSE_PROJECT_NAME  as for docker compose, when the backend runs under another project name
 #   DESTINATION           xcodebuild destination (default iPhone 17, iOS 27.2)
-#   RESULTS_DIR           where to write e2e.xcresult, e2e-today.xcresult and e2e-rate-limit.xcresult
-#                         (default: none)
+#   RESULTS_DIR           where to write e2e.xcresult, e2e-today.xcresult, e2e-sleep.xcresult,
+#                         e2e-log.xcresult and e2e-rate-limit.xcresult (default: none)
 #
-# Request-code is limited to 5 per minute per IP: the script waits a minute before the Today tests
-# and again before the rate-limit test so their first requests succeed. Re-running within a minute of a previous run can fail on 429.
+# Request-code is limited to 5 per minute per IP: the script waits a minute before each class after
+# the first, so every class starts with a fresh budget, and runs the rate-limit test last. Re-running within a minute of a previous run can fail on 429.
 set -euo pipefail
 
 repo=$(cd "$(dirname "$0")/../.." && pwd)
@@ -46,6 +46,12 @@ xcodebuild test-without-building "${common[@]}" -only-testing:BabyTabsUITests/E2
 sleep 60
 # shellcheck disable=SC2046
 xcodebuild test-without-building "${common[@]}" -only-testing:BabyTabsUITests/E2ETodayTests $(result e2e-today) "$@" || status=$?
+sleep 60
+# shellcheck disable=SC2046
+xcodebuild test-without-building "${common[@]}" -only-testing:BabyTabsUITests/E2ESleepTests $(result e2e-sleep) "$@" || status=$?
+sleep 60
+# shellcheck disable=SC2046
+xcodebuild test-without-building "${common[@]}" -only-testing:BabyTabsUITests/E2ELogTests $(result e2e-log) "$@" || status=$?
 sleep 60
 # shellcheck disable=SC2046
 xcodebuild test-without-building "${common[@]}" -only-testing:BabyTabsUITests/E2ERateLimitTests $(result e2e-rate-limit) "$@" || status=$?

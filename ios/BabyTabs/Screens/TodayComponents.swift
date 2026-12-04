@@ -254,6 +254,8 @@ struct TimelineList: View {
                 }
             }
         }
+        // A container, so the row buttons keep their own identifiers.
+        .accessibilityElement(children: .contain)
         .accessibilityIdentifier("timeline")
     }
 
@@ -266,11 +268,17 @@ struct TimelineList: View {
         return GridRow(alignment: .center) {
             timeColumn(format.eventTime(event), at: event.at, endedAt: event.endedAt)
             icon(event.detail.kind)
-            Text(verbatim: format.eventDescription(event.detail, dayMinutes: TodayRules.partialDayMinutes(event, date: date)))
+            let description = Text(verbatim: format.eventDescription(event.detail, dayMinutes: TodayRules.partialDayMinutes(event, date: date)))
                 .font(Theme.Fonts.row)
                 .foregroundStyle(Theme.Colors.textPrimary)
                 .lineLimit(1)
                 .frame(maxWidth: .infinity, alignment: .leading)
+            if running {
+                Button(action: openRunningSleep) { description.contentShape(.rect) }
+                    .buttonStyle(.plain)
+            } else {
+                description
+            }
             Text(verbatim: event.loggedByInitial)
                 .font(.custom(Theme.fontFamily, size: 10.5, relativeTo: .caption2).weight(.semibold))
                 .foregroundStyle(Theme.Colors.textSecondary)
@@ -279,10 +287,8 @@ struct TimelineList: View {
         }
         .padding(.vertical, 10)
         .opacity(nested ? 0.8 : 1)
-        .contentShape(.rect)
-        .onTapGesture { if running { openRunningSleep() } }
         .accessibilityElement(children: .combine)
-        .accessibilityAddTraits(running ? .isButton : [])
+        // A GridRow hands its modifiers to each cell, the running row's button included.
         .accessibilityIdentifier(running ? "runningSleepRow" : "timelineRow")
     }
 

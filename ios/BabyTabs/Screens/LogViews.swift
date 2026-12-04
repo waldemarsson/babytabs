@@ -38,9 +38,18 @@ struct SavedConfirmationView: View {
         .navigationBarBackButtonHidden()
         .task {
             // Leaving the screen cancels this, so "Back to Today" first never returns twice.
-            try? await Task.sleep(for: .seconds(1))
+            try? await Task.sleep(for: Self.autoReturn)
             if !Task.isCancelled { backToToday() }
         }
+    }
+
+    private static var autoReturn: Duration {
+        #if DEBUG
+        // UI tests hold the confirmation to read it: `-babytabs-saved-delay 4`.
+        let seconds = UserDefaults.standard.double(forKey: "babytabs-saved-delay")
+        if seconds > 0 { return .seconds(seconds) }
+        #endif
+        return .seconds(1)
     }
 }
 
