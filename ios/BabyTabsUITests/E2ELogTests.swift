@@ -75,6 +75,7 @@ final class E2ELogTests: E2ETestCase {
         waitForHome(app, baby: "Elsa")
         openBottle(app)
         app.buttons["preset-60"].tap()
+        XCTAssertTrue(app.buttons["preset-60"].isSelected)
         shot(app, "ac8-bottle-sv")
         XCTAssertTrue(app.staticTexts["Logga flaska"].exists)
     }
