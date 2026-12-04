@@ -113,6 +113,38 @@
         }
       }
     },
+    "%@ · just now" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ · just now"
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ · nyss"
+          }
+        }
+      }
+    },
+    "%@ · now" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ · now"
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ · nu"
+          }
+        }
+      }
+    },
     "%@ –" : {
       "localizations" : {
         "en" : {
@@ -205,6 +237,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%lld ml"
+          }
+        }
+      }
+    },
+    "%lld ml · just now" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld ml · just now"
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld ml · nyss"
           }
         }
       }
@@ -513,6 +561,22 @@
         }
       }
     },
+    "Add note" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Add note"
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lägg till anteckning"
+          }
+        }
+      }
+    },
     "Add your baby" : {
       "localizations" : {
         "en" : {
@@ -525,6 +589,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Lägg till ditt barn"
+          }
+        }
+      }
+    },
+    "Amount (ml)" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Amount (ml)"
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mängd (ml)"
           }
         }
       }
@@ -641,6 +721,22 @@
         }
       }
     },
+    "Back to Today" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Back to Today"
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tillbaka till Idag"
+          }
+        }
+      }
+    },
     "Birth date" : {
       "localizations" : {
         "en" : {
@@ -705,6 +801,22 @@
         }
       }
     },
+    "Bottle logged" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bottle logged"
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Flaska loggad"
+          }
+        }
+      }
+    },
     "Can't reach BabyTabs" : {
       "localizations" : {
         "en" : {
@@ -717,6 +829,38 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Når inte BabyTabs"
+          }
+        }
+      }
+    },
+    "Cancel" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cancel"
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Avbryt"
+          }
+        }
+      }
+    },
+    "Change start time" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Change start time"
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ändra starttid"
           }
         }
       }
@@ -881,6 +1025,22 @@
         }
       }
     },
+    "Custom amount" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Custom amount"
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Egen mängd"
+          }
+        }
+      }
+    },
     "Development" : {
       "localizations" : {
         "en" : {
@@ -909,6 +1069,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Blöja"
+          }
+        }
+      }
+    },
+    "Diaper logged" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Diaper logged"
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Blöja loggad"
           }
         }
       }
@@ -1345,6 +1521,70 @@
         }
       }
     },
+    "Log an amount in ml" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Log an amount in ml"
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Logga en mängd i ml"
+          }
+        }
+      }
+    },
+    "Log bottle" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Log bottle"
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Logga flaska"
+          }
+        }
+      }
+    },
+    "Log diaper" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Log diaper"
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Logga blöja"
+          }
+        }
+      }
+    },
+    "Log feed" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Log feed"
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Logga matning"
+          }
+        }
+      }
+    },
     "Log out" : {
       "localizations" : {
         "en" : {
@@ -1357,6 +1597,38 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Logga ut"
+          }
+        }
+      }
+    },
+    "Logging…" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Logging…"
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Loggar…"
+          }
+        }
+      }
+    },
+    "Nap logged" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nap logged"
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tupplur loggad"
           }
         }
       }
@@ -1453,6 +1725,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Inte än"
+          }
+        }
+      }
+    },
+    "Note" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Note"
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Anteckning"
           }
         }
       }
@@ -1613,6 +1901,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Salvia"
+          }
+        }
+      }
+    },
+    "Save" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Save"
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Spara"
           }
         }
       }
@@ -1873,6 +2177,22 @@
         }
       }
     },
+    "Start time" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Start time"
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Starttid"
+          }
+        }
+      }
+    },
     "Start time can't be before the birth date." : {
       "localizations" : {
         "en" : {
@@ -1933,6 +2253,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Fortfarande inte given i eftermiddag."
+          }
+        }
+      }
+    },
+    "Stop sleep" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Stop sleep"
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Stoppa sömn"
           }
         }
       }

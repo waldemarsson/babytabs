@@ -1,21 +1,9 @@
 import SwiftUI
 
-/// Where Today's entry points lead. None is built yet: each opens a placeholder that a later
-/// milestone replaces, without touching Today.
+/// Where Today's entry points lead. Charts and Development open a placeholder that a later
+/// milestone replaces.
 enum TodayDestination: Hashable {
-    case sleep, feed, diaper, vitaminD, charts, development, settings
-
-    var title: LocalizedStringKey {
-        switch self {
-        case .sleep: "Sleep"
-        case .feed: "Feed"
-        case .diaper: "Diaper"
-        case .vitaminD: "Vitamin D"
-        case .charts: "Charts"
-        case .development: "Development"
-        case .settings: "Settings"
-        }
-    }
+    case sleep, feed, bottle, diaper, charts, development, settings
 }
 
 /// The hub (PWA `routes/+page.svelte`, handoff 1a "Stacked Cards"): the selected baby's day, read
@@ -26,6 +14,7 @@ struct TodayView: View {
 
     @State private var store: TodayStore
     @State private var now = Date()
+    @State private var path: [TodayDestination] = []
     @Environment(\.locale) private var locale
     @Environment(\.scenePhase) private var scenePhase
 
@@ -39,14 +28,20 @@ struct TodayView: View {
     }
 
     var body: some View {
-        NavigationStack {
+        NavigationStack(path: $path) {
             ScrollView {
                 VStack(alignment: .leading, spacing: 16) {
                     if let baby = store.selectedBaby {
                         header(baby)
                         if store.followsToday, case .loaded(let model) = store.content {
                             heroes(model, baby: baby)
-                            TileGrid(kinds: tileKinds(model), model: model, format: format, now: now, vitaminDLate: vitaminDLate(model))
+                            TileGrid(
+                                kinds: tileKinds(model), model: model, format: format, now: now, vitaminDLate: vitaminDLate(model),
+                                pendingTile: store.pendingTile,
+                                onSleep: { Task { await store.toggleSleep() } },
+                                onVitaminD: { Task { await store.logVitaminD() } }
+                            )
+                            ErrorText(error: store.tileError)
                         }
                         DaySwitcher(store: store, format: format, today: AppTimeZone.appDateString(at: now))
                         dayContent
@@ -64,10 +59,14 @@ struct TodayView: View {
             .background(Theme.Colors.bg)
             .toolbar(.hidden, for: .navigationBar)
             .navigationDestination(for: TodayDestination.self) { destination in
-                if destination == .settings {
-                    SettingsPlaceholderView(session: session)
-                } else {
-                    PlaceholderView(title: destination.title)
+                switch destination {
+                case .sleep: RunningSleepView(store: store, format: format, backToToday: backToToday)
+                case .feed: FeedView(babyName: store.selectedBaby?.name ?? "")
+                case .bottle: BottleView(store: store, format: format, backToToday: backToToday)
+                case .diaper: DiaperView(store: store, format: format, backToToday: backToToday)
+                case .charts: PlaceholderView(title: "Charts")
+                case .development: PlaceholderView(title: "Development")
+                case .settings: SettingsPlaceholderView(session: session)
                 }
             }
         }
@@ -82,6 +81,10 @@ struct TodayView: View {
         .onChange(of: scenePhase) { _, phase in
             if phase == .active { Task { await store.refreshIfStale() } }
         }
+    }
+
+    private func backToToday() {
+        path.removeAll()
     }
 
     // MARK: Header
@@ -245,7 +248,9 @@ struct TodayView: View {
                 .accessibilityIdentifier("emptyDayLine")
         }
         if layout.showTimeline {
-            TimelineList(events: model.events, date: model.date, isToday: store.followsToday, format: format)
+            TimelineList(events: model.events, date: model.date, isToday: store.followsToday, format: format) {
+                path.append(.sleep)
+            }
         }
     }
 
