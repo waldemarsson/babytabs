@@ -53,6 +53,12 @@ nonisolated enum AppTimeZone {
         return format(addDays(-1, to: parts))
     }
 
+    /// The calendar day after a `YYYY-MM-DD` date; calendar arithmetic like `previousDateString`.
+    static func nextDateString(_ date: String) throws -> String {
+        let parts = try parse(date, function: "nextDateString")
+        return format(addDays(1, to: parts))
+    }
+
     /// Today and yesterday in Stockholm, newest first: the two dates the Today screen fetches.
     static func timelineDates(now: Date) -> (today: String, yesterday: String) {
         let today = appDateParts(at: now)

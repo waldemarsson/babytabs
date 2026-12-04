@@ -1,0 +1,347 @@
+import Foundation
+
+// A port of `frontend/src/lib/today-view-model.ts`: the pure transform from the Today read
+// endpoints to what the Today screen renders. One difference by design: the app shows one selected
+// day, so the view-model holds one day's list where the PWA holds today's and yesterday's.
+
+nonisolated enum EventKind: Sendable {
+    case sleep, bottle, breastfeed, diaper, vitaminD
+}
+
+/// A timeline row's substance, without the server's running/segment fields.
+nonisolated enum EventDetail: Equatable, Sendable {
+    case sleep(durationMinutes: Int)
+    case bottle(amountMl: Int)
+    case breastfeed(durationMinutes: Int, leftMinutes: Int, rightMinutes: Int)
+    case diaper(DiaperType, size: DiaperSize?)
+    case vitaminD(drops: Int)
+
+    var kind: EventKind {
+        switch self {
+        case .sleep: .sleep
+        case .bottle: .bottle
+        case .breastfeed: .breastfeed
+        case .diaper: .diaper
+        case .vitaminD: .vitaminD
+        }
+    }
+}
+
+nonisolated struct TimelineEvent: Equatable, Sendable, Identifiable {
+    var id: String
+    var at: Date
+    /// `nil` while a sleep or breastfeed runs. The instant kinds carry their start here too; the
+    /// time column picks its shape by kind, never by this.
+    var endedAt: Date?
+    var detail: EventDetail
+    var loggedByInitial: String
+    /// Minutes inside the list's day (see `EventResponse.dayMinutes`).
+    var dayMinutes: Int?
+}
+
+nonisolated struct ActiveBreastfeed: Equatable, Sendable {
+    var currentSide: BreastSide
+    /// `nil` while paused.
+    var currentSideStartedAt: Date?
+    var isPaused: Bool
+}
+
+nonisolated struct LastSleep: Equatable, Sendable {
+    var durationMinutes: Int
+    var endedAt: Date
+}
+
+nonisolated struct LastFeed: Equatable, Sendable {
+    /// `.bottle` or `.breastfeed`.
+    var detail: EventDetail
+    var at: Date
+}
+
+nonisolated struct TodayViewModel: Equatable, Sendable {
+    /// The last completed sleep's end (its start when it has none); `nil` while a sleep runs or
+    /// with no sleep history.
+    var awakeSince: Date?
+    /// The running sleep's server start, the PWA's `activeSleepStartedAt`.
+    var runningSleepStartedAt: Date?
+    var activeBreastfeed: ActiveBreastfeed?
+    var lastSleep: LastSleep?
+    var lastFeed: LastFeed?
+    var lastDiaper: DiaperSummary?
+    var diaperCounts: DiaperCounts
+    var vitaminD: VitaminDSummary?
+    /// The day's timeline, in the server's (newest first) order.
+    var events: [TimelineEvent]
+    /// When the lists were requested: a running sleep's served `dayMinutes` is as of then.
+    var fetchedAt: Date
+    /// The Stockholm `YYYY-MM-DD` both reads were made for.
+    var date: String
+}
+
+nonisolated struct DailyTotals: Equatable, Sendable {
+    var sleepMinutes = 0
+    var sleepCount = 0
+    var breastfeedMinutes = 0
+    var bottleMl = 0
+    /// Bottles and breastfeeds together.
+    var feedCount = 0
+}
+
+/// Which of the Today screen's day blocks appear.
+nonisolated struct TodayScreenLayout: Equatable, Sendable {
+    /// "Nothing logged yet today": today only.
+    var showEmptyCard: Bool
+    var showTimeline: Bool
+    /// A one-line "nothing logged" in the timeline's place when the card doesn't speak for the day.
+    var showEmptyDayLine: Bool
+}
+
+/// The four kinds a household can track, in the tile grid's order.
+nonisolated enum TrackedKind: CaseIterable, Sendable {
+    case sleep, feed, diaper, vitaminD
+}
+
+nonisolated struct RunningSessions: Sendable {
+    var sleep: Bool
+    var feed: Bool
+}
+
+nonisolated enum SummaryRowKind: Sendable {
+    case sleep, feed, diapers
+}
+
+nonisolated struct SleepGroup: Equatable, Sendable {
+    /// The newest member's id.
+    var id: String
+    /// Newest first, as they arrived.
+    var events: [TimelineEvent]
+    /// The earliest member's start.
+    var at: Date
+    /// The latest member's end; `nil` while it runs.
+    var endedAt: Date?
+    /// The members' own minutes, never the gaps.
+    var totalMinutes: Int
+}
+
+nonisolated enum TimelineItem: Equatable, Sendable {
+    case event(TimelineEvent)
+    case sleepGroup(SleepGroup)
+}
+
+nonisolated enum TodayRules {
+    /// Sleeps whose gap (previous end → next start) is shorter than this render as one row.
+    static let sleepGroupGapMinutes = 15
+
+    /// Maps one day's `/today` + `/events?date=` responses. It decides nothing about which day a
+    /// row belongs to and doesn't re-sort: the backend already listed each row under `date`.
+    static func buildTodayViewModel(today: TodayResponse, events: [EventResponse], fetchedAt: Date, date: String) -> TodayViewModel {
+        let lastSleep = today.lastSleep.flatMap { sleep in
+            sleep.isActive ? nil : LastSleep(durationMinutes: sleep.durationMinutes ?? 0, endedAt: sleep.endedAt ?? sleep.startedAt)
+        }
+        return TodayViewModel(
+            awakeSince: lastSleep?.endedAt,
+            runningSleepStartedAt: today.lastSleep?.isActive == true ? today.lastSleep?.startedAt : nil,
+            activeBreastfeed: activeBreastfeed(today.lastFeed),
+            lastSleep: lastSleep,
+            lastFeed: today.lastFeed.flatMap(lastFeed),
+            lastDiaper: today.lastDiaper,
+            diaperCounts: today.diaperCounts,
+            vitaminD: today.vitaminD,
+            events: events.map(timelineEvent),
+            fetchedAt: fetchedAt,
+            date: date
+        )
+    }
+
+    /// Totals one day's rows for the summary card. Minutes come from each row's served
+    /// `dayMinutes` (its share of this day), `durationMinutes` only as a fallback. A running sleep
+    /// adds the time since the fetch, so the total ticks; a running breastfeed keeps its served
+    /// minutes, which already exclude paused time.
+    static func buildDailyTotals(_ events: [TimelineEvent], now: Date, fetchedAt: Date) -> DailyTotals {
+        var totals = DailyTotals()
+        for event in events {
+            switch event.detail {
+            case .sleep(let durationMinutes):
+                totals.sleepMinutes += (event.dayMinutes ?? durationMinutes) + (event.endedAt == nil ? elapsedMinutes(since: fetchedAt, now: now) : 0)
+                totals.sleepCount += 1
+            case .breastfeed(let durationMinutes, _, _):
+                totals.breastfeedMinutes += event.dayMinutes ?? durationMinutes
+                totals.feedCount += 1
+            case .bottle(let amountMl):
+                totals.bottleMl += amountMl
+                totals.feedCount += 1
+            case .diaper, .vitaminD:
+                break
+            }
+        }
+        return totals
+    }
+
+    /// The empty card speaks about today only, and not while awake (the Sleep tile says so) or
+    /// while a breastfeed runs (its hero does).
+    static func toTodayScreenLayout(_ model: TodayViewModel, isToday: Bool) -> TodayScreenLayout {
+        let hasEvents = !model.events.isEmpty
+        let emptyCard = isToday && !hasEvents && model.awakeSince == nil && model.activeBreastfeed == nil
+        return TodayScreenLayout(showEmptyCard: emptyCard, showTimeline: hasEvents, showEmptyDayLine: !hasEvents && !emptyCard)
+    }
+
+    /// The tiles to render, in order. A running session keeps its tile whatever the toggle says.
+    static func enabledTileKinds(_ preferences: HouseholdPreferences?, running: RunningSessions) -> [TrackedKind] {
+        TrackedKind.allCases.filter { kind in
+            tracks(preferences, kind) || (kind == .sleep && running.sleep) || (kind == .feed && running.feed)
+        }
+    }
+
+    /// A row per kind that is tracked and has something logged; no running-session exception.
+    static func summaryRowKinds(_ totals: DailyTotals, diaperCounts: DiaperCounts, preferences: HouseholdPreferences?) -> [SummaryRowKind] {
+        var kinds: [SummaryRowKind] = []
+        if tracks(preferences, .sleep) && totals.sleepCount > 0 { kinds.append(.sleep) }
+        if tracks(preferences, .feed) && totals.feedCount > 0 { kinds.append(.feed) }
+        if tracks(preferences, .diaper) && diaperCounts.total > 0 { kinds.append(.diapers) }
+        return kinds
+    }
+
+    /// Today's dose untaken at or after the household's Stockholm warning hour. `loaded` keeps a
+    /// placeholder or failed first fetch from claiming anything.
+    static func isVitaminDLate(_ vitaminD: VitaminDSummary?, now: Date, loaded: Bool, preferences: HouseholdPreferences?) -> Bool {
+        guard let preferences, warningApplies(preferences) else { return false }
+        return loaded && vitaminD == nil && AppTimeZone.appHour(at: now) >= preferences.vitaminDWarningHour
+    }
+
+    /// Today's dose untaken, yesterday logged something that started yesterday, and none of it was
+    /// a dose. Computed now, shown from I4.
+    static func missedVitaminDYesterday(_ vitaminD: VitaminDSummary?, yesterdayEvents: [TimelineEvent], yesterdayDate: String, preferences: HouseholdPreferences?) -> Bool {
+        guard let preferences, warningApplies(preferences) else { return false }
+        let startedYesterday = yesterdayEvents.filter { !startedBefore($0.at, date: yesterdayDate) }
+        return vitaminD == nil && !startedYesterday.isEmpty && !startedYesterday.contains { $0.detail.kind == .vitaminD }
+    }
+
+    /// Started on a Stockholm day before `date`: a session carried over into that day's list.
+    /// `YYYY-MM-DD` strings order like the dates they name.
+    static func startedBefore(_ at: Date, date: String) -> Bool {
+        AppTimeZone.appDateString(at: at) < date
+    }
+
+    /// Started on or before `date` and ended on a later Stockholm day. A running session never does.
+    static func endedAfter(at: Date, endedAt: Date?, date: String) -> Bool {
+        guard let endedAt else { return false }
+        return AppTimeZone.appDateString(at: at) <= date && AppTimeZone.appDateString(at: endedAt) > date
+    }
+
+    /// A finished midnight-crossing session's minutes inside `date`, when only part of it counts
+    /// there; `nil` when the whole session counts, and for a running one.
+    static func partialDayMinutes(_ event: TimelineEvent, date: String) -> Int? {
+        guard event.endedAt != nil, let dayMinutes = event.dayMinutes else { return nil }
+        let durationMinutes: Int
+        switch event.detail {
+        case .sleep(let minutes), .breastfeed(let minutes, _, _): durationMinutes = minutes
+        default: return nil
+        }
+        guard startedBefore(event.at, date: date) || endedAfter(at: event.at, endedAt: event.endedAt, date: date) else { return nil }
+        return dayMinutes < durationMinutes ? dayMinutes : nil
+    }
+
+    /// Collapses back-to-back sleeps under `sleepGroupGapMinutes` apart into one group, which takes
+    /// its newest member's place. Any other event between two sleeps ends the group. Display only.
+    static func groupTimelineEvents(_ events: [TimelineEvent]) -> [TimelineItem] {
+        var clusters: [[TimelineEvent]] = []
+        var current: [TimelineEvent]?
+        for event in events.sorted(by: { $0.at < $1.at }) {
+            guard event.detail.kind == .sleep else {
+                current = nil
+                continue
+            }
+            let gap = current?.last?.endedAt.map { event.at.timeIntervalSince($0) } ?? .infinity
+            if current != nil, gap < Double(sleepGroupGapMinutes * 60) {
+                current!.append(event)
+                clusters[clusters.count - 1] = current!
+            } else {
+                current = [event]
+                clusters.append([event])
+            }
+        }
+
+        var groupByNewestId: [String: SleepGroup] = [:]
+        var hidden: Set<String> = []
+        for cluster in clusters where cluster.count > 1 {
+            let ids = Set(cluster.map(\.id))
+            let ordered = events.filter { ids.contains($0.id) }
+            groupByNewestId[ordered[0].id] = SleepGroup(
+                id: ordered[0].id,
+                events: ordered,
+                at: cluster[0].at,
+                endedAt: cluster[cluster.count - 1].endedAt,
+                totalMinutes: cluster.reduce(0) { sum, e in
+                    guard case .sleep(let minutes) = e.detail else { return sum }
+                    return sum + (e.dayMinutes ?? minutes)
+                }
+            )
+            hidden.formUnion(ordered.dropFirst().map(\.id))
+        }
+
+        return events.compactMap { event in
+            if hidden.contains(event.id) { return nil }
+            return groupByNewestId[event.id].map(TimelineItem.sleepGroup) ?? .event(event)
+        }
+    }
+
+    /// Missing preferences mean "not yet known": every kind is tracked, so nothing is hidden.
+    static func tracks(_ preferences: HouseholdPreferences?, _ kind: TrackedKind) -> Bool {
+        guard let preferences else { return true }
+        switch kind {
+        case .sleep: return preferences.trackSleep
+        case .feed: return preferences.trackFeed
+        case .diaper: return preferences.trackDiaper
+        case .vitaminD: return preferences.trackVitaminD
+        }
+    }
+
+    // MARK: Private
+
+    private static func warningApplies(_ preferences: HouseholdPreferences) -> Bool {
+        preferences.trackVitaminD && preferences.vitaminDWarningEnabled
+    }
+
+    private static func elapsedMinutes(since start: Date, now: Date) -> Int {
+        max(0, Int((now.timeIntervalSince(start) / 60).rounded()))
+    }
+
+    /// A running breastfeed is reported here, never as a last feed; one without a side isn't active.
+    private static func activeBreastfeed(_ feed: FeedSummary?) -> ActiveBreastfeed? {
+        guard case .breastfeed(let session) = feed, session.isActive, let side = session.currentSide else { return nil }
+        return ActiveBreastfeed(currentSide: side, currentSideStartedAt: session.currentSideStartedAt, isPaused: session.isPaused)
+    }
+
+    private static func lastFeed(_ feed: FeedSummary) -> LastFeed? {
+        switch feed {
+        case .bottle(let at, let amountMl):
+            return LastFeed(detail: .bottle(amountMl: amountMl), at: at)
+        case .breastfeed(let session):
+            guard !session.isActive else { return nil }
+            return LastFeed(detail: .breastfeed(durationMinutes: session.leftMinutes + session.rightMinutes, leftMinutes: session.leftMinutes, rightMinutes: session.rightMinutes), at: session.at)
+        }
+    }
+
+    private static func timelineEvent(_ event: EventResponse) -> TimelineEvent {
+        let detail: EventDetail
+        var running = false
+        switch event.detail {
+        case .sleep(let minutes, let isActive):
+            detail = .sleep(durationMinutes: minutes)
+            running = isActive
+        case .breastfeed(let minutes, let left, let right, let isActive):
+            detail = .breastfeed(durationMinutes: minutes, leftMinutes: left, rightMinutes: right)
+            running = isActive
+        case .bottle(let amountMl): detail = .bottle(amountMl: amountMl)
+        case .diaper(let type, let size): detail = .diaper(type, size: size)
+        case .vitaminD(let drops): detail = .vitaminD(drops: drops)
+        }
+        return TimelineEvent(
+            id: event.id,
+            at: event.startTime,
+            endedAt: running ? nil : event.endTime,
+            detail: detail,
+            loggedByInitial: event.loggedByName?.first.map { String($0).uppercased() } ?? "?",
+            dayMinutes: event.dayMinutes
+        )
+    }
+}

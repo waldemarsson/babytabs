@@ -103,6 +103,16 @@ final class AppSession {
         }
     }
 
+    /// One day of Today: `/today` and `/events` for the same Stockholm `date`, together. A 401 signs
+    /// out like every authenticated call.
+    func loadDay(babyId: UUID, date: String) async throws(FlowError) -> (TodayResponse, [EventResponse]) {
+        try await authenticated(FlowError.general) { client in
+            async let today = client.today(babyId: babyId, date: date)
+            async let events = client.events(babyId: babyId, date: date)
+            return try await (today, events)
+        }
+    }
+
     func finishInvite() {
         screen = .home
     }

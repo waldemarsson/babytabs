@@ -12,10 +12,11 @@
 #   BABYTABS_E2E_API_URL  the API (default http://localhost:${BABYTABS_PORT:-8080})
 #   COMPOSE_PROJECT_NAME  as for docker compose, when the backend runs under another project name
 #   DESTINATION           xcodebuild destination (default iPhone 17, iOS 27.2)
-#   RESULTS_DIR           where to write e2e.xcresult and e2e-rate-limit.xcresult (default: none)
+#   RESULTS_DIR           where to write e2e.xcresult, e2e-today.xcresult and e2e-rate-limit.xcresult
+#                         (default: none)
 #
-# Request-code is limited to 5 per minute per IP: the script waits a minute before the rate-limit
-# test so its first request succeeds. Re-running within a minute of a previous run can fail on 429.
+# Request-code is limited to 5 per minute per IP: the script waits a minute before the Today tests
+# and again before the rate-limit test so their first requests succeed. Re-running within a minute of a previous run can fail on 429.
 set -euo pipefail
 
 repo=$(cd "$(dirname "$0")/../.." && pwd)
@@ -42,6 +43,9 @@ export TEST_RUNNER_BABYTABS_E2E_API_URL="$api" TEST_RUNNER_BABYTABS_E2E_LOG="$lo
 status=0
 # shellcheck disable=SC2046 # result() is empty or two words on purpose
 xcodebuild test-without-building "${common[@]}" -only-testing:BabyTabsUITests/E2ETests $(result e2e) "$@" || status=$?
+sleep 60
+# shellcheck disable=SC2046
+xcodebuild test-without-building "${common[@]}" -only-testing:BabyTabsUITests/E2ETodayTests $(result e2e-today) "$@" || status=$?
 sleep 60
 # shellcheck disable=SC2046
 xcodebuild test-without-building "${common[@]}" -only-testing:BabyTabsUITests/E2ERateLimitTests $(result e2e-rate-limit) "$@" || status=$?

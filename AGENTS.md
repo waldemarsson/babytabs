@@ -10,3 +10,5 @@
 - iOS e2e: request-code allows 5 per minute per IP, so wait a minute between `ios/scripts/e2e-test.sh` runs; give every new e2e test its own email address.
 - iOS UI tests: launch with `-babytabs-reset-session` (Debug builds) to start signed out; the simulator keeps the auth cookie between launches.
 - iOS unit tests: seed a stub's cookie storage with `setCookie(_:)`; `setCookies(_:for: nil, mainDocumentURL: nil)` crashes the test host and every test in the run reports a SEGV.
+- The dev backend serves the PWA from `backend/BabyTabs.Api/wwwroot` only if it existed when the backend started: run `npm run build` in `frontend/` first, or restart the backend container after building (`GET /` answers 500 otherwise).
+- iOS XCUITest that signs in for a later `simctl launch` to reuse: press Home before the test ends; the app writes its auth cookie to disk lazily and the session is lost otherwise.
