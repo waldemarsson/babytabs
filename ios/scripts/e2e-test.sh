@@ -13,7 +13,13 @@
 #   COMPOSE_PROJECT_NAME  as for docker compose, when the backend runs under another project name
 #   DESTINATION           xcodebuild destination (default iPhone 17, iOS 27.2)
 #   RESULTS_DIR           where to write e2e.xcresult, e2e-today.xcresult, e2e-sleep.xcresult,
-#                         e2e-log.xcresult and e2e-rate-limit.xcresult (default: none)
+#                         e2e-log.xcresult and e2e-rate-limit.xcresult (default: a new temp
+#                         directory per run, kept after the run). A given directory is created if
+#                         missing; each run replaces only its own bundles there and leaves
+#                         everything else alone.
+#
+# The script prints "E2E results: <absolute dir>" before the tests and again on exit, followed by
+# the bundles that exist, also when a step fails.
 #
 # Request-code is limited to 5 per minute per IP: the script waits a minute before each class after
 # the first, so every class starts with a fresh budget, and runs the rate-limit test last. Re-running within a minute of a previous run can fail on 429.
@@ -28,31 +34,51 @@ if ! curl -fsS "$api/api/v1/health/live" >/dev/null; then
   exit 1
 fi
 
+if [[ -z "${RESULTS_DIR:-}" ]]; then
+  results_dir=$(mktemp -d "${TMPDIR:-/tmp}/babytabs-e2e.XXXXXX")
+elif [[ -e "$RESULTS_DIR" && ! -d "$RESULTS_DIR" ]]; then
+  echo "RESULTS_DIR $RESULTS_DIR exists and is not a directory." >&2
+  exit 1
+else
+  mkdir -p "$RESULTS_DIR"
+fi
+results_dir=$(cd "${results_dir:-$RESULTS_DIR}" && pwd)
+bundles=(e2e e2e-today e2e-sleep e2e-log e2e-rate-limit)
+
+print_results() {
+  echo "E2E results: $results_dir"
+  for name in "${bundles[@]}"; do
+    if [[ -e "$results_dir/$name.xcresult" ]]; then echo "  $results_dir/$name.xcresult"; fi
+  done
+}
+
 log_dir=$(mktemp -d)
 log="$log_dir/backend.log"
 docker compose -f "$repo/docker-compose.yml" logs -f --no-log-prefix backend >"$log" 2>&1 &
 logs_pid=$!
-trap 'kill "$logs_pid" 2>/dev/null || true; rm -rf "$log_dir"' EXIT
+trap 'kill "$logs_pid" 2>/dev/null || true; rm -rf "$log_dir"; print_results' EXIT
+print_results
 
 common=(-project "$repo/ios/BabyTabs.xcodeproj" -scheme BabyTabs -destination "$destination" -parallel-testing-enabled NO)
-result() { if [[ -n "${RESULTS_DIR:-}" ]]; then echo "-resultBundlePath" "$RESULTS_DIR/$1.xcresult"; fi; }
+# xcodebuild refuses an existing -resultBundlePath: clear this step's own bundle, nothing else.
+run_suite() {
+  local suite=$1 name=$2
+  rm -rf "${results_dir:?}/$name.xcresult"
+  xcodebuild test-without-building "${common[@]}" -only-testing:"BabyTabsUITests/$suite" \
+    -resultBundlePath "$results_dir/$name.xcresult" "${@:3}"
+}
 
 xcodebuild build-for-testing "${common[@]}" "$@"
 
 export TEST_RUNNER_BABYTABS_E2E_API_URL="$api" TEST_RUNNER_BABYTABS_E2E_LOG="$log"
 status=0
-# shellcheck disable=SC2046 # result() is empty or two words on purpose
-xcodebuild test-without-building "${common[@]}" -only-testing:BabyTabsUITests/E2ETests $(result e2e) "$@" || status=$?
+run_suite E2ETests e2e "$@" || status=$?
 sleep 60
-# shellcheck disable=SC2046
-xcodebuild test-without-building "${common[@]}" -only-testing:BabyTabsUITests/E2ETodayTests $(result e2e-today) "$@" || status=$?
+run_suite E2ETodayTests e2e-today "$@" || status=$?
 sleep 60
-# shellcheck disable=SC2046
-xcodebuild test-without-building "${common[@]}" -only-testing:BabyTabsUITests/E2ESleepTests $(result e2e-sleep) "$@" || status=$?
+run_suite E2ESleepTests e2e-sleep "$@" || status=$?
 sleep 60
-# shellcheck disable=SC2046
-xcodebuild test-without-building "${common[@]}" -only-testing:BabyTabsUITests/E2ELogTests $(result e2e-log) "$@" || status=$?
+run_suite E2ELogTests e2e-log "$@" || status=$?
 sleep 60
-# shellcheck disable=SC2046
-xcodebuild test-without-building "${common[@]}" -only-testing:BabyTabsUITests/E2ERateLimitTests $(result e2e-rate-limit) "$@" || status=$?
+run_suite E2ERateLimitTests e2e-rate-limit "$@" || status=$?
 exit "$status"
