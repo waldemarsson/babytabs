@@ -219,6 +219,30 @@ struct API {
         _ = try await call("DELETE", "/events/\(eventId)", csrf: try await csrf())
     }
 
+    /// Starts a breastfeed as the PWA does; returns its event id.
+    func startBreastfeed(babyId: String, side: String) async throws -> String {
+        try await call("POST", "/babies/\(babyId)/feeds/breast/start", ["side": side], csrf: try await csrf())["eventId"] as? String ?? ""
+    }
+
+    /// `switch`, `pause` or `resume`.
+    func breastfeed(_ action: String, eventId: String) async throws {
+        _ = try await call("POST", "/events/\(eventId)/feeds/breast/\(action)", [:], csrf: try await csrf())
+    }
+
+    func finishBreastfeed(eventId: String) async throws {
+        _ = try await call("POST", "/events/\(eventId)/feeds/breast/finish", [:], csrf: try await csrf())
+    }
+
+    func breastRecommendation(babyId: String) async throws -> String? {
+        try await call("GET", "/babies/\(babyId)/feeds/breast/recommendation")["side"] as? String
+    }
+
+    /// The Stockholm day's events, newest first.
+    func events(babyId: String, date: String) async throws -> [[String: Any]] {
+        let data = try await send("GET", "/babies/\(babyId)/events?date=\(date)")
+        return (try? JSONSerialization.jsonObject(with: data)) as? [[String: Any]] ?? []
+    }
+
     func today(babyId: String) async throws -> [String: Any] {
         try await call("GET", "/babies/\(babyId)/today")
     }
@@ -246,6 +270,11 @@ struct API {
     }
 
     private func call(_ method: String, _ path: String, _ body: [String: Any]? = nil, csrf: String? = nil) async throws -> [String: Any] {
+        let data = try await send(method, path, body, csrf: csrf)
+        return (try? JSONSerialization.jsonObject(with: data)) as? [String: Any] ?? [:]
+    }
+
+    private func send(_ method: String, _ path: String, _ body: [String: Any]? = nil, csrf: String? = nil) async throws -> Data {
         var request = URLRequest(url: URL(string: baseURL + "/api/v1" + path)!)
         request.httpMethod = method
         if let body {
@@ -258,6 +287,6 @@ struct API {
         guard (200..<300).contains(status) else {
             throw URLError(.badServerResponse, userInfo: [NSLocalizedDescriptionKey: "\(method) \(path) → \(status)"])
         }
-        return (try? JSONSerialization.jsonObject(with: data)) as? [String: Any] ?? [:]
+        return data
     }
 }

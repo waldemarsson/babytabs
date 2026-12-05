@@ -13,10 +13,10 @@
 #   COMPOSE_PROJECT_NAME  as for docker compose, when the backend runs under another project name
 #   DESTINATION           xcodebuild destination (default iPhone 17, iOS 27.2)
 #   RESULTS_DIR           where to write e2e.xcresult, e2e-today.xcresult, e2e-sleep.xcresult,
-#                         e2e-log.xcresult and e2e-rate-limit.xcresult (default: a new temp
-#                         directory per run, kept after the run). A given directory is created if
-#                         missing; each run replaces only its own bundles there and leaves
-#                         everything else alone.
+#                         e2e-log.xcresult, e2e-breastfeed.xcresult and e2e-rate-limit.xcresult
+#                         (default: a new temp directory per run, kept after the run). A given
+#                         directory is created if missing; each run replaces only its own
+#                         bundles there and leaves everything else alone.
 #
 # The script prints "E2E results: <absolute dir>" before the tests and again on exit, followed by
 # the bundles that exist, also when a step fails.
@@ -43,7 +43,7 @@ else
   mkdir -p "$RESULTS_DIR"
 fi
 results_dir=$(cd "${results_dir:-$RESULTS_DIR}" && pwd)
-bundles=(e2e e2e-today e2e-sleep e2e-log e2e-rate-limit)
+bundles=(e2e e2e-today e2e-sleep e2e-log e2e-breastfeed e2e-rate-limit)
 
 print_results() {
   echo "E2E results: $results_dir"
@@ -79,6 +79,8 @@ sleep 60
 run_suite E2ESleepTests e2e-sleep "$@" || status=$?
 sleep 60
 run_suite E2ELogTests e2e-log "$@" || status=$?
+sleep 60
+run_suite E2EBreastfeedTests e2e-breastfeed "$@" || status=$?
 sleep 60
 run_suite E2ERateLimitTests e2e-rate-limit "$@" || status=$?
 exit "$status"

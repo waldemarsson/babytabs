@@ -320,3 +320,34 @@ private let minute: TimeInterval = 60
         #expect(sv.vitaminDTile(nil, pending: true) == TileStatus(value: "Loggar…"))
     }
 }
+
+// The running-breastfeed screen (PWA `formatTimer`, `log.breastfeed.*`).
+@Suite struct BreastfeedFormatTests {
+    @Test(arguments: [(0.0, "00:00"), (5.4, "00:05"), (65, "01:05"), (599.6, "10:00"), (3725, "62:05"), (-3, "00:00")])
+    func timerIsZeroPaddedMinutesAndSeconds(seconds: TimeInterval, expected: String) {
+        #expect(en.timer(seconds) == expected)
+    }
+
+    @Test func totalHeader() {
+        #expect(en.breastfeedTotal(minutes: 0) == "Total 0 min")
+        #expect(en.breastfeedTotal(minutes: 84) == "Total 1h 24m")
+        #expect(sv.breastfeedTotal(minutes: 12) == "Totalt 12 min")
+    }
+
+    @Test func switchToTheOtherSide() {
+        #expect(en.switchTo(.right) == "Switch to Right")
+        // Swedish lowercases the side mid-sentence, as the PWA does.
+        #expect(sv.switchTo(.left) == "Byt till vänster")
+    }
+
+    @Test func startButtons() {
+        #expect(en.startSide(.left) == "Start Left")
+        #expect(sv.startSide(.right) == "Starta höger")
+    }
+
+    @Test func savedLineMatchesTheTimelineRow() {
+        #expect(en.savedBreastfeed(durationMinutes: 18, leftMinutes: 8, rightMinutes: 10) == "18 min · R10/L8")
+        #expect(en.savedBreastfeed(durationMinutes: 18, leftMinutes: 8, rightMinutes: 10) == en.eventDescription(.breastfeed(durationMinutes: 18, leftMinutes: 8, rightMinutes: 10)))
+        #expect(sv.savedBreastfeed(durationMinutes: 2, leftMinutes: 1, rightMinutes: 1) == "2 min · V1/H1")
+    }
+}

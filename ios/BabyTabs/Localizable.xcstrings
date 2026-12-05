@@ -817,6 +817,22 @@
         }
       }
     },
+    "Breastfeeding" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Breastfeeding"
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ammar"
+          }
+        }
+      }
+    },
     "Can't reach BabyTabs" : {
       "localizations" : {
         "en" : {
@@ -1021,6 +1037,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Skapa ett nytt hushåll"
+          }
+        }
+      }
+    },
+    "Current side" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Current side"
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nuvarande sida"
           }
         }
       }
@@ -1261,6 +1293,38 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Mat"
+          }
+        }
+      }
+    },
+    "Feed logged" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Feed logged"
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Matning loggad"
+          }
+        }
+      }
+    },
+    "Finish" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Finish"
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Avsluta"
           }
         }
       }
@@ -1793,6 +1857,22 @@
         }
       }
     },
+    "Pause" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pause"
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pausa"
+          }
+        }
+      }
+    },
     "Paused" : {
       "localizations" : {
         "en" : {
@@ -1869,6 +1949,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Ta bort beräknat födelsedatum"
+          }
+        }
+      }
+    },
+    "Resume" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Resume"
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Återuppta"
           }
         }
       }
@@ -2177,6 +2273,38 @@
         }
       }
     },
+    "Start Left" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Start Left"
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Starta vänster"
+          }
+        }
+      }
+    },
+    "Start Right" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Start Right"
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Starta höger"
+          }
+        }
+      }
+    },
     "Start time" : {
       "localizations" : {
         "en" : {
@@ -2273,6 +2401,38 @@
         }
       }
     },
+    "Suggested start: %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Suggested start: %@"
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Föreslagen start: %@"
+          }
+        }
+      }
+    },
+    "Switch to %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Switch to %@"
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Byt till %@"
+          }
+        }
+      }
+    },
     "That code is invalid or has expired. Request a new one if it has been a while." : {
       "localizations" : {
         "en" : {
@@ -2317,6 +2477,38 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Det här visas bredvid det du loggar, så att din partner ser vem som gjort vad."
+          }
+        }
+      }
+    },
+    "This feed changed on another device." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This feed changed on another device."
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Matningen ändrades på en annan enhet."
+          }
+        }
+      }
+    },
+    "This session" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This session"
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Den här omgången"
           }
         }
       }
@@ -2397,6 +2589,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "För många kodförfrågningar. Vänta några minuter och försök sedan igen."
+          }
+        }
+      }
+    },
+    "Total %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Total %@"
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Totalt %@"
           }
         }
       }
