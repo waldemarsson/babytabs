@@ -8,6 +8,7 @@ final class E2ESleepTests: E2ETestCase {
     // AC1, AC2, AC7 (E4, E5). Born yesterday: half an hour ago is always allowed, two days ago
     // never.
     func testTileAndRunningSleepScreen() async throws {
+        waitOutMidnightIfClose()
         let email = uniqueEmail("sleep")
         let api = API(baseURL: apiURL)
         try await api.signUp(email: email, name: "Ann", test: self)
@@ -152,6 +153,17 @@ final class E2ESleepTests: E2ETestCase {
     }
 
     // MARK: Helpers
+
+    /// E4 picks a later time today, which doesn't exist in the day's last minute; the test reaches
+    /// it within a few minutes of starting, so a start from 23:55 waits for the new day.
+    private func waitOutMidnightIfClose() {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = Self.stockholm
+        let start = Date()
+        guard calendar.component(.hour, from: start) == 23, calendar.component(.minute, from: start) >= 55 else { return }
+        let midnight = calendar.startOfDay(for: start.addingTimeInterval(3600)).addingTimeInterval(5)
+        RunLoop.current.run(until: midnight)
+    }
 
     private func waitForSecond(below limit: Int) {
         var calendar = Calendar(identifier: .gregorian)
