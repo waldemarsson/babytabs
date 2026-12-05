@@ -4,7 +4,7 @@ import Foundation
 // `backend/BabyTabs.Api/Events/EventEndpoints.cs`). Ids stay strings: the app only passes them
 // back and compares them.
 
-nonisolated enum BreastSide: String, Decodable, Sendable {
+nonisolated enum BreastSide: String, Codable, Sendable {
     case left, right
 }
 
@@ -39,6 +39,7 @@ nonisolated enum FeedSummary: Decodable, Sendable, Equatable {
     case breastfeed(BreastfeedSummary)
 
     nonisolated struct BreastfeedSummary: Decodable, Sendable, Equatable {
+        var eventId: String?
         var at: Date
         var isActive: Bool
         var leftMinutes: Int

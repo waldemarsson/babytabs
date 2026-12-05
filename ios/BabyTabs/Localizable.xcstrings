@@ -2321,6 +2321,22 @@
         }
       }
     },
+    "This feed changed on another device." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This feed changed on another device."
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Matningen ändrades på en annan enhet."
+          }
+        }
+      }
+    },
     "This sleep has already been stopped." : {
       "localizations" : {
         "en" : {

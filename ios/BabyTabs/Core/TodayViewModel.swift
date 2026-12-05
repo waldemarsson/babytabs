@@ -40,6 +40,8 @@ nonisolated struct TimelineEvent: Equatable, Sendable, Identifiable {
 }
 
 nonisolated struct ActiveBreastfeed: Equatable, Sendable {
+    /// The session's event, which the running-breastfeed screen acts on.
+    var eventId: String?
     var currentSide: BreastSide
     /// `nil` while paused.
     var currentSideStartedAt: Date?
@@ -311,7 +313,7 @@ nonisolated enum TodayRules {
     /// A running breastfeed is reported here, never as a last feed; one without a side isn't active.
     private static func activeBreastfeed(_ feed: FeedSummary?) -> ActiveBreastfeed? {
         guard case .breastfeed(let session) = feed, session.isActive, let side = session.currentSide else { return nil }
-        return ActiveBreastfeed(currentSide: side, currentSideStartedAt: session.currentSideStartedAt, isPaused: session.isPaused)
+        return ActiveBreastfeed(eventId: session.eventId, currentSide: side, currentSideStartedAt: session.currentSideStartedAt, isPaused: session.isPaused)
     }
 
     private static func lastFeed(_ feed: FeedSummary) -> LastFeed? {
