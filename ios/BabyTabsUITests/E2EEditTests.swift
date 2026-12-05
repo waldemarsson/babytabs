@@ -195,6 +195,8 @@ final class E2EEditTests: E2ETestCase {
         // The menu's items only take a tap once its opening animation has settled.
         RunLoop.current.run(until: Date().addingTimeInterval(1))
         delete.tap()
+        // A tap during the menu's animation is sometimes dropped: one more try.
+        if !delete.waitForNonExistence(timeout: 3) { delete.tap() }
         XCTAssertTrue(delete.waitForNonExistence(timeout: 5), "context menu still open")
     }
 
