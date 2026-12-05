@@ -20,6 +20,11 @@ enum FlowError: Error, Equatable {
     case breastfeedChanged
     /// Finished or deleted elsewhere: back to Today, nothing shown.
     case breastfeedGone
+    /// I6: the edited or deleted event is gone (deleted elsewhere): Today refreshes, nothing shown.
+    case eventGone
+    /// I6: a field the server rejected with a message the app has no copy for (a segment outside
+    /// the baby's days, a sleep ending before it starts), shown as the server wrote it.
+    case rejected(String)
     /// Anything else: "Something went wrong (status)".
     case failed(status: Int?)
     /// The session is gone; the router has already moved to sign-in, so nothing is shown.
@@ -90,7 +95,8 @@ enum FlowError: Error, Equatable {
         case .breastfeedChanged: "This feed changed on another device."
         case .failed(status: let status?): "Something went wrong (\(status))"
         case .failed(status: nil): "Something went wrong"
-        case .signedOut, .conflict, .doseAlreadyLogged, .breastfeedAlreadyRunning, .breastfeedGone: nil
+        case .rejected(let message): LocalizedStringKey(message)
+        case .signedOut, .conflict, .doseAlreadyLogged, .breastfeedAlreadyRunning, .breastfeedGone, .eventGone: nil
         }
     }
 }

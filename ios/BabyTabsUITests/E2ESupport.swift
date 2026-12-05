@@ -215,6 +215,26 @@ struct API {
         _ = try await call("POST", "/events/\(eventId)/sleep/stop", [:], csrf: try await csrf())
     }
 
+    /// Returns the diaper's event id.
+    func logDiaper(babyId: String, pee: Bool, poop: Bool, size: String?) async throws -> String {
+        var body: [String: Any] = ["pee": pee, "poop": poop]
+        body["size"] = size
+        return try await call("POST", "/babies/\(babyId)/diapers", body, csrf: try await csrf())["id"] as? String ?? ""
+    }
+
+    func logVitaminD(babyId: String) async throws {
+        _ = try await call("POST", "/babies/\(babyId)/vitamin-d", [:], csrf: try await csrf())
+    }
+
+    /// `PATCH /events/{id}` with `body` as given.
+    func editEvent(_ eventId: String, _ body: [String: Any]) async throws {
+        _ = try await call("PATCH", "/events/\(eventId)", body, csrf: try await csrf())
+    }
+
+    func updateBaby(_ babyId: String, name: String, birthDate: String) async throws {
+        _ = try await call("PATCH", "/babies/\(babyId)", ["name": name, "birthDate": birthDate, "dueDate": NSNull(), "avatarColor": "sage"], csrf: try await csrf())
+    }
+
     func deleteEvent(_ eventId: String) async throws {
         _ = try await call("DELETE", "/events/\(eventId)", csrf: try await csrf())
     }

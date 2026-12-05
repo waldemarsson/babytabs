@@ -91,7 +91,8 @@ final class E2EBreastfeedTests: E2ETestCase {
         XCTAssertEqual(app.staticTexts["savedSubtitle"].label, expected)
         shot(app, "ac5-saved")
         XCTAssertTrue(tile.waitForExistence(timeout: 10), "didn't return to Today")
-        let row = app.staticTexts.matching(NSPredicate(format: "label == %@", expected)).firstMatch
+        // A finished row is a button since I6 (it opens the edit sheet).
+        let row = app.descendants(matching: .any)["timeline"].buttons.matching(NSPredicate(format: "label == %@", expected)).firstMatch
         XCTAssertTrue(row.waitForExistence(timeout: 10), "no Today row reading \(expected)")
         shot(app, "ac5-today-row")
         print("E2E-BREASTFEED-ENTRY email=\(email) baby=\(nova) expected=\(expected)")

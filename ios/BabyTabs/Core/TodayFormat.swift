@@ -127,6 +127,27 @@ nonisolated struct TodayFormat: Sendable {
         eventDescription(.breastfeed(durationMinutes: durationMinutes, leftMinutes: leftMinutes, rightMinutes: rightMinutes))
     }
 
+    // MARK: Breastfeed segment editor
+
+    /// The first broken rule, naming its 1-based row.
+    func segmentError(_ error: SegmentValidationError) -> String {
+        let position = (error.index ?? 0) + 1
+        return switch error.rule {
+        case .empty: t("A session needs at least one segment. Delete the event instead.")
+        case .overMax: t("A session can have at most \(BreastfeedSegments.maxSegments) segments.")
+        case .incomplete: t("Segment \(position) needs both a start and an end.")
+        case .endsBeforeStart: t("Segment \(position) ends before it starts.")
+        case .overlapping: t("Segment \(position) starts before the previous one ends.")
+        }
+    }
+
+    /// "14:05–14:35 · 25 min · L10/R15": the window, the fed total (gaps excluded), left then right.
+    func segmentSummary(_ summary: SegmentSummary) -> String {
+        let window = summary.startedAt.flatMap { start in summary.endedAt.map { range(start, $0) } } ?? ""
+        let total = duration(Double(summary.totalMinutes) * 60)
+        return t("\(window) · \(total) · \(t("L"))\(summary.leftMinutes)/\(t("R"))\(summary.rightMinutes)")
+    }
+
     // MARK: Summary card
 
     func sleepTotal(minutes: Int) -> String {

@@ -81,6 +81,22 @@
         }
       }
     },
+    "%@ · %@ · %@%lld/%@%lld" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ · %2$@ · %3$@%4$lld/%5$@%6$lld"
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ · %2$@ · %3$@%4$lld/%5$@%6$lld"
+          }
+        }
+      }
+    },
     "%@ · %@%lld/%@%lld" : {
       "localizations" : {
         "en" : {
@@ -513,6 +529,38 @@
         }
       }
     },
+    "A session can have at most %lld segments." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A session can have at most %lld segments."
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "En omgång kan ha högst %lld segment."
+          }
+        }
+      }
+    },
+    "A session needs at least one segment. Delete the event instead." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A session needs at least one segment. Delete the event instead."
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "En omgång behöver minst ett segment. Radera händelsen istället."
+          }
+        }
+      }
+    },
     "A sleep is already running." : {
       "localizations" : {
         "en" : {
@@ -573,6 +621,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Lägg till anteckning"
+          }
+        }
+      }
+    },
+    "Add segment" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Add segment"
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lägg till segment"
           }
         }
       }
@@ -1073,6 +1137,54 @@
         }
       }
     },
+    "Delete" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Delete"
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Radera"
+          }
+        }
+      }
+    },
+    "Delete event" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Delete event"
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Radera händelse"
+          }
+        }
+      }
+    },
+    "Delete this event?" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Delete this event?"
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Radera den här händelsen?"
+          }
+        }
+      }
+    },
     "Development" : {
       "localizations" : {
         "en" : {
@@ -1169,6 +1281,70 @@
         }
       }
     },
+    "Edit bottle" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Edit bottle"
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Redigera flaska"
+          }
+        }
+      }
+    },
+    "Edit breastfeed" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Edit breastfeed"
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Redigera amning"
+          }
+        }
+      }
+    },
+    "Edit diaper" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Edit diaper"
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Redigera blöja"
+          }
+        }
+      }
+    },
+    "Edit sleep" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Edit sleep"
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Redigera sömn"
+          }
+        }
+      }
+    },
     "Email" : {
       "localizations" : {
         "en" : {
@@ -1197,6 +1373,38 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Torr"
+          }
+        }
+      }
+    },
+    "End" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "End"
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Slut"
+          }
+        }
+      }
+    },
+    "End time" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "End time"
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sluttid"
           }
         }
       }
@@ -1953,6 +2161,22 @@
         }
       }
     },
+    "Remove segment" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Remove segment"
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ta bort segment"
+          }
+        }
+      }
+    },
     "Resume" : {
       "localizations" : {
         "en" : {
@@ -2017,6 +2241,70 @@
         }
       }
     },
+    "Segment %lld ends before it starts." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Segment %lld ends before it starts."
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Segment %lld slutar innan det börjar."
+          }
+        }
+      }
+    },
+    "Segment %lld needs both a start and an end." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Segment %lld needs both a start and an end."
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Segment %lld behöver både en start och ett slut."
+          }
+        }
+      }
+    },
+    "Segment %lld starts before the previous one ends." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Segment %lld starts before the previous one ends."
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Segment %lld börjar innan det föregående slutar."
+          }
+        }
+      }
+    },
+    "Segments" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Segments"
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Segment"
+          }
+        }
+      }
+    },
     "Send a new code" : {
       "localizations" : {
         "en" : {
@@ -2045,6 +2333,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Skicka kod"
+          }
+        }
+      }
+    },
+    "Set" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Set"
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Välj"
           }
         }
       }
@@ -2109,6 +2413,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Dela den här koden så att de kan gå med i %@s tidslinje."
+          }
+        }
+      }
+    },
+    "Side" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Side"
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sida"
           }
         }
       }
@@ -2269,6 +2589,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Något gick fel (%lld)"
+          }
+        }
+      }
+    },
+    "Start" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Start"
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Start"
           }
         }
       }

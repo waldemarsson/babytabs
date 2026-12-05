@@ -28,6 +28,13 @@ final class TodayStore {
 
     enum TileAction: Equatable { case sleep, vitaminD }
 
+    /// The selected day's events as served, for the edit sheets (notes, segments).
+    private(set) var dayEvents: [EventResponse] = []
+    /// The row whose long-press Delete is running.
+    private(set) var deletingEventId: String?
+    /// The last long-press Delete's failure, shown above the timeline.
+    private(set) var deleteError: FlowError?
+
     @ObservationIgnored let session: AppSession
     @ObservationIgnored private let defaults: UserDefaults
     @ObservationIgnored private let clock: @Sendable () -> Date
@@ -114,6 +121,25 @@ final class TodayStore {
         return startedBreastSession
     }
 
+    func event(id: String) -> EventResponse? {
+        dayEvents.first { $0.id == id }
+    }
+
+    /// A timeline row's long-press Delete, after its confirmation. Already gone counts as deleted.
+    func deleteEvent(id: String) async {
+        guard deletingEventId == nil else { return }
+        deletingEventId = id
+        deleteError = nil
+        do throws(FlowError) {
+            try await session.deleteEvent(eventId: id)
+            tileError = nil
+        } catch {
+            deleteError = error.message == nil ? nil : error
+        }
+        await refresh()
+        deletingEventId = nil
+    }
+
     /// A successful write from another screen makes the last tile failure stale.
     func clearTileError() {
         tileError = nil
@@ -158,6 +184,7 @@ final class TodayStore {
             let (today, events) = try await session.loadDay(babyId: baby.id, date: date)
             guard mine == generation else { return }
             content = .loaded(TodayRules.buildTodayViewModel(today: today, events: events, fetchedAt: fetchedAt, date: date))
+            dayEvents = events
             lastFetchedAt = fetchedAt
         } catch .failed(status: 404) where retryingMissingBaby {
             // The baby was removed on another device: re-read the household, which falls back to
