@@ -330,6 +330,40 @@ nonisolated struct TodayFormat: Sendable {
         return TileStatus(value: name, meta: at)
     }
 
+    // MARK: Charts
+
+    /// "4 200": thousands grouped with a space in both languages.
+    static func groupedGrams(_ grams: Int) -> String {
+        var digits = String(abs(grams)), groups: [Substring] = []
+        while digits.count > 3 {
+            groups.insert(digits.suffix(3), at: 0)
+            digits.removeLast(3)
+        }
+        groups.insert(Substring(digits), at: 0)
+        return (grams < 0 ? "-" : "") + groups.joined(separator: " ")
+    }
+
+    /// "4 100 g".
+    func grams(_ grams: Int) -> String { t("\(Self.groupedGrams(grams)) g") }
+
+    /// "+300 g", "−80 g" (typographic minus), "±0 g".
+    func weightDelta(_ grams: Int) -> String {
+        (grams > 0 ? "+" : grams < 0 ? "−" : "±") + self.grams(abs(grams))
+    }
+
+    /// The breastfeeding y-axis: "20 min".
+    func minutesTick(_ minutes: Double) -> String { t("\(Int(minutes.rounded())) min") }
+
+    /// The sleep y-axis (PWA `formatHourAxisLabel`): "4h" on whole hours, else a duration.
+    func hourTick(_ minutes: Double) -> String {
+        minutes.truncatingRemainder(dividingBy: 60) == 0 ? t("\(Int(minutes) / 60)h") : duration(minutes * 60)
+    }
+
+    /// "Jul 1: 1h 05m", under a tapped bar.
+    func barDetail(_ dateLabel: String, minutes: Int) -> String { t("\(dateLabel): \(duration(Double(minutes) * 60))") }
+
+    func savedWeight(_ grams: Int) -> String { t("\(self.grams(grams)) · just now") }
+
     // MARK: Saved confirmations
 
     /// "1h 25m · 23:40–01:05": clock times only, even across midnight.
