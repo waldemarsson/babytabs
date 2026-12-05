@@ -18,3 +18,5 @@
 - iOS e2e with port 8080 taken: `BABYTABS_PORT=<free> docker compose -p <name> up -d`, then run `ios/scripts/e2e-test.sh` with the same `BABYTABS_PORT` and `COMPOSE_PROJECT_NAME=<name>` (it follows that project's backend log for login codes).
 - iOS XCUITest context menus: after `press(forDuration:)`, wait ~1 s for the menu to settle before tapping an item, or the tap is dropped and the menu stays open.
 - iOS XCUITest SwiftUI alerts: a button's query matches twice (nested elements); use `app.alerts.buttons["<id>"].firstMatch`.
+- iOS Swift Charts: feed domains and tick values from the ported scale types (`WeightChartScale`, `DailyDurationChartScale`), never automatic ones; Swift Charts hides an axis label that overhangs the plot even with `collisionResolution: .disabled`, so the weight chart draws its date labels in a `chartOverlay`.
+- iOS e2e: request-code is also limited per address; an account that has had ~5 codes (seed + test runs) answers 429 and the UI test stalls on "no code screen" — seed a fresh one.
