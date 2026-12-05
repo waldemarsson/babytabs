@@ -50,7 +50,6 @@ struct EditEventSheet: View {
             if finished { dismiss() }
         }
         .deleteConfirmation(isPresented: $confirmingDelete) { Task { await model.delete() } }
-        .accessibilityIdentifier("editSheet")
     }
 
     private var header: some View {
