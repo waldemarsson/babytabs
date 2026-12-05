@@ -194,12 +194,22 @@ private struct WeightChart: View {
         .chartXScale(domain: scale.xDomain)
         .chartYScale(domain: scale.yMin...scale.yMax)
         .chartXAxis {
-            AxisMarks(values: scale.xTicks.map(\.date)) { value in
-                // Every tick the scale chose is drawn: Swift Charts would otherwise hide the ones it
-                // thinks collide (the last date, in Swedish), and the axis would drift from the PWA's.
-                AxisValueLabel(collisionResolution: .disabled) {
-                    if let date = value.as(Date.self), let tick = scale.xTicks.first(where: { $0.date == date }) {
-                        Text(verbatim: tick.label).axisLabel().fixedSize()
+            // The labels are drawn by the overlay below: Swift Charts hides an axis label that
+            // overhangs the plot (the last date in Swedish), and the axis would drift from the
+            // PWA's. This only reserves their row.
+            AxisMarks(values: scale.xTicks.map(\.date)) { _ in
+                AxisValueLabel { Text(verbatim: " ").axisLabel() }
+            }
+        }
+        .chartOverlay { proxy in
+            GeometryReader { geometry in
+                if let plotFrame = proxy.plotFrame {
+                    let plot = geometry[plotFrame]
+                    ForEach(scale.xTicks, id: \.date) { tick in
+                        if let x = proxy.position(forX: tick.date) {
+                            Text(verbatim: tick.label).axisLabel().fixedSize()
+                                .position(x: plot.minX + x, y: plot.maxY + 12)
+                        }
                     }
                 }
             }
