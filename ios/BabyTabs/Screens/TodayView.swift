@@ -15,6 +15,9 @@ struct TodayView: View {
     @State private var store: TodayStore
     @State private var now = Date()
     @State private var path: [TodayDestination] = []
+    @State private var editing: EventDraft?
+    /// The row whose long-press Delete awaits confirmation.
+    @State private var confirmingDelete: String?
     @Environment(\.locale) private var locale
     @Environment(\.scenePhase) private var scenePhase
 
@@ -70,6 +73,13 @@ struct TodayView: View {
                 case .settings: SettingsPlaceholderView(session: session)
                 }
             }
+        }
+        .sheet(item: $editing) { draft in
+            EditEventSheet(store: store, draft: draft, format: format)
+        }
+        .deleteConfirmation(isPresented: Binding(get: { confirmingDelete != nil }, set: { if !$0 { confirmingDelete = nil } })) {
+            guard let id = confirmingDelete else { return }
+            Task { await store.deleteEvent(id: id) }
         }
         .task { await store.start() }
         .task {
@@ -248,11 +258,14 @@ struct TodayView: View {
                 .padding(.vertical, 12)
                 .accessibilityIdentifier("emptyDayLine")
         }
+        ErrorText(error: store.deleteError)
         if layout.showTimeline {
             TimelineList(
                 events: model.events, date: model.date, isToday: store.followsToday, format: format,
                 openRunningSleep: { path.append(.sleep) },
-                openRunningBreastfeed: { path.append(.breastfeed) }
+                openRunningBreastfeed: { path.append(.breastfeed) },
+                openEvent: { id in editing = store.event(id: id).flatMap(EventDraft.init) },
+                deleteEvent: { confirmingDelete = $0 }
             )
         }
     }

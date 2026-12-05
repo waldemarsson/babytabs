@@ -351,3 +351,26 @@ private let minute: TimeInterval = 60
         #expect(sv.savedBreastfeed(durationMinutes: 2, leftMinutes: 1, rightMinutes: 1) == "2 min · V1/H1")
     }
 }
+
+// I6: the segment editor's copy, verbatim from `en.ts`/`sv.ts` `log.breastfeed.errors` and `summary`.
+@Suite struct SegmentCopyTests {
+    @Test func errorsInBothLanguages() {
+        let cases: [(SegmentValidationError, String, String)] = [
+            (.init(rule: .empty), "A session needs at least one segment. Delete the event instead.", "En omgång behöver minst ett segment. Radera händelsen istället."),
+            (.init(rule: .overMax), "A session can have at most 20 segments.", "En omgång kan ha högst 20 segment."),
+            (.init(rule: .incomplete, index: 2), "Segment 3 needs both a start and an end.", "Segment 3 behöver både en start och ett slut."),
+            (.init(rule: .endsBeforeStart, index: 0), "Segment 1 ends before it starts.", "Segment 1 slutar innan det börjar."),
+            (.init(rule: .overlapping, index: 1), "Segment 2 starts before the previous one ends.", "Segment 2 börjar innan det föregående slutar."),
+        ]
+        for (error, english, swedish) in cases {
+            #expect(en.segmentError(error) == english)
+            #expect(sv.segmentError(error) == swedish)
+        }
+    }
+
+    @Test func summaryShowsWindowTotalAndLeftThenRight() {
+        let summary = SegmentSummary(totalMinutes: 25, leftMinutes: 10, rightMinutes: 15, startedAt: d("2026-07-30T12:05:00Z"), endedAt: d("2026-07-30T12:35:00Z"))
+        #expect(en.segmentSummary(summary) == "14:05–14:35 · 25 min · L10/R15")
+        #expect(sv.segmentSummary(summary) == "14:05–14:35 · 25 min · V10/H15")
+    }
+}

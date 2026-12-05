@@ -231,10 +231,12 @@ struct TimelineList: View {
     let date: String
     let isToday: Bool
     let format: TodayFormat
-    /// A running sleep's or breastfeed's row opens its running screen; no other row is tappable
-    /// yet (I6).
+    /// A running sleep's or breastfeed's row opens its running screen.
     let openRunningSleep: () -> Void
     let openRunningBreastfeed: () -> Void
+    /// A completed row opens its edit sheet (vitamin D has none), and long-press offers Delete.
+    let openEvent: (String) -> Void
+    let deleteEvent: (String) -> Void
 
     @State private var expanded: Set<String> = []
 
@@ -279,8 +281,12 @@ struct TimelineList: View {
             if running {
                 Button(action: sleep ? openRunningSleep : openRunningBreastfeed) { description.contentShape(.rect) }
                     .buttonStyle(.plain)
+            } else if event.detail.kind == .vitaminD {
+                description.contentShape(.rect).contextMenu { deleteButton(event) }
             } else {
-                description
+                Button { openEvent(event.id) } label: { description.contentShape(.rect) }
+                    .buttonStyle(.plain)
+                    .contextMenu { deleteButton(event) }
             }
             Text(verbatim: event.loggedByInitial)
                 .font(.custom(Theme.fontFamily, size: 10.5, relativeTo: .caption2).weight(.semibold))
@@ -293,6 +299,11 @@ struct TimelineList: View {
         .accessibilityElement(children: .combine)
         // A GridRow hands its modifiers to each cell, the running row's button included.
         .accessibilityIdentifier(running ? (sleep ? "runningSleepRow" : "runningBreastfeedRow") : "timelineRow")
+    }
+
+    private func deleteButton(_ event: TimelineEvent) -> some View {
+        Button("Delete", systemImage: "trash", role: .destructive) { deleteEvent(event.id) }
+            .accessibilityIdentifier("deleteRowButton")
     }
 
     private func groupRow(_ group: SleepGroup) -> some View {

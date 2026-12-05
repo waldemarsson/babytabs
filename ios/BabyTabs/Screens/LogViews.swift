@@ -384,7 +384,7 @@ struct DiaperView: View {
                 if saving == option {
                     ProgressView().tint(Theme.Colors.sage)
                 } else {
-                    icon(option.type)
+                    DiaperGlyph(type: option.type)
                 }
             }
             .frame(width: 26, height: 26)
@@ -398,9 +398,13 @@ struct DiaperView: View {
         .opacity(save.pending ? 0.6 : 1)
         .contentShape(.rect)
     }
+}
 
-    @ViewBuilder
-    private func icon(_ type: DiaperType) -> some View {
+/// A diaper option's dot, on the log and edit screens.
+struct DiaperGlyph: View {
+    let type: DiaperType
+
+    var body: some View {
         switch type {
         case .pee: Circle().fill(Theme.Colors.diaperPee).padding(3)
         case .poop: Circle().fill(Theme.Colors.diaperPoop).padding(3)
