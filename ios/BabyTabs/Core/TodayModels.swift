@@ -12,7 +12,7 @@ nonisolated enum DiaperType: String, Decodable, Sendable {
     case pee, poop, both, empty
 }
 
-nonisolated enum DiaperSize: String, Decodable, Sendable {
+nonisolated enum DiaperSize: String, Codable, Sendable {
     case small, large
 }
 

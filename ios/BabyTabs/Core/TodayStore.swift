@@ -21,8 +21,14 @@ final class TodayStore {
     /// On today, "today" is re-resolved at every refresh; on a past day the date stays put.
     private(set) var followsToday = true
     private(set) var content = Content.loading
+    /// The tile whose one-tap action is running.
+    private(set) var pendingTile: TileAction?
+    /// The last tile action's failure, shown under the grid.
+    private(set) var tileError: FlowError?
 
-    @ObservationIgnored private let session: AppSession
+    enum TileAction: Equatable { case sleep, vitaminD }
+
+    @ObservationIgnored let session: AppSession
     @ObservationIgnored private let defaults: UserDefaults
     @ObservationIgnored private let clock: @Sendable () -> Date
 
@@ -73,6 +79,44 @@ final class TodayStore {
         selectedBabyId = id
         defaults.set(id.uuidString, forKey: Self.selectedBabyKey)
         await load(household: .skip, quiet: false)
+    }
+
+    /// The Sleep tile: starts a sleep, or stops the running one, in place (PWA `handleSleepAction`).
+    /// Today refreshes either way, so a conflict with another device shows the real state.
+    func toggleSleep() async {
+        guard pendingTile == nil, let baby = selectedBaby, case .loaded(let model) = content else { return }
+        await tileAction(.sleep) { session throws(FlowError) in
+            if let id = model.runningSleepId {
+                _ = try await session.stopSleep(eventId: id)
+            } else {
+                _ = try await session.startSleep(babyId: baby.id)
+            }
+        }
+    }
+
+    /// The Vitamin D tile's one tap. A dose already logged elsewhere just refreshes to it.
+    func logVitaminD() async {
+        guard pendingTile == nil, let baby = selectedBaby else { return }
+        await tileAction(.vitaminD) { session throws(FlowError) in
+            _ = try await session.logVitaminD(babyId: baby.id)
+        }
+    }
+
+    /// A successful write from another screen makes the last tile failure stale.
+    func clearTileError() {
+        tileError = nil
+    }
+
+    private func tileAction(_ action: TileAction, _ write: (AppSession) async throws(FlowError) -> Void) async {
+        pendingTile = action
+        tileError = nil
+        do throws(FlowError) {
+            try await write(session)
+        } catch {
+            tileError = error.message == nil ? nil : error
+        }
+        await refresh()
+        pendingTile = nil
     }
 
     // MARK: Loading

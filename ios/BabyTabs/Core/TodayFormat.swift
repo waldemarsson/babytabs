@@ -278,10 +278,22 @@ nonisolated struct TodayFormat: Sendable {
     }
 
     /// Taken: who gave it and when (just the time without a name); else "Not given".
-    func vitaminDTile(_ dose: VitaminDSummary?) -> TileStatus {
+    func vitaminDTile(_ dose: VitaminDSummary?, pending: Bool = false) -> TileStatus {
+        if pending { return TileStatus(value: t("Logging…")) }
         guard let dose else { return TileStatus(value: t("Not given")) }
         let at = Self.clockTime(dose.at)
         guard let name = dose.loggedByName, !name.isEmpty else { return TileStatus(value: at) }
         return TileStatus(value: name, meta: at)
     }
+
+    // MARK: Saved confirmations
+
+    /// "1h 25m · 23:40–01:05": clock times only, even across midnight.
+    func savedSleep(minutes: Int, startedAt: Date, endedAt: Date) -> String {
+        t("\(duration(Double(minutes) * 60)) · \(range(startedAt, endedAt))")
+    }
+
+    func savedBottle(_ amountMl: Int) -> String { t("\(amountMl) ml · just now") }
+
+    func savedDiaper(_ option: DiaperOption) -> String { t("\(diaperType(option.type, size: option.size)) · just now") }
 }

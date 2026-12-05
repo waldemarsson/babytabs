@@ -295,3 +295,28 @@ private let minute: TimeInterval = 60
         #expect(sv.feedingSubtitle(paused, now: now) == "Vänster · Pausad")
     }
 }
+
+@Suite struct SavedConfirmationFormatTests {
+    @Test func sleep() {
+        let start = d("2026-07-30T21:40:00Z"), end = d("2026-07-30T23:05:00Z")
+        // Crosses Stockholm midnight: clock times only.
+        #expect(en.savedSleep(minutes: 85, startedAt: start, endedAt: end) == "1h 25m · 23:40–01:05")
+        #expect(sv.savedSleep(minutes: 85, startedAt: start, endedAt: end) == "1 h 25 min · 23:40–01:05")
+    }
+
+    @Test func bottle() {
+        #expect(en.savedBottle(90) == "90 ml · just now")
+        #expect(sv.savedBottle(135) == "135 ml · nyss")
+    }
+
+    @Test func diaper() {
+        #expect(en.savedDiaper(DiaperOption(type: .poop, size: .large)) == "Large Poop · just now")
+        #expect(en.savedDiaper(DiaperOption(type: .empty, size: nil)) == "Empty · just now")
+        #expect(sv.savedDiaper(DiaperOption(type: .empty, size: nil)).hasSuffix(" · nyss"))
+    }
+
+    @Test func vitaminDPending() {
+        #expect(en.vitaminDTile(nil, pending: true) == TileStatus(value: "Logging…"))
+        #expect(sv.vitaminDTile(nil, pending: true) == TileStatus(value: "Loggar…"))
+    }
+}
