@@ -168,13 +168,31 @@ struct RunningSleepView: View {
 
 // MARK: Feed
 
-/// Bottle only until I5 adds the breastfeed start buttons.
+/// The breastfeed start buttons above Bottle. Opened while a session runs, it goes to that session
+/// (PWA `log/feed/+page.svelte`).
 struct FeedView: View {
-    let babyName: String
+    let store: TodayStore
+    let format: TodayFormat
+    let openRunning: () -> Void
+
+    @State private var model: BreastStartModel
+
+    init(store: TodayStore, format: TodayFormat, openRunning: @escaping () -> Void) {
+        self.store = store
+        self.format = format
+        self.openRunning = openRunning
+        _model = State(initialValue: BreastStartModel(store: store))
+    }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
-            ScreenHeader(title: "Log feed", subtitle: Text("\(babyName) · now"))
+            ScreenHeader(title: "Log feed", subtitle: Text("\(store.selectedBaby?.name ?? "") · now"))
+            if model.loaded {
+                BreastStartButtons(model: model, format: format)
+            } else {
+                ProgressView().tint(Theme.Colors.sage).frame(maxWidth: .infinity).padding(.vertical, 24)
+            }
+            ErrorText(error: model.error)
             NavigationLink(value: TodayDestination.bottle) {
                 HStack(spacing: 14) {
                     Image(systemName: EventKind.bottle.symbol)
@@ -201,6 +219,10 @@ struct FeedView: View {
             Spacer()
         }
         .screenLayout()
+        .task { await model.load() }
+        .onChange(of: model.opensRunning) { _, opens in
+            if opens { openRunning() }
+        }
     }
 }
 

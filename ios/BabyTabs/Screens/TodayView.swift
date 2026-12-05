@@ -3,7 +3,7 @@ import SwiftUI
 /// Where Today's entry points lead. Charts and Development open a placeholder that a later
 /// milestone replaces.
 enum TodayDestination: Hashable {
-    case sleep, feed, bottle, diaper, charts, development, settings
+    case sleep, feed, breastfeed, bottle, diaper, charts, development, settings
 }
 
 /// The hub (PWA `routes/+page.svelte`, handoff 1a "Stacked Cards"): the selected baby's day, read
@@ -61,7 +61,8 @@ struct TodayView: View {
             .navigationDestination(for: TodayDestination.self) { destination in
                 switch destination {
                 case .sleep: RunningSleepView(store: store, format: format, backToToday: backToToday)
-                case .feed: FeedView(babyName: store.selectedBaby?.name ?? "")
+                case .feed: FeedView(store: store, format: format) { path = [.breastfeed] }
+                case .breastfeed: BreastfeedView(store: store, format: format, backToToday: backToToday)
                 case .bottle: BottleView(store: store, format: format, backToToday: backToToday)
                 case .diaper: DiaperView(store: store, format: format, backToToday: backToToday)
                 case .charts: PlaceholderView(title: "Charts")
@@ -183,7 +184,7 @@ struct TodayView: View {
         }
         if let active = model.activeBreastfeed {
             HeroCard(
-                destination: .feed,
+                destination: .breastfeed,
                 symbol: "circle.circle",
                 title: format.feedingTitle(baby.name),
                 subtitle: format.feedingSubtitle(active, now: now)
@@ -248,9 +249,11 @@ struct TodayView: View {
                 .accessibilityIdentifier("emptyDayLine")
         }
         if layout.showTimeline {
-            TimelineList(events: model.events, date: model.date, isToday: store.followsToday, format: format) {
-                path.append(.sleep)
-            }
+            TimelineList(
+                events: model.events, date: model.date, isToday: store.followsToday, format: format,
+                openRunningSleep: { path.append(.sleep) },
+                openRunningBreastfeed: { path.append(.breastfeed) }
+            )
         }
     }
 

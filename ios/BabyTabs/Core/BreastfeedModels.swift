@@ -60,6 +60,8 @@ final class BreastStartModel {
     private(set) var error: FlowError?
     /// A session runs (just started here, or elsewhere): the screen opens it.
     private(set) var opensRunning = false
+    /// The buttons wait for the recommendation, so their order doesn't flip under a finger.
+    private(set) var loaded = false
 
     @ObservationIgnored private let store: TodayStore
 
@@ -71,6 +73,7 @@ final class BreastStartModel {
 
     /// Re-reads Today first: Feed opened while a session runs redirects to it.
     func load() async {
+        defer { loaded = true }
         await store.refresh()
         if store.activeBreastSession != nil {
             opensRunning = true

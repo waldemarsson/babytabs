@@ -104,6 +104,29 @@ nonisolated struct TodayFormat: Sendable {
         return elapsedSince(start, now: now)
     }
 
+    // MARK: Running breastfeed
+
+    /// The current side's "05:32" (PWA `formatTimer`): minutes keep counting past an hour.
+    func timer(_ interval: TimeInterval) -> String {
+        let seconds = max(0, Int(interval.rounded()))
+        return String(format: "%02d:%02d", seconds / 60, seconds % 60)
+    }
+
+    func breastfeedTotal(minutes: Int) -> String { t("Total \(duration(Double(minutes) * 60))") }
+
+    /// "Switch to Right"; `side` is the one switched to.
+    func switchTo(_ side: BreastSide) -> String {
+        let label = sideLabel(side)
+        return t("Switch to \(language == "sv" ? label.lowercased() : label)")
+    }
+
+    func startSide(_ side: BreastSide) -> String { side == .left ? t("Start Left") : t("Start Right") }
+
+    /// The confirmation's line, the same as the finished entry's timeline row.
+    func savedBreastfeed(durationMinutes: Int, leftMinutes: Int, rightMinutes: Int) -> String {
+        eventDescription(.breastfeed(durationMinutes: durationMinutes, leftMinutes: leftMinutes, rightMinutes: rightMinutes))
+    }
+
     // MARK: Summary card
 
     func sleepTotal(minutes: Int) -> String {
