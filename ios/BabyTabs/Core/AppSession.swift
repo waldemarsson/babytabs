@@ -135,7 +135,7 @@ final class AppSession {
 
     /// Runs an authenticated call: a lost session signs out, a 409 re-routes from a fresh
     /// `/auth/me`; everything else is mapped for the screen by `map`.
-    private func authenticated<T>(_ map: (any Error) -> FlowError, _ call: (APIClient) async throws -> T) async throws(FlowError) -> T {
+    func authenticated<T>(_ map: (any Error) -> FlowError, _ call: (APIClient) async throws -> T) async throws(FlowError) -> T {
         do {
             return try await call(client)
         } catch {

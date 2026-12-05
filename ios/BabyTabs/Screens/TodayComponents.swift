@@ -42,6 +42,9 @@ struct TileGrid: View {
     let format: TodayFormat
     let now: Date
     let vitaminDLate: Bool
+    let pendingTile: TodayStore.TileAction?
+    let onSleep: () -> Void
+    let onVitaminD: () -> Void
 
     var body: some View {
         if !kinds.isEmpty {
@@ -66,7 +69,9 @@ struct TileGrid: View {
                 symbol: running ? "moon.fill" : EventKind.sleep.symbol,
                 tint: Theme.Colors.sage,
                 primary: running,
-                destination: .sleep
+                pending: pendingTile == .sleep,
+                // Starts or stops in place, like the PWA; the hero opens the running sleep.
+                action: onSleep
             )
             .accessibilityIdentifier("tile-sleep")
         case .feed:
@@ -93,12 +98,13 @@ struct TileGrid: View {
             let warning = model.vitaminD == nil && vitaminDLate
             StatusTile(
                 label: "Vitamin D",
-                status: format.vitaminDTile(model.vitaminD),
+                status: format.vitaminDTile(model.vitaminD, pending: pendingTile == .vitaminD),
                 symbol: EventKind.vitaminD.symbol,
                 tint: warning ? Theme.Colors.warning : Theme.Colors.lavender,
                 warning: warning,
+                pending: pendingTile == .vitaminD,
                 // Taken has nothing to do: the tile is inert, as in the PWA.
-                destination: model.vitaminD == nil ? .vitaminD : nil
+                action: model.vitaminD == nil ? onVitaminD : nil
             )
             .accessibilityIdentifier("tile-vitaminD")
         }
@@ -112,11 +118,16 @@ private struct StatusTile: View {
     let tint: Color
     var primary = false
     var warning = false
-    let destination: TodayDestination?
+    /// While its action runs: a spinner in the icon's place, and taps are ignored.
+    var pending = false
+    var destination: TodayDestination?
+    var action: (() -> Void)?
 
     var body: some View {
         if let destination {
             NavigationLink(value: destination) { content }.buttonStyle(.plain)
+        } else if let action {
+            Button(action: action) { content }.buttonStyle(.plain).disabled(pending)
         } else {
             content
         }
@@ -124,9 +135,15 @@ private struct StatusTile: View {
 
     private var content: some View {
         HStack(spacing: 8) {
-            Image(systemName: symbol)
-                .font(.system(size: 13))
-                .foregroundStyle(primary ? Theme.Colors.sageTextOn : tint)
+            Group {
+                if pending {
+                    ProgressView().controlSize(.small).tint(primary ? Theme.Colors.sageTextOn : Theme.Colors.textPrimary)
+                } else {
+                    Image(systemName: symbol)
+                        .font(.system(size: 13))
+                        .foregroundStyle(primary ? Theme.Colors.sageTextOn : tint)
+                }
+            }
                 .frame(width: 26, height: 26)
                 .background(primary ? Theme.Colors.sageTextOn.opacity(0.15) : Theme.Colors.divider, in: .circle)
             VStack(alignment: .leading, spacing: 1) {
@@ -214,6 +231,8 @@ struct TimelineList: View {
     let date: String
     let isToday: Bool
     let format: TodayFormat
+    /// A running sleep's row opens the running-sleep screen; no other row is tappable yet (I6).
+    let openRunningSleep: () -> Void
 
     @State private var expanded: Set<String> = []
 
@@ -235,6 +254,8 @@ struct TimelineList: View {
                 }
             }
         }
+        // A container, so the row buttons keep their own identifiers.
+        .accessibilityElement(children: .contain)
         .accessibilityIdentifier("timeline")
     }
 
@@ -243,14 +264,21 @@ struct TimelineList: View {
     }
 
     private func row(_ event: TimelineEvent, nested: Bool) -> some View {
-        GridRow(alignment: .center) {
+        let running = event.detail.kind == .sleep && event.endedAt == nil
+        return GridRow(alignment: .center) {
             timeColumn(format.eventTime(event), at: event.at, endedAt: event.endedAt)
             icon(event.detail.kind)
-            Text(verbatim: format.eventDescription(event.detail, dayMinutes: TodayRules.partialDayMinutes(event, date: date)))
+            let description = Text(verbatim: format.eventDescription(event.detail, dayMinutes: TodayRules.partialDayMinutes(event, date: date)))
                 .font(Theme.Fonts.row)
                 .foregroundStyle(Theme.Colors.textPrimary)
                 .lineLimit(1)
                 .frame(maxWidth: .infinity, alignment: .leading)
+            if running {
+                Button(action: openRunningSleep) { description.contentShape(.rect) }
+                    .buttonStyle(.plain)
+            } else {
+                description
+            }
             Text(verbatim: event.loggedByInitial)
                 .font(.custom(Theme.fontFamily, size: 10.5, relativeTo: .caption2).weight(.semibold))
                 .foregroundStyle(Theme.Colors.textSecondary)
@@ -260,7 +288,8 @@ struct TimelineList: View {
         .padding(.vertical, 10)
         .opacity(nested ? 0.8 : 1)
         .accessibilityElement(children: .combine)
-        .accessibilityIdentifier("timelineRow")
+        // A GridRow hands its modifiers to each cell, the running row's button included.
+        .accessibilityIdentifier(running ? "runningSleepRow" : "timelineRow")
     }
 
     private func groupRow(_ group: SleepGroup) -> some View {

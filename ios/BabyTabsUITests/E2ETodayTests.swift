@@ -55,8 +55,7 @@ final class E2ETodayTests: E2ETestCase {
         try await api.logBottle(babyId: elsa, amountMl: 135)
         let row = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", "135 ml")).firstMatch
         XCTAssertFalse(row.exists)
-        app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.35))
-            .press(forDuration: 0.1, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.95)))
+        pullToRefresh(app)
         XCTAssertTrue(row.waitForExistence(timeout: 15), "no 135 ml row after pull to refresh")
         shot(app, "ac9-after-pull")
     }

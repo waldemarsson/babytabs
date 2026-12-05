@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Runs the XCUITests that need the local backend (ios/BabyTabsUITests/E2ETests.swift).
+# Runs the XCUITests that need the local backend (ios/BabyTabsUITests/E2E*.swift).
 #
 #   docker compose up -d                 # from the repo root; API on http://localhost:8080
 #   ios/scripts/e2e-test.sh [xcodebuild args, e.g. -derivedDataPath …]
@@ -12,16 +12,17 @@
 #   BABYTABS_E2E_API_URL  the API (default http://localhost:${BABYTABS_PORT:-8080})
 #   COMPOSE_PROJECT_NAME  as for docker compose, when the backend runs under another project name
 #   DESTINATION           xcodebuild destination (default iPhone 17, iOS 27.2)
-#   RESULTS_DIR           where to write e2e.xcresult, e2e-today.xcresult and e2e-rate-limit.xcresult
-#                         (default: a new temp directory per run, kept after the run). A given
-#                         directory is created if missing; each run replaces only its own three
-#                         bundles there and leaves everything else alone.
+#   RESULTS_DIR           where to write e2e.xcresult, e2e-today.xcresult, e2e-sleep.xcresult,
+#                         e2e-log.xcresult and e2e-rate-limit.xcresult (default: a new temp
+#                         directory per run, kept after the run). A given directory is created if
+#                         missing; each run replaces only its own bundles there and leaves
+#                         everything else alone.
 #
 # The script prints "E2E results: <absolute dir>" before the tests and again on exit, followed by
 # the bundles that exist, also when a step fails.
 #
-# Request-code is limited to 5 per minute per IP: the script waits a minute before the Today tests
-# and again before the rate-limit test so their first requests succeed. Re-running within a minute of a previous run can fail on 429.
+# Request-code is limited to 5 per minute per IP: the script waits a minute before each class after
+# the first, so every class starts with a fresh budget, and runs the rate-limit test last. Re-running within a minute of a previous run can fail on 429.
 set -euo pipefail
 
 repo=$(cd "$(dirname "$0")/../.." && pwd)
@@ -42,7 +43,7 @@ else
   mkdir -p "$RESULTS_DIR"
 fi
 results_dir=$(cd "${results_dir:-$RESULTS_DIR}" && pwd)
-bundles=(e2e e2e-today e2e-rate-limit)
+bundles=(e2e e2e-today e2e-sleep e2e-log e2e-rate-limit)
 
 print_results() {
   echo "E2E results: $results_dir"
@@ -74,6 +75,10 @@ status=0
 run_suite E2ETests e2e "$@" || status=$?
 sleep 60
 run_suite E2ETodayTests e2e-today "$@" || status=$?
+sleep 60
+run_suite E2ESleepTests e2e-sleep "$@" || status=$?
+sleep 60
+run_suite E2ELogTests e2e-log "$@" || status=$?
 sleep 60
 run_suite E2ERateLimitTests e2e-rate-limit "$@" || status=$?
 exit "$status"

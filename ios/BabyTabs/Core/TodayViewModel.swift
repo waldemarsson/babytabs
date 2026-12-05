@@ -63,6 +63,8 @@ nonisolated struct TodayViewModel: Equatable, Sendable {
     var awakeSince: Date?
     /// The running sleep's server start, the PWA's `activeSleepStartedAt`.
     var runningSleepStartedAt: Date?
+    /// The running sleep's event, which Stop ends.
+    var runningSleepId: String?
     var activeBreastfeed: ActiveBreastfeed?
     var lastSleep: LastSleep?
     var lastFeed: LastFeed?
@@ -140,6 +142,7 @@ nonisolated enum TodayRules {
         return TodayViewModel(
             awakeSince: lastSleep?.endedAt,
             runningSleepStartedAt: today.lastSleep?.isActive == true ? today.lastSleep?.startedAt : nil,
+            runningSleepId: today.lastSleep?.isActive == true ? today.lastSleep?.eventId : nil,
             activeBreastfeed: activeBreastfeed(today.lastFeed),
             lastSleep: lastSleep,
             lastFeed: today.lastFeed.flatMap(lastFeed),

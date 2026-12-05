@@ -9,6 +9,11 @@ enum FlowError: Error, Equatable {
     case joinNotFound
     case birthDateFuture, dueDateRange
     case unreachable
+    /// The I4 log actions (the spec's E1–E7).
+    case sleepAlreadyRunning, sleepAlreadyStopped, sleepGone
+    case startInFuture, startBeforeBirth, amountTooSmall
+    /// Today's vitamin D dose was logged elsewhere: Today refreshes to the taken state, nothing shown.
+    case doseAlreadyLogged
     /// Anything else: "Something went wrong (status)".
     case failed(status: Int?)
     /// The session is gone; the router has already moved to sign-in, so nothing is shown.
@@ -70,9 +75,15 @@ enum FlowError: Error, Equatable {
         case .birthDateFuture: "Birth date can't be in the future."
         case .dueDateRange: "Due date must be within 60 days of the birth date."
         case .unreachable: "Can't reach BabyTabs"
+        case .sleepAlreadyRunning: "A sleep is already running."
+        case .sleepAlreadyStopped: "This sleep has already been stopped."
+        case .sleepGone: "This sleep no longer exists."
+        case .startInFuture: "The start time can't be in the future."
+        case .startBeforeBirth: "Start time can't be before the birth date."
+        case .amountTooSmall: "Enter an amount above 0 ml."
         case .failed(status: let status?): "Something went wrong (\(status))"
         case .failed(status: nil): "Something went wrong"
-        case .signedOut, .conflict: nil
+        case .signedOut, .conflict, .doseAlreadyLogged: nil
         }
     }
 }

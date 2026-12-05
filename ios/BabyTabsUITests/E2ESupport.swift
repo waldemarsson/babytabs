@@ -21,6 +21,8 @@ class E2ETestCase: XCTestCase {
         let app = XCUIApplication()
         app.launchEnvironment["BABYTABS_API_URL"] = apiURL
         app.launchArguments += ["-babytabs-locale", locale]
+        // Long enough to read and screenshot a Saved confirmation before it returns to Today.
+        app.launchArguments += ["-babytabs-saved-delay", "4"]
         if !keepSession {
             app.launchArguments.append("-babytabs-reset-session")
         }
@@ -129,6 +131,19 @@ class E2ETestCase: XCTestCase {
         XCTAssertTrue(app.buttons["logOutButton"].waitForExistence(timeout: 10), "no account screen")
     }
 
+    /// Drags Today down from its upper part.
+    func pullToRefresh(_ app: XCUIApplication) {
+        app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.35))
+            .press(forDuration: 0.1, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.95)))
+    }
+
+    /// The account signed up through `api` signs in through the app and lands on Today.
+    func signInToToday(_ app: XCUIApplication, email: String, baby: String) throws {
+        let before = requestCode(app, email: email)
+        enterCode(app, try code(for: email, after: before))
+        waitForHome(app, baby: baby)
+    }
+
     /// Today for `baby`: its name is a plain text with one baby, the picker button with two or more.
     func waitForHome(_ app: XCUIApplication, baby: String) {
         let babyName = app.descendants(matching: .any).matching(NSPredicate(format: "identifier IN %@", ["homeBabyName", "babyPicker"])).firstMatch
@@ -171,19 +186,59 @@ struct API {
         _ = try await call("PATCH", "/auth/me", ["name": name, "language": "en"], csrf: try await csrf())
     }
 
+    /// The account's language, which the app adopts at launch over `-babytabs-locale`.
+    func setLanguage(_ language: String, name: String) async throws {
+        _ = try await call("PATCH", "/auth/me", ["name": name, "language": language], csrf: try await csrf())
+    }
+
     func createHousehold() async throws {
         _ = try await call("POST", "/households", [:], csrf: try await csrf())
     }
 
     /// Returns the new baby's id.
-    func addBaby(_ name: String) async throws -> String {
-        _ = try await call("POST", "/babies", ["name": name, "birthDate": "2026-10-01", "dueDate": NSNull(), "avatarColor": "sage"], csrf: try await csrf())
+    func addBaby(_ name: String, birthDate: String = "2026-10-01") async throws -> String {
+        _ = try await call("POST", "/babies", ["name": name, "birthDate": birthDate, "dueDate": NSNull(), "avatarColor": "sage"], csrf: try await csrf())
         let babies = try await call("GET", "/households/current")["babies"] as? [[String: Any]] ?? []
         return babies.last?["id"] as? String ?? ""
     }
 
     func logBottle(babyId: String, amountMl: Int) async throws {
         _ = try await call("POST", "/babies/\(babyId)/feeds/bottle", ["amountMl": amountMl], csrf: try await csrf())
+    }
+
+    /// Starts a sleep as the PWA does; returns its event id.
+    func startSleep(babyId: String) async throws -> String {
+        try await call("POST", "/babies/\(babyId)/sleep/start", [:], csrf: try await csrf())["id"] as? String ?? ""
+    }
+
+    func stopSleep(eventId: String) async throws {
+        _ = try await call("POST", "/events/\(eventId)/sleep/stop", [:], csrf: try await csrf())
+    }
+
+    func deleteEvent(_ eventId: String) async throws {
+        _ = try await call("DELETE", "/events/\(eventId)", csrf: try await csrf())
+    }
+
+    func today(babyId: String) async throws -> [String: Any] {
+        try await call("GET", "/babies/\(babyId)/today")
+    }
+
+    /// Everything tracked, the vitamin D warning on from `vitaminDWarningHour`.
+    func setPreferences(vitaminDWarningHour: Int) async throws {
+        let preferences: [String: Any] = [
+            "trackSleep": true, "trackFeed": true, "trackDiaper": true, "trackVitaminD": true, "trackDevelopment": false,
+            "vitaminDWarningEnabled": true, "vitaminDWarningHour": vitaminDWarningHour,
+        ]
+        _ = try await call("PUT", "/households/current/preferences", preferences, csrf: try await csrf())
+    }
+
+    /// The Stockholm date `daysAgo` days back, `YYYY-MM-DD`.
+    static func stockholmDate(daysAgo: Int) -> String {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = TimeZone(identifier: "Europe/Stockholm")!
+        let day = calendar.date(byAdding: .day, value: -daysAgo, to: Date())!
+        let parts = calendar.dateComponents([.year, .month, .day], from: day)
+        return String(format: "%04d-%02d-%02d", parts.year!, parts.month!, parts.day!)
     }
 
     private func csrf() async throws -> String {
