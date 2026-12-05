@@ -103,8 +103,11 @@ nonisolated struct EventResponse: Decodable, Sendable, Equatable {
     /// Minutes of a sleep or breastfeed inside the requested day (a running one clipped to the
     /// server's now); `nil` for the instant kinds.
     var dayMinutes: Int?
+    var notes: String? = nil
+    /// A breastfeed's segments, oldest first, read from its `detail`; `nil` for the other kinds.
+    var segments: [BreastSegment]? = nil
 
-    /// Discriminated by `kind`. Breastfeed `segments` are left out until an edit screen needs them.
+    /// Discriminated by `kind`; breastfeed `segments` are lifted to `EventResponse.segments`.
     nonisolated enum Detail: Decodable, Sendable, Equatable {
         case sleep(durationMinutes: Int, isActive: Bool)
         case bottle(amountMl: Int)
@@ -139,6 +142,32 @@ nonisolated struct EventResponse: Decodable, Sendable, Equatable {
             }
         }
     }
+}
+
+nonisolated extension EventResponse {
+    private enum CodingKeys: String, CodingKey { case id, startTime, endTime, detail, loggedByName, dayMinutes, notes }
+    private enum SegmentsKey: String, CodingKey { case segments }
+
+    // Written out only to lift `segments` from `detail`; in an extension so the memberwise
+    // initializer stays.
+    init(from decoder: any Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        id = try c.decode(String.self, forKey: .id)
+        startTime = try c.decode(Date.self, forKey: .startTime)
+        endTime = try c.decodeIfPresent(Date.self, forKey: .endTime)
+        detail = try c.decode(Detail.self, forKey: .detail)
+        loggedByName = try c.decodeIfPresent(String.self, forKey: .loggedByName)
+        dayMinutes = try c.decodeIfPresent(Int.self, forKey: .dayMinutes)
+        notes = try c.decodeIfPresent(String.self, forKey: .notes)
+        segments = try c.nestedContainer(keyedBy: SegmentsKey.self, forKey: .detail).decodeIfPresent([BreastSegment].self, forKey: .segments)
+    }
+}
+
+/// One side stretch of a breastfeed; `endedAt` is `nil` only on a running session's open segment.
+nonisolated struct BreastSegment: Codable, Sendable, Equatable {
+    var side: BreastSide
+    var startedAt: Date
+    var endedAt: Date?
 }
 
 /// What a household tracks on Today and when an unlogged vitamin D dose warns.
