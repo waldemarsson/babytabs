@@ -46,6 +46,9 @@ nonisolated struct ActiveBreastfeed: Equatable, Sendable {
     /// `nil` while paused.
     var currentSideStartedAt: Date?
     var isPaused: Bool
+    /// Closed segments only, as the server banks them.
+    var leftMinutes = 0
+    var rightMinutes = 0
 }
 
 nonisolated struct LastSleep: Equatable, Sendable {
@@ -313,7 +316,7 @@ nonisolated enum TodayRules {
     /// A running breastfeed is reported here, never as a last feed; one without a side isn't active.
     private static func activeBreastfeed(_ feed: FeedSummary?) -> ActiveBreastfeed? {
         guard case .breastfeed(let session) = feed, session.isActive, let side = session.currentSide else { return nil }
-        return ActiveBreastfeed(eventId: session.eventId, currentSide: side, currentSideStartedAt: session.currentSideStartedAt, isPaused: session.isPaused)
+        return ActiveBreastfeed(eventId: session.eventId, currentSide: side, currentSideStartedAt: session.currentSideStartedAt, isPaused: session.isPaused, leftMinutes: session.leftMinutes, rightMinutes: session.rightMinutes)
     }
 
     private static func lastFeed(_ feed: FeedSummary) -> LastFeed? {

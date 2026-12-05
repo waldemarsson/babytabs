@@ -130,7 +130,7 @@ private func breastfeed(isActive: Bool, left: Int = 10, right: Int = 0, side: Br
     @Test func lastFeedReportsARunningBreastfeedAsActive() {
         let model = build(today { $0.lastFeed = breastfeed(isActive: true, side: .left, sideStart: "2026-07-30T12:05:00Z") })
         #expect(model.lastFeed == nil)
-        #expect(model.activeBreastfeed == ActiveBreastfeed(currentSide: .left, currentSideStartedAt: d("2026-07-30T12:05:00Z"), isPaused: false))
+        #expect(model.activeBreastfeed == ActiveBreastfeed(currentSide: .left, currentSideStartedAt: d("2026-07-30T12:05:00Z"), isPaused: false, leftMinutes: 10))
     }
 
     // TS: 'last feed › reports no active breastfeed when a running session has no current side'
