@@ -1,0 +1,20 @@
+import Foundation
+
+/// One row of the weight list (PWA `lib/weight-list.ts`).
+nonisolated struct WeightRow: Equatable, Sendable, Identifiable {
+    let weight: Weight
+    /// Grams since the measurement before it; `nil` for the oldest.
+    let deltaGrams: Int?
+
+    var id: String { weight.id }
+
+    /// Pairs each weight with its change since the previous one and flips the list newest first.
+    /// Sequence is the backend's order (oldest first), not `measuredOn`: two readings on one date
+    /// are only told apart by that order.
+    static func build(_ weights: [Weight]) -> [WeightRow] {
+        weights.indices.map { index in
+            WeightRow(weight: weights[index], deltaGrams: index > 0 ? weights[index].grams - weights[index - 1].grams : nil)
+        }
+        .reversed()
+    }
+}
