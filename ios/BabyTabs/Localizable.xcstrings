@@ -1441,6 +1441,22 @@
         }
       }
     },
+    "Enter a weight between 200 and 30 000 g." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Enter a weight between 200 and 30 000 g."
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ange en vikt mellan 200 och 30 000 g."
+          }
+        }
+      }
+    },
     "Enter an amount above 0 ml." : {
       "localizations" : {
         "en" : {
@@ -2781,6 +2797,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Koden är ogiltig eller har gått ut. Begär en ny om det var ett tag sedan."
+          }
+        }
+      }
+    },
+    "The date must be between the birth date and today." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The date must be between the birth date and today."
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Datumet måste vara mellan födelsedatumet och idag."
           }
         }
       }
