@@ -102,6 +102,18 @@ final class TodayStore {
         }
     }
 
+    /// Hands a session started on Feed to the running screen (PWA `stashStartedSession`).
+    /// Cleared on read, so a later visit reads the server rather than replaying a session that may
+    /// have been finished elsewhere since.
+    func stashStartedBreastSession(_ session: BreastSession) {
+        startedBreastSession = session
+    }
+
+    func takeStartedBreastSession() -> BreastSession? {
+        defer { startedBreastSession = nil }
+        return startedBreastSession
+    }
+
     /// A successful write from another screen makes the last tile failure stale.
     func clearTileError() {
         tileError = nil
@@ -123,6 +135,7 @@ final class TodayStore {
 
     private enum HouseholdRead { case required, optional, skip }
 
+    @ObservationIgnored private var startedBreastSession: BreastSession?
     @ObservationIgnored private var generation = 0
     @ObservationIgnored private var lastFetchedAt: Date?
 

@@ -15,3 +15,4 @@
 - iOS XCUITest: once signed in, the app adopts the account's server `language` over `-babytabs-locale`; for a Swedish screenshot set it with `PATCH /auth/me` first.
 - iOS SwiftUI accessibility: a `GridRow`'s modifiers land on every cell, and an `accessibilityIdentifier` on a container overrides its children's unless it is `.accessibilityElement(children: .contain)`; check identifiers in the XCUITest hierarchy dump.
 - iOS UI tests launch with `-babytabs-saved-delay 4` (Debug only) so a Saved confirmation stays long enough to read; it returns to Today after 1 s otherwise.
+- iOS e2e with port 8080 taken: `BABYTABS_PORT=<free> docker compose -p <name> up -d`, then run `ios/scripts/e2e-test.sh` with the same `BABYTABS_PORT` and `COMPOSE_PROJECT_NAME=<name>` (it follows that project's backend log for login codes).

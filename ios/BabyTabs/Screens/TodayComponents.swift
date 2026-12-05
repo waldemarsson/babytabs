@@ -82,7 +82,7 @@ struct TileGrid: View {
                 symbol: breast ? EventKind.breastfeed.symbol : EventKind.bottle.symbol,
                 tint: breast ? Theme.Colors.sage : Theme.Colors.peach,
                 primary: model.activeBreastfeed != nil,
-                destination: .feed
+                destination: model.activeBreastfeed != nil ? .breastfeed : .feed
             )
             .accessibilityIdentifier("tile-feed")
         case .diaper:
@@ -231,8 +231,10 @@ struct TimelineList: View {
     let date: String
     let isToday: Bool
     let format: TodayFormat
-    /// A running sleep's row opens the running-sleep screen; no other row is tappable yet (I6).
+    /// A running sleep's or breastfeed's row opens its running screen; no other row is tappable
+    /// yet (I6).
     let openRunningSleep: () -> Void
+    let openRunningBreastfeed: () -> Void
 
     @State private var expanded: Set<String> = []
 
@@ -264,7 +266,8 @@ struct TimelineList: View {
     }
 
     private func row(_ event: TimelineEvent, nested: Bool) -> some View {
-        let running = event.detail.kind == .sleep && event.endedAt == nil
+        let running = (event.detail.kind == .sleep || event.detail.kind == .breastfeed) && event.endedAt == nil
+        let sleep = event.detail.kind == .sleep
         return GridRow(alignment: .center) {
             timeColumn(format.eventTime(event), at: event.at, endedAt: event.endedAt)
             icon(event.detail.kind)
@@ -274,7 +277,7 @@ struct TimelineList: View {
                 .lineLimit(1)
                 .frame(maxWidth: .infinity, alignment: .leading)
             if running {
-                Button(action: openRunningSleep) { description.contentShape(.rect) }
+                Button(action: sleep ? openRunningSleep : openRunningBreastfeed) { description.contentShape(.rect) }
                     .buttonStyle(.plain)
             } else {
                 description
@@ -289,7 +292,7 @@ struct TimelineList: View {
         .opacity(nested ? 0.8 : 1)
         .accessibilityElement(children: .combine)
         // A GridRow hands its modifiers to each cell, the running row's button included.
-        .accessibilityIdentifier(running ? "runningSleepRow" : "timelineRow")
+        .accessibilityIdentifier(running ? (sleep ? "runningSleepRow" : "runningBreastfeedRow") : "timelineRow")
     }
 
     private func groupRow(_ group: SleepGroup) -> some View {
