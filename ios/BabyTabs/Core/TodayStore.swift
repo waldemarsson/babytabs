@@ -102,6 +102,11 @@ final class TodayStore {
         }
     }
 
+    /// A successful write from another screen makes the last tile failure stale.
+    func clearTileError() {
+        tileError = nil
+    }
+
     private func tileAction(_ action: TileAction, _ write: (AppSession) async throws(FlowError) -> Void) async {
         pendingTile = action
         tileError = nil

@@ -78,6 +78,7 @@ final class RunningSleepModel {
             let updated = try await store.session.editSleepStart(eventId: id, startTime: start)
             phase = .running(id: id, startedAt: updated.startTime)
             editingStart = nil
+            store.clearTileError()
             pending = false
             await store.refresh()
         } catch {
@@ -92,6 +93,7 @@ final class RunningSleepModel {
         error = nil
         do throws(FlowError) {
             let stopped = try await store.session.stopSleep(eventId: id)
+            store.clearTileError()
             if case .sleep(let minutes, _) = stopped.detail, let end = stopped.endTime {
                 phase = .saved(SavedSleep(minutes: minutes, startedAt: stopped.startTime, endedAt: end))
             } else {
@@ -120,6 +122,7 @@ final class SaveModel<Saved: Equatable> {
         error = nil
         do throws(FlowError) {
             saved = try await write(store.session, baby.id)
+            store.clearTileError()
         } catch {
             self.error = error
         }

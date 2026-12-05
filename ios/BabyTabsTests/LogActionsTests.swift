@@ -161,6 +161,31 @@ struct LogActionsTests {
         #expect(model(store)?.runningSleepStartedAt != nil)
     }
 
+    // Review L1: a later save elsewhere must not leave the old tile message on Today.
+    @Test func aSuccessfulSaveClearsTheTileMessage() async {
+        let store = await loadedStore()
+        backend.state.withLock {
+            $0.sleepStart = APIDate.parse("2026-07-30T09:30:00Z")
+            $0.overrides["\(elsaPath)/sleep/start"] = .problem(status: 409)
+        }
+        await store.toggleSleep()
+        #expect(store.tileError == .sleepAlreadyRunning)
+        let screen = RunningSleepModel(store: store, clock: { [now] in now })
+        await screen.load()
+        await screen.stop()
+        #expect(store.tileError == nil)
+
+        backend.state.withLock { $0.overrides["\(elsaPath)/vitamin-d"] = .problem(status: 500) }
+        await store.logVitaminD()
+        #expect(store.tileError == .failed(status: 500))
+        let save = SaveModel<Int>()
+        await save.save(store) { session, baby throws(FlowError) in
+            _ = try await session.logBottle(babyId: baby, amountMl: 90)
+            return 90
+        }
+        #expect(store.tileError == nil)
+    }
+
     // MARK: Running-sleep screen (T3)
 
     @Test func theScreenReturnsToTodayWithNoRunningSleep() async {
