@@ -22,14 +22,13 @@ struct ChartsView: View {
 
     var body: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: 18) {
-                ScreenHeader(title: "Charts")
+            VStack(alignment: .leading, spacing: 12) {
                 ChartsTabs(selection: $model.tab)
                 switch model.tab {
                 case .weight: weightTab
                 case .breastfeeding:
                     HistoryCard(
-                        model: model, tab: .breastfeeding, format: format, title: "Breastfeeding (Charts)",
+                        model: model, tab: .breastfeeding, format: format, title: "Breastfeeding (Charts)", tint: EventKind.breastfeed.tint,
                         chartLabel: "Breastfeeding minutes per day", error: "Could not load the breastfeeding history.",
                         emptyTitle: "No breastfeeding sessions yet",
                         emptySubtitle: "Completed sessions in this range will show up here as a daily chart.",
@@ -37,7 +36,7 @@ struct ChartsView: View {
                     )
                 case .sleep:
                     HistoryCard(
-                        model: model, tab: .sleep, format: format, title: "Sleep",
+                        model: model, tab: .sleep, format: format, title: "Sleep", tint: EventKind.sleep.tint,
                         chartLabel: "Sleep per day", error: "Could not load the sleep history.",
                         emptyTitle: "No sleep logged yet",
                         emptySubtitle: "Completed sleeps in this range will show up here as a daily chart.",
@@ -45,11 +44,20 @@ struct ChartsView: View {
                     )
                 }
             }
-            .padding(.horizontal, Theme.Spacing.screenHorizontal)
-            .padding(.top, 24)
+            .padding(.horizontal, 16)
+            .padding(.top, 8)
             .padding(.bottom, 40)
         }
         .background(Theme.Colors.bg)
+        .navigationTitle(Text("Charts"))
+        .toolbar {
+            if model.tab == .weight {
+                ToolbarItem(placement: .topBarTrailing) {
+                    Button("Add weight", systemImage: "plus", action: addWeight)
+                        .accessibilityIdentifier("addWeightButton")
+                }
+            }
+        }
         // Again on every return, so a weight logged from here shows at once.
         .onAppear { Task { await model.loadWeights() } }
         .task(id: model.tab) { await model.loadHistory(model.tab) }
@@ -88,9 +96,6 @@ struct ChartsView: View {
                 .padding(16)
                 .background(Theme.Colors.surface, in: .rect(cornerRadius: Theme.Radius.card))
         }
-        Button("+ Add weight", action: addWeight)
-            .buttonStyle(PrimaryButtonStyle())
-            .accessibilityIdentifier("addWeightButton")
         if case .loaded(let weights) = model.weights, !weights.isEmpty {
             VStack(spacing: 10) {
                 ForEach(WeightRow.build(weights)) { row in
@@ -132,38 +137,20 @@ struct ChartsView: View {
     }
 }
 
-/// Three equal pills, the selected one sage (PWA `ChartsTabs.svelte`).
+/// Weight / Sleep / Breastfeeding as a native segmented control (direction D, B′).
 private struct ChartsTabs: View {
     @Binding var selection: ChartsModel.Tab
 
     var body: some View {
-        HStack(spacing: 4) {
-            tab(.weight, "Weight", id: "weight")
-            tab(.breastfeeding, "Breastfeeding (Charts)", id: "breastfeeding")
-            tab(.sleep, "Sleep", id: "sleep")
+        Picker(selection: $selection) {
+            Text("Weight").tag(ChartsModel.Tab.weight).accessibilityIdentifier("chartsTab-weight")
+            Text("Sleep").tag(ChartsModel.Tab.sleep).accessibilityIdentifier("chartsTab-sleep")
+            Text("Breastfeeding (Charts)").tag(ChartsModel.Tab.breastfeeding).accessibilityIdentifier("chartsTab-breastfeeding")
+        } label: {
+            Text("Chart type")
         }
-        .padding(4)
-        .background(Theme.Colors.surface, in: .capsule)
-        .accessibilityElement(children: .contain)
-        .accessibilityLabel(Text("Chart type"))
-    }
-
-    private func tab(_ tab: ChartsModel.Tab, _ title: LocalizedStringKey, id: String) -> some View {
-        let selected = selection == tab
-        return Button { selection = tab } label: {
-            Text(title)
-                .font(Theme.Fonts.caption.weight(.semibold))
-                .lineLimit(1)
-                .minimumScaleFactor(0.8)
-                .foregroundStyle(selected ? Theme.Colors.sageTextOn : Theme.Colors.textSecondary)
-                .frame(maxWidth: .infinity)
-                .padding(.vertical, 8)
-                .background(selected ? Theme.Colors.sage : .clear, in: .capsule)
-                .contentShape(.capsule)
-        }
-        .buttonStyle(.plain)
-        .accessibilityAddTraits(selected ? .isSelected : [])
-        .accessibilityIdentifier("chartsTab-\(id)")
+        .pickerStyle(.segmented)
+        .accessibilityIdentifier("chartsTabs")
     }
 }
 
@@ -236,6 +223,7 @@ private struct HistoryCard: View {
     let tab: ChartsModel.Tab
     let format: TodayFormat
     let title: LocalizedStringKey
+    let tint: Color
     let chartLabel: LocalizedStringKey
     let error: LocalizedStringKey
     let emptyTitle: LocalizedStringKey
@@ -245,17 +233,25 @@ private struct HistoryCard: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
-            HStack(spacing: 10) {
-                Text(title)
-                    .font(Theme.Fonts.body.weight(.bold))
-                    .foregroundStyle(Theme.Colors.textPrimary)
-                Spacer(minLength: 0)
-                HStack(spacing: 4) {
-                    ForEach(HistoryDays.allCases, id: \.self) { days in
-                        rangeOption(days)
+            Text(title)
+                .font(.headline)
+                .foregroundStyle(Theme.Colors.textPrimary)
+            Picker(selection: Binding(get: { model.range(tab) }, set: { days in Task { await model.selectRange(days, for: tab) } })) {
+                ForEach(HistoryDays.allCases, id: \.self) { days in
+                    Group {
+                        switch days {
+                        case .seven: Text("7 days")
+                        case .thirty: Text("30 days")
+                        case .ninety: Text("90 days")
+                        }
                     }
+                    .tag(days)
+                    .accessibilityIdentifier("range-\(days.rawValue)")
                 }
+            } label: {
+                Text("Range")
             }
+            .pickerStyle(.segmented)
             switch model.history(tab) {
             case .loading:
                 HStack(spacing: 8) {
@@ -287,7 +283,7 @@ private struct HistoryCard: View {
                 .accessibilityIdentifier("historyEmpty")
             case .ready(let days):
                 DailyDurationChart(
-                    scale: DailyDurationChartScale(days: days, language: format.language, yAxis: yAxis),
+                    scale: DailyDurationChartScale(days: days, language: format.language, yAxis: yAxis), tint: tint,
                     label: chartLabel, yLabel: yLabel,
                     detail: { format.barDetail($0.label, minutes: $0.totalMinutes) }
                 )
@@ -296,35 +292,13 @@ private struct HistoryCard: View {
         .padding(16)
         .background(Theme.Colors.surface, in: .rect(cornerRadius: Theme.Radius.card))
     }
-
-    private func rangeOption(_ days: HistoryDays) -> some View {
-        let selected = model.range(tab) == days
-        return Button { Task { await model.selectRange(days, for: tab) } } label: {
-            Group {
-                switch days {
-                case .seven: Text("7 days")
-                case .thirty: Text("30 days")
-                case .ninety: Text("90 days")
-                }
-            }
-            .font(.system(size: 12, weight: .semibold))
-            .foregroundStyle(selected ? Theme.Colors.sageTextOn : Theme.Colors.textSecondary)
-            .padding(.horizontal, 10)
-            .padding(.vertical, 4)
-            .background(selected ? Theme.Colors.sage : .clear, in: .capsule)
-            .overlay(Capsule().strokeBorder(selected ? Theme.Colors.sage : Theme.Colors.surfaceAlt, lineWidth: 1))
-            .contentShape(.capsule)
-        }
-        .buttonStyle(.plain)
-        .accessibilityAddTraits(selected ? .isSelected : [])
-        .accessibilityIdentifier("range-\(days.rawValue)")
-    }
 }
 
 /// One bar per day on a categorical axis, so empty days keep their slot; a tap shows that day's
 /// total under the chart (PWA `barDetail`).
 private struct DailyDurationChart: View {
     let scale: DailyDurationChartScale
+    let tint: Color
     let label: LocalizedStringKey
     let yLabel: (Double) -> String
     let detail: (DailyDurationChartScale.Bar) -> String
@@ -336,7 +310,7 @@ private struct DailyDurationChart: View {
             Chart(scale.bars) { bar in
                 // The PWA leaves 30 % of each day's slot as the gap.
                 BarMark(x: .value("Day", bar.date), y: .value("Minutes", bar.totalMinutes), width: .ratio(0.7))
-                    .foregroundStyle(Theme.Colors.sage)
+                    .foregroundStyle(tint)
                     .accessibilityLabel(Text(verbatim: detail(bar)))
             }
             .chartXScale(domain: scale.bars.map(\.date))
