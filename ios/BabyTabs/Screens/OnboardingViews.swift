@@ -220,7 +220,7 @@ struct JoinView: View {
         let chars = Array(characters)
         let isCursor = focused && index == min(chars.count, OnboardingRules.inviteCodeLength - 1)
         return Text(verbatim: index < chars.count ? String(chars[index]) : "")
-            .font(.custom(Theme.fontFamily, size: 18, relativeTo: .body).weight(.bold))
+            .font(.body.weight(.bold))
             .foregroundStyle(Theme.Colors.textPrimary)
             .frame(width: 34, height: 46)
             .background(isCursor ? Theme.Colors.surfaceAlt : Theme.Colors.surface, in: .rect(cornerRadius: 12))

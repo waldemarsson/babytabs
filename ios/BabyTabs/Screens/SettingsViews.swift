@@ -83,7 +83,7 @@ struct InitialAvatar: View {
 
     var body: some View {
         Text(verbatim: name?.trimmingCharacters(in: .whitespaces).first.map { String($0).uppercased() } ?? "?")
-            .font(.custom(Theme.fontFamily, size: size * 0.38, relativeTo: .body).weight(.bold))
+            .font(.system(size: size * 0.38, weight: .bold))
             .foregroundStyle(color == nil ? Theme.Colors.textSecondary : Theme.Colors.bg)
             .frame(width: size, height: size)
             .background(color ?? Theme.Colors.surfaceAlt, in: .circle)
@@ -330,7 +330,7 @@ struct SettingsHouseholdView: View {
                 .textCase(.uppercase)
                 .foregroundStyle(Theme.Colors.textTertiary)
             Text(verbatim: household.inviteCode)
-                .font(.custom(Theme.fontFamily, size: 26, relativeTo: .title).weight(.heavy))
+                .font(.title.weight(.heavy))
                 .tracking(2)
                 .foregroundStyle(Theme.Colors.sage)
                 .accessibilityIdentifier("inviteCode")

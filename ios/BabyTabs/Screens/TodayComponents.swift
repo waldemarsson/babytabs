@@ -16,21 +16,16 @@ extension EventKind {
 
     var tint: Color {
         switch self {
-        case .sleep: Theme.Colors.sage
-        case .bottle, .breastfeed: Theme.Colors.peach
-        case .diaper: Theme.Colors.textSecondary
-        case .vitaminD: Theme.Colors.lavender
+        case .sleep: Theme.Colors.sleep
+        case .breastfeed: Theme.Colors.breastfeed
+        case .bottle: Theme.Colors.bottle
+        case .diaper: Theme.Colors.diaper
+        case .vitaminD: Theme.Colors.vitaminD
         }
     }
 
-    var badge: Color {
-        switch self {
-        case .sleep: Theme.Colors.sageTintBg
-        case .bottle, .breastfeed: Theme.Colors.peachTintBg
-        case .diaper: Theme.Colors.divider
-        case .vitaminD: Theme.Colors.lavenderTintBg
-        }
-    }
+    /// The tinted circle behind a kind's icon.
+    var badge: Color { tint.opacity(0.16) }
 }
 
 // MARK: Tiles
@@ -289,7 +284,7 @@ struct TimelineList: View {
                     .contextMenu { deleteButton(event) }
             }
             Text(verbatim: event.loggedByInitial)
-                .font(.custom(Theme.fontFamily, size: 10.5, relativeTo: .caption2).weight(.semibold))
+                .font(.caption2.weight(.semibold))
                 .foregroundStyle(Theme.Colors.textSecondary)
                 .frame(width: 22, height: 22)
                 .background(Theme.Colors.surfaceAlt, in: .circle)

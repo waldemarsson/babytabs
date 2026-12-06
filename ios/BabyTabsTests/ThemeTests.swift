@@ -36,6 +36,12 @@ struct ThemeTests {
         ("diaperPoop", C.diaperPoop, "#a9865f"),
         ("lavender", C.lavender, "#c99bd6"),
         ("lavenderTintBg", C.lavenderTintBg, "rgba(201,155,214,0.12)"),
+        // Direction D's per-kind colors (ios/Mockups/BabyTabsMockups/DirectionD.swift `soft`).
+        ("sleep", C.sleep, "#8f94f0"),
+        ("breastfeed", C.breastfeed, "#f29e61"),
+        ("bottle", C.bottle, "#ebc46b"),
+        ("diaper", C.diaper, "#61c4c2"),
+        ("vitaminD", C.vitaminD, "#e885a8"),
     ]
 
     /// `#rrggbb` or `rgba(r,g,b,a)` → 0–255 channels and alpha.
@@ -75,9 +81,17 @@ struct ThemeTests {
         #expect(Theme.Spacing.gridGap == 10)
     }
 
-    // Unit tests are hosted in the app, so this proves the app registered Inter at launch.
-    @Test func interIsRegisteredAtLaunch() {
-        #expect(UIFont(name: "InterVariable", size: 16) != nil)
-        #expect(UIFont.fontNames(forFamilyName: Theme.fontFamily).isEmpty == false)
+    // Unit tests are hosted in the app: SF Pro only, no bundled font registered at launch.
+    @Test func noBundledFontIsRegistered() {
+        #expect(UIFont(name: "InterVariable", size: 16) == nil)
+        #expect(Bundle.main.url(forResource: "InterVariable", withExtension: "ttf") == nil)
+    }
+
+    @MainActor @Test func eventKindsUseTheirKindColor() {
+        #expect(EventKind.sleep.tint == C.sleep)
+        #expect(EventKind.breastfeed.tint == C.breastfeed)
+        #expect(EventKind.bottle.tint == C.bottle)
+        #expect(EventKind.diaper.tint == C.diaper)
+        #expect(EventKind.vitaminD.tint == C.vitaminD)
     }
 }

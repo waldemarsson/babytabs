@@ -19,7 +19,7 @@ struct InviteView: View {
                         .textCase(.uppercase)
                         .foregroundStyle(Theme.Colors.textTertiary)
                     Text(verbatim: household.inviteCode)
-                        .font(.custom(Theme.fontFamily, size: 30, relativeTo: .largeTitle).weight(.heavy))
+                        .font(.largeTitle.weight(.heavy))
                         .tracking(2.4)
                         .foregroundStyle(Theme.Colors.sage)
                         .accessibilityIdentifier("inviteCode")

@@ -85,7 +85,7 @@ struct BabyFormFields: View {
 
     private var avatar: some View {
         Text(verbatim: name.trimmingCharacters(in: .whitespaces).first.map { String($0).uppercased() } ?? "?")
-            .font(.custom(Theme.fontFamily, size: 28, relativeTo: .title).weight(.heavy))
+            .font(.title.weight(.heavy))
             .foregroundStyle(Theme.Colors.bg)
             .frame(width: 68, height: 68)
             .background(avatarColor.color, in: .circle)

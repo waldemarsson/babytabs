@@ -154,7 +154,7 @@ struct BreastfeedView: View {
                 .foregroundStyle(session.isPaused ? Theme.Colors.peach : Theme.Colors.textSecondary)
                 .accessibilityIdentifier("currentSideLabel")
             Text(verbatim: "\(format.sideLabel(side)) · \(value)")
-                .font(.custom(Theme.fontFamily, size: 30, relativeTo: .largeTitle).weight(.heavy))
+                .font(.largeTitle.weight(.heavy))
                 .monospacedDigit()
                 .foregroundStyle(Theme.Colors.textPrimary)
                 .accessibilityIdentifier("currentSideValue")
