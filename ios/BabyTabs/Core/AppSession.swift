@@ -11,6 +11,8 @@ final class AppSession {
     @ObservationIgnored private let client: APIClient
     /// The device's network, for the offline banner and the controls it disables.
     @ObservationIgnored let connectivity: Connectivity
+    /// Bounds the unreachable screen's automatic recoveries for the life of the process.
+    @ObservationIgnored let recoveryGuard = AutoRecoverGuard()
     @ObservationIgnored private let language: LanguageSetting
     /// The invite screen follows the first baby only on the create path, not on resume or join.
     @ObservationIgnored private var createdHousehold = false
@@ -43,6 +45,11 @@ final class AppSession {
         } catch {
             screen = .unreachable(.decoding)
         }
+    }
+
+    /// One `/health/live` check: true only when the API answered 2xx.
+    func probe() async -> Bool {
+        await client.probe()
     }
 
     func requestCode(email: String) async throws(FlowError) {
