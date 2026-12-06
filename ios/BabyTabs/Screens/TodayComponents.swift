@@ -354,19 +354,3 @@ struct TimelineList: View {
             .background(kind.badge, in: .circle)
     }
 }
-
-// MARK: Placeholders
-
-/// A destination later milestones build; Today links here meanwhile.
-struct PlaceholderView: View {
-    let title: LocalizedStringKey
-
-    var body: some View {
-        VStack(spacing: 16) {
-            ScreenHeader(title: title, subtitle: Text("Coming in a later version."))
-            Spacer()
-        }
-        .screenLayout()
-        .accessibilityIdentifier("placeholderScreen")
-    }
-}

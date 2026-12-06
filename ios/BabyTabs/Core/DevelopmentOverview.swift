@@ -1,0 +1,73 @@
+import Foundation
+
+/// One row of the Development screen's merged timeline: notes and leaps interleave by date because
+/// they describe the same stretch of the same baby's life.
+nonisolated enum DevelopmentRow: Equatable, Sendable {
+    case note(NoteState)
+    case leap(LeapState)
+
+    /// `YYYY-MM-DD` the row starts on; the sort key.
+    var on: String {
+        switch self {
+        case .note(let state): state.startsOn
+        case .leap(let state): state.startsOn
+        }
+    }
+
+    var id: String {
+        switch self {
+        case .note(let state): state.note.key
+        case .leap(let state): "leap\(state.number)"
+        }
+    }
+}
+
+/// The Development screen's sections (PWA `routes/development/+page.svelte`), from the two
+/// catalogues already resolved for one baby on one day.
+nonisolated struct DevelopmentOverview: Equatable, Sendable {
+    /// The note current today: Now's full card.
+    let current: NoteState?
+    /// Ongoing or marked in progress: Now's leap cards.
+    let running: [LeapState]
+    /// Upcoming notes and leaps, soonest first.
+    let upcoming: [DevelopmentRow]
+    /// Past notes and past or completed leaps, most recent first.
+    let past: [DevelopmentRow]
+    /// Past the last note with nothing current, coming or running. A running leap 10 (which never
+    /// ends by age) suppresses it, so the block never sits above a populated Now.
+    let allDone: Bool
+
+    init(notes: [NoteState], leaps: [LeapState]) {
+        current = notes.first { $0.status == .current }
+        running = leaps.filter { $0.status == .ongoing || $0.status == .inProgress }
+        let upcomingRows = notes.filter { $0.status == .upcoming }.map(DevelopmentRow.note)
+            + leaps.filter { $0.status == .upcoming }.map(DevelopmentRow.leap)
+        let pastRows = notes.filter { $0.status == .past }.map(DevelopmentRow.note)
+            + leaps.filter { $0.status == .past || $0.status == .completed }.map(DevelopmentRow.leap)
+        upcoming = Self.stableSorted(upcomingRows) { $0.on < $1.on }
+        past = Self.stableSorted(pastRows) { $0.on > $1.on }
+        allDone = !notes.isEmpty && current == nil && upcomingRows.isEmpty && running.isEmpty
+    }
+
+    /// Like the PWA's `Array.sort` (stable): on a shared date the note stays before the leap.
+    private static func stableSorted(_ rows: [DevelopmentRow], by before: (DevelopmentRow, DevelopmentRow) -> Bool) -> [DevelopmentRow] {
+        rows.enumerated()
+            .sorted { before($0.element, $1.element) || (!before($1.element, $0.element) && $0.offset < $1.offset) }
+            .map(\.element)
+    }
+}
+
+/// Today's one-line development card (PWA `DevelopmentCard.svelte`): the current note and the leap
+/// `cardLeap` picks. Nil when tracking is off or there is neither.
+nonisolated struct DevelopmentCardContent: Equatable, Sendable {
+    let note: NoteState?
+    let leap: LeapState?
+
+    init?(birthDate: String, dueDate: String?, marks: [Int: LeapMark], today: String, trackDevelopment: Bool) {
+        guard trackDevelopment else { return nil }
+        let origin = LeapSchedule.origin(birthDate: birthDate, dueDate: dueDate)
+        note = DevelopmentNotes.current(DevelopmentNotes.buildStates(origin: origin, today: today))
+        leap = LeapSchedule.cardLeap(LeapSchedule.buildStates(origin: origin, marks: marks, today: today))
+        if note == nil, leap == nil { return nil }
+    }
+}

@@ -1,7 +1,6 @@
 import SwiftUI
 
-/// Where Today's entry points lead. Development opens a placeholder that a later milestone
-/// replaces.
+/// Where Today's entry points lead.
 enum TodayDestination: Hashable {
     case sleep, feed, breastfeed, bottle, diaper, charts, logWeight, development
     case settings, settingsAccount, settingsHousehold, settingsBabies, addBaby, editBaby(UUID)
@@ -39,6 +38,9 @@ struct TodayView: View {
                 VStack(alignment: .leading, spacing: 16) {
                     if let baby = store.selectedBaby {
                         header(baby)
+                        if let card = store.developmentCard(today: AppTimeZone.appDateString(at: now)) {
+                            DevelopmentCard(content: card, format: DevelopmentFormat(language: format.language))
+                        }
                         if store.followsToday, case .loaded(let model) = store.content {
                             heroes(model, baby: baby)
                             TileGrid(
@@ -61,7 +63,10 @@ struct TodayView: View {
                 .padding(.top, 24)
                 .padding(.bottom, 40)
             }
-            .refreshable { await store.refresh() }
+            .refreshable {
+                await store.refresh()
+                await store.loadDevelopment()
+            }
             .background(Theme.Colors.bg)
             .toolbar(.hidden, for: .navigationBar)
             .navigationDestination(for: TodayDestination.self) { destination in
@@ -79,7 +84,12 @@ struct TodayView: View {
                     if let baby = store.selectedBaby {
                         LogWeightView(store: store, format: format, baby: baby) { path = [.charts] }
                     }
-                case .development: PlaceholderView(title: "Development")
+                case .development:
+                    if let baby = store.selectedBaby {
+                        DevelopmentView(session: session, babyId: baby.id, format: DevelopmentFormat(language: format.language)) {
+                            path.append(.editBaby(baby.id))
+                        }
+                    }
                 case .settings: SettingsHomeView(session: session)
                 case .settingsAccount: AccountView(session: session)
                 case .settingsHousehold: SettingsHouseholdView(store: settings, format: format)
@@ -99,10 +109,21 @@ struct TodayView: View {
         .onChange(of: path) { old, new in
             // Back from Settings (spec D1): preferences, babies and names changed there show at once.
             if old.contains(.settings), !new.contains(.settings) {
-                Task { await store.refresh() }
+                Task {
+                    await store.refresh()
+                    await store.loadDevelopment()
+                }
+            }
+            // Back from Development: its mark changes and a due date added there move the card.
+            if old.contains(.development), !new.contains(.development) {
+                Task { await store.loadDevelopment() }
             }
         }
         .task { await store.start() }
+        // The card's due date and marks, again whenever the baby or the tracking switch changes.
+        .task(id: "\(store.selectedBabyId?.uuidString ?? "")-\(store.preferences?.trackDevelopment == true)") {
+            await store.loadDevelopment()
+        }
         .task {
             // Elapsed times come from server timestamps; this only re-renders them.
             while !Task.isCancelled {
@@ -334,6 +355,51 @@ private struct DaySwitcher: View {
             .foregroundStyle(store.followsToday && symbol == "chevron.right" ? Theme.Colors.textDisabled : Theme.Colors.textSecondary)
             .frame(width: 36, height: 36)
             .background(Theme.Colors.surface, in: .circle)
+    }
+}
+
+/// Today's one-line development card (PWA `DevelopmentCard.svelte`): the week note, and a second
+/// line when a leap qualifies. A headline and a link; the note body is the reason to tap through.
+private struct DevelopmentCard: View {
+    let content: DevelopmentCardContent
+    let format: DevelopmentFormat
+
+    var body: some View {
+        NavigationLink(value: TodayDestination.development) {
+            VStack(alignment: .leading, spacing: 3) {
+                if let note = content.note {
+                    HStack(alignment: .firstTextBaseline, spacing: 8) {
+                        Text(verbatim: format.noteLabel(note.note))
+                            .font(Theme.Fonts.micro)
+                            .textCase(.uppercase)
+                            .foregroundStyle(Theme.Colors.sage)
+                        // Truncates rather than wraps: names are held to `maxNoteNameLength`.
+                        Text(verbatim: format.noteName(note.note))
+                            .font(Theme.Fonts.secondary.weight(.semibold))
+                            .foregroundStyle(Theme.Colors.textPrimary)
+                            .lineLimit(1)
+                        Spacer(minLength: 0)
+                        Text(verbatim: "›")
+                            .font(Theme.Fonts.secondary)
+                            .foregroundStyle(Theme.Colors.textTertiary)
+                            .accessibilityHidden(true)
+                    }
+                }
+                if let leap = content.leap {
+                    Text(verbatim: "\(format.leapNumbered(leap.number)) · \(format.leapTiming(daysUntilStart: leap.daysUntilStart))")
+                        .font(Theme.Fonts.caption)
+                        .foregroundStyle(Theme.Colors.textSecondary)
+                }
+            }
+            .padding(.horizontal, 13)
+            .padding(.vertical, 11)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(Theme.Colors.surfaceAlt, in: .rect(cornerRadius: 18))
+            .contentShape(.rect)
+        }
+        .buttonStyle(.plain)
+        .accessibilityHint(Text(verbatim: format.t("development.blockAria")))
+        .accessibilityIdentifier("developmentCard")
     }
 }
 

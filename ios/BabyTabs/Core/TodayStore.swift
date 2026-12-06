@@ -157,6 +157,43 @@ final class TodayStore {
         pendingTile = nil
     }
 
+    // MARK: Development card
+
+    /// What the card needs beyond the household: the due date (only `GET /babies/{id}` carries it)
+    /// and the leap marks, for the baby they were read for.
+    struct DevelopmentInputs: Equatable {
+        let babyId: UUID
+        let dueDate: String?
+        let marks: [Int: LeapMark]
+    }
+
+    private(set) var development: DevelopmentInputs?
+
+    /// Reads the selected baby's due date and marks, only while development is tracked. Failures
+    /// are silent: leaps are a secondary surface, and the card then counts from the birth date.
+    func loadDevelopment() async {
+        guard let baby = selectedBaby, preferences?.trackDevelopment == true else { return }
+        let dueDate = (try? await session.baby(id: baby.id))?.dueDate
+        let records = (try? await session.leapMarks(babyId: baby.id)) ?? []
+        guard selectedBabyId == baby.id else { return }
+        development = DevelopmentInputs(
+            babyId: baby.id,
+            dueDate: dueDate,
+            marks: Dictionary(records.map { ($0.leapNumber, $0.mark) }) { _, last in last }
+        )
+    }
+
+    /// Today's development card for the selected baby on `today` (Stockholm), nil when tracking is
+    /// off or there is nothing to show. Inputs read for another baby are ignored.
+    func developmentCard(today: String) -> DevelopmentCardContent? {
+        guard let baby = selectedBaby else { return nil }
+        let inputs = development?.babyId == baby.id ? development : nil
+        return DevelopmentCardContent(
+            birthDate: baby.birthDate, dueDate: inputs?.dueDate, marks: inputs?.marks ?? [:],
+            today: today, trackDevelopment: preferences?.trackDevelopment == true
+        )
+    }
+
     // MARK: Loading
 
     private enum HouseholdRead { case required, optional, skip }
