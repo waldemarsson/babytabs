@@ -123,13 +123,13 @@ final class AppSession {
         await clearLocalSession()
     }
 
-    private func adopt(_ me: Me) {
+    func adopt(_ me: Me) {
         self.me = me
         language.setLanguage(me.language)
         screen = OnboardingRules.route(me)
     }
 
-    private func reroute() async throws(FlowError) {
+    func reroute() async throws(FlowError) {
         adopt(try await authenticated(FlowError.general) { try await $0.me() })
     }
 
