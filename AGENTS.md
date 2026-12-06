@@ -20,3 +20,4 @@
 - iOS XCUITest SwiftUI alerts: a button's query matches twice (nested elements); use `app.alerts.buttons["<id>"].firstMatch`.
 - iOS Swift Charts: feed domains and tick values from the ported scale types (`WeightChartScale`, `DailyDurationChartScale`), never automatic ones; Swift Charts hides an axis label that overhangs the plot even with `collisionResolution: .disabled`, so the weight chart draws its date labels in a `chartOverlay`.
 - iOS e2e: request-code is also limited per address; an account that has had ~5 codes (seed + test runs) answers 429 and the UI test stalls on "no code screen" — seed a fresh one.
+- iOS XCUITest compact `DatePicker`: tap it to open the calendar, match the day button on both "13 December" and "December 13" (the label follows the simulator region), tap "Next Month" if needed, then close with `app.buttons["PopoverDismissRegion"]`.
