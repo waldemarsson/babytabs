@@ -9,6 +9,8 @@ final class AppSession {
     private(set) var screen = Screen.launching
     private(set) var me: Me?
     @ObservationIgnored private let client: APIClient
+    /// The device's network, for the offline banner and the controls it disables.
+    @ObservationIgnored let connectivity: Connectivity
     @ObservationIgnored private let language: LanguageSetting
     /// The invite screen follows the first baby only on the create path, not on resume or join.
     @ObservationIgnored private var createdHousehold = false
@@ -19,8 +21,9 @@ final class AppSession {
     @ObservationIgnored private let defaults: UserDefaults
     private static let signedOutKey = "babytabs-signed-out"
 
-    init(client: APIClient, language: LanguageSetting, defaults: UserDefaults = .standard) {
+    init(client: APIClient, language: LanguageSetting, defaults: UserDefaults = .standard, connectivity: Connectivity = Connectivity()) {
         self.client = client
+        self.connectivity = connectivity
         self.language = language
         self.defaults = defaults
     }
