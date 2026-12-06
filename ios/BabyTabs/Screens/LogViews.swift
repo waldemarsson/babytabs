@@ -3,11 +3,13 @@ import SwiftUI
 // The quick-action screens Today opens (PWA `routes/log/{sleep,feed,feed/bottle,diaper}`). Each
 // writes for the baby Today shows and ends on a Saved confirmation that returns to Today.
 
-/// PWA `SavedConfirmation.svelte`: back to Today after a second, or on the link.
+/// PWA `SavedConfirmation.svelte`: back to Today (or where the caller says) after a second, or on
+/// the link.
 struct SavedConfirmationView: View {
     let title: LocalizedStringKey
     let subtitle: String
     let tint: Color
+    var backLabel: LocalizedStringKey = "Back to Today"
     let backToToday: () -> Void
 
     var body: some View {
@@ -28,7 +30,7 @@ struct SavedConfirmationView: View {
                     .foregroundStyle(Theme.Colors.textSecondary)
                     .accessibilityIdentifier("savedSubtitle")
             }
-            Button("Back to Today", action: backToToday)
+            Button(backLabel, action: backToToday)
                 .buttonStyle(TextActionStyle())
                 .accessibilityIdentifier("backToTodayButton")
             Spacer()
