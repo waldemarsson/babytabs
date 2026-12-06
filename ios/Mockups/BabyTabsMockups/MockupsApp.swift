@@ -25,9 +25,9 @@ struct Mockup: View {
         case ("A", "today"): SystemToday()
         case ("A", "breastfeed"): SystemToday(feedSheet: true)
         case ("A", "charts"): SystemToday(tab: .charts)
-        case ("B", "today"): GlassToday()
-        case ("B", "breastfeed"): GlassBreastfeed()
-        case ("B", "charts"): GlassCharts()
+        case ("B", "today"): NativeToday()
+        case ("B", "breastfeed"): NativeBreastfeed()
+        case ("B", "charts"): NativeCharts()
         case ("C", "today"): JournalHome()
         case ("C", "breastfeed"): JournalHome(feedRunning: true)
         case ("C", "charts"): JournalHome(mode: .trends)
@@ -40,8 +40,8 @@ private struct MockupPicker: View {
     var body: some View {
         NavigationStack {
             List {
-                ForEach([("A", "System"), ("B", "Glass"), ("C", "Journal")], id: \.0) { direction, name in
-                    Section("\(direction) · \(name)") {
+                ForEach([("A", "A′ · System, compact"), ("B", "B′ · Current, made native"), ("C", "C′ · Timeline-first")], id: \.0) { direction, name in
+                    Section(name) {
                         ForEach(["today", "breastfeed", "charts"], id: \.self) { screen in
                             NavigationLink(screen.capitalized) {
                                 Mockup(direction: direction, screen: screen).toolbar(.hidden, for: .navigationBar)

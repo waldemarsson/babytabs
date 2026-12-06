@@ -1,9 +1,10 @@
 import Charts
 import SwiftUI
 
-// Direction A · "System": the Apple Health / Settings idiom. A Liquid Glass tab bar replaces
-// Today's header buttons, content sits in inset grouped lists under large titles, and logging
-// opens in sheets with detents. System semantic colors, sage as the app tint.
+// Direction A′ · "System, compact": the Apple Health / Settings idiom made dense. A Liquid Glass
+// tab bar replaces Today's header buttons, content sits in compact inset grouped lists under an
+// inline title, and logging opens from a `+` menu into sheets with detents. System semantic
+// colors, sage as the app tint.
 
 enum SystemTab: Hashable { case today, charts, development, settings }
 
@@ -39,76 +40,63 @@ struct SystemToday: View {
         }
     }
 
+    /// Dense: an inline title, one-line rows and compact sections, so the status, the summary,
+    /// the development note and the timeline all fit above the tab bar.
     private var todayList: some View {
         List {
             Section {
-                row("Sleep", Sample.Kind.sleep, value: "Awake \(Sample.awakeFor)", detail: "since \(Sample.awakeSince)")
-                row("Last feed", Sample.Kind.bottle, value: Sample.lastFeed, detail: Sample.lastFeedAgo)
-                row("Next breast", Sample.Kind.breastfeed, value: Sample.nextBreast, detail: "suggested")
-                row("Diaper", Sample.Kind.diaper, value: Sample.lastDiaper, detail: Sample.lastDiaperAgo)
-                row("Vitamin D", Sample.Kind.vitaminD, value: "Given by \(Sample.vitaminDBy)", detail: Sample.vitaminDAt)
-            } header: {
-                Text("Now")
+                row(.sleep, "Sleep", "Awake \(Sample.awakeFor)", "since \(Sample.awakeSince)")
+                row(.bottle, "Feed", Sample.lastFeed, "\(Sample.lastFeedAgo) · next R")
+                row(.diaper, "Diaper", Sample.lastDiaper, Sample.lastDiaperAgo)
+                row(.vitaminD, "Vitamin D", "✓ \(Sample.vitaminDBy)", Sample.vitaminDAt)
             }
 
             Section {
-                HStack(spacing: 10) {
-                    quickLog("Sleep", "moon.zzz.fill")
-                    quickLog("Feed", "waterbottle.fill")
-                    quickLog("Diaper", "humidity.fill")
-                    quickLog("Vit. D", "sun.max.fill")
+                HStack(spacing: 0) {
+                    total(.sleep, Sample.sleepTotal, Sample.sleepCount)
+                    total(.bottle, Sample.feedTotal, Sample.feedCount)
+                    total(.diaper, Sample.diaperTotal, Sample.diaperBreakdown)
                 }
-                .listRowInsets(EdgeInsets(top: 0, leading: 0, bottom: 0, trailing: 0))
-                .listRowBackground(Color.clear)
-            }
-
-            Section {
-                NavigationLink {
-                } label: {
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text("\(Sample.weekNote) · \(Sample.weekNoteName)").font(.body)
-                        Text(Sample.leap).font(.subheadline).foregroundStyle(.secondary)
+                .compactRow()
+                NavigationLink {} label: {
+                    Label {
+                        Text("\(Sample.weekNote) · \(Sample.weekNoteName) \(Text(verbatim: "· Leap 3 in 5 d").foregroundStyle(.secondary))")
+                    } icon: {
+                        Image(systemName: "sparkles").foregroundStyle(Color.sage)
                     }
+                    .font(.subheadline)
                 }
-            } header: {
-                Text("Development")
-            }
-
-            Section {
-                summary("Sleep", Sample.sleepCount, Sample.sleepTotal, .sleep)
-                summary("Feed", Sample.feedCount, Sample.feedTotal, .bottle)
-                summary("Diapers", Sample.diaperBreakdown, Sample.diaperTotal, .diaper)
-            } header: {
-                Text("Summary")
+                .compactRow()
             }
 
             Section {
                 ForEach(Sample.timeline) { event in
-                    HStack(spacing: 12) {
-                        icon(event.kind)
-                        VStack(alignment: .leading, spacing: 1) {
-                            Text(event.text)
-                            Text(event.end.map { "\(event.time)–\($0)" } ?? event.time)
-                                .font(.footnote).monospacedDigit().foregroundStyle(.secondary)
-                        }
-                        Spacer()
-                        Text(event.by).font(.footnote.weight(.semibold)).foregroundStyle(.secondary)
+                    HStack(spacing: 10) {
+                        Text(event.time).monospacedDigit().foregroundStyle(.secondary).frame(width: 46, alignment: .leading)
+                        icon(event.kind, size: 22)
+                        Text(event.text).lineLimit(1)
+                        Spacer(minLength: 4)
+                        Text(event.by).font(.caption.weight(.semibold)).foregroundStyle(.secondary)
                     }
+                    .font(.subheadline)
+                    .compactRow()
                 }
             } header: {
                 HStack {
-                    Image(systemName: "chevron.left")
-                    Spacer()
                     Text(Sample.dayLabel).textCase(nil)
                     Spacer()
-                    Image(systemName: "chevron.right").foregroundStyle(.quaternary)
+                    Image(systemName: "chevron.left")
+                    Image(systemName: "chevron.right").foregroundStyle(.quaternary).padding(.leading, 14)
                 }
                 .font(.subheadline.weight(.semibold))
             }
         }
         .listStyle(.insetGrouped)
-        .navigationTitle(Sample.babyName)
-        .navigationSubtitle("\(Sample.babyAge) · \(Sample.greeting)")
+        .listSectionSpacing(.compact)
+        .environment(\.defaultMinListRowHeight, 30)
+        .contentMargins(.top, 4, for: .scrollContent)
+        .navigationTitle("\(Sample.babyName) · \(Sample.babyAge)")
+        .navigationBarTitleDisplayMode(.inline)
         .toolbar {
             ToolbarItem(placement: .topBarLeading) {
                 Menu {
@@ -128,50 +116,45 @@ struct SystemToday: View {
                 } label: {
                     Image(systemName: "plus")
                 }
+                .buttonStyle(.glassProminent)
                 .accessibilityLabel("Log")
             }
         }
     }
 
-    private func row(_ title: String, _ kind: Sample.Kind, value: String, detail: String) -> some View {
+    /// One line per tracked kind: label left, state and when right.
+    private func row(_ kind: Sample.Kind, _ title: String, _ value: String, _ detail: String) -> some View {
         LabeledContent {
-            VStack(alignment: .trailing, spacing: 1) {
+            HStack(spacing: 6) {
                 Text(value).foregroundStyle(.primary)
-                Text(detail).font(.footnote).foregroundStyle(.secondary)
+                Text(detail).foregroundStyle(.secondary)
             }
+            .lineLimit(1)
         } label: {
-            Label { Text(title) } icon: { icon(kind) }
+            Label { Text(title) } icon: { icon(kind, size: 22) }
         }
+        .font(.subheadline)
+        .compactRow()
     }
 
-    private func summary(_ title: String, _ breakdown: String, _ total: String, _ kind: Sample.Kind) -> some View {
-        LabeledContent {
-            Text(total).monospacedDigit()
-        } label: {
-            Label {
-                HStack(spacing: 8) {
-                    Text(title)
-                    Text(breakdown).font(.footnote).foregroundStyle(.secondary)
-                }
-            } icon: { icon(kind) }
+    private func total(_ kind: Sample.Kind, _ value: String, _ label: String) -> some View {
+        VStack(spacing: 1) {
+            Text(value).font(.subheadline.weight(.semibold)).monospacedDigit().lineLimit(1).minimumScaleFactor(0.8)
+            Text(label).font(.caption2).foregroundStyle(.secondary).lineLimit(1)
         }
+        .frame(maxWidth: .infinity)
     }
+}
 
-    private func quickLog(_ title: String, _ symbol: String) -> some View {
-        Button {} label: {
-            VStack(spacing: 6) {
-                Image(systemName: symbol).font(.title3)
-                Text(title).font(.caption.weight(.semibold))
-            }
-            .frame(maxWidth: .infinity, minHeight: 58)
-        }
-        .buttonStyle(.bordered)
-        .buttonBorderShape(.roundedRectangle(radius: 14))
+private extension View {
+    /// Tighter than the system's row padding, so ≥ 6 timeline rows clear the tab bar.
+    func compactRow() -> some View {
+        listRowInsets(EdgeInsets(top: 7, leading: 16, bottom: 7, trailing: 16))
     }
 }
 
 /// Settings-style rounded-square icon badges.
-private func icon(_ kind: Sample.Kind) -> some View {
+private func icon(_ kind: Sample.Kind, size: CGFloat = 28) -> some View {
     let color: Color = switch kind {
     case .sleep: .sage
     case .breastfeed, .bottle: .peach
@@ -179,10 +162,10 @@ private func icon(_ kind: Sample.Kind) -> some View {
     case .vitaminD: .purple
     }
     return Image(systemName: kind.symbol)
-        .font(.system(size: 14, weight: .semibold))
+        .font(.system(size: size / 2, weight: .semibold))
         .foregroundStyle(.white)
-        .frame(width: 28, height: 28)
-        .background(color.gradient, in: .rect(cornerRadius: 7))
+        .frame(width: size, height: size)
+        .background(color.gradient, in: .rect(cornerRadius: size / 4))
 }
 
 /// The running breastfeed as a large-detent sheet over Today.

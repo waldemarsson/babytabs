@@ -1,9 +1,9 @@
 import SwiftUI
 
-// Direction C · "Journal": timeline first, the Fitness / Journal idiom. The day's totals as rings
-// at the top, the timeline as the main content, and a persistent Maps-style bottom sheet for
-// logging that expands into whatever is running. Bold system colors per category; the current
-// sage/peach palette is dropped (spec D5).
+// Direction C′ · "Timeline-first": the day's timeline is the screen, under a two-line status strip
+// (status of the four kinds, then the day's totals). Day / Trends switch in the navigation bar,
+// logging from a compact bottom toolbar, a running feed in a sheet opened from its live row. Bold
+// system colors per category; the current sage/peach palette is dropped (spec D5).
 
 enum JournalMode: Hashable { case day, trends }
 
@@ -19,15 +19,14 @@ private extension Sample.Kind {
     }
 }
 
-private let compact = PresentationDetent.height(150)
-private let running = PresentationDetent.fraction(0.6)
-
 struct JournalHome: View {
     @State var mode: JournalMode = .day
+    @State var feedSheet = false
     var feedRunning = false
 
     init(mode: JournalMode = .day, feedRunning: Bool = false) {
         _mode = State(initialValue: mode)
+        _feedSheet = State(initialValue: feedRunning)
         self.feedRunning = feedRunning
     }
 
@@ -39,11 +38,12 @@ struct JournalHome: View {
                 case .trends: JournalTrends()
                 }
             }
-            .contentMargins(.bottom, 170, for: .scrollContent)
             .background(.black)
             .toolbar {
                 ToolbarItem(placement: .topBarLeading) {
-                    Button {} label: {
+                    Menu {
+                        Button("Elsa", systemImage: "checkmark") {}
+                    } label: {
                         HStack(spacing: 4) {
                             Text(Sample.babyName).font(.headline)
                             Image(systemName: "chevron.down").font(.caption.weight(.bold))
@@ -57,95 +57,84 @@ struct JournalHome: View {
                         Text("Trends").tag(JournalMode.trends)
                     }
                     .pickerStyle(.segmented)
-                    .frame(width: 170)
+                    .frame(width: 160)
                 }
                 ToolbarItem(placement: .topBarTrailing) {
                     Button("Settings", systemImage: "person.crop.circle") {}
                 }
+                ToolbarItemGroup(placement: .bottomBar) {
+                    ForEach(Sample.Kind.allCases, id: \.self) { kind in
+                        Button(kind.name, systemImage: kind.symbol) {}
+                            .foregroundStyle(kind.color)
+                    }
+                }
             }
             .navigationBarTitleDisplayMode(.inline)
         }
-        .sheet(isPresented: .constant(true)) {
-            JournalSheet(feedRunning: feedRunning)
-                .presentationDetents([compact, running, .large], selection: .constant(feedRunning ? running : compact))
-                .presentationBackgroundInteraction(.enabled(upThrough: running))
-                .interactiveDismissDisabled()
+        .sheet(isPresented: $feedSheet) {
+            JournalFeed()
+                .presentationDetents([.medium])
                 .presentationDragIndicator(.visible)
         }
     }
 
     private var day: some View {
-        VStack(alignment: .leading, spacing: 18) {
-            VStack(alignment: .leading, spacing: 2) {
-                Text(Sample.weekday.uppercased()).font(.footnote.weight(.semibold)).foregroundStyle(.secondary)
-                Text("\(Sample.babyAge) old").font(.largeTitle.bold())
-            }
-            rings
-            chips
+        VStack(alignment: .leading, spacing: 10) {
+            statusStrip
             development
             timeline
         }
         .padding(.horizontal, 16)
     }
 
-    /// Activity-style rings: today so far against the 7-day daily average.
-    private var rings: some View {
-        VStack(spacing: 6) {
-            HStack(alignment: .top, spacing: 12) {
-                ring(.sleep, progress: 0.51, value: Sample.sleepTotal, label: Sample.sleepCount)
-                ring(.breastfeed, progress: 0.42, value: "3", label: "feeds · 18m · 210 ml")
-                ring(.diaper, progress: 0.3, value: Sample.diaperTotal, label: Sample.diaperBreakdown)
+    /// Line 1: where each kind stands now. Line 2: the day so far.
+    private var statusStrip: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Grid(alignment: .leading, horizontalSpacing: 8, verticalSpacing: 6) {
+                GridRow {
+                    status(.sleep, "Awake \(Sample.awakeFor)", Sample.awakeSince)
+                    status(.bottle, "Bottle \(Sample.lastFeedAgo)", "next R")
+                }
+                GridRow {
+                    status(.diaper, "Pee \(Sample.lastDiaperAgo)", "small")
+                    status(.vitaminD, "Vit. D ✓", "\(Sample.vitaminDBy) \(Sample.vitaminDAt)")
+                }
             }
-            Text("Rings fill against the 7-day daily average").font(.caption2).foregroundStyle(.tertiary)
+            HStack(spacing: 0) {
+                total(.sleep, Sample.sleepTotal, Sample.sleepCount)
+                total(.breastfeed, Sample.feedTotal, Sample.feedCount)
+                total(.diaper, Sample.diaperTotal, Sample.diaperBreakdown)
+            }
+            .padding(.vertical, 8)
+            .background(Color(white: 0.1), in: .rect(cornerRadius: 12))
         }
-        .padding(.horizontal, 14)
-        .padding(.top, 14)
-        .padding(.bottom, 10)
-        .background(Color(white: 0.11), in: .rect(cornerRadius: 22))
     }
 
-    private func ring(_ kind: Sample.Kind, progress: Double, value: String, label: String) -> some View {
-        VStack(spacing: 8) {
-            ZStack {
-                Circle().stroke(kind.color.opacity(0.22), lineWidth: 11)
-                Circle().trim(from: 0, to: progress)
-                    .stroke(kind.color, style: StrokeStyle(lineWidth: 11, lineCap: .round))
-                    .rotationEffect(.degrees(-90))
-                Image(systemName: kind.symbol).font(.title3).foregroundStyle(kind.color)
-            }
-            .frame(width: 74, height: 74)
-            Text(value).font(.title3.bold()).monospacedDigit().foregroundStyle(kind.color)
-            Text(label).font(.caption2).foregroundStyle(.secondary).multilineTextAlignment(.center).lineLimit(2)
+    private func status(_ kind: Sample.Kind, _ value: String, _ detail: String) -> some View {
+        HStack(spacing: 6) {
+            Image(systemName: kind.symbol).font(.caption.weight(.bold)).foregroundStyle(kind.color)
+            Text(value).font(.subheadline.weight(.semibold)).layoutPriority(1)
+            Text(detail).font(.caption).foregroundStyle(.secondary)
+        }
+        .lineLimit(1)
+        .padding(.horizontal, 10)
+        .padding(.vertical, 6)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(kind.color.opacity(0.16), in: .capsule)
+    }
+
+    private func total(_ kind: Sample.Kind, _ value: String, _ label: String) -> some View {
+        VStack(spacing: 0) {
+            Text(value).font(.subheadline.weight(.bold)).monospacedDigit().foregroundStyle(kind.color).lineLimit(1).minimumScaleFactor(0.8)
+            Text(label).font(.caption2).foregroundStyle(.secondary).lineLimit(1)
         }
         .frame(maxWidth: .infinity)
     }
 
-    /// The "now" facts as one scrolling row of chips.
-    private var chips: some View {
-        ScrollView(.horizontal) {
-            HStack(spacing: 8) {
-                chip(.sleep, "Awake \(Sample.awakeFor)")
-                chip(.bottle, "Fed \(Sample.lastFeedAgo)")
-                chip(.breastfeed, "Next: \(Sample.nextBreast)")
-                chip(.diaper, "Diaper \(Sample.lastDiaperAgo)")
-                chip(.vitaminD, "Vit. D ✓ \(Sample.vitaminDAt)")
-            }
-        }
-        .scrollIndicators(.hidden)
-    }
-
-    private func chip(_ kind: Sample.Kind, _ text: String) -> some View {
-        Label(text, systemImage: kind.symbol)
-            .font(.subheadline.weight(.semibold))
-            .foregroundStyle(kind.color)
-            .padding(.horizontal, 12).padding(.vertical, 8)
-            .background(kind.color.opacity(0.16), in: .capsule)
-    }
-
     private var development: some View {
-        HStack(spacing: 10) {
+        HStack(spacing: 8) {
             Image(systemName: "sparkles").foregroundStyle(.mint)
-            Text("\(Sample.weekNote) · \(Sample.weekNoteName)").font(.subheadline.weight(.semibold))
+            Text("\(Sample.weekNote) · \(Sample.weekNoteName)").font(.subheadline.weight(.semibold)).layoutPriority(1)
             Text("· Leap 3 in 5 days").font(.subheadline).foregroundStyle(.secondary)
             Spacer(minLength: 0)
             Image(systemName: "chevron.right").font(.caption.weight(.bold)).foregroundStyle(.tertiary)
@@ -156,84 +145,55 @@ struct JournalHome: View {
     private var timeline: some View {
         VStack(alignment: .leading, spacing: 0) {
             HStack {
-                Text("Timeline").font(.title2.bold())
+                Text(Sample.dayLabel).font(.headline)
                 Spacer()
                 Image(systemName: "chevron.left").foregroundStyle(.secondary)
-                Text(Sample.dayLabel).font(.subheadline.weight(.semibold)).padding(.horizontal, 6)
-                Image(systemName: "chevron.right").foregroundStyle(.quaternary)
+                Image(systemName: "chevron.right").foregroundStyle(.quaternary).padding(.leading, 18)
             }
-            .padding(.bottom, 10)
+            .padding(.vertical, 6)
             if feedRunning {
-                entry(Sample.Event(time: "14:12", kind: .breastfeed, text: "Breastfeeding · Left 10:24", by: "A"), live: true)
+                entry(Sample.Event(time: "14:12", kind: .breastfeed, text: "Left 10:24 · running", by: "A"), live: true)
             }
             ForEach(Sample.timeline) { entry($0) }
         }
     }
 
+    /// A rail of category dots, time left, who right.
     private func entry(_ event: Sample.Event, live: Bool = false) -> some View {
-        HStack(alignment: .top, spacing: 12) {
-            Text(event.time).font(.footnote.weight(.medium)).monospacedDigit().foregroundStyle(.secondary).frame(width: 42, alignment: .trailing).padding(.top, 12)
-            VStack(spacing: 0) {
-                Rectangle().fill(Color(white: 0.2)).frame(width: 2, height: 10)
+        HStack(spacing: 10) {
+            Text(event.time).font(.footnote.weight(.medium)).monospacedDigit().foregroundStyle(.secondary).frame(width: 40, alignment: .trailing)
+            ZStack {
+                Rectangle().fill(Color(white: 0.2)).frame(width: 2)
                 Image(systemName: event.kind.symbol)
-                    .font(.system(size: 13, weight: .bold))
+                    .font(.system(size: 11, weight: .bold))
                     .foregroundStyle(.black)
-                    .frame(width: 30, height: 30)
+                    .frame(width: 24, height: 24)
                     .background(event.kind.color, in: .circle)
-                Rectangle().fill(Color(white: 0.2)).frame(width: 2).frame(maxHeight: .infinity)
             }
-            VStack(alignment: .leading, spacing: 2) {
-                Text(event.kind.name).font(.caption.weight(.bold)).foregroundStyle(event.kind.color)
-                Text(event.text).font(.body.weight(.semibold))
+            .frame(width: 24)
+            VStack(alignment: .leading, spacing: 0) {
+                HStack(spacing: 6) {
+                    Text(event.text).font(.subheadline.weight(.semibold))
+                    if live {
+                        Text("LIVE").font(.caption2.weight(.heavy)).foregroundStyle(.black)
+                            .padding(.horizontal, 5).padding(.vertical, 1).background(.orange, in: .capsule)
+                    }
+                }
                 if let end = event.end {
-                    Text("until \(end)\(event.note.map { " · \($0)" } ?? "")").font(.caption).foregroundStyle(.secondary)
-                }
-                if live {
-                    Text("LIVE").font(.caption2.weight(.heavy)).foregroundStyle(.black).padding(.horizontal, 6).padding(.vertical, 2).background(.orange, in: .capsule)
+                    Text("until \(end)\(event.note.map { " · \($0)" } ?? "")").font(.caption2).foregroundStyle(.secondary)
                 }
             }
-            .padding(.top, 8)
+            .lineLimit(1)
             Spacer()
-            Text(event.by).font(.caption.weight(.bold)).foregroundStyle(.secondary)
-                .frame(width: 24, height: 24).background(Color(white: 0.15), in: .circle).padding(.top, 10)
+            Text(event.by).font(.caption2.weight(.bold)).foregroundStyle(.secondary)
         }
-        .frame(minHeight: 62)
+        .frame(height: 40)
     }
 }
 
-/// The persistent sheet: quick log at its compact detent; the running feed when one runs.
-private struct JournalSheet: View {
-    let feedRunning: Bool
-
+/// The running feed, a medium sheet over the timeline; it closes when the feed finishes.
+private struct JournalFeed: View {
     var body: some View {
-        VStack(spacing: 14) {
-            if feedRunning { feed } else { quickLog }
-            Spacer(minLength: 0)
-        }
-        .padding(.horizontal, 18)
-        .padding(.top, 18)
-    }
-
-    private var quickLog: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            Text("Log").font(.headline)
-            HStack(spacing: 10) {
-                ForEach(Sample.Kind.allCases, id: \.self) { kind in
-                    VStack(spacing: 5) {
-                        Image(systemName: kind.symbol)
-                            .font(.system(size: 18, weight: .bold))
-                            .foregroundStyle(.black)
-                            .frame(width: 50, height: 50)
-                            .background(kind.color, in: .circle)
-                        Text(kind == .vitaminD ? "Vit. D" : kind.name).font(.caption2.weight(.semibold))
-                    }
-                    .frame(maxWidth: .infinity)
-                }
-            }
-        }
-    }
-
-    private var feed: some View {
         VStack(spacing: 16) {
             HStack {
                 Label("Breastfeeding", systemImage: Sample.Kind.breastfeed.symbol).font(.headline).foregroundStyle(.orange)
@@ -247,11 +207,11 @@ private struct JournalSheet: View {
                     Circle().trim(from: 0, to: 8 / 18.0).stroke(Color.orange.opacity(0.5), style: StrokeStyle(lineWidth: 14, lineCap: .butt)).rotationEffect(.degrees(-90))
                     Circle().trim(from: 8.2 / 18.0, to: 1).stroke(Color.orange, style: StrokeStyle(lineWidth: 14, lineCap: .round)).rotationEffect(.degrees(-90))
                     VStack(spacing: 0) {
-                        Text(Sample.feedTimer).font(.system(size: 34, weight: .bold)).monospacedDigit()
+                        Text(Sample.feedTimer).font(.system(.title, weight: .bold)).monospacedDigit()
                         Text("\(Sample.feedSide) side").font(.caption.weight(.semibold)).foregroundStyle(.orange)
                     }
                 }
-                .frame(width: 150, height: 150)
+                .frame(width: 140, height: 140)
                 VStack(alignment: .leading, spacing: 10) {
                     Text("THIS SESSION").font(.caption.weight(.bold)).foregroundStyle(.secondary)
                     ForEach(Sample.segments, id: \.side) { segment in
@@ -281,14 +241,17 @@ private struct JournalSheet: View {
             }
             .controlSize(.large)
             .tint(.orange)
+            Spacer(minLength: 0)
         }
+        .padding(.horizontal, 18)
+        .padding(.top, 22)
     }
 }
 
 /// Trends: the same screen, the other segment. Category chips pick the chart.
 private struct JournalTrends: View {
     var body: some View {
-        VStack(alignment: .leading, spacing: 18) {
+        VStack(alignment: .leading, spacing: 16) {
             HStack(spacing: 8) {
                 typeChip("Weight", "scalemass.fill", .green, selected: false)
                 typeChip("Sleep", Sample.Kind.sleep.symbol, .indigo, selected: true)
@@ -296,7 +259,7 @@ private struct JournalTrends: View {
             }
             VStack(alignment: .leading, spacing: 2) {
                 Text("SLEEP · DAILY AVERAGE").font(.footnote.weight(.semibold)).foregroundStyle(.secondary)
-                Text(Sample.sleepAverage).font(.system(size: 40, weight: .bold)).monospacedDigit().foregroundStyle(.indigo)
+                Text(Sample.sleepAverage).font(.system(.largeTitle, weight: .bold)).monospacedDigit().foregroundStyle(.indigo)
                 Text(Sample.sleepRange).font(.subheadline).foregroundStyle(.secondary)
             }
             VStack(spacing: 14) {

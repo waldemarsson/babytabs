@@ -1,38 +1,24 @@
 import SwiftUI
 
-// Direction B · "Glass": Liquid Glass forward. A dark sage-tinted backdrop, widget-like tiles,
-// a Live Activity-style hero for whatever is running, glass toolbar buttons and a floating glass
-// quick-log bar. SF Pro Rounded throughout.
+// Direction B′ · "Current, made native": today's stacked cards and sage/peach palette, rebuilt
+// from system parts — SF Pro instead of Inter, glass toolbar buttons, native menus, pickers and
+// button styles, tighter spacing. The smallest change from the shipping app.
 
-/// The tinted backdrop the glass refracts; glass over flat black reads as plain grey.
-private struct GlassBackdrop: View {
-    var body: some View {
-        ZStack {
-            Color(red: 0.035, green: 0.055, blue: 0.05)
-            Circle().fill(Color.sage.opacity(0.35)).frame(width: 420).blur(radius: 120).offset(x: -140, y: -360)
-            Circle().fill(Color.peach.opacity(0.18)).frame(width: 360).blur(radius: 120).offset(x: 170, y: 80)
-            Circle().fill(Color.sage.opacity(0.18)).frame(width: 380).blur(radius: 130).offset(x: -120, y: 420)
+/// The shipping app's tokens (`ios/BabyTabs/Theme/Theme.swift`), copied: the mockups don't link it.
+private enum Current {
+    static let bg = Color(red: 0x15 / 255, green: 0x17 / 255, blue: 0x1a / 255)
+    static let surface = Color(red: 0x1e / 255, green: 0x21 / 255, blue: 0x24 / 255)
+    static let surfaceAlt = Color(red: 0x26 / 255, green: 0x2a / 255, blue: 0x2e / 255)
+    static let sageOn = Color(red: 0x12 / 255, green: 0x20 / 255, blue: 0x1a / 255)
+    static let lavender = Color(red: 0xc9 / 255, green: 0x9b / 255, blue: 0xd6 / 255)
+
+    static func tint(_ kind: Sample.Kind) -> Color {
+        switch kind {
+        case .sleep: .sage
+        case .breastfeed, .bottle: .peach
+        case .diaper: .secondary
+        case .vitaminD: lavender
         }
-        .ignoresSafeArea()
-    }
-}
-
-/// A widget-like tile: glass on the backdrop, continuous corners.
-private extension View {
-    func widget(_ radius: CGFloat = 26, tint: Color? = nil) -> some View {
-        padding(14)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .glassEffect(tint.map { .regular.tint($0.opacity(0.35)) } ?? .regular, in: .rect(cornerRadius: radius))
-    }
-}
-
-/// Today's palette, kept: sage for sleep, peach for feeds, lavender for vitamin D.
-private func glassTint(_ kind: Sample.Kind) -> Color {
-    switch kind {
-    case .sleep: .sage
-    case .breastfeed, .bottle: .peach
-    case .diaper: .secondary
-    case .vitaminD: Color(red: 0.79, green: 0.61, blue: 0.84)
     }
 }
 
@@ -42,7 +28,7 @@ private struct GlassIconButton: View {
 
     var body: some View {
         Button {} label: {
-            Image(systemName: symbol).font(.system(size: 17, weight: .semibold)).frame(width: 30, height: 30)
+            Image(systemName: symbol).font(.body.weight(.semibold)).frame(width: 24, height: 24)
         }
         .buttonStyle(.glass)
         .buttonBorderShape(.circle)
@@ -50,352 +36,257 @@ private struct GlassIconButton: View {
     }
 }
 
-struct GlassToday: View {
+struct NativeToday: View {
     var body: some View {
-        ZStack(alignment: .bottom) {
-            GlassBackdrop()
-            ScrollView {
-                VStack(alignment: .leading, spacing: 14) {
-                    header
-                    hero
-                    tiles
-                    summary
-                    development
-                    timeline
-                }
-                .padding(.horizontal, 16)
-                .padding(.bottom, 110)
+        ScrollView {
+            VStack(alignment: .leading, spacing: 10) {
+                header
+                development
+                tiles
+                summary
+                daySwitcher
+                timeline
             }
-            .scrollIndicators(.hidden)
-            QuickLogBar()
+            .padding(.horizontal, 16)
         }
-        .fontDesign(.rounded)
+        .background(Current.bg)
         .tint(.sage)
     }
 
     private var header: some View {
-        HStack(alignment: .center) {
-            VStack(alignment: .leading, spacing: 0) {
-                Text(Sample.greeting).font(.subheadline).foregroundStyle(.secondary)
-                HStack(spacing: 6) {
-                    Text(Sample.babyName).font(.largeTitle.bold())
-                    Image(systemName: "chevron.down.circle.fill").font(.title3).foregroundStyle(.secondary)
+        HStack {
+            Menu {
+                Button("Elsa", systemImage: "checkmark") {}
+                Button("Add baby", systemImage: "plus") {}
+            } label: {
+                VStack(alignment: .leading, spacing: 0) {
+                    Text(Sample.greeting).font(.footnote).foregroundStyle(.secondary)
+                    HStack(alignment: .firstTextBaseline, spacing: 6) {
+                        Text(Sample.babyName).font(.title2.bold()).foregroundStyle(.primary)
+                        Text("9w 3d").font(.footnote).foregroundStyle(.secondary)
+                        Image(systemName: "chevron.down").font(.caption.weight(.bold)).foregroundStyle(.secondary)
+                    }
                 }
-                Text(Sample.babyAge).font(.subheadline.weight(.medium)).foregroundStyle(.secondary)
             }
+            .tint(.primary)
             Spacer()
-            GlassEffectContainer(spacing: 10) {
-                HStack(spacing: 10) {
-                    GlassIconButton(symbol: "chart.bar.xaxis", label: "Charts")
+            GlassEffectContainer(spacing: 8) {
+                HStack(spacing: 8) {
                     GlassIconButton(symbol: "sparkles", label: "Development")
+                    GlassIconButton(symbol: "chart.xyaxis.line", label: "Charts")
                     GlassIconButton(symbol: "person.crop.circle", label: "Settings")
                 }
             }
         }
-        .padding(.top, 8)
-    }
-
-    /// Live Activity-style: the state that matters right now, big and glanceable.
-    private var hero: some View {
-        HStack(spacing: 14) {
-            Image(systemName: "sun.max.fill")
-                .font(.title2)
-                .foregroundStyle(Color.sage)
-                .frame(width: 52, height: 52)
-                .glassEffect(.regular.tint(Color.sage.opacity(0.3)), in: .circle)
-            VStack(alignment: .leading, spacing: 0) {
-                Text("Awake").font(.subheadline.weight(.semibold)).foregroundStyle(.secondary)
-                Text(Sample.awakeFor).font(.system(.largeTitle, design: .rounded).weight(.bold)).monospacedDigit()
-                Text("since \(Sample.awakeSince) · last sleep 1h 0m").font(.footnote).foregroundStyle(.secondary)
-            }
-            Spacer(minLength: 0)
-            Button {} label: {
-                Label("Sleep", systemImage: "moon.zzz.fill").font(.subheadline.weight(.bold))
-            }
-            .buttonStyle(.glassProminent)
-            .tint(.sage)
-        }
-        .padding(18)
-        .glassEffect(.regular.tint(Color.sage.opacity(0.18)), in: .rect(cornerRadius: 32))
-    }
-
-    private var tiles: some View {
-        Grid(horizontalSpacing: 12, verticalSpacing: 12) {
-            GridRow {
-                tile(.bottle, "Last feed", Sample.lastFeed, Sample.lastFeedAgo)
-                tile(.breastfeed, "Next breast", Sample.nextBreast, "suggested start", accent: true)
-            }
-            GridRow {
-                tile(.diaper, "Diaper", Sample.lastDiaper, Sample.lastDiaperAgo)
-                tile(.vitaminD, "Vitamin D", "Given ✓", "\(Sample.vitaminDBy) · \(Sample.vitaminDAt)")
-            }
-        }
-    }
-
-    private func tile(_ kind: Sample.Kind, _ label: String, _ value: String, _ meta: String, accent: Bool = false) -> some View {
-        VStack(alignment: .leading, spacing: 6) {
-            HStack(spacing: 6) {
-                Image(systemName: kind.symbol).font(.footnote).foregroundStyle(glassTint(kind))
-                Text(label).font(.caption.weight(.semibold)).foregroundStyle(.secondary)
-            }
-            Text(value).font(.title3.weight(.bold)).lineLimit(1).minimumScaleFactor(0.8)
-            Text(meta).font(.caption).foregroundStyle(.secondary)
-        }
-        .widget(24, tint: accent ? .sage : nil)
-    }
-
-    private var summary: some View {
-        HStack(spacing: 0) {
-            stat(Sample.sleepTotal, Sample.sleepCount, "moon.zzz.fill")
-            Divider().frame(height: 36)
-            stat(Sample.feedTotal, Sample.feedCount, "waterbottle.fill")
-            Divider().frame(height: 36)
-            stat(Sample.diaperTotal, Sample.diaperBreakdown, "humidity.fill")
-        }
-        .widget(24)
-    }
-
-    private func stat(_ value: String, _ label: String, _ symbol: String) -> some View {
-        VStack(spacing: 3) {
-            Image(systemName: symbol).font(.caption).foregroundStyle(.secondary)
-            Text(value).font(.headline).monospacedDigit().lineLimit(1).minimumScaleFactor(0.7)
-            Text(label).font(.caption2).foregroundStyle(.secondary).lineLimit(1)
-        }
-        .frame(maxWidth: .infinity)
     }
 
     private var development: some View {
-        HStack {
-            VStack(alignment: .leading, spacing: 2) {
-                Text("\(Sample.weekNote.uppercased()) · \(Sample.weekNoteName)").font(.subheadline.weight(.semibold))
-                Text(Sample.leap).font(.caption).foregroundStyle(.secondary)
-            }
-            Spacer()
-            Image(systemName: "chevron.right").font(.footnote.weight(.semibold)).foregroundStyle(.tertiary)
+        HStack(spacing: 8) {
+            Text("WEEK 9").font(.caption.weight(.bold)).foregroundStyle(Color.sage)
+            Text(Sample.weekNoteName).font(.subheadline.weight(.semibold))
+            Text("· Leap 3 in 5 days").font(.subheadline).foregroundStyle(.secondary)
+            Spacer(minLength: 0)
+            Image(systemName: "chevron.right").font(.caption.weight(.semibold)).foregroundStyle(.tertiary)
         }
-        .widget(22)
+        .lineLimit(1)
+        .padding(.horizontal, 12)
+        .padding(.vertical, 10)
+        .background(Current.surfaceAlt, in: .rect(cornerRadius: 14))
+    }
+
+    /// The 2×2 status grid; each tile is also its one-tap log action, as in the shipping app.
+    private var tiles: some View {
+        Grid(horizontalSpacing: 8, verticalSpacing: 8) {
+            GridRow {
+                tile(.sleep, "Sleep", "Awake", "\(Sample.awakeFor) · since \(Sample.awakeSince)")
+                tile(.bottle, "Feed", "Bottle 120 ml", "\(Sample.lastFeedAgo) · next R")
+            }
+            GridRow {
+                tile(.diaper, "Diaper", Sample.lastDiaper, Sample.lastDiaperAgo)
+                tile(.vitaminD, "Vitamin D", Sample.vitaminDBy, Sample.vitaminDAt)
+            }
+        }
+    }
+
+    private func tile(_ kind: Sample.Kind, _ label: String, _ value: String, _ meta: String) -> some View {
+        Button {} label: {
+            HStack(spacing: 8) {
+                Image(systemName: kind.symbol)
+                    .font(.footnote)
+                    .foregroundStyle(Current.tint(kind))
+                    .frame(width: 26, height: 26)
+                    .background(.white.opacity(0.08), in: .circle)
+                VStack(alignment: .leading, spacing: 0) {
+                    Text(label).font(.caption2.weight(.bold)).textCase(.uppercase).foregroundStyle(.secondary)
+                    Text(value).font(.subheadline.weight(.semibold))
+                    Text(meta).font(.caption).foregroundStyle(.secondary)
+                }
+                .lineLimit(1)
+                Spacer(minLength: 0)
+            }
+            .padding(9)
+            .frame(maxWidth: .infinity)
+            .background(Current.surfaceAlt, in: .rect(cornerRadius: 16))
+            .contentShape(.rect)
+        }
+        .buttonStyle(.plain)
+    }
+
+    private var summary: some View {
+        VStack(spacing: 6) {
+            summaryRow(.sleep, "Sleep", Sample.sleepCount, Sample.sleepTotal)
+            summaryRow(.bottle, "Feed", Sample.feedCount, Sample.feedTotal)
+            summaryRow(.diaper, "Diapers", Sample.diaperBreakdown, Sample.diaperTotal)
+        }
+        .padding(.horizontal, 12)
+        .padding(.vertical, 10)
+        .background(Current.surfaceAlt, in: .rect(cornerRadius: 16))
+    }
+
+    private func summaryRow(_ kind: Sample.Kind, _ label: String, _ breakdown: String, _ total: String) -> some View {
+        HStack(spacing: 8) {
+            Image(systemName: kind.symbol).font(.caption).foregroundStyle(Current.tint(kind)).frame(width: 16)
+            Text(label).font(.subheadline).foregroundStyle(.secondary)
+            Text(breakdown).font(.caption).foregroundStyle(.tertiary)
+            Spacer()
+            Text(total).font(.subheadline.weight(.semibold)).monospacedDigit()
+        }
+    }
+
+    private var daySwitcher: some View {
+        HStack {
+            Button("Previous day", systemImage: "chevron.left") {}
+            Spacer()
+            Text(Sample.dayLabel).font(.headline)
+            Spacer()
+            Button("Next day", systemImage: "chevron.right") {}.disabled(true)
+        }
+        .labelStyle(.iconOnly)
+        .buttonStyle(.glass)
+        .buttonBorderShape(.circle)
     }
 
     private var timeline: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            HStack {
-                Image(systemName: "chevron.left").foregroundStyle(.secondary)
-                Spacer()
-                Text(Sample.dayLabel).font(.headline)
-                Spacer()
-                Image(systemName: "chevron.right").foregroundStyle(.quaternary)
-            }
-            ForEach(Sample.timeline.prefix(5)) { event in
+        VStack(spacing: 0) {
+            ForEach(Array(Sample.timeline.enumerated()), id: \.element.id) { index, event in
+                if index > 0 { Divider() }
                 HStack(spacing: 10) {
-                    Text(event.time).font(.footnote).monospacedDigit().foregroundStyle(.secondary).frame(width: 42, alignment: .leading)
-                    Image(systemName: event.kind.symbol).font(.caption).foregroundStyle(glassTint(event.kind))
-                        .frame(width: 26, height: 26).glassEffect(in: .circle)
+                    Text(event.end.map { "\(event.time)–\($0)" } ?? event.time)
+                        .font(.footnote).monospacedDigit().foregroundStyle(.secondary)
+                        .frame(width: 84, alignment: .leading)
+                    Image(systemName: event.kind.symbol)
+                        .font(.caption2)
+                        .foregroundStyle(Current.tint(event.kind))
+                        .frame(width: 24, height: 24)
+                        .background(Current.tint(event.kind).opacity(0.14), in: .circle)
                     Text(event.text).font(.subheadline).lineLimit(1)
-                    Spacer()
-                    Text(event.by).font(.caption2.weight(.bold)).foregroundStyle(.secondary)
+                    Spacer(minLength: 4)
+                    Text(event.by).font(.caption2.weight(.semibold)).foregroundStyle(.secondary)
+                        .frame(width: 20, height: 20).background(Current.surfaceAlt, in: .circle)
+                }
+                .padding(.vertical, 7)
+                .contextMenu {
+                    Button("Edit", systemImage: "pencil") {}
+                    Button("Delete", systemImage: "trash", role: .destructive) {}
                 }
             }
-            Text("Show all 8").font(.footnote.weight(.semibold)).foregroundStyle(Color.sage).frame(maxWidth: .infinity)
         }
-        .widget(26)
     }
 }
 
-/// The floating glass dock: every log one tap away, without leaving Today.
-private struct QuickLogBar: View {
+struct NativeBreastfeed: View {
     var body: some View {
-        GlassEffectContainer(spacing: 8) {
-            HStack(spacing: 6) {
-                item("Sleep", "moon.zzz.fill")
-                item("Breast", "circle.circle.fill")
-                item("Bottle", "waterbottle.fill")
-                item("Diaper", "humidity.fill")
-                item("Vit. D", "sun.max.fill")
-            }
-            .padding(6)
-            .glassEffect(.regular.interactive(), in: .capsule)
-        }
-        .padding(.horizontal, 16)
-        .padding(.bottom, 4)
-    }
-
-    private func item(_ title: String, _ symbol: String) -> some View {
-        Button {} label: {
-            VStack(spacing: 3) {
-                Image(systemName: symbol).font(.system(size: 18, weight: .semibold))
-                Text(title).font(.caption2.weight(.semibold))
-            }
-            .frame(maxWidth: .infinity, minHeight: 48)
-            .contentShape(.capsule)
-        }
-        .buttonStyle(.plain)
-    }
-}
-
-struct GlassBreastfeed: View {
-    var body: some View {
-        ZStack {
-            GlassBackdrop()
-            VStack(spacing: 18) {
-                HStack {
-                    GlassIconButton(symbol: "chevron.left", label: "Back")
-                    Spacer()
-                    Text("Breastfeeding").font(.headline)
-                    Spacer()
-                    GlassIconButton(symbol: "ellipsis", label: "More")
-                }
-
-                // Live Activity hero: side, timer, segment bar.
-                VStack(spacing: 14) {
-                    HStack {
-                        Label("Feeding", systemImage: "circle.circle.fill").font(.subheadline.weight(.semibold)).foregroundStyle(Color.peach)
-                        Spacer()
-                        Text("Started \(Sample.feedStarted)").font(.subheadline).foregroundStyle(.secondary)
-                    }
-                    Text(Sample.feedTimer)
-                        .font(.system(size: 84, weight: .bold, design: .rounded))
+        NavigationStack {
+            VStack(spacing: 12) {
+                VStack(spacing: 4) {
+                    Text("Current side").font(.subheadline).foregroundStyle(.secondary)
+                    Text("\(Sample.feedSide) · \(Sample.feedTimer)")
+                        .font(.system(.largeTitle, weight: .heavy))
                         .monospacedDigit()
-                        .contentTransition(.numericText())
-                    Text("\(Sample.feedSide) side · \(Sample.feedTotalRunning) in total").font(.headline).foregroundStyle(.secondary)
-                    GeometryReader { geo in
-                        HStack(spacing: 4) {
-                            Capsule().fill(Color.peach.opacity(0.45)).frame(width: geo.size.width * 8 / 18)
-                            Capsule().fill(Color.peach)
-                        }
-                    }
-                    .frame(height: 10)
-                    HStack {
-                        Text("Right 8 min").font(.caption).foregroundStyle(.secondary)
-                        Spacer()
-                        Text("Left 10 min").font(.caption.weight(.semibold))
-                    }
                 }
+                .frame(maxWidth: .infinity)
                 .padding(22)
-                .glassEffect(.regular.tint(Color.peach.opacity(0.16)), in: .rect(cornerRadius: 36))
+                .background(Current.surface, in: .rect(cornerRadius: 22))
 
-                // The side switch as two glass halves; the current one lit.
-                GlassEffectContainer(spacing: 12) {
-                    HStack(spacing: 12) {
-                        sideButton("Left", current: true)
-                        sideButton("Right", current: false)
-                    }
-                }
-
-                VStack(alignment: .leading, spacing: 10) {
-                    Text("This session").font(.caption.weight(.semibold)).foregroundStyle(.secondary)
+                VStack(alignment: .leading, spacing: 8) {
+                    Text("This session").font(.caption.weight(.bold)).textCase(.uppercase).foregroundStyle(.secondary)
                     ForEach(Sample.segments, id: \.side) { segment in
-                        HStack {
-                            Text(segment.side)
-                            Spacer()
-                            Text(segment.minutes).monospacedDigit()
-                        }
-                        .font(.body)
+                        LabeledContent(segment.side, value: segment.minutes)
                     }
                 }
-                .widget(24)
+                .padding(14)
+                .background(Current.surfaceAlt, in: .rect(cornerRadius: 16))
 
                 Spacer()
 
-                GlassEffectContainer(spacing: 24) {
-                    HStack(spacing: 28) {
-                        control("pause.fill", "Pause", prominent: false)
-                        control("stop.fill", "Finish", prominent: true)
-                    }
+                Button {} label: { Text("Pause").foregroundStyle(Current.sageOn).fontWeight(.semibold).frame(maxWidth: .infinity, minHeight: 36) }
+                    .buttonStyle(.borderedProminent)
+                HStack(spacing: 10) {
+                    Button {} label: { Text("Switch to \(Sample.feedOtherSide)").frame(maxWidth: .infinity, minHeight: 36) }
+                        .buttonStyle(.bordered)
+                    Button {} label: { Text("Finish").foregroundStyle(Current.sageOn).fontWeight(.semibold).frame(maxWidth: .infinity, minHeight: 36) }
+                        .buttonStyle(.borderedProminent)
                 }
             }
+            .buttonBorderShape(.capsule)
+            .controlSize(.large)
+            .foregroundStyle(.primary)
             .padding(.horizontal, 16)
-            .padding(.bottom, 12)
+            .padding(.bottom, 8)
+            .background(Current.bg)
+            .navigationTitle("Breastfeeding")
+            .navigationSubtitle("Total \(Sample.feedTotalRunning) · started \(Sample.feedStarted)")
+            .toolbar {
+                ToolbarItem(placement: .topBarLeading) {
+                    Button("Back", systemImage: "chevron.left") {}
+                }
+            }
         }
-        .fontDesign(.rounded)
         .tint(.sage)
     }
-
-    private func sideButton(_ side: String, current: Bool) -> some View {
-        Button {} label: {
-            VStack(spacing: 2) {
-                Text(side).font(.title3.bold())
-                Text(current ? "Current" : "Switch").font(.caption).foregroundStyle(.secondary)
-            }
-            .frame(maxWidth: .infinity, minHeight: 64)
-        }
-        .buttonStyle(.plain)
-        .glassEffect(current ? .regular.tint(Color.peach.opacity(0.45)).interactive() : .regular.interactive(), in: .rect(cornerRadius: 24))
-    }
-
-    private func control(_ symbol: String, _ label: String, prominent: Bool) -> some View {
-        VStack(spacing: 6) {
-            Image(systemName: symbol)
-                .font(.system(size: 28, weight: .bold))
-                .frame(width: 76, height: 76)
-                .glassEffect(prominent ? .regular.tint(Color.sage.opacity(0.8)).interactive() : .regular.interactive(), in: .circle)
-            Text(label).font(.footnote.weight(.semibold)).foregroundStyle(.secondary)
-        }
-    }
 }
 
-struct GlassCharts: View {
+struct NativeCharts: View {
+    @State private var type: ChartType = .sleep
+    @State private var range: ChartRange = .seven
+
     var body: some View {
-        ZStack {
-            GlassBackdrop()
+        NavigationStack {
             ScrollView {
-                VStack(alignment: .leading, spacing: 16) {
-                    HStack {
-                        GlassIconButton(symbol: "chevron.left", label: "Back")
-                        Spacer()
-                        GlassIconButton(symbol: "plus", label: "Add weight")
+                VStack(alignment: .leading, spacing: 12) {
+                    Picker("Chart", selection: $type) {
+                        ForEach(ChartType.allCases) { Text($0.rawValue).tag($0) }
                     }
-                    Text("Charts").font(.largeTitle.bold())
+                    .pickerStyle(.segmented)
 
-                    GlassEffectContainer(spacing: 6) {
-                        HStack(spacing: 6) {
-                            ForEach(ChartType.allCases) { type in
-                                Text(type.rawValue)
-                                    .font(.subheadline.weight(.semibold))
-                                    .foregroundStyle(type == .sleep ? .primary : .secondary)
-                                    .frame(maxWidth: .infinity, minHeight: 40)
-                                    .glassEffect(type == .sleep ? .regular.tint(Color.sage.opacity(0.55)) : .regular, in: .capsule)
-                            }
+                    VStack(alignment: .leading, spacing: 12) {
+                        HStack(alignment: .firstTextBaseline) {
+                            Text("Sleep").font(.headline)
+                            Spacer()
+                            Text("avg \(Sample.sleepAverage)").font(.subheadline).foregroundStyle(.secondary)
                         }
-                    }
-
-                    VStack(alignment: .leading, spacing: 4) {
-                        Label("Sleep · daily average", systemImage: "moon.zzz.fill").font(.subheadline.weight(.semibold)).foregroundStyle(Color.sage)
-                        Text(Sample.sleepAverage).font(.system(size: 44, weight: .bold, design: .rounded)).monospacedDigit()
-                        Text(Sample.sleepRange).font(.subheadline).foregroundStyle(.secondary)
-                    }
-                    .widget(28)
-
-                    VStack(alignment: .leading, spacing: 14) {
-                        HStack(spacing: 6) {
-                            ForEach(ChartRange.allCases) { range in
-                                Text(range.rawValue)
-                                    .font(.caption.weight(.semibold))
-                                    .padding(.horizontal, 12).padding(.vertical, 6)
-                                    .glassEffect(range == .seven ? .regular.tint(Color.sage.opacity(0.55)) : .regular, in: .capsule)
-                            }
+                        Picker("Range", selection: $range) {
+                            ForEach(ChartRange.allCases) { Text($0.rawValue).tag($0) }
                         }
-                        SleepBars(tint: .sage, average: true).frame(height: 240)
+                        .pickerStyle(.segmented)
+                        SleepBars(tint: .sage).frame(height: 220)
                     }
-                    .widget(28)
-
-                    HStack(spacing: 12) {
-                        mini("Longest", "15h 6m", "Tue, Dec 2")
-                        mini("Shortest", "13h 24m", "Thu, Dec 4")
-                    }
+                    .padding(16)
+                    .background(Current.surface, in: .rect(cornerRadius: 22))
                 }
                 .padding(.horizontal, 16)
             }
+            .background(Current.bg)
+            .navigationTitle("Charts")
+            .toolbar {
+                ToolbarItem(placement: .topBarLeading) {
+                    Button("Back", systemImage: "chevron.left") {}
+                }
+                ToolbarItem(placement: .topBarTrailing) {
+                    Button("Add weight", systemImage: "plus") {}
+                }
+            }
         }
-        .fontDesign(.rounded)
         .tint(.sage)
-    }
-
-    private func mini(_ label: String, _ value: String, _ day: String) -> some View {
-        VStack(alignment: .leading, spacing: 2) {
-            Text(label).font(.caption.weight(.semibold)).foregroundStyle(.secondary)
-            Text(value).font(.title3.bold()).monospacedDigit()
-            Text(day).font(.caption).foregroundStyle(.secondary)
-        }
-        .widget(22)
     }
 }

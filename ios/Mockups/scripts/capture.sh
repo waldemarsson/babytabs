@@ -39,4 +39,4 @@ for direction in A B C; do
 done
 
 swift "$here/scripts/sheet.swift" "$out" "$out/comparison.png" \
-  "A · System=A,B · Glass=B,C · Journal=C" "Today=today,Breastfeed=breastfeed,Charts=charts"
+  "A′ · System (compact)=A,B′ · Current (native)=B,C′ · Timeline-first=C" "Today=today,Breastfeed=breastfeed,Charts=charts"

@@ -5,11 +5,15 @@ screens (Today, a running Breastfeed, Charts), so you can compare them side by s
 It's an exploration. The mockups use static sample data (one baby, two caregivers, a Saturday
 frozen at 14:30) and never call the API.
 
+All three put density first. Today's first screen shows at least what the current app shows,
+without scrolling: the status of all four tracked kinds, the day summary, the development note
+and the timeline (all 8 sample rows). The directions differ in iOS idiom and navigation:
+
 | Direction | Idiom | Charts reached by | Logging reached by |
 |---|---|---|---|
-| A · System | Apple Health / Settings: inset grouped lists, large titles | Liquid Glass tab bar | `+` menu → sheets with detents |
-| B · Glass | Liquid Glass widgets, Live Activity-style hero | Glass button on Today (push) | Floating glass quick-log bar |
-| C · Journal | Fitness / Journal: rings, the timeline as the main content | Day / Trends switch in the nav bar | Persistent Maps-style bottom sheet |
+| A′ · System, compact | Health / Settings: compact inset grouped list, inline title | Liquid Glass tab bar | `+` toolbar menu → sheets |
+| B′ · Current, made native | Today's cards and sage/peach palette, SF Pro and system controls | Glass button in Today's header (push) | The status tiles (one tap), as today |
+| C′ · Timeline-first | Status strip above a timeline, system category colors | Day / Trends switch in the nav bar | Bottom toolbar, one button per kind |
 
 The mockups live in their own Xcode project (`BabyTabsMockups.xcodeproj`, bundle id
 `com.narvallabs.babytabs.mockups`). `ios/BabyTabs.xcodeproj`, its scheme, its tests and CI's `ios`
