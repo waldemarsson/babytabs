@@ -54,7 +54,9 @@ codes, and runs them serially, a minute apart for the request-code rate limit, w
 test last. Result bundles go to `RESULTS_DIR` (default: a new temp directory per run) and the script
 prints the path; a re-run replaces only its own bundles there. Set `BABYTABS_PORT` (read by `docker-compose.yml` too) when 8080 is taken.
 `ios/scripts/seed-today.sh` seeds a household with two caregivers and a busy yesterday and today,
-for comparing the app's Today with the PWA's on the same data.
+for comparing the app's Today with the PWA's on the same data. `ios/scripts/seed-charts.sh` does the same for
+Charts (weights and 30 days of sleeps and breastfeeds); `E2EChartsTests.testSeededCharts` screenshots
+that account when `TEST_RUNNER_BABYTABS_CHARTS_SEED_EMAIL` names it.
 
 ## Deploy
 

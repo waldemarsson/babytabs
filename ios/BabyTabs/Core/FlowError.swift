@@ -22,6 +22,8 @@ enum FlowError: Error, Equatable {
     case breastfeedGone
     /// I6: the edited or deleted event is gone (deleted elsewhere): Today refreshes, nothing shown.
     case eventGone
+    /// I7: the server's 200–30000 g and birth-date…today rules for a logged weight.
+    case weightOutOfRange, weightDateOutOfRange
     /// I6: a field the server rejected with a message the app has no copy for (a segment outside
     /// the baby's days, a sleep ending before it starts), shown as the server wrote it.
     case rejected(String)
@@ -96,6 +98,8 @@ enum FlowError: Error, Equatable {
         case .failed(status: let status?): "Something went wrong (\(status))"
         case .failed(status: nil): "Something went wrong"
         case .rejected(let message): LocalizedStringKey(message)
+        case .weightOutOfRange: "Enter a weight between 200 and 30 000 g."
+        case .weightDateOutOfRange: "The date must be between the birth date and today."
         case .signedOut, .conflict, .doseAlreadyLogged, .breastfeedAlreadyRunning, .breastfeedGone, .eventGone: nil
         }
     }

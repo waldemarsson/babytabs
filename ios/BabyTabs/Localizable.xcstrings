@@ -33,6 +33,22 @@
         }
       }
     },
+    "%@ g" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ g"
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ g"
+          }
+        }
+      }
+    },
     "%@ is feeding" : {
       "localizations" : {
         "en" : {
@@ -173,6 +189,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%@ –"
+          }
+        }
+      }
+    },
+    "%@: %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@: %2$@"
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@: %2$@"
           }
         }
       }
@@ -481,6 +513,22 @@
         }
       }
     },
+    "+ Add weight" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "+ Add weight"
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "+ Lägg till vikt"
+          }
+        }
+      }
+    },
     "1 feed" : {
       "localizations" : {
         "en" : {
@@ -509,6 +557,54 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "1 tupplur"
+          }
+        }
+      }
+    },
+    "30 days" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "30 days"
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "30 dagar"
+          }
+        }
+      }
+    },
+    "7 days" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "7 days"
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "7 dagar"
+          }
+        }
+      }
+    },
+    "90 days" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "90 days"
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "90 dagar"
           }
         }
       }
@@ -785,6 +881,22 @@
         }
       }
     },
+    "Back to Charts" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Back to Charts"
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tillbaka till Diagram"
+          }
+        }
+      }
+    },
     "Back to Today" : {
       "localizations" : {
         "en" : {
@@ -897,6 +1009,38 @@
         }
       }
     },
+    "Breastfeeding (Charts)" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Breastfeeding"
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Amning"
+          }
+        }
+      }
+    },
+    "Breastfeeding minutes per day" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Breastfeeding minutes per day"
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Amningsminuter per dag"
+          }
+        }
+      }
+    },
     "Can't reach BabyTabs" : {
       "localizations" : {
         "en" : {
@@ -941,6 +1085,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Ändra starttid"
+          }
+        }
+      }
+    },
+    "Chart type" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Chart type"
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Diagramtyp"
           }
         }
       }
@@ -1041,6 +1201,38 @@
         }
       }
     },
+    "Completed sessions in this range will show up here as a daily chart." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Completed sessions in this range will show up here as a daily chart."
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Avslutade pass i det här intervallet visas här som ett dagligt diagram."
+          }
+        }
+      }
+    },
+    "Completed sleeps in this range will show up here as a daily chart." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Completed sleeps in this range will show up here as a daily chart."
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Avslutad sömn i det här intervallet visas här som ett dagligt diagram."
+          }
+        }
+      }
+    },
     "Continue" : {
       "localizations" : {
         "en" : {
@@ -1089,6 +1281,38 @@
         }
       }
     },
+    "Could not load the breastfeeding history." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Could not load the breastfeeding history."
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kunde inte ladda amningshistoriken."
+          }
+        }
+      }
+    },
+    "Could not load the sleep history." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Could not load the sleep history."
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kunde inte ladda sömnhistoriken."
+          }
+        }
+      }
+    },
     "Create a new household" : {
       "localizations" : {
         "en" : {
@@ -1133,6 +1357,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Egen mängd"
+          }
+        }
+      }
+    },
+    "Date" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Date"
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Datum"
           }
         }
       }
@@ -1437,6 +1677,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Ange en giltig e-postadress."
+          }
+        }
+      }
+    },
+    "Enter a weight between 200 and 30 000 g." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Enter a weight between 200 and 30 000 g."
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ange en vikt mellan 200 och 30 000 g."
           }
         }
       }
@@ -1793,6 +2049,22 @@
         }
       }
     },
+    "Loading…" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Loading…"
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Laddar…"
+          }
+        }
+      }
+    },
     "Log an amount in ml" : {
       "localizations" : {
         "en" : {
@@ -1869,6 +2141,38 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Logga ut"
+          }
+        }
+      }
+    },
+    "Log weight" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Log weight"
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Logga vikt"
+          }
+        }
+      }
+    },
+    "Log your baby's weight to start tracking growth over time." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Log your baby's weight to start tracking growth over time."
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Logga ditt barns vikt för att börja följa tillväxten över tid."
           }
         }
       }
@@ -1953,6 +2257,22 @@
         }
       }
     },
+    "No breastfeeding sessions yet" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No breastfeeding sessions yet"
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Inga amningspass än"
+          }
+        }
+      }
+    },
     "No household has that code. Check it and try again." : {
       "localizations" : {
         "en" : {
@@ -1965,6 +2285,38 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Inget hushåll har den koden. Kontrollera den och försök igen."
+          }
+        }
+      }
+    },
+    "No sleep logged yet" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No sleep logged yet"
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ingen sömn loggad än"
+          }
+        }
+      }
+    },
+    "No weights yet" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No weights yet"
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Inga vikter än"
           }
         }
       }
@@ -2513,6 +2865,22 @@
         }
       }
     },
+    "Sleep per day" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sleep per day"
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sömn per dag"
+          }
+        }
+      }
+    },
     "Small Both" : {
       "localizations" : {
         "en" : {
@@ -2785,6 +3153,22 @@
         }
       }
     },
+    "The date must be between the birth date and today." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The date must be between the birth date and today."
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Datumet måste vara mellan födelsedatumet och idag."
+          }
+        }
+      }
+    },
     "The start time can't be in the future." : {
       "localizations" : {
         "en" : {
@@ -3037,6 +3421,70 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Vi mejlar dig en kod – inget lösenord behövs."
+          }
+        }
+      }
+    },
+    "Weight" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Weight"
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vikt"
+          }
+        }
+      }
+    },
+    "Weight (g)" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Weight (g)"
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vikt (g)"
+          }
+        }
+      }
+    },
+    "Weight logged" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Weight logged"
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vikt loggad"
+          }
+        }
+      }
+    },
+    "Weight over time" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Weight over time"
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vikt över tid"
           }
         }
       }

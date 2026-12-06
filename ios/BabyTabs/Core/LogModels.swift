@@ -156,3 +156,17 @@ nonisolated enum DiaperRules {
         return open && !trimmed.isEmpty ? trimmed : nil
     }
 }
+
+nonisolated enum WeightRules {
+    /// ASCII digits only, at most five: the server's own range check (200–30000 g) answers
+    /// anything larger, and the backend's `int` is never overflowed.
+    static func sanitize(_ text: String) -> String {
+        String(text.filter { $0.isASCII && $0.isNumber }.prefix(5))
+    }
+
+    /// What Save would send; `nil` (Save disabled) unless a whole number above 0 (PWA `canSave`).
+    static func grams(_ text: String) -> Int? {
+        guard let grams = Int(text), grams > 0 else { return nil }
+        return grams
+    }
+}

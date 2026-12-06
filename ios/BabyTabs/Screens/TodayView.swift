@@ -1,9 +1,9 @@
 import SwiftUI
 
-/// Where Today's entry points lead. Charts and Development open a placeholder that a later
-/// milestone replaces.
+/// Where Today's entry points lead. Development opens a placeholder that a later milestone
+/// replaces.
 enum TodayDestination: Hashable {
-    case sleep, feed, breastfeed, bottle, diaper, charts, development, settings
+    case sleep, feed, breastfeed, bottle, diaper, charts, logWeight, development, settings
 }
 
 /// The hub (PWA `routes/+page.svelte`, handoff 1a "Stacked Cards"): the selected baby's day, read
@@ -68,7 +68,14 @@ struct TodayView: View {
                 case .breastfeed: BreastfeedView(store: store, format: format, backToToday: backToToday)
                 case .bottle: BottleView(store: store, format: format, backToToday: backToToday)
                 case .diaper: DiaperView(store: store, format: format, backToToday: backToToday)
-                case .charts: PlaceholderView(title: "Charts")
+                case .charts:
+                    if let baby = store.selectedBaby {
+                        ChartsView(store: store, format: format, baby: baby) { path.append(.logWeight) }
+                    }
+                case .logWeight:
+                    if let baby = store.selectedBaby {
+                        LogWeightView(store: store, format: format, baby: baby) { path = [.charts] }
+                    }
                 case .development: PlaceholderView(title: "Development")
                 case .settings: SettingsPlaceholderView(session: session)
                 }
@@ -177,6 +184,7 @@ struct TodayView: View {
                 .background(Theme.Colors.sageTintBg, in: .circle)
         }
         .accessibilityLabel(Text(label))
+        .accessibilityIdentifier("roundLink-\(destination)")
     }
 
     // MARK: Today only
