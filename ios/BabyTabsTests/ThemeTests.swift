@@ -95,3 +95,15 @@ struct ThemeTests {
         #expect(EventKind.vitaminD.tint == C.vitaminD)
     }
 }
+
+/// AC6: the diaper is the custom symbol from the asset catalog, not `humidity`.
+struct DiaperSymbolTests {
+    @MainActor @Test func diaperKindUsesTheCustomSymbol() {
+        #expect(EventKind.diaper.symbol == "diaper")
+    }
+
+    @Test func diaperSymbolLoadsAsATemplate() throws {
+        let image = try #require(UIImage(named: "diaper"))
+        #expect(image.isSymbolImage)
+    }
+}

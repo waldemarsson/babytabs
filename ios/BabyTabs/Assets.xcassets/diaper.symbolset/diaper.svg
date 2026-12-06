@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE svg PUBLIC "-//W3C//DTD SVG 1.1//EN" "http://www.w3.org/Graphics/SVG/1.1/DTD/svg11.dtd">
+<!-- A diaper seen from the front: waistband (the cut-out line), fastening tabs either side,
+     leg openings curving into the rise down to a narrow crotch. Drawn once at Regular-M; the
+     other weights and scales are derived from it. -->
+<svg version="1.1" xmlns="http://www.w3.org/2000/svg" width="3300" height="2200">
+ <g id="Notes">
+  <text id="template-version" x="18" y="1960" style="font-size:13px">Template v.3.0</text>
+ </g>
+ <g id="Guides">
+  <line id="Baseline-S" x1="263" x2="3036" y1="696" y2="696" style="fill:none;stroke:#27AAE1;stroke-width:0.5"/>
+  <line id="Capline-S" x1="263" x2="3036" y1="625.541" y2="625.541" style="fill:none;stroke:#27AAE1;stroke-width:0.5"/>
+  <line id="Baseline-M" x1="263" x2="3036" y1="1126" y2="1126" style="fill:none;stroke:#27AAE1;stroke-width:0.5"/>
+  <line id="Capline-M" x1="263" x2="3036" y1="1055.54" y2="1055.54" style="fill:none;stroke:#27AAE1;stroke-width:0.5"/>
+  <line id="Baseline-L" x1="263" x2="3036" y1="1556" y2="1556" style="fill:none;stroke:#27AAE1;stroke-width:0.5"/>
+  <line id="Capline-L" x1="263" x2="3036" y1="1485.54" y2="1485.54" style="fill:none;stroke:#27AAE1;stroke-width:0.5"/>
+  <line id="left-margin-Regular-M" x1="1400" x2="1400" y1="1030" y2="1150" style="fill:none;stroke:#00AEEF;stroke-width:0.5"/>
+  <line id="right-margin-Regular-M" x1="1494" x2="1494" y1="1030" y2="1150" style="fill:none;stroke:#00AEEF;stroke-width:0.5"/>
+ </g>
+ <g id="Symbols">
+  <g id="Regular-M" transform="matrix(1 0 0 1 1400 1126)">
+   <path fill-rule="evenodd" d="M10 -68 L84 -68 L84 -64 L90 -64 Q94 -64 94 -60 L94 -51 Q94 -47 90 -47 L84 -47 L84 -42 C72 -38 62 -24 60 -8 Q59 0 52 0 L42 0 Q35 0 34 -8 C32 -24 22 -38 10 -42 L10 -47 L4 -47 Q0 -47 0 -51 L0 -60 Q0 -64 4 -64 L10 -64 Z M15 -59 L15 -54.5 L79 -54.5 L79 -59 Z"/>
+  </g>
+ </g>
+</svg>

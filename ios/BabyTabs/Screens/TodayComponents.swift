@@ -9,9 +9,15 @@ extension EventKind {
         case .sleep: "moon.zzz"
         case .bottle: "waterbottle"
         case .breastfeed: "circle.circle"
-        case .diaper: "humidity"
+        // A custom symbol (`Assets.xcassets/diaper.symbolset`): SF Symbols has no diaper.
+        case .diaper: "diaper"
         case .vitaminD: "sun.max"
         }
+    }
+
+    /// The kind's glyph; the diaper comes from the asset catalog.
+    var image: Image {
+        self == .diaper ? Image(symbol) : Image(systemName: symbol)
     }
 
     var tint: Color {
@@ -134,7 +140,7 @@ private struct StatusTile: View {
                 if pending {
                     ProgressView().controlSize(.small).tint(primary ? Theme.Colors.sageTextOn : Theme.Colors.textPrimary)
                 } else {
-                    Image(systemName: symbol)
+                    (symbol == EventKind.diaper.symbol ? EventKind.diaper.image : Image(systemName: symbol))
                         .font(.system(size: 13))
                         .foregroundStyle(primary ? Theme.Colors.sageTextOn : tint)
                 }
@@ -196,10 +202,10 @@ struct SummaryCard: View {
         case .sleep: ("moon.zzz", Theme.Colors.sage, "Sleep", format.naps(totals.sleepCount), format.sleepTotal(minutes: totals.sleepMinutes))
         // The whole day's feeds, whatever the method: the bottle glyph, as in the PWA.
         case .feed: ("waterbottle", Theme.Colors.peach, "Feed", format.feeds(totals.feedCount), format.feedTotal(totals))
-        case .diapers: ("humidity", Theme.Colors.textSecondary, "Diapers", format.diaperBreakdown(diaperCounts), String(diaperCounts.total))
+        case .diapers: (EventKind.diaper.symbol, Theme.Colors.textSecondary, "Diapers", format.diaperBreakdown(diaperCounts), String(diaperCounts.total))
         }
         return HStack(spacing: 8) {
-            Image(systemName: symbol).font(.system(size: 12)).foregroundStyle(tint).frame(width: 16)
+            (symbol == EventKind.diaper.symbol ? EventKind.diaper.image : Image(systemName: symbol)).font(.system(size: 12)).foregroundStyle(tint).frame(width: 16)
             Text(label).font(Theme.Fonts.caption).foregroundStyle(Theme.Colors.textSecondary)
             Text(verbatim: breakdown)
                 .font(Theme.Fonts.meta)
@@ -342,7 +348,7 @@ struct TimelineList: View {
     }
 
     private func icon(_ kind: EventKind) -> some View {
-        Image(systemName: kind.symbol)
+        kind.image
             .font(.system(size: 12))
             .foregroundStyle(kind.tint)
             .frame(width: 26, height: 26)
