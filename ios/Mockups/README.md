@@ -1,11 +1,11 @@
 # BabyTabs design mockups
 
-Three iOS-native dark-theme directions for BabyTabs, each built in SwiftUI on the same three
+Four iOS-native dark-theme directions for BabyTabs, each built in SwiftUI on the same three
 screens (Today, a running Breastfeed, Charts), so you can compare them side by side and pick one.
 It's an exploration. The mockups use static sample data (one baby, two caregivers, a Saturday
 frozen at 14:30) and never call the API.
 
-All three put density first. Today's first screen shows at least what the current app shows,
+All four put density first. Today's first screen shows at least what the current app shows,
 without scrolling: the status of all four tracked kinds, the day summary, the development note
 and the timeline (all 8 sample rows). The directions differ in iOS idiom and navigation:
 
@@ -14,6 +14,7 @@ and the timeline (all 8 sample rows). The directions differ in iOS idiom and nav
 | A′ · System, compact | Health / Settings: compact inset grouped list, inline title | Liquid Glass tab bar | `+` toolbar menu → sheets |
 | B′ · Current, made native | Today's cards and sage/peach palette, SF Pro and system controls | Glass button in Today's header (push) | The status tiles (one tap), as today |
 | C′ · Timeline-first | Status strip above a timeline, system category colors | Day / Trends switch in the nav bar | Bottom toolbar, one button per kind |
+| D · B′ × C′ | B′'s header, development card and two-line status cards; C′'s timeline and toned-down category colors | Trends icon in Today's header (push) | Glass quick-action bar at the bottom; a running feed opens in a drawer |
 
 The mockups live in their own Xcode project (`BabyTabsMockups.xcodeproj`, bundle id
 `com.narvallabs.babytabs.mockups`). `ios/BabyTabs.xcodeproj`, its scheme, its tests and CI's `ios`
@@ -25,7 +26,7 @@ Needs Xcode 27 with an iOS 27 runtime and an `iPhone 17` device type. Each scrip
 simulator and deletes it on exit.
 
 ```bash
-# The nine mockups and the 3×3 comparison sheet: A-today.png … C-charts.png, comparison.png
+# The twelve mockups and the 4×3 comparison sheet: A-today.png … D-charts.png, comparison.png
 ios/Mockups/scripts/capture.sh <output-dir>
 
 # The current app on the same screens, from seeded data: current-*.png and baseline.png
@@ -39,4 +40,4 @@ and removes it on exit. The same limits as the e2e tests apply: run it from 04:0
 and at least a minute after any other sign-in run.
 
 To browse the mockups by hand, run the `BabyTabsMockups` scheme. Without launch arguments, it
-opens a list of all nine. `-direction A|B|C -screen today|breastfeed|charts` opens one of them.
+opens a list of them all. `-direction A|B|C|D -screen today|breastfeed|charts` opens one of them.

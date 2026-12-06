@@ -191,24 +191,26 @@ struct JournalHome: View {
     }
 }
 
-/// The running feed, a medium sheet over the timeline; it closes when the feed finishes.
-private struct JournalFeed: View {
+/// The running feed, a medium sheet over the timeline (C′, D); it closes when the feed finishes.
+struct JournalFeed: View {
+    var tint: Color = .orange
+
     var body: some View {
         VStack(spacing: 16) {
             HStack {
-                Label("Breastfeeding", systemImage: Sample.Kind.breastfeed.symbol).font(.headline).foregroundStyle(.orange)
+                Label("Breastfeeding", systemImage: Sample.Kind.breastfeed.symbol).font(.headline).foregroundStyle(tint)
                 Spacer()
                 Text("Started \(Sample.feedStarted)").font(.subheadline).foregroundStyle(.secondary)
             }
             HStack(spacing: 20) {
                 ZStack {
-                    Circle().stroke(Color.orange.opacity(0.2), lineWidth: 14)
+                    Circle().stroke(tint.opacity(0.2), lineWidth: 14)
                     // Right 8 of 18 minutes, then Left 10: the ring split by side.
-                    Circle().trim(from: 0, to: 8 / 18.0).stroke(Color.orange.opacity(0.5), style: StrokeStyle(lineWidth: 14, lineCap: .butt)).rotationEffect(.degrees(-90))
-                    Circle().trim(from: 8.2 / 18.0, to: 1).stroke(Color.orange, style: StrokeStyle(lineWidth: 14, lineCap: .round)).rotationEffect(.degrees(-90))
+                    Circle().trim(from: 0, to: 8 / 18.0).stroke(tint.opacity(0.5), style: StrokeStyle(lineWidth: 14, lineCap: .butt)).rotationEffect(.degrees(-90))
+                    Circle().trim(from: 8.2 / 18.0, to: 1).stroke(tint, style: StrokeStyle(lineWidth: 14, lineCap: .round)).rotationEffect(.degrees(-90))
                     VStack(spacing: 0) {
                         Text(Sample.feedTimer).font(.system(.title, weight: .bold)).monospacedDigit()
-                        Text("\(Sample.feedSide) side").font(.caption.weight(.semibold)).foregroundStyle(.orange)
+                        Text("\(Sample.feedSide) side").font(.caption.weight(.semibold)).foregroundStyle(tint)
                     }
                 }
                 .frame(width: 140, height: 140)
@@ -216,7 +218,7 @@ private struct JournalFeed: View {
                     Text("THIS SESSION").font(.caption.weight(.bold)).foregroundStyle(.secondary)
                     ForEach(Sample.segments, id: \.side) { segment in
                         HStack {
-                            Circle().fill(segment.side == "Left" ? Color.orange : Color.orange.opacity(0.5)).frame(width: 8, height: 8)
+                            Circle().fill(segment.side == "Left" ? tint : tint.opacity(0.5)).frame(width: 8, height: 8)
                             Text(segment.side)
                             Spacer()
                             Text(segment.minutes).monospacedDigit().foregroundStyle(.secondary)
@@ -240,7 +242,7 @@ private struct JournalFeed: View {
                     .buttonStyle(.borderedProminent)
             }
             .controlSize(.large)
-            .tint(.orange)
+            .tint(tint)
             Spacer(minLength: 0)
         }
         .padding(.horizontal, 18)

@@ -1,7 +1,7 @@
 import SwiftUI
 
-/// Launch with `-direction A|B|C -screen today|breastfeed|charts` (UserDefaults argument domain) to
-/// open one mockup full screen, as `scripts/capture.sh` does; without them a picker lists all nine.
+/// Launch with `-direction A|B|C|D -screen today|breastfeed|charts` (UserDefaults argument domain) to
+/// open one mockup full screen, as `scripts/capture.sh` does; without them a picker lists them all.
 @main
 struct MockupsApp: App {
     var body: some Scene {
@@ -31,6 +31,9 @@ struct Mockup: View {
         case ("C", "today"): JournalHome()
         case ("C", "breastfeed"): JournalHome(feedRunning: true)
         case ("C", "charts"): JournalHome(mode: .trends)
+        case ("D", "today"): HybridToday()
+        case ("D", "breastfeed"): HybridToday(feedRunning: true)
+        case ("D", "charts"): NativeCharts(tint: Sample.Kind.sleep.soft)
         default: Text(verbatim: "Unknown mockup \(direction)-\(screen)")
         }
     }
@@ -40,7 +43,7 @@ private struct MockupPicker: View {
     var body: some View {
         NavigationStack {
             List {
-                ForEach([("A", "A′ · System, compact"), ("B", "B′ · Current, made native"), ("C", "C′ · Timeline-first")], id: \.0) { direction, name in
+                ForEach([("A", "A′ · System, compact"), ("B", "B′ · Current, made native"), ("C", "C′ · Timeline-first"), ("D", "D · B′ × C′")], id: \.0) { direction, name in
                     Section(name) {
                         ForEach(["today", "breastfeed", "charts"], id: \.self) { screen in
                             NavigationLink(screen.capitalized) {

@@ -5,7 +5,7 @@ import SwiftUI
 // button styles, tighter spacing. The smallest change from the shipping app.
 
 /// The shipping app's tokens (`ios/BabyTabs/Theme/Theme.swift`), copied: the mockups don't link it.
-private enum Current {
+enum Current {
     static let bg = Color(red: 0x15 / 255, green: 0x17 / 255, blue: 0x1a / 255)
     static let surface = Color(red: 0x1e / 255, green: 0x21 / 255, blue: 0x24 / 255)
     static let surfaceAlt = Color(red: 0x26 / 255, green: 0x2a / 255, blue: 0x2e / 255)
@@ -22,7 +22,7 @@ private enum Current {
     }
 }
 
-private struct GlassIconButton: View {
+struct GlassIconButton: View {
     let symbol: String
     let label: String
 
@@ -247,6 +247,7 @@ struct NativeBreastfeed: View {
 }
 
 struct NativeCharts: View {
+    var tint: Color = .sage
     @State private var type: ChartType = .sleep
     @State private var range: ChartRange = .seven
 
@@ -269,7 +270,7 @@ struct NativeCharts: View {
                             ForEach(ChartRange.allCases) { Text($0.rawValue).tag($0) }
                         }
                         .pickerStyle(.segmented)
-                        SleepBars(tint: .sage).frame(height: 220)
+                        SleepBars(tint: tint).frame(height: 220)
                     }
                     .padding(16)
                     .background(Current.surface, in: .rect(cornerRadius: 22))

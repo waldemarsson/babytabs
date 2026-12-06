@@ -1,10 +1,10 @@
 #!/usr/bin/env bash
-# Builds the mockup app, captures all nine mockups on a fresh iPhone 17 simulator (dark, status bar
-# at 14:30 like the sample data) and assembles the 3×3 comparison sheet.
+# Builds the mockup app, captures all twelve mockups on a fresh iPhone 17 simulator (dark, status bar
+# at 14:30 like the sample data) and assembles the 4×3 comparison sheet.
 #
 #   ios/Mockups/scripts/capture.sh <output-dir>
 #
-# Writes <A|B|C>-<today|breastfeed|charts>.png and comparison.png to <output-dir>. Creates its own
+# Writes <A|B|C|D>-<today|breastfeed|charts>.png and comparison.png to <output-dir>. Creates its own
 # simulator and deletes it on exit. Needs Xcode 27 with an iOS 27 runtime.
 set -euo pipefail
 
@@ -27,7 +27,7 @@ xcodebuild build -project "$here/BabyTabsMockups.xcodeproj" -scheme BabyTabsMock
   -destination "platform=iOS Simulator,id=$udid" -derivedDataPath "$derived" -quiet
 xcrun simctl install "$udid" "$derived/Build/Products/Debug-iphonesimulator/BabyTabsMockups.app"
 
-for direction in A B C; do
+for direction in A B C D; do
   for screen in today breastfeed charts; do
     xcrun simctl terminate "$udid" "$bundle" >/dev/null 2>&1 || true
     xcrun simctl launch "$udid" "$bundle" -direction "$direction" -screen "$screen" >/dev/null
@@ -39,4 +39,4 @@ for direction in A B C; do
 done
 
 swift "$here/scripts/sheet.swift" "$out" "$out/comparison.png" \
-  "A′ · System (compact)=A,B′ · Current (native)=B,C′ · Timeline-first=C" "Today=today,Breastfeed=breastfeed,Charts=charts"
+  "A′ · System (compact)=A,B′ · Current (native)=B,C′ · Timeline-first=C,D · B′ × C′=D" "Today=today,Breastfeed=breastfeed,Charts=charts"
