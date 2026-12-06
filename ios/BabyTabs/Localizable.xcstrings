@@ -4065,6 +4065,1862 @@
         }
       }
     },
+    "development.blockAria" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "What is changing this week"
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vad som förändras den här veckan"
+          }
+        }
+      }
+    },
+    "development.monthLabel %lld" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Month %lld"
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Månad %lld"
+          }
+        }
+      }
+    },
+    "development.notes.month12.body" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A year in, the range between babies is at its widest — some walk and have a word, others do neither, and both are ordinary. What they share is intent: they want something specific and will let you know. Comparing is the least useful thing available."
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Efter ett år är spridningen mellan barn som störst — några går och har ett ord, andra gör ingetdera, och båda är vanliga. Det de delar är avsikt: de vill ha något bestämt och låter dig veta det. Att jämföra är det minst användbara som finns att göra."
+          }
+        }
+      }
+    },
+    "development.notes.month12.name" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The first birthday"
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ettårsdagen"
+          }
+        }
+      }
+    },
+    "development.notes.month13.body" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Walking arrives somewhere inside a very wide window, and the first steps are usually a stagger between two people. Hands go up for balance rather than for help. Shoes are for outside; indoors, bare feet do more."
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gåendet kommer någonstans i ett mycket brett spann, och de första stegen är oftast ett vinglande mellan två personer. Händerna går upp för balans, inte för hjälp. Skor är för utomhus; inomhus gör bara fötter mer nytta."
+          }
+        }
+      }
+    },
+    "development.notes.month13.name" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "First steps"
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "De första stegen"
+          }
+        }
+      }
+    },
+    "development.notes.month14.body" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A handful of words start meaning the same thing every time, even when they only half sound like words. Understanding stays far ahead of speaking. Repeating back what they meant, in full, does the work."
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "En handfull ord börjar betyda samma sak varje gång, även när de bara halvt låter som ord. Förståelsen ligger fortfarande långt före talet. Att upprepa tillbaka vad hen menade, i sin helhet, är det som gör jobbet."
+          }
+        }
+      }
+    },
+    "development.notes.month14.name" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Words with meaning"
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ord som betyder"
+          }
+        }
+      }
+    },
+    "development.notes.month15.body" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Things start being brought to you — a stone, a sock, something unidentifiable. The point is the sharing rather than the object. Receiving it properly is the whole game."
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Saker börjar bäras fram till dig — en sten, en strumpa, något oidentifierbart. Poängen är delandet, inte föremålet. Att ta emot ordentligt är hela leken."
+          }
+        }
+      }
+    },
+    "development.notes.month15.name" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Showing and sharing"
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Visar och delar"
+          }
+        }
+      }
+    },
+    "development.notes.month16.body" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Anything with a height tends to become a route around now. Judgement lags a long way behind ability at this stage. Rearranging what is climbable is easier than watching constantly."
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Allt med en höjd brukar bli en väg upp vid den här tiden. Omdömet ligger långt efter förmågan i det här skedet. Att möblera om det klättringsbara är lättare än att titta oavbrutet."
+          }
+        }
+      }
+    },
+    "development.notes.month16.name" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Climbing everything"
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Klättrar överallt"
+          }
+        }
+      }
+    },
+    "development.notes.month17.body" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "An empty cup starts getting drunk from, a phone talked into. Pretending means holding one thing in mind while looking at another, which is new. Joining in beats correcting."
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "En tom kopp börjar drickas ur, en telefon pratas i. Att låtsas kräver att hålla en sak i huvudet medan man tittar på en annan, och det är nytt. Att haka på är bättre än att rätta."
+          }
+        }
+      }
+    },
+    "development.notes.month17.name" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pretend begins"
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Låtsasleken börjar"
+          }
+        }
+      }
+    },
+    "development.notes.month18.body" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Around eighteen months most children have words that mean the same thing each time and understand a good many more, and BVC looks at language, play and contact at this visit. Play turns pretend, and the will arrives alongside it. Knowing what you want before you can say it is frustrating, and it shows."
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Runt arton månader har de flesta ord som betyder samma sak varje gång och förstår betydligt fler, och BVC tittar på språk, lek och kontakt vid det här besöket. Leken blir låtsaslek, och viljan kommer samtidigt. Att veta vad man vill innan man kan säga det är frustrerande, och det märks."
+          }
+        }
+      }
+    },
+    "development.notes.month18.name" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Words and a will"
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ord och egen vilja"
+          }
+        }
+      }
+    },
+    "development.notes.month19.body" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Feelings arrive at full size with no way to explain them. Waiting it out nearby tends to work better than reasoning through it. It passes faster with company than with instruction."
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Känslorna kommer i full storlek utan något sätt att förklara dem. Att vänta ut det i närheten fungerar oftast bättre än att resonera sig igenom det. Det går över fortare med sällskap än med instruktioner."
+          }
+        }
+      }
+    },
+    "development.notes.month19.name" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Big feelings"
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Stora känslor"
+          }
+        }
+      }
+    },
+    "development.notes.month20.body" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Two words start arriving as a pair — more milk, daddy shoe. This is grammar starting rather than vocabulary merely growing. Expanding it back into a full sentence is the useful reply."
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Två ord börjar komma som ett par — mer mjölk, pappa sko. Det här är grammatik som startar, inte bara ordförråd som växer. Att bygga ut det till en hel mening är det användbara svaret."
+          }
+        }
+      }
+    },
+    "development.notes.month20.name" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Two words together"
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Två ord ihop"
+          }
+        }
+      }
+    },
+    "development.notes.month21.body" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Shoes, spoons, zips — all of it becomes something to attempt alone, badly and slowly. Building in time for the attempt saves the argument. Help offered before it is wanted is usually refused."
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Skor, skedar, blixtlås — allt blir något att försöka med själv, dåligt och långsamt. Att lägga in tid för försöket sparar bråket. Hjälp som erbjuds innan den efterfrågas avvisas oftast."
+          }
+        }
+      }
+    },
+    "development.notes.month21.name" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Doing it themselves"
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gör det själv"
+          }
+        }
+      }
+    },
+    "development.notes.month22.body" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Other children start getting watched closely, and played alongside rather than with. Sharing is genuinely beyond them for a while yet. Two of the same thing prevents most of the trouble."
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Andra barn börjar iakttas noga, och lekas bredvid snarare än med. Att dela med sig ligger fortfarande utanför räckhåll ett tag till. Två likadana saker förebygger det mesta."
+          }
+        }
+      }
+    },
+    "development.notes.month22.name" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Other children"
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Andra barn"
+          }
+        }
+      }
+    },
+    "development.notes.month23.body" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Things start being put in order — by size, by colour, by some rule of their own. Interrupting a sequence halfway is a real grievance. Letting it finish is usually quicker than the alternative."
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Saker börjar sättas i ordning — efter storlek, efter färg, efter någon egen regel. Att bli avbruten mitt i en sekvens är en verklig oförrätt. Att låta den bli klar går oftast fortare än alternativet."
+          }
+        }
+      }
+    },
+    "development.notes.month23.name" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sorting and stacking"
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sorterar och staplar"
+          }
+        }
+      }
+    },
+    "development.notes.month24.body" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Two years in, sentences are forming, pretend play has plots, and opinions are firm. From here the changes come slower and less on a schedule, which is where this list stops. What follows is better measured in months than in weeks."
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Efter två år börjar meningarna komma, låtsasleken har handling och åsikterna är bestämda. Härifrån går förändringarna långsammare och mindre efter schema, och det är där den här listan slutar. Det som följer mäts bättre i månader än i veckor."
+          }
+        }
+      }
+    },
+    "development.notes.month24.name" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Two years old"
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Två år"
+          }
+        }
+      }
+    },
+    "development.notes.week0.body" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The first days are mostly sleep, warmth and skin. Your baby sees best at about the distance between your face and theirs when you are holding them, and already treats your voice as something familiar. Nothing here needs practising."
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "De första dygnen är mest sömn, värme och hud. Din bebis ser skarpast på ungefär det avstånd som finns mellan era ansikten när du håller hen, och känner redan igen din röst. Ingenting här behöver övas."
+          }
+        }
+      }
+    },
+    "development.notes.week0.name" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The first days"
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "De första dygnen"
+          }
+        }
+      }
+    },
+    "development.notes.week1.body" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Smell does much of the work this early — your baby knows yours long before they can see you clearly. Sounds startle easily and settle just as quickly when they are held. Being close is the whole of it right now."
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Doften gör mycket av jobbet så här tidigt — din bebis känner din långt innan hen ser dig tydligt. Ljud skrämmer lätt och lugnar sig lika snabbt i famnen. Att vara nära är hela grejen just nu."
+          }
+        }
+      }
+    },
+    "development.notes.week1.name" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Skin and smell"
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hud och doft"
+          }
+        }
+      }
+    },
+    "development.notes.week10.body" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Somewhere in here the hands find each other in the middle and get inspected like something new. Bringing them together is a step towards bringing them to a toy. It needs no encouraging — it arrives on its own."
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Någon gång nu hittar händerna varandra på mitten och blir granskade som något nytt. Att föra ihop dem är ett steg mot att föra dem till en leksak. Det behöver inte uppmuntras — det kommer av sig självt."
+          }
+        }
+      }
+    },
+    "development.notes.week10.name" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hands find each other"
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Händerna möts"
+          }
+        }
+      }
+    },
+    "development.notes.week11.body" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A sound off to one side starts turning the head rather than only the eyes. It is slow at first, and often aimed at the wrong place. Talking from wherever you happen to be gives it something to work with."
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ett ljud från sidan börjar vrida huvudet och inte bara ögonen. Det går långsamt i början, och hamnar ofta lite fel. Att prata därifrån du råkar stå ger något att öva mot."
+          }
+        }
+      }
+    },
+    "development.notes.week11.name" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sound gets direction"
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ljud får riktning"
+          }
+        }
+      }
+    },
+    "development.notes.week12.body" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "On their stomach the head starts coming up and staying up for a moment. 1177 gives this a wide window — anywhere from one to five months — so the range is normal rather than a schedule. Short and often beats long and miserable."
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "På magen börjar huvudet komma upp och stanna uppe en stund. 1177 ger det här ett brett spann — någonstans mellan en och fem månader — så bredden är det normala, inte ett schema. Kort och ofta slår långt och olyckligt."
+          }
+        }
+      }
+    },
+    "development.notes.week12.name" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Heads up"
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Huvudet lyfter"
+          }
+        }
+      }
+    },
+    "development.notes.week13.body" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Batting at things comes well before grabbing them, and mostly misses. Anything hanging within arm’s reach gets a lot of use. The misses are the practice."
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Att slå efter saker kommer långt före att greppa dem, och missar mest. Något som hänger inom räckhåll får mycket användning. Missarna är övningen."
+          }
+        }
+      }
+    },
+    "development.notes.week13.name" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Reaching begins"
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Att sträcka sig"
+          }
+        }
+      }
+    },
+    "development.notes.week14.body" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The mouth becomes the main instrument for working out what something is. This is investigation rather than hunger. It is also the point at which what is on the floor starts to matter."
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Munnen blir det viktigaste redskapet för att ta reda på vad något är. Det handlar om undersökning, inte om hunger. Det är också nu det börjar spela roll vad som ligger på golvet."
+          }
+        }
+      }
+    },
+    "development.notes.week14.name" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "All to the mouth"
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Allt till munnen"
+          }
+        }
+      }
+    },
+    "development.notes.week15.body" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Laughter turns into a real sound around now, and it is repeatable — which means it will be repeated. Whatever caused it gets tried again immediately. So do you."
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Skrattet blir ett riktigt ljud runt den här tiden, och det går att upprepa — vilket betyder att det kommer att upprepas. Det som orsakade det testas direkt igen. Det gör du också."
+          }
+        }
+      }
+    },
+    "development.notes.week15.name" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Laughing out loud"
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Skratt på riktigt"
+          }
+        }
+      }
+    },
+    "development.notes.week16.body" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Grabbing stops being reflex and starts being aimed, though 1177 gives intentional grasping a window from two to six months. Hair, glasses and whatever is on your plate are all fair targets. Nothing loose is safe from here on."
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Greppandet slutar vara en reflex och börjar bli riktat, även om 1177 ger det viljemässiga greppet ett spann från två till sex månader. Hår, glasögon och det som ligger på din tallrik är alla lovliga mål. Inget löst är säkert härifrån."
+          }
+        }
+      }
+    },
+    "development.notes.week16.name" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A grip with intent"
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ett grepp med avsikt"
+          }
+        }
+      }
+    },
+    "development.notes.week17.body" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rocking, twisting and kicking onto one side usually arrive before the roll itself. It often happens for the first time when nobody is watching. Changing tables stop being somewhere to step away from."
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Att gunga, vrida sig och sparka över på sidan kommer oftast före själva rullningen. Första gången händer ofta när ingen tittar. Skötbordet slutar vara någonstans man går ifrån."
+          }
+        }
+      }
+    },
+    "development.notes.week17.name" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rolling is coming"
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rullningen närmar sig"
+          }
+        }
+      }
+    },
+    "development.notes.week18.body" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Familiar faces start getting a different reception from new ones. This is recognition rather than shyness, which comes later. Visitors may need a slower approach than they expect."
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kända ansikten börjar få ett annat mottagande än nya. Det handlar om igenkänning, inte om blyghet — den kommer senare. Besökare kan behöva ta det långsammare än de tänkt sig."
+          }
+        }
+      }
+    },
+    "development.notes.week18.name" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Faces they know"
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ansikten hen känner"
+          }
+        }
+      }
+    },
+    "development.notes.week19.body" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Objects start being held in both hands, turned over, and looked at from more than one angle. Turning something around is how it gets understood. Simple things work better than busy ones for this."
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Saker börjar hållas med båda händerna, vändas på och granskas från mer än ett håll. Att vrida runt något är hur det blir begripligt. Enkla saker fungerar bättre än roriga för det här."
+          }
+        }
+      }
+    },
+    "development.notes.week19.name" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Two hands, one thing"
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Två händer, en sak"
+          }
+        }
+      }
+    },
+    "development.notes.week2.body" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Faces beat everything else on offer, and the sharpest view is roughly a forearm away. High-contrast patterns hold attention longer than soft ones. You are already doing the useful thing every time you look back."
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ansikten slår allt annat, och det skarpaste seendet ligger ungefär en underarm bort. Tydliga kontraster håller kvar blicken längre än mjuka mönster. Du gör redan det som spelar roll varje gång du tittar tillbaka."
+          }
+        }
+      }
+    },
+    "development.notes.week2.name" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Face distance"
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ansiktets avstånd"
+          }
+        }
+      }
+    },
+    "development.notes.week20.body" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Somewhere in the three-to-eight-month window most babies roll one way, and eventually the other. Some manage it once and then lose interest for weeks. Floor space matters more than equipment."
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Någonstans i spannet tre till åtta månader rullar de flesta åt ett håll, och så småningom åt det andra. Vissa gör det en gång och tappar sedan intresset i veckor. Golvyta betyder mer än utrustning."
+          }
+        }
+      }
+    },
+    "development.notes.week20.name" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rolling over"
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rullar runt"
+          }
+        }
+      }
+    },
+    "development.notes.week21.body" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your tone starts landing before your words do — a sharp voice registers, a warm one settles. Their own sounds begin carrying mood too. It is worth noticing how much is already being read."
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ditt tonfall landar innan dina ord gör det — en skarp röst registreras, en varm lugnar. Hens egna ljud börjar också bära humör. Det är värt att lägga märke till hur mycket som redan avläses."
+          }
+        }
+      }
+    },
+    "development.notes.week21.name" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Voices and moods"
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Röster och humör"
+          }
+        }
+      }
+    },
+    "development.notes.week22.body" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Propped up, the world looks different, and hands come free while sitting. 1177 puts sitting with support somewhere between four and nine months. Time on the floor is what builds it."
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Uppallad ser världen annorlunda ut, och händerna blir lediga i sittande. 1177 lägger att sitta med stöd någonstans mellan fyra och nio månader. Tid på golvet är det som bygger det."
+          }
+        }
+      }
+    },
+    "development.notes.week22.name" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sitting with support"
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sitter med stöd"
+          }
+        }
+      }
+    },
+    "development.notes.week23.body" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Consonants arrive and turn cooing into syllables — ba, da, ga, repeated for the sound of it. Repeating them back usually buys another round. It is practice, and it wants an audience."
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Konsonanterna kommer och gör jollret till stavelser — ba, da, ga, upprepade för ljudets skull. Att härma tillbaka ger oftast en runda till. Det är övning, och den vill ha publik."
+          }
+        }
+      }
+    },
+    "development.notes.week23.name" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Babble with edges"
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Joller med kanter"
+          }
+        }
+      }
+    },
+    "development.notes.week24.body" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Meals get watched closely, and hands reach for whatever is on your plate. Interest comes before readiness, and the two are not the same thing. Watching is how it starts."
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Måltiderna följs noga, och händerna sträcker sig efter det som ligger på din tallrik. Intresse kommer före mognad, och de två är inte samma sak. Att titta på är hur det börjar."
+          }
+        }
+      }
+    },
+    "development.notes.week24.name" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Watching you eat"
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tittar när du äter"
+          }
+        }
+      }
+    },
+    "development.notes.week25.body" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Something held in one hand starts making its way to the other, deliberately. It sounds small and is not — it needs both hands working to one plan. Holding two things at once follows soon after."
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Något som hålls i den ena handen börjar ta sig över till den andra, med flit. Det låter litet och är det inte — det kräver två händer som följer samma plan. Att hålla två saker samtidigt kommer strax efter."
+          }
+        }
+      }
+    },
+    "development.notes.week25.name" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Passing it over"
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Byter hand"
+          }
+        }
+      }
+    },
+    "development.notes.week26.body" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Around six months many babies sit with support, roll somewhere, reach for what they want and pass it from hand to hand, while babble picks up consonants. This is one of the ages BVC looks more closely, so it is worth taking stock of what you have noticed. The spread between babies here is wide and entirely ordinary."
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Runt ett halvår sitter många med stöd, rullar åt något håll, sträcker sig efter det de vill ha och flyttar över det från hand till hand, samtidigt som jollret får konsonanter. Det här är en av åldrarna då BVC tittar närmare, så det är ett bra tillfälle att summera vad du själv lagt märke till. Spridningen mellan barn är stor och helt vanlig."
+          }
+        }
+      }
+    },
+    "development.notes.week26.name" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Half a year"
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ett halvår"
+          }
+        }
+      }
+    },
+    "development.notes.week28.body" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sitting starts holding without hands out for balance, though toppling is still routine. 1177 gives unaided sitting a five-to-ten-month window. Something soft behind them saves a good deal of drama."
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sittandet börjar hålla utan händerna ute för balans, även om det fortfarande välter regelbundet. 1177 ger sittande utan stöd ett spann på fem till tio månader. Något mjukt bakom sparar en hel del dramatik."
+          }
+        }
+      }
+    },
+    "development.notes.week28.name" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sitting steadier"
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sitter stadigare"
+          }
+        }
+      }
+    },
+    "development.notes.week3.body" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Around now the eyes start following something moving slowly across their view, losing it, and finding it again. It takes real effort, so it comes and goes. Slow is what makes it possible."
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Runt den här tiden börjar blicken följa något som rör sig långsamt förbi, tappa det, och hitta det igen. Det kostar riktig ansträngning, så det kommer och går. Långsamt är det som gör det möjligt."
+          }
+        }
+      }
+    },
+    "development.notes.week3.name" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Eyes that follow"
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Blicken följer"
+          }
+        }
+      }
+    },
+    "development.notes.week30.body" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Shuffling, rolling, commando-crawling — the method matters far less than the intent. 1177 notes that some babies skip crawling altogether and go straight to walking. Whatever moves them counts."
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Åla, rulla, hasa — metoden spelar långt mindre roll än avsikten. 1177 påpekar att en del barn hoppar över krypandet helt och går direkt till att gå. Allt som förflyttar räknas."
+          }
+        }
+      }
+    },
+    "development.notes.week30.name" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Getting somewhere"
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Att ta sig fram"
+          }
+        }
+      }
+    },
+    "development.notes.week32.body" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Their own name starts pulling attention out of whatever else is going on. It works best when it is not competing with much. Using it before a request rather than in the middle of one helps."
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Det egna namnet börjar dra uppmärksamheten ur vad som än pågår. Det fungerar bäst när det inte konkurrerar med så mycket. Att använda det före en fråga i stället för mitt i den hjälper."
+          }
+        }
+      }
+    },
+    "development.notes.week32.name" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Name recognition"
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hör sitt namn"
+          }
+        }
+      }
+    },
+    "development.notes.week34.body" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Furniture becomes a tool, and standing up turns out to be easier than sitting back down — which is usually how you find out about it. 1177 puts this anywhere from six to sixteen months. Low, stable things are the ones that get used."
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Möblerna blir ett redskap, och att resa sig visar sig vara lättare än att sätta sig ner igen — vilket oftast är hur du får veta om det. 1177 lägger det här någonstans mellan sex och sexton månader. Det som är lågt och stabilt är det som används."
+          }
+        }
+      }
+    },
+    "development.notes.week34.name" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pulling to stand"
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Reser sig upp"
+          }
+        }
+      }
+    },
+    "development.notes.week36.body" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Something that goes out of sight starts being looked for rather than forgotten. It is also why leaving the room gets harder for a while. Hiding and finding games are the same idea, played for fun."
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Något som försvinner ur synfältet börjar letas efter i stället för glömmas bort. Det är också därför det blir jobbigare att lämna rummet ett tag. Titt-ut är samma idé, lekt för nöjes skull."
+          }
+        }
+      }
+    },
+    "development.notes.week36.name" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Still there unseen"
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Finns kvar ändå"
+          }
+        }
+      }
+    },
+    "development.notes.week38.body" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pointing starts being about showing you something rather than getting it. Following the point and naming what is there is the whole of the response. It is one of the first real conversations you share."
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pekandet börjar handla om att visa dig något snarare än att få det. Att följa pekningen och sätta ord på det som finns där är hela svaret. Det är ett av de första riktiga samtalen ni delar."
+          }
+        }
+      }
+    },
+    "development.notes.week38.name" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pointing at things"
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pekar på saker"
+          }
+        }
+      }
+    },
+    "development.notes.week4.body" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "By about a month most babies fix on a face, react to a sudden sound and settle to a familiar voice — the things the four-week visit at BVC looks at. Alert stretches are still short and irregular. What you have noticed at home is worth saying out loud there."
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vid ungefär en månad fäster de flesta blicken på ett ansikte, reagerar på ett plötsligt ljud och lugnar sig av en känd röst — det som fyraveckorsbesöket på BVC tittar efter. De vakna stunderna är fortfarande korta och oregelbundna. Det du lagt märke till hemma är värt att säga högt där."
+          }
+        }
+      }
+    },
+    "development.notes.week4.name" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Contact and calm"
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kontakt och lugn"
+          }
+        }
+      }
+    },
+    "development.notes.week40.body" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sideways steps along the sofa come well before steps across the room. Bare feet grip better than socks on most floors. Falling is part of the method rather than a failure of it."
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sidsteg längs soffan kommer långt före steg tvärs över rummet. Bara fötter greppar bättre än strumpor på de flesta golv. Att ramla är en del av metoden, inte ett misslyckande i den."
+          }
+        }
+      }
+    },
+    "development.notes.week40.name" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cruising the furniture"
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Går längs möbler"
+          }
+        }
+      }
+    },
+    "development.notes.week42.body" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wiping, brushing, tapping at a phone — around now whatever you do starts getting copied, sincerely and badly. Being copied is an efficient way to notice your own habits. It also makes ordinary chores briefly interesting."
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Att torka, borsta, peta på en telefon — runt den här tiden börjar allt du gör härmas, uppriktigt och dåligt. Att bli härmad är ett effektivt sätt att upptäcka sina egna vanor. Det gör också vanliga sysslor kortvarigt intressanta."
+          }
+        }
+      }
+    },
+    "development.notes.week42.name" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Copying you"
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Härmar dig"
+          }
+        }
+      }
+    },
+    "development.notes.week44.body" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The grip refines somewhere in here — thumb and forefinger instead of the whole hand, which 1177 places between nine and twelve months and which turns every crumb on the floor into a project. Around ten months BVC looks at how your baby moves, plays and makes contact. Small objects deserve a second look now."
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Greppet förfinas någon gång nu — tumme och pekfinger i stället för hela handen, något 1177 lägger mellan nio och tolv månader och som gör varenda smula på golvet till ett projekt. Runt tio månader tittar BVC på hur din bebis rör sig, leker och tar kontakt. Små föremål förtjänar en extra titt nu."
+          }
+        }
+      }
+    },
+    "development.notes.week44.name" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Thumb and finger"
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pincettgreppet"
+          }
+        }
+      }
+    },
+    "development.notes.week46.body" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sounds start settling into something that means the same thing each time, often long before it sounds like a word. Understanding runs well ahead of speaking. Naming what they are already looking at does more than quizzing them."
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ljud börjar sätta sig till något som betyder samma sak varje gång, ofta långt innan det låter som ett ord. Förståelsen ligger långt före talet. Att sätta ord på det hen redan tittar på ger mer än att förhöra."
+          }
+        }
+      }
+    },
+    "development.notes.week46.name" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "First words forming"
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Orden är på väg"
+          }
+        }
+      }
+    },
+    "development.notes.week48.body" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A firm no starts registering, though acting on it is a separate skill that arrives later. Fewer nos and more moving things out of reach is usually the easier trade. Consistency matters more than volume."
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ett tydligt nej börjar registreras, även om att rätta sig efter det är en annan förmåga som kommer senare. Färre nej och mer undanflyttat är oftast det lättare bytet. Konsekvens betyder mer än volym."
+          }
+        }
+      }
+    },
+    "development.notes.week48.name" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Understanding no"
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Förstår nej"
+          }
+        }
+      }
+    },
+    "development.notes.week5.body" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Somewhere in here the first vowel sounds arrive — long, open, and aimed at you rather than at nothing in particular. Leaving a gap after one tends to invite another. That gap is where conversation starts."
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Någon gång nu kommer de första vokalljuden — långa, öppna och riktade mot dig snarare än ut i luften. Lämnar du en paus efter ett av dem kommer det ofta ett till. Den pausen är där samtalet börjar."
+          }
+        }
+      }
+    },
+    "development.notes.week5.name" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sounds get answers"
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ljud får svar"
+          }
+        }
+      }
+    },
+    "development.notes.week50.body" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A few seconds of standing with nothing held onto usually turns up before the first step. It often ends in a surprised sit-down. 1177 puts walking unaided anywhere from eight to eighteen months."
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Några sekunders stående utan att hålla i sig dyker oftast upp före första steget. Det slutar ofta i ett förvånat sittande. 1177 lägger att gå själv någonstans mellan åtta och arton månader."
+          }
+        }
+      }
+    },
+    "development.notes.week50.name" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Standing alone"
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Står själv"
+          }
+        }
+      }
+    },
+    "development.notes.week6.body" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Eye contact starts lasting longer than a glance, and it becomes clearer that it is you being looked at. Alert stretches grow with it. Being watched this closely is tiring for both of you."
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ögonkontakten börjar räcka längre än en blick, och det blir tydligare att det är just dig hen tittar på. De vakna stunderna växer med den. Att bli betraktad så noga är tröttsamt för er båda."
+          }
+        }
+      }
+    },
+    "development.notes.week6.name" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The gaze holds"
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Blicken stannar kvar"
+          }
+        }
+      }
+    },
+    "development.notes.week7.body" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Somewhere between six and eight weeks comes a smile aimed at you rather than a sleepy reflex — the one BVC asks about at this visit. It comes most easily when you are close and undistracted. It is also the first thing your baby can do to change how you feel."
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Någon gång mellan sex och åtta veckor kommer leendet som är riktat mot dig och inte ett reflexleende i sömnen — det som BVC frågar om vid det här besöket. Det kommer lättast när ni är nära och ostörda. Det är också det första hen kan göra för att ändra hur du känner dig."
+          }
+        }
+      }
+    },
+    "development.notes.week7.name" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The first real smile"
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Det första leendet"
+          }
+        }
+      }
+    },
+    "development.notes.week8.body" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sounds, pauses and expressions start arranging themselves into turns. Wait after each noise and another usually comes back. This is language working long before any words are in it."
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ljud, pauser och miner börjar ordna sig i turer. Vänta efter varje läte, så kommer det oftast ett svar. Det här är språk långt innan några ord finns i det."
+          }
+        }
+      }
+    },
+    "development.notes.week8.name" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Talking without words"
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Samtal utan ord"
+          }
+        }
+      }
+    },
+    "development.notes.week9.body" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Over these weeks the world sorts itself into colours rather than light and dark. Strong, saturated colours land first; pastels take longer. Black-and-white books stop being the only ones worth holding up."
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Under de här veckorna börjar världen sortera sig i färger i stället för i ljust och mörkt. Starka, tydliga färger går fram först; pasteller dröjer. Svartvita böcker slutar vara de enda som är värda att hålla upp."
+          }
+        }
+      }
+    },
+    "development.notes.week9.name" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Colour arrives"
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Färgerna kommer fram"
+          }
+        }
+      }
+    },
+    "development.overview.allDoneSubtitle" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The list stays here if you want to look back over it."
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Listan ligger kvar om du vill se tillbaka på den."
+          }
+        }
+      }
+    },
+    "development.overview.allDoneTitle" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Past the last note"
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Förbi den sista noteringen"
+          }
+        }
+      }
+    },
+    "development.overview.disclaimer" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Every baby develops at their own pace. This is a guide, not a checklist."
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Alla barn utvecklas i sin egen takt. Det här är en guide, inte en checklista."
+          }
+        }
+      }
+    },
+    "development.overview.now" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Now"
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nu"
+          }
+        }
+      }
+    },
+    "development.overview.past" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Earlier"
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tidigare"
+          }
+        }
+      }
+    },
+    "development.overview.sourceNote" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The ages here follow Rikshandboken i barnhälsovård and 1177, the Swedish child-health sources."
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Åldrarna här följer Rikshandboken i barnhälsovård och 1177."
+          }
+        }
+      }
+    },
+    "development.overview.sourceOwnWords" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The week-by-week reading between those ages is our own."
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Veckorna däremellan är vår egen läsning."
+          }
+        }
+      }
+    },
+    "development.overview.upcoming" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Coming up"
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Snart"
+          }
+        }
+      }
+    },
+    "development.title" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Development"
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Utveckling"
+          }
+        }
+      }
+    },
+    "development.weekLabel %lld" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Week %lld"
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vecka %lld"
+          }
+        }
+      }
+    },
     "into next day" : {
       "localizations" : {
         "en" : {
@@ -4093,6 +5949,838 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "till idag"
+          }
+        }
+      }
+    },
+    "leaps.actions.clearMark" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Clear"
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rensa"
+          }
+        }
+      }
+    },
+    "leaps.actions.markCompleted" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mark as done"
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Markera som klart"
+          }
+        }
+      }
+    },
+    "leaps.actions.markInProgress" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mark as started"
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Markera som påbörjat"
+          }
+        }
+      }
+    },
+    "leaps.actions.saveError" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Could not save. Please try again."
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kunde inte spara. Försök igen."
+          }
+        }
+      }
+    },
+    "leaps.card.startedDaysAgo %lld" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Started %lld days ago"
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Började för %lld dagar sedan"
+          }
+        }
+      }
+    },
+    "leaps.card.startedToday" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Started today"
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Började idag"
+          }
+        }
+      }
+    },
+    "leaps.card.startedYesterday" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Started yesterday"
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Började igår"
+          }
+        }
+      }
+    },
+    "leaps.card.startsInDays %lld" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Starts in %lld days"
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Börjar om %lld dagar"
+          }
+        }
+      }
+    },
+    "leaps.card.startsToday" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Starts today"
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Börjar idag"
+          }
+        }
+      }
+    },
+    "leaps.card.startsTomorrow" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Starts tomorrow"
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Börjar imorgon"
+          }
+        }
+      }
+    },
+    "leaps.catalogue.leap1.description" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sights, sounds and touch start arriving more sharply. Expect a baby who is more alert, and more easily overwhelmed by it."
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Syn, ljud och beröring blir skarpare. Räkna med ett vaknare barn som också lättare blir överväldigat."
+          }
+        }
+      }
+    },
+    "leaps.catalogue.leap1.detail" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Around now the world stops being a blur. Light, sound and touch arrive with more definition, and a baby who was mostly sleeping starts genuinely looking at things. The flip side is that there is no filter yet — the same sharpness that makes a face interesting makes a busy room exhausting. Quiet rooms, dimmer light and skin contact usually do more than entertainment."
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Runt nu slutar världen vara suddig. Ljus, ljud och beröring kommer fram tydligare, och ett barn som mest sovit börjar verkligen titta på saker. Baksidan är att det ännu inte finns något filter — samma skärpa som gör ett ansikte intressant gör ett stimmigt rum utmattande. Tysta rum, dämpat ljus och hud mot hud gör oftast mer nytta än underhållning."
+          }
+        }
+      }
+    },
+    "leaps.catalogue.leap1.name" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sensations"
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Upplevelser i fokus"
+          }
+        }
+      }
+    },
+    "leaps.catalogue.leap10.description" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "They begin to see themselves inside a family and to apply their own rules selectively. A sense of time starts forming."
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Barnet börjar se sig själv i en familj och tillämpar sina egna regler selektivt. En känsla för tid växer fram."
+          }
+        }
+      }
+    },
+    "leaps.catalogue.leap10.detail" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your child begins to see themselves as part of something — a family, a household with its own way of doing things — and to apply their own principles selectively depending on where they are. A sense of time develops: before, after, later, tomorrow. Like the previous leap, this one has no stated end."
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Barnet börjar se sig själv som del av något — en familj, ett hushåll med sitt eget sätt att göra saker — och tillämpar sina egna principer selektivt beroende på var det befinner sig. En tidsuppfattning växer fram: före, efter, sedan, imorgon. Precis som förra språnget har det här inget angivet slut."
+          }
+        }
+      }
+    },
+    "leaps.catalogue.leap10.name" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Systems"
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "System i fokus"
+          }
+        }
+      }
+    },
+    "leaps.catalogue.leap2.description" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Repeating shapes and sounds begin to make sense. Hands become fascinating, and the first deliberate grabs appear."
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Former och ljud som återkommer börjar hänga ihop. Händerna blir spännande och de första medvetna greppen dyker upp."
+          }
+        }
+      }
+    },
+    "leaps.catalogue.leap2.detail" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Repetition starts to register. Your baby notices that a shape stays the same shape, that a sound comes back, and — the big one — that the hands moving at the edge of their vision belong to them. Expect long stretches of staring at their own fingers, the first swipes at things within reach, and a wider range of noises than the newborn repertoire."
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Upprepning börjar registreras. Barnet märker att en form förblir samma form, att ett ljud kommer tillbaka och — det stora — att händerna som rör sig i utkanten av synfältet hör till dem själva. Räkna med långa stunder av stirrande på de egna fingrarna, de första svepen mot saker inom räckhåll och fler ljud än den nyfödda repertoaren."
+          }
+        }
+      }
+    },
+    "leaps.catalogue.leap2.name" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Patterns"
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mönster i fokus"
+          }
+        }
+      }
+    },
+    "leaps.catalogue.leap3.description" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Small differences in what they see and hear come into focus, and their own voice becomes something to experiment with."
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Små skillnader i det barnet ser och hör träder fram, och den egna rösten blir något att experimentera med."
+          }
+        }
+      }
+    },
+    "leaps.catalogue.leap3.detail" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fine distinctions arrive: between two similar sounds, two similar faces, two shades of one colour. Their own voice becomes a toy, so expect experiments with pitch and volume. Movements smooth out too — reaching stops being a lunge and becomes a reach, and things go straight to the mouth, because that is where the best information is. A short leap, often over inside a week."
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fina skillnader dyker upp: mellan två snarlika ljud, två snarlika ansikten, två nyanser av samma färg. Den egna rösten blir en leksak, så räkna med experiment med tonhöjd och volym. Rörelserna blir jämnare — att sträcka sig blir en sträckning i stället för ett kast, och saker åker rakt i munnen, för det är där den bästa informationen finns. Ett kort språng, ofta över inom en vecka."
+          }
+        }
+      }
+    },
+    "leaps.catalogue.leap3.name" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nuances"
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nyanser i fokus"
+          }
+        }
+      }
+    },
+    "leaps.catalogue.leap4.description" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "One thing leading to another starts to click. Reaching, grasping and mouthing get noticeably more deliberate."
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Att en sak leder till en annan börjar falla på plats. Att sträcka sig, gripa och smaka blir tydligt mer avsiktligt."
+          }
+        }
+      }
+    },
+    "leaps.catalogue.leap4.detail" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This is where cause and effect lands. Drop the spoon, the spoon falls, someone picks it up — and it can be done again. Vision reaches roughly adult range, so the far side of the room becomes interesting. Grip turns deliberate rather than reflexive. One of the longer leaps, and often one of the harder ones for sleep."
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Här landar orsak och verkan. Släpp skeden, skeden faller, någon plockar upp den — och det går att göra om. Synen når ungefär vuxen räckvidd, så andra sidan rummet blir intressant. Greppet blir avsiktligt i stället för reflexmässigt. Ett av de längre sprången, och ofta ett av de jobbigare för sömnen."
+          }
+        }
+      }
+    },
+    "leaps.catalogue.leap4.name" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Events"
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Händelser i fokus"
+          }
+        }
+      }
+    },
+    "leaps.catalogue.leap5.description" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Distance becomes real — in, out, near, far. Often the leap where separation suddenly matters a great deal."
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Avstånd blir verkligt – i, ur, nära, långt bort. Ofta språnget då separation plötsligt betyder mycket."
+          }
+        }
+      }
+    },
+    "leaps.catalogue.leap5.detail" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Distance becomes real. Your baby starts to grasp in, out, near and far — and therefore that you can be somewhere they are not. That understanding is usually what separation anxiety is made of, and it arrives alongside more mobility, just as they get the means to follow you. Going and coming back, visibly and often, tends to help more than slipping out unseen."
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Avstånd blir verkligt. Barnet börjar förstå i, ur, nära och långt bort — och därmed att du kan vara någon annanstans än de. Den insikten är oftast det separationsångest består av, och den kommer samtidigt som rörligheten ökar, precis när de får medlen att följa efter dig. Att gå och komma tillbaka, synligt och ofta, hjälper i regel mer än att smita ut."
+          }
+        }
+      }
+    },
+    "leaps.catalogue.leap5.name" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Relationships"
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Relationer i fokus"
+          }
+        }
+      }
+    },
+    "leaps.catalogue.leap6.description" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Things start to sort into kinds. Taking apart becomes a favourite occupation, and hands get much more precise."
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Saker börjar sorteras i sorter. Att ta isär blir en favoritsysselsättning och händerna blir betydligt mer precisa."
+          }
+        }
+      }
+    },
+    "leaps.catalogue.leap6.detail" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Things start sorting into kinds: dogs are one thing, cars another, and a new dog is recognisably a dog. Taking apart is the research method of choice. Fine motor control improves noticeably — pincer grip, dropping things on purpose, putting one object inside another. Expect strong opinions about food, and a lot of testing what belongs where."
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Saker börjar sorteras i sorter: hundar är en sak, bilar en annan, och en ny hund går att känna igen som hund. Att ta isär är den valda forskningsmetoden. Finmotoriken blir märkbart bättre — pincettgrepp, att med flit släppa saker, att lägga ett föremål i ett annat. Räkna med starka åsikter om mat och mycket testande av vad som hör hemma var."
+          }
+        }
+      }
+    },
+    "leaps.catalogue.leap6.name" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Categories"
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kategorisering i fokus"
+          }
+        }
+      }
+    },
+    "leaps.catalogue.leap7.description" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Order begins to matter: putting together rather than pulling apart, and a firm opinion about how it should go."
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ordning börjar spela roll: att sätta ihop i stället för att plocka isär, och en bestämd åsikt om hur det ska gå till."
+          }
+        }
+      }
+    },
+    "leaps.catalogue.leap7.detail" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Order starts to matter. Where the last leap was about taking apart, this one is about putting together — stacking, posting, fitting — and doing it in the right sequence. That same sense of correct order shows up as willfulness: their way is now a thing they have, and being interrupted mid-sequence is a genuine grievance. Letting them finish, where you can, saves a lot of tears."
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ordning börjar spela roll. Där förra språnget handlade om att ta isär handlar det här om att sätta ihop — stapla, stoppa i, passa in — och att göra det i rätt följd. Samma känsla för rätt ordning visar sig som egen vilja: deras sätt är nu något de har, och att bli avbruten mitt i en sekvens är en verklig oförrätt. Att låta dem göra klart, när det går, sparar många tårar."
+          }
+        }
+      }
+    },
+    "leaps.catalogue.leap7.name" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sequences"
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sekvenser i fokus"
+          }
+        }
+      }
+    },
+    "leaps.catalogue.leap8.description" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Whole routines are understood as routines. \"I can do it myself\" arrives, along with the moods that come with it."
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hela rutiner förstås som rutiner. \"Kan själv\" gör entré, tillsammans med humöret som följer med."
+          }
+        }
+      }
+    },
+    "leaps.catalogue.leap8.detail" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A routine gets understood as a routine — not just “we do these things” but “this is how getting dressed goes”, with steps that can be varied. “I can do it myself” arrives in force, along with the moods of wanting to do something they cannot quite manage yet. Building in extra time is usually cheaper than the argument."
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "En rutin förstås som en rutin — inte bara ”vi gör de här sakerna” utan ”så här går påklädning till”, med steg som kan varieras. ”Kan själv” gör entré på allvar, tillsammans med humöret av att vilja göra något man ännu inte riktigt klarar. Att bygga in extra tid är oftast billigare än bråket."
+          }
+        }
+      }
+    },
+    "leaps.catalogue.leap8.name" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Programs"
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Program i fokus"
+          }
+        }
+      }
+    },
+    "leaps.catalogue.leap9.description" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rules can be thought about, and therefore tested. Expect negotiation, role-play, and deliberate boundary-checking."
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Regler går att tänka på, och därmed att testa. Räkna med förhandling, rollek och medvetet gränstestande."
+          }
+        }
+      }
+    },
+    "leaps.catalogue.leap9.detail" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rules become things that can be thought about, and therefore tested — repeatedly, and with close attention on your reaction. Role-play starts, negotiation starts, and so does deliberate boundary-checking that can look like defiance but is closer to research. The source gives this leap no clear end; mark it done when it feels done."
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Regler blir något att tänka på, och därmed att testa — upprepat, och med uppmärksamheten riktad på din reaktion. Rollek börjar, förhandling börjar, och likaså medvetet gränstestande som kan se ut som trots men ligger närmare forskning. Källan ger det här språnget inget tydligt slut; markera som klart när det känns klart."
+          }
+        }
+      }
+    },
+    "leaps.catalogue.leap9.name" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Principles"
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Principer i fokus"
+          }
+        }
+      }
+    },
+    "leaps.numbered %lld" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Leap %lld"
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Språng %lld"
+          }
+        }
+      }
+    },
+    "leaps.overview.addDueDate" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Add a due date"
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lägg till beräknat födelsedatum"
+          }
+        }
+      }
+    },
+    "leaps.overview.birthDateFallback" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dates are based on the birth date. Add a due date for a closer fit."
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Datumen utgår från födelsedatumet. Lägg till beräknat födelsedatum för bättre träff."
+          }
+        }
+      }
+    },
+    "leaps.overview.dateRange %@ %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ – %2$@"
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ – %2$@"
+          }
+        }
+      }
+    },
+    "leaps.overview.markedBy %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Marked by %@"
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Markerat av %@"
+          }
+        }
+      }
+    },
+    "leaps.overview.openEndedRange %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "From %@"
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Från %@"
+          }
+        }
+      }
+    },
+    "leaps.overview.readMore" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Read more"
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Läs mer"
+          }
+        }
+      }
+    },
+    "leaps.status.completed" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Done"
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Klart"
+          }
+        }
+      }
+    },
+    "leaps.status.inProgress" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "In progress"
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pågår"
+          }
+        }
+      }
+    },
+    "leaps.status.ongoing" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Happening now"
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pågår nu"
+          }
+        }
+      }
+    },
+    "leaps.status.past" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Passed"
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Passerat"
+          }
+        }
+      }
+    },
+    "leaps.status.upcoming" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Coming up"
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "På väg"
           }
         }
       }
