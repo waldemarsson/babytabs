@@ -15,7 +15,7 @@ The issue texts to paste into Multica are in [`ios-issues.md`](./ios-issues.md).
 | Users and install | The owner only, from Xcode with a free personal team (builds expire after 7 days). No TestFlight, no App Store |
 | PWA | Keeps running against the same API until the iOS app reaches parity; then frozen. R10/R12 on hold |
 | Target | iOS 27 only, iPhone, Swift 6, SwiftUI, Swift Testing + XCUITest |
-| Look | The design handoff (`frontend/design_handoff_babytabs/`): dark only, its tokens and layouts, native controls where the handoff doesn't specify |
+| Look | Direction D (SWF-24/25, mockup in `ios/Mockups/BabyTabsMockups/DirectionD.swift`): dark only, SF Pro, the handoff's grey surfaces with a color per kind; Today logs through a bottom quick-action bar and sheets. Screens D didn't redesign keep the handoff's (`frontend/design_handoff_babytabs/`) layouts |
 | Languages | `en` and `sv` in a String Catalog; the account's `language` wins, as in the PWA |
 | API client | Hand-written `Codable` + `URLSession`; no generated client, no third-party packages |
 | Auth | The PWA's flow as is: emailed code, `babytabs_auth` cookie (30 days, sliding) in `HTTPCookieStorage`, CSRF token from `GET /auth/antiforgery` echoed in `X-CSRF-TOKEN` |

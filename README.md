@@ -48,7 +48,7 @@ Test action sets `TZ=Pacific/Auckland`, so a test that reads the device zone ins
 `Europe/Stockholm` fails. CI's `ios` job runs only when a pull request touches `ios/` or `ci.yml`.
 
 The XCUITests against the local backend (`ios/BabyTabsUITests/E2E*.swift`: sign-in and onboarding,
-Today, sleep, bottle/diaper/vitamin D) need it running and skip without it. `ios/scripts/e2e-test.sh` runs
+Today, its quick-action bar, sleep, bottle/diaper/vitamin D) need it running and skip without it. `ios/scripts/e2e-test.sh` runs
 them against `docker compose up -d`: it follows the backend log so the tests can read their login
 codes, and runs them serially, a minute apart for the request-code rate limit, with the rate-limit
 test last. Result bundles go to `RESULTS_DIR` (default: a new temp directory per run) and the script
