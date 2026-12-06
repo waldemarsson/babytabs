@@ -230,6 +230,8 @@ final class TodayStore {
             await load(household: .required, quiet: quiet, retryingMissingBaby: false)
         } catch {
             guard mine == generation, error.message != nil else { return }
+            if await session.escalateIfUnreachable(error) { return }
+            guard mine == generation else { return }
             if quiet, case .loaded = content { return }
             content = .failed(error)
         }

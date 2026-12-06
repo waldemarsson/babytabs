@@ -52,6 +52,18 @@ final class AppSession {
         await client.probe()
     }
 
+    /// A read failed with no response. Mid-session, that moves to the unreachable screen only once
+    /// a probe confirms it (PWA `guard.ts`), and never while the device is offline: the screen
+    /// then keeps what it shows, under the offline banner. Returns whether it moved.
+    func escalateIfUnreachable(_ error: FlowError) async -> Bool {
+        guard error == .unreachable, connectivity.isOnline, await !probe() else { return false }
+        // Signed out meanwhile (a 401 elsewhere): stay on sign-in.
+        guard screen != .signIn else { return false }
+        // The code is a stand-in: `FlowError` doesn't keep it, and the screen only reads the case.
+        screen = .unreachable(.unreachable(.cannotConnectToHost))
+        return true
+    }
+
     func requestCode(email: String) async throws(FlowError) {
         do {
             try await client.requestLoginCode(email: email.trimmingCharacters(in: .whitespacesAndNewlines))
