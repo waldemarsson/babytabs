@@ -292,6 +292,15 @@ struct API {
         _ = try await call("PUT", "/households/current/preferences", preferences, csrf: try await csrf())
     }
 
+    /// Everything tracked except, when `trackDevelopment` is false, the development surface.
+    func setDevelopmentTracking(_ trackDevelopment: Bool) async throws {
+        let preferences: [String: Any] = [
+            "trackSleep": true, "trackFeed": true, "trackDiaper": true, "trackVitaminD": true, "trackDevelopment": trackDevelopment,
+            "vitaminDWarningEnabled": true, "vitaminDWarningHour": 12,
+        ]
+        _ = try await call("PUT", "/households/current/preferences", preferences, csrf: try await csrf())
+    }
+
     /// The Stockholm date `daysAgo` days back, `YYYY-MM-DD`.
     static func stockholmDate(daysAgo: Int) -> String {
         var calendar = Calendar(identifier: .gregorian)

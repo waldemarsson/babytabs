@@ -53,7 +53,7 @@ struct DevelopmentView: View {
                     .foregroundStyle(Theme.Colors.textSecondary)
                 Button(format.t("leaps.overview.addDueDate"), action: addDueDate)
                     .buttonStyle(TextActionStyle())
-                    .accessibilityIdentifier("addDueDateButton")
+                    .accessibilityIdentifier("developmentAddDueDateButton")
             }
             .padding(14)
             .frame(maxWidth: .infinity, alignment: .leading)
