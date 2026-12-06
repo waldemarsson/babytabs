@@ -125,10 +125,22 @@ class E2ETestCase: XCTestCase {
         app.buttons["addBabyButton"].tap()
     }
 
-    /// Today's avatar → the Settings placeholder, which holds the signed-in name and Log out.
-    func openAccount(_ app: XCUIApplication) {
+    /// Today's avatar → Settings home.
+    func openSettings(_ app: XCUIApplication) {
         app.buttons["accountButton"].tap()
+        XCTAssertTrue(app.buttons["settingsAccountRow"].waitForExistence(timeout: 10), "no settings screen")
+    }
+
+    /// Settings home → Account, which holds the name, language and Log out.
+    func openAccount(_ app: XCUIApplication) {
+        openSettings(app)
+        app.buttons["settingsAccountRow"].tap()
         XCTAssertTrue(app.buttons["logOutButton"].waitForExistence(timeout: 10), "no account screen")
+    }
+
+    /// The navigation bar's back button.
+    func goBack(_ app: XCUIApplication) {
+        app.navigationBars.buttons.firstMatch.tap()
     }
 
     /// Drags Today down from its upper part.
@@ -189,6 +201,10 @@ struct API {
     /// The account's language, which the app adopts at launch over `-babytabs-locale`.
     func setLanguage(_ language: String, name: String) async throws {
         _ = try await call("PATCH", "/auth/me", ["name": name, "language": language], csrf: try await csrf())
+    }
+
+    func joinHousehold(code: String) async throws {
+        _ = try await call("POST", "/households/join", ["code": code], csrf: try await csrf())
     }
 
     func createHousehold() async throws {

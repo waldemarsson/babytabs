@@ -51,8 +51,8 @@ final class E2ETests: E2ETestCase {
         // I3 AC8: one baby, no picker.
         XCTAssertFalse(app.buttons["babyPicker"].exists)
         shot(app, "07-home")
-        openAccount(app)
-        XCTAssertEqual(app.staticTexts["homeUserName"].label, "Signed in as Ann")
+        openSettings(app)
+        XCTAssertEqual(app.staticTexts["settingsIdentityName"].label, "Ann")
     }
 
     // AC2
@@ -70,8 +70,8 @@ final class E2ETests: E2ETestCase {
 
         waitForHome(app, baby: "Maja")
         shot(app, "join-home")
-        openAccount(app)
-        XCTAssertEqual(app.staticTexts["homeUserName"].label, "Signed in as Bo")
+        openSettings(app)
+        XCTAssertEqual(app.staticTexts["settingsIdentityName"].label, "Bo")
     }
 
     // AC3
@@ -96,7 +96,7 @@ final class E2ETests: E2ETestCase {
         waitForHome(app, baby: "Liv")
         openAccount(app)
         XCTAssertEqual(app.buttons["logOutButton"].label, "Logga ut")
-        XCTAssertEqual(app.staticTexts["homeUserName"].label, "Inloggad som Cia")
+        XCTAssertEqual(app.textFields["accountNameField"].value as? String, "Cia")
         shot(app, "restart-home-sv")
 
         app.buttons["logOutButton"].tap()

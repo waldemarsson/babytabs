@@ -20,15 +20,17 @@ nonisolated struct HouseholdSummary: Decodable, Sendable, Equatable {
 /// The parts of `HouseholdResponse` the app reads so far; unknown fields are ignored.
 nonisolated struct Household: Decodable, Sendable, Equatable {
     let id: UUID
-    let inviteCode: String
+    var inviteCode: String
     /// Oldest first, so the newest baby is the last.
     let babies: [Baby]
+    /// Oldest first; the Settings household screen's list.
+    var members: [HouseholdMember] = []
     /// `nil` when missing or undecodable: "not yet known", which never hides a tile or warns.
     var preferences: HouseholdPreferences? = nil
 }
 
 extension Household {
-    private enum CodingKeys: String, CodingKey { case id, inviteCode, babies, preferences }
+    private enum CodingKeys: String, CodingKey { case id, inviteCode, babies, members, preferences }
 
     nonisolated init(from decoder: any Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
@@ -36,6 +38,7 @@ extension Household {
             id: try c.decode(UUID.self, forKey: .id),
             inviteCode: try c.decode(String.self, forKey: .inviteCode),
             babies: try c.decode([Baby].self, forKey: .babies),
+            members: try c.decodeIfPresent([HouseholdMember].self, forKey: .members) ?? [],
             preferences: try? c.decodeIfPresent(HouseholdPreferences.self, forKey: .preferences)
         )
     }
@@ -47,6 +50,16 @@ nonisolated struct Baby: Decodable, Sendable, Equatable {
     /// `yyyy-MM-dd`.
     let birthDate: String
     let avatarColor: AvatarColor
+    /// `yyyy-MM-dd`. Only `GET/PATCH /babies/{id}` carry it; the household's baby list leaves it out.
+    var dueDate: String? = nil
+}
+
+nonisolated struct HouseholdMember: Decodable, Sendable, Equatable {
+    let userId: UUID
+    /// `nil` until the member finishes the name step.
+    let name: String?
+    let isAdmin: Bool
+    let joinedAt: Date
 }
 
 nonisolated enum AvatarColor: String, Codable, Sendable, CaseIterable {

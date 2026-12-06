@@ -374,3 +374,18 @@ private let minute: TimeInterval = 60
         #expect(sv.segmentSummary(summary) == "14:05–14:35 · 25 min · V10/H15")
     }
 }
+
+@Suite struct SettingsFormatTests {
+    @Test func bornLineInBothLanguages() {
+        // 2026-12-06 12:00 Stockholm: 5 months and 5 days after Jul 1.
+        let now = d("2026-12-06T11:00:00Z")
+        #expect(en.born(birthDate: "2026-07-01", now: now) == "Born Jul 1, 2026 · 5mo")
+        #expect(sv.born(birthDate: "2026-07-01", now: now) == "Född 1 juli 2026 · 5 mån")
+    }
+
+    // 23:30 UTC on Jul 28 is already Jul 29 in Stockholm (and Jul 29 in Auckland would be wrong too).
+    @Test func joinedUsesTheStockholmDay() {
+        #expect(en.joined(d("2026-07-28T23:30:00Z")) == "Joined Jul 29, 2026")
+        #expect(sv.joined(d("2026-07-28T23:30:00Z")) == "Gick med 29 juli 2026")
+    }
+}

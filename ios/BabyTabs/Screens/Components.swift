@@ -32,8 +32,10 @@ struct TextActionStyle: ButtonStyle {
     }
 }
 
-/// Full-width outlined danger button (Log out).
+/// Full-width outlined danger button (Log out, the Settings danger zone).
 struct DangerButtonStyle: ButtonStyle {
+    @Environment(\.isEnabled) private var isEnabled
+
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
             .font(Theme.Fonts.button)
@@ -42,7 +44,7 @@ struct DangerButtonStyle: ButtonStyle {
             .padding(.vertical, 14)
             .background(Theme.Colors.dangerBg, in: .capsule)
             .overlay(Capsule().strokeBorder(Theme.Colors.dangerBorder, lineWidth: 1.5))
-            .opacity(configuration.isPressed ? 0.8 : 1)
+            .opacity(isEnabled ? (configuration.isPressed ? 0.8 : 1) : 0.45)
     }
 }
 
