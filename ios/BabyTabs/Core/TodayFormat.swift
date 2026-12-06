@@ -287,6 +287,23 @@ nonisolated struct TodayFormat: Sendable {
         return day.formatted(style)
     }
 
+    // MARK: Settings
+
+    /// The Babies list's line (PWA `formatBirthDate` + `formatBabyAge`): "Born Jul 1, 2026 · 5mo 1w".
+    func born(birthDate: String, now: Date) -> String {
+        guard let day = Self.utcDate(birthDate) else { return birthDate }
+        let date = day.formatted(Date.FormatStyle(locale: locale, calendar: Self.utc, timeZone: Self.utc.timeZone).month(.abbreviated).day().year())
+        return t("Born \(date) · \(babyAge(birthDate: birthDate, now: now))")
+    }
+
+    /// A member's "Joined Jul 29, 2026", on the Stockholm calendar like every other day in the app.
+    func joined(_ at: Date) -> String {
+        let date = at.formatted(Date.FormatStyle(locale: locale, calendar: Self.stockholm, timeZone: Self.stockholm.timeZone).month(.abbreviated).day().year())
+        return t("Joined \(date)")
+    }
+
+    private var locale: Locale { Locale(identifier: language == "sv" ? "sv-SE" : "en-US") }
+
     // MARK: Heroes
 
     func sleepingTitle(_ babyName: String) -> String { t("\(babyName) is sleeping") }

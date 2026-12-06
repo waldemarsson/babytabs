@@ -18,19 +18,7 @@ struct AddBabyView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 14) {
                 ScreenHeader(title: "Add your baby", subtitle: Text("You can add more babies later."))
-                avatar
-                FormField(label: "Baby's name") {
-                    TextField("Baby's name", text: $name)
-                        .autocorrectionDisabled()
-                        .accessibilityIdentifier("babyNameField")
-                }
-                dateField("Birth date", date: $birthDate, in: OnboardingRules.birthDateRange(today: today))
-                    .accessibilityIdentifier("birthDatePicker")
-                if let message = OnboardingRules.birthDateError(birthDate, today: today)?.message {
-                    fieldError(message)
-                }
-                dueDateSection
-                swatches
+                BabyFormFields(today: today, name: $name, birthDate: $birthDate, dueDate: $dueDate, avatarColor: $avatarColor)
                 ErrorText(error: error)
                 Button(action: save) { PendingLabel(title: "Add baby", pending: saving) }
                     .buttonStyle(PrimaryButtonStyle())
@@ -45,13 +33,54 @@ struct AddBabyView: View {
         .disabled(saving)
     }
 
+    private var newBaby: NewBaby? {
+        OnboardingRules.newBaby(name: name, birthDate: birthDate, dueDate: dueDate, avatarColor: avatarColor, today: today)
+    }
+
+    private func save() {
+        guard let baby = newBaby, !saving else { return }
+        saving = true
+        error = nil
+        Task {
+            do throws(FlowError) {
+                try await session.addBaby(baby)
+            } catch {
+                self.error = error
+            }
+            saving = false
+        }
+    }
+}
+
+/// The PWA's `BabyForm.svelte` fields, shared by onboarding's Add your baby and Settings' Add and
+/// Edit baby: avatar preview, name, birth date, optional due date and avatar color, with the
+/// field-level date errors.
+struct BabyFormFields: View {
+    let today: String
+    @Binding var name: String
+    @Binding var birthDate: String
+    @Binding var dueDate: String?
+    @Binding var avatarColor: AvatarColor
+
+    var body: some View {
+        avatar
+        FormField(label: "Baby's name") {
+            TextField("Baby's name", text: $name)
+                .autocorrectionDisabled()
+                .accessibilityIdentifier("babyNameField")
+        }
+        dateField("Birth date", date: $birthDate, in: OnboardingRules.birthDateRange(today: today))
+            .accessibilityIdentifier("birthDatePicker")
+        if let message = OnboardingRules.birthDateError(birthDate, today: today)?.message {
+            fieldError(message)
+        }
+        dueDateSection
+        swatches
+    }
+
     /// Wider than the birth-date range: a baby born early has a due date still ahead.
     private var dueDateRange: ClosedRange<String> {
         OnboardingRules.birthDateRange(today: today).lowerBound...String(format: "%04d-12-31", (Int(today.prefix(4)) ?? 0) + 1)
-    }
-
-    private var newBaby: NewBaby? {
-        OnboardingRules.newBaby(name: name, birthDate: birthDate, dueDate: dueDate, avatarColor: avatarColor, today: today)
     }
 
     private var avatar: some View {
@@ -137,20 +166,6 @@ struct AddBabyView: View {
             .font(Theme.Fonts.secondary)
             .foregroundStyle(Theme.Colors.danger)
             .accessibilityIdentifier("fieldError")
-    }
-
-    private func save() {
-        guard let baby = newBaby, !saving else { return }
-        saving = true
-        error = nil
-        Task {
-            do throws(FlowError) {
-                try await session.addBaby(baby)
-            } catch {
-                self.error = error
-            }
-            saving = false
-        }
     }
 
     private static let stockholm: Calendar = {

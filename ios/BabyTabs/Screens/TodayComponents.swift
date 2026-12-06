@@ -370,30 +370,3 @@ struct PlaceholderView: View {
         .accessibilityIdentifier("placeholderScreen")
     }
 }
-
-/// Settings until I8: who is signed in, and Log out.
-struct SettingsPlaceholderView: View {
-    let session: AppSession
-    @State private var signingOut = false
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 16) {
-            ScreenHeader(title: "Settings", subtitle: Text("Coming in a later version."))
-            if let name = session.me?.name {
-                Text("Signed in as \(name)")
-                    .font(Theme.Fonts.secondary)
-                    .foregroundStyle(Theme.Colors.textSecondary)
-                    .accessibilityIdentifier("homeUserName")
-            }
-            Spacer()
-            Button {
-                signingOut = true
-                Task { await session.signOut() }
-            } label: { PendingLabel(title: "Log out", pending: signingOut) }
-                .buttonStyle(DangerButtonStyle())
-                .disabled(signingOut)
-                .accessibilityIdentifier("logOutButton")
-        }
-        .screenLayout()
-    }
-}

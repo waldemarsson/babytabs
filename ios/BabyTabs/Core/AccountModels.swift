@@ -20,7 +20,7 @@ nonisolated struct HouseholdSummary: Decodable, Sendable, Equatable {
 /// The parts of `HouseholdResponse` the app reads so far; unknown fields are ignored.
 nonisolated struct Household: Decodable, Sendable, Equatable {
     let id: UUID
-    let inviteCode: String
+    var inviteCode: String
     /// Oldest first, so the newest baby is the last.
     let babies: [Baby]
     /// Oldest first; the Settings household screen's list.

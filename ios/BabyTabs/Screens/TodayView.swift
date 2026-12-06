@@ -3,7 +3,8 @@ import SwiftUI
 /// Where Today's entry points lead. Development opens a placeholder that a later milestone
 /// replaces.
 enum TodayDestination: Hashable {
-    case sleep, feed, breastfeed, bottle, diaper, charts, logWeight, development, settings
+    case sleep, feed, breastfeed, bottle, diaper, charts, logWeight, development
+    case settings, settingsAccount, settingsHousehold, settingsBabies, addBaby, editBaby(UUID)
 }
 
 /// The hub (PWA `routes/+page.svelte`, handoff 1a "Stacked Cards"): the selected baby's day, read
@@ -13,6 +14,7 @@ struct TodayView: View {
     let session: AppSession
 
     @State private var store: TodayStore
+    @State private var settings: SettingsStore
     @State private var now = Date()
     @State private var path: [TodayDestination] = []
     @State private var editing: EventDraft?
@@ -24,6 +26,7 @@ struct TodayView: View {
     init(session: AppSession) {
         self.session = session
         _store = State(initialValue: TodayStore(session: session))
+        _settings = State(initialValue: SettingsStore(session: session))
     }
 
     private var format: TodayFormat {
@@ -77,7 +80,12 @@ struct TodayView: View {
                         LogWeightView(store: store, format: format, baby: baby) { path = [.charts] }
                     }
                 case .development: PlaceholderView(title: "Development")
-                case .settings: SettingsPlaceholderView(session: session)
+                case .settings: SettingsHomeView(session: session)
+                case .settingsAccount: AccountView(session: session)
+                case .settingsHousehold: SettingsHouseholdView(store: settings, format: format)
+                case .settingsBabies: SettingsBabiesView(store: settings, format: format)
+                case .addBaby: SettingsBabyFormView(session: session, babyId: nil)
+                case .editBaby(let id): SettingsBabyFormView(session: session, babyId: id)
                 }
             }
         }
@@ -87,6 +95,12 @@ struct TodayView: View {
         .deleteConfirmation(isPresented: Binding(get: { confirmingDelete != nil }, set: { if !$0 { confirmingDelete = nil } })) {
             guard let id = confirmingDelete else { return }
             Task { await store.deleteEvent(id: id) }
+        }
+        .onChange(of: path) { old, new in
+            // Back from Settings (spec D1): preferences, babies and names changed there show at once.
+            if old.contains(.settings), !new.contains(.settings) {
+                Task { await store.refresh() }
+            }
         }
         .task { await store.start() }
         .task {
