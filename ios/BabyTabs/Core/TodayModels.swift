@@ -171,7 +171,7 @@ nonisolated struct BreastSegment: Codable, Sendable, Equatable {
 }
 
 /// What a household tracks on Today and when an unlogged vitamin D dose warns.
-nonisolated struct HouseholdPreferences: Decodable, Sendable, Equatable {
+nonisolated struct HouseholdPreferences: Codable, Sendable, Equatable {
     var trackSleep: Bool
     var trackFeed: Bool
     var trackDiaper: Bool
