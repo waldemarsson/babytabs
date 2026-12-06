@@ -401,6 +401,8 @@ struct LogWeightView: View {
     var body: some View {
         if let saved = save.saved {
             SavedConfirmationView(title: "Weight logged", subtitle: format.savedWeight(saved), tint: Theme.Colors.sage, backLabel: "Back to Charts", backToToday: backToCharts)
+                .frame(maxHeight: .infinity)
+                .screenLayout()
         } else {
             form
         }

@@ -1,7 +1,7 @@
 import SwiftUI
 
-// The quick-action screens Today opens (PWA `routes/log/{sleep,feed,feed/bottle,diaper}`). Each
-// writes for the baby Today shows and ends on a Saved confirmation that returns to Today.
+// The log sheets and running drawers Today presents (PWA `routes/log/{sleep,feed,feed/bottle,diaper}`).
+// Each writes for the baby Today shows and ends on a Saved confirmation that closes the sheet.
 
 /// PWA `SavedConfirmation.svelte`: back to Today (or where the caller says) after a second, or on
 /// the link.
@@ -13,14 +13,13 @@ struct SavedConfirmationView: View {
     let backToToday: () -> Void
 
     var body: some View {
-        VStack(spacing: 18) {
-            Spacer()
+        VStack(spacing: 14) {
             Image(systemName: "checkmark")
-                .font(.system(size: 28, weight: .bold))
+                .font(.system(size: 24, weight: .bold))
                 .foregroundStyle(tint)
-                .frame(width: 72, height: 72)
+                .frame(width: 60, height: 60)
                 .background(tint.opacity(0.18), in: .circle)
-            VStack(spacing: 6) {
+            VStack(spacing: 4) {
                 Text(title)
                     .font(Theme.Fonts.screenTitle)
                     .foregroundStyle(Theme.Colors.textPrimary)
@@ -33,10 +32,10 @@ struct SavedConfirmationView: View {
             Button(backLabel, action: backToToday)
                 .buttonStyle(TextActionStyle())
                 .accessibilityIdentifier("backToTodayButton")
-            Spacer()
         }
         .multilineTextAlignment(.center)
-        .screenLayout()
+        .frame(maxWidth: .infinity)
+        .padding(.vertical, 12)
         .navigationBarBackButtonHidden()
         .task {
             // Leaving the screen cancels this, so "Back to Today" first never returns twice.
@@ -55,21 +54,75 @@ struct SavedConfirmationView: View {
     }
 }
 
+/// A sheet's title row: the kind's icon in its tinted circle, the title and a subtitle.
+struct SheetHeader: View {
+    let kind: EventKind
+    let title: LocalizedStringKey
+    var subtitle: Text?
+    var subtitleId: String?
+
+    var body: some View {
+        HStack(spacing: 12) {
+            kind.image
+                .font(.system(size: 16, weight: .semibold))
+                .foregroundStyle(kind.tint)
+                .frame(width: 36, height: 36)
+                .background(kind.badge, in: .circle)
+            VStack(alignment: .leading, spacing: 1) {
+                Text(title)
+                    .font(Theme.Fonts.cardTitle)
+                    .foregroundStyle(Theme.Colors.textPrimary)
+                    .accessibilityAddTraits(.isHeader)
+                subtitle?
+                    .font(Theme.Fonts.secondary)
+                    .foregroundStyle(Theme.Colors.textSecondary)
+                    .accessibilityIdentifier(subtitleId ?? "")
+            }
+            Spacer(minLength: 0)
+        }
+    }
+}
+
+extension View {
+    /// A log sheet or drawer over Today: a detent that fits its content, so no empty band shows
+    /// under its buttons, and a drag indicator.
+    func fittedSheet() -> some View {
+        modifier(FittedSheet())
+    }
+}
+
+private struct FittedSheet: ViewModifier {
+    @State private var height: CGFloat = 320
+
+    func body(content: Content) -> some View {
+        content
+            .padding(.horizontal, 20)
+            .padding(.top, 28)
+            .padding(.bottom, 12)
+            .fixedSize(horizontal: false, vertical: true)
+            .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { height = $0 }
+            .frame(maxHeight: .infinity, alignment: .top)
+            .presentationDetents([.height(height)])
+            .presentationDragIndicator(.visible)
+            .presentationBackground(Theme.Colors.bg)
+    }
+}
+
 // MARK: Sleep
 
-/// Opened from the sleep hero and the running timeline row.
+/// The running sleep's drawer, from the bar, the filled Sleep card and the LIVE row: elapsed time,
+/// the start-time editor and Stop.
 struct RunningSleepView: View {
     let store: TodayStore
     let format: TodayFormat
-    let backToToday: () -> Void
 
     @State private var model: RunningSleepModel
     @State private var now = Date()
+    @Environment(\.dismiss) private var dismiss
 
-    init(store: TodayStore, format: TodayFormat, backToToday: @escaping () -> Void) {
+    init(store: TodayStore, format: TodayFormat) {
         self.store = store
         self.format = format
-        self.backToToday = backToToday
         _model = State(initialValue: RunningSleepModel(store: store))
     }
 
@@ -77,18 +130,18 @@ struct RunningSleepView: View {
         Group {
             switch model.phase {
             case .loading:
-                ProgressView().tint(Theme.Colors.sage).frame(maxWidth: .infinity, maxHeight: .infinity).background(Theme.Colors.bg)
+                ProgressView().tint(EventKind.sleep.tint).frame(maxWidth: .infinity).padding(.vertical, 40)
             case .running(_, let startedAt):
                 running(startedAt)
             case .saved(let saved):
                 SavedConfirmationView(
                     title: "Nap logged",
                     subtitle: format.savedSleep(minutes: saved.minutes, startedAt: saved.startedAt, endedAt: saved.endedAt),
-                    tint: Theme.Colors.sage,
-                    backToToday: backToToday
+                    tint: EventKind.sleep.tint,
+                    backToToday: { dismiss() }
                 )
             case .gone:
-                Theme.Colors.bg.onAppear(perform: backToToday)
+                Color.clear.frame(height: 1).onAppear { dismiss() }
             }
         }
         .task { await model.load() }
@@ -101,38 +154,35 @@ struct RunningSleepView: View {
     }
 
     private func running(_ startedAt: Date) -> some View {
-        VStack(spacing: 16) {
-            ScreenHeader(title: "\(store.selectedBaby?.name ?? "") is sleeping")
-            Spacer()
-            Image(systemName: "moon.zzz")
-                .font(.system(size: 28))
-                .foregroundStyle(Theme.Colors.sage)
-                .frame(width: 64, height: 64)
-                .background(Theme.Colors.sage.opacity(0.22), in: .circle)
-                .padding(16)
-                .background(Theme.Colors.sage.opacity(0.14), in: .circle)
-            Text(verbatim: format.sleepingSubtitle(startedAt, now: now))
-                .font(Theme.Fonts.secondary)
-                .foregroundStyle(Theme.Colors.textSecondary)
-                .accessibilityIdentifier("sleepStartedAgo")
+        VStack(spacing: 14) {
+            SheetHeader(
+                kind: .sleep,
+                title: "\(store.selectedBaby?.name ?? "") is sleeping",
+                subtitle: Text(verbatim: format.sleepingSubtitle(startedAt, now: now)),
+                subtitleId: "sleepStartedAgo"
+            )
+            Text(verbatim: format.elapsedSince(startedAt, now: now))
+                .font(.largeTitle.weight(.bold))
+                .monospacedDigit()
+                .foregroundStyle(EventKind.sleep.tint)
+                .frame(maxWidth: .infinity)
+                .accessibilityHidden(true)
             if model.editingStart == nil {
                 Button("Change start time") { model.openEditor() }
-                    .buttonStyle(TextActionStyle())
+                    .buttonStyle(TextActionStyle(tint: EventKind.sleep.tint))
                     .disabled(model.pending)
                     .accessibilityIdentifier("changeStartButton")
             } else {
                 startEditor
             }
-            Spacer()
             ErrorText(error: model.error)
             Button { Task { await model.stop() } } label: {
-                PendingLabel(title: "Stop sleep", pending: model.pending && model.editingStart == nil)
+                PendingLabel(title: "Stop sleep", pending: model.pending && model.editingStart == nil, tint: Theme.Colors.bg)
             }
-            .buttonStyle(PrimaryButtonStyle())
+            .buttonStyle(PrimaryButtonStyle(tint: EventKind.sleep.tint))
             .disabled(model.pending || model.editingStart != nil)
             .accessibilityIdentifier("stopSleepButton")
         }
-        .screenLayout()
     }
 
     private var startEditor: some View {
@@ -160,7 +210,7 @@ struct RunningSleepView: View {
                     .disabled(model.pending)
                     .accessibilityIdentifier("cancelStartButton")
                 Button { Task { await model.saveStart() } } label: { Text("Save") }
-                    .buttonStyle(TextActionStyle())
+                    .buttonStyle(TextActionStyle(tint: EventKind.sleep.tint))
                     .disabled(model.pending)
                     .accessibilityIdentifier("saveStartButton")
             }
@@ -170,57 +220,94 @@ struct RunningSleepView: View {
 
 // MARK: Feed
 
-/// The breastfeed start buttons above Bottle. Opened while a session runs, it goes to that session
-/// (PWA `log/feed/+page.svelte`).
-struct FeedView: View {
+/// The feed sheet: the breastfeed start buttons (and, from the Feed card, a Bottle row), then the
+/// running session in the same sheet once one starts or already runs (PWA `log/feed/+page.svelte`).
+struct FeedSheet: View {
     let store: TodayStore
     let format: TodayFormat
+    /// From the Feed card: a Bottle row switches the sheet to the bottle form. The bar has its own
+    /// Bottle button.
+    let offersBottle: Bool
+
+    private enum Step { case start, running, bottle }
+
+    @State private var step: Step
+
+    init(store: TodayStore, format: TodayFormat, offersBottle: Bool) {
+        self.store = store
+        self.format = format
+        self.offersBottle = offersBottle
+        let running = if case .loaded(let model) = store.content { model.activeBreastfeed != nil } else { false }
+        _step = State(initialValue: running ? .running : .start)
+    }
+
+    var body: some View {
+        switch step {
+        case .start:
+            BreastStartView(store: store, format: format, offersBottle: offersBottle,
+                            openRunning: { step = .running }, openBottle: { step = .bottle })
+        case .running:
+            BreastfeedView(store: store, format: format)
+        case .bottle:
+            BottleView(store: store, format: format)
+        }
+    }
+}
+
+private struct BreastStartView: View {
+    let store: TodayStore
+    let format: TodayFormat
+    let offersBottle: Bool
     let openRunning: () -> Void
+    let openBottle: () -> Void
 
     @State private var model: BreastStartModel
 
-    init(store: TodayStore, format: TodayFormat, openRunning: @escaping () -> Void) {
+    init(store: TodayStore, format: TodayFormat, offersBottle: Bool, openRunning: @escaping () -> Void, openBottle: @escaping () -> Void) {
         self.store = store
         self.format = format
+        self.offersBottle = offersBottle
         self.openRunning = openRunning
+        self.openBottle = openBottle
         _model = State(initialValue: BreastStartModel(store: store))
     }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 16) {
-            ScreenHeader(title: "Log feed", subtitle: Text("\(store.selectedBaby?.name ?? "") · now"))
+        VStack(alignment: .leading, spacing: 14) {
+            SheetHeader(kind: .breastfeed, title: "Log feed", subtitle: Text("\(store.selectedBaby?.name ?? "") · now"))
             if model.loaded {
                 BreastStartButtons(model: model, format: format)
             } else {
-                ProgressView().tint(Theme.Colors.sage).frame(maxWidth: .infinity).padding(.vertical, 24)
+                ProgressView().tint(EventKind.breastfeed.tint).frame(maxWidth: .infinity).padding(.vertical, 24)
             }
             ErrorText(error: model.error)
-            NavigationLink(value: TodayDestination.bottle) {
-                HStack(spacing: 14) {
-                    Image(systemName: EventKind.bottle.symbol)
-                        .font(.system(size: 24))
-                        .foregroundStyle(Theme.Colors.peach)
-                        .frame(width: 44, height: 44)
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text("Bottle")
-                            .font(Theme.Fonts.cardTitle)
-                            .foregroundStyle(Theme.Colors.textPrimary)
-                        Text("Log an amount in ml")
-                            .font(Theme.Fonts.secondary)
-                            .foregroundStyle(Theme.Colors.textSecondary)
+            if offersBottle {
+                Button(action: openBottle) {
+                    HStack(spacing: 12) {
+                        EventKind.bottle.image
+                            .font(.system(size: 18, weight: .semibold))
+                            .foregroundStyle(EventKind.bottle.tint)
+                            .frame(width: 36, height: 36)
+                            .background(EventKind.bottle.badge, in: .circle)
+                        VStack(alignment: .leading, spacing: 1) {
+                            Text("Bottle")
+                                .font(Theme.Fonts.cardTitle)
+                                .foregroundStyle(Theme.Colors.textPrimary)
+                            Text("Log an amount in ml")
+                                .font(Theme.Fonts.secondary)
+                                .foregroundStyle(Theme.Colors.textSecondary)
+                        }
+                        Spacer(minLength: 0)
+                        Image(systemName: "chevron.right").foregroundStyle(Theme.Colors.textSecondary)
                     }
-                    Spacer(minLength: 0)
-                    Image(systemName: "chevron.right").foregroundStyle(Theme.Colors.textSecondary)
+                    .padding(14)
+                    .background(Theme.Colors.surface, in: .rect(cornerRadius: 18))
+                    .contentShape(.rect)
                 }
-                .padding(18)
-                .background(Theme.Colors.surface, in: .rect(cornerRadius: 22))
-                .contentShape(.rect)
+                .buttonStyle(.plain)
+                .accessibilityIdentifier("bottleOption")
             }
-            .buttonStyle(.plain)
-            .accessibilityIdentifier("bottleOption")
-            Spacer()
         }
-        .screenLayout()
         .task { await model.load() }
         .onChange(of: model.opensRunning) { _, opens in
             if opens { openRunning() }
@@ -231,28 +318,28 @@ struct FeedView: View {
 struct BottleView: View {
     let store: TodayStore
     let format: TodayFormat
-    let backToToday: () -> Void
 
     @State private var preset: Int?
     @State private var customOpen = false
     @State private var customText = ""
     @State private var save = SaveModel<Int>()
     @FocusState private var customFocused: Bool
+    @Environment(\.dismiss) private var dismiss
 
     private var amount: Int? { BottleRules.amount(preset: preset, customOpen: customOpen, customText: customText) }
 
     var body: some View {
         if let saved = save.saved {
-            SavedConfirmationView(title: "Bottle logged", subtitle: format.savedBottle(saved), tint: Theme.Colors.peach, backToToday: backToToday)
+            SavedConfirmationView(title: "Bottle logged", subtitle: format.savedBottle(saved), tint: EventKind.bottle.tint, backToToday: { dismiss() })
         } else {
             form
         }
     }
 
     private var form: some View {
-        VStack(spacing: 16) {
-            ScreenHeader(title: "Log bottle", subtitle: Text("\(store.selectedBaby?.name ?? "") · now"))
-            LazyVGrid(columns: [GridItem(.flexible(), spacing: 12), GridItem(.flexible())], spacing: 12) {
+        VStack(spacing: 14) {
+            SheetHeader(kind: .bottle, title: "Log bottle", subtitle: Text("\(store.selectedBaby?.name ?? "") · now"))
+            HStack(spacing: 8) {
                 ForEach(BottleRules.presets, id: \.self) { amount in
                     let selected = preset == amount && !customOpen
                     Button {
@@ -262,10 +349,12 @@ struct BottleView: View {
                     } label: {
                         Text("\(amount) ml")
                             .font(Theme.Fonts.cardTitle)
-                            .foregroundStyle(selected ? Theme.Colors.peachTextOn : Theme.Colors.textPrimary)
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.8)
+                            .foregroundStyle(selected ? Theme.Colors.bg : Theme.Colors.textPrimary)
                             .frame(maxWidth: .infinity)
-                            .padding(.vertical, 26)
-                            .background(selected ? Theme.Colors.peach : Theme.Colors.surface, in: .rect(cornerRadius: 22))
+                            .padding(.vertical, 18)
+                            .background(selected ? EventKind.bottle.tint : Theme.Colors.surface, in: .rect(cornerRadius: 16))
                             .contentShape(.rect)
                     }
                     .buttonStyle(.plain)
@@ -292,12 +381,11 @@ struct BottleView: View {
                     preset = nil
                     customFocused = true
                 }
-                .buttonStyle(TextActionStyle())
+                .buttonStyle(TextActionStyle(tint: EventKind.bottle.tint))
                 .disabled(save.pending)
                 .accessibilityIdentifier("customAmountButton")
             }
             ErrorText(error: save.error)
-            Spacer()
             Button {
                 guard let amount else { return }
                 Task {
@@ -306,12 +394,11 @@ struct BottleView: View {
                         return amount
                     }
                 }
-            } label: { PendingLabel(title: "Save", pending: save.pending) }
-                .buttonStyle(PrimaryButtonStyle())
+            } label: { PendingLabel(title: "Save", pending: save.pending, tint: Theme.Colors.bg) }
+                .buttonStyle(PrimaryButtonStyle(tint: EventKind.bottle.tint))
                 .disabled(amount == nil || save.pending)
                 .accessibilityIdentifier("saveButton")
         }
-        .screenLayout()
     }
 }
 
@@ -321,51 +408,45 @@ struct BottleView: View {
 struct DiaperView: View {
     let store: TodayStore
     let format: TodayFormat
-    let backToToday: () -> Void
 
     @State private var noteOpen = false
     @State private var note = ""
     @State private var saving: DiaperOption?
     @State private var save = SaveModel<DiaperOption>()
+    @Environment(\.dismiss) private var dismiss
 
     var body: some View {
         if let saved = save.saved {
-            SavedConfirmationView(title: "Diaper logged", subtitle: format.savedDiaper(saved), tint: Theme.Colors.sage, backToToday: backToToday)
+            SavedConfirmationView(title: "Diaper logged", subtitle: format.savedDiaper(saved), tint: EventKind.diaper.tint, backToToday: { dismiss() })
         } else {
             form
         }
     }
 
     private var form: some View {
-        ScrollView {
-            VStack(spacing: 16) {
-                ScreenHeader(title: "Log diaper", subtitle: Text("\(store.selectedBaby?.name ?? "") · now"))
-                LazyVGrid(columns: [GridItem(.flexible(), spacing: 12), GridItem(.flexible())], spacing: 12) {
-                    ForEach(DiaperOption.all, id: \.self) { option in
-                        Button { log(option) } label: { tile(option) }
-                            .buttonStyle(.plain)
-                            .disabled(save.pending)
-                            .accessibilityIdentifier("diaper-\(option.type.rawValue)-\(option.size?.rawValue ?? "none")")
-                    }
-                }
-                ErrorText(error: save.error)
-                if noteOpen {
-                    FormField(label: "Note") {
-                        TextField(text: $note) { Text(verbatim: "") }
-                            .disabled(save.pending)
-                            .accessibilityIdentifier("noteField")
-                    }
-                } else {
-                    Button("Add note") { noteOpen = true }
-                        .buttonStyle(TextActionStyle())
-                        .accessibilityIdentifier("addNoteButton")
+        VStack(spacing: 14) {
+            SheetHeader(kind: .diaper, title: "Log diaper", subtitle: Text("\(store.selectedBaby?.name ?? "") · now"))
+            LazyVGrid(columns: [GridItem(.flexible(), spacing: 8), GridItem(.flexible(), spacing: 8), GridItem(.flexible())], spacing: 8) {
+                ForEach(DiaperOption.all, id: \.self) { option in
+                    Button { log(option) } label: { tile(option) }
+                        .buttonStyle(.plain)
+                        .disabled(save.pending)
+                        .accessibilityIdentifier("diaper-\(option.type.rawValue)-\(option.size?.rawValue ?? "none")")
                 }
             }
-            .padding(.horizontal, 22)
-            .padding(.top, 24)
-            .padding(.bottom, 32)
+            ErrorText(error: save.error)
+            if noteOpen {
+                FormField(label: "Note") {
+                    TextField(text: $note) { Text(verbatim: "") }
+                        .disabled(save.pending)
+                        .accessibilityIdentifier("noteField")
+                }
+            } else {
+                Button("Add note") { noteOpen = true }
+                    .buttonStyle(TextActionStyle(tint: EventKind.diaper.tint))
+                    .accessibilityIdentifier("addNoteButton")
+            }
         }
-        .background(Theme.Colors.bg)
     }
 
     private func log(_ option: DiaperOption) {
@@ -381,22 +462,24 @@ struct DiaperView: View {
     }
 
     private func tile(_ option: DiaperOption) -> some View {
-        VStack(spacing: 10) {
+        VStack(spacing: 8) {
             Group {
                 if saving == option {
-                    ProgressView().tint(Theme.Colors.sage)
+                    ProgressView().tint(EventKind.diaper.tint)
                 } else {
                     DiaperGlyph(type: option.type)
                 }
             }
-            .frame(width: 26, height: 26)
+            .frame(width: 24, height: 24)
             Text(verbatim: format.diaperType(option.type, size: option.size))
-                .font(Theme.Fonts.body)
+                .font(Theme.Fonts.secondary.weight(.semibold))
                 .foregroundStyle(Theme.Colors.textPrimary)
+                .lineLimit(1)
+                .minimumScaleFactor(0.8)
         }
         .frame(maxWidth: .infinity)
-        .padding(.vertical, 22)
-        .background(Theme.Colors.surface, in: .rect(cornerRadius: 22))
+        .padding(.vertical, 14)
+        .background(Theme.Colors.surface, in: .rect(cornerRadius: 16))
         .opacity(save.pending ? 0.6 : 1)
         .contentShape(.rect)
     }

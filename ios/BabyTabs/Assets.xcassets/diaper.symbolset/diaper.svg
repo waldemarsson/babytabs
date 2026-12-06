@@ -1,7 +1,8 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE svg PUBLIC "-//W3C//DTD SVG 1.1//EN" "http://www.w3.org/Graphics/SVG/1.1/DTD/svg11.dtd">
 <!-- A diaper seen from the front: waistband (the cut-out line), fastening tabs either side,
-     leg openings curving into the rise down to a narrow crotch. Drawn once at Regular-M; the
+     leg openings curving into the rise down to a wide crotch; the cuts beside the waist set the
+     tabs off the body. Drawn once at Regular-M; the
      other weights and scales are derived from it. -->
 <svg version="1.1" xmlns="http://www.w3.org/2000/svg" width="3300" height="2200">
  <g id="Notes">
@@ -19,7 +20,7 @@
  </g>
  <g id="Symbols">
   <g id="Regular-M" transform="matrix(1 0 0 1 1400 1126)">
-   <path fill-rule="evenodd" d="M10 -68 L84 -68 L84 -64 L90 -64 Q94 -64 94 -60 L94 -51 Q94 -47 90 -47 L84 -47 L84 -42 C72 -38 62 -24 60 -8 Q59 0 52 0 L42 0 Q35 0 34 -8 C32 -24 22 -38 10 -42 L10 -47 L4 -47 Q0 -47 0 -51 L0 -60 Q0 -64 4 -64 L10 -64 Z M15 -59 L15 -54.5 L79 -54.5 L79 -59 Z"/>
+   <path fill-rule="evenodd" d="M10 -68 L84 -68 L84 -64 L91 -64 Q94 -64 94 -61 L94 -49 Q94 -46 91 -46 L84 -46 L84 -32 C74 -30 64 -20 63 -6 Q62 0 56 0 L38 0 Q32 0 31 -6 C30 -20 20 -30 10 -32 L10 -46 L3 -46 Q0 -46 0 -49 L0 -61 Q0 -64 3 -64 L10 -64 Z M18 -61 L18 -55 L76 -55 L76 -61 Z M12 -63 L12 -47 L15 -47 L15 -63 Z M79 -63 L79 -47 L82 -47 L82 -63 Z"/>
   </g>
  </g>
 </svg>

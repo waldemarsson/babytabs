@@ -3,15 +3,17 @@ import SwiftUI
 /// The PWA's `Button.svelte` variants and form pieces shared by the sign-in and onboarding screens.
 
 struct PrimaryButtonStyle: ButtonStyle {
+    /// Sage by default; the log sheets use their kind's color, with the dark background as text.
+    var tint: Color?
     @Environment(\.isEnabled) private var isEnabled
 
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
             .font(Theme.Fonts.button)
-            .foregroundStyle(Theme.Colors.sageTextOn)
+            .foregroundStyle(tint == nil ? Theme.Colors.sageTextOn : Theme.Colors.bg)
             .frame(maxWidth: .infinity)
             .padding(.vertical, 16)
-            .background(Theme.Colors.sage, in: .capsule)
+            .background(tint ?? Theme.Colors.sage, in: .capsule)
             .opacity(isEnabled ? (configuration.isPressed ? 0.8 : 1) : 0.5)
     }
 }
@@ -19,12 +21,13 @@ struct PrimaryButtonStyle: ButtonStyle {
 /// `text` (sage) and `text-muted` (tertiary) link-style actions.
 struct TextActionStyle: ButtonStyle {
     var muted = false
+    var tint = Theme.Colors.sage
     @Environment(\.isEnabled) private var isEnabled
 
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
             .font(muted ? Theme.Fonts.secondary : Theme.Fonts.secondary.weight(.semibold))
-            .foregroundStyle(muted ? Theme.Colors.textTertiary : Theme.Colors.sage)
+            .foregroundStyle(muted ? Theme.Colors.textTertiary : tint)
             .multilineTextAlignment(.center)
             .padding(.vertical, 6)
             .contentShape(.rect)
@@ -52,11 +55,12 @@ struct DangerButtonStyle: ButtonStyle {
 struct PendingLabel: View {
     let title: LocalizedStringKey
     let pending: Bool
+    var tint = Theme.Colors.sageTextOn
 
     var body: some View {
         Text(title)
             .opacity(pending ? 0 : 1)
-            .overlay { if pending { ProgressView().tint(Theme.Colors.sageTextOn) } }
+            .overlay { if pending { ProgressView().tint(tint) } }
     }
 }
 
