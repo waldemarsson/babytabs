@@ -1297,22 +1297,6 @@
         }
       }
     },
-    "Coming in a later version." : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Coming in a later version."
-          }
-        },
-        "sv" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Kommer i en senare version."
-          }
-        }
-      }
-    },
     "Completed sessions in this range will show up here as a daily chart." : {
       "localizations" : {
         "en" : {
