@@ -36,6 +36,9 @@ struct TodayView: View {
         NavigationStack(path: $path) {
             ScrollView {
                 VStack(alignment: .leading, spacing: 16) {
+                    if !store.isOnline {
+                        OfflineBanner()
+                    }
                     if let baby = store.selectedBaby {
                         header(baby)
                         if let card = store.developmentCard(today: AppTimeZone.appDateString(at: now)) {
@@ -46,6 +49,8 @@ struct TodayView: View {
                             TileGrid(
                                 kinds: tileKinds(model), model: model, format: format, now: now, vitaminDLate: vitaminDLate(model),
                                 pendingTile: store.pendingTile,
+                                sleepDisabled: store.sleepTileDisabled,
+                                vitaminDDisabled: store.vitaminDTileDisabled,
                                 onSleep: { Task { await store.toggleSleep() } },
                                 onVitaminD: { Task { await store.logVitaminD() } }
                             )

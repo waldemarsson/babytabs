@@ -43,6 +43,9 @@ struct TileGrid: View {
     let now: Date
     let vitaminDLate: Bool
     let pendingTile: TodayStore.TileAction?
+    /// Offline (PWA `TodayStatusPanel`): no starting a sleep, no one-tap dose.
+    let sleepDisabled: Bool
+    let vitaminDDisabled: Bool
     let onSleep: () -> Void
     let onVitaminD: () -> Void
 
@@ -70,6 +73,7 @@ struct TileGrid: View {
                 tint: Theme.Colors.sage,
                 primary: running,
                 pending: pendingTile == .sleep,
+                disabled: sleepDisabled,
                 // Starts or stops in place, like the PWA; the hero opens the running sleep.
                 action: onSleep
             )
@@ -103,6 +107,7 @@ struct TileGrid: View {
                 tint: warning ? Theme.Colors.warning : Theme.Colors.lavender,
                 warning: warning,
                 pending: pendingTile == .vitaminD,
+                disabled: vitaminDDisabled,
                 // Taken has nothing to do: the tile is inert, as in the PWA.
                 action: model.vitaminD == nil ? onVitaminD : nil
             )
@@ -120,6 +125,7 @@ private struct StatusTile: View {
     var warning = false
     /// While its action runs: a spinner in the icon's place, and taps are ignored.
     var pending = false
+    var disabled = false
     var destination: TodayDestination?
     var action: (() -> Void)?
 
@@ -127,7 +133,7 @@ private struct StatusTile: View {
         if let destination {
             NavigationLink(value: destination) { content }.buttonStyle(.plain)
         } else if let action {
-            Button(action: action) { content }.buttonStyle(.plain).disabled(pending)
+            Button(action: action) { content }.buttonStyle(.plain).disabled(pending || disabled).opacity(disabled ? 0.5 : 1)
         } else {
             content
         }
