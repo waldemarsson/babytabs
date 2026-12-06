@@ -138,6 +138,11 @@ class E2ETestCase: XCTestCase {
         XCTAssertTrue(app.buttons["logOutButton"].waitForExistence(timeout: 10), "no account screen")
     }
 
+    /// Closes a log sheet or drawer by tapping Today above it.
+    func dismissSheet(_ app: XCUIApplication) {
+        app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.08)).tap()
+    }
+
     /// The navigation bar's back button.
     func goBack(_ app: XCUIApplication) {
         app.navigationBars.buttons.firstMatch.tap()

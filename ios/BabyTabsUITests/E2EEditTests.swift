@@ -60,7 +60,7 @@ final class E2EEditTests: E2ETestCase {
 
         // Vitamin D: no sheet, but the menu deletes it.
         // Not a button: it has no sheet.
-        let dose = app.descendants(matching: .any)["timeline"].staticTexts.matching(NSPredicate(format: "label CONTAINS %@", "drops")).firstMatch
+        let dose = app.descendants(matching: .any).matching(NSPredicate(format: "identifier == 'timelineRow' AND label CONTAINS %@", "drops")).firstMatch
         XCTAssertTrue(dose.waitForExistence(timeout: 10))
         dose.tap()
         XCTAssertFalse(save.waitForExistence(timeout: 2), "vitamin D opened an edit sheet")

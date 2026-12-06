@@ -116,7 +116,6 @@ final class E2EDevelopmentTests: E2ETestCase {
         try await api.setDevelopmentTracking(false)
         pullToRefresh(app)
         XCTAssertTrue(waitFor(card, "exists == false", nil, timeout: 15), "card still on Today")
-        XCTAssertFalse(app.buttons["roundLink-development"].exists)
         shot(app, "ac6-today-without-card")
     }
 

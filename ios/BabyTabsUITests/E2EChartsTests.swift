@@ -111,7 +111,7 @@ final class E2EChartsTests: E2ETestCase {
     }
 
     private func openCharts(_ app: XCUIApplication) {
-        let button = app.buttons["roundLink-charts"]
+        let button = app.buttons["trendsButton"]
         XCTAssertTrue(button.waitForExistence(timeout: 10), "no Charts button")
         button.tap()
         XCTAssertTrue(app.buttons["chartsTab-weight"].waitForExistence(timeout: 10), "no Charts screen")

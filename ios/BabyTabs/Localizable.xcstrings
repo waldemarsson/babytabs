@@ -801,6 +801,22 @@
         }
       }
     },
+    "Add weight" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Add weight"
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lägg till vikt"
+          }
+        }
+      }
+    },
     "Add your baby" : {
       "localizations" : {
         "en" : {
@@ -1101,6 +1117,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Flaska loggad"
+          }
+        }
+      }
+    },
+    "Breastfeed" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Breastfeed"
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Amning"
           }
         }
       }
@@ -1985,6 +2017,22 @@
         }
       }
     },
+    "Given today" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Given today"
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Given idag"
+          }
+        }
+      }
+    },
     "Good afternoon" : {
       "localizations" : {
         "en" : {
@@ -2173,6 +2221,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "V"
+          }
+        }
+      }
+    },
+    "LIVE" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "LIVE"
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "PÅGÅR"
           }
         }
       }
@@ -2801,6 +2865,22 @@
         }
       }
     },
+    "Range" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Range"
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Period"
+          }
+        }
+      }
+    },
     "Remove" : {
       "localizations" : {
         "en" : {
@@ -2941,6 +3021,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Byt kod"
+          }
+        }
+      }
+    },
+    "Running" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Running"
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pågår"
           }
         }
       }
@@ -3709,6 +3805,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Totalt %@"
+          }
+        }
+      }
+    },
+    "Trends" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Trends"
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Trender"
           }
         }
       }
@@ -6781,6 +6893,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "dagen innan"
+          }
+        }
+      }
+    },
+    "until %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "until %@"
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "till %@"
           }
         }
       }
