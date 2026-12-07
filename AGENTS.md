@@ -25,3 +25,4 @@
 - iOS XCUITest on a SwiftUI `List`: rows far off screen aren't in the hierarchy (not even `exists`); call `scrollTo(_:in:)` from `E2ESupport.swift` before querying or tapping them.
 - iOS SwiftUI `List` rows: a row holding several buttons fires all of them on a tap; give each `.buttonStyle(.borderless)` or its own row.
 - iOS SwiftUI `List`: a `Label` icon drops the custom diaper symbol (`EventKind.diaper.image`); put the image in an `HStack` with an explicit font.
+- iOS SwiftUI `List`: text in a row with a zero leading `listRowInsets` loses the first letter of each line; use `clearRow()` (inset) for text, `clearRow(edgeToEdge: true)` only for buttons and grids.

@@ -64,8 +64,6 @@ struct ScreenHeader: View {
                 .foregroundStyle(Theme.Colors.textSecondary)
         }
         .multilineTextAlignment(centered ? .center : .leading)
-        // In a list row the wrapped lines clip their first letter unless the height is fixed.
-        .fixedSize(horizontal: false, vertical: true)
         .frame(maxWidth: .infinity, alignment: centered ? .center : .leading)
     }
 }
@@ -105,9 +103,11 @@ struct ErrorText: View {
 
 extension View {
     /// A list row without a card: a title, a call to action or a picture between the sections.
-    func clearRow() -> some View {
+    /// Inset like the section headers; `edgeToEdge` spans the cards' width, for buttons and grids
+    /// only: text there loses the first letter of each line to the row's clipping.
+    func clearRow(edgeToEdge: Bool = false) -> some View {
         listRowBackground(Color.clear)
-            .listRowInsets(EdgeInsets())
+            .listRowInsets(EdgeInsets(top: 0, leading: edgeToEdge ? 0 : 20, bottom: 0, trailing: edgeToEdge ? 0 : 20))
             .listRowSeparator(.hidden)
     }
 

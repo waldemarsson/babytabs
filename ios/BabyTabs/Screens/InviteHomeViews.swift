@@ -27,7 +27,7 @@ struct InviteView: View {
                 // One button per row: a list row with several buttons sends a tap to all of them.
                 ShareLink(item: household.inviteCode, subject: Text("BabyTabs invite code")) { Text("Share code") }
                     .buttonStyle(PrimaryButtonStyle())
-                    .clearRow()
+                    .clearRow(edgeToEdge: true)
                     .accessibilityIdentifier("shareCodeButton")
                 Button { copy(household.inviteCode) } label: { Text(copied ? "Copied!" : "Copy code") }
                     .buttonStyle(TextActionStyle())

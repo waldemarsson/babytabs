@@ -158,7 +158,7 @@ private struct BottleFields: View {
                 .accessibilityIdentifier("preset-\(amount)")
             }
         }
-        .clearRow()
+        .clearRow(edgeToEdge: true)
         Section {
             if customOpen {
                 TextField(text: Binding(get: { customText }, set: { change(nil, true, BottleRules.sanitize($0)) }),
@@ -205,7 +205,7 @@ private struct DiaperFields: View {
                 .accessibilityIdentifier("diaper-\(option.type.rawValue)-\(option.size?.rawValue ?? "none")")
             }
         }
-        .clearRow()
+        .clearRow(edgeToEdge: true)
     }
 }
 
