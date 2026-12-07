@@ -1,7 +1,8 @@
 import SwiftUI
 
 // I6: the edit sheet a completed timeline row opens (handoff Round 4 "Edit event"): Cancel, title
-// and Save in the header, the kind's fields, Note, and Delete event at the bottom.
+// and Save in the toolbar, the kind's fields, Note, and Delete event at the bottom, tinted in the
+// event's kind color (SWF-27 D5).
 
 extension EventDraft: Identifiable {
     var id: String { original.id }
@@ -20,67 +21,75 @@ struct EditEventSheet: View {
     }
 
     var body: some View {
-        VStack(spacing: 0) {
-            header
-            ScrollView {
-                VStack(alignment: .leading, spacing: 18) {
+        NavigationStack {
+            ScrollViewReader { proxy in
+                GroupedList {
+                    // At the top, next to the Save that caused it.
+                    if model.error != nil {
+                        ErrorText(error: model.error).clearRow()
+                    }
                     fields
-                    FormField(label: "Note") {
-                        TextField(text: $model.draft.note) { Text(verbatim: "") }
+                    Section("Note") {
+                        TextField(text: $model.draft.note) { Text("Note") }
                             .accessibilityIdentifier("noteField")
                     }
-                    ErrorText(error: model.error)
-                    Button { confirmingDelete = true } label: {
-                        PendingLabel(title: "Delete event", pending: model.pending == .delete)
+                    Section {
+                        Button(role: .destructive) { confirmingDelete = true } label: {
+                            PendingLabel(title: "Delete event", pending: model.pending == .delete, tint: Theme.Colors.danger)
+                        }
+                        .accessibilityIdentifier("deleteEventButton")
                     }
-                    .buttonStyle(DangerButtonStyle())
-                    .padding(.top, 8)
-                    .accessibilityIdentifier("deleteEventButton")
                 }
-                .padding(.horizontal, 22)
-                .padding(.top, 8)
-                .padding(.bottom, 32)
+                // A new segment scrolls into view, with Add segment and the summary under it.
+                .onChange(of: segmentCount) { old, new in
+                    if new > old { withAnimation { proxy.scrollTo(SegmentEditor.addRowId, anchor: .center) } }
+                }
             }
-            .scrollDismissesKeyboard(.interactively)
+            .navigationTitle(title)
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button("Cancel") { dismiss() }
+                        .accessibilityIdentifier("editCancelButton")
+                }
+                ToolbarItem(placement: .confirmationAction) {
+                    Button { Task { await model.save() } } label: {
+                        PendingLabel(title: "Save", pending: model.pending == .save, tint: kind.tint)
+                    }
+                    .disabled(!model.canSave)
+                    .accessibilityIdentifier("editSaveButton")
+                }
+            }
         }
+        .tint(kind.tint)
         .disabled(model.pending != nil)
-        .background(Theme.Colors.bg)
         .interactiveDismissDisabled(model.pending != nil)
+        .presentationBackground(Theme.Colors.bg)
         .onChange(of: model.finished) { _, finished in
             if finished { dismiss() }
         }
         .deleteConfirmation(isPresented: $confirmingDelete) { Task { await model.delete() } }
     }
 
-    private var header: some View {
-        HStack {
-            Button("Cancel") { dismiss() }
-                .buttonStyle(TextActionStyle(muted: true))
-                .accessibilityIdentifier("editCancelButton")
-            Spacer()
-            Text(title)
-                .font(Theme.Fonts.cardTitle)
-                .foregroundStyle(Theme.Colors.textPrimary)
-                .accessibilityAddTraits(.isHeader)
-            Spacer()
-            Button { Task { await model.save() } } label: {
-                Text("Save").opacity(model.pending == .save ? 0 : 1)
-                    .overlay { if model.pending == .save { ProgressView().tint(Theme.Colors.sage) } }
-            }
-            .buttonStyle(TextActionStyle())
-            .disabled(!model.canSave)
-            .accessibilityIdentifier("editSaveButton")
+    private var kind: EventKind {
+        switch model.draft.fields {
+        case .bottle: .bottle
+        case .diaper: .diaper
+        case .sleep: .sleep
+        case .breastfeed: .breastfeed
         }
-        .padding(.horizontal, 22)
-        .padding(.vertical, 16)
     }
 
-    private var title: LocalizedStringKey {
+    private var segmentCount: Int {
+        if case .breastfeed(let rows) = model.draft.fields { rows.count } else { 0 }
+    }
+
+    private var title: Text {
         switch model.draft.fields {
-        case .bottle: "Edit bottle"
-        case .diaper: "Edit diaper"
-        case .sleep: "Edit sleep"
-        case .breastfeed: "Edit breastfeed"
+        case .bottle: Text("Edit bottle")
+        case .diaper: Text("Edit diaper")
+        case .sleep: Text("Edit sleep")
+        case .breastfeed: Text("Edit breastfeed")
         }
     }
 
@@ -94,11 +103,13 @@ struct EditEventSheet: View {
         case .diaper(let selected):
             DiaperFields(selected: selected, format: format) { model.draft.fields = .diaper($0) }
         case .sleep(let start, let end):
-            TimeField(label: "Start time", value: start, identifier: "editStartPicker") {
-                model.draft.fields = .sleep(start: $0, end: end)
-            }
-            TimeField(label: "End time", value: end, identifier: "editEndPicker") {
-                model.draft.fields = .sleep(start: start, end: $0)
+            Section {
+                TimeField(label: "Start time", value: start, identifier: "editStartPicker") {
+                    model.draft.fields = .sleep(start: $0, end: end)
+                }
+                TimeField(label: "End time", value: end, identifier: "editEndPicker") {
+                    model.draft.fields = .sleep(start: start, end: $0)
+                }
             }
         case .breastfeed(let rows):
             SegmentEditor(rows: rows, error: model.draft.segmentError, format: format) {
@@ -119,7 +130,7 @@ extension View {
     }
 }
 
-/// The bottle log screen's presets and custom amount.
+/// The bottle log sheet's presets, selected in bottle amber, and the custom amount.
 private struct BottleFields: View {
     let preset: Int?
     let customOpen: Bool
@@ -129,50 +140,51 @@ private struct BottleFields: View {
     @FocusState private var customFocused: Bool
 
     var body: some View {
-        LazyVGrid(columns: [GridItem(.flexible(), spacing: 12), GridItem(.flexible())], spacing: 12) {
+        LazyVGrid(columns: [GridItem(.flexible(), spacing: 10), GridItem(.flexible())], spacing: 10) {
             ForEach(BottleRules.presets, id: \.self) { amount in
                 let selected = preset == amount && !customOpen
                 Button { change(amount, false, "") } label: {
                     Text("\(amount) ml")
                         .font(Theme.Fonts.cardTitle)
-                        .foregroundStyle(selected ? Theme.Colors.peachTextOn : Theme.Colors.textPrimary)
+                        .foregroundStyle(selected ? Theme.Colors.bg : Theme.Colors.textPrimary)
                         .frame(maxWidth: .infinity)
-                        .padding(.vertical, 22)
-                        .background(selected ? Theme.Colors.peach : Theme.Colors.surface, in: .rect(cornerRadius: 22))
+                        .padding(.vertical, 18)
+                        .background(selected ? EventKind.bottle.tint : Theme.Colors.surface, in: .rect(cornerRadius: 16))
                         .contentShape(.rect)
                 }
-                .buttonStyle(.plain)
+                // Borderless: each preset takes its own tap, not the whole row.
+                .buttonStyle(.borderless)
                 .accessibilityAddTraits(selected ? .isSelected : [])
                 .accessibilityIdentifier("preset-\(amount)")
             }
         }
-        if customOpen {
-            FormField(label: "Amount (ml)") {
-                TextField(text: Binding(get: { customText }, set: { change(nil, true, BottleRules.sanitize($0)) })) { Text(verbatim: "") }
+        .clearRow()
+        Section {
+            if customOpen {
+                TextField(text: Binding(get: { customText }, set: { change(nil, true, BottleRules.sanitize($0)) }),
+                          prompt: Text("Amount (ml)")) { Text("Amount (ml)") }
                     .keyboardType(.numberPad)
                     .focused($customFocused)
                     .accessibilityIdentifier("customAmountField")
+            } else {
+                Button("Custom amount") {
+                    change(nil, true, "")
+                    customFocused = true
+                }
+                .accessibilityIdentifier("customAmountButton")
             }
-        } else {
-            Button("Custom amount") {
-                change(nil, true, "")
-                customFocused = true
-            }
-            .buttonStyle(TextActionStyle())
-            .frame(maxWidth: .infinity)
-            .accessibilityIdentifier("customAmountButton")
         }
     }
 }
 
-/// The diaper screen's seven options; the selected one is highlighted.
+/// The diaper sheet's seven options; the selected one in the diaper color.
 private struct DiaperFields: View {
     let selected: DiaperOption
     let format: TodayFormat
     let change: (DiaperOption) -> Void
 
     var body: some View {
-        LazyVGrid(columns: [GridItem(.flexible(), spacing: 12), GridItem(.flexible())], spacing: 12) {
+        LazyVGrid(columns: [GridItem(.flexible(), spacing: 10), GridItem(.flexible())], spacing: 10) {
             ForEach(DiaperOption.all, id: \.self) { option in
                 let isSelected = option == selected
                 Button { change(option) } label: {
@@ -183,20 +195,21 @@ private struct DiaperFields: View {
                             .foregroundStyle(Theme.Colors.textPrimary)
                     }
                     .frame(maxWidth: .infinity)
-                    .padding(.vertical, 18)
-                    .background(isSelected ? Theme.Colors.sageTintBg : Theme.Colors.surface, in: .rect(cornerRadius: 22))
-                    .overlay(RoundedRectangle(cornerRadius: 22).strokeBorder(isSelected ? Theme.Colors.sage : .clear, lineWidth: 1.5))
+                    .padding(.vertical, 16)
+                    .background(isSelected ? EventKind.diaper.badge : Theme.Colors.surface, in: .rect(cornerRadius: 16))
+                    .overlay(RoundedRectangle(cornerRadius: 16).strokeBorder(isSelected ? EventKind.diaper.tint : .clear, lineWidth: 1.5))
                     .contentShape(.rect)
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(.borderless)
                 .accessibilityAddTraits(isSelected ? .isSelected : [])
                 .accessibilityIdentifier("diaper-\(option.type.rawValue)-\(option.size?.rawValue ?? "none")")
             }
         }
+        .clearRow()
     }
 }
 
-/// A Stockholm date and time, picked to the minute. No bounds: the server's rules answer (D4).
+/// A Stockholm date and time row, picked to the minute. No bounds: the server's rules answer (D4).
 struct TimeField: View {
     let label: LocalizedStringKey
     let value: Date
@@ -204,22 +217,12 @@ struct TimeField: View {
     let change: (Date) -> Void
 
     var body: some View {
-        HStack {
-            Text(label)
-                .font(Theme.Fonts.secondary)
-                .foregroundStyle(Theme.Colors.textSecondary)
-            Spacer()
-            DatePicker(
-                label,
-                selection: Binding(get: { value }, set: { change(EventDraft.minute($0)) }),
-                displayedComponents: [.date, .hourAndMinute]
-            )
-            .labelsHidden()
-            .environment(\.timeZone, TimeZone(identifier: AppTimeZone.id)!)
-            .accessibilityIdentifier(identifier)
-        }
-        .padding(.horizontal, 16)
-        .padding(.vertical, 10)
-        .background(Theme.Colors.surface, in: .rect(cornerRadius: Theme.Radius.field))
+        DatePicker(
+            label,
+            selection: Binding(get: { value }, set: { change(EventDraft.minute($0)) }),
+            displayedComponents: [.date, .hourAndMinute]
+        )
+        .environment(\.timeZone, TimeZone(identifier: AppTimeZone.id)!)
+        .accessibilityIdentifier(identifier)
     }
 }
