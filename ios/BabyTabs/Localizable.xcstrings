@@ -545,38 +545,6 @@
         }
       }
     },
-    "+ Add a due date" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "+ Add a due date"
-          }
-        },
-        "sv" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "+ Lägg till beräknat födelsedatum"
-          }
-        }
-      }
-    },
-    "+ Add baby" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "+ Add baby"
-          }
-        },
-        "sv" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "+ Lägg till barn"
-          }
-        }
-      }
-    },
     "+ Add weight" : {
       "localizations" : {
         "en" : {
@@ -749,6 +717,38 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Konto"
+          }
+        }
+      }
+    },
+    "Add" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Add"
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lägg till"
+          }
+        }
+      }
+    },
+    "Add a due date" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Add a due date"
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lägg till beräknat födelsedatum"
           }
         }
       }
@@ -1665,6 +1665,22 @@
         }
       }
     },
+    "Due date" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Due date"
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Beräknat födelsedatum"
+          }
+        }
+      }
+    },
     "Due date (optional)" : {
       "localizations" : {
         "en" : {
@@ -2513,6 +2529,22 @@
         }
       }
     },
+    "Members" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Members"
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Medlemmar"
+          }
+        }
+      }
+    },
     "Name" : {
       "localizations" : {
         "en" : {
@@ -3073,18 +3105,18 @@
         }
       }
     },
-    "Save changes" : {
+    "Segment %lld" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Save changes"
+            "value" : "Segment %lld"
           }
         },
         "sv" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Spara ändringar"
+            "value" : "Segment %lld"
           }
         }
       }
@@ -3133,22 +3165,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Segment %lld börjar innan det föregående slutar."
-          }
-        }
-      }
-    },
-    "Segments" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Segments"
-          }
-        },
-        "sv" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Segment"
           }
         }
       }
