@@ -56,18 +56,31 @@ struct SavedConfirmationView: View {
 
 /// A sheet's title row: the kind's icon in its tinted circle, the title and a subtitle.
 struct SheetHeader: View {
-    let kind: EventKind
+    let image: Image
+    let tint: Color
     let title: LocalizedStringKey
     var subtitle: Text?
     var subtitleId: String?
 
+    init(kind: EventKind, title: LocalizedStringKey, subtitle: Text? = nil, subtitleId: String? = nil) {
+        self.init(image: kind.image, tint: kind.tint, title: title, subtitle: subtitle, subtitleId: subtitleId)
+    }
+
+    init(image: Image, tint: Color, title: LocalizedStringKey, subtitle: Text? = nil, subtitleId: String? = nil) {
+        self.image = image
+        self.tint = tint
+        self.title = title
+        self.subtitle = subtitle
+        self.subtitleId = subtitleId
+    }
+
     var body: some View {
         HStack(spacing: 12) {
-            kind.image
+            image
                 .font(.system(size: 16, weight: .semibold))
-                .foregroundStyle(kind.tint)
+                .foregroundStyle(tint)
                 .frame(width: 36, height: 36)
-                .background(kind.badge, in: .circle)
+                .background(tint.opacity(0.16), in: .circle)
             VStack(alignment: .leading, spacing: 1) {
                 Text(title)
                     .font(Theme.Fonts.cardTitle)
@@ -364,17 +377,16 @@ struct BottleView: View {
                 }
             }
             if customOpen {
-                FormField(label: "Amount (ml)") {
-                    TextField(text: $customText) { Text(verbatim: "") }
-                        .keyboardType(.numberPad)
-                        .focused($customFocused)
-                        .disabled(save.pending)
-                        .onChange(of: customText) { _, text in
-                            let clean = BottleRules.sanitize(text)
-                            if clean != text { customText = clean }
-                        }
-                        .accessibilityIdentifier("customAmountField")
-                }
+                TextField(text: $customText, prompt: Text("Amount (ml)").foregroundStyle(Theme.Colors.textTertiary)) { Text("Amount (ml)") }
+                    .keyboardType(.numberPad)
+                    .focused($customFocused)
+                    .disabled(save.pending)
+                    .onChange(of: customText) { _, text in
+                        let clean = BottleRules.sanitize(text)
+                        if clean != text { customText = clean }
+                    }
+                    .fieldBackground()
+                    .accessibilityIdentifier("customAmountField")
             } else {
                 Button("Custom amount") {
                     customOpen = true
@@ -436,11 +448,10 @@ struct DiaperView: View {
             }
             ErrorText(error: save.error)
             if noteOpen {
-                FormField(label: "Note") {
-                    TextField(text: $note) { Text(verbatim: "") }
-                        .disabled(save.pending)
-                        .accessibilityIdentifier("noteField")
-                }
+                TextField(text: $note, prompt: Text("Note").foregroundStyle(Theme.Colors.textTertiary)) { Text("Note") }
+                    .disabled(save.pending)
+                    .fieldBackground()
+                    .accessibilityIdentifier("noteField")
             } else {
                 Button("Add note") { noteOpen = true }
                     .buttonStyle(TextActionStyle(tint: EventKind.diaper.tint))

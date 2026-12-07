@@ -7,16 +7,17 @@ import SwiftUI
 // Swift Charts' automatic ones, so the chart matches the PWA's for the same data.
 
 struct ChartsView: View {
+    let store: TodayStore
     let format: TodayFormat
     let baby: Baby
-    let addWeight: () -> Void
 
     @State private var model: ChartsModel
+    @State private var loggingWeight = false
 
-    init(store: TodayStore, format: TodayFormat, baby: Baby, addWeight: @escaping () -> Void) {
+    init(store: TodayStore, format: TodayFormat, baby: Baby) {
+        self.store = store
         self.format = format
         self.baby = baby
-        self.addWeight = addWeight
         _model = State(initialValue: ChartsModel(session: store.session, babyId: baby.id))
     }
 
@@ -53,12 +54,18 @@ struct ChartsView: View {
         .toolbar {
             if model.tab == .weight {
                 ToolbarItem(placement: .topBarTrailing) {
-                    Button("Add weight", systemImage: "plus", action: addWeight)
+                    Button("Add weight", systemImage: "plus") { loggingWeight = true }
                         .accessibilityIdentifier("addWeightButton")
                 }
             }
         }
-        // Again on every return, so a weight logged from here shows at once.
+        // A sheet like the log sheets (SWF-27 D1); a weight logged there shows once it closes.
+        .sheet(isPresented: $loggingWeight, onDismiss: { Task { await model.loadWeights() } }) {
+            LogWeightView(store: store, format: format, baby: baby)
+                .fittedSheet()
+                .accessibilityElement(children: .contain)
+                .accessibilityIdentifier("logWeightSheet")
+        }
         .onAppear { Task { await model.loadWeights() } }
         .task(id: model.tab) { await model.loadHistory(model.tab) }
     }
@@ -358,56 +365,52 @@ private struct DailyDurationChart: View {
 
 // MARK: Log weight
 
-/// Grams and a date from birth to today; Save posts it, then the confirmation returns to Charts.
+/// Grams and a date from birth to today; Save posts it, then the confirmation closes the sheet.
 struct LogWeightView: View {
     let store: TodayStore
     let format: TodayFormat
     let baby: Baby
-    let backToCharts: () -> Void
 
     @State private var gramsText = ""
     @State private var date = Date()
     @State private var save = SaveModel<Int>()
     @FocusState private var gramsFocused: Bool
+    @Environment(\.dismiss) private var dismiss
 
     private static let stockholm = TimeZone(identifier: AppTimeZone.id)!
 
     var body: some View {
-        if let saved = save.saved {
-            SavedConfirmationView(title: "Weight logged", subtitle: format.savedWeight(saved), tint: Theme.Colors.sage, backLabel: "Back to Charts", backToToday: backToCharts)
-                .frame(maxHeight: .infinity)
-                .screenLayout()
-        } else {
-            form
+        Group {
+            if let saved = save.saved {
+                SavedConfirmationView(title: "Weight logged", subtitle: format.savedWeight(saved), tint: Theme.Colors.sage, backLabel: "Back to Charts", backToToday: { dismiss() })
+            } else {
+                form
+            }
         }
+        .interactiveDismissDisabled(save.pending)
     }
 
     private var form: some View {
         let grams = WeightRules.grams(gramsText)
-        return VStack(spacing: 16) {
-            ScreenHeader(title: "Log weight", subtitle: Text("\(baby.name) · now"))
-            FormField(label: "Weight (g)") {
-                TextField(text: $gramsText) { Text(verbatim: "") }
-                    .keyboardType(.numberPad)
-                    .focused($gramsFocused)
-                    .disabled(save.pending)
-                    .onChange(of: gramsText) { _, text in
-                        let clean = WeightRules.sanitize(text)
-                        if clean != text { gramsText = clean }
-                    }
-                    .accessibilityIdentifier("gramsField")
-            }
-            FormField(label: "Date") {
-                DatePicker("Date", selection: $date, in: pickableDates, displayedComponents: .date)
-                    .labelsHidden()
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    // The date is a Stockholm calendar day, like everywhere in the app.
-                    .environment(\.timeZone, Self.stockholm)
-                    .disabled(save.pending)
-                    .accessibilityIdentifier("weightDatePicker")
-            }
+        return VStack(spacing: 14) {
+            SheetHeader(image: Image(systemName: "scalemass"), tint: Theme.Colors.sage, title: "Log weight", subtitle: Text("\(baby.name) · now"))
+            TextField(text: $gramsText, prompt: Text("Weight (g)").foregroundStyle(Theme.Colors.textTertiary)) { Text("Weight (g)") }
+                .keyboardType(.numberPad)
+                .focused($gramsFocused)
+                .disabled(save.pending)
+                .onChange(of: gramsText) { _, text in
+                    let clean = WeightRules.sanitize(text)
+                    if clean != text { gramsText = clean }
+                }
+                .fieldBackground()
+                .accessibilityIdentifier("gramsField")
+            // The date is a Stockholm calendar day, like everywhere in the app.
+            DatePicker("Date", selection: $date, in: pickableDates, displayedComponents: .date)
+                .environment(\.timeZone, Self.stockholm)
+                .disabled(save.pending)
+                .accessibilityIdentifier("weightDatePicker")
+                .fieldBackground()
             ErrorText(error: save.error)
-            Spacer()
             Button {
                 guard let grams else { return }
                 let measuredOn = AppTimeZone.appDateString(at: date)
@@ -422,7 +425,6 @@ struct LogWeightView: View {
                 .disabled(grams == nil || save.pending)
                 .accessibilityIdentifier("saveButton")
         }
-        .screenLayout()
         .onAppear { gramsFocused = true }
     }
 
