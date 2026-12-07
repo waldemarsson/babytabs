@@ -216,6 +216,10 @@ struct API {
         _ = try await call("POST", "/households", [:], csrf: try await csrf())
     }
 
+    func inviteCode() async throws -> String {
+        try await call("GET", "/households/current")["inviteCode"] as? String ?? ""
+    }
+
     /// Returns the new baby's id.
     func addBaby(_ name: String, birthDate: String = "2026-10-01") async throws -> String {
         _ = try await call("POST", "/babies", ["name": name, "birthDate": birthDate, "dueDate": NSNull(), "avatarColor": "sage"], csrf: try await csrf())
