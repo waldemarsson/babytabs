@@ -22,7 +22,9 @@ struct BabyTabsApp: App {
         #endif
         let language = LanguageSetting()
         _language = State(initialValue: language)
-        _session = State(initialValue: AppSession(client: APIClient(baseURL: APIConfiguration.baseURL), language: language))
+        _session = State(initialValue: AppSession(
+            client: APIClient(baseURL: APIConfiguration.baseURL), language: language, connectivity: .system()
+        ))
     }
 
     var body: some Scene {

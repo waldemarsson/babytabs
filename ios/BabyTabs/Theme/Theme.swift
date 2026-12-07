@@ -30,6 +30,8 @@ nonisolated enum Theme {
         static let danger = Color(hex: 0xc9776b)
         static let dangerBg = Color(hex: 0xc9776b, opacity: 0.12)
         static let dangerBorder = Color(hex: 0xc9776b, opacity: 0.4)
+        /// The offline banner's text (PWA `OfflineBanner.svelte`).
+        static let offlineText = Color(hex: 0xe0b3ac)
 
         static let warning = Color(hex: 0xd6a94a)
         static let warningBg = Color(hex: 0xd6a94a, opacity: 0.12)
