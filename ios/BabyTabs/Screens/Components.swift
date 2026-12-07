@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// The PWA's `Button.svelte` variants and form pieces shared by the sign-in and onboarding screens.
+/// The PWA's `Button.svelte` variants and the pieces the screens share.
 
 struct PrimaryButtonStyle: ButtonStyle {
     /// Sage by default; the log sheets use their kind's color, with the dark background as text.
@@ -35,22 +35,6 @@ struct TextActionStyle: ButtonStyle {
     }
 }
 
-/// Full-width outlined danger button (Log out, the Settings danger zone).
-struct DangerButtonStyle: ButtonStyle {
-    @Environment(\.isEnabled) private var isEnabled
-
-    func makeBody(configuration: Configuration) -> some View {
-        configuration.label
-            .font(Theme.Fonts.button)
-            .foregroundStyle(Theme.Colors.danger)
-            .frame(maxWidth: .infinity)
-            .padding(.vertical, 14)
-            .background(Theme.Colors.dangerBg, in: .capsule)
-            .overlay(Capsule().strokeBorder(Theme.Colors.dangerBorder, lineWidth: 1.5))
-            .opacity(isEnabled ? (configuration.isPressed ? 0.8 : 1) : 0.45)
-    }
-}
-
 /// A button label that swaps to a spinner while its action runs, keeping its size.
 struct PendingLabel: View {
     let title: LocalizedStringKey
@@ -80,29 +64,25 @@ struct ScreenHeader: View {
                 .foregroundStyle(Theme.Colors.textSecondary)
         }
         .multilineTextAlignment(centered ? .center : .leading)
+        // In a list row the wrapped lines clip their first letter unless the height is fixed.
+        .fixedSize(horizontal: false, vertical: true)
         .frame(maxWidth: .infinity, alignment: centered ? .center : .leading)
     }
 }
 
-/// A labelled input on the handoff's `surface` rounded-16 field.
-struct FormField<Content: View>: View {
-    let label: LocalizedStringKey
+/// B′'s grouped list in D's tokens: inset sections on the dark background, rows on `surface`.
+/// A row or section sets its own `listRowBackground` to override.
+struct GroupedList<Content: View>: View {
     @ViewBuilder let content: Content
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            Text(label)
-                .font(Theme.Fonts.micro)
-                .textCase(.uppercase)
-                .foregroundStyle(Theme.Colors.textTertiary)
-            content
-                .font(Theme.Fonts.body)
-                .foregroundStyle(Theme.Colors.textPrimary)
-                .tint(Theme.Colors.sage)
-                .padding(.horizontal, 16)
-                .padding(.vertical, 14)
-                .background(Theme.Colors.surface, in: .rect(cornerRadius: Theme.Radius.field))
+        List {
+            content.listRowBackground(Theme.Colors.surface)
         }
+        .listStyle(.insetGrouped)
+        .scrollContentBackground(.hidden)
+        .background(Theme.Colors.bg)
+        .scrollDismissesKeyboard(.interactively)
     }
 }
 
@@ -124,6 +104,22 @@ struct ErrorText: View {
 }
 
 extension View {
+    /// A list row without a card: a title, a call to action or a picture between the sections.
+    func clearRow() -> some View {
+        listRowBackground(Color.clear)
+            .listRowInsets(EdgeInsets())
+            .listRowSeparator(.hidden)
+    }
+
+    /// A text field on its own `surface` field, in the log sheets.
+    func fieldBackground() -> some View {
+        font(Theme.Fonts.body)
+            .foregroundStyle(Theme.Colors.textPrimary)
+            .padding(.horizontal, 16)
+            .padding(.vertical, 14)
+            .background(Theme.Colors.surface, in: .rect(cornerRadius: Theme.Radius.field))
+    }
+
     /// The onboarding screens' frame: dark background, the handoff's horizontal padding.
     func screenLayout() -> some View {
         padding(.horizontal, 22)

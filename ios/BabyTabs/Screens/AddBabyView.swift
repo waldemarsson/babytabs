@@ -15,21 +15,21 @@ struct AddBabyView: View {
     @State private var error: FlowError?
 
     var body: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 14) {
-                ScreenHeader(title: "Add your baby", subtitle: Text("You can add more babies later."))
-                BabyFormFields(today: today, name: $name, birthDate: $birthDate, dueDate: $dueDate, avatarColor: $avatarColor)
-                ErrorText(error: error)
+        GroupedList {
+            ScreenHeader(title: "Add your baby", subtitle: Text("You can add more babies later."))
+                .padding(.top, 12)
+                .clearRow()
+            BabyFormFields(today: today, name: $name, birthDate: $birthDate, dueDate: $dueDate, avatarColor: $avatarColor)
+            ErrorText(error: error).clearRow()
+        }
+        .safeAreaInset(edge: .bottom) {
+            BottomAction {
                 Button(action: save) { PendingLabel(title: "Add baby", pending: saving) }
                     .buttonStyle(PrimaryButtonStyle())
                     .disabled(newBaby == nil)
-                    .padding(.top, 8)
                     .accessibilityIdentifier("addBabyButton")
             }
-            .screenLayout()
         }
-        .background(Theme.Colors.bg)
-        .scrollDismissesKeyboard(.interactively)
         .disabled(saving)
     }
 
@@ -63,19 +63,41 @@ struct BabyFormFields: View {
     @Binding var avatarColor: AvatarColor
 
     var body: some View {
-        avatar
-        FormField(label: "Baby's name") {
+        avatar.clearRow()
+        Section("Baby's name") {
             TextField("Baby's name", text: $name)
                 .autocorrectionDisabled()
                 .accessibilityIdentifier("babyNameField")
         }
-        dateField("Birth date", date: $birthDate, in: OnboardingRules.birthDateRange(today: today))
-            .accessibilityIdentifier("birthDatePicker")
-        if let message = OnboardingRules.birthDateError(birthDate, today: today)?.message {
-            fieldError(message)
+        Section {
+            dateField("Birth date", date: $birthDate, in: OnboardingRules.birthDateRange(today: today))
+                .accessibilityIdentifier("birthDatePicker")
+        } footer: {
+            if let message = OnboardingRules.birthDateError(birthDate, today: today)?.message {
+                fieldError(message)
+            }
         }
-        dueDateSection
-        swatches
+        Section {
+            if dueDate != nil {
+                dateField("Due date", date: Binding(get: { dueDate ?? birthDate }, set: { dueDate = $0 }), in: dueDateRange)
+                    .accessibilityIdentifier("dueDatePicker")
+                Button("Remove due date", role: .destructive) { dueDate = nil }
+                    .accessibilityIdentifier("removeDueDateButton")
+            } else {
+                // Seeded from the birth date: a due date is always near it.
+                Button { dueDate = birthDate } label: { Label("Add a due date", systemImage: "plus") }
+                    .accessibilityIdentifier("addDueDateButton")
+            }
+        } header: {
+            Text("Due date (optional)")
+        } footer: {
+            if let message = OnboardingRules.dueDateError(dueDate, birthDate: birthDate)?.message {
+                fieldError(message)
+            } else if dueDate == nil {
+                Text("Only needed if your baby arrived early or late. Used to time development leaps.")
+            }
+        }
+        Section("Avatar color") { swatches }
     }
 
     /// Wider than the birth-date range: a baby born early has a due date still ahead.
@@ -93,77 +115,39 @@ struct BabyFormFields: View {
             .accessibilityHidden(true)
     }
 
-    @ViewBuilder private var dueDateSection: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            label("Due date (optional)")
-            if dueDate != nil {
-                dateField(nil, date: Binding(get: { dueDate ?? birthDate }, set: { dueDate = $0 }), in: dueDateRange)
-                    .accessibilityIdentifier("dueDatePicker")
-                Button("Remove due date") { dueDate = nil }
-                    .buttonStyle(TextActionStyle())
-                    .accessibilityIdentifier("removeDueDateButton")
-                if let message = OnboardingRules.dueDateError(dueDate, birthDate: birthDate)?.message {
-                    fieldError(message)
-                }
-            } else {
-                // Seeded from the birth date: a due date is always near it.
-                Button("+ Add a due date") { dueDate = birthDate }
-                    .buttonStyle(TextActionStyle())
-                    .accessibilityIdentifier("addDueDateButton")
-                Text("Only needed if your baby arrived early or late. Used to time development leaps.")
-                    .font(Theme.Fonts.secondary)
-                    .foregroundStyle(Theme.Colors.textTertiary)
-            }
-        }
-    }
-
     private var swatches: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            label("Avatar color")
-            HStack(spacing: 14) {
-                ForEach(AvatarColor.allCases, id: \.self) { color in
-                    Button { avatarColor = color } label: {
-                        Circle()
-                            .fill(color.color)
-                            .frame(width: 34, height: 34)
-                            .padding(3)
-                            .overlay(Circle().strokeBorder(avatarColor == color ? color.color.opacity(0.45) : .clear, lineWidth: 3))
-                    }
-                    .buttonStyle(.plain)
-                    .accessibilityLabel(Text(color.name))
-                    .accessibilityAddTraits(avatarColor == color ? .isSelected : [])
-                    .accessibilityIdentifier("swatch-\(color.rawValue)")
+        HStack(spacing: 14) {
+            ForEach(AvatarColor.allCases, id: \.self) { color in
+                Button { avatarColor = color } label: {
+                    Circle()
+                        .fill(color.color)
+                        .frame(width: 34, height: 34)
+                        .padding(3)
+                        .overlay(Circle().strokeBorder(avatarColor == color ? color.color.opacity(0.45) : .clear, lineWidth: 3))
                 }
+                // Borderless: each swatch takes its own tap, not the whole row.
+                .buttonStyle(.borderless)
+                .accessibilityLabel(Text(color.name))
+                .accessibilityAddTraits(avatarColor == color ? .isSelected : [])
+                .accessibilityIdentifier("swatch-\(color.rawValue)")
             }
         }
+        .padding(.vertical, 4)
     }
 
-    private func dateField(_ title: LocalizedStringKey?, date: Binding<String>, in range: ClosedRange<String>) -> some View {
-        VStack(alignment: .leading, spacing: 8) {
-            if let title { label(title) }
-            DatePicker(
-                title ?? "Due date (optional)",
-                selection: Binding(get: { Self.instant(date.wrappedValue) }, set: { date.wrappedValue = AppTimeZone.appDateString(at: $0) }),
-                in: Self.instant(range.lowerBound)...Self.instant(range.upperBound),
-                displayedComponents: .date
-            )
-            .labelsHidden()
-            .tint(Theme.Colors.sage)
-            .environment(\.timeZone, Self.stockholm.timeZone)
-            .environment(\.calendar, Self.stockholm)
-        }
-    }
-
-    private func label(_ text: LocalizedStringKey) -> some View {
-        Text(text)
-            .font(Theme.Fonts.micro)
-            .textCase(.uppercase)
-            .foregroundStyle(Theme.Colors.textTertiary)
+    private func dateField(_ title: LocalizedStringKey, date: Binding<String>, in range: ClosedRange<String>) -> some View {
+        DatePicker(
+            title,
+            selection: Binding(get: { Self.instant(date.wrappedValue) }, set: { date.wrappedValue = AppTimeZone.appDateString(at: $0) }),
+            in: Self.instant(range.lowerBound)...Self.instant(range.upperBound),
+            displayedComponents: .date
+        )
+        .environment(\.timeZone, Self.stockholm.timeZone)
+        .environment(\.calendar, Self.stockholm)
     }
 
     private func fieldError(_ message: LocalizedStringKey) -> some View {
         Text(message)
-            .font(Theme.Fonts.secondary)
             .foregroundStyle(Theme.Colors.danger)
             .accessibilityIdentifier("fieldError")
     }

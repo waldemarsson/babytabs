@@ -45,9 +45,9 @@ final class E2ESettingsTests: E2ETestCase {
 
         // AC2: Svenska re-labels the app as soon as the save comes back.
         app.segmentedControls["accountLanguagePicker"].buttons["Svenska"].tap()
-        XCTAssertEqual(save.label, "Save changes", "relabelled before saving")
+        XCTAssertEqual(save.label, "Save", "relabelled before saving")
         save.tap()
-        XCTAssertTrue(waitForLabel(save, "Spara ändringar"), save.label)
+        XCTAssertTrue(waitForLabel(save, "Spara"), save.label)
         XCTAssertEqual(app.buttons["logOutButton"].label, "Logga ut")
         shot(app, "ac2-account-sv")
 
@@ -77,11 +77,14 @@ final class E2ESettingsTests: E2ETestCase {
         XCTAssertTrue(annRow.staticTexts["adminPill"].exists)
         XCTAssertTrue(app.descendants(matching: .any)["memberRow-Bo"].exists)
         XCTAssertFalse(app.descendants(matching: .any)["memberRow-Bo"].staticTexts["adminPill"].exists)
+        shot(app, "ac3-household")
+        scrollTo(app.buttons["deleteHouseholdButton"], in: app)
         XCTAssertTrue(app.buttons["leaveHouseholdButton"].isEnabled, "leave disabled with two members")
         XCTAssertFalse(app.buttons["deleteHouseholdButton"].isEnabled)
-        shot(app, "ac3-household")
+        XCTAssertTrue(app.staticTexts["deleteHelper"].exists)
 
         // AC4: remove Bo through the confirmation.
+        scrollTo(app.buttons["removeMemberButton-Bo"], in: app)
         app.buttons["removeMemberButton-Bo"].tap()
         let confirmRemove = app.alerts.buttons["confirmRemoveMemberButton"].firstMatch
         XCTAssertTrue(confirmRemove.waitForExistence(timeout: 10))
@@ -92,6 +95,7 @@ final class E2ESettingsTests: E2ETestCase {
 
         // AC3: rotate shows a new code; copy shows "Copied!".
         let code = app.staticTexts["inviteCode"]
+        scrollTo(app.buttons["rotateCodeButton"], in: app)
         let oldCode = code.label
         XCTAssertEqual(oldCode, inviteCode)
         app.buttons["rotateCodeButton"].tap()
@@ -101,7 +105,7 @@ final class E2ESettingsTests: E2ETestCase {
         XCTAssertTrue(waitForLabel(app.buttons["copyCodeButton"], "Copied!"))
 
         // AC3: sole admin: Leave disabled with its helper, Delete enabled.
-        app.swipeUp()
+        scrollTo(app.buttons["deleteHouseholdButton"], in: app)
         XCTAssertFalse(app.buttons["leaveHouseholdButton"].isEnabled)
         XCTAssertTrue(app.staticTexts["leaveHelper"].exists)
         XCTAssertTrue(app.buttons["deleteHouseholdButton"].isEnabled)
@@ -130,8 +134,8 @@ final class E2ESettingsTests: E2ETestCase {
         openSettings(app)
         app.buttons["settingsHouseholdRow"].tap()
         let sleep = app.switches["trackSleepToggle"]
-        XCTAssertTrue(sleep.waitForExistence(timeout: 10))
-        sleep.swipeUpIfHidden(in: app)
+        XCTAssertTrue(app.staticTexts["inviteCode"].waitForExistence(timeout: 10))
+        scrollTo(sleep, in: app)
         XCTAssertEqual(sleep.value as? String, "1")
         flip(sleep)
         XCTAssertTrue(waitFor(sleep, "value == %@", "0"), "sleep still on")
@@ -147,8 +151,8 @@ final class E2ESettingsTests: E2ETestCase {
 
         openSettings(app)
         app.buttons["settingsHouseholdRow"].tap()
-        XCTAssertTrue(sleep.waitForExistence(timeout: 10))
-        sleep.swipeUpIfHidden(in: app)
+        XCTAssertTrue(app.staticTexts["inviteCode"].waitForExistence(timeout: 10))
+        scrollTo(sleep, in: app)
         flip(sleep)
         XCTAssertTrue(waitFor(sleep, "value == %@", "1"), "sleep still off")
         XCTAssertTrue(waitFor(sleep, "enabled == true", nil))
@@ -215,6 +219,7 @@ final class E2ESettingsTests: E2ETestCase {
         XCTAssertTrue(app.buttons["addDueDateButton"].waitForExistence(timeout: 10), "due date not cleared")
 
         // Remove through the confirmation.
+        scrollTo(app.buttons["removeBabyButton"], in: app)
         app.buttons["removeBabyButton"].tap()
         let confirm = app.alerts.buttons["confirmRemoveBabyButton"].firstMatch
         XCTAssertTrue(confirm.waitForExistence(timeout: 10))
@@ -242,16 +247,5 @@ final class E2ESettingsTests: E2ETestCase {
 
     private func waitForGone(_ element: XCUIElement) -> Bool {
         waitFor(element, "exists == false", nil)
-    }
-}
-
-private extension XCUIElement {
-    /// The tracking toggles sit below the fold on smaller screens.
-    func swipeUpIfHidden(in app: XCUIApplication) {
-        var tries = 0
-        while !isHittable, tries < 3 {
-            app.swipeUp()
-            tries += 1
-        }
     }
 }
