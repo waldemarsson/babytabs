@@ -108,6 +108,16 @@ actor APIClient {
         _ = try await data(method, path, query: query, body: body)
     }
 
+    /// One reachability check (PWA `probeServer`): true only when the server answered 2xx; never
+    /// throws. Bypasses every cache, so a stored success can't report a dead server as up.
+    func probe() async -> Bool {
+        var request = URLRequest(url: baseURL.appending(path: "api/v1" + Reachability.probePath))
+        request.cachePolicy = .reloadIgnoringLocalAndRemoteCacheData
+        request.timeoutInterval = Self.requestTimeout
+        guard let (_, response) = try? await perform(request) else { return false }
+        return (200..<300).contains(response.statusCode)
+    }
+
     /// Drops the cached CSRF token. ASP.NET binds it to the signed-in user, so call this after
     /// sign-in and sign-out.
     func invalidateCSRFToken() {

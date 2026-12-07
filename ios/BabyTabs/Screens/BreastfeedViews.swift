@@ -6,6 +6,7 @@ import SwiftUI
 struct BreastStartButtons: View {
     let model: BreastStartModel
     let format: TodayFormat
+    let online: Bool
 
     var body: some View {
         VStack(spacing: 12) {
@@ -41,8 +42,8 @@ struct BreastStartButtons: View {
                         .contentShape(.rect)
                 }
                 .buttonStyle(.plain)
-                .disabled(model.starting != nil || model.opensRunning)
-                .opacity(model.starting != nil || model.opensRunning ? 0.5 : 1)
+                .disabled(model.starting != nil || model.opensRunning || !online)
+                .opacity(model.starting != nil || model.opensRunning || !online ? 0.5 : 1)
                 .accessibilityIdentifier(side == .left ? "startLeftButton" : "startRightButton")
             }
         }
@@ -51,6 +52,7 @@ struct BreastStartButtons: View {
 
 /// Opened from Feed after a start, the Feed tile, the feed hero and the running timeline row.
 struct BreastfeedView: View {
+    let store: TodayStore
     let format: TodayFormat
     let backToToday: () -> Void
 
@@ -59,6 +61,7 @@ struct BreastfeedView: View {
     @Environment(\.scenePhase) private var scenePhase
 
     init(store: TodayStore, format: TodayFormat, backToToday: @escaping () -> Void) {
+        self.store = store
         self.format = format
         self.backToToday = backToToday
         _model = State(initialValue: BreastfeedModel(store: store))
@@ -97,7 +100,7 @@ struct BreastfeedView: View {
     private func running(_ session: BreastSession) -> some View {
         let totals = BreastfeedRules.totals(session, now: now)
         let side = session.currentSide ?? .left
-        let busy = model.pending != nil
+        let busy = model.pending != nil || !store.isOnline
         return VStack(spacing: 16) {
             ScreenHeader(title: "Breastfeeding", subtitle: Text(verbatim: format.breastfeedTotal(minutes: totals.total)))
                 .accessibilityElement(children: .combine)
@@ -138,7 +141,7 @@ struct BreastfeedView: View {
     private func actionButton(_ title: LocalizedStringKey, action: BreastfeedModel.Action, id: String, perform: @escaping () async -> Void) -> some View {
         Button { Task { await perform() } } label: { PendingLabel(title: title, pending: model.pending == action) }
             .buttonStyle(PrimaryButtonStyle())
-            .disabled(model.pending != nil)
+            .disabled(model.pending != nil || !store.isOnline)
             .accessibilityIdentifier(id)
     }
 

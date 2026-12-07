@@ -23,10 +23,14 @@ private final class FakeBackend: Sendable {
     }
 
     let state = Mutex(State())
+    /// Nothing answers while down; `/health/live` answers 200 otherwise.
+    let down = Mutex(false)
 
     func responder(_ request: URLRequest) throws -> Reply? {
         let path = request.url!.path()
         let method = request.httpMethod ?? "GET"
+        if down.withLock({ $0 }) { throw URLError(.cannotConnectToHost) }
+        if path == "/api/v1/health/live" { return Reply(status: 200) }
         return state.withLock { s in
             if method != "GET", let reply = s.overrides.removeValue(forKey: path) { return reply }
             switch (method, path) {
@@ -87,8 +91,10 @@ struct LogActionsTests {
         stub = Stub { try backend.responder($0) }
     }
 
+    private let connectivity = Connectivity()
+
     private func loadedStore() async -> TodayStore {
-        let session = AppSession(client: stub.client(), language: LanguageSetting(defaults: defaults), defaults: defaults)
+        let session = AppSession(client: stub.client(), language: LanguageSetting(defaults: defaults), defaults: defaults, connectivity: connectivity)
         let now = now
         let store = TodayStore(session: session, defaults: defaults, clock: { now })
         await store.start()
@@ -102,6 +108,62 @@ struct LogActionsTests {
 
     private func writes(_ path: String) -> Int {
         stub.requests(to: path).filter { $0.httpMethod != "GET" }.count
+    }
+
+    // MARK: Offline and unreachable (I9)
+
+    // AC6
+    @Test func offlineDisablesStartingASleepButNotStoppingOne() async {
+        let store = await loadedStore()
+        connectivity.update(false)
+        #expect(store.sleepTileDisabled)
+        await store.toggleSleep()
+        #expect(writes("\(elsaPath)/sleep/start") == 0)
+
+        connectivity.update(true)
+        await store.toggleSleep()
+        #expect(model(store)?.runningSleepId == sleepId)
+        connectivity.update(false)
+        #expect(!store.sleepTileDisabled)
+        await store.toggleSleep()
+        #expect(writes("/api/v1/events/\(sleepId)/sleep/stop") == 1)
+    }
+
+    // AC6
+    @Test func offlineDisablesVitaminD() async {
+        let store = await loadedStore()
+        connectivity.update(false)
+        #expect(store.vitaminDTileDisabled)
+        await store.logVitaminD()
+        #expect(writes("\(elsaPath)/vitamin-d") == 0)
+    }
+
+    // AC8
+    @Test func connectivityReturningReenablesTheTiles() async {
+        let store = await loadedStore()
+        connectivity.update(false)
+        #expect(store.sleepTileDisabled && store.vitaminDTileDisabled)
+        connectivity.update(true)
+        #expect(!store.sleepTileDisabled && !store.vitaminDTileDisabled)
+        await store.logVitaminD()
+        #expect(writes("\(elsaPath)/vitamin-d") == 1)
+    }
+
+    // AC10: a write that failed while unreachable is never queued or replayed on recovery.
+    @Test func aWriteThatFailedWhileUnreachableIsNotRetriedOnRecovery() async {
+        let store = await loadedStore()
+        // Fetches the CSRF token, so the dose below reaches the (dead) network.
+        await store.toggleSleep()
+        backend.down.withLock { $0 = true }
+        await store.logVitaminD()
+        #expect(store.tileError == .unreachable)
+        #expect(writes("\(elsaPath)/vitamin-d") == 1)
+        if case .unreachable = store.session.screen {} else { Issue.record("no unreachable screen") }
+
+        backend.down.withLock { $0 = false }
+        await UnreachableModel(session: store.session).retry()
+        #expect(writes("\(elsaPath)/vitamin-d") == 1)
+        #expect(backend.state.withLock { $0.dose } == nil)
     }
 
     // MARK: Sleep tile (T3)
