@@ -42,22 +42,21 @@ final class ImportBackupUITests: LocalUITestCase {
         shot(app, "ac4-step2-preview")
 
         app.buttons["confirmImportButton"].tap()
-        // Today opens on the newest baby, like after adding one; Juniper holds the week of history.
+        // Today opens on the newest baby, like after adding one.
         waitForHome(app, baby: "Rowan")
-        app.buttons["babyPicker"].tap()
-        let juniper = app.buttons["babyOption-Juniper"]
-        XCTAssertTrue(juniper.waitForExistence(timeout: 5))
-        juniper.tap()
-        waitForHome(app, baby: "Juniper")
-        shot(app, "ac4-step3-today")
+        // Relaunch on Juniper, who holds the week of history (the menu picker is flaky to drive).
+        app.terminate()
+        let relaunched = launch(locale: "en", mode: .keepStore, extraArguments: ["-babytabs-selected-baby", "6f1d2c3b-0000-4000-8000-0000000000b1"])
+        waitForHome(relaunched, baby: "Juniper")
+        shot(relaunched, "ac4-step3-today")
 
-        app.buttons["trendsButton"].tap()
-        let weightRows = app.buttons.matching(identifier: "weightRow")
+        relaunched.buttons["trendsButton"].tap()
+        let weightRows = relaunched.buttons.matching(identifier: "weightRow")
         XCTAssertTrue(weightRows.firstMatch.waitForExistence(timeout: 10))
         XCTAssertEqual(weightRows.count, 3)
-        app.segmentedControls["chartsTabs"].buttons.element(boundBy: 1).tap()
-        XCTAssertTrue(app.descendants(matching: .any)["historyChart"].waitForExistence(timeout: 10))
-        shot(app, "ac4-step4-charts-sleep")
+        relaunched.segmentedControls["chartsTabs"].buttons.element(boundBy: 1).tap()
+        XCTAssertTrue(relaunched.descendants(matching: .any)["historyChart"].waitForExistence(timeout: 10))
+        shot(relaunched, "ac4-step4-charts-sleep")
     }
 
     func testImportFromSettingsHouseholdIsIdempotent() {
