@@ -21,7 +21,13 @@ final class ChartsUITests: LocalUITestCase {
         shot(app, "ac3-edit-weight")
 
         clearAndType("5350", into: gramsField)
-        app.buttons["saveWeightButton"].tap()
+        // A tap fired while the number pad is still sliding in can miss Save under CI lag.
+        let save = app.buttons["saveWeightButton"]
+        expectation(for: NSPredicate(format: "isEnabled == true AND hittable == true"), evaluatedWith: save)
+        waitForExpectations(timeout: 10)
+        save.tap()
+        expectation(for: NSPredicate(format: "exists == false"), evaluatedWith: gramsField)
+        waitForExpectations(timeout: 10)
 
         let updated = NSPredicate(format: "label CONTAINS %@", "5 350 g")
         expectation(for: updated, evaluatedWith: weightRows.firstMatch)

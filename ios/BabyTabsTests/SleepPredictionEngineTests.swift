@@ -46,16 +46,20 @@ private func assertSane(_ p: SleepPrediction) {
         assertSane(p)
     }
 
-    @Test("runs in under 50 ms on 60 days of history")
+    // A regression guard, not a benchmark: an unoptimized Debug build next to the rest of the suite
+    // on a loaded CI runner took 101 ms for a run that is ~20 ms alone, so a tight single-run limit
+    // flaked. The median of 3 under 500 ms still catches an algorithmic blowup.
+    @Test("median of 3 runs under 500 ms on 60 days of history")
     func performance() {
         let sleeps = SyntheticBaby.generate(.init(seed: 7, firstWake: (85, 95), wakeGrowthPerNap: 15), lastDay: today)
         #expect(sleeps.count >= 280, "\(sleeps.count)")
         let now = F.at(today, "07:00")
         _ = predict(sleeps, at: now)
         let clock = ContinuousClock()
-        let elapsed = clock.measure { _ = predict(sleeps, at: now) }
-        print("predict: \(sleeps.count) intervals over 60 days in \(elapsed)")
-        #expect(elapsed < .milliseconds(50), "took \(elapsed)")
+        let runs = (0..<3).map { _ in clock.measure { _ = predict(sleeps, at: now) } }.sorted()
+        let elapsed = runs[1]
+        print("predict: \(sleeps.count) intervals over 60 days in \(elapsed) (median of \(runs))")
+        #expect(elapsed < .milliseconds(500), "took \(elapsed)")
     }
 
     @Test("indexes the age prior by the due date when there is one")

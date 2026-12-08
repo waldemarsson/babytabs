@@ -20,21 +20,6 @@ final class SleepPredictionUITests: LocalUITestCase {
         return card
     }
 
-    func testAwakeShowsNextNapWindowInEnglish() {
-        let app = launch("awake", at: "10:30")
-        let card = card(app, contains: "Next nap")
-        XCTAssertTrue(card.label.contains("In "), card.label)
-        XCTAssertTrue(card.label.contains("Follows the usual pattern"), card.label)
-        shot(app, "ac8-awake-en")
-    }
-
-    func testAwakeShowsNextNapWindowInSwedish() {
-        let app = launch("awake", at: "10:30", locale: "sv")
-        let card = card(app, contains: "Nästa tupplur")
-        XCTAssertTrue(card.label.contains("Om "), card.label)
-        shot(app, "ac8-awake-sv")
-    }
-
     func testRunningNapShowsExpectedWake() {
         let app = launch("asleep", at: "09:30")
         _ = card(app, contains: "Expected wake")
@@ -57,8 +42,13 @@ final class SleepPredictionUITests: LocalUITestCase {
 
     func testSleepPlanSheetListsTheRestOfTheDay() {
         for locale in ["en", "sv"] {
+            // Also the awake card itself, in both languages: one launch each instead of two.
             let app = launch("awake", at: "10:30", locale: locale)
-            card(app, contains: locale == "en" ? "Next nap" : "Nästa tupplur").tap()
+            let card = card(app, contains: locale == "en" ? "Next nap" : "Nästa tupplur")
+            XCTAssertTrue(card.label.contains(locale == "en" ? "In " : "Om "), card.label)
+            if locale == "en" { XCTAssertTrue(card.label.contains("Follows the usual pattern"), card.label) }
+            shot(app, "ac8-awake-\(locale)")
+            card.tap()
             let sheet = app.descendants(matching: .any)["sleepPlanSheet"]
             XCTAssertTrue(sheet.waitForExistence(timeout: 10), "no Sleep Plan")
             XCTAssertTrue(app.descendants(matching: .any)["sleepPlanNap-0"].exists)
@@ -86,14 +76,22 @@ final class SleepPredictionUITests: LocalUITestCase {
     func testSwitchingBabyRecomputesTheCard() {
         let app = launch("twoBabies", at: "10:30")
         _ = card(app, contains: "Next nap")
-        app.buttons["babyPicker"].tap()
-        app.buttons["babyOption-Rowan"].tap()
+        pickBaby("Rowan", in: app)
         // Rowan has no sleep logged: insufficient data hides the card.
         expectation(for: NSPredicate(format: "exists == false"), evaluatedWith: app.buttons["nextNapCard"])
         waitForExpectations(timeout: 10)
-        app.buttons["babyPicker"].tap()
-        app.buttons["babyOption-Freja"].tap()
+        pickBaby("Freja", in: app)
         _ = card(app, contains: "Next nap")
+    }
+
+    /// Waits for the menu to present its option before tapping it: a tap while the menu is still
+    /// opening is dropped and leaves the menu open on the old baby.
+    private func pickBaby(_ name: String, in app: XCUIApplication) {
+        app.buttons["babyPicker"].tap()
+        let option = app.buttons["babyOption-\(name)"]
+        XCTAssertTrue(option.waitForExistence(timeout: 10), "no \(name) in the baby menu")
+        option.tap()
+        waitForHome(app, baby: name)
     }
 
     func testCardRecomputesWhenASleepStartsStopsAndIsDeleted() {
