@@ -30,6 +30,9 @@ final class TodayStore {
 
     enum TileAction: Equatable { case sleep, vitaminD }
 
+    /// The selected baby's nap prediction; only on today, and only while sleep is tracked.
+    private(set) var sleepPrediction: SleepPrediction?
+
     /// The selected day's events as served, for the edit sheets (notes, segments).
     private(set) var dayEvents: [EventResponse] = []
     /// The row whose long-press Delete is running.
@@ -242,6 +245,8 @@ final class TodayStore {
             } else {
                 missedVitaminDYesterday = false
             }
+            sleepPrediction = await predictSleep(baby: baby, at: fetchedAt)
+            guard mine == generation else { return }
             content = .loaded(viewModel)
             dayEvents = events
             lastFetchedAt = fetchedAt
@@ -250,6 +255,15 @@ final class TodayStore {
             if quiet, case .loaded = content { return }
             content = .failed(error)
         }
+    }
+
+    /// Recomputed on every load, so starting, stopping, editing or deleting a sleep, switching baby,
+    /// a due-date edit and synced changes all move it. A read failure just hides the card.
+    private func predictSleep(baby: Baby, at now: Date) async -> SleepPrediction? {
+        guard followsToday, TodayRules.tracks(preferences, .sleep),
+              let sleeps = try? await session.sleepIntervalsForPrediction(babyId: baby.id, asOf: now)
+        else { return nil }
+        return SleepPredictionEngine.predict(birthDate: baby.birthDate, dueDate: baby.dueDate, sleeps: sleeps, now: now)
     }
 
     private func readHousehold() async throws(FlowError) {

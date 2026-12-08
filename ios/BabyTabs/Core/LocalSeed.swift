@@ -7,6 +7,9 @@ enum LocalSeed {
     static let resetStoreArg = "-babytabs-reset-store"
     static let seedSampleArg = "-babytabs-seed-sample"
     static let seedEmptyBabyArg = "-babytabs-seed-empty-baby"
+    /// `-babytabs-seed-sleep-history <awake|asleep|pastWindow|evening>`: three weeks of regular
+    /// sleep plus today's logs for one nap-prediction state. Pair with `-babytabs-now`.
+    static let seedSleepHistoryArg = "-babytabs-seed-sleep-history"
 
     static func applyLaunchArguments(
         _ arguments: [String] = ProcessInfo.processInfo.arguments,
@@ -17,6 +20,7 @@ enum LocalSeed {
         let shouldReset = arguments.contains(resetStoreArg)
             || arguments.contains(seedSampleArg)
             || arguments.contains(seedEmptyBabyArg)
+            || arguments.contains(seedSleepHistoryArg)
         guard shouldReset else { return }
 
         wipe(container: container, defaults: defaults)
@@ -25,6 +29,8 @@ enum LocalSeed {
             seedSample(container: container, defaults: defaults, now: now)
         } else if arguments.contains(seedEmptyBabyArg) {
             seedEmptyBaby(container: container, defaults: defaults, now: now)
+        } else if let index = arguments.firstIndex(of: seedSleepHistoryArg), arguments.indices.contains(index + 1) {
+            seedSleepHistory(arguments[index + 1], container: container, defaults: defaults, now: now)
         }
     }
 
@@ -50,6 +56,52 @@ enum LocalSeed {
         let today = AppTimeZone.appDateString(at: now)
         let birthDate = (try? AppTimeZone.addDays(-70, to: today)) ?? today
         _ = try? store.addBaby(name: "Freja", birthDate: birthDate, dueDate: nil, avatarColor: .sage)
+    }
+
+    private static func seedSleepHistory(_ scenario: String, container: ModelContainer, defaults: UserDefaults, now: Date) {
+        let profile = LocalProfileStore(defaults: defaults)
+        profile.setName("Alex")
+        let store = LocalStore(container: container, profile: profile, now: { now })
+        guard (try? store.createHousehold()) != nil else { return }
+        let today = AppTimeZone.appDateString(at: now)
+        let birthDate = (try? AppTimeZone.addDays(-170, to: today)) ?? today
+        guard let baby = try? store.addBaby(name: "Freja", birthDate: birthDate, dueDate: nil, avatarColor: .sage) else { return }
+
+        func at(_ day: String, _ minutes: Int) -> Date? {
+            guard let (start, _) = try? AppTimeZone.dayRange(day) else { return nil }
+            var calendar = Calendar(identifier: .gregorian)
+            calendar.timeZone = TimeZone(identifier: AppTimeZone.id)!
+            return calendar.date(bySettingHour: minutes / 60, minute: minutes % 60, second: 0, of: start)
+        }
+        func sleep(_ day: String, _ from: Int, _ to: Int?) {
+            guard let start = at(day, from) else { return }
+            let end = to.flatMap { at(day, $0) }
+            store.context.insert(StoredEvent(
+                babyId: baby.id, type: LocalEventType.sleep.rawValue, startTime: start, endTime: end,
+                createdAt: start, updatedAt: end ?? start, loggedByName: "Alex", dataJSON: "{}"
+            ))
+        }
+        let naps = [(9 * 60, 10 * 60 + 15), (12 * 60 + 45, 14 * 60), (16 * 60 + 30, 17 * 60)]
+        for offset in stride(from: 21, through: 1, by: -1) {
+            guard let day = try? AppTimeZone.addDays(-offset, to: today),
+                  let next = try? AppTimeZone.addDays(1, to: day),
+                  let bed = at(day, 19 * 60 + 30), let wake = at(next, 6 * 60 + 30) else { continue }
+            for nap in naps { sleep(day, nap.0, nap.1) }
+            store.context.insert(StoredEvent(
+                babyId: baby.id, type: LocalEventType.sleep.rawValue, startTime: bed, endTime: wake,
+                createdAt: bed, updatedAt: wake, loggedByName: "Alex", dataJSON: "{}"
+            ))
+        }
+        switch scenario {
+        case "asleep": sleep(today, 9 * 60, nil)
+        case "pastWindow": sleep(today, 9 * 60, 10 * 60 + 15)
+        case "evening":
+            sleep(today, 9 * 60, 10 * 60 + 15)
+            sleep(today, 12 * 60 + 45, 14 * 60)
+            sleep(today, 16 * 60 + 30, 16 * 60 + 50)
+        default: sleep(today, 9 * 60, 10 * 60 + 15)
+        }
+        try? store.context.save()
     }
 
     private static func seedSample(container: ModelContainer, defaults: UserDefaults, now: Date) {

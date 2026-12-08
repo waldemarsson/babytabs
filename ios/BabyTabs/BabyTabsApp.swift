@@ -24,10 +24,10 @@ struct BabyTabsApp: App {
             container = try! LocalModelContainer.make(inMemory: true)
         }
         #if DEBUG
-        LocalSeed.applyLaunchArguments(container: container)
+        LocalSeed.applyLaunchArguments(container: container, now: AppClock.now())
         #endif
         let profile = LocalProfileStore()
-        let store = LocalStore(container: container, profile: profile)
+        let store = LocalStore(container: container, profile: profile, now: AppClock.now)
         let sync = CloudSyncManager.isDisabled ? nil : CloudSyncManager.make(store: store)
         _profile = State(initialValue: profile)
         _session = State(initialValue: AppSession(store: store, profile: profile, sync: sync))

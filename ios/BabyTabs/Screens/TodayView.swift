@@ -20,10 +20,11 @@ struct TodayView: View {
 
     @State private var store: TodayStore
     @State private var settings: SettingsStore
-    @State private var now = Date()
+    @State private var now = AppClock.now()
     @State private var path: [TodayDestination] = []
     @State private var editing: EventDraft?
     @State private var sheet: LogSheet?
+    @State private var showingSleepPlan = false
     /// The row whose long-press Delete awaits confirmation.
     @State private var confirmingDelete: String?
     @Environment(\.locale) private var locale
@@ -31,7 +32,7 @@ struct TodayView: View {
 
     init(session: AppSession) {
         self.session = session
-        _store = State(initialValue: TodayStore(session: session))
+        _store = State(initialValue: TodayStore(session: session, clock: AppClock.now))
         _settings = State(initialValue: SettingsStore(session: session))
     }
 
@@ -57,6 +58,9 @@ struct TodayView: View {
                                 actions: cardActions(model)
                             )
                             ErrorText(error: store.tileError)
+                            if let prediction = store.sleepPrediction {
+                                NextNapCard(prediction: prediction, format: format, now: now) { showingSleepPlan = true }
+                            }
                         }
                         dayContent
                     } else if case .failed(let error) = store.content {
@@ -115,15 +119,25 @@ struct TodayView: View {
         .sheet(item: $editing) { draft in
             EditEventSheet(store: store, draft: draft, format: format)
         }
+        .sheet(isPresented: $showingSleepPlan) {
+            if let prediction = store.sleepPrediction {
+                SleepPlanSheet(prediction: prediction, format: format) { showingSleepPlan = false }
+                    .fittedSheet()
+            }
+        }
         .deleteConfirmation(isPresented: Binding(get: { confirmingDelete != nil }, set: { if !$0 { confirmingDelete = nil } })) {
             guard let id = confirmingDelete else { return }
             Task { await store.deleteEvent(id: id) }
         }
         // One sheet at a time: opening one closes the other.
-        .onChange(of: sheet) { _, new in if new != nil { editing = nil } }
-        .onChange(of: editing) { _, new in if new != nil { sheet = nil } }
+        .onChange(of: sheet) { _, new in if new != nil { editing = nil; showingSleepPlan = false } }
+        .onChange(of: editing) { _, new in if new != nil { sheet = nil; showingSleepPlan = false } }
+        .onChange(of: showingSleepPlan) { _, new in if new { sheet = nil; editing = nil } }
         // A drawer acts for the baby it opened on.
-        .onChange(of: store.selectedBabyId) { sheet = nil }
+        .onChange(of: store.selectedBabyId) {
+            sheet = nil
+            showingSleepPlan = false
+        }
         .onChange(of: path) { old, new in
             // Back from Settings (spec D1): preferences, babies and names changed there show at once.
             if old.contains(.settings), !new.contains(.settings) {
@@ -132,9 +146,13 @@ struct TodayView: View {
                     await store.loadDevelopment()
                 }
             }
-            // Back from Development: its mark changes and a due date added there move the card.
+            // Back from Development: its mark changes and a due date added there move the card, and
+            // a due date also moves the nap prediction's age prior.
             if old.contains(.development), !new.contains(.development) {
-                Task { await store.loadDevelopment() }
+                Task {
+                    await store.refresh()
+                    await store.loadDevelopment()
+                }
             }
         }
         .task { await store.start() }
@@ -146,7 +164,7 @@ struct TodayView: View {
             // Elapsed times come from server timestamps; this only re-renders them.
             while !Task.isCancelled {
                 try? await Task.sleep(for: .seconds(1))
-                now = Date()
+                now = AppClock.now()
             }
         }
         .onChange(of: scenePhase) { _, phase in

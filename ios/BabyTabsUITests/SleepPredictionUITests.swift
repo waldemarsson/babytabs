@@ -1,0 +1,102 @@
+import XCTest
+
+/// SWF-30 AC8: the Next Nap card and Sleep Plan on Today, on a fixed clock (`-babytabs-now`) over
+/// three weeks of seeded sleep (`-babytabs-seed-sleep-history`: naps 09:00, 12:45, 16:30; night 19:30–06:30).
+final class SleepPredictionUITests: LocalUITestCase {
+    private func launch(_ scenario: String, at time: String, locale: String = "en") -> XCUIApplication {
+        // 2026-11-20 is in CET (+01:00).
+        let app = launch(locale: locale, mode: .keepStore, extraArguments: [
+            "-babytabs-now", "2026-11-20T\(time):00+01:00", "-babytabs-seed-sleep-history", scenario,
+        ])
+        waitForHome(app)
+        return app
+    }
+
+    private func card(_ app: XCUIApplication, contains text: String, timeout: TimeInterval = 10) -> XCUIElement {
+        let card = app.buttons["nextNapCard"]
+        XCTAssertTrue(card.waitForExistence(timeout: timeout), "no Next Nap card")
+        expectation(for: NSPredicate(format: "label CONTAINS %@", text), evaluatedWith: card)
+        waitForExpectations(timeout: timeout)
+        return card
+    }
+
+    func testAwakeShowsNextNapWindowInEnglish() {
+        let app = launch("awake", at: "10:30")
+        let card = card(app, contains: "Next nap")
+        XCTAssertTrue(card.label.contains("In "), card.label)
+        XCTAssertTrue(card.label.contains("Follows the usual pattern"), card.label)
+        shot(app, "ac8-awake-en")
+    }
+
+    func testAwakeShowsNextNapWindowInSwedish() {
+        let app = launch("awake", at: "10:30", locale: "sv")
+        let card = card(app, contains: "Nästa tupplur")
+        XCTAssertTrue(card.label.contains("Om "), card.label)
+        shot(app, "ac8-awake-sv")
+    }
+
+    func testRunningNapShowsExpectedWake() {
+        let app = launch("asleep", at: "09:30")
+        _ = card(app, contains: "Expected wake")
+        shot(app, "ac8-asleep")
+    }
+
+    func testPastTheWindowStaysCalm() {
+        let app = launch("pastWindow", at: "13:30")
+        let card = card(app, contains: "Past typical window")
+        XCTAssertFalse(card.label.lowercased().contains("overdue"))
+        shot(app, "ac8-past-window")
+    }
+
+    func testLateShortNapMovesBedtimeEarlier() {
+        let app = launch("evening", at: "17:00")
+        _ = card(app, contains: "Bedtime")
+        _ = card(app, contains: "Earlier bedtime instead of a late nap")
+        shot(app, "ac8-evening-bedtime")
+    }
+
+    func testSleepPlanSheetListsTheRestOfTheDay() {
+        for locale in ["en", "sv"] {
+            let app = launch("awake", at: "10:30", locale: locale)
+            card(app, contains: locale == "en" ? "Next nap" : "Nästa tupplur").tap()
+            let sheet = app.descendants(matching: .any)["sleepPlanSheet"]
+            XCTAssertTrue(sheet.waitForExistence(timeout: 10), "no Sleep Plan")
+            XCTAssertTrue(app.descendants(matching: .any)["sleepPlanNap-0"].exists)
+            XCTAssertTrue(app.descendants(matching: .any)["sleepPlanNap-1"].exists)
+            XCTAssertTrue(app.descendants(matching: .any)["sleepPlanBedtime"].exists)
+            XCTAssertTrue(app.descendants(matching: .any)["sleepPlanConfidence"].label.contains(locale == "en" ? "High" : "Hög"))
+            shot(app, "ac8-sleep-plan-\(locale)")
+            app.buttons["sleepPlanDone"].tap()
+            expectation(for: NSPredicate(format: "exists == false"), evaluatedWith: sheet)
+            waitForExpectations(timeout: 10)
+            app.terminate()
+        }
+    }
+
+    func testCardRecomputesWhenASleepStartsStopsAndIsDeleted() {
+        let app = launch("awake", at: "10:30")
+        let before = card(app, contains: "Next nap").label
+
+        app.buttons["tile-sleep"].tap()
+        _ = card(app, contains: "Expected wake")
+
+        app.buttons["runningSleepRow"].tap()
+        let stop = app.buttons["stopSleepButton"]
+        XCTAssertTrue(stop.waitForExistence(timeout: 10))
+        stop.tap()
+        _ = card(app, contains: "Next nap")
+
+        // Deleting the oldest row today (the night into it) changes what the day is anchored to.
+        let rows = app.buttons.matching(identifier: "timelineRow")
+        let oldest = rows.element(boundBy: rows.count - 1)
+        scrollTo(oldest, in: app)
+        oldest.tap()
+        let deleteButton = app.buttons["deleteEventButton"]
+        scrollTo(deleteButton, in: app)
+        deleteButton.tap()
+        app.alerts.buttons["confirmDeleteButton"].firstMatch.tap()
+        let changed = NSPredicate(format: "label != %@", before)
+        expectation(for: changed, evaluatedWith: app.buttons["nextNapCard"])
+        waitForExpectations(timeout: 10)
+    }
+}
