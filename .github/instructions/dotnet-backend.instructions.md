@@ -29,3 +29,5 @@ Read the file(s) whose topic your change touches. When a change spans several to
 | Visibility (`internal`/`InternalsVisibleTo`), constants, `sealed`, extension-method layout | `references/dotnet-backend/08-code-quality.md` |
 
 This applies to new files, edits to existing files, and code review/feedback on backend changes. Treat it as a hard requirement, not a suggestion.
+
+The repository may be public: also follow [`AGENTS.md` § Public repository hygiene](../../AGENTS.md#public-repository-hygiene) (no secrets, personal domains or email addresses, real family data or database backups in code, tests or docs).
