@@ -19,8 +19,8 @@ nonisolated struct EventEditPatch: Sendable, Equatable {
 extension LocalStore {
     static let minWeightGrams = 200
     static let maxWeightGrams = 30_000
-    static let minLeapNumber = 1
-    static let maxLeapNumber = 10
+    nonisolated static let minLeapNumber = 1
+    nonisolated static let maxLeapNumber = 10
 
     // MARK: - Household
 
