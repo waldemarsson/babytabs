@@ -1,0 +1,98 @@
+DEFINE SCHEMA
+
+    RECORD TYPE Users (
+        "___createTime"         TIMESTAMP,
+        "___createdBy"          REFERENCE,
+        "___etag"               STRING,
+        "___modTime"            TIMESTAMP,
+        "___modifiedBy"         REFERENCE,
+        "___recordID"           REFERENCE,
+        roles                   LIST<INT64>,
+        GRANT WRITE TO "_creator",
+        GRANT READ TO "_world"
+    );
+
+    RECORD TYPE Household (
+        "___createTime"         TIMESTAMP,
+        "___createdBy"          REFERENCE,
+        "___etag"               STRING,
+        "___modTime"            TIMESTAMP,
+        "___modifiedBy"         REFERENCE,
+        "___recordID"           REFERENCE QUERYABLE,
+        createdAt               TIMESTAMP,
+        updatedAt               TIMESTAMP,
+        deletedAt               TIMESTAMP,
+        trackSleep              INT64,
+        trackFeed               INT64,
+        trackDiaper             INT64,
+        trackVitaminD           INT64,
+        trackDevelopment        INT64,
+        vitaminDWarningEnabled  INT64,
+        vitaminDWarningHour     INT64,
+        GRANT WRITE TO "_creator",
+        GRANT CREATE TO "_icloud",
+        GRANT READ TO "_world"
+    );
+
+    RECORD TYPE Baby (
+        "___createTime"         TIMESTAMP,
+        "___createdBy"          REFERENCE,
+        "___etag"               STRING,
+        "___modTime"            TIMESTAMP,
+        "___modifiedBy"         REFERENCE,
+        "___recordID"           REFERENCE QUERYABLE,
+        householdId             STRING,
+        "name"                  STRING,
+        birthDate               STRING,
+        dueDate                 STRING,
+        avatarColor             STRING,
+        createdAt               TIMESTAMP,
+        updatedAt               TIMESTAMP,
+        deletedAt               TIMESTAMP,
+        GRANT WRITE TO "_creator",
+        GRANT CREATE TO "_icloud",
+        GRANT READ TO "_world"
+    );
+
+    RECORD TYPE BabyEvent (
+        "___createTime"         TIMESTAMP,
+        "___createdBy"          REFERENCE,
+        "___etag"               STRING,
+        "___modTime"            TIMESTAMP,
+        "___modifiedBy"         REFERENCE,
+        "___recordID"           REFERENCE QUERYABLE,
+        eventId                 STRING,
+        babyId                  STRING,
+        "type"                  STRING,
+        startTime               TIMESTAMP,
+        endTime                 TIMESTAMP,
+        createdAt               TIMESTAMP,
+        updatedAt               TIMESTAMP,
+        deletedAt               TIMESTAMP,
+        notes                   STRING,
+        loggedByName            STRING,
+        eventDate               STRING,
+        "data"                  STRING,
+        GRANT WRITE TO "_creator",
+        GRANT CREATE TO "_icloud",
+        GRANT READ TO "_world"
+    );
+
+    RECORD TYPE BabyLeapMark (
+        "___createTime"         TIMESTAMP,
+        "___createdBy"          REFERENCE,
+        "___etag"               STRING,
+        "___modTime"            TIMESTAMP,
+        "___modifiedBy"         REFERENCE,
+        "___recordID"           REFERENCE QUERYABLE,
+        babyId                  STRING,
+        leapNumber              INT64,
+        mark                    STRING,
+        markedAt                TIMESTAMP,
+        markedByName            STRING,
+        updatedAt               TIMESTAMP,
+        deletedAt               TIMESTAMP,
+        GRANT WRITE TO "_creator",
+        GRANT CREATE TO "_icloud",
+        GRANT READ TO "_world"
+    );
