@@ -9,7 +9,9 @@ household's record zone. There is no BabyTabs server.
 | Bundle ID | `com.narvallabs.babytabs` |
 | iCloud container | `iCloud.com.narvallabs.babytabs` (`CloudSyncManager.containerIdentifier`) |
 | Entitlements | `ios/BabyTabs/BabyTabs.entitlements`: CloudKit, the container, `aps-environment` |
-| Info.plist | `CKSharingSupported` (invite links open the app), `UIBackgroundModes` → `remote-notification` (silent sync pushes) |
+| Info.plist | `CKSharingSupported` (invite links open the app), `UIBackgroundModes` → `remote-notification` (silent sync pushes), `ITSAppUsesNonExemptEncryption` = `NO` (TestFlight skips the export compliance question) |
+| Privacy manifest | `ios/BabyTabs/PrivacyInfo.xcprivacy`: no tracking, no collected data, `UserDefaults` with reason `CA92.1` |
+| Signing | `DEVELOPMENT_TEAM` is `""` in git; Xcode Cloud sets it from `APPLE_TEAM_ID` (`ios/ci_scripts/ci_post_clone.sh`) |
 
 ## How it fits together
 
@@ -73,6 +75,42 @@ reads zone changes, so no query indexes are needed.
    their fields (table above) are listed. TestFlight and App Store builds use **Production**; without
    this step they fail every save with "record type not found".
 5. Repeat step 4 after any release that adds a field or record type.
+
+## Xcode Cloud: TestFlight builds
+
+Xcode Cloud archives `main` and hands each build to the TestFlight **Internal Testing** group.
+Signing in the cloud doesn't use step 1: the repo has no team, so the workflow gives it one
+through a secret variable that `ios/ci_scripts/ci_post_clone.sh` writes into the cloud's own
+clone of `project.pbxproj` right after checkout. Nothing is pushed back to git.
+
+Create the workflow once, in Xcode (Integrate → Create Workflow…) or App Store Connect
+(BabyTabs → Xcode Cloud → Manage Workflows):
+
+1. **Product and project:** the `BabyTabs` app, project `ios/BabyTabs.xcodeproj`, scheme `BabyTabs`.
+   Grant Xcode Cloud access to the GitHub repository when asked.
+2. **Environment:** Xcode 27.2, latest macOS.
+3. **Environment variables:** add `APPLE_TEAM_ID` with your 10-character Team ID (Apple Developer
+   → Membership) and tick **Secret**. The script fails the build if it is missing or not 10
+   uppercase letters/digits, and never prints it.
+4. **Start conditions:** Branch Changes on `main`, with Files and Folders → `ios/` so web-only
+   commits don't build. Or, to release on purpose only, Tag Changes matching `ios-v*`.
+5. **Actions:** Archive – iOS, scheme `BabyTabs`, deployment preparation **TestFlight (Internal
+   Testing Only)**.
+6. **Post-actions:** TestFlight Internal Testing → your internal group.
+
+Xcode Cloud numbers builds itself (`CI_BUILD_NUMBER`), so the build number in the project stays
+`1`; bump `MARKETING_VERSION` for a new visible version. App Store Connect needs the app record
+and the internal group to exist first, and the CloudKit Production schema (step 4) must be
+deployed before testers use the build.
+
+To check the script locally without touching your checkout, run it against a copy:
+
+```bash
+tmp=$(mktemp -d) && mkdir -p "$tmp/ios/BabyTabs.xcodeproj"
+cp ios/BabyTabs.xcodeproj/project.pbxproj "$tmp/ios/BabyTabs.xcodeproj/"
+CI_PRIMARY_REPOSITORY_PATH="$tmp" APPLE_TEAM_ID=ABCDE12345 ios/ci_scripts/ci_post_clone.sh
+grep -c 'DEVELOPMENT_TEAM = ABCDE12345;' "$tmp/ios/BabyTabs.xcodeproj/project.pbxproj"   # 6
+```
 
 ## TestFlight: two-iPhone QA checklist
 
@@ -143,3 +181,10 @@ before anything is written.
   phone and uploads once space is freed.
 - **Invite link opens Safari/Files instead of BabyTabs:** the build lacks `CKSharingSupported`, or
   the receiving phone has an older build installed.
+- **Xcode Cloud fails in `ci_post_clone.sh`:** the log names the cause. *APPLE_TEAM_ID is not set*
+  or *must be 10 uppercase letters or digits*: fix the workflow's secret variable. *No
+  `DEVELOPMENT_TEAM = "";` lines*: someone committed a team ID or Xcode rewrote the setting; put
+  `DEVELOPMENT_TEAM = "";` back in every target. The script must stay executable
+  (`git update-index --chmod=+x ios/ci_scripts/ci_post_clone.sh`) or Xcode Cloud skips it.
+- **Xcode Cloud signing fails with "requires a development team":** `ci_post_clone.sh` didn't run;
+  it must sit in `ios/ci_scripts/`, next to `BabyTabs.xcodeproj`.
