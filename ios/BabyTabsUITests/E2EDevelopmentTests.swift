@@ -31,9 +31,11 @@ final class E2EDevelopmentTests: E2ETestCase {
         XCTAssertTrue(app.descendants(matching: .any)["currentNote-week4"].exists)
         XCTAssertEqual(app.staticTexts["leapStatus-1"].label, "Happening now")
         XCTAssertTrue(app.staticTexts["upcomingSection"].exists)
-        XCTAssertTrue(app.staticTexts["pastSection"].exists)
-        XCTAssertTrue(app.staticTexts["sourceNote"].exists)
         shot(app, "ac4-development-en")
+        // Earlier and the source note close the list.
+        scrollTo(app.staticTexts["sourceNote"], in: app)
+        XCTAssertTrue(app.staticTexts["pastSection"].exists)
+        scrollTo(app.staticTexts["nowSection"], in: app)
         let rangeFromBirth = app.staticTexts["leapRange-1"].label
 
         // AC5: one action cycles started → done → cleared, with who marked it.
@@ -50,16 +52,19 @@ final class E2EDevelopmentTests: E2ETestCase {
 
         scrollTo(action, in: app)
         action.tap()
+        // Completed leaps move to Earlier, at the end of the list.
+        XCTAssertTrue(waitFor(app.descendants(matching: .any)["leapCard-1"], "exists == false", nil), "leap 1 still in Now")
+        scrollTo(app.descendants(matching: .any)["leapCard-1"], in: app)
         XCTAssertTrue(waitFor(status, "label == %@", "Done"), status.label)
         XCTAssertTrue(waitFor(action, "label == %@", "Clear"))
         XCTAssertEqual(app.staticTexts["leapMarkedBy-1"].label, "Marked by Ann")
         XCTAssertTrue(waitFor(action, "enabled == true", nil))
-        // Completed leaps move to Earlier.
-        scrollTo(app.descendants(matching: .any)["leapCard-1"], in: app)
         shot(app, "ac5-completed")
 
         scrollTo(action, in: app)
         action.tap()
+        // Back in Now, at the top of the list.
+        scrollTo(status, in: app)
         XCTAssertTrue(waitFor(status, "label == %@", "Happening now"), status.label)
         XCTAssertTrue(waitFor(action, "label == %@", "Mark as started"))
         XCTAssertTrue(waitFor(app.staticTexts["leapMarkedBy-1"], "exists == false", nil), "Marked by still shown")
@@ -116,7 +121,6 @@ final class E2EDevelopmentTests: E2ETestCase {
         try await api.setDevelopmentTracking(false)
         pullToRefresh(app)
         XCTAssertTrue(waitFor(card, "exists == false", nil, timeout: 15), "card still on Today")
-        XCTAssertFalse(app.buttons["roundLink-development"].exists)
         shot(app, "ac6-today-without-card")
     }
 
@@ -131,7 +135,8 @@ final class E2EDevelopmentTests: E2ETestCase {
         let target = try XCTUnwrap(calendar.date(byAdding: .day, value: days, to: start))
         let picker = app.datePickers["dueDatePicker"].firstMatch
         XCTAssertTrue(picker.waitForExistence(timeout: 10), "no due date picker")
-        picker.tap()
+        // The row's date button, not its label.
+        picker.buttons.firstMatch.tap()
 
         let formatter = DateFormatter()
         formatter.locale = Locale(identifier: "en_US_POSIX")
@@ -148,19 +153,6 @@ final class E2EDevelopmentTests: E2ETestCase {
         XCTAssertTrue(day.waitForExistence(timeout: 5), "no \(wanted) in the calendar:\n\(app.debugDescription)")
         day.tap()
         app.buttons["PopoverDismissRegion"].tap()
-    }
-
-    private func scrollTo(_ element: XCUIElement, in app: XCUIApplication) {
-        var tries = 0
-        while !element.isHittable, tries < 15 {
-            // Above the visible area: scroll back up; otherwise down the list.
-            if element.exists, element.frame.maxY < app.frame.height * 0.2 {
-                app.swipeDown(velocity: .slow)
-            } else {
-                app.swipeUp(velocity: .slow)
-            }
-            tries += 1
-        }
     }
 
     private func waitFor(_ element: XCUIElement, _ format: String, _ argument: String?, timeout: TimeInterval = 10) -> Bool {

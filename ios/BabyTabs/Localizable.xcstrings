@@ -545,38 +545,6 @@
         }
       }
     },
-    "+ Add a due date" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "+ Add a due date"
-          }
-        },
-        "sv" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "+ Lägg till beräknat födelsedatum"
-          }
-        }
-      }
-    },
-    "+ Add baby" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "+ Add baby"
-          }
-        },
-        "sv" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "+ Lägg till barn"
-          }
-        }
-      }
-    },
     "+ Add weight" : {
       "localizations" : {
         "en" : {
@@ -753,6 +721,38 @@
         }
       }
     },
+    "Add" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Add"
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lägg till"
+          }
+        }
+      }
+    },
+    "Add a due date" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Add a due date"
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lägg till beräknat födelsedatum"
+          }
+        }
+      }
+    },
     "Add baby" : {
       "localizations" : {
         "en" : {
@@ -797,6 +797,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Lägg till segment"
+          }
+        }
+      }
+    },
+    "Add weight" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Add weight"
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lägg till vikt"
           }
         }
       }
@@ -1117,6 +1133,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Flaska loggad"
+          }
+        }
+      }
+    },
+    "Breastfeed" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Breastfeed"
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Amning"
           }
         }
       }
@@ -1665,6 +1697,22 @@
         }
       }
     },
+    "Due date" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Due date"
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Beräknat födelsedatum"
+          }
+        }
+      }
+    },
     "Due date (optional)" : {
       "localizations" : {
         "en" : {
@@ -2017,6 +2065,22 @@
         }
       }
     },
+    "Given today" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Given today"
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Given idag"
+          }
+        }
+      }
+    },
     "Good afternoon" : {
       "localizations" : {
         "en" : {
@@ -2205,6 +2269,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "V"
+          }
+        }
+      }
+    },
+    "LIVE" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "LIVE"
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "PÅGÅR"
           }
         }
       }
@@ -2477,6 +2557,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Loggar…"
+          }
+        }
+      }
+    },
+    "Members" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Members"
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Medlemmar"
           }
         }
       }
@@ -2833,6 +2929,22 @@
         }
       }
     },
+    "Range" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Range"
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Period"
+          }
+        }
+      }
+    },
     "Remove" : {
       "localizations" : {
         "en" : {
@@ -2977,6 +3089,22 @@
         }
       }
     },
+    "Running" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Running"
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pågår"
+          }
+        }
+      }
+    },
     "Sage" : {
       "localizations" : {
         "en" : {
@@ -3009,18 +3137,18 @@
         }
       }
     },
-    "Save changes" : {
+    "Segment %lld" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Save changes"
+            "value" : "Segment %lld"
           }
         },
         "sv" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Spara ändringar"
+            "value" : "Segment %lld"
           }
         }
       }
@@ -3069,22 +3197,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Segment %lld börjar innan det föregående slutar."
-          }
-        }
-      }
-    },
-    "Segments" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Segments"
-          }
-        },
-        "sv" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Segment"
           }
         }
       }
@@ -3741,6 +3853,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Totalt %@"
+          }
+        }
+      }
+    },
+    "Trends" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Trends"
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Trender"
           }
         }
       }
@@ -6829,6 +6957,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "dagen innan"
+          }
+        }
+      }
+    },
+    "until %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "until %@"
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "till %@"
           }
         }
       }

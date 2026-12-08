@@ -11,7 +11,6 @@ struct BabyTabsApp: App {
     @State private var session: AppSession
 
     init() {
-        Theme.registerFonts()
         #if DEBUG
         // UI tests start each launch signed out without reinstalling the app.
         if ProcessInfo.processInfo.arguments.contains("-babytabs-reset-session") {

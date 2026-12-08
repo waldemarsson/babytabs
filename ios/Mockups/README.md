@@ -39,5 +39,13 @@ It then copies `baseline/BaselineCaptureTests.swift` into `ios/BabyTabsUITests` 
 and removes it on exit. The same limits as the e2e tests apply: run it from 04:00 Stockholm time,
 and at least a minute after any other sign-in run.
 
+`capture-screens.sh` shoots the screens outside Today, the log sheets and Charts (Settings, the
+edit sheet, Development, Log weight, sign-in and onboarding) as `<prefix>-<state>-<language>.png`,
+for before/after comparisons. It seeds its own accounts; run it on each commit to compare:
+
+```bash
+BABYTABS_PORT=8191 COMPOSE_PROJECT_NAME=mockups ios/Mockups/scripts/capture-screens.sh <output-dir> after en,sv
+```
+
 To browse the mockups by hand, run the `BabyTabsMockups` scheme. Without launch arguments, it
 opens a list of them all. `-direction A|B|C|D -screen today|breastfeed|charts` opens one of them.

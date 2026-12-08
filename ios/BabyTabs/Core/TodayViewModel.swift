@@ -107,6 +107,11 @@ nonisolated enum TrackedKind: CaseIterable, Sendable {
     case sleep, feed, diaper, vitaminD
 }
 
+/// The quick-action bar's buttons, in its order.
+nonisolated enum QuickActionKind: CaseIterable, Sendable {
+    case sleep, breastfeed, bottle, diaper, vitaminD
+}
+
 nonisolated struct RunningSessions: Sendable {
     var sleep: Bool
     var feed: Bool
@@ -196,6 +201,19 @@ nonisolated enum TodayRules {
     static func enabledTileKinds(_ preferences: HouseholdPreferences?, running: RunningSessions) -> [TrackedKind] {
         TrackedKind.allCases.filter { kind in
             tracks(preferences, kind) || (kind == .sleep && running.sleep) || (kind == .feed && running.feed)
+        }
+    }
+
+    /// The bar's buttons: the tiles' rule (a running session keeps its kind), feed split into
+    /// breastfeed and bottle. Bottle has no session, so it needs feed tracked.
+    static func quickActionKinds(_ preferences: HouseholdPreferences?, running: RunningSessions) -> [QuickActionKind] {
+        enabledTileKinds(preferences, running: running).flatMap { kind -> [QuickActionKind] in
+            switch kind {
+            case .sleep: [.sleep]
+            case .feed: tracks(preferences, .feed) ? [.breastfeed, .bottle] : [.breastfeed]
+            case .diaper: [.diaper]
+            case .vitaminD: [.vitaminD]
+            }
         }
     }
 

@@ -13,8 +13,8 @@ final class E2ELogTests: E2ETestCase {
         var app = launch()
         try signInToToday(app, email: email, baby: "Elsa")
 
-        // AC4: Save needs a positive whole amount.
-        openBottle(app)
+        // AC4: Save needs a positive whole amount. The Feed card's sheet leads to the bottle form.
+        openBottle(app, fromFeedCard: true)
         let save = app.buttons["saveButton"]
         XCTAssertFalse(save.isEnabled, "Save enabled with no amount")
         shot(app, "ac4-bottle-screen")
@@ -37,8 +37,8 @@ final class E2ELogTests: E2ETestCase {
         XCTAssertTrue(row(app, containing: "90 ml").waitForExistence(timeout: 10))
         shot(app, "ac4-today-90")
 
-        // A custom amount.
-        openBottle(app)
+        // A custom amount, from the bar's Bottle button.
+        openBottle(app, fromFeedCard: false)
         app.buttons["customAmountButton"].tap()
         custom.tap()
         custom.typeText("135")
@@ -50,7 +50,7 @@ final class E2ELogTests: E2ETestCase {
         XCTAssertTrue(row(app, containing: "135 ml").waitForExistence(timeout: 10))
         shot(app, "ac4-today-135")
 
-        // AC5: with a note, then empty.
+        // AC5: with a note (from the card), then empty (from the bar).
         app.buttons["tile-diaper"].tap()
         XCTAssertTrue(app.buttons["addNoteButton"].waitForExistence(timeout: 10))
         app.buttons["addNoteButton"].tap()
@@ -59,7 +59,7 @@ final class E2ELogTests: E2ETestCase {
         app.buttons["diaper-poop-large"].tap()
         expectSaved(app, title: "Diaper logged", subtitle: "Large Poop · just now", shot: "ac5-saved-poop")
         XCTAssertTrue(waitForLabel(app.buttons["tile-diaper"], containing: "Large Poop"), app.buttons["tile-diaper"].label)
-        app.buttons["tile-diaper"].tap()
+        app.buttons["quickAction-diaper"].tap()
         XCTAssertTrue(app.buttons["diaper-empty-none"].waitForExistence(timeout: 10))
         app.buttons["diaper-empty-none"].tap()
         expectSaved(app, title: "Diaper logged", subtitle: "Empty · just now", shot: "ac5-saved-empty")
@@ -73,7 +73,7 @@ final class E2ELogTests: E2ETestCase {
         app.terminate()
         app = launch(locale: "sv", keepSession: true)
         waitForHome(app, baby: "Elsa")
-        openBottle(app)
+        openBottle(app, fromFeedCard: false)
         app.buttons["preset-60"].tap()
         XCTAssertTrue(app.buttons["preset-60"].isSelected)
         shot(app, "ac8-bottle-sv")
@@ -103,17 +103,23 @@ final class E2ELogTests: E2ETestCase {
         XCTAssertFalse(app.buttons["tile-vitaminD"].exists, "taken tile still tappable")
         XCTAssertFalse(warningIcon.exists, "warning still shown")
         XCTAssertFalse(app.staticTexts["errorMessage"].exists)
+        // The bar's button shows it as done.
+        XCTAssertFalse(app.buttons["quickAction-vitaminD"].isEnabled, "bar still offers vitamin D")
         shot(app, "ac6-taken")
     }
 
     // MARK: Helpers
 
-    private func openBottle(_ app: XCUIApplication) {
-        app.buttons["tile-feed"].tap()
-        let option = app.buttons["bottleOption"]
-        XCTAssertTrue(option.waitForExistence(timeout: 10), "no feed screen")
-        option.tap()
-        XCTAssertTrue(app.buttons["saveButton"].waitForExistence(timeout: 10), "no bottle screen")
+    private func openBottle(_ app: XCUIApplication, fromFeedCard: Bool) {
+        if fromFeedCard {
+            app.buttons["tile-feed"].tap()
+            let option = app.buttons["bottleOption"]
+            XCTAssertTrue(option.waitForExistence(timeout: 10), "no feed sheet")
+            option.tap()
+        } else {
+            app.buttons["quickAction-bottle"].tap()
+        }
+        XCTAssertTrue(app.buttons["saveButton"].waitForExistence(timeout: 10), "no bottle sheet")
     }
 
     private func expectSaved(_ app: XCUIApplication, title: String, subtitle: String, shot name: String) {
@@ -122,12 +128,13 @@ final class E2ELogTests: E2ETestCase {
         shot(app, name)
         XCTAssertEqual(saved.label, title)
         XCTAssertEqual(app.staticTexts["savedSubtitle"].label, subtitle)
-        // Back on Today by itself.
+        // The sheet closes by itself.
+        XCTAssertTrue(saved.waitForNonExistence(timeout: 10), "sheet didn't close")
         XCTAssertTrue(app.buttons["tile-feed"].waitForExistence(timeout: 10), "didn't return to Today")
     }
 
     private func row(_ app: XCUIApplication, containing text: String) -> XCUIElement {
-        app.descendants(matching: .any)["timeline"].descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", text)).firstMatch
+        app.descendants(matching: .any).matching(NSPredicate(format: "identifier == 'timelineRow' AND label CONTAINS %@", text)).firstMatch
     }
 
     private func waitForLabel(_ element: XCUIElement, containing text: String) -> Bool {

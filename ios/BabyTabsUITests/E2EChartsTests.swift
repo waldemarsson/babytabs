@@ -25,11 +25,20 @@ final class E2EChartsTests: E2ETestCase {
         XCTAssertTrue(app.descendants(matching: .any)["historyEmpty"].waitForExistence(timeout: 10), "no sleep empty state")
         shot(app, "ac7-sleep-empty")
 
-        // AC8: Save needs a positive whole number; the server's range comes back inline.
+        // SWF-27 AC5: a sheet over Charts; closing it saves nothing.
         app.buttons["chartsTab-weight"].tap()
         app.buttons["addWeightButton"].tap()
         let save = app.buttons["saveButton"]
-        XCTAssertTrue(save.waitForExistence(timeout: 10), "no Log weight screen")
+        XCTAssertTrue(save.waitForExistence(timeout: 10), "no Log weight sheet")
+        XCTAssertTrue(app.descendants(matching: .any)["logWeightSheet"].exists)
+        type("4100", into: app.textFields["gramsField"])
+        dismissSheet(app)
+        XCTAssertTrue(save.waitForNonExistence(timeout: 10), "sheet still open")
+        XCTAssertTrue(app.descendants(matching: .any)["weightEmptyCard"].waitForExistence(timeout: 10), "a weight was saved")
+
+        // AC8: Save needs a positive whole number; the server's range comes back inline.
+        app.buttons["addWeightButton"].tap()
+        XCTAssertTrue(save.waitForExistence(timeout: 10), "no Log weight sheet")
         XCTAssertFalse(save.isEnabled, "Save enabled with no grams")
         let grams = app.textFields["gramsField"]
         type("0", into: grams)
@@ -53,7 +62,9 @@ final class E2EChartsTests: E2ETestCase {
         XCTAssertEqual(app.staticTexts["savedSubtitle"].label, "4 100 g · just now")
         shot(app, "ac8-step3-saved")
 
-        // Back on the Weight tab by itself, with the new weight in the chart and the list.
+        // The sheet closes by itself, onto Charts with the new weight in the chart and the list.
+        XCTAssertTrue(saved.waitForNonExistence(timeout: 10), "sheet didn't close")
+        XCTAssertTrue(app.buttons["chartsTab-weight"].exists, "left Charts")
         XCTAssertTrue(app.descendants(matching: .any)["weightChart"].waitForExistence(timeout: 10), "no chart after saving")
         let row = app.descendants(matching: .any)["weightRow"].firstMatch
         XCTAssertTrue(row.waitForExistence(timeout: 10))
@@ -111,7 +122,7 @@ final class E2EChartsTests: E2ETestCase {
     }
 
     private func openCharts(_ app: XCUIApplication) {
-        let button = app.buttons["roundLink-charts"]
+        let button = app.buttons["trendsButton"]
         XCTAssertTrue(button.waitForExistence(timeout: 10), "no Charts button")
         button.tap()
         XCTAssertTrue(app.buttons["chartsTab-weight"].waitForExistence(timeout: 10), "no Charts screen")

@@ -1,4 +1,3 @@
-import CoreText
 import SwiftUI
 
 /// The design handoff's tokens (`frontend/design_handoff_babytabs/README.md`), named like the PWA's
@@ -42,30 +41,33 @@ nonisolated enum Theme {
 
         static let lavender = Color(hex: 0xc99bd6)
         static let lavenderTintBg = Color(hex: 0xc99bd6, opacity: 0.12)
+
+        // Direction D's per-kind colors: C′'s hues, desaturated to sit on the grey surfaces
+        // (`ios/Mockups/BabyTabsMockups/DirectionD.swift`, `soft`).
+        static let sleep = Color(hex: 0x8f94f0)
+        static let breastfeed = Color(hex: 0xf29e61)
+        static let bottle = Color(hex: 0xebc46b)
+        static let diaper = Color(hex: 0x61c4c2)
+        static let vitaminD = Color(hex: 0xe885a8)
     }
 
-    /// The handoff's type scale in Inter. `relativeTo:` lets Dynamic Type scale the fixed sizes.
+    /// SF Pro on the system text styles, so Dynamic Type scales every size (direction D, B′).
     enum Fonts {
-        static let screenTitle = inter(24, .heavy, relativeTo: .title2)
-        static let hero = inter(20, .bold, relativeTo: .title3)
-        static let body = inter(16, .semibold, relativeTo: .body)
-        static let secondary = inter(14, .medium, relativeTo: .subheadline)
+        static let screenTitle = Font.title2.weight(.bold)
+        static let hero = Font.title3.weight(.bold)
+        static let body = Font.body.weight(.semibold)
+        static let secondary = Font.subheadline.weight(.medium)
         /// Shown uppercase (`.textCase(.uppercase)`).
-        static let micro = inter(12, .bold, relativeTo: .caption)
-        static let button = inter(15, .bold, relativeTo: .body)
-        // Today's smaller sizes (PWA `routes/+page.svelte` and its Today components).
-        static let cardTitle = inter(17, .bold, relativeTo: .headline)
-        static let tileValue = inter(14.5, .bold, relativeTo: .subheadline)
-        static let row = inter(14.5, .regular, relativeTo: .subheadline)
-        static let caption = inter(13, .medium, relativeTo: .footnote)
-        static let rowTime = inter(12.5, .regular, relativeTo: .footnote)
-        static let meta = inter(11, .regular, relativeTo: .caption2)
+        static let micro = Font.caption.weight(.bold)
+        static let button = Font.body.weight(.semibold)
+        static let cardTitle = Font.headline
+        static let tileValue = Font.subheadline.weight(.semibold)
+        static let row = Font.subheadline
+        static let caption = Font.footnote.weight(.medium)
+        static let rowTime = Font.footnote
+        static let meta = Font.caption2
         /// Shown uppercase, tracked out.
-        static let tileLabel = inter(10, .bold, relativeTo: .caption2)
-
-        private static func inter(_ size: CGFloat, _ weight: Font.Weight, relativeTo style: Font.TextStyle) -> Font {
-            .custom(fontFamily, size: size, relativeTo: style).weight(weight)
-        }
+        static let tileLabel = Font.caption2.weight(.bold)
     }
 
     enum Radius {
@@ -79,17 +81,6 @@ nonisolated enum Theme {
         static let screenHorizontal: CGFloat = 20
         static let cardStack: CGFloat = 16
         static let gridGap: CGFloat = 10
-    }
-
-    static let fontFamily = "Inter Variable"
-
-    /// Registers the bundled Inter for this process, so the Info.plist needs no `UIAppFonts`.
-    static func registerFonts() {
-        guard let url = Bundle.main.url(forResource: "InterVariable", withExtension: "ttf") else {
-            assertionFailure("InterVariable.ttf is missing from the app bundle")
-            return
-        }
-        CTFontManagerRegisterFontsForURL(url as CFURL, .process, nil)
     }
 }
 
