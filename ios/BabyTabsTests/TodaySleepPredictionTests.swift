@@ -81,4 +81,33 @@ struct TodaySleepPredictionTests {
         await store.refresh()
         #expect(store.sleepPrediction?.adjustmentReasons.contains(.youngInfantLowConfidence) == true)
     }
+
+    @Test("no prediction while sleep isn't tracked")
+    func sleepNotTracked() async throws {
+        let now = SleepFixture.at(today, "07:00")
+        let (env, _) = try seeded(now: now)
+        let store = TodayStore(session: env.session, defaults: env.defaults, clock: { now })
+        await store.start()
+        #expect(store.sleepPrediction != nil)
+        var preferences = try #require(store.preferences)
+        preferences.trackSleep = false
+        _ = try env.store.updatePreferences(preferences)
+        await store.refresh()
+        #expect(store.sleepPrediction == nil)
+    }
+
+    @Test("switching baby recomputes for the selected baby")
+    func babySwitch() async throws {
+        let now = SleepFixture.at(today, "07:00")
+        let (env, freja) = try seeded(now: now)
+        let rowan = try env.seedBaby(name: "Rowan", birthDate: "2026-08-01")
+        let store = TodayStore(session: env.session, defaults: env.defaults, clock: { now })
+        await store.start()
+        await store.selectBaby(freja.id)
+        #expect(store.sleepPrediction?.state == .awake)
+        await store.selectBaby(rowan.id)
+        #expect(store.sleepPrediction?.state == .insufficientData)
+        await store.selectBaby(freja.id)
+        #expect(store.sleepPrediction?.state == .awake)
+    }
 }

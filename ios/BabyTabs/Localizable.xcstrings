@@ -2897,6 +2897,22 @@
         }
       }
     },
+    "Later nap": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Later nap"
+          }
+        },
+        "sv": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Senare tupplur"
+          }
+        }
+      }
+    },
     "Lavender": {
       "localizations": {
         "en": {

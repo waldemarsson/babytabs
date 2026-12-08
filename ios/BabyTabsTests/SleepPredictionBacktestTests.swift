@@ -49,8 +49,8 @@ nonisolated enum BacktestSource {
         for row in try rows(db, "SELECT Id, Name, BirthDate, DueDate FROM Babies") {
             let sleeps = try rows(db, """
                 SELECT StartTime, EndTime FROM Events
-                WHERE BabyId = '\(row[0] ?? "")' AND lower(Type) = 'sleep' AND DeletedAt IS NULL ORDER BY StartTime
-                """).compactMap { r -> SleepInterval? in
+                WHERE BabyId = ? AND lower(Type) = 'sleep' AND DeletedAt IS NULL ORDER BY StartTime
+                """, binding: row[0] ?? "").compactMap { r -> SleepInterval? in
                 guard let start = r[0].flatMap(Int64.init) else { return nil }
                 return SleepInterval(start: date(ticks: start), end: r[1].flatMap(Int64.init).map(date(ticks:)))
             }
@@ -74,12 +74,14 @@ nonisolated enum BacktestSource {
         return db
     }
 
-    private static func rows(_ db: OpaquePointer?, _ sql: String) throws -> [[String?]] {
+    private static func rows(_ db: OpaquePointer?, _ sql: String, binding value: String? = nil) throws -> [[String?]] {
         var statement: OpaquePointer?
         guard sqlite3_prepare_v2(db, sql, -1, &statement, nil) == SQLITE_OK else {
             throw SQLiteError(description: String(cString: sqlite3_errmsg(db)))
         }
         defer { sqlite3_finalize(statement) }
+        // SQLITE_TRANSIENT: SQLite copies the string before this call returns.
+        if let value { sqlite3_bind_text(statement, 1, value, -1, unsafeBitCast(-1, to: sqlite3_destructor_type.self)) }
         var out: [[String?]] = []
         while sqlite3_step(statement) == SQLITE_ROW {
             out.append((0..<sqlite3_column_count(statement)).map { i in

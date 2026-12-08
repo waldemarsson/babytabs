@@ -3,10 +3,10 @@ import XCTest
 /// SWF-30 AC8: the Next Nap card and Sleep Plan on Today, on a fixed clock (`-babytabs-now`) over
 /// three weeks of seeded sleep (`-babytabs-seed-sleep-history`: naps 09:00, 12:45, 16:30; night 19:30–06:30).
 final class SleepPredictionUITests: LocalUITestCase {
-    private func launch(_ scenario: String, at time: String, locale: String = "en") -> XCUIApplication {
-        // 2026-11-20 is in CET (+01:00).
+    private func launch(_ scenario: String, at time: String, on day: String = "2026-11-20", locale: String = "en") -> XCUIApplication {
+        // November is CET (+01:00).
         let app = launch(locale: locale, mode: .keepStore, extraArguments: [
-            "-babytabs-now", "2026-11-20T\(time):00+01:00", "-babytabs-seed-sleep-history", scenario,
+            "-babytabs-now", "\(day)T\(time):00+01:00", "-babytabs-seed-sleep-history", scenario,
         ])
         waitForHome(app)
         return app
@@ -62,7 +62,7 @@ final class SleepPredictionUITests: LocalUITestCase {
             let sheet = app.descendants(matching: .any)["sleepPlanSheet"]
             XCTAssertTrue(sheet.waitForExistence(timeout: 10), "no Sleep Plan")
             XCTAssertTrue(app.descendants(matching: .any)["sleepPlanNap-0"].exists)
-            XCTAssertTrue(app.descendants(matching: .any)["sleepPlanNap-1"].exists)
+            XCTAssertTrue(app.descendants(matching: .any)["sleepPlanNap-1"].label.contains(locale == "en" ? "Later nap" : "Senare tupplur"))
             XCTAssertTrue(app.descendants(matching: .any)["sleepPlanBedtime"].exists)
             XCTAssertTrue(app.descendants(matching: .any)["sleepPlanConfidence"].label.contains(locale == "en" ? "High" : "Hög"))
             shot(app, "ac8-sleep-plan-\(locale)")
@@ -71,6 +71,29 @@ final class SleepPredictionUITests: LocalUITestCase {
             waitForExpectations(timeout: 10)
             app.terminate()
         }
+    }
+
+    func testNightWakingPlanShowsTheMorningWake() {
+        let app = launch("nightWaking", at: "02:20", on: "2026-11-21")
+        card(app, contains: "Morning wake").tap()
+        let wake = app.descendants(matching: .any)["sleepPlanWake"]
+        XCTAssertTrue(wake.waitForExistence(timeout: 10), "no morning wake in the Sleep Plan")
+        XCTAssertTrue(wake.label.contains("Morning wake"), wake.label)
+        XCTAssertFalse(app.descendants(matching: .any)["sleepPlanNoNaps"].exists)
+        shot(app, "ac8-night-waking-plan")
+    }
+
+    func testSwitchingBabyRecomputesTheCard() {
+        let app = launch("twoBabies", at: "10:30")
+        _ = card(app, contains: "Next nap")
+        app.buttons["babyPicker"].tap()
+        app.buttons["babyOption-Rowan"].tap()
+        // Rowan has no sleep logged: insufficient data hides the card.
+        expectation(for: NSPredicate(format: "exists == false"), evaluatedWith: app.buttons["nextNapCard"])
+        waitForExpectations(timeout: 10)
+        app.buttons["babyPicker"].tap()
+        app.buttons["babyOption-Freja"].tap()
+        _ = card(app, contains: "Next nap")
     }
 
     func testCardRecomputesWhenASleepStartsStopsAndIsDeleted() {

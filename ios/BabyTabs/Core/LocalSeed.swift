@@ -7,7 +7,7 @@ enum LocalSeed {
     static let resetStoreArg = "-babytabs-reset-store"
     static let seedSampleArg = "-babytabs-seed-sample"
     static let seedEmptyBabyArg = "-babytabs-seed-empty-baby"
-    /// `-babytabs-seed-sleep-history <awake|asleep|pastWindow|evening>`: three weeks of regular
+    /// `-babytabs-seed-sleep-history <awake|asleep|pastWindow|evening|nightWaking|twoBabies>`: three weeks of regular
     /// sleep plus today's logs for one nap-prediction state. Pair with `-babytabs-now`.
     static let seedSleepHistoryArg = "-babytabs-seed-sleep-history"
 
@@ -85,7 +85,9 @@ enum LocalSeed {
         for offset in stride(from: 21, through: 1, by: -1) {
             guard let day = try? AppTimeZone.addDays(-offset, to: today),
                   let next = try? AppTimeZone.addDays(1, to: day),
-                  let bed = at(day, 19 * 60 + 30), let wake = at(next, 6 * 60 + 30) else { continue }
+                  let bed = at(day, 19 * 60 + 30),
+                  // nightWaking: last night's sleep ended at 02:00 (run it with a clock after that).
+                  let wake = at(next, offset == 1 && scenario == "nightWaking" ? 2 * 60 : 6 * 60 + 30) else { continue }
             for nap in naps { sleep(day, nap.0, nap.1) }
             store.context.insert(StoredEvent(
                 babyId: baby.id, type: LocalEventType.sleep.rawValue, startTime: bed, endTime: wake,
@@ -94,6 +96,12 @@ enum LocalSeed {
         }
         switch scenario {
         case "asleep": sleep(today, 9 * 60, nil)
+        case "nightWaking": break
+        case "twoBabies":
+            // A second baby with no sleep logged, added earlier so Freja stays the default (newest).
+            sleep(today, 9 * 60, 10 * 60 + 15)
+            let earlier = LocalStore(container: container, profile: profile, now: { now.addingTimeInterval(-3600) })
+            _ = try? earlier.addBaby(name: "Rowan", birthDate: birthDate, dueDate: nil, avatarColor: .peach)
         case "pastWindow": sleep(today, 9 * 60, 10 * 60 + 15)
         case "evening":
             sleep(today, 9 * 60, 10 * 60 + 15)

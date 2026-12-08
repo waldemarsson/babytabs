@@ -108,15 +108,16 @@ struct SleepPlanSheet: View {
                     .accessibilityIdentifier("sleepPlanDone")
             }
             VStack(spacing: 0) {
-                if prediction.state == .asleep || prediction.state == .nightSleep, let wake = prediction.expectedWake {
+                // Night sleep and a night waking both lead with the morning wake.
+                if let wake = prediction.expectedWake {
                     row(prediction.state == .asleep ? "Expected wake" : "Morning wake", format.timeWindow(wake.windowStart, wake.windowEnd), symbol: "sun.horizon", id: "sleepPlanWake")
                 }
                 ForEach(Array(naps.enumerated()), id: \.offset) { index, nap in
-                    row(index == 0 && prediction.state == .awake ? "Next nap" : nil,
+                    row(index == 0 && prediction.state == .awake ? "Next nap" : "Later nap",
                         format.timeWindow(nap.windowStart, nap.windowEnd),
                         detail: Text("Length \(format.napLength(nap))"), symbol: "moon.zzz", id: "sleepPlanNap-\(index)")
                 }
-                if naps.isEmpty && prediction.state == .awake {
+                if naps.isEmpty && prediction.state == .awake && prediction.expectedWake == nil {
                     row("No more naps today", "", symbol: "moon.zzz", id: "sleepPlanNoNaps")
                 }
                 if let bed = prediction.projectedBedtime {
@@ -146,16 +147,14 @@ struct SleepPlanSheet: View {
         .accessibilityIdentifier("sleepPlanSheet")
     }
 
-    private func row(_ title: LocalizedStringKey?, _ value: String, detail: Text? = nil, symbol: String, id: String) -> some View {
+    private func row(_ title: LocalizedStringKey, _ value: String, detail: Text? = nil, symbol: String, id: String) -> some View {
         HStack(spacing: 12) {
             Image(systemName: symbol)
                 .font(.subheadline)
                 .foregroundStyle(EventKind.sleep.tint)
                 .frame(width: 24)
             VStack(alignment: .leading, spacing: 1) {
-                if let title {
-                    Text(title).font(Theme.Fonts.caption).foregroundStyle(Theme.Colors.textSecondary)
-                }
+                Text(title).font(Theme.Fonts.caption).foregroundStyle(Theme.Colors.textSecondary)
                 if let detail {
                     detail.font(Theme.Fonts.meta).foregroundStyle(Theme.Colors.textTertiary)
                 }
