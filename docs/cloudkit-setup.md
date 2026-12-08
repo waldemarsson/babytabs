@@ -44,6 +44,8 @@ household's record zone. There is no BabyTabs server.
 CloudKit's **Production schema is append-only**: record types and fields can be added but never
 renamed, retyped or removed. The names below are final (`CloudSchema` in
 `ios/BabyTabs/Core/CloudRecordMapper.swift`). To change one, add a new field and migrate in code.
+`ios/cloudkit-schema.ckdb` declares the same schema for `cktool`; add new fields there too
+(`CloudKitSchemaFileTests` fails when the mapper writes a field the file lacks).
 
 | Record type | Record name | Fields |
 |---|---|---|
@@ -65,16 +67,24 @@ reads zone changes, so no query indexes are needed.
 2. **Capabilities.** With automatic signing, Xcode registers the iCloud (CloudKit) and Push
    Notifications capabilities and the `iCloud.com.narvallabs.babytabs` container on the first
    signed build. If it doesn't, add them under Signing & Capabilities and tick the container.
-3. **Create the Development schema.** Run a signed Debug build on a device or a simulator that is
-   signed in to iCloud. In the app, add a baby and log one of each: sleep, breastfeed, bottle,
-   diaper, vitamin D, weight, and a leap mark. Then open Settings → Household and tap *Invite
-   caregivers* once, so the share record type is created too. CloudKit creates the record types in
-   the **Development** environment on first save.
+3. **Create the Development schema** from `ios/cloudkit-schema.ckdb`, no app run needed. In
+   CloudKit Console create a **Management Token** (account menu → Tokens), save it once with
+   `xcrun cktool save-token --type management`, then from `ios/`:
+
+   ```bash
+   xcrun cktool import-schema --team-id <TEAM_ID> \
+     --container-id iCloud.com.narvallabs.babytabs \
+     --environment development --validate --file cloudkit-schema.ckdb
+   ```
+
+   Saving records from a Debug build isn't a substitute: CloudKit only creates fields that were
+   non-nil on save, so `deletedAt`, `dueDate` or `notes` can be missed. `CKShare` needs nothing
+   here; it uses built-in system fields only.
 4. **Deploy to Production.** In [CloudKit Console](https://icloud.developer.apple.com/) open the
    container, then Schema → *Deploy Schema Changes…* → confirm. Check that all four record types and
    their fields (table above) are listed. TestFlight and App Store builds use **Production**; without
    this step they fail every save with "record type not found".
-5. Repeat step 4 after any release that adds a field or record type.
+5. After any release that adds a field or record type, repeat steps 3 and 4.
 
 ## Xcode Cloud: TestFlight builds
 
