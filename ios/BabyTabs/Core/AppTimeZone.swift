@@ -65,11 +65,41 @@ nonisolated enum AppTimeZone {
         return (format(today), format(addDays(-1, to: today)))
     }
 
+    /// The calendar day `days` offset from a `YYYY-MM-DD` date.
+    static func addDays(_ days: Int, to date: String) throws -> String {
+        let parts = try parse(date, function: "addDays")
+        return format(addDays(days, to: parts))
+    }
+
     /// The half-open UTC range `[start, end)` of a Stockholm calendar date. Both bounds are
     /// converted independently, so DST days come out 23 or 25 hours long.
     static func dayRange(_ date: String) throws -> (start: Date, end: Date) {
         let parts = try parse(date, function: "dayRange")
         return (startOfDay(parts), startOfDay(addDays(1, to: parts)))
+    }
+
+    /// How much of `[start, end)` falls inside a Stockholm calendar date; never negative.
+    static func overlapWithDay(_ date: String, start: Date, end: Date) throws -> TimeInterval {
+        let (dayStart, dayEnd) = try dayRange(date)
+        let clippedStart = max(start, dayStart)
+        let clippedEnd = min(end, dayEnd)
+        return clippedEnd > clippedStart ? clippedEnd.timeIntervalSince(clippedStart) : 0
+    }
+
+    /// Splits `[start, end)` at every Stockholm midnight it crosses, oldest first.
+    static func splitByDay(start: Date, end: Date) -> [(date: String, duration: TimeInterval)] {
+        guard end > start else { return [] }
+        var parts: [(date: String, duration: TimeInterval)] = []
+        var current = appDateString(at: start)
+        let last = appDateString(at: end)
+        while current <= last {
+            if let overlap = try? overlapWithDay(current, start: start, end: end), overlap > 0 {
+                parts.append((date: current, duration: overlap))
+            }
+            guard let next = try? nextDateString(current) else { break }
+            current = next
+        }
+        return parts
     }
 
     private static func parse(_ date: String, function: String) throws -> DateParts {
