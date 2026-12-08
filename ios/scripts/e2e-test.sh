@@ -47,7 +47,7 @@ fi
 results_dir=$(cd "${results_dir:-$RESULTS_DIR}" && pwd)
 bundles=(e2e e2e-today e2e-sleep e2e-log e2e-breastfeed e2e-edit e2e-charts e2e-quick-actions
   e2e-settings-account e2e-settings-household e2e-settings-tracking e2e-settings-babies e2e-development
-  e2e-rate-limit)
+  e2e-reachability e2e-rate-limit)
 
 print_results() {
   echo "E2E results: $results_dir"
@@ -99,6 +99,8 @@ for test in account:testHomeAndAccount household:testHouseholdMembersInviteAndDe
 done
 sleep 60
 run_suite E2EDevelopmentTests e2e-development "$@" || status=$?
+sleep 60
+run_suite E2EReachabilityTests e2e-reachability "$@" || status=$?
 sleep 60
 run_suite E2ERateLimitTests e2e-rate-limit "$@" || status=$?
 exit "$status"

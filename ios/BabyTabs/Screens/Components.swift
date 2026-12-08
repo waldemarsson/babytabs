@@ -35,6 +35,29 @@ struct TextActionStyle: ButtonStyle {
     }
 }
 
+/// PWA `OfflineBanner.svelte`: the device has no network, so timers can't start or stop.
+struct OfflineBanner: View {
+    var body: some View {
+        HStack(spacing: 10) {
+            Image(systemName: "wifi.slash")
+                .font(.system(size: 14))
+                .foregroundStyle(Theme.Colors.danger)
+                .accessibilityHidden(true)
+            Text("You're offline. Reconnect to start or stop timers.")
+                .font(Theme.Fonts.caption)
+                .foregroundStyle(Theme.Colors.offlineText)
+                .multilineTextAlignment(.leading)
+            Spacer(minLength: 0)
+        }
+        .padding(.horizontal, 14)
+        .padding(.vertical, 12)
+        .background(Theme.Colors.danger.opacity(0.14), in: .rect(cornerRadius: 16))
+        .overlay(RoundedRectangle(cornerRadius: 16).strokeBorder(Theme.Colors.danger.opacity(0.35), lineWidth: 1))
+        .accessibilityElement(children: .combine)
+        .accessibilityIdentifier("offlineBanner")
+    }
+}
+
 /// A button label that swaps to a spinner while its action runs, keeping its size.
 struct PendingLabel: View {
     let title: LocalizedStringKey

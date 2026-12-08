@@ -9,6 +9,10 @@ final class AppSession {
     private(set) var screen = Screen.launching
     private(set) var me: Me?
     @ObservationIgnored private let client: APIClient
+    /// The device's network, for the offline banner and the controls it disables.
+    @ObservationIgnored let connectivity: Connectivity
+    /// Bounds the unreachable screen's automatic recoveries for the life of the process.
+    @ObservationIgnored let recoveryGuard = AutoRecoverGuard()
     @ObservationIgnored private let language: LanguageSetting
     /// The invite screen follows the first baby only on the create path, not on resume or join.
     @ObservationIgnored private var createdHousehold = false
@@ -19,8 +23,9 @@ final class AppSession {
     @ObservationIgnored private let defaults: UserDefaults
     private static let signedOutKey = "babytabs-signed-out"
 
-    init(client: APIClient, language: LanguageSetting, defaults: UserDefaults = .standard) {
+    init(client: APIClient, language: LanguageSetting, defaults: UserDefaults = .standard, connectivity: Connectivity = Connectivity()) {
         self.client = client
+        self.connectivity = connectivity
         self.language = language
         self.defaults = defaults
     }
@@ -40,6 +45,23 @@ final class AppSession {
         } catch {
             screen = .unreachable(.decoding)
         }
+    }
+
+    /// One `/health/live` check: true only when the API answered 2xx.
+    func probe() async -> Bool {
+        await client.probe()
+    }
+
+    /// A read failed with no response. Mid-session, that moves to the unreachable screen only once
+    /// a probe confirms it (PWA `guard.ts`), and never while the device is offline: the screen
+    /// then keeps what it shows, under the offline banner. Returns whether it moved.
+    func escalateIfUnreachable(_ error: FlowError) async -> Bool {
+        guard error == .unreachable, connectivity.isOnline, await !probe() else { return false }
+        // Signed out meanwhile (a 401 elsewhere): stay on sign-in.
+        guard screen != .signIn else { return false }
+        // The code is a stand-in: `FlowError` doesn't keep it, and the screen only reads the case.
+        screen = .unreachable(.unreachable(.cannotConnectToHost))
+        return true
     }
 
     func requestCode(email: String) async throws(FlowError) {

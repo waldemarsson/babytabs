@@ -977,6 +977,22 @@
         }
       }
     },
+    "BabyTabs runs on your home network. If you're away from home, check that your VPN is connected." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "BabyTabs runs on your home network. If you're away from home, check that your VPN is connected."
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "BabyTabs körs på ditt hemnätverk. Om du är borta hemifrån, kontrollera att din VPN är ansluten."
+          }
+        }
+      }
+    },
     "Back" : {
       "localizations" : {
         "en" : {
@@ -1277,6 +1293,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Kolla din e-post"
+          }
+        }
+      }
+    },
+    "Checking…" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Checking…"
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kontrollerar…"
           }
         }
       }
@@ -4157,6 +4189,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Du kan lägga till fler barn senare."
+          }
+        }
+      }
+    },
+    "You're offline. Reconnect to start or stop timers." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "You're offline. Reconnect to start or stop timers."
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Du är offline. Återanslut för att starta eller stoppa timers."
           }
         }
       }

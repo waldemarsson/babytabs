@@ -30,6 +30,10 @@ private func eventsJSON(id: String) -> String {
 private final class FakeAPI: Sendable {
     let household = Mutex(householdJSON())
     let failDays = Mutex(false)
+    /// The day reads answer this status instead (a server error).
+    let failStatus = Mutex<Int?>(nil)
+    /// `/health/live`: up unless a test takes it down.
+    let healthUp = Mutex(true)
     let slowDate = Mutex<String?>(nil)
     let missingBaby = Mutex<UUID?>(nil)
 
@@ -37,10 +41,12 @@ private final class FakeAPI: Sendable {
         let url = request.url!
         let path = url.path()
         if path == "/api/v1/households/current" { return .json(household.withLock { $0 }) }
+        if path == "/api/v1/health/live" { return Reply(status: healthUp.withLock { $0 } ? 200 : 503) }
         let date = URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems?.first { $0.name == "date" }?.value ?? "?"
         for (id, name) in [(elsa, "Elsa"), (maja, "Maja")] where path.contains(id.uuidString.lowercased()) {
             if missingBaby.withLock({ $0 }) == id { return .problem(status: 404) }
             if failDays.withLock({ $0 }) { throw URLError(.notConnectedToInternet) }
+            if let status = failStatus.withLock({ $0 }) { return .problem(status: status) }
             if slowDate.withLock({ $0 }) == date { Thread.sleep(forTimeInterval: 0.6) }
             if path.hasSuffix("/today") { return .json(todayJSON(total: name == "Elsa" ? 1 : 2)) }
             if path.hasSuffix("/events") { return .json(eventsJSON(id: "\(name)-\(date)")) }
@@ -70,8 +76,10 @@ struct TodayStoreTests {
         stub = Stub { try api.responder($0) }
     }
 
+    private let connectivity = Connectivity()
+
     private func store() -> TodayStore {
-        let session = AppSession(client: stub.client(), language: LanguageSetting(defaults: defaults), defaults: defaults)
+        let session = AppSession(client: stub.client(), language: LanguageSetting(defaults: defaults), defaults: defaults, connectivity: connectivity)
         let clock = clock
         return TodayStore(session: session, defaults: defaults, clock: { clock.now.withLock { $0 } })
     }
@@ -188,6 +196,82 @@ struct TodayStoreTests {
         api.failDays.withLock { $0 = false }
         await store.start()
         #expect(shownRows(store) == ["Maja-2026-07-30"])
+    }
+
+    // MARK: Unreachable (I9)
+
+    private func isUnreachable(_ store: TodayStore) -> Bool {
+        if case .unreachable(.unreachable) = store.session.screen { return true }
+        return false
+    }
+
+    private func probes() -> Int { stub.requests(to: "/api/v1/health/live").count }
+
+    // AC4: the backend went away mid-session; a probe confirms it.
+    @Test func aConfirmedUnreachableRefreshShowsTheUnreachableScreen() async {
+        let store = store()
+        await store.start()
+        api.failDays.withLock { $0 = true }
+        api.healthUp.withLock { $0 = false }
+        await store.refresh()
+        #expect(isUnreachable(store))
+        #expect(probes() == 1)
+    }
+
+    @Test func aConfirmedUnreachableFirstLoadOrDaySwitchShowsTheUnreachableScreen() async {
+        api.failDays.withLock { $0 = true }
+        api.healthUp.withLock { $0 = false }
+        let store = store()
+        await store.start()
+        #expect(isUnreachable(store))
+
+        let switching = self.store()
+        api.failDays.withLock { $0 = false }
+        await switching.start()
+        api.failDays.withLock { $0 = true }
+        await switching.showPreviousDay()
+        #expect(isUnreachable(switching))
+    }
+
+    // AC5: the probe answers, so it was not the network: Today keeps its own behavior.
+    @Test func anUnreachableReadWhoseProbeSucceedsStaysOnToday() async {
+        let store = store()
+        await store.start()
+        api.failDays.withLock { $0 = true }
+        await store.refresh()
+        #expect(!isUnreachable(store))
+        #expect(probes() == 1)
+        #expect(shownRows(store) == ["Maja-2026-07-30"])
+        await store.showPreviousDay()
+        #expect(!isUnreachable(store))
+        #expect(store.content == .failed(.unreachable))
+    }
+
+    // AC5: a server that answers is reachable; no probe is even sent.
+    @Test func aServerErrorNeverShowsTheUnreachableScreen() async {
+        api.healthUp.withLock { $0 = false }
+        let store = store()
+        await store.start()
+        api.failStatus.withLock { $0 = 500 }
+        await store.refresh()
+        #expect(shownRows(store) == ["Maja-2026-07-30"])
+        await store.showPreviousDay()
+        #expect(store.content == .failed(.failed(status: 500)))
+        #expect(!isUnreachable(store))
+        #expect(probes() == 0)
+    }
+
+    // AC6: offline, a failed read keeps what is on screen; it doesn't probe.
+    @Test func anOfflineReadFailureKeepsTheScreen() async {
+        let store = store()
+        await store.start()
+        connectivity.update(false)
+        api.failDays.withLock { $0 = true }
+        api.healthUp.withLock { $0 = false }
+        await store.refresh()
+        #expect(!isUnreachable(store))
+        #expect(shownRows(store) == ["Maja-2026-07-30"])
+        #expect(probes() == 0)
     }
 
     @Test func aRemovedBabyFallsBackToTheNewestRemainingOne() async {

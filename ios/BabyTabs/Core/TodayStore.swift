@@ -48,6 +48,17 @@ final class TodayStore {
 
     var selectedBaby: Baby? { babies.first { $0.id == selectedBabyId } }
 
+    /// The device has a network (PWA `isOnline()`); timers and one-tap writes need it.
+    var isOnline: Bool { session.connectivity.isOnline }
+
+    /// Offline blocks starting a sleep, never stopping a running one (PWA `TodayStatusPanel`).
+    var sleepTileDisabled: Bool {
+        guard case .loaded(let model) = content else { return !isOnline }
+        return !isOnline && model.runningSleepId == nil
+    }
+
+    var vitaminDTileDisabled: Bool { !isOnline }
+
     /// The first load, and "Try again": the household must load, and a failure shows its error.
     func start() async {
         await load(household: .required, quiet: false)
@@ -98,7 +109,7 @@ final class TodayStore {
     /// The Sleep tile: starts a sleep, or stops the running one, in place (PWA `handleSleepAction`).
     /// Today refreshes either way, so a conflict with another device shows the real state.
     func toggleSleep() async {
-        guard pendingTile == nil, let baby = selectedBaby, case .loaded(let model) = content else { return }
+        guard pendingTile == nil, !sleepTileDisabled, let baby = selectedBaby, case .loaded(let model) = content else { return }
         await tileAction(.sleep) { session throws(FlowError) in
             if let id = model.runningSleepId {
                 _ = try await session.stopSleep(eventId: id)
@@ -110,7 +121,7 @@ final class TodayStore {
 
     /// The Vitamin D tile's one tap. A dose already logged elsewhere just refreshes to it.
     func logVitaminD() async {
-        guard pendingTile == nil, let baby = selectedBaby else { return }
+        guard pendingTile == nil, !vitaminDTileDisabled, let baby = selectedBaby else { return }
         await tileAction(.vitaminD) { session throws(FlowError) in
             _ = try await session.logVitaminD(babyId: baby.id)
         }
@@ -237,6 +248,8 @@ final class TodayStore {
             await load(household: .required, quiet: quiet, retryingMissingBaby: false)
         } catch {
             guard mine == generation, error.message != nil else { return }
+            if await session.escalateIfUnreachable(error) { return }
+            guard mine == generation else { return }
             if quiet, case .loaded = content { return }
             content = .failed(error)
         }

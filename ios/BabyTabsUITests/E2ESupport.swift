@@ -17,10 +17,10 @@ class E2ETestCase: XCTestCase {
     }
 
     /// A fresh launch against the local backend, signed out unless `keepSession`.
-    func launch(locale: String = "en", keepSession: Bool = false) -> XCUIApplication {
+    func launch(locale: String = "en", keepSession: Bool = false, arguments: [String] = []) -> XCUIApplication {
         let app = XCUIApplication()
         app.launchEnvironment["BABYTABS_API_URL"] = apiURL
-        app.launchArguments += ["-babytabs-locale", locale]
+        app.launchArguments += ["-babytabs-locale", locale] + arguments
         // Long enough to read and screenshot a Saved confirmation before it returns to Today.
         app.launchArguments += ["-babytabs-saved-delay", "4"]
         if !keepSession {
