@@ -1,0 +1,478 @@
+import Foundation
+import SwiftData
+
+/// Local-first SwiftData persistence facade returning the app's existing `Sendable` value types.
+final class LocalStore {
+    let container: ModelContainer
+    let context: ModelContext
+    let caregiverName: () -> String?
+    let now: () -> Date
+
+    static let breastRecommendationCandidates = 5
+    static let dayOverlapLookbackSeconds: TimeInterval = 24 * 60 * 60
+
+    init(
+        container: ModelContainer,
+        caregiverName: @escaping () -> String? = { nil },
+        now: @escaping () -> Date = { .now }
+    ) {
+        self.container = container
+        self.context = ModelContext(container)
+        self.context.autosaveEnabled = false
+        self.caregiverName = caregiverName
+        self.now = now
+    }
+
+    convenience init(
+        container: ModelContainer,
+        profile: LocalProfileStore,
+        now: @escaping () -> Date = { .now }
+    ) {
+        self.init(container: container, caregiverName: { profile.name }, now: now)
+    }
+
+    // MARK: - Household & Babies
+
+    func household() throws -> Household? {
+        guard let stored = try activeHousehold() else { return nil }
+        return try mapHousehold(stored)
+    }
+
+    func baby(id: UUID) throws -> Baby {
+        let stored = try requireBaby(id: id)
+        return mapBaby(stored)
+    }
+
+    // MARK: - Today & Breast Recommendation
+
+    func breastRecommendation(babyId: UUID) throws -> BreastSide? {
+        _ = try requireBaby(id: babyId)
+        return BreastRecommendation.recommend(segments: try lastCompletedBreastData(babyId: babyId)?.segments)
+    }
+
+    func today(babyId: UUID, date: String? = nil) throws -> TodayResponse {
+        _ = try requireBaby(id: babyId)
+        let appDate = date ?? AppTimeZone.appDateString(at: now())
+        let (dayStart, dayEnd) = try validDayRange(appDate, field: "date")
+
+        let babyEvents = try activeEvents(babyId: babyId)
+
+        let latestSleep = babyEvents
+            .filter { $0.type == LocalEventType.sleep.rawValue }
+            .max(by: { $0.startTime < $1.startTime })
+
+        let latestFeed = babyEvents
+            .filter { $0.type == LocalEventType.bottle.rawValue || $0.type == LocalEventType.breast.rawValue }
+            .max(by: { $0.startTime < $1.startTime })
+
+        let latestDiaper = babyEvents
+            .filter { $0.type == LocalEventType.diaper.rawValue }
+            .max(by: { $0.startTime < $1.startTime })
+
+        let diapersOnDate = babyEvents.filter {
+            $0.type == LocalEventType.diaper.rawValue && $0.startTime >= dayStart && $0.startTime < dayEnd
+        }
+        let vitaminDOnDate = babyEvents
+            .filter { $0.type == LocalEventType.vitamind.rawValue && $0.startTime >= dayStart && $0.startTime < dayEnd }
+            .max(by: { $0.startTime < $1.startTime })
+
+        return TodayResponse(
+            lastSleep: latestSleep.map(mapSleepSummary),
+            lastFeed: latestFeed.flatMap(mapFeedSummary),
+            lastDiaper: latestDiaper.map(mapDiaperSummary),
+            diaperCounts: computeDiaperCounts(diapersOnDate),
+            vitaminD: vitaminDOnDate.map {
+                VitaminDSummary(eventId: $0.id.uuidString.lowercased(), at: $0.startTime, loggedByName: $0.loggedByName)
+            }
+        )
+    }
+
+    /// Whether yesterday's Stockholm calendar date (relative to `date` or `now`) had a non-deleted Vitamin D dose.
+    func hadVitaminDYesterday(babyId: UUID, date: String? = nil) throws -> Bool {
+        _ = try requireBaby(id: babyId)
+        let appDate = date ?? AppTimeZone.appDateString(at: now())
+        _ = try validDayRange(appDate, field: "date")
+        let yesterday: String
+        do {
+            yesterday = try AppTimeZone.previousDateString(appDate)
+        } catch {
+            throw LocalStoreError.validation(field: "date", message: "date must be a valid YYYY-MM-DD date.")
+        }
+        let (dayStart, dayEnd) = try validDayRange(yesterday, field: "date")
+        let babyEvents = try activeEvents(babyId: babyId)
+        return babyEvents.contains {
+            $0.type == LocalEventType.vitamind.rawValue && $0.startTime >= dayStart && $0.startTime < dayEnd
+        }
+    }
+
+    // MARK: - Per-day Timeline
+
+    func events(babyId: UUID, date: String) throws -> [EventResponse] {
+        _ = try requireBaby(id: babyId)
+        let (dayStart, dayEnd) = try validDayRange(date, field: "date")
+        let lookbackStart = dayStart.addingTimeInterval(-Self.dayOverlapLookbackSeconds)
+        let currentNow = now()
+
+        let matching = try activeEvents(babyId: babyId)
+            .filter { ev in
+                guard LocalEventType.timelineKinds.contains(ev.type),
+                      ev.startTime >= lookbackStart && ev.startTime < dayEnd
+                else { return false }
+                if ev.startTime >= dayStart { return true }
+                return (ev.type == LocalEventType.sleep.rawValue || ev.type == LocalEventType.breast.rawValue)
+                    && (ev.endTime == nil || ev.endTime! > dayStart)
+            }
+            .sorted { $0.startTime > $1.startTime }
+
+        return try matching.map { ev in
+            var response = mapEventResponse(ev, now: currentNow)
+            response.dayMinutes = try computeDayMinutes(response, date: date, now: currentNow)
+            return response
+        }
+    }
+
+    // MARK: - 7 / 30 / 90-day Histories
+
+    func sleepHistory(babyId: UUID, endDate: String, days: HistoryDays) throws -> [DailyDuration] {
+        _ = try requireBaby(id: babyId)
+        let (startDate, rangeStart, rangeEnd) = try historyBounds(endDate: endDate, days: days)
+        let lookbackStart = rangeStart.addingTimeInterval(-Self.dayOverlapLookbackSeconds)
+
+        let sleeps = try activeEvents(babyId: babyId).filter {
+            $0.type == LocalEventType.sleep.rawValue
+                && $0.endTime != nil
+                && $0.startTime >= lookbackStart
+                && $0.startTime < rangeEnd
+        }
+
+        var rawMinutesByDate: [String: Double] = [:]
+        for sleep in sleeps {
+            guard let endTime = sleep.endTime else { continue }
+            for (day, duration) in AppTimeZone.splitByDay(start: sleep.startTime, end: endTime) {
+                rawMinutesByDate[day, default: 0] += duration / 60
+            }
+        }
+
+        return try denseHistory(startDate: startDate, days: days.rawValue, rawMinutesByDate: rawMinutesByDate)
+    }
+
+    func breastfeedingHistory(babyId: UUID, endDate: String, days: HistoryDays) throws -> [DailyDuration] {
+        _ = try requireBaby(id: babyId)
+        let (startDate, rangeStart, rangeEnd) = try historyBounds(endDate: endDate, days: days)
+        let lookbackStart = rangeStart.addingTimeInterval(-Self.dayOverlapLookbackSeconds)
+
+        let feeds = try activeEvents(babyId: babyId).filter {
+            $0.type == LocalEventType.breast.rawValue
+                && $0.endTime != nil
+                && $0.startTime >= lookbackStart
+                && $0.startTime < rangeEnd
+        }
+
+        var rawMinutesByDate: [String: Double] = [:]
+        for feed in feeds {
+            guard let payload = LocalEventJSON.decode(BreastFeedPayload.self, from: feed.dataJSON) else { continue }
+            for segment in payload.segments {
+                guard let endedAt = segment.endedAt else { continue }
+                for (day, duration) in AppTimeZone.splitByDay(start: segment.startedAt, end: endedAt) {
+                    rawMinutesByDate[day, default: 0] += duration / 60
+                }
+            }
+        }
+
+        return try denseHistory(startDate: startDate, days: days.rawValue, rawMinutesByDate: rawMinutesByDate)
+    }
+
+    // MARK: - Weights & Leap Marks
+
+    func weights(babyId: UUID) throws -> [Weight] {
+        _ = try requireBaby(id: babyId)
+        return try activeEvents(babyId: babyId)
+            .filter { $0.type == LocalEventType.weight.rawValue }
+            .sorted { lhs, rhs in
+                if lhs.startTime != rhs.startTime { return lhs.startTime < rhs.startTime }
+                if lhs.createdAt != rhs.createdAt { return lhs.createdAt < rhs.createdAt }
+                return lhs.id.uuidString < rhs.id.uuidString
+            }
+            .map(mapWeight)
+    }
+
+    func leapMarks(babyId: UUID) throws -> [LeapMarkRecord] {
+        _ = try requireBaby(id: babyId)
+        let all = try context.fetch(FetchDescriptor<StoredLeapMark>())
+        return all
+            .filter { $0.babyId == babyId && $0.deletedAt == nil }
+            .sorted { $0.leapNumber < $1.leapNumber }
+            .compactMap(mapLeapMark)
+    }
+
+    // MARK: - Shared Internal Helpers
+
+    func activeHousehold() throws -> StoredHousehold? {
+        try context.fetch(FetchDescriptor<StoredHousehold>())
+            .filter { $0.deletedAt == nil }
+            .sorted { $0.createdAt < $1.createdAt }
+            .first
+    }
+
+    func requireBaby(id: UUID) throws -> StoredBaby {
+        guard let baby = try context.fetch(FetchDescriptor<StoredBaby>()).first(where: { $0.id == id && $0.deletedAt == nil }) else {
+            throw LocalStoreError.notFound("Baby '\(id.uuidString.lowercased())' was not found.")
+        }
+        return baby
+    }
+
+    func activeEvents(babyId: UUID) throws -> [StoredEvent] {
+        try context.fetch(FetchDescriptor<StoredEvent>())
+            .filter { $0.babyId == babyId && $0.deletedAt == nil }
+    }
+
+    func lastCompletedBreastData(babyId: UUID) throws -> BreastFeedPayload? {
+        let candidates = try activeEvents(babyId: babyId)
+            .filter { $0.type == LocalEventType.breast.rawValue && $0.endTime != nil }
+            .sorted { $0.startTime > $1.startTime }
+            .prefix(Self.breastRecommendationCandidates)
+
+        for candidate in candidates {
+            if let payload = LocalEventJSON.decode(BreastFeedPayload.self, from: candidate.dataJSON),
+               !payload.segments.isEmpty {
+                return payload
+            }
+        }
+        return nil
+    }
+
+    func validDayRange(_ date: String, field: String) throws -> (start: Date, end: Date) {
+        do {
+            return try AppTimeZone.dayRange(date)
+        } catch {
+            throw LocalStoreError.validation(field: field, message: "\(field) must be a valid YYYY-MM-DD date.")
+        }
+    }
+
+    private func historyBounds(endDate: String, days: HistoryDays) throws -> (startDate: String, rangeStart: Date, rangeEnd: Date) {
+        let (_, rangeEnd) = try validDayRange(endDate, field: "endDate")
+        let startDate: String
+        do {
+            startDate = try AppTimeZone.addDays(-(days.rawValue - 1), to: endDate)
+        } catch {
+            throw LocalStoreError.validation(field: "endDate", message: "endDate must be a valid YYYY-MM-DD date.")
+        }
+        let (rangeStart, _) = try validDayRange(startDate, field: "endDate")
+        return (startDate, rangeStart, rangeEnd)
+    }
+
+    private func denseHistory(startDate: String, days: Int, rawMinutesByDate: [String: Double]) throws -> [DailyDuration] {
+        var result: [DailyDuration] = []
+        result.reserveCapacity(days)
+        var current = startDate
+        for _ in 0..<days {
+            let raw = rawMinutesByDate[current] ?? 0
+            result.append(DailyDuration(date: current, totalMinutes: Int(raw.rounded())))
+            current = try AppTimeZone.nextDateString(current)
+        }
+        return result
+    }
+
+    // MARK: - Mappers
+
+    func mapHousehold(_ stored: StoredHousehold) throws -> Household {
+        let babies = try context.fetch(FetchDescriptor<StoredBaby>())
+            .filter { $0.householdId == stored.id && $0.deletedAt == nil }
+            .sorted { lhs, rhs in
+                if lhs.createdAt != rhs.createdAt { return lhs.createdAt < rhs.createdAt }
+                return lhs.id.uuidString < rhs.id.uuidString
+            }
+            .map(mapBaby)
+
+        return Household(
+            id: stored.id,
+            inviteCode: "",
+            babies: babies,
+            members: [],
+            preferences: stored.preferences
+        )
+    }
+
+    func mapBaby(_ stored: StoredBaby) -> Baby {
+        Baby(
+            id: stored.id,
+            name: stored.name,
+            birthDate: stored.birthDate,
+            avatarColor: AvatarColor(rawValue: stored.avatarColor) ?? .sage,
+            dueDate: stored.dueDate
+        )
+    }
+
+    func mapSleepSummary(_ event: StoredEvent) -> SleepSummary {
+        let isActive = event.endTime == nil
+        let durationMinutes = event.endTime.map { Self.roundMinutes($0.timeIntervalSince(event.startTime)) }
+        return SleepSummary(
+            eventId: event.id.uuidString.lowercased(),
+            isActive: isActive,
+            startedAt: event.startTime,
+            endedAt: event.endTime,
+            durationMinutes: durationMinutes
+        )
+    }
+
+    func mapFeedSummary(_ event: StoredEvent) -> FeedSummary? {
+        if event.type == LocalEventType.bottle.rawValue {
+            guard let payload = LocalEventJSON.decode(BottleFeedPayload.self, from: event.dataJSON) else { return nil }
+            return .bottle(at: event.endTime ?? event.startTime, amountMl: payload.amountMl)
+        }
+        guard let payload = LocalEventJSON.decode(BreastFeedPayload.self, from: event.dataJSON) else { return nil }
+        return .breastfeed(mapBreastfeedSummary(event, payload: payload))
+    }
+
+    func mapBreastfeedSummary(_ event: StoredEvent, payload: BreastFeedPayload) -> FeedSummary.BreastfeedSummary {
+        let isActive = event.endTime == nil
+        let openSegment = isActive ? payload.segments.last(where: { $0.endedAt == nil }) : nil
+        let isPaused = isActive && openSegment == nil && !payload.segments.isEmpty
+        let currentSideSegment = openSegment ?? (isActive ? payload.segments.last : nil)
+
+        return FeedSummary.BreastfeedSummary(
+            eventId: event.id.uuidString.lowercased(),
+            at: event.endTime ?? event.startTime,
+            isActive: isActive,
+            leftMinutes: Self.closedSegmentMinutes(payload.segments, side: .left),
+            rightMinutes: Self.closedSegmentMinutes(payload.segments, side: .right),
+            currentSide: currentSideSegment?.side,
+            currentSideStartedAt: openSegment?.startedAt,
+            isPaused: isPaused
+        )
+    }
+
+    func mapBreastSession(_ event: StoredEvent, payload: BreastFeedPayload) -> BreastSession {
+        let summary = mapBreastfeedSummary(event, payload: payload)
+        return BreastSession(
+            eventId: event.id.uuidString.lowercased(),
+            isActive: summary.isActive,
+            leftMinutes: summary.leftMinutes,
+            rightMinutes: summary.rightMinutes,
+            currentSide: summary.currentSide,
+            currentSideStartedAt: summary.currentSideStartedAt,
+            isPaused: summary.isPaused
+        )
+    }
+
+    func mapDiaperSummary(_ event: StoredEvent) -> DiaperSummary {
+        let payload = LocalEventJSON.decode(DiaperPayload.self, from: event.dataJSON) ?? DiaperPayload(pee: false, poop: false)
+        return DiaperSummary(diaperType: payload.diaperType, size: payload.resolvedSize, at: event.startTime)
+    }
+
+    private func computeDiaperCounts(_ events: [StoredEvent]) -> DiaperCounts {
+        var total = 0, pee = 0, poop = 0, empty = 0
+        for event in events {
+            total += 1
+            let payload = LocalEventJSON.decode(DiaperPayload.self, from: event.dataJSON) ?? DiaperPayload(pee: false, poop: false)
+            if payload.pee { pee += 1 }
+            if payload.poop { poop += 1 }
+            if !payload.pee && !payload.poop { empty += 1 }
+        }
+        return DiaperCounts(total: total, pee: pee, poop: poop, empty: empty)
+    }
+
+    func mapEventResponse(_ event: StoredEvent, now: Date) -> EventResponse {
+        let detail: EventResponse.Detail
+        var segments: [BreastSegment]? = nil
+
+        switch LocalEventType(rawValue: event.type) {
+        case .sleep:
+            let isActive = event.endTime == nil
+            let duration = Self.roundMinutes((event.endTime ?? now).timeIntervalSince(event.startTime))
+            detail = .sleep(durationMinutes: duration, isActive: isActive)
+        case .bottle:
+            let payload = LocalEventJSON.decode(BottleFeedPayload.self, from: event.dataJSON)
+            detail = .bottle(amountMl: payload?.amountMl ?? 0)
+        case .breast:
+            let payload = LocalEventJSON.decode(BreastFeedPayload.self, from: event.dataJSON) ?? BreastFeedPayload(segments: [])
+            let left = Self.segmentMinutesIncludingOpen(payload.segments, side: .left, now: now)
+            let right = Self.segmentMinutesIncludingOpen(payload.segments, side: .right, now: now)
+            detail = .breastfeed(durationMinutes: left + right, leftMinutes: left, rightMinutes: right, isActive: event.endTime == nil)
+            segments = payload.segments
+        case .diaper:
+            let payload = LocalEventJSON.decode(DiaperPayload.self, from: event.dataJSON) ?? DiaperPayload(pee: false, poop: false)
+            detail = .diaper(payload.diaperType, size: payload.resolvedSize)
+        case .vitamind:
+            let payload = LocalEventJSON.decode(VitaminDPayload.self, from: event.dataJSON)
+            detail = .vitaminD(drops: payload?.drops ?? 0)
+        case .weight, .none:
+            detail = .bottle(amountMl: 0)
+        }
+
+        return EventResponse(
+            id: event.id.uuidString.lowercased(),
+            startTime: event.startTime,
+            endTime: event.endTime,
+            detail: detail,
+            loggedByName: event.loggedByName,
+            dayMinutes: nil,
+            notes: event.notes,
+            segments: segments
+        )
+    }
+
+    func mapWeight(_ event: StoredEvent) -> Weight {
+        let payload = LocalEventJSON.decode(WeightPayload.self, from: event.dataJSON)
+        let components = ChartDate.utc.dateComponents([.year, .month, .day], from: event.startTime)
+        let measuredOn = String(format: "%04d-%02d-%02d", components.year ?? 0, components.month ?? 0, components.day ?? 0)
+        return Weight(
+            id: event.id.uuidString.lowercased(),
+            measuredOn: measuredOn,
+            grams: payload?.grams ?? 0,
+            notes: event.notes,
+            loggedByName: event.loggedByName
+        )
+    }
+
+    func mapLeapMark(_ stored: StoredLeapMark) -> LeapMarkRecord? {
+        guard let mark = LeapMark(rawValue: stored.mark) else { return nil }
+        return LeapMarkRecord(
+            leapNumber: stored.leapNumber,
+            mark: mark,
+            markedAt: stored.markedAt,
+            markedByName: stored.markedByName
+        )
+    }
+
+    private func computeDayMinutes(_ record: EventResponse, date: String, now: Date) throws -> Int? {
+        switch record.detail {
+        case .sleep:
+            let overlap = try AppTimeZone.overlapWithDay(date, start: record.startTime, end: record.endTime ?? now)
+            return Self.roundMinutes(overlap)
+        case .breastfeed:
+            let segments = record.segments ?? []
+            return try sideDayMinutes(segments, side: .left, date: date, now: now)
+                + sideDayMinutes(segments, side: .right, date: date, now: now)
+        case .bottle, .diaper, .vitaminD:
+            return nil
+        }
+    }
+
+    private func sideDayMinutes(_ segments: [BreastSegment], side: BreastSide, date: String, now: Date) throws -> Int {
+        var totalSeconds: TimeInterval = 0
+        for segment in segments where segment.side == side {
+            totalSeconds += try AppTimeZone.overlapWithDay(date, start: segment.startedAt, end: segment.endedAt ?? now)
+        }
+        return Self.roundMinutes(totalSeconds)
+    }
+
+    static func closedSegmentMinutes(_ segments: [BreastSegment], side: BreastSide) -> Int {
+        let seconds = segments
+            .filter { $0.side == side }
+            .compactMap { seg in seg.endedAt.map { $0.timeIntervalSince(seg.startedAt) } }
+            .reduce(0, +)
+        return roundMinutes(seconds)
+    }
+
+    static func segmentMinutesIncludingOpen(_ segments: [BreastSegment], side: BreastSide, now: Date) -> Int {
+        let seconds = segments
+            .filter { $0.side == side }
+            .reduce(0.0) { $0 + ($1.endedAt ?? now).timeIntervalSince($1.startedAt) }
+        return roundMinutes(seconds)
+    }
+
+    static func roundMinutes(_ seconds: TimeInterval) -> Int {
+        Int((seconds / 60).rounded())
+    }
+}

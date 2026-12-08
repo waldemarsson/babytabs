@@ -1,0 +1,155 @@
+import Foundation
+import SwiftData
+import Testing
+@testable import BabyTabs
+
+@MainActor
+struct LocalModelsTests {
+    private func instant(_ iso: String) -> Date {
+        try! Date(iso, strategy: .iso8601)
+    }
+
+    @Test func inMemoryContainerPersistsAllModelsIncludingTombstonesAndCloudKitMetadata() throws {
+        let container = try LocalModelContainer.make(inMemory: true)
+        let context = ModelContext(container)
+
+        let createdAt = instant("2026-07-01T10:00:00Z")
+        let updatedAt = instant("2026-07-01T11:00:00Z")
+        let deletedAt = instant("2026-07-01T12:00:00Z")
+        let ckBytes = Data([0x01, 0x02, 0x03, 0x04])
+
+        let household = StoredHousehold(
+            createdAt: createdAt,
+            updatedAt: updatedAt,
+            zoneScope: "shared",
+            zoneName: "household-zone",
+            zoneOwnerName: "_owner123",
+            ckSystemFields: ckBytes
+        )
+        #expect(household.preferences == .default)
+
+        let baby = StoredBaby(
+            householdId: household.id,
+            name: "Astrid",
+            birthDate: "2026-06-15",
+            dueDate: "2026-06-20",
+            avatarColor: AvatarColor.sage.rawValue,
+            createdAt: createdAt,
+            updatedAt: updatedAt,
+            ckSystemFields: ckBytes
+        )
+        let event = StoredEvent(
+            babyId: baby.id,
+            type: "vitamind",
+            startTime: createdAt,
+            endTime: createdAt,
+            createdAt: createdAt,
+            updatedAt: updatedAt,
+            deletedAt: deletedAt,
+            notes: "5 drops",
+            loggedByName: "Martin",
+            eventDate: "2026-07-01",
+            dataJSON: #"{"drops":5}"#,
+            ckSystemFields: ckBytes
+        )
+        let leap = StoredLeapMark(
+            babyId: baby.id,
+            leapNumber: 2,
+            mark: LeapMark.completed.rawValue,
+            markedAt: createdAt,
+            markedByName: "Martin",
+            updatedAt: updatedAt,
+            deletedAt: deletedAt,
+            ckSystemFields: ckBytes
+        )
+
+        context.insert(household)
+        context.insert(baby)
+        context.insert(event)
+        context.insert(leap)
+        try context.save()
+
+        let fresh = ModelContext(container)
+        let fetchedHousehold = try #require(try fresh.fetch(FetchDescriptor<StoredHousehold>()).first)
+        #expect(fetchedHousehold.id == household.id)
+        #expect(fetchedHousehold.preferences == .default)
+        #expect(fetchedHousehold.zoneScope == "shared")
+        #expect(fetchedHousehold.zoneName == "household-zone")
+        #expect(fetchedHousehold.zoneOwnerName == "_owner123")
+        #expect(fetchedHousehold.ckSystemFields == ckBytes)
+        #expect(fetchedHousehold.deletedAt == nil)
+
+        let fetchedBaby = try #require(try fresh.fetch(FetchDescriptor<StoredBaby>()).first)
+        #expect(fetchedBaby.householdId == household.id)
+        #expect(fetchedBaby.name == "Astrid")
+        #expect(fetchedBaby.dueDate == "2026-06-20")
+        #expect(fetchedBaby.ckSystemFields == ckBytes)
+
+        let fetchedEvent = try #require(try fresh.fetch(FetchDescriptor<StoredEvent>()).first)
+        #expect(fetchedEvent.babyId == baby.id)
+        #expect(fetchedEvent.type == "vitamind")
+        #expect(fetchedEvent.eventDate == "2026-07-01")
+        #expect(fetchedEvent.deletedAt == deletedAt)
+        #expect(fetchedEvent.loggedByName == "Martin")
+        #expect(fetchedEvent.ckSystemFields == ckBytes)
+
+        let fetchedLeap = try #require(try fresh.fetch(FetchDescriptor<StoredLeapMark>()).first)
+        #expect(fetchedLeap.babyId == baby.id)
+        #expect(fetchedLeap.leapNumber == 2)
+        #expect(fetchedLeap.mark == "completed")
+        #expect(fetchedLeap.deletedAt == deletedAt)
+        #expect(fetchedLeap.ckSystemFields == ckBytes)
+    }
+
+    @Test func onDiskContainerReloadsPersistedRecordsAcrossInstances() throws {
+        let dir = FileManager.default.temporaryDirectory.appendingPathComponent("babytabs-store-\(UUID().uuidString)", isDirectory: true)
+        try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: dir) }
+
+        let storeURL = dir.appendingPathComponent("babytabs.store")
+        let householdId = UUID()
+        let babyId = UUID()
+
+        do {
+            let writer = try LocalModelContainer.make(url: storeURL)
+            let context = ModelContext(writer)
+            context.insert(StoredHousehold(id: householdId, zoneName: "zone-1"))
+            context.insert(StoredBaby(id: babyId, householdId: householdId, name: "Sigrid", birthDate: "2026-05-01", avatarColor: "peach"))
+            try context.save()
+        }
+
+        let reader = try LocalModelContainer.make(url: storeURL)
+        let readContext = ModelContext(reader)
+        let households = try readContext.fetch(FetchDescriptor<StoredHousehold>())
+        let babies = try readContext.fetch(FetchDescriptor<StoredBaby>())
+        #expect(households.count == 1)
+        #expect(households.first?.id == householdId)
+        #expect(households.first?.zoneName == "zone-1")
+        #expect(babies.count == 1)
+        #expect(babies.first?.id == babyId)
+        #expect(babies.first?.name == "Sigrid")
+    }
+
+    @Test func localProfileStoreTrimsPersistsAndClearsNameAlongsideLanguage() {
+        let suite = "LocalProfileStoreTests.\(UUID().uuidString)"
+        let defaults = UserDefaults(suiteName: suite)!
+        defer { defaults.removePersistentDomain(forName: suite) }
+
+        let store = LocalProfileStore(defaults: defaults)
+        #expect(store.name == nil)
+        #expect(store.language.code == "sv")
+
+        store.setName("  Martin  ")
+        store.language.setLanguage("en")
+        #expect(store.name == "Martin")
+        #expect(store.language.code == "en")
+
+        let reloaded = LocalProfileStore(defaults: defaults)
+        #expect(reloaded.name == "Martin")
+        #expect(reloaded.language.code == "en")
+
+        reloaded.setName("   \n\t  ")
+        #expect(reloaded.name == nil)
+        #expect(LocalProfileStore(defaults: defaults).name == nil)
+    }
+}

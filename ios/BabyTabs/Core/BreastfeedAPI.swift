@@ -14,7 +14,7 @@ nonisolated struct BreastSession: Decodable, Sendable, Equatable {
     var isPaused: Bool
 }
 
-private nonisolated struct BreastRecommendation: Decodable, Sendable {
+private nonisolated struct BreastRecommendationDTO: Decodable, Sendable {
     var side: BreastSide?
 }
 
@@ -27,7 +27,7 @@ private nonisolated struct EmptyBody: Encodable, Sendable {}
 
 extension APIClient {
     func breastRecommendation(babyId: UUID) async throws -> BreastSide? {
-        try await request(.get, "/babies/\(babyId.uuidString.lowercased())/feeds/breast/recommendation", as: BreastRecommendation.self).side
+        try await request(.get, "/babies/\(babyId.uuidString.lowercased())/feeds/breast/recommendation", as: BreastRecommendationDTO.self).side
     }
 
     /// 409 while a session already runs for the baby.
