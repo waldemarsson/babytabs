@@ -40,7 +40,7 @@ extension LocalStore {
             zoneName: "household-\(id.uuidString.lowercased())"
         )
         context.insert(stored)
-        try context.save()
+        try saveLocalChanges()
         return try mapHousehold(stored)
     }
 
@@ -54,7 +54,7 @@ extension LocalStore {
         }
         stored.preferences = preferences
         stored.updatedAt = now()
-        try context.save()
+        try saveLocalChanges()
         return try mapHousehold(stored)
     }
 
@@ -83,7 +83,7 @@ extension LocalStore {
                 mark.updatedAt = timestamp
             }
         }
-        try context.save()
+        try saveLocalChanges()
     }
 
     // MARK: - Babies
@@ -105,7 +105,7 @@ extension LocalStore {
             updatedAt: timestamp
         )
         context.insert(stored)
-        try context.save()
+        try saveLocalChanges()
         return mapBaby(stored)
     }
 
@@ -118,7 +118,7 @@ extension LocalStore {
         stored.dueDate = dueDate
         stored.avatarColor = avatarColor.rawValue
         stored.updatedAt = now()
-        try context.save()
+        try saveLocalChanges()
         return mapBaby(stored)
     }
 
@@ -136,7 +136,7 @@ extension LocalStore {
             mark.deletedAt = timestamp
             mark.updatedAt = timestamp
         }
-        try context.save()
+        try saveLocalChanges()
     }
 
     // MARK: - Sleep
@@ -162,7 +162,7 @@ extension LocalStore {
             dataJSON: "{}"
         )
         context.insert(event)
-        try context.save()
+        try saveLocalChanges()
         return mapEventResponse(event, now: now())
     }
 
@@ -178,7 +178,7 @@ extension LocalStore {
         let timestamp = now()
         event.endTime = timestamp
         event.updatedAt = timestamp
-        try context.save()
+        try saveLocalChanges()
         return mapEventResponse(event, now: now())
     }
 
@@ -212,7 +212,7 @@ extension LocalStore {
             dataJSON: LocalEventJSON.encode(payload)
         )
         context.insert(event)
-        try context.save()
+        try saveLocalChanges()
         return mapBreastSession(event, payload: payload)
     }
 
@@ -232,7 +232,7 @@ extension LocalStore {
         let updated = BreastFeedPayload(segments: segments, recommendedStartSide: payload.recommendedStartSide)
         event.dataJSON = LocalEventJSON.encode(updated)
         event.updatedAt = timestamp
-        try context.save()
+        try saveLocalChanges()
         return mapBreastSession(event, payload: updated)
     }
 
@@ -249,7 +249,7 @@ extension LocalStore {
         let updated = BreastFeedPayload(segments: segments, recommendedStartSide: payload.recommendedStartSide)
         event.dataJSON = LocalEventJSON.encode(updated)
         event.updatedAt = timestamp
-        try context.save()
+        try saveLocalChanges()
         return mapBreastSession(event, payload: updated)
     }
 
@@ -269,7 +269,7 @@ extension LocalStore {
         let updated = BreastFeedPayload(segments: segments, recommendedStartSide: payload.recommendedStartSide)
         event.dataJSON = LocalEventJSON.encode(updated)
         event.updatedAt = timestamp
-        try context.save()
+        try saveLocalChanges()
         return mapBreastSession(event, payload: updated)
     }
 
@@ -291,7 +291,7 @@ extension LocalStore {
         event.startTime = startTime
         event.endTime = endTime
         event.updatedAt = timestamp
-        try context.save()
+        try saveLocalChanges()
         return mapEventResponse(event, now: now())
     }
 
@@ -320,7 +320,7 @@ extension LocalStore {
             dataJSON: LocalEventJSON.encode(BottleFeedPayload(amountMl: amountMl))
         )
         context.insert(event)
-        try context.save()
+        try saveLocalChanges()
         return mapEventResponse(event, now: now())
     }
 
@@ -345,7 +345,7 @@ extension LocalStore {
             dataJSON: LocalEventJSON.encode(DiaperPayload(pee: pee, poop: poop, size: size))
         )
         context.insert(event)
-        try context.save()
+        try saveLocalChanges()
         return mapEventResponse(event, now: now())
     }
 
@@ -376,7 +376,7 @@ extension LocalStore {
             dataJSON: LocalEventJSON.encode(VitaminDPayload(drops: VitaminDPayload.dailyDrops))
         )
         context.insert(event)
-        try context.save()
+        try saveLocalChanges()
         return mapEventResponse(event, now: now())
     }
 
@@ -401,7 +401,7 @@ extension LocalStore {
             dataJSON: LocalEventJSON.encode(WeightPayload(grams: grams))
         )
         context.insert(event)
-        try context.save()
+        try saveLocalChanges()
         return mapWeight(event)
     }
 
@@ -426,7 +426,7 @@ extension LocalStore {
             event.notes = notes.isEmpty ? nil : notes
         }
         event.updatedAt = currentNow
-        try context.save()
+        try saveLocalChanges()
         return mapWeight(event)
     }
 
@@ -438,7 +438,7 @@ extension LocalStore {
         let timestamp = now()
         event.deletedAt = timestamp
         event.updatedAt = timestamp
-        try context.save()
+        try saveLocalChanges()
     }
 
     // MARK: - Generic Event Edit & Delete
@@ -524,7 +524,7 @@ extension LocalStore {
             event.notes = notes.isEmpty ? nil : notes
         }
         event.updatedAt = currentNow
-        try context.save()
+        try saveLocalChanges()
         return mapEventResponse(event, now: now())
     }
 
@@ -533,7 +533,7 @@ extension LocalStore {
         let timestamp = now()
         event.deletedAt = timestamp
         event.updatedAt = timestamp
-        try context.save()
+        try saveLocalChanges()
     }
 
     // MARK: - Leap Marks
@@ -566,7 +566,7 @@ extension LocalStore {
             )
             context.insert(stored)
         }
-        try context.save()
+        try saveLocalChanges()
         return LeapMarkRecord(leapNumber: leapNumber, mark: mark, markedAt: timestamp, markedByName: actorName)
     }
 
@@ -584,7 +584,7 @@ extension LocalStore {
         let timestamp = now()
         existing.deletedAt = timestamp
         existing.updatedAt = timestamp
-        try context.save()
+        try saveLocalChanges()
         return true
     }
 

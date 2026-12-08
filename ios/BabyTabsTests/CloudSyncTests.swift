@@ -1,0 +1,286 @@
+import CloudKit
+import Foundation
+import SwiftData
+import Testing
+@testable import BabyTabs
+
+private func instant(_ iso: String) -> Date {
+    try! Date(iso, strategy: .iso8601)
+}
+
+/// Owner "Alex" with one baby, shared with caregiver "Sam", both synced.
+@MainActor
+private func sharedPair(now: Date = instant("2026-07-15T08:00:00Z")) async throws -> (cloud: InMemoryCloud, a: SyncPeer, b: SyncPeer, baby: Baby) {
+    let cloud = InMemoryCloud()
+    let a = try await SyncPeer("Alex", cloud: cloud, now: now)
+    let baby = try a.env.seedBaby(name: "Test Baby", birthDate: "2026-06-01")
+    await a.sync()
+    let household = try a.activeHousehold()
+    cloud.share(zone: household.zoneName, with: "Sam")
+    let b = try await SyncPeer("Sam", cloud: cloud, now: now)
+    await b.manager.handleAcceptedShare(zoneID: CloudRecordMapper.zoneID(for: household))
+    return (cloud, a, b, baby)
+}
+
+@MainActor
+private func liveEvents(_ peer: SyncPeer, type: LocalEventType) throws -> [StoredEvent] {
+    try peer.store.context.fetch(FetchDescriptor<StoredEvent>()).filter { $0.type == type.rawValue && $0.deletedAt == nil }
+}
+
+/// AC2: two caregivers sync both ways through the transport.
+@MainActor
+struct CloudSyncTwoPeerTests {
+    @Test func caregiverChangesSyncBothWays() async throws {
+        let (_, a, b, baby) = try await sharedPair()
+        let date = "2026-07-15"
+
+        // Caregiver B joined the owner's household.
+        #expect(try b.store.household()?.id == a.store.household()?.id)
+        #expect(try b.store.household()?.babies.map(\.name) == ["Test Baby"])
+
+        // A logs one of everything.
+        let sleep = try a.store.startSleep(babyId: baby.id)
+        a.advance(60)
+        let feed = try a.store.startBreast(babyId: baby.id, side: .left)
+        a.advance(300)
+        _ = try a.store.switchBreast(eventId: UUID(uuidString: feed.eventId)!)
+        let diaper = try a.store.logDiaper(babyId: baby.id, pee: true, poop: false, size: .small)
+        _ = try a.store.logVitaminD(babyId: baby.id)
+        _ = try a.store.logWeight(babyId: baby.id, measuredOn: "2026-07-14", grams: 4100)
+        _ = try a.store.setLeapMark(babyId: baby.id, leapNumber: 1, mark: .completed)
+        await a.sync()
+        let bChangesBefore = b.remoteChanges
+        await b.sync()
+
+        #expect(b.remoteChanges > bChangesBefore)
+        let bToday = try b.store.today(babyId: baby.id, date: date)
+        #expect(bToday.lastSleep?.eventId == sleep.id)
+        #expect(bToday.lastSleep?.isActive == true)
+        if case .breastfeed(let summary) = bToday.lastFeed {
+            #expect(summary.eventId == feed.eventId)
+            #expect(summary.currentSide == .right)
+        } else {
+            Issue.record("B has no breastfeed: \(String(describing: bToday.lastFeed))")
+        }
+        #expect(bToday.diaperCounts.pee == 1)
+        #expect(bToday.vitaminD != nil)
+        #expect(try b.store.weights(babyId: baby.id).map(\.grams) == [4100])
+        #expect(try b.store.leapMarks(babyId: baby.id).map(\.mark) == [.completed])
+        #expect(try b.store.events(babyId: baby.id, date: date).count == 4)
+
+        // B stops the sleep, edits the diaper and a preference.
+        b.advance(1800)
+        _ = try b.store.stopSleep(eventId: UUID(uuidString: sleep.id)!)
+        _ = try b.store.editEvent(eventId: UUID(uuidString: diaper.id)!, patch: EventEditPatch(notes: "Changed by Sam"))
+        var prefs = HouseholdPreferences.default
+        prefs.trackDevelopment = false
+        _ = try b.store.updatePreferences(prefs)
+        await b.sync()
+        let aChangesBefore = a.remoteChanges
+        await a.sync()
+
+        #expect(a.remoteChanges > aChangesBefore)
+        let aToday = try a.store.today(babyId: baby.id, date: date)
+        #expect(aToday.lastSleep?.isActive == false)
+        #expect(aToday.lastSleep?.durationMinutes == 30)
+        #expect(try a.store.events(babyId: baby.id, date: date).first { $0.id == diaper.id }?.notes == "Changed by Sam")
+        #expect(try a.store.household()?.preferences?.trackDevelopment == false)
+    }
+
+    @Test func deletionsPropagate() async throws {
+        let (_, a, b, baby) = try await sharedPair()
+        let bottle = try a.store.logBottle(babyId: baby.id, amountMl: 90)
+        await a.sync()
+        await b.sync()
+        #expect(try liveEvents(b, type: .bottle).count == 1)
+
+        b.advance(60)
+        try b.store.deleteEvent(eventId: UUID(uuidString: bottle.id)!)
+        await b.sync()
+        await a.sync()
+        #expect(try liveEvents(a, type: .bottle).isEmpty)
+    }
+
+    @Test func dataFromBeforeSyncIsUploadedOnStart() async throws {
+        let cloud = InMemoryCloud()
+        // A device that already has data when it first gets an account.
+        let a = try await SyncPeer("Alex", cloud: cloud, now: instant("2026-07-15T08:00:00Z"), account: .noAccount)
+        let baby = try a.env.seedBaby()
+        _ = try a.store.logBottle(babyId: baby.id, amountMl: 60)
+        #expect(a.manager.status == .noAccount)
+
+        let relaunched = CloudSyncManager(
+            store: a.store,
+            transports: [.private: a.privateTransport, .shared: a.sharedTransport],
+            accountStatus: { .available }
+        )
+        await relaunched.start()
+        await relaunched.syncNow()
+
+        let zone = try a.activeHousehold().zoneName
+        #expect(cloud.recordCount(zone: zone) == 3)
+    }
+}
+
+/// AC3: concurrent offline edits converge to the same state on both devices.
+@MainActor
+struct CloudSyncConflictTests {
+    @Test func offlineDuplicateVitaminDKeepsTheEarliestDose() async throws {
+        let (_, a, b, baby) = try await sharedPair()
+        a.offline = true
+        b.offline = true
+        _ = try a.store.logVitaminD(babyId: baby.id)
+        b.advance(3600)
+        _ = try b.store.logVitaminD(babyId: baby.id)
+
+        a.offline = false
+        b.offline = false
+        await a.sync()
+        await b.sync()
+        await a.sync()
+
+        for peer in [a, b] {
+            let doses = try liveEvents(peer, type: .vitamind)
+            #expect(doses.count == 1)
+            #expect(doses.first?.startTime == instant("2026-07-15T08:00:00Z"))
+            #expect(doses.first?.loggedByName == "Alex")
+        }
+        #expect(try liveEvents(a, type: .vitamind).first?.id == liveEvents(b, type: .vitamind).first?.id)
+    }
+
+    @Test func vitaminDReloggedAfterADeleteComesBack() async throws {
+        let (_, a, b, baby) = try await sharedPair()
+        let dose = try a.store.logVitaminD(babyId: baby.id)
+        await a.sync()
+        await b.sync()
+
+        b.advance(60)
+        try b.store.deleteEvent(eventId: UUID(uuidString: dose.id)!)
+        await b.sync()
+        a.offline = true
+        a.advance(120)
+        // A re-logs the dose after B's delete, before seeing it.
+        try a.store.deleteEvent(eventId: UUID(uuidString: dose.id)!)
+        _ = try a.store.logVitaminD(babyId: baby.id)
+        a.offline = false
+        await a.sync()
+        await b.sync()
+
+        #expect(try liveEvents(a, type: .vitamind).count == 1)
+        #expect(try liveEvents(b, type: .vitamind).count == 1)
+        #expect(try b.store.today(babyId: baby.id, date: "2026-07-15").vitaminD != nil)
+    }
+
+    @Test func concurrentLeapMarksKeepTheLatest() async throws {
+        let (_, a, b, baby) = try await sharedPair()
+        a.offline = true
+        b.offline = true
+        _ = try a.store.setLeapMark(babyId: baby.id, leapNumber: 2, mark: .inProgress)
+        b.advance(60)
+        _ = try b.store.setLeapMark(babyId: baby.id, leapNumber: 2, mark: .completed)
+
+        a.offline = false
+        b.offline = false
+        // The older mark reaches the server last: it must still lose.
+        await b.sync()
+        await a.sync()
+        await b.sync()
+
+        for peer in [a, b] {
+            let marks = try peer.store.leapMarks(babyId: baby.id)
+            #expect(marks.map(\.mark) == [.completed])
+            #expect(marks.first?.markedByName == "Sam")
+        }
+    }
+
+    @Test func concurrentBreastfeedSwitchAndPauseAreBothKept() async throws {
+        let start = instant("2026-07-15T08:00:00Z")
+        let (_, a, b, baby) = try await sharedPair(now: start)
+        let feed = try a.store.startBreast(babyId: baby.id, side: .left)
+        let feedId = UUID(uuidString: feed.eventId)!
+        await a.sync()
+        await b.sync()
+
+        a.offline = true
+        b.offline = true
+        a.advance(300)
+        _ = try a.store.switchBreast(eventId: feedId)
+        b.advance(600)
+        _ = try b.store.pauseBreast(eventId: feedId)
+
+        a.offline = false
+        b.offline = false
+        await a.sync()
+        await b.sync()
+        await a.sync()
+
+        let expected = [
+            BreastSegment(side: .left, startedAt: start, endedAt: start.addingTimeInterval(300)),
+            BreastSegment(side: .right, startedAt: start.addingTimeInterval(300), endedAt: start.addingTimeInterval(600)),
+        ]
+        for peer in [a, b] {
+            let event = try #require(try liveEvents(peer, type: .breast).first)
+            #expect(LocalEventJSON.decode(BreastFeedPayload.self, from: event.dataJSON)?.segments == expected)
+            #expect(event.endTime == nil)
+            if case .breastfeed(let summary) = try peer.store.today(babyId: baby.id, date: "2026-07-15").lastFeed {
+                #expect(summary.isPaused)
+                #expect(summary.leftMinutes == 5)
+                #expect(summary.rightMinutes == 5)
+            } else {
+                Issue.record("\(peer.name) lost the feed")
+            }
+        }
+    }
+
+    @Test func concurrentOfflineSleepsBothSurvive() async throws {
+        let (_, a, b, baby) = try await sharedPair()
+        a.offline = true
+        b.offline = true
+        let first = try a.store.startSleep(babyId: baby.id)
+        b.advance(120)
+        let second = try b.store.startSleep(babyId: baby.id)
+
+        a.offline = false
+        b.offline = false
+        await a.sync()
+        await b.sync()
+        await a.sync()
+
+        for peer in [a, b] {
+            let today = try peer.store.today(babyId: baby.id, date: "2026-07-15")
+            #expect(today.lastSleep?.eventId == second.id)
+            #expect(today.lastSleep?.isActive == true)
+            // The earlier one stays in the timeline so a caregiver can stop or delete it.
+            let sleeps = try peer.store.events(babyId: baby.id, date: "2026-07-15").map(\.id)
+            #expect(Set(sleeps) == [first.id, second.id])
+        }
+    }
+
+    @Test func quotaExceededKeepsLocalWritesAndRetries() async throws {
+        let (cloud, a, b, baby) = try await sharedPair()
+        cloud.quotaExceeded = true
+        _ = try a.store.logDiaper(babyId: baby.id, pee: false, poop: true, size: .large)
+        await a.sync()
+
+        #expect(a.manager.status == .quotaExceeded)
+        #expect(try a.store.today(babyId: baby.id, date: "2026-07-15").diaperCounts.poop == 1)
+
+        cloud.quotaExceeded = false
+        await a.sync()
+        await b.sync()
+        #expect(a.manager.status == .available)
+        #expect(try b.store.today(babyId: baby.id, date: "2026-07-15").diaperCounts.poop == 1)
+    }
+
+    @Test func noAccountLeavesTheAppFullyLocal() async throws {
+        let cloud = InMemoryCloud()
+        let peer = try await SyncPeer("Alex", cloud: cloud, now: instant("2026-07-15T08:00:00Z"), account: .noAccount)
+        let baby = try peer.env.seedBaby()
+        let sleep = try peer.store.startSleep(babyId: baby.id)
+        await peer.sync()
+
+        #expect(peer.manager.status == .noAccount)
+        #expect(try peer.store.today(babyId: baby.id, date: "2026-07-15").lastSleep?.eventId == sleep.id)
+        #expect(!cloud.hasZone(try peer.activeHousehold().zoneName))
+    }
+}
