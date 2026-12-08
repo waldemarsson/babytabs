@@ -10,39 +10,42 @@ struct InviteView: View {
     @State private var copied = false
 
     var body: some View {
-        VStack(spacing: 16) {
+        GroupedList {
             ScreenHeader(title: "Invite your partner", subtitle: Text("Share this code so they can join \(babyName)'s timeline."))
+                .padding(.top, 12)
+                .clearRow()
             if let household {
-                VStack(spacing: 10) {
-                    Text("Invite code")
-                        .font(Theme.Fonts.micro)
-                        .textCase(.uppercase)
-                        .foregroundStyle(Theme.Colors.textTertiary)
+                Section("Invite code") {
                     Text(verbatim: household.inviteCode)
                         .font(.largeTitle.weight(.heavy))
                         .tracking(2.4)
                         .foregroundStyle(Theme.Colors.sage)
+                        .frame(maxWidth: .infinity)
+                        .padding(.vertical, 20)
                         .accessibilityIdentifier("inviteCode")
                 }
-                .frame(maxWidth: .infinity)
-                .padding(.vertical, 32)
-                .background(Theme.Colors.surface, in: .rect(cornerRadius: Theme.Radius.card))
+                // One button per row: a list row with several buttons sends a tap to all of them.
                 ShareLink(item: household.inviteCode, subject: Text("BabyTabs invite code")) { Text("Share code") }
                     .buttonStyle(PrimaryButtonStyle())
+                    .clearRow(edgeToEdge: true)
                     .accessibilityIdentifier("shareCodeButton")
                 Button { copy(household.inviteCode) } label: { Text(copied ? "Copied!" : "Copy code") }
                     .buttonStyle(TextActionStyle())
+                    .frame(maxWidth: .infinity)
+                    .clearRow()
                     .accessibilityIdentifier("copyCodeButton")
             } else if error == nil {
-                ProgressView().tint(Theme.Colors.sage).padding(.vertical, 32)
+                ProgressView().tint(Theme.Colors.sage).frame(maxWidth: .infinity).padding(.vertical, 32).clearRow()
             }
-            ErrorText(error: error)
-            Button(action: session.finishInvite) { Text("Skip for now") }
-                .buttonStyle(TextActionStyle(muted: true))
-                .accessibilityIdentifier("skipButton")
-            Spacer()
+            VStack(spacing: 10) {
+                ErrorText(error: error)
+                Button(action: session.finishInvite) { Text("Skip for now") }
+                    .buttonStyle(TextActionStyle(muted: true))
+                    .accessibilityIdentifier("skipButton")
+            }
+            .frame(maxWidth: .infinity)
+            .clearRow()
         }
-        .screenLayout()
         .task { await load() }
     }
 

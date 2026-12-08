@@ -2,7 +2,7 @@ import SwiftUI
 
 /// The screens Today pushes.
 enum TodayDestination: Hashable {
-    case charts, logWeight, development
+    case charts, development
     case settings, settingsAccount, settingsHousehold, settingsBabies, addBaby, editBaby(UUID)
 }
 
@@ -78,11 +78,7 @@ struct TodayView: View {
                 switch destination {
                 case .charts:
                     if let baby = store.selectedBaby {
-                        ChartsView(store: store, format: format, baby: baby) { path.append(.logWeight) }
-                    }
-                case .logWeight:
-                    if let baby = store.selectedBaby {
-                        LogWeightView(store: store, format: format, baby: baby) { path = [.charts] }
+                        ChartsView(store: store, format: format, baby: baby)
                     }
                 case .development:
                     if let baby = store.selectedBaby {

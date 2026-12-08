@@ -116,8 +116,6 @@ final class E2EEditTests: E2ETestCase {
         app.buttons["addSegmentButton"].tap()
         expectError(app, "Segment 3 needs both a start and an end.", shot: "ac4-incomplete")
         for _ in 0..<18 { app.buttons["addSegmentButton"].tap() }
-        app.swipeUp()
-        app.swipeUp()
         expectError(app, "A session can have at most 20 segments.", shot: "ac4-over-max")
         cancel(app)
 
@@ -202,6 +200,7 @@ final class E2EEditTests: E2ETestCase {
 
     private func expectError(_ app: XCUIApplication, _ text: String, shot name: String) {
         let error = app.staticTexts["segmentError"]
+        scrollTo(error, in: app)
         XCTAssertTrue(error.waitForExistence(timeout: 5), "no segment error")
         XCTAssertEqual(error.label, text)
         XCTAssertFalse(app.buttons["editSaveButton"].isEnabled, "Save enabled with a segment error")

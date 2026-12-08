@@ -148,6 +148,21 @@ class E2ETestCase: XCTestCase {
         app.navigationBars.buttons.firstMatch.tap()
     }
 
+    /// Scrolls until `element` is on screen: a list only holds the rows near the visible ones, so a
+    /// row further down doesn't exist until it is scrolled to. Down first, then back up.
+    func scrollTo(_ element: XCUIElement, in app: XCUIApplication) {
+        var up = 0, down = 0
+        while !(element.exists && element.isHittable), up + down < 30 {
+            if up >= 15 || (element.exists && element.frame.maxY < app.frame.height * 0.3) {
+                app.swipeDown()
+                down += 1
+            } else {
+                app.swipeUp()
+                up += 1
+            }
+        }
+    }
+
     /// Drags Today down from its upper part.
     func pullToRefresh(_ app: XCUIApplication) {
         app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.35))
@@ -214,6 +229,10 @@ struct API {
 
     func createHousehold() async throws {
         _ = try await call("POST", "/households", [:], csrf: try await csrf())
+    }
+
+    func inviteCode() async throws -> String {
+        try await call("GET", "/households/current")["inviteCode"] as? String ?? ""
     }
 
     /// Returns the new baby's id.

@@ -11,37 +11,37 @@ struct NameView: View {
     @State private var error: FlowError?
 
     var body: some View {
-        VStack(spacing: 16) {
+        GroupedList {
             ScreenHeader(title: "What should we call you?", subtitle: Text("This appears next to things you log, so your partner knows who did what."))
-            FormField(label: "First name") {
+                .padding(.top, 12)
+                .clearRow()
+            Section("First name") {
                 TextField("First name", text: $name)
                     .textContentType(.givenName)
                     .submitLabel(.continue)
                     .onSubmit(save)
                     .accessibilityIdentifier("nameField")
             }
-            .padding(.top, 4)
-            VStack(alignment: .leading, spacing: 8) {
-                Text("Language")
-                    .font(Theme.Fonts.micro)
-                    .textCase(.uppercase)
-                    .foregroundStyle(Theme.Colors.textTertiary)
+            Section("Language") {
                 Picker("Language", selection: Binding(get: { language.code }, set: language.setLanguage)) {
                     // Each language named in itself, like the PWA's picker.
                     Text(verbatim: "English").tag("en")
                     Text(verbatim: "Svenska").tag("sv")
                 }
                 .pickerStyle(.segmented)
+                .labelsHidden()
                 .accessibilityIdentifier("languagePicker")
             }
-            ErrorText(error: error)
-            Spacer()
-            Button(action: save) { PendingLabel(title: "Continue", pending: saving) }
-                .buttonStyle(PrimaryButtonStyle())
-                .disabled(OnboardingRules.trimmedName(name) == nil)
-                .accessibilityIdentifier("continueButton")
+            ErrorText(error: error).clearRow()
         }
-        .screenLayout()
+        .safeAreaInset(edge: .bottom) {
+            BottomAction {
+                Button(action: save) { PendingLabel(title: "Continue", pending: saving) }
+                    .buttonStyle(PrimaryButtonStyle())
+                    .disabled(OnboardingRules.trimmedName(name) == nil)
+                    .accessibilityIdentifier("continueButton")
+            }
+        }
         .disabled(saving)
     }
 
@@ -68,23 +68,24 @@ struct HouseholdView: View {
     @State private var error: FlowError?
 
     var body: some View {
-        VStack(spacing: 16) {
+        GroupedList {
             ScreenHeader(title: "Set up your household", subtitle: Text("A household shares one baby timeline between caregivers."))
-                .padding(.bottom, 10)
-            OptionRow(
-                symbol: "plus", tint: Theme.Colors.sage, background: Theme.Colors.sage.opacity(0.18),
-                title: "Create a new household", subtitle: "Start tracking for your baby", pending: creating, action: create
-            )
-            .accessibilityIdentifier("createHouseholdButton")
-            OptionRow(
-                symbol: "square", tint: Theme.Colors.peach, background: Theme.Colors.peach.opacity(0.18),
-                title: "Join with an invite code", subtitle: "Enter a code from your partner", pending: false, action: session.showJoin
-            )
-            .accessibilityIdentifier("joinHouseholdButton")
-            ErrorText(error: error)
-            Spacer()
+                .padding(.top, 12)
+                .clearRow()
+            Section {
+                OptionRow(
+                    symbol: "plus", tint: Theme.Colors.sage,
+                    title: "Create a new household", subtitle: "Start tracking for your baby", pending: creating, action: create
+                )
+                .accessibilityIdentifier("createHouseholdButton")
+                OptionRow(
+                    symbol: "person.2", tint: Theme.Colors.peach,
+                    title: "Join with an invite code", subtitle: "Enter a code from your partner", pending: false, action: session.showJoin
+                )
+                .accessibilityIdentifier("joinHouseholdButton")
+            }
+            ErrorText(error: error).clearRow()
         }
-        .screenLayout()
         .disabled(creating)
     }
 
@@ -102,11 +103,10 @@ struct HouseholdView: View {
     }
 }
 
-/// The handoff's §2.4 option row: tinted icon circle, title, subtitle, chevron.
+/// One row of the household choice: tinted icon circle, title, subtitle, chevron.
 private struct OptionRow: View {
     let symbol: String
     let tint: Color
-    let background: Color
     let title: LocalizedStringKey
     let subtitle: LocalizedStringKey
     let pending: Bool
@@ -116,13 +116,13 @@ private struct OptionRow: View {
         Button(action: action) {
             HStack(spacing: 14) {
                 Image(systemName: symbol)
-                    .font(.system(size: 17, weight: .bold))
+                    .font(.system(size: 16, weight: .bold))
                     .foregroundStyle(tint)
-                    .frame(width: 44, height: 44)
-                    .background(background, in: .circle)
+                    .frame(width: 40, height: 40)
+                    .background(tint.opacity(0.18), in: .circle)
                 VStack(alignment: .leading, spacing: 2) {
                     Text(title)
-                        .font(Theme.Fonts.body.weight(.bold))
+                        .font(Theme.Fonts.body)
                         .foregroundStyle(Theme.Colors.textPrimary)
                     Text(subtitle)
                         .font(Theme.Fonts.secondary)
@@ -134,15 +134,27 @@ private struct OptionRow: View {
                     ProgressView().tint(Theme.Colors.textTertiary)
                 } else {
                     Image(systemName: "chevron.right")
-                        .font(.system(size: 14, weight: .semibold))
+                        .font(.footnote.weight(.semibold))
                         .foregroundStyle(Theme.Colors.textTertiary)
                 }
             }
-            .padding(20)
-            .background(Theme.Colors.surface, in: .rect(cornerRadius: 22))
-            .contentShape(.rect(cornerRadius: 22))
+            .padding(.vertical, 6)
+            .contentShape(.rect)
         }
         .buttonStyle(.plain)
+    }
+}
+
+/// A single call to action pinned above the keyboard or the bottom edge.
+struct BottomAction<Content: View>: View {
+    @ViewBuilder let content: Content
+
+    var body: some View {
+        content
+            .padding(.horizontal, Theme.Spacing.screenHorizontal)
+            .padding(.top, 8)
+            .padding(.bottom, 12)
+            .background(Theme.Colors.bg)
     }
 }
 
@@ -157,30 +169,33 @@ struct JoinView: View {
     @FocusState private var focused: Bool
 
     var body: some View {
-        VStack(spacing: 16) {
-            HStack {
+        GroupedList {
+            VStack(alignment: .leading, spacing: 8) {
                 Button(action: session.showHousehold) {
                     Image(systemName: "chevron.left")
                         .font(.system(size: 17, weight: .semibold))
                         .foregroundStyle(Theme.Colors.textSecondary)
                         .frame(width: 44, height: 44, alignment: .leading)
                 }
+                .buttonStyle(.borderless)
                 .accessibilityLabel(Text("Back"))
                 .accessibilityIdentifier("backButton")
-                Spacer()
+                ScreenHeader(title: "Join your household", subtitle: Text("Enter the code your partner shared with you."))
             }
-            .padding(.top, -16)
-            ScreenHeader(title: "Join your household", subtitle: Text("Enter the code your partner shared with you."))
-            boxes
-                .padding(.vertical, 8)
-            ErrorText(error: error)
-            Spacer()
-            Button(action: join) { PendingLabel(title: "Join household", pending: joining) }
-                .buttonStyle(PrimaryButtonStyle())
-                .disabled(OnboardingRules.formattedInviteCode(characters) == nil)
-                .accessibilityIdentifier("joinButton")
+            .clearRow()
+            Section("Invite code") {
+                boxes.padding(.vertical, 6)
+            }
+            ErrorText(error: error).clearRow()
         }
-        .screenLayout()
+        .safeAreaInset(edge: .bottom) {
+            BottomAction {
+                Button(action: join) { PendingLabel(title: "Join household", pending: joining) }
+                    .buttonStyle(PrimaryButtonStyle())
+                    .disabled(OnboardingRules.formattedInviteCode(characters) == nil)
+                    .accessibilityIdentifier("joinButton")
+            }
+        }
         .disabled(joining)
         .onAppear { focused = true }
     }
@@ -222,9 +237,9 @@ struct JoinView: View {
         return Text(verbatim: index < chars.count ? String(chars[index]) : "")
             .font(.body.weight(.bold))
             .foregroundStyle(Theme.Colors.textPrimary)
-            .frame(width: 34, height: 46)
-            .background(isCursor ? Theme.Colors.surfaceAlt : Theme.Colors.surface, in: .rect(cornerRadius: 12))
-            .overlay(RoundedRectangle(cornerRadius: 12).strokeBorder(isCursor ? Theme.Colors.sage : .clear, lineWidth: 1.5))
+            .frame(width: 32, height: 44)
+            .background(Theme.Colors.surfaceAlt, in: .rect(cornerRadius: 10))
+            .overlay(RoundedRectangle(cornerRadius: 10).strokeBorder(isCursor ? Theme.Colors.sage : .clear, lineWidth: 1.5))
     }
 
     private func join() {

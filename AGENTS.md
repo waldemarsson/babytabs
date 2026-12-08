@@ -22,3 +22,7 @@
 - iOS e2e: request-code is also limited per address; an account that has had ~5 codes (seed + test runs) answers 429 and the UI test stalls on "no code screen" — seed a fresh one.
 - iOS XCUITest compact `DatePicker`: tap it to open the calendar, match the day button on both "13 December" and "December 13" (the label follows the simulator region), tap "Next Month" if needed, then close with `app.buttons["PopoverDismissRegion"]`.
 - iOS XCUITest log sheets and drawers: close one by tapping Today above it (`dismissSheet` in `E2ESupport.swift`); a swipe from mid-screen doesn't drag the sheet. Today's elements stay in the query tree under a sheet, so scope a query that both have (`errorMessage`) to `runningDrawer`/`logSheet`.
+- iOS XCUITest on a SwiftUI `List`: rows far off screen aren't in the hierarchy (not even `exists`); call `scrollTo(_:in:)` from `E2ESupport.swift` before querying or tapping them.
+- iOS SwiftUI `List` rows: a row holding several buttons fires all of them on a tap; give each `.buttonStyle(.borderless)` or its own row.
+- iOS SwiftUI `List`: a `Label` icon drops the custom diaper symbol (`EventKind.diaper.image`); put the image in an `HStack` with an explicit font.
+- iOS SwiftUI `List`: text in a row with a zero leading `listRowInsets` loses the first letter of each line; use `clearRow()` (inset) for text, `clearRow(edgeToEdge: true)` only for buttons and grids.

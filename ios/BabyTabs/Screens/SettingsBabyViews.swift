@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// The household's babies, each opening Edit baby, and "+ Add baby" (PWA
+/// The household's babies, each opening Edit baby, and "Add baby" (PWA
 /// `routes/settings/babies/+page.svelte`). Add is a pushed form rather than the PWA's inline card
 /// (spec A5).
 struct SettingsBabiesView: View {
@@ -8,47 +8,33 @@ struct SettingsBabiesView: View {
     let format: TodayFormat
 
     var body: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 12) {
-                ScreenHeader(title: "Babies")
-                if let household = store.household {
+        GroupedList {
+            if let household = store.household {
+                Section {
                     ForEach(household.babies, id: \.id) { baby in
-                        NavigationLink(value: TodayDestination.editBaby(baby.id)) { card(baby) }
-                            .buttonStyle(.plain)
+                        NavigationLink(value: TodayDestination.editBaby(baby.id)) { row(baby) }
                             .accessibilityIdentifier("babyCard-\(baby.name)")
                     }
                     NavigationLink(value: TodayDestination.addBaby) {
-                        Text("+ Add baby")
-                            .font(Theme.Fonts.body)
+                        Label("Add baby", systemImage: "plus")
                             .foregroundStyle(Theme.Colors.sage)
-                            .frame(maxWidth: .infinity)
-                            .padding(.vertical, 20)
-                            .overlay(
-                                RoundedRectangle(cornerRadius: Theme.Radius.card)
-                                    .strokeBorder(Theme.Colors.sageTintBorder, style: StrokeStyle(lineWidth: 1.5, dash: [6, 5]))
-                            )
-                            .contentShape(.rect)
                     }
-                    .buttonStyle(.plain)
                     .accessibilityIdentifier("addBabyCard")
-                } else if let error = store.loadError {
-                    ErrorText(error: error)
-                } else {
-                    ProgressView().tint(Theme.Colors.sage).frame(maxWidth: .infinity).padding(.top, 40)
                 }
+            } else if let error = store.loadError {
+                ErrorText(error: error).clearRow()
+            } else {
+                ProgressView().tint(Theme.Colors.sage).frame(maxWidth: .infinity).padding(.top, 40).clearRow()
             }
-            .padding(.horizontal, Theme.Spacing.screenHorizontal)
-            .padding(.top, 24)
-            .padding(.bottom, 40)
         }
-        .background(Theme.Colors.bg)
+        .navigationTitle(Text("Babies"))
         // Again on every return from Add or Edit.
         .onAppear { Task { await store.load() } }
     }
 
-    private func card(_ baby: Baby) -> some View {
+    private func row(_ baby: Baby) -> some View {
         HStack(spacing: 14) {
-            InitialAvatar(name: baby.name, size: 44, color: baby.avatarColor.color)
+            InitialAvatar(name: baby.name, size: 40, color: baby.avatarColor.color)
             VStack(alignment: .leading, spacing: 2) {
                 Text(verbatim: baby.name)
                     .font(Theme.Fonts.body)
@@ -57,14 +43,9 @@ struct SettingsBabiesView: View {
                     .font(Theme.Fonts.caption)
                     .foregroundStyle(Theme.Colors.textSecondary)
             }
-            Spacer()
-            Image(systemName: "chevron.right")
-                .font(.system(size: 13, weight: .semibold))
-                .foregroundStyle(Theme.Colors.textTertiary)
+            .lineLimit(1)
         }
-        .padding(16)
-        .background(Theme.Colors.surface, in: .rect(cornerRadius: Theme.Radius.card))
-        .contentShape(.rect)
+        .padding(.vertical, 2)
     }
 }
 
@@ -88,36 +69,35 @@ struct SettingsBabyFormView: View {
     @Environment(\.dismiss) private var dismiss
 
     var body: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 14) {
-                ScreenHeader(title: babyId == nil ? "Add baby" : "Edit baby")
-                if loaded {
-                    BabyFormFields(today: today, name: $name, birthDate: $birthDate, dueDate: $dueDate, avatarColor: $avatarColor)
-                    ErrorText(error: error)
-                    Button(action: save) { PendingLabel(title: babyId == nil ? "Add baby" : "Save changes", pending: saving) }
-                        .buttonStyle(PrimaryButtonStyle())
-                        .disabled(newBaby == nil || saving || removing)
-                        .padding(.top, 8)
-                        .accessibilityIdentifier("saveBabyButton")
-                    if babyId != nil {
-                        Button { confirmingRemove = true } label: { PendingLabel(title: "Remove baby", pending: removing) }
-                            .buttonStyle(DangerButtonStyle())
-                            .disabled(saving || removing)
-                            .padding(.top, 12)
-                            .accessibilityIdentifier("removeBabyButton")
-                    }
-                } else if let error {
-                    ErrorText(error: error)
-                } else {
-                    ProgressView().tint(Theme.Colors.sage).frame(maxWidth: .infinity).padding(.top, 40)
+        GroupedList {
+            if loaded {
+                BabyFormFields(today: today, name: $name, birthDate: $birthDate, dueDate: $dueDate, avatarColor: $avatarColor)
+                if error != nil {
+                    ErrorText(error: error).clearRow()
                 }
+                if babyId != nil {
+                    Section {
+                        Button(role: .destructive) { confirmingRemove = true } label: {
+                            PendingLabel(title: "Remove baby", pending: removing, tint: Theme.Colors.danger)
+                        }
+                        .disabled(saving || removing)
+                        .accessibilityIdentifier("removeBabyButton")
+                    }
+                }
+            } else if let error {
+                ErrorText(error: error).clearRow()
+            } else {
+                ProgressView().tint(Theme.Colors.sage).frame(maxWidth: .infinity).padding(.top, 40).clearRow()
             }
-            .padding(.horizontal, Theme.Spacing.screenHorizontal)
-            .padding(.top, 24)
-            .padding(.bottom, 40)
         }
-        .background(Theme.Colors.bg)
-        .scrollDismissesKeyboard(.interactively)
+        .navigationTitle(babyId == nil ? Text("Add baby") : Text("Edit baby"))
+        .toolbar {
+            ToolbarItem(placement: .confirmationAction) {
+                Button(action: save) { PendingLabel(title: babyId == nil ? "Add" : "Save", pending: saving, tint: Theme.Colors.sage) }
+                    .disabled(newBaby == nil || saving || removing)
+                    .accessibilityIdentifier("saveBabyButton")
+            }
+        }
         .task { await load() }
         .alert("Remove this baby? This cannot be undone.", isPresented: $confirmingRemove) {
             Button("Remove baby", role: .destructive, action: remove)
