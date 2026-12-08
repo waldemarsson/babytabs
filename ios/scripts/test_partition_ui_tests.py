@@ -50,9 +50,10 @@ class PartitionTests(unittest.TestCase):
 
 class CommandTests(unittest.TestCase):
     def run_script(self, data, *args):
-        with tempfile.NamedTemporaryFile("w", suffix=".json", delete=False) as f:
-            json.dump(data, f)
-        return subprocess.run([sys.executable, SCRIPT, f.name, *args], capture_output=True, text=True)
+        with tempfile.TemporaryDirectory() as directory:
+            path = pathlib.Path(directory, "ui-tests.json")
+            path.write_text(json.dumps(data))
+            return subprocess.run([sys.executable, SCRIPT, path, *args], capture_output=True, text=True)
 
     def test_prints_the_shard_one_identifier_per_line(self):
         result = self.run_script(enumeration(TESTS, disabled=["BabyTabsUITests/X/testOff()"]), "2", "2")

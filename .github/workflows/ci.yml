@@ -173,6 +173,11 @@ jobs:
           name: ios-unit.xcresult
           path: ios-unit.xcresult
 
+      # A simulator left running makes the runner's orphan-process cleanup take minutes.
+      - name: Shut down the simulator
+        if: always() && env.UDID != ''
+        run: xcrun simctl shutdown "$UDID" || true
+
   ios-ui:
     needs: ios-changes
     if: needs.ios-changes.outputs.ios_ui == 'true'
@@ -231,6 +236,11 @@ jobs:
           name: ios-ui-shard-${{ matrix.shard }}.xcresult
           path: ios-ui-shard-${{ matrix.shard }}.xcresult
 
+      # A simulator left running makes the runner's orphan-process cleanup take minutes.
+      - name: Shut down the simulator
+        if: always() && env.UDID != ''
+        run: xcrun simctl shutdown "$UDID" || true
+
   # The single check branch protection can require. A skipped job counts as passed there, so this
   # fails unless ios-changes succeeded and every job its gates selected succeeded too.
   ios:
@@ -255,8 +265,11 @@ jobs:
             if [ "$2" = true ] && [ "$3" != success ]; then
               echo "::error::$1: $3"
               fail=1
-            elif [ "$2" != true ] && [ "$3" != skipped ]; then
+            elif [ "$2" = false ] && [ "$3" != skipped ]; then
               echo "::error::$1 should have been skipped: $3"
+              fail=1
+            elif [ "$2" != true ] && [ "$2" != false ]; then
+              echo "::error::$1: no gate from ios-changes ('$2')"
               fail=1
             fi
             echo "$1: gate $2, $3"

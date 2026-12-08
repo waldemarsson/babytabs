@@ -91,7 +91,9 @@ final class SleepPredictionUITests: LocalUITestCase {
         let option = app.buttons["babyOption-\(name)"]
         XCTAssertTrue(option.waitForExistence(timeout: 10), "no \(name) in the baby menu")
         option.tap()
-        waitForHome(app, baby: name)
+        // Selecting is async: wait for the picker's label rather than reading it once.
+        expectation(for: NSPredicate(format: "label == %@", name), evaluatedWith: app.buttons["babyPicker"])
+        waitForExpectations(timeout: 10)
     }
 
     func testCardRecomputesWhenASleepStartsStopsAndIsDeleted() {
