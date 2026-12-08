@@ -8,7 +8,7 @@ final class LocalProfileStore {
 
     private(set) var name: String?
     let language: LanguageSetting
-    @ObservationIgnored private let defaults: UserDefaults
+    @ObservationIgnored let defaults: UserDefaults
 
     init(defaults: UserDefaults = .standard) {
         self.defaults = defaults

@@ -7,6 +7,12 @@ final class LocalStore {
     let context: ModelContext
     let caregiverName: () -> String?
     let now: () -> Date
+    /// Called after every local write with the models it inserted or changed, so sync can push them.
+    var onLocalChange: (([any PersistentModel]) -> Void)?
+    private let defaults: UserDefaults?
+    private var memorySelectedHouseholdId: UUID?
+
+    static let selectedHouseholdKey = "babytabs-selected-household"
 
     static let breastRecommendationCandidates = 5
     static let dayOverlapLookbackSeconds: TimeInterval = 24 * 60 * 60
@@ -14,9 +20,11 @@ final class LocalStore {
     init(
         container: ModelContainer,
         caregiverName: @escaping () -> String? = { nil },
-        now: @escaping () -> Date = { .now }
+        now: @escaping () -> Date = { .now },
+        defaults: UserDefaults? = nil
     ) {
         self.container = container
+        self.defaults = defaults
         self.context = ModelContext(container)
         self.context.autosaveEnabled = false
         self.caregiverName = caregiverName
@@ -28,7 +36,27 @@ final class LocalStore {
         profile: LocalProfileStore,
         now: @escaping () -> Date = { .now }
     ) {
-        self.init(container: container, caregiverName: { profile.name }, now: now)
+        self.init(container: container, caregiverName: { profile.name }, now: now, defaults: profile.defaults)
+    }
+
+    /// The household Today shows when this device has more than one (its own and a shared one).
+    var selectedHouseholdId: UUID? {
+        get {
+            guard let defaults else { return memorySelectedHouseholdId }
+            return defaults.string(forKey: Self.selectedHouseholdKey).flatMap(UUID.init(uuidString:))
+        }
+        set {
+            guard let defaults else { memorySelectedHouseholdId = newValue; return }
+            defaults.set(newValue?.uuidString, forKey: Self.selectedHouseholdKey)
+        }
+    }
+
+    /// Saves and reports what changed to `onLocalChange`. Remote changes save the context directly
+    /// so they aren't echoed back to CloudKit.
+    func saveLocalChanges() throws {
+        let changed: [any PersistentModel] = context.insertedModelsArray + context.changedModelsArray
+        try context.save()
+        if !changed.isEmpty { onLocalChange?(changed) }
     }
 
     // MARK: - Household & Babies
@@ -207,11 +235,15 @@ final class LocalStore {
 
     // MARK: - Shared Internal Helpers
 
+    /// The selected household, else this device's own, else a shared one.
     func activeHousehold() throws -> StoredHousehold? {
-        try context.fetch(FetchDescriptor<StoredHousehold>())
+        let live = try context.fetch(FetchDescriptor<StoredHousehold>())
             .filter { $0.deletedAt == nil }
             .sorted { $0.createdAt < $1.createdAt }
-            .first
+        if let selected = selectedHouseholdId, let household = live.first(where: { $0.id == selected }) {
+            return household
+        }
+        return live.first { $0.zoneScope == CloudScope.private.rawValue } ?? live.first
     }
 
     func requireBaby(id: UUID) throws -> StoredBaby {

@@ -1,8 +1,9 @@
+import CloudKit
 import Foundation
 import Observation
 
-/// The Settings household screen's state: tracking preferences and deleting the local household.
-/// The Babies list reads its household here too.
+/// The Settings household screen's state: iCloud sync and sharing, tracking preferences, and
+/// deleting or leaving the household. The Babies list reads its household here too.
 @Observable
 final class SettingsStore {
     private(set) var household: Household?
@@ -13,8 +14,22 @@ final class SettingsStore {
     private(set) var preferencesFailed = false
     private(set) var savingPreferences = false
     private(set) var deleting = false
+    /// Who the household is shared with; `nil` until loaded or without iCloud.
+    private(set) var sharing: SharingSummary?
+    private(set) var preparingInvite = false
+    private(set) var inviteFailed = false
+    /// The share to present in `UICloudSharingController`.
+    var invite: (share: CKShare, container: CKContainer)?
 
     @ObservationIgnored let session: AppSession
+
+    /// iCloud can't move a household to another owner, so deleting it cuts every caregiver off.
+    static let ownerDeleteWarning: LocalizedStringResource = "Delete this household? This removes all babies for everyone and cannot be undone. iCloud can’t pass the household to another caregiver, so everyone you shared it with loses access immediately."
+    static let leaveWarning: LocalizedStringResource = "Leave this shared household? It disappears from this iPhone. The babies and everything logged stay with the other caregivers."
+
+    var syncStatus: CloudSyncManager.Status? { session.sync?.status }
+    /// Shared with this user by another caregiver, so they can leave it but not delete it.
+    var isParticipant: Bool { session.isSharedHousehold }
 
     init(session: AppSession) {
         self.session = session
@@ -27,6 +42,27 @@ final class SettingsStore {
         } catch {
             if household == nil { loadError = error.message == nil ? nil : error }
         }
+    }
+
+    func loadSharing() async {
+        sharing = await session.sync?.sharingSummary()
+    }
+
+    func prepareInvite(title: String) async {
+        guard let sync = session.sync, !preparingInvite else { return }
+        preparingInvite = true
+        inviteFailed = false
+        do {
+            invite = try await sync.shareForInvite(title: title)
+        } catch {
+            inviteFailed = true
+        }
+        preparingInvite = false
+    }
+
+    /// Leaves a household another caregiver shared and routes back to onboarding.
+    func leave() {
+        session.leaveSharedHousehold()
     }
 
     /// Optimistic: the switch flips at once and reverts if saving fails.

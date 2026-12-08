@@ -21,6 +21,7 @@ class LocalUITestCase: XCTestCase {
     func launch(
         locale: String? = "en",
         mode: LaunchMode = .seedEmptyBaby,
+        sync: Bool = false,
         extraArguments: [String] = []
     ) -> XCUIApplication {
         let app = XCUIApplication()
@@ -28,6 +29,8 @@ class LocalUITestCase: XCTestCase {
             app.launchArguments += ["-babytabs-locale", locale]
         }
         app.launchArguments += ["-babytabs-saved-delay", "1"]
+        // Off unless a test checks it: test simulators have no iCloud account.
+        if !sync { app.launchArguments.append("-babytabs-disable-sync") }
         switch mode {
         case .reset:
             app.launchArguments.append("-babytabs-reset-store")

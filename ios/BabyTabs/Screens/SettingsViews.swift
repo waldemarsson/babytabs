@@ -1,7 +1,7 @@
 import SwiftUI
 
-// Settings: Account (local caregiver name + language), Household (iCloud sharing placeholder,
-// tracking preferences, delete household), and Babies CRUD.
+// Settings: Account (local caregiver name + language), Household (iCloud sync and sharing,
+// tracking preferences, delete or leave household), and Babies CRUD.
 
 /// Settings home: local caregiver identity and the three areas.
 struct SettingsHomeView: View {
@@ -135,17 +135,19 @@ struct AccountView: View {
 
 // MARK: Household
 
-/// iCloud sharing placeholder, tracking preferences, and deleting the local household.
+/// iCloud sync and caregiver sharing, tracking preferences, and deleting (owner) or leaving
+/// (caregiver it was shared with) the household.
 struct SettingsHouseholdView: View {
     let store: SettingsStore
     let format: TodayFormat
 
     @State private var confirmingDelete = false
+    @State private var confirmingLeave = false
 
     var body: some View {
         GroupedList {
             if let household = store.household {
-                sharingPlaceholder
+                SharingSection(store: store)
                 if let preferences = household.preferences {
                     TrackingSection(store: store, preferences: preferences)
                 }
@@ -157,46 +159,157 @@ struct SettingsHouseholdView: View {
             }
         }
         .navigationTitle(Text("Household"))
-        .onAppear { Task { await store.load() } }
-        .alert("Delete this household? This removes all babies and cannot be undone.", isPresented: $confirmingDelete) {
+        .onAppear { Task { await reload() } }
+        .onChange(of: store.session.syncGeneration) { Task { await reload() } }
+        .alert(Text(SettingsStore.ownerDeleteWarning), isPresented: $confirmingDelete) {
             Button("Delete household", role: .destructive) { Task { await store.delete() } }
                 .accessibilityIdentifier("confirmDeleteHouseholdButton")
             Button("Cancel", role: .cancel) {}
         }
+        .alert(Text(SettingsStore.leaveWarning), isPresented: $confirmingLeave) {
+            Button("Leave household", role: .destructive) { store.leave() }
+                .accessibilityIdentifier("confirmLeaveHouseholdButton")
+            Button("Cancel", role: .cancel) {}
+        }
+        .sheet(isPresented: inviteShown) {
+            if let invite = store.invite {
+                CloudSharingView(share: invite.share, container: invite.container, title: String(localized: "BabyTabs household"))
+                    .ignoresSafeArea()
+            }
+        }
     }
 
-    private var sharingPlaceholder: some View {
-        Section("Sharing") {
-            HStack(spacing: 12) {
-                Image(systemName: "icloud")
-                    .font(.system(size: 18, weight: .medium))
-                    .foregroundStyle(Theme.Colors.sage)
-                    .frame(width: 26)
-                    .accessibilityHidden(true)
-                VStack(alignment: .leading, spacing: 2) {
-                    Text("Household sharing via iCloud")
-                        .font(Theme.Fonts.body)
-                        .foregroundStyle(Theme.Colors.textPrimary)
-                    Text("Coming next")
-                        .font(Theme.Fonts.caption)
-                        .foregroundStyle(Theme.Colors.textSecondary)
-                }
+    private func reload() async {
+        await store.load()
+        await store.loadSharing()
+    }
+
+    private var inviteShown: Binding<Bool> {
+        Binding(
+            get: { store.invite != nil },
+            set: { shown in
+                guard !shown else { return }
+                store.invite = nil
+                Task { await store.loadSharing() }
             }
-            .padding(.vertical, 2)
-            .accessibilityElement(children: .combine)
-            .accessibilityIdentifier("icloudSharingPlaceholder")
-        }
+        )
     }
 
     private var dangerZone: some View {
         Section {
-            Button(role: .destructive) { confirmingDelete = true } label: {
-                PendingLabel(title: "Delete household", pending: store.deleting, tint: Theme.Colors.danger)
+            if store.isParticipant {
+                Button(role: .destructive) { confirmingLeave = true } label: {
+                    Text("Leave shared household")
+                }
+                .accessibilityIdentifier("leaveHouseholdButton")
+            } else {
+                Button(role: .destructive) { confirmingDelete = true } label: {
+                    PendingLabel(title: "Delete household", pending: store.deleting, tint: Theme.Colors.danger)
+                }
+                .disabled(store.deleting)
+                .accessibilityIdentifier("deleteHouseholdButton")
             }
-            .disabled(store.deleting)
-            .accessibilityIdentifier("deleteHouseholdButton")
         } footer: {
             ErrorText(error: store.error)
+        }
+    }
+}
+
+/// Sync status, then: the owner's invite button and caregivers, or who shared it with this user.
+private struct SharingSection: View {
+    let store: SettingsStore
+
+    var body: some View {
+        Section {
+            SyncStatusRow(status: store.syncStatus)
+            if store.isParticipant {
+                if let owner = store.sharing?.ownerName {
+                    LabeledContent("Shared by") { Text(verbatim: owner) }
+                        .accessibilityIdentifier("householdOwnerRow")
+                }
+            } else {
+                Button { Task { await store.prepareInvite(title: String(localized: "BabyTabs household")) } } label: {
+                    HStack(spacing: 12) {
+                        Image(systemName: "person.badge.plus")
+                            .frame(width: 26)
+                            .accessibilityHidden(true)
+                        PendingLabel(title: caregivers.isEmpty ? "Invite caregivers" : "Manage caregivers", pending: store.preparingInvite, tint: Theme.Colors.sage)
+                    }
+                    .foregroundStyle(store.syncStatus == .available ? Theme.Colors.sage : Theme.Colors.textSecondary)
+                }
+                .disabled(store.syncStatus != .available || store.preparingInvite)
+                .accessibilityIdentifier("inviteCaregiversButton")
+            }
+            // Two caregivers can share a display name.
+            ForEach(Array(caregivers.enumerated()), id: \.offset) { _, name in
+                HStack(spacing: 12) {
+                    InitialAvatar(name: name, size: 26)
+                    Text(verbatim: name).foregroundStyle(Theme.Colors.textPrimary)
+                }
+                .accessibilityIdentifier("caregiverRow")
+            }
+        } header: {
+            Text("Sharing")
+        } footer: {
+            VStack(alignment: .leading, spacing: 6) {
+                if !store.isParticipant {
+                    Text("Caregivers you invite see and log everything for every baby in this household.")
+                }
+                if store.inviteFailed {
+                    Text("Could not open sharing. Please try again.")
+                        .foregroundStyle(Theme.Colors.danger)
+                        .accessibilityIdentifier("inviteError")
+                }
+            }
+        }
+    }
+
+    private var caregivers: [String] { store.sharing?.caregiverNames ?? [] }
+}
+
+/// What iCloud sync is doing; local logging works in every state.
+private struct SyncStatusRow: View {
+    let status: CloudSyncManager.Status?
+
+    var body: some View {
+        HStack(spacing: 12) {
+            Image(systemName: symbol)
+                .font(.system(size: 18, weight: .medium))
+                .foregroundStyle(status == .available ? Theme.Colors.sage : Theme.Colors.textSecondary)
+                .frame(width: 26)
+                .accessibilityHidden(true)
+            VStack(alignment: .leading, spacing: 2) {
+                Text("iCloud sync")
+                    .font(Theme.Fonts.body)
+                    .foregroundStyle(Theme.Colors.textPrimary)
+                Text(detail)
+                    .font(Theme.Fonts.caption)
+                    .foregroundStyle(Theme.Colors.textSecondary)
+            }
+        }
+        .padding(.vertical, 2)
+        .accessibilityElement(children: .combine)
+        .accessibilityIdentifier("syncStatusRow")
+    }
+
+    private var symbol: String {
+        switch status {
+        case .available: "checkmark.icloud"
+        case .starting: "icloud"
+        case nil: "icloud.slash"
+        default: "exclamationmark.icloud"
+        }
+    }
+
+    private var detail: LocalizedStringKey {
+        switch status {
+        case nil: "Off on this iPhone"
+        case .starting: "Checking iCloud…"
+        case .available: "On. Changes reach every caregiver within seconds."
+        case .noAccount: "Sign in to iCloud to sync & share"
+        case .restricted: "iCloud is restricted on this iPhone. Everything is saved on this iPhone."
+        case .temporarilyUnavailable: "iCloud is unavailable right now. Everything is saved on this iPhone."
+        case .quotaExceeded: "iCloud storage is full. Everything is saved on this iPhone."
         }
     }
 }

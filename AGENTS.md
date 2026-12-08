@@ -44,3 +44,5 @@ is deleted. Before every commit and PR, check that none of the following is in i
 - iOS SwiftUI `List` rows: a row holding several buttons fires all of them on a tap; give each `.buttonStyle(.borderless)` or its own row.
 - iOS SwiftUI `List`: a `Label` icon drops the custom diaper symbol (`EventKind.diaper.image`); put the image in an `HStack` with an explicit font.
 - iOS SwiftUI `List`: text in a row with a zero leading `listRowInsets` loses the first letter of each line; use `clearRow()` (inset) for text, `clearRow(edgeToEdge: true)` only for buttons and grids.
+- iOS CloudKit sync is off in unit tests (XCTest detected) and UI tests (`UITestSupport.launch` adds `-babytabs-disable-sync` unless `sync: true`; then also pass `-babytabs-sync-status noAccount`, since CI simulators may never answer `accountStatus()`); test sync logic with the in-memory server in `ios/BabyTabsTests/CloudSyncTestSupport.swift`, not live iCloud.
+- iOS String Catalog edits by script: `json.dumps(data, ensure_ascii=False, indent=2)` with keys sorted reproduces Xcode's formatting byte-for-byte; other separators rewrite the whole file.

@@ -945,6 +945,22 @@
         }
       }
     },
+    "BabyTabs household": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "BabyTabs household"
+          }
+        },
+        "sv": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "BabyTabs-hushåll"
+          }
+        }
+      }
+    },
     "BabyTabs icon": {
       "localizations": {
         "en": {
@@ -1233,6 +1249,22 @@
         }
       }
     },
+    "Caregivers you invite see and log everything for every baby in this household.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Caregivers you invite see and log everything for every baby in this household."
+          }
+        },
+        "sv": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "De du bjuder in ser och loggar allt för alla barn i hushållet."
+          }
+        }
+      }
+    },
     "Change start time": {
       "localizations": {
         "en": {
@@ -1297,6 +1329,22 @@
         }
       }
     },
+    "Checking iCloud…": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Checking iCloud…"
+          }
+        },
+        "sv": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kontrollerar iCloud…"
+          }
+        }
+      }
+    },
     "Checking…": {
       "localizations": {
         "en": {
@@ -1357,22 +1405,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Hopfälld"
-          }
-        }
-      }
-    },
-    "Coming next": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Coming next"
-          }
-        },
-        "sv": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Kommer snart"
           }
         }
       }
@@ -1485,6 +1517,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "Kunde inte ladda sömnhistoriken."
+          }
+        }
+      }
+    },
+    "Could not open sharing. Please try again.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Could not open sharing. Please try again."
+          }
+        },
+        "sv": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Det gick inte att öppna delningen. Försök igen."
           }
         }
       }
@@ -1645,6 +1693,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "Radera det här hushållet? Det tar bort alla barn och går inte att ångra."
+          }
+        }
+      }
+    },
+    "Delete this household? This removes all babies for everyone and cannot be undone. iCloud can’t pass the household to another caregiver, so everyone you shared it with loses access immediately.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Delete this household? This removes all babies for everyone and cannot be undone. iCloud can’t pass the household to another caregiver, so everyone you shared it with loses access immediately."
+          }
+        },
+        "sv": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Radera det här hushållet? Det tar bort alla barn för alla och går inte att ångra. iCloud kan inte lämna över hushållet till någon annan, så alla du har delat det med förlorar åtkomsten direkt."
           }
         }
       }
@@ -2225,18 +2289,18 @@
         }
       }
     },
-    "Household sharing via iCloud": {
+    "Invite caregivers": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Household sharing via iCloud"
+            "value": "Invite caregivers"
           }
         },
         "sv": {
           "stringUnit": {
             "state": "translated",
-            "value": "Hushållsdelning via iCloud"
+            "value": "Bjud in fler"
           }
         }
       }
@@ -2333,6 +2397,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "Gick med %@"
+          }
+        }
+      }
+    },
+    "Keep mine": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Keep mine"
+          }
+        },
+        "sv": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Behåll mitt"
           }
         }
       }
@@ -2465,6 +2545,22 @@
         }
       }
     },
+    "Leave shared household": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Leave shared household"
+          }
+        },
+        "sv": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Lämna delat hushåll"
+          }
+        }
+      }
+    },
     "Leave this household?": {
       "localizations": {
         "en": {
@@ -2477,6 +2573,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "Lämna det här hushållet?"
+          }
+        }
+      }
+    },
+    "Leave this shared household? It disappears from this iPhone. The babies and everything logged stay with the other caregivers.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Leave this shared household? It disappears from this iPhone. The babies and everything logged stay with the other caregivers."
+          }
+        },
+        "sv": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Lämna det delade hushållet? Det försvinner från den här iPhonen. Barnen och allt som loggats finns kvar hos de andra."
           }
         }
       }
@@ -2637,6 +2749,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "Loggar…"
+          }
+        }
+      }
+    },
+    "Manage caregivers": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Manage caregivers"
+          }
+        },
+        "sv": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hantera delning"
           }
         }
       }
@@ -2909,6 +3037,54 @@
           "stringUnit": {
             "state": "translated",
             "value": "Inget loggat idag än"
+          }
+        }
+      }
+    },
+    "OK": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "OK"
+          }
+        },
+        "sv": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "OK"
+          }
+        }
+      }
+    },
+    "Off on this iPhone": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Off on this iPhone"
+          }
+        },
+        "sv": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Av på den här iPhonen"
+          }
+        }
+      }
+    },
+    "On. Changes reach every caregiver within seconds.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "On. Changes reach every caregiver within seconds."
+          }
+        },
+        "sv": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "På. Ändringar når alla inom några sekunder."
           }
         }
       }
@@ -3409,6 +3585,22 @@
         }
       }
     },
+    "Shared by": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Shared by"
+          }
+        },
+        "sv": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Delat av"
+          }
+        }
+      }
+    },
     "Sharing": {
       "localizations": {
         "en": {
@@ -3469,6 +3661,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "Logga in på BabyTabs"
+          }
+        }
+      }
+    },
+    "Sign in to iCloud to sync & share": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sign in to iCloud to sync & share"
+          }
+        },
+        "sv": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Logga in på iCloud för att synka och dela"
           }
         }
       }
@@ -3761,6 +3969,22 @@
         }
       }
     },
+    "Switch": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Switch"
+          }
+        },
+        "sv": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Byt"
+          }
+        }
+      }
+    },
     "Switch to %@": {
       "localizations": {
         "en": {
@@ -3777,6 +4001,22 @@
         }
       }
     },
+    "Switch to the shared household?": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Switch to the shared household?"
+          }
+        },
+        "sv": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Byta till det delade hushållet?"
+          }
+        }
+      }
+    },
     "That code is invalid or has expired. Request a new one if it has been a while.": {
       "localizations": {
         "en": {
@@ -3789,6 +4029,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "Koden är ogiltig eller har gått ut. Begär en ny om det var ett tag sedan."
+          }
+        }
+      }
+    },
+    "The babies already on this iPhone are kept. Today will show the shared household.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The babies already on this iPhone are kept. Today will show the shared household."
+          }
+        },
+        "sv": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Barnen som redan finns på den här iPhonen sparas. Idag visar det delade hushållet."
           }
         }
       }
@@ -4301,6 +4557,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "Du kan lägga till fler barn senare."
+          }
+        }
+      }
+    },
+    "You no longer have access to the shared household.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "You no longer have access to the shared household."
+          }
+        },
+        "sv": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Du har inte längre åtkomst till det delade hushållet."
           }
         }
       }
@@ -6189,6 +6461,70 @@
           "stringUnit": {
             "state": "translated",
             "value": "Vecka %lld"
+          }
+        }
+      }
+    },
+    "iCloud is restricted on this iPhone. Everything is saved on this iPhone.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "iCloud is restricted on this iPhone. Everything is saved on this iPhone."
+          }
+        },
+        "sv": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "iCloud är begränsat på den här iPhonen. Allt sparas på den här iPhonen."
+          }
+        }
+      }
+    },
+    "iCloud is unavailable right now. Everything is saved on this iPhone.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "iCloud is unavailable right now. Everything is saved on this iPhone."
+          }
+        },
+        "sv": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "iCloud är inte tillgängligt just nu. Allt sparas på den här iPhonen."
+          }
+        }
+      }
+    },
+    "iCloud storage is full. Everything is saved on this iPhone.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "iCloud storage is full. Everything is saved on this iPhone."
+          }
+        },
+        "sv": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "iCloud-lagringen är full. Allt sparas på den här iPhonen."
+          }
+        }
+      }
+    },
+    "iCloud sync": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "iCloud sync"
+          }
+        },
+        "sv": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "iCloud-synk"
           }
         }
       }
