@@ -6,21 +6,39 @@ import Observation
 final class AppSession {
     private(set) var screen = Screen.launching
     private(set) var household: Household?
+    /// Bumped whenever synced changes land, so the visible screen reloads.
+    private(set) var syncGeneration = 0
 
     @ObservationIgnored let store: LocalStore
     @ObservationIgnored let profile: LocalProfileStore
+    /// `nil` when sync is disabled (`-babytabs-disable-sync`, unit tests).
+    let sync: CloudSyncManager?
 
     var language: LanguageSetting { profile.language }
     var caregiverName: String? { profile.name }
 
-    init(store: LocalStore, profile: LocalProfileStore) {
+    init(store: LocalStore, profile: LocalProfileStore, sync: CloudSyncManager? = nil) {
         self.store = store
         self.profile = profile
+        self.sync = sync
+        sync?.onRemoteChange = { [weak self] in self?.remoteChanged() }
     }
 
-    /// Launch routing: checks local profile and SwiftData household with zero network calls.
+    /// Launch routing: checks local profile and SwiftData household with zero network calls; sync
+    /// starts after, without blocking it.
     func start() async {
         refreshRoute()
+        await sync?.start()
+    }
+
+    /// Whether the active household was shared by another caregiver (vs. owned by this user).
+    var isSharedHousehold: Bool {
+        (try? store.activeHousehold())?.zoneScope == CloudScope.shared.rawValue
+    }
+
+    private func remoteChanged() {
+        refreshRoute()
+        syncGeneration += 1
     }
 
     func refreshHousehold() {
@@ -98,6 +116,12 @@ final class AppSession {
         } catch {
             throw FlowError.general(error)
         }
+        refreshRoute()
+    }
+
+    /// Leaves a household another caregiver shared; their data is untouched.
+    func leaveSharedHousehold() {
+        sync?.leaveSharedHousehold()
         refreshRoute()
     }
 

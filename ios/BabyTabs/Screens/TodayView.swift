@@ -152,6 +152,13 @@ struct TodayView: View {
         .onChange(of: scenePhase) { _, phase in
             if phase == .active { Task { await store.refreshIfStale() } }
         }
+        // Another caregiver's changes arrived.
+        .onChange(of: store.session.syncGeneration) {
+            Task {
+                await store.refresh()
+                await store.loadDevelopment()
+            }
+        }
     }
 
     /// Opens a sheet for today: from a past day the view first comes back, so the new row shows.

@@ -75,6 +75,12 @@ struct ChartsView: View {
         }
         .onAppear { Task { await model.loadWeights() } }
         .task(id: model.tab) { await model.loadHistory(model.tab) }
+        .onChange(of: store.session.syncGeneration) {
+            Task {
+                await model.loadWeights()
+                await model.loadHistory(model.tab)
+            }
+        }
     }
 
     // MARK: Weight

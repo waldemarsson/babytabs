@@ -29,6 +29,7 @@ struct DevelopmentView: View {
         .navigationTitle(Text("Development"))
         // Again on every return: Edit baby may have added the due date the timeline counts from.
         .onAppear { Task { await store.load() } }
+        .onChange(of: store.session.syncGeneration) { Task { await store.load() } }
     }
 
     @ViewBuilder

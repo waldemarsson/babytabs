@@ -100,6 +100,10 @@ final class CloudSyncManager: CloudSyncTransportDelegate {
         }
     }
 
+    func syncPrivateNow() async throws {
+        try await transports[.private]?.sendChanges()
+    }
+
     // MARK: Local → CloudKit
 
     func enqueue(_ models: [any PersistentModel]) {

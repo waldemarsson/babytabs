@@ -55,7 +55,14 @@ final class SettingsAndDevelopmentUITests: LocalUITestCase {
 
         openSettings(app)
         app.buttons["settingsHouseholdRow"].tap()
-        XCTAssertTrue(app.descendants(matching: .any)["icloudSharingPlaceholder"].waitForExistence(timeout: 10))
+        let syncStatus = app.descendants(matching: .any)["syncStatusRow"]
+        XCTAssertTrue(syncStatus.waitForExistence(timeout: 10))
+        XCTAssertTrue(syncStatus.label.contains("Off on this iPhone"), syncStatus.label)
+        // Sync is off for UI tests, so inviting is shown but unavailable.
+        let invite = app.buttons["inviteCaregiversButton"]
+        XCTAssertTrue(invite.exists)
+        XCTAssertFalse(invite.isEnabled)
+        shot(app, "ac4-household-sharing")
 
         let sleepToggle = app.switches["trackSleepToggle"]
         XCTAssertTrue(sleepToggle.waitForExistence(timeout: 10))
@@ -64,10 +71,31 @@ final class SettingsAndDevelopmentUITests: LocalUITestCase {
         let deleteHousehold = app.buttons["deleteHouseholdButton"]
         scrollTo(deleteHousehold, in: app)
         deleteHousehold.tap()
+        // The owner is warned that shared caregivers lose access too.
+        let warning = app.alerts.firstMatch
+        XCTAssertTrue(warning.waitForExistence(timeout: 5))
+        XCTAssertTrue(warning.label.contains("loses access immediately"), warning.label)
+        shot(app, "ac4-owner-delete-warning")
         app.alerts.buttons["confirmDeleteHouseholdButton"].firstMatch.tap()
 
         // Returns cleanly to Add Baby onboarding.
         XCTAssertTrue(app.textFields["babyNameField"].waitForExistence(timeout: 15))
+    }
+
+    /// Without an iCloud account the app keeps working locally and explains why sharing is off.
+    func testHouseholdWithoutICloudAccount() {
+        let app = launch(locale: "en", mode: .seedSample, sync: true)
+        waitForHome(app, baby: "Freja")
+
+        openSettings(app)
+        app.buttons["settingsHouseholdRow"].tap()
+        let syncStatus = app.descendants(matching: .any)["syncStatusRow"]
+        XCTAssertTrue(syncStatus.waitForExistence(timeout: 10))
+        let signIn = NSPredicate(format: "label CONTAINS %@", "Sign in to iCloud to sync & share")
+        expectation(for: signIn, evaluatedWith: syncStatus)
+        waitForExpectations(timeout: 15)
+        XCTAssertFalse(app.buttons["inviteCaregiversButton"].isEnabled)
+        shot(app, "ac4-household-no-icloud")
     }
 
     func testDevelopmentScreenAndLeapMarkCycling() {
