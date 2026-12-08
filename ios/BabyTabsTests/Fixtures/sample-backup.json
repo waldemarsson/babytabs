@@ -1,0 +1,967 @@
+{
+  "schemaVersion": 1,
+  "exportedAt": "2026-12-07T20:00:00.000Z",
+  "household": {
+    "id": "6f1d2c3b-0000-4000-8000-000000000001",
+    "createdAt": "2026-09-20T08:00:00.000Z",
+    "preferences": {
+      "trackSleep": true,
+      "trackFeed": true,
+      "trackDiaper": true,
+      "trackVitaminD": true,
+      "trackDevelopment": true,
+      "vitaminDWarningEnabled": true,
+      "vitaminDWarningHour": 15
+    }
+  },
+  "babies": [
+    {
+      "id": "6f1d2c3b-0000-4000-8000-0000000000b1",
+      "name": "Juniper",
+      "birthDate": "2026-09-20",
+      "dueDate": "2026-10-01",
+      "avatarColor": "sage",
+      "createdAt": "2026-09-20T08:00:00.000Z"
+    },
+    {
+      "id": "6f1d2c3b-0000-4000-8000-0000000000b2",
+      "name": "Rowan",
+      "birthDate": "2026-09-20",
+      "dueDate": null,
+      "avatarColor": "lavender",
+      "createdAt": "2026-09-20T08:00:00.000Z"
+    }
+  ],
+  "events": [
+    {
+      "id": "6f1d2c3b-0000-4000-8000-000000000e01",
+      "babyId": "6f1d2c3b-0000-4000-8000-0000000000b1",
+      "type": "sleep",
+      "startTime": "2026-12-01T00:00:00.000Z",
+      "endTime": "2026-12-01T05:30:00.000Z",
+      "createdAt": "2026-12-01T00:00:00.000Z",
+      "updatedAt": "2026-12-01T05:30:00.000Z",
+      "notes": null,
+      "loggedByName": "Parent A",
+      "eventDate": null,
+      "data": {}
+    },
+    {
+      "id": "6f1d2c3b-0000-4000-8000-000000000e03",
+      "babyId": "6f1d2c3b-0000-4000-8000-0000000000b1",
+      "type": "breast",
+      "startTime": "2026-12-01T06:00:00.000Z",
+      "endTime": "2026-12-01T06:31:00.000Z",
+      "createdAt": "2026-12-01T06:00:00.000Z",
+      "updatedAt": "2026-12-01T06:31:00.000Z",
+      "notes": null,
+      "loggedByName": null,
+      "eventDate": null,
+      "data": {
+        "segments": [
+          {
+            "side": "left",
+            "startedAt": "2026-12-01T06:00:00.000Z",
+            "endedAt": "2026-12-01T06:12:00.000Z"
+          },
+          {
+            "side": "right",
+            "startedAt": "2026-12-01T06:20:00.000Z",
+            "endedAt": "2026-12-01T06:31:00.000Z"
+          }
+        ],
+        "recommendedStartSide": "left"
+      }
+    },
+    {
+      "id": "6f1d2c3b-0000-4000-8000-000000000e05",
+      "babyId": "6f1d2c3b-0000-4000-8000-0000000000b1",
+      "type": "diaper",
+      "startTime": "2026-12-01T07:00:00.000Z",
+      "endTime": "2026-12-01T07:00:00.000Z",
+      "createdAt": "2026-12-01T07:00:00.000Z",
+      "updatedAt": "2026-12-01T07:00:00.000Z",
+      "notes": null,
+      "loggedByName": "Parent A",
+      "eventDate": null,
+      "data": {
+        "pee": true,
+        "poop": false,
+        "size": "small"
+      }
+    },
+    {
+      "id": "6f1d2c3b-0000-4000-8000-000000000e07",
+      "babyId": "6f1d2c3b-0000-4000-8000-0000000000b1",
+      "type": "vitamind",
+      "startTime": "2026-12-01T08:00:00.000Z",
+      "endTime": "2026-12-01T08:00:00.000Z",
+      "createdAt": "2026-12-01T08:00:00.000Z",
+      "updatedAt": "2026-12-01T08:00:00.000Z",
+      "notes": null,
+      "loggedByName": "Parent A",
+      "eventDate": "2026-12-01",
+      "data": {
+        "drops": 5
+      }
+    },
+    {
+      "id": "6f1d2c3b-0000-4000-8000-000000000e34",
+      "babyId": "6f1d2c3b-0000-4000-8000-0000000000b1",
+      "type": "weight",
+      "startTime": "2026-12-01T09:00:00.000Z",
+      "endTime": "2026-12-01T09:00:00.000Z",
+      "createdAt": "2026-12-01T09:00:00.000Z",
+      "updatedAt": "2026-12-01T09:00:00.000Z",
+      "notes": null,
+      "loggedByName": "Parent A",
+      "eventDate": null,
+      "data": {
+        "grams": 4100
+      }
+    },
+    {
+      "id": "6f1d2c3b-0000-4000-8000-000000000e02",
+      "babyId": "6f1d2c3b-0000-4000-8000-0000000000b1",
+      "type": "sleep",
+      "startTime": "2026-12-01T10:00:00.000Z",
+      "endTime": "2026-12-01T11:15:00.000Z",
+      "createdAt": "2026-12-01T10:00:00.000Z",
+      "updatedAt": "2026-12-01T11:15:00.000Z",
+      "notes": null,
+      "loggedByName": "Parent A",
+      "eventDate": null,
+      "data": {}
+    },
+    {
+      "id": "6f1d2c3b-0000-4000-8000-000000000e04",
+      "babyId": "6f1d2c3b-0000-4000-8000-0000000000b1",
+      "type": "bottle",
+      "startTime": "2026-12-01T14:00:00.000Z",
+      "endTime": "2026-12-01T14:00:00.000Z",
+      "createdAt": "2026-12-01T14:00:00.000Z",
+      "updatedAt": "2026-12-01T14:00:00.000Z",
+      "notes": null,
+      "loggedByName": "Parent A",
+      "eventDate": null,
+      "data": {
+        "amountMl": 100
+      }
+    },
+    {
+      "id": "6f1d2c3b-0000-4000-8000-000000000e06",
+      "babyId": "6f1d2c3b-0000-4000-8000-0000000000b1",
+      "type": "diaper",
+      "startTime": "2026-12-01T15:00:00.000Z",
+      "endTime": "2026-12-01T15:00:00.000Z",
+      "createdAt": "2026-12-01T15:00:00.000Z",
+      "updatedAt": "2026-12-01T15:00:00.000Z",
+      "notes": null,
+      "loggedByName": "Parent A",
+      "eventDate": null,
+      "data": {
+        "pee": true,
+        "poop": true,
+        "size": "large"
+      }
+    },
+    {
+      "id": "6f1d2c3b-0000-4000-8000-000000000e08",
+      "babyId": "6f1d2c3b-0000-4000-8000-0000000000b1",
+      "type": "sleep",
+      "startTime": "2026-12-01T21:00:00.000Z",
+      "endTime": "2026-12-02T05:30:00.000Z",
+      "createdAt": "2026-12-01T21:00:00.000Z",
+      "updatedAt": "2026-12-02T05:30:00.000Z",
+      "notes": null,
+      "loggedByName": "Parent A",
+      "eventDate": null,
+      "data": {}
+    },
+    {
+      "id": "6f1d2c3b-0000-4000-8000-000000000e0a",
+      "babyId": "6f1d2c3b-0000-4000-8000-0000000000b1",
+      "type": "breast",
+      "startTime": "2026-12-02T06:00:00.000Z",
+      "endTime": "2026-12-02T06:31:00.000Z",
+      "createdAt": "2026-12-02T06:00:00.000Z",
+      "updatedAt": "2026-12-02T06:31:00.000Z",
+      "notes": null,
+      "loggedByName": null,
+      "eventDate": null,
+      "data": {
+        "segments": [
+          {
+            "side": "left",
+            "startedAt": "2026-12-02T06:00:00.000Z",
+            "endedAt": "2026-12-02T06:12:00.000Z"
+          },
+          {
+            "side": "right",
+            "startedAt": "2026-12-02T06:20:00.000Z",
+            "endedAt": "2026-12-02T06:31:00.000Z"
+          }
+        ],
+        "recommendedStartSide": "left"
+      }
+    },
+    {
+      "id": "6f1d2c3b-0000-4000-8000-000000000e0c",
+      "babyId": "6f1d2c3b-0000-4000-8000-0000000000b1",
+      "type": "diaper",
+      "startTime": "2026-12-02T07:00:00.000Z",
+      "endTime": "2026-12-02T07:00:00.000Z",
+      "createdAt": "2026-12-02T07:00:00.000Z",
+      "updatedAt": "2026-12-02T07:00:00.000Z",
+      "notes": null,
+      "loggedByName": "Parent A",
+      "eventDate": null,
+      "data": {
+        "pee": true,
+        "poop": false,
+        "size": "small"
+      }
+    },
+    {
+      "id": "6f1d2c3b-0000-4000-8000-000000000e0e",
+      "babyId": "6f1d2c3b-0000-4000-8000-0000000000b1",
+      "type": "vitamind",
+      "startTime": "2026-12-02T08:00:00.000Z",
+      "endTime": "2026-12-02T08:00:00.000Z",
+      "createdAt": "2026-12-02T08:00:00.000Z",
+      "updatedAt": "2026-12-02T08:00:00.000Z",
+      "notes": null,
+      "loggedByName": "Parent A",
+      "eventDate": "2026-12-02",
+      "data": {
+        "drops": 5
+      }
+    },
+    {
+      "id": "6f1d2c3b-0000-4000-8000-000000000e09",
+      "babyId": "6f1d2c3b-0000-4000-8000-0000000000b1",
+      "type": "sleep",
+      "startTime": "2026-12-02T10:00:00.000Z",
+      "endTime": "2026-12-02T11:15:00.000Z",
+      "createdAt": "2026-12-02T10:00:00.000Z",
+      "updatedAt": "2026-12-02T11:15:00.000Z",
+      "notes": null,
+      "loggedByName": "Parent A",
+      "eventDate": null,
+      "data": {}
+    },
+    {
+      "id": "6f1d2c3b-0000-4000-8000-000000000e0b",
+      "babyId": "6f1d2c3b-0000-4000-8000-0000000000b1",
+      "type": "bottle",
+      "startTime": "2026-12-02T14:00:00.000Z",
+      "endTime": "2026-12-02T14:00:00.000Z",
+      "createdAt": "2026-12-02T14:00:00.000Z",
+      "updatedAt": "2026-12-02T14:00:00.000Z",
+      "notes": null,
+      "loggedByName": "Parent A",
+      "eventDate": null,
+      "data": {
+        "amountMl": 110
+      }
+    },
+    {
+      "id": "6f1d2c3b-0000-4000-8000-000000000e0d",
+      "babyId": "6f1d2c3b-0000-4000-8000-0000000000b1",
+      "type": "diaper",
+      "startTime": "2026-12-02T15:00:00.000Z",
+      "endTime": "2026-12-02T15:00:00.000Z",
+      "createdAt": "2026-12-02T15:00:00.000Z",
+      "updatedAt": "2026-12-02T15:00:00.000Z",
+      "notes": null,
+      "loggedByName": "Parent A",
+      "eventDate": null,
+      "data": {
+        "pee": true,
+        "poop": true,
+        "size": "large"
+      }
+    },
+    {
+      "id": "6f1d2c3b-0000-4000-8000-000000000e0f",
+      "babyId": "6f1d2c3b-0000-4000-8000-0000000000b1",
+      "type": "sleep",
+      "startTime": "2026-12-02T21:00:00.000Z",
+      "endTime": "2026-12-03T05:30:00.000Z",
+      "createdAt": "2026-12-02T21:00:00.000Z",
+      "updatedAt": "2026-12-03T05:30:00.000Z",
+      "notes": null,
+      "loggedByName": "Parent A",
+      "eventDate": null,
+      "data": {}
+    },
+    {
+      "id": "6f1d2c3b-0000-4000-8000-000000000e11",
+      "babyId": "6f1d2c3b-0000-4000-8000-0000000000b1",
+      "type": "breast",
+      "startTime": "2026-12-03T06:00:00.000Z",
+      "endTime": "2026-12-03T06:31:00.000Z",
+      "createdAt": "2026-12-03T06:00:00.000Z",
+      "updatedAt": "2026-12-03T06:31:00.000Z",
+      "notes": null,
+      "loggedByName": null,
+      "eventDate": null,
+      "data": {
+        "segments": [
+          {
+            "side": "left",
+            "startedAt": "2026-12-03T06:00:00.000Z",
+            "endedAt": "2026-12-03T06:12:00.000Z"
+          },
+          {
+            "side": "right",
+            "startedAt": "2026-12-03T06:20:00.000Z",
+            "endedAt": "2026-12-03T06:31:00.000Z"
+          }
+        ],
+        "recommendedStartSide": "left"
+      }
+    },
+    {
+      "id": "6f1d2c3b-0000-4000-8000-000000000e13",
+      "babyId": "6f1d2c3b-0000-4000-8000-0000000000b1",
+      "type": "diaper",
+      "startTime": "2026-12-03T07:00:00.000Z",
+      "endTime": "2026-12-03T07:00:00.000Z",
+      "createdAt": "2026-12-03T07:00:00.000Z",
+      "updatedAt": "2026-12-03T07:00:00.000Z",
+      "notes": null,
+      "loggedByName": "Parent A",
+      "eventDate": null,
+      "data": {
+        "pee": true,
+        "poop": false,
+        "size": "small"
+      }
+    },
+    {
+      "id": "6f1d2c3b-0000-4000-8000-000000000e15",
+      "babyId": "6f1d2c3b-0000-4000-8000-0000000000b1",
+      "type": "vitamind",
+      "startTime": "2026-12-03T08:00:00.000Z",
+      "endTime": "2026-12-03T08:00:00.000Z",
+      "createdAt": "2026-12-03T08:00:00.000Z",
+      "updatedAt": "2026-12-03T08:00:00.000Z",
+      "notes": null,
+      "loggedByName": "Parent A",
+      "eventDate": "2026-12-03",
+      "data": {
+        "drops": 5
+      }
+    },
+    {
+      "id": "6f1d2c3b-0000-4000-8000-000000000e10",
+      "babyId": "6f1d2c3b-0000-4000-8000-0000000000b1",
+      "type": "sleep",
+      "startTime": "2026-12-03T10:00:00.000Z",
+      "endTime": "2026-12-03T11:15:00.000Z",
+      "createdAt": "2026-12-03T10:00:00.000Z",
+      "updatedAt": "2026-12-03T11:15:00.000Z",
+      "notes": null,
+      "loggedByName": "Parent A",
+      "eventDate": null,
+      "data": {}
+    },
+    {
+      "id": "6f1d2c3b-0000-4000-8000-000000000e12",
+      "babyId": "6f1d2c3b-0000-4000-8000-0000000000b1",
+      "type": "bottle",
+      "startTime": "2026-12-03T14:00:00.000Z",
+      "endTime": "2026-12-03T14:00:00.000Z",
+      "createdAt": "2026-12-03T14:00:00.000Z",
+      "updatedAt": "2026-12-03T14:00:00.000Z",
+      "notes": null,
+      "loggedByName": "Parent A",
+      "eventDate": null,
+      "data": {
+        "amountMl": 120
+      }
+    },
+    {
+      "id": "6f1d2c3b-0000-4000-8000-000000000e14",
+      "babyId": "6f1d2c3b-0000-4000-8000-0000000000b1",
+      "type": "diaper",
+      "startTime": "2026-12-03T15:00:00.000Z",
+      "endTime": "2026-12-03T15:00:00.000Z",
+      "createdAt": "2026-12-03T15:00:00.000Z",
+      "updatedAt": "2026-12-03T15:00:00.000Z",
+      "notes": null,
+      "loggedByName": "Parent A",
+      "eventDate": null,
+      "data": {
+        "pee": true,
+        "poop": true,
+        "size": "large"
+      }
+    },
+    {
+      "id": "6f1d2c3b-0000-4000-8000-000000000e16",
+      "babyId": "6f1d2c3b-0000-4000-8000-0000000000b1",
+      "type": "sleep",
+      "startTime": "2026-12-03T21:00:00.000Z",
+      "endTime": "2026-12-04T05:30:00.000Z",
+      "createdAt": "2026-12-03T21:00:00.000Z",
+      "updatedAt": "2026-12-04T05:30:00.000Z",
+      "notes": null,
+      "loggedByName": "Parent A",
+      "eventDate": null,
+      "data": {}
+    },
+    {
+      "id": "6f1d2c3b-0000-4000-8000-000000000e18",
+      "babyId": "6f1d2c3b-0000-4000-8000-0000000000b1",
+      "type": "breast",
+      "startTime": "2026-12-04T06:00:00.000Z",
+      "endTime": "2026-12-04T06:31:00.000Z",
+      "createdAt": "2026-12-04T06:00:00.000Z",
+      "updatedAt": "2026-12-04T06:31:00.000Z",
+      "notes": null,
+      "loggedByName": null,
+      "eventDate": null,
+      "data": {
+        "segments": [
+          {
+            "side": "left",
+            "startedAt": "2026-12-04T06:00:00.000Z",
+            "endedAt": "2026-12-04T06:12:00.000Z"
+          },
+          {
+            "side": "right",
+            "startedAt": "2026-12-04T06:20:00.000Z",
+            "endedAt": "2026-12-04T06:31:00.000Z"
+          }
+        ],
+        "recommendedStartSide": "left"
+      }
+    },
+    {
+      "id": "6f1d2c3b-0000-4000-8000-000000000e1a",
+      "babyId": "6f1d2c3b-0000-4000-8000-0000000000b1",
+      "type": "diaper",
+      "startTime": "2026-12-04T07:00:00.000Z",
+      "endTime": "2026-12-04T07:00:00.000Z",
+      "createdAt": "2026-12-04T07:00:00.000Z",
+      "updatedAt": "2026-12-04T07:00:00.000Z",
+      "notes": null,
+      "loggedByName": "Parent A",
+      "eventDate": null,
+      "data": {
+        "pee": true,
+        "poop": false,
+        "size": "small"
+      }
+    },
+    {
+      "id": "6f1d2c3b-0000-4000-8000-000000000e1c",
+      "babyId": "6f1d2c3b-0000-4000-8000-0000000000b1",
+      "type": "vitamind",
+      "startTime": "2026-12-04T08:00:00.000Z",
+      "endTime": "2026-12-04T08:00:00.000Z",
+      "createdAt": "2026-12-04T08:00:00.000Z",
+      "updatedAt": "2026-12-04T08:00:00.000Z",
+      "notes": null,
+      "loggedByName": "Parent A",
+      "eventDate": "2026-12-04",
+      "data": {
+        "drops": 5
+      }
+    },
+    {
+      "id": "6f1d2c3b-0000-4000-8000-000000000e35",
+      "babyId": "6f1d2c3b-0000-4000-8000-0000000000b1",
+      "type": "weight",
+      "startTime": "2026-12-04T09:00:00.000Z",
+      "endTime": "2026-12-04T09:00:00.000Z",
+      "createdAt": "2026-12-04T09:00:00.000Z",
+      "updatedAt": "2026-12-04T09:00:00.000Z",
+      "notes": null,
+      "loggedByName": "Parent A",
+      "eventDate": null,
+      "data": {
+        "grams": 4250
+      }
+    },
+    {
+      "id": "6f1d2c3b-0000-4000-8000-000000000e17",
+      "babyId": "6f1d2c3b-0000-4000-8000-0000000000b1",
+      "type": "sleep",
+      "startTime": "2026-12-04T10:00:00.000Z",
+      "endTime": "2026-12-04T11:15:00.000Z",
+      "createdAt": "2026-12-04T10:00:00.000Z",
+      "updatedAt": "2026-12-04T11:15:00.000Z",
+      "notes": null,
+      "loggedByName": "Parent A",
+      "eventDate": null,
+      "data": {}
+    },
+    {
+      "id": "6f1d2c3b-0000-4000-8000-000000000e19",
+      "babyId": "6f1d2c3b-0000-4000-8000-0000000000b1",
+      "type": "bottle",
+      "startTime": "2026-12-04T14:00:00.000Z",
+      "endTime": "2026-12-04T14:00:00.000Z",
+      "createdAt": "2026-12-04T14:00:00.000Z",
+      "updatedAt": "2026-12-04T14:00:00.000Z",
+      "notes": null,
+      "loggedByName": "Parent A",
+      "eventDate": null,
+      "data": {
+        "amountMl": 130
+      }
+    },
+    {
+      "id": "6f1d2c3b-0000-4000-8000-000000000e1b",
+      "babyId": "6f1d2c3b-0000-4000-8000-0000000000b1",
+      "type": "diaper",
+      "startTime": "2026-12-04T15:00:00.000Z",
+      "endTime": "2026-12-04T15:00:00.000Z",
+      "createdAt": "2026-12-04T15:00:00.000Z",
+      "updatedAt": "2026-12-04T15:00:00.000Z",
+      "notes": null,
+      "loggedByName": "Parent A",
+      "eventDate": null,
+      "data": {
+        "pee": true,
+        "poop": true,
+        "size": "large"
+      }
+    },
+    {
+      "id": "6f1d2c3b-0000-4000-8000-000000000e1d",
+      "babyId": "6f1d2c3b-0000-4000-8000-0000000000b1",
+      "type": "sleep",
+      "startTime": "2026-12-04T21:00:00.000Z",
+      "endTime": "2026-12-05T05:30:00.000Z",
+      "createdAt": "2026-12-04T21:00:00.000Z",
+      "updatedAt": "2026-12-05T05:30:00.000Z",
+      "notes": null,
+      "loggedByName": "Parent A",
+      "eventDate": null,
+      "data": {}
+    },
+    {
+      "id": "6f1d2c3b-0000-4000-8000-000000000e1f",
+      "babyId": "6f1d2c3b-0000-4000-8000-0000000000b1",
+      "type": "breast",
+      "startTime": "2026-12-05T06:00:00.000Z",
+      "endTime": "2026-12-05T06:31:00.000Z",
+      "createdAt": "2026-12-05T06:00:00.000Z",
+      "updatedAt": "2026-12-05T06:31:00.000Z",
+      "notes": null,
+      "loggedByName": null,
+      "eventDate": null,
+      "data": {
+        "segments": [
+          {
+            "side": "left",
+            "startedAt": "2026-12-05T06:00:00.000Z",
+            "endedAt": "2026-12-05T06:12:00.000Z"
+          },
+          {
+            "side": "right",
+            "startedAt": "2026-12-05T06:20:00.000Z",
+            "endedAt": "2026-12-05T06:31:00.000Z"
+          }
+        ],
+        "recommendedStartSide": "left"
+      }
+    },
+    {
+      "id": "6f1d2c3b-0000-4000-8000-000000000e21",
+      "babyId": "6f1d2c3b-0000-4000-8000-0000000000b1",
+      "type": "diaper",
+      "startTime": "2026-12-05T07:00:00.000Z",
+      "endTime": "2026-12-05T07:00:00.000Z",
+      "createdAt": "2026-12-05T07:00:00.000Z",
+      "updatedAt": "2026-12-05T07:00:00.000Z",
+      "notes": null,
+      "loggedByName": "Parent A",
+      "eventDate": null,
+      "data": {
+        "pee": true,
+        "poop": false,
+        "size": "small"
+      }
+    },
+    {
+      "id": "6f1d2c3b-0000-4000-8000-000000000e23",
+      "babyId": "6f1d2c3b-0000-4000-8000-0000000000b1",
+      "type": "vitamind",
+      "startTime": "2026-12-05T08:00:00.000Z",
+      "endTime": "2026-12-05T08:00:00.000Z",
+      "createdAt": "2026-12-05T08:00:00.000Z",
+      "updatedAt": "2026-12-05T08:00:00.000Z",
+      "notes": null,
+      "loggedByName": "Parent A",
+      "eventDate": "2026-12-05",
+      "data": {
+        "drops": 5
+      }
+    },
+    {
+      "id": "6f1d2c3b-0000-4000-8000-000000000e1e",
+      "babyId": "6f1d2c3b-0000-4000-8000-0000000000b1",
+      "type": "sleep",
+      "startTime": "2026-12-05T10:00:00.000Z",
+      "endTime": "2026-12-05T11:15:00.000Z",
+      "createdAt": "2026-12-05T10:00:00.000Z",
+      "updatedAt": "2026-12-05T11:15:00.000Z",
+      "notes": null,
+      "loggedByName": "Parent A",
+      "eventDate": null,
+      "data": {}
+    },
+    {
+      "id": "6f1d2c3b-0000-4000-8000-000000000e20",
+      "babyId": "6f1d2c3b-0000-4000-8000-0000000000b1",
+      "type": "bottle",
+      "startTime": "2026-12-05T14:00:00.000Z",
+      "endTime": "2026-12-05T14:00:00.000Z",
+      "createdAt": "2026-12-05T14:00:00.000Z",
+      "updatedAt": "2026-12-05T14:00:00.000Z",
+      "notes": null,
+      "loggedByName": "Parent A",
+      "eventDate": null,
+      "data": {
+        "amountMl": 140
+      }
+    },
+    {
+      "id": "6f1d2c3b-0000-4000-8000-000000000e22",
+      "babyId": "6f1d2c3b-0000-4000-8000-0000000000b1",
+      "type": "diaper",
+      "startTime": "2026-12-05T15:00:00.000Z",
+      "endTime": "2026-12-05T15:00:00.000Z",
+      "createdAt": "2026-12-05T15:00:00.000Z",
+      "updatedAt": "2026-12-05T15:00:00.000Z",
+      "notes": null,
+      "loggedByName": "Parent A",
+      "eventDate": null,
+      "data": {
+        "pee": true,
+        "poop": true,
+        "size": "large"
+      }
+    },
+    {
+      "id": "6f1d2c3b-0000-4000-8000-000000000e24",
+      "babyId": "6f1d2c3b-0000-4000-8000-0000000000b1",
+      "type": "sleep",
+      "startTime": "2026-12-05T21:00:00.000Z",
+      "endTime": "2026-12-06T05:30:00.000Z",
+      "createdAt": "2026-12-05T21:00:00.000Z",
+      "updatedAt": "2026-12-06T05:30:00.000Z",
+      "notes": null,
+      "loggedByName": "Parent A",
+      "eventDate": null,
+      "data": {}
+    },
+    {
+      "id": "6f1d2c3b-0000-4000-8000-000000000e26",
+      "babyId": "6f1d2c3b-0000-4000-8000-0000000000b1",
+      "type": "breast",
+      "startTime": "2026-12-06T06:00:00.000Z",
+      "endTime": "2026-12-06T06:31:00.000Z",
+      "createdAt": "2026-12-06T06:00:00.000Z",
+      "updatedAt": "2026-12-06T06:31:00.000Z",
+      "notes": null,
+      "loggedByName": null,
+      "eventDate": null,
+      "data": {
+        "segments": [
+          {
+            "side": "left",
+            "startedAt": "2026-12-06T06:00:00.000Z",
+            "endedAt": "2026-12-06T06:12:00.000Z"
+          },
+          {
+            "side": "right",
+            "startedAt": "2026-12-06T06:20:00.000Z",
+            "endedAt": "2026-12-06T06:31:00.000Z"
+          }
+        ],
+        "recommendedStartSide": "left"
+      }
+    },
+    {
+      "id": "6f1d2c3b-0000-4000-8000-000000000e28",
+      "babyId": "6f1d2c3b-0000-4000-8000-0000000000b1",
+      "type": "diaper",
+      "startTime": "2026-12-06T07:00:00.000Z",
+      "endTime": "2026-12-06T07:00:00.000Z",
+      "createdAt": "2026-12-06T07:00:00.000Z",
+      "updatedAt": "2026-12-06T07:00:00.000Z",
+      "notes": null,
+      "loggedByName": "Parent A",
+      "eventDate": null,
+      "data": {
+        "pee": true,
+        "poop": false,
+        "size": "small"
+      }
+    },
+    {
+      "id": "6f1d2c3b-0000-4000-8000-000000000e2a",
+      "babyId": "6f1d2c3b-0000-4000-8000-0000000000b1",
+      "type": "vitamind",
+      "startTime": "2026-12-06T08:00:00.000Z",
+      "endTime": "2026-12-06T08:00:00.000Z",
+      "createdAt": "2026-12-06T08:00:00.000Z",
+      "updatedAt": "2026-12-06T08:00:00.000Z",
+      "notes": null,
+      "loggedByName": "Parent A",
+      "eventDate": "2026-12-06",
+      "data": {
+        "drops": 5
+      }
+    },
+    {
+      "id": "6f1d2c3b-0000-4000-8000-000000000e25",
+      "babyId": "6f1d2c3b-0000-4000-8000-0000000000b1",
+      "type": "sleep",
+      "startTime": "2026-12-06T10:00:00.000Z",
+      "endTime": "2026-12-06T11:15:00.000Z",
+      "createdAt": "2026-12-06T10:00:00.000Z",
+      "updatedAt": "2026-12-06T11:15:00.000Z",
+      "notes": null,
+      "loggedByName": "Parent A",
+      "eventDate": null,
+      "data": {}
+    },
+    {
+      "id": "6f1d2c3b-0000-4000-8000-000000000e27",
+      "babyId": "6f1d2c3b-0000-4000-8000-0000000000b1",
+      "type": "bottle",
+      "startTime": "2026-12-06T14:00:00.000Z",
+      "endTime": "2026-12-06T14:00:00.000Z",
+      "createdAt": "2026-12-06T14:00:00.000Z",
+      "updatedAt": "2026-12-06T14:00:00.000Z",
+      "notes": null,
+      "loggedByName": "Parent A",
+      "eventDate": null,
+      "data": {
+        "amountMl": 150
+      }
+    },
+    {
+      "id": "6f1d2c3b-0000-4000-8000-000000000e29",
+      "babyId": "6f1d2c3b-0000-4000-8000-0000000000b1",
+      "type": "diaper",
+      "startTime": "2026-12-06T15:00:00.000Z",
+      "endTime": "2026-12-06T15:00:00.000Z",
+      "createdAt": "2026-12-06T15:00:00.000Z",
+      "updatedAt": "2026-12-06T15:00:00.000Z",
+      "notes": null,
+      "loggedByName": "Parent A",
+      "eventDate": null,
+      "data": {
+        "pee": true,
+        "poop": true,
+        "size": "large"
+      }
+    },
+    {
+      "id": "6f1d2c3b-0000-4000-8000-000000000e2b",
+      "babyId": "6f1d2c3b-0000-4000-8000-0000000000b1",
+      "type": "sleep",
+      "startTime": "2026-12-06T21:00:00.000Z",
+      "endTime": "2026-12-07T05:30:00.000Z",
+      "createdAt": "2026-12-06T21:00:00.000Z",
+      "updatedAt": "2026-12-07T05:30:00.000Z",
+      "notes": null,
+      "loggedByName": "Parent A",
+      "eventDate": null,
+      "data": {}
+    },
+    {
+      "id": "6f1d2c3b-0000-4000-8000-000000000e2d",
+      "babyId": "6f1d2c3b-0000-4000-8000-0000000000b1",
+      "type": "breast",
+      "startTime": "2026-12-07T06:00:00.000Z",
+      "endTime": "2026-12-07T06:31:00.000Z",
+      "createdAt": "2026-12-07T06:00:00.000Z",
+      "updatedAt": "2026-12-07T06:31:00.000Z",
+      "notes": null,
+      "loggedByName": null,
+      "eventDate": null,
+      "data": {
+        "segments": [
+          {
+            "side": "left",
+            "startedAt": "2026-12-07T06:00:00.000Z",
+            "endedAt": "2026-12-07T06:12:00.000Z"
+          },
+          {
+            "side": "right",
+            "startedAt": "2026-12-07T06:20:00.000Z",
+            "endedAt": "2026-12-07T06:31:00.000Z"
+          }
+        ],
+        "recommendedStartSide": "left"
+      }
+    },
+    {
+      "id": "6f1d2c3b-0000-4000-8000-000000000e2f",
+      "babyId": "6f1d2c3b-0000-4000-8000-0000000000b1",
+      "type": "diaper",
+      "startTime": "2026-12-07T07:00:00.000Z",
+      "endTime": "2026-12-07T07:00:00.000Z",
+      "createdAt": "2026-12-07T07:00:00.000Z",
+      "updatedAt": "2026-12-07T07:00:00.000Z",
+      "notes": null,
+      "loggedByName": "Parent A",
+      "eventDate": null,
+      "data": {
+        "pee": true,
+        "poop": false,
+        "size": "small"
+      }
+    },
+    {
+      "id": "6f1d2c3b-0000-4000-8000-000000000e31",
+      "babyId": "6f1d2c3b-0000-4000-8000-0000000000b1",
+      "type": "vitamind",
+      "startTime": "2026-12-07T08:00:00.000Z",
+      "endTime": "2026-12-07T08:00:00.000Z",
+      "createdAt": "2026-12-07T08:00:00.000Z",
+      "updatedAt": "2026-12-07T08:00:00.000Z",
+      "notes": null,
+      "loggedByName": "Parent A",
+      "eventDate": "2026-12-07",
+      "data": {
+        "drops": 5
+      }
+    },
+    {
+      "id": "6f1d2c3b-0000-4000-8000-000000000e36",
+      "babyId": "6f1d2c3b-0000-4000-8000-0000000000b1",
+      "type": "weight",
+      "startTime": "2026-12-07T09:00:00.000Z",
+      "endTime": "2026-12-07T09:00:00.000Z",
+      "createdAt": "2026-12-07T09:00:00.000Z",
+      "updatedAt": "2026-12-07T09:00:00.000Z",
+      "notes": null,
+      "loggedByName": "Parent A",
+      "eventDate": null,
+      "data": {
+        "grams": 4420
+      }
+    },
+    {
+      "id": "6f1d2c3b-0000-4000-8000-000000000e2c",
+      "babyId": "6f1d2c3b-0000-4000-8000-0000000000b1",
+      "type": "sleep",
+      "startTime": "2026-12-07T10:00:00.000Z",
+      "endTime": "2026-12-07T11:15:00.000Z",
+      "createdAt": "2026-12-07T10:00:00.000Z",
+      "updatedAt": "2026-12-07T11:15:00.000Z",
+      "notes": "Nap in the pram",
+      "loggedByName": "Parent A",
+      "eventDate": null,
+      "data": {}
+    },
+    {
+      "id": "6f1d2c3b-0000-4000-8000-000000000e37",
+      "babyId": "6f1d2c3b-0000-4000-8000-0000000000b2",
+      "type": "bottle",
+      "startTime": "2026-12-07T12:00:00.000Z",
+      "endTime": "2026-12-07T12:00:00.000Z",
+      "createdAt": "2026-12-07T12:00:00.000Z",
+      "updatedAt": "2026-12-07T12:00:00.000Z",
+      "notes": null,
+      "loggedByName": "Parent A",
+      "eventDate": null,
+      "data": {
+        "amountMl": 60
+      }
+    },
+    {
+      "id": "6f1d2c3b-0000-4000-8000-000000000e2e",
+      "babyId": "6f1d2c3b-0000-4000-8000-0000000000b1",
+      "type": "bottle",
+      "startTime": "2026-12-07T14:00:00.000Z",
+      "endTime": "2026-12-07T14:00:00.000Z",
+      "createdAt": "2026-12-07T14:00:00.000Z",
+      "updatedAt": "2026-12-07T14:00:00.000Z",
+      "notes": null,
+      "loggedByName": "Parent A",
+      "eventDate": null,
+      "data": {
+        "amountMl": 160
+      }
+    },
+    {
+      "id": "6f1d2c3b-0000-4000-8000-000000000e30",
+      "babyId": "6f1d2c3b-0000-4000-8000-0000000000b1",
+      "type": "diaper",
+      "startTime": "2026-12-07T15:00:00.000Z",
+      "endTime": "2026-12-07T15:00:00.000Z",
+      "createdAt": "2026-12-07T15:00:00.000Z",
+      "updatedAt": "2026-12-07T15:00:00.000Z",
+      "notes": null,
+      "loggedByName": "Parent A",
+      "eventDate": null,
+      "data": {
+        "pee": true,
+        "poop": true,
+        "size": "large"
+      }
+    },
+    {
+      "id": "6f1d2c3b-0000-4000-8000-000000000e32",
+      "babyId": "6f1d2c3b-0000-4000-8000-0000000000b1",
+      "type": "diaper",
+      "startTime": "2026-12-07T17:00:00.000Z",
+      "endTime": "2026-12-07T17:00:00.000Z",
+      "createdAt": "2026-12-07T17:00:00.000Z",
+      "updatedAt": "2026-12-07T17:00:00.000Z",
+      "notes": "Before the size picker existed",
+      "loggedByName": null,
+      "eventDate": null,
+      "data": {
+        "pee": false,
+        "poop": true,
+        "size": "small"
+      }
+    },
+    {
+      "id": "6f1d2c3b-0000-4000-8000-000000000e33",
+      "babyId": "6f1d2c3b-0000-4000-8000-0000000000b1",
+      "type": "diaper",
+      "startTime": "2026-12-07T18:00:00.000Z",
+      "endTime": "2026-12-07T18:00:00.000Z",
+      "createdAt": "2026-12-07T18:00:00.000Z",
+      "updatedAt": "2026-12-07T18:00:00.000Z",
+      "notes": null,
+      "loggedByName": null,
+      "eventDate": null,
+      "data": {
+        "pee": false,
+        "poop": false
+      }
+    }
+  ],
+  "leapMarks": [
+    {
+      "id": "6f1d2c3b-0000-4000-8000-0000000000c1",
+      "babyId": "6f1d2c3b-0000-4000-8000-0000000000b1",
+      "leapNumber": 1,
+      "mark": "completed",
+      "markedAt": "2026-12-02T09:00:00.000Z",
+      "markedByName": "Parent A"
+    },
+    {
+      "id": "6f1d2c3b-0000-4000-8000-0000000000c2",
+      "babyId": "6f1d2c3b-0000-4000-8000-0000000000b1",
+      "leapNumber": 2,
+      "mark": "inProgress",
+      "markedAt": "2026-12-06T09:00:00.000Z",
+      "markedByName": null
+    }
+  ]
+}
