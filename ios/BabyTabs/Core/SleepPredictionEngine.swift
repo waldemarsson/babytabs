@@ -266,26 +266,27 @@ nonisolated enum SleepPredictionEngine {
     static func hours(_ date: Date) -> Double { date.timeIntervalSinceReferenceDate / 3600 }
     static func date(_ hours: Double) -> Date { Date(timeIntervalSinceReferenceDate: hours * 3600) }
 
-    static let calendar: Calendar = {
-        var calendar = Calendar(identifier: .gregorian)
-        calendar.timeZone = TimeZone(identifier: AppTimeZone.id)!
-        calendar.locale = Locale(identifier: "en_US_POSIX")
-        return calendar
-    }()
+    private static let zone = TimeZone(identifier: AppTimeZone.id)!
 
-    /// Stockholm minutes since local midnight.
+    /// Stockholm minutes since local midnight. Offset arithmetic rather than calendar components:
+    /// it runs for every block on every prediction.
     static func minuteOfDay(_ hours: Double) -> Double {
-        let c = calendar.dateComponents([.hour, .minute, .second], from: date(hours))
-        return Double(c.hour! * 60 + c.minute!) + Double(c.second!) / 60
+        let seconds = hours * 3600
+        let local = seconds + Double(zone.secondsFromGMT(for: date(hours)))
+        let r = local.truncatingRemainder(dividingBy: 86400)
+        return (r < 0 ? r + 86400 : r) / 60
     }
 
-    /// The instant a Stockholm clock shows `minutes` (may exceed 1440: the next day) on the local day of `day`.
+    /// The instant a Stockholm clock shows `minutes` (may exceed 1440: the next day) on the local
+    /// day of `day`. The offset is re-read at the target, so 23 h and 25 h days land right.
     static func clock(_ minutes: Double, dayOf day: Double) -> Double {
-        let midnight = calendar.startOfDay(for: date(day))
-        let whole = Int(minutes.rounded())
-        let base = calendar.date(byAdding: .day, value: whole / 1440, to: midnight) ?? midnight
-        let at = calendar.date(bySettingHour: (whole % 1440) / 60, minute: whole % 60, second: 0, of: base) ?? base
-        return hours(at)
+        let seconds = day * 3600
+        let offset = Double(zone.secondsFromGMT(for: date(day)))
+        let local = seconds + offset
+        let midnight = (local / 86400).rounded(.down) * 86400
+        let target = midnight + minutes.rounded() * 60
+        let targetOffset = Double(zone.secondsFromGMT(for: Date(timeIntervalSinceReferenceDate: target - offset)))
+        return (target - targetOffset) / 3600
     }
 
     // MARK: History
@@ -468,9 +469,12 @@ nonisolated enum SleepPredictionEngine {
             return Model(logTauW: log((lo + hi) / 2), h0: 0.6, hSlope: 0.01, drift: 0)
         }
 
-        var vector: [Double] {
-            get { [logTauW, h0, hSlope, drift] }
-            set { logTauW = newValue[0]; h0 = newValue[1]; hSlope = newValue[2]; drift = newValue[3] }
+        func get(_ j: Int) -> Double {
+            switch j { case 0: logTauW; case 1: h0; case 2: hSlope; default: drift }
+        }
+
+        mutating func set(_ j: Int, _ value: Double) {
+            switch j { case 0: logTauW = value; case 1: h0 = value; case 2: hSlope = value; default: drift = value }
         }
 
         static let lower = [log(0.2), 0.2, 0, -0.5]
@@ -490,13 +494,13 @@ nonisolated enum SleepPredictionEngine {
         func loss(_ history: History, prior: Model, sigma: Double) -> Double {
             let pressure = trajectory(history.blocks, now: history.now)
             var total = 0.0
-            for (o, r) in zip(history.observations, residuals(history, pressure: pressure)) {
-                let z = abs(r / sigma)
+            for o in history.observations {
+                let w = wakeWindow(from: o.wakeStart, pressure: pressure[o.wakeBlock], morningWake: o.morningWake, daysAgo: o.daysAgo)
+                let z = abs((w - o.observed) * 60 / sigma)
                 total += o.weight * (z <= 1.5 ? 0.5 * z * z : 1.5 * z - 1.125)
             }
-            let p = prior.vector, v = vector
             for j in 0..<4 {
-                let z = (v[j] - p[j]) / Self.priorScale[j]
+                let z = (get(j) - prior.get(j)) / Self.priorScale[j]
                 total += Self.priorStrength * 0.5 * z * z
             }
             return total
@@ -511,16 +515,14 @@ nonisolated enum SleepPredictionEngine {
                 for j in 0..<4 {
                     for direction in [1.0, -1.0] {
                         var trial = self
-                        var v = trial.vector
-                        v[j] = min(Self.upper[j], max(Self.lower[j], v[j] + direction * step[j]))
-                        trial.vector = v
+                        trial.set(j, min(Self.upper[j], max(Self.lower[j], trial.get(j) + direction * step[j])))
                         let l = trial.loss(history, prior: prior, sigma: sigma)
                         if l < best - 1e-9 { best = l; self = trial; improved = true; break }
                     }
                 }
                 if !improved {
                     step = step.map { $0 / 2 }
-                    if step[0] < 0.005 { break }
+                    if step[0] < 0.01 { break }
                 }
             }
         }
