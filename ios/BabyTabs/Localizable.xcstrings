@@ -849,6 +849,22 @@
         }
       }
     },
+    "Already on this iPhone": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Already on this iPhone"
+          }
+        },
+        "sv": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Finns redan på iPhonen"
+          }
+        }
+      }
+    },
     "Amount (ml)": {
       "localizations": {
         "en": {
@@ -1153,6 +1169,22 @@
         }
       }
     },
+    "Bottles": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bottles"
+          }
+        },
+        "sv": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Flaskor"
+          }
+        }
+      }
+    },
     "Breastfeed": {
       "localizations": {
         "en": {
@@ -1213,6 +1245,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "Amningsminuter per dag"
+          }
+        }
+      }
+    },
+    "Breastfeeds": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Breastfeeds"
+          }
+        },
+        "sv": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Amningar"
           }
         }
       }
@@ -1607,6 +1655,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "Date"
+          }
+        },
+        "sv": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Datum"
+          }
+        }
+      }
+    },
+    "Dates": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dates"
           }
         },
         "sv": {
@@ -2289,6 +2353,54 @@
         }
       }
     },
+    "Import": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Import"
+          }
+        },
+        "sv": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Importera"
+          }
+        }
+      }
+    },
+    "Import backup": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Import backup"
+          }
+        },
+        "sv": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Importera säkerhetskopia"
+          }
+        }
+      }
+    },
+    "Imported records sync to iCloud and to everyone you share the household with.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Imported records sync to iCloud and to everyone you share the household with."
+          }
+        },
+        "sv": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Importerade poster synkas till iCloud och till alla du delar hushållet med."
+          }
+        }
+      }
+    },
     "Invite caregivers": {
       "localizations": {
         "en": {
@@ -2525,6 +2637,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "Lavendel"
+          }
+        }
+      }
+    },
+    "Leap marks": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Leap marks"
+          }
+        },
+        "sv": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Språngmarkeringar"
           }
         }
       }
@@ -2801,6 +2929,22 @@
         }
       }
     },
+    "Moving from the BabyTabs server? Import the backup its export script wrote. Anything already here is kept.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Moving from the BabyTabs server? Import the backup its export script wrote. Anything already here is kept."
+          }
+        },
+        "sv": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Flyttar du från BabyTabs-servern? Importera säkerhetskopian som exportskriptet skapade. Det som redan finns här behålls."
+          }
+        }
+      }
+    },
     "Name": {
       "localizations": {
         "en": {
@@ -2829,6 +2973,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "Tupplur loggad"
+          }
+        }
+      }
+    },
+    "New": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "New"
+          }
+        },
+        "sv": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nya"
           }
         }
       }
@@ -3213,6 +3373,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "Period"
+          }
+        }
+      }
+    },
+    "Records imported: %lld": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Records imported: %lld"
+          }
+        },
+        "sv": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Importerade poster: %lld"
           }
         }
       }
@@ -3729,6 +3905,22 @@
         }
       }
     },
+    "Sleeps": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sleeps"
+          }
+        },
+        "sv": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sömnpass"
+          }
+        }
+      }
+    },
     "Small Both": {
       "localizations": {
         "en": {
@@ -4049,6 +4241,22 @@
         }
       }
     },
+    "The backup has an invalid value at %@. Nothing was imported.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The backup has an invalid value at %@. Nothing was imported."
+          }
+        },
+        "sv": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Säkerhetskopian har ett ogiltigt värde vid %@. Inget importerades."
+          }
+        }
+      }
+    },
     "The date must be between the birth date and today.": {
       "localizations": {
         "en": {
@@ -4097,6 +4305,22 @@
         }
       }
     },
+    "This backup uses format %lld, which this version of BabyTabs can’t read. Update the app and try again.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This backup uses format %lld, which this version of BabyTabs can’t read. Update the app and try again."
+          }
+        },
+        "sv": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Säkerhetskopian använder format %lld, som den här versionen av BabyTabs inte kan läsa. Uppdatera appen och försök igen."
+          }
+        }
+      }
+    },
     "This feed changed on another device.": {
       "localizations": {
         "en": {
@@ -4109,6 +4333,38 @@
           "stringUnit": {
             "state": "translated",
             "value": "Matningen ändrades på en annan enhet."
+          }
+        }
+      }
+    },
+    "This file isn’t a BabyTabs backup.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This file isn’t a BabyTabs backup."
+          }
+        },
+        "sv": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Filen är ingen säkerhetskopia från BabyTabs."
+          }
+        }
+      }
+    },
+    "This household already has %@. Only records that aren’t here yet are added.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This household already has %@. Only records that aren’t here yet are added."
+          }
+        },
+        "sv": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hushållet har redan %@. Bara poster som inte redan finns här läggs till."
           }
         }
       }
@@ -4337,6 +4593,22 @@
         }
       }
     },
+    "Vitamin D doses": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Vitamin D doses"
+          }
+        },
+        "sv": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "D-vitamindoser"
+          }
+        }
+      }
+    },
     "Vitamin D reminder": {
       "localizations": {
         "en": {
@@ -4493,6 +4765,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "Vikt över tid"
+          }
+        }
+      }
+    },
+    "Weights": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Weights"
+          }
+        },
+        "sv": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Vikter"
           }
         }
       }

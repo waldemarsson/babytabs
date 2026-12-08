@@ -48,7 +48,7 @@ Test action sets `TZ=Pacific/Auckland`, so a test that reads the device zone ins
 `Europe/Stockholm` fails. CI's `ios` job runs only when a pull request touches `ios/` or `ci.yml`.
 
 iCloud sync and caregiver sharing (CloudKit), the owner's one-time signing and schema deploy, and
-the TestFlight QA checklist are in [`docs/cloudkit-setup.md`](./docs/cloudkit-setup.md). Tests and
+the TestFlight QA checklist, and the one-time cutover of the NAS history (`scripts/export-nas-sqlite.py` → *Import backup*) are in [`docs/cloudkit-setup.md`](./docs/cloudkit-setup.md). Tests and
 simulators run unsigned with sync off (`-babytabs-disable-sync`).
 
 The XCUITests against the local backend (`ios/BabyTabsUITests/E2E*.swift`: sign-in and onboarding,

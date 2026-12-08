@@ -56,6 +56,9 @@ class LocalUITestCase: XCTestCase {
     func type(_ text: String, into element: XCUIElement) {
         XCTAssertTrue(element.waitForExistence(timeout: 10), "\(element) missing")
         element.tap()
+        // CI runners sometimes drop the first tap's focus ("Neither element nor any descendant has
+        // keyboard focus"): tap again when no keyboard came up.
+        if !XCUIApplication().keyboards.firstMatch.waitForExistence(timeout: 3) { element.tap() }
         element.typeText(text)
     }
 

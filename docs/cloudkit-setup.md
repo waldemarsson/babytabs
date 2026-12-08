@@ -99,6 +99,43 @@ upload a fresh build before then or testers can't open the app.
 11. **Signed out:** sign out of iCloud on B. The app still logs locally, and Settings shows *Sign in
     to iCloud to sync & share* with *Invite caregivers* disabled.
 
+## Cutover: moving the NAS history into the app
+
+A one-time move of everything the NAS server holds (babies, preferences, sleeps, feeds, diapers,
+vitamin D, weights, leap marks) into the app. The server keeps running untouched until you're
+done; nothing is deleted. Do it on the owner's iPhone **before** inviting the second caregiver, so
+the invite shares the full history.
+
+1. **Take a consistent copy of the database.** The server's SQLite file runs in WAL mode, so recent
+   writes may still sit in `babytabs.db-wal`; copying only `babytabs.db` can lose them. Either:
+   - with the `sqlite3` CLI on the NAS host, back up the file inside the `babytabs-data` volume:
+     `sqlite3 <volume-path>/babytabs.db ".backup babytabs-backup.db"`, or
+   - stop the container (`docker compose stop`), copy `babytabs.db`, `babytabs.db-wal` and
+     `babytabs.db-shm` together into one folder, then start it again (`docker compose start`).
+
+   Keep the copy off the repo: `*.db` and `babytabs-export*.json` are gitignored for a reason.
+2. **Export it to JSON** (Python 3.9+, standard library only, macOS or the NAS):
+   `python3 scripts/export-nas-sqlite.py babytabs-backup.db -o babytabs-export.json`
+   The script opens the copy read-only and prints what it exported: babies, a count per event type,
+   the first and last event, how many soft-deleted events it left out, and warnings for any legacy
+   row it had to fix or skip. A database with more than one household lists them; rerun with
+   `--household-id <uuid>`.
+3. **Move the file to the iPhone** with AirDrop (save it to Files) or iCloud
+   Drive.
+4. **Import.** Fresh install: enter your name, then tap *Import backup* under *Add baby* (no
+   placeholder baby needed). Already set up: Settings → Household → *Import backup*. Pick the JSON;
+   the preview lists the babies, every count and the date range. Check them against the script's
+   summary, then tap *Import*. The household takes the server's tracking and vitamin D settings.
+5. **Verify** against the live PWA: Today for the last day, the 7/30/90-day sleep and breastfeeding
+   charts, the weight list and the development marks.
+6. **Invite the second caregiver** (TestFlight checklist step 2). Imported records upload to iCloud
+   in the background and reach them like anything logged on the phone.
+
+Importing again is safe: records keep their server UUIDs and anything already on the phone is
+skipped, never duplicated or overwritten (a vitamin D dose or leap mark already logged for the
+same day or leap counts as present). A file in another format, or with a bad value, is rejected
+before anything is written.
+
 ## Troubleshooting
 
 - **Nothing syncs in TestFlight but Debug works:** the Production schema wasn't deployed (step 4).

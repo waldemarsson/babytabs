@@ -151,6 +151,11 @@ struct SettingsHouseholdView: View {
                 if let preferences = household.preferences {
                     TrackingSection(store: store, preferences: preferences)
                 }
+                Section {
+                    ImportBackupButton(session: store.session)
+                } footer: {
+                    Text("Moving from the BabyTabs server? Import the backup its export script wrote. Anything already here is kept.")
+                }
                 dangerZone
             } else if let error = store.loadError {
                 ErrorText(error: error).clearRow()
