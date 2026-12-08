@@ -15,4 +15,14 @@ nonisolated enum AppClock {
     }()
 
     @Sendable static func now() -> Date { Date().addingTimeInterval(offset) }
+
+    /// Debug UI tests (`-babytabs-ui-test`) turn off animations and the 1 Hz re-render of elapsed
+    /// times: both keep the app from going idle, which XCUITest waits for before every query and tap.
+    static let isUITest: Bool = {
+        #if DEBUG
+        return ProcessInfo.processInfo.arguments.contains("-babytabs-ui-test")
+        #else
+        return false
+        #endif
+    }()
 }
