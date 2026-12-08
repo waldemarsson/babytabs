@@ -206,6 +206,7 @@ class ExportTests(unittest.TestCase):
         self.assertEqual(exporter.normalize_iso8601("2026-12-01T06:00:00.1234567+00:00"), "2026-12-01T06:00:00.123Z")
         self.assertEqual(exporter.normalize_iso8601("2026-12-01T07:00:00+01:00"), "2026-12-01T06:00:00.000Z")
         self.assertIsNone(exporter.normalize_iso8601("yesterday"))
+        self.assertIsNone(exporter.normalize_iso8601("2026-02-30T06:00:00+00:00"))
 
     # Document
 

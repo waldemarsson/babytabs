@@ -865,22 +865,6 @@
         }
       }
     },
-    "Already on this iPhone: %@. Only what’s missing is added, nothing is duplicated.": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Already on this iPhone: %@. Only what’s missing is added, nothing is duplicated."
-          }
-        },
-        "sv": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Finns redan på den här iPhonen: %@. Bara det som saknas läggs till, inget dubbleras."
-          }
-        }
-      }
-    },
     "Amount (ml)": {
       "localizations": {
         "en": {
@@ -4365,6 +4349,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "Filen är ingen säkerhetskopia från BabyTabs."
+          }
+        }
+      }
+    },
+    "This household already has %@. Only records that aren’t here yet are added.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This household already has %@. Only records that aren’t here yet are added."
+          }
+        },
+        "sv": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hushållet har redan %@. Bara poster som inte redan finns här läggs till."
           }
         }
       }

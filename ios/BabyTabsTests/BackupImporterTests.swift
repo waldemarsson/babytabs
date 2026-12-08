@@ -119,7 +119,11 @@ struct BackupImportRoundTripTests {
         let own = try env.seedBaby(name: "Placeholder", birthDate: "2026-11-01")
         let householdId = try #require(try env.store.household()?.id)
 
-        try BackupImporter(store: env.store).importBackup(try BackupImporter.decode(try fixtureData()))
+        let importer = BackupImporter(store: env.store)
+        let document = try BackupImporter.decode(try fixtureData())
+        // A baby added before importing is named in the preview, though no UUID matches.
+        #expect(try importer.preview(document).existingBabyNames == ["Placeholder"])
+        try importer.importBackup(document)
 
         let household = try #require(try env.store.household())
         #expect(household.id == householdId)
@@ -155,6 +159,39 @@ struct BackupImportSafetyTests {
         #expect(try env.store.context.fetch(FetchDescriptor<StoredHousehold>()).count == 1)
         #expect(try env.store.today(babyId: juniper, date: "2026-12-07") == todayBefore)
         #expect(try env.store.sleepHistory(babyId: juniper, endDate: "2026-12-07", days: .ninety) == chartBefore)
+    }
+
+    @Test func reimportAfterDeletingTheHouseholdRestoresEverything() throws {
+        let env = try LocalTestEnv(now: { exportedNow })
+        let importer = BackupImporter(store: env.store)
+        let document = try BackupImporter.decode(try fixtureData())
+        try importer.importBackup(document)
+        try env.store.deleteHousehold()
+
+        let preview = try importer.preview(document)
+        #expect(preview.newRecords == 59)
+        #expect(preview.existingBabyNames.isEmpty)
+        try importer.importBackup(document)
+
+        #expect(try env.store.household()?.babies.map(\.name) == ["Juniper", "Rowan"])
+        #expect(try env.store.today(babyId: juniper, date: "2026-12-07").diaperCounts.total == 4)
+        #expect(try env.store.leapMarks(babyId: juniper).count == 2)
+        // The deleted household's tombstones are gone, so no UUID or record name has two rows.
+        #expect(try counts(env.store) == (2, 55, 2))
+    }
+
+    @Test func anEventDeletedAfterImportStaysDeletedOnReimport() throws {
+        let env = try LocalTestEnv(now: { exportedNow })
+        let importer = BackupImporter(store: env.store)
+        let document = try BackupImporter.decode(try fixtureData())
+        try importer.importBackup(document)
+        let nightSleep = UUID(uuidString: "6f1d2c3b-0000-4000-8000-000000000e01")!
+        try env.store.deleteEvent(eventId: nightSleep)
+
+        #expect(try importer.preview(document).newRecords == 0)
+        try importer.importBackup(document)
+        let rows = try env.store.context.fetch(FetchDescriptor<StoredEvent>()).filter { $0.id == nightSleep }
+        #expect(rows.map { $0.deletedAt != nil } == [true])
     }
 
     @Test func vitaminDAndLeapMarksDeduplicateByMeaning() throws {
@@ -243,5 +280,21 @@ struct BackupImportSyncTests {
         #expect(try caregiver.store.sleepHistory(babyId: juniper, endDate: "2026-12-07", days: .seven).map(\.totalMinutes)
             == [525, 585, 585, 585, 585, 585, 465])
         #expect(try caregiver.store.leapMarks(babyId: juniper).count == 2)
+    }
+
+    @Test func reimportAfterDeletingTheHouseholdUploadsAgain() async throws {
+        let cloud = InMemoryCloud()
+        let owner = try await SyncPeer("Alex", cloud: cloud, now: exportedNow)
+        let importer = BackupImporter(store: owner.store)
+        let document = try BackupImporter.decode(try fixtureData())
+        try importer.importBackup(document)
+        await owner.sync()
+        try owner.store.deleteHousehold()
+        await owner.sync()
+
+        try importer.importBackup(document)
+        await owner.sync()
+        let household = try owner.activeHousehold()
+        #expect(cloud.recordCount(zone: household.zoneName) == 60)
     }
 }

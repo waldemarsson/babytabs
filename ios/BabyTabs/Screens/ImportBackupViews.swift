@@ -35,7 +35,10 @@ struct ImportBackupButton: View {
             }
         }
         .fileImporter(isPresented: $picking, allowedContentTypes: [.json]) { result in
-            if case .success(let url) = result { read(url) }
+            switch result {
+            case .success(let url): read(url)
+            case .failure: failed = true
+            }
         }
         .sheet(item: $pending) { pending in
             ImportPreviewSheet(preview: pending.preview) {
@@ -126,18 +129,20 @@ private struct ImportPreviewSheet: View {
     let preview: BackupPreview
     let onImport: () -> Void
     @Environment(\.dismiss) private var dismiss
+    /// The in-app language, so the list reads "and" or "och" like the rest of the screen.
+    @Environment(\.locale) private var locale
 
     var body: some View {
         NavigationStack {
             GroupedList {
                 Section {
-                    row("Babies", ListFormatter.localizedString(byJoining: preview.babyNames), id: "importPreviewBabies")
+                    row("Babies", preview.babyNames.formatted(.list(type: .and).locale(locale)), id: "importPreviewBabies")
                     if let first = preview.firstEvent, let last = preview.lastEvent {
                         row("Dates", "\(AppTimeZone.appDateString(at: first)) – \(AppTimeZone.appDateString(at: last))", id: "importPreviewDates")
                     }
                 } footer: {
                     if !preview.existingBabyNames.isEmpty {
-                        Text("Already on this iPhone: \(ListFormatter.localizedString(byJoining: preview.existingBabyNames)). Only what’s missing is added, nothing is duplicated.")
+                        Text("This household already has \(preview.existingBabyNames.formatted(.list(type: .and).locale(locale))). Only records that aren’t here yet are added.")
                             .accessibilityIdentifier("importPreviewExisting")
                     }
                 }

@@ -90,7 +90,7 @@ nonisolated enum BackupImportError: Error, Equatable, Sendable {
 /// What an import would add, shown before anything is written.
 nonisolated struct BackupPreview: Equatable, Sendable {
     var babyNames: [String] = []
-    /// Babies already on this device (a re-import, or a backup imported on another phone first).
+    /// Live babies already in the household: a re-import, or a baby added before importing.
     var existingBabyNames: [String] = []
     var sleeps = 0
     var breastfeeds = 0
@@ -161,6 +161,7 @@ struct BackupImporter {
             )
             context.insert(household)
         }
+        for model in plan.stale { context.delete(model) }
         for baby in plan.babies {
             context.insert(StoredBaby(
                 id: baby.id,
@@ -214,34 +215,49 @@ struct BackupImporter {
         var babies: [BackupDocument.BabyRecord] = []
         var events: [BackupDocument.EventRecord] = []
         var leapMarks: [BackupDocument.LeapMarkRecord] = []
+        /// Tombstones from a deleted household that the backup brings back: removed before inserting,
+        /// so no UUID or CloudKit record name ends up with two rows.
+        var stale: [any PersistentModel] = []
         var preview = BackupPreview()
     }
 
     /// Splits the backup into new and already-present records without writing anything. Vitamin D
     /// doses (one per baby per day) and leap marks (one per baby per leap) also match by meaning,
     /// like their CloudKit record names, so a dose logged on the phone before importing isn't doubled.
+    ///
+    /// Live records count as present, and so do deletions made in the current household (a
+    /// re-import doesn't undo them). Tombstones left by *Delete household* don't count.
     private func plan(_ document: BackupDocument) throws -> Plan {
         let context = store.context
+        let activeId = try store.activeHousehold()?.id
         let storedBabies = try context.fetch(FetchDescriptor<StoredBaby>())
-        let storedEvents = try context.fetch(FetchDescriptor<StoredEvent>())
-        let storedMarks = try context.fetch(FetchDescriptor<StoredLeapMark>())
+        let babyHousehold = Dictionary(storedBabies.map { ($0.id, $0.householdId) }) { first, _ in first }
+        func present(_ deletedAt: Date?, babyId: UUID) -> Bool {
+            deletedAt == nil || (activeId != nil && babyHousehold[babyId] == activeId)
+        }
+        func vitaminDKey(_ babyId: UUID, _ day: String) -> String { "\(babyId)/\(day)" }
+        func markKey(_ babyId: UUID, _ leapNumber: Int) -> String { "\(babyId)/\(leapNumber)" }
 
-        var babyIds = Set(storedBabies.map(\.id))
-        let knownBabies = babyIds.union(document.babies.map(\.id))
-        var eventIds = Set(storedEvents.map(\.id))
-        var vitaminDDays = Set(storedEvents.filter { $0.type == LocalEventType.vitamind.rawValue && $0.deletedAt == nil }
-            .map { "\($0.babyId)/\($0.eventDate ?? AppTimeZone.appDateString(at: $0.startTime))" })
-        var markIds = Set(storedMarks.map(\.id))
-        var markKeys = Set(storedMarks.map { "\($0.babyId)/\($0.leapNumber)" })
+        let (babies, staleBabies) = split(storedBabies) { present($0.deletedAt, babyId: $0.id) }
+        let (events, staleEvents) = split(try context.fetch(FetchDescriptor<StoredEvent>())) { present($0.deletedAt, babyId: $0.babyId) }
+        let (marks, staleMarks) = split(try context.fetch(FetchDescriptor<StoredLeapMark>())) { present($0.deletedAt, babyId: $0.babyId) }
+
+        var babyIds = Set(babies.map(\.id))
+        let knownBabies = Set(babies.filter { $0.deletedAt == nil }.map(\.id)).union(document.babies.map(\.id))
+        var eventIds = Set(events.map(\.id))
+        var vitaminDDays = Set(events.filter { $0.type == LocalEventType.vitamind.rawValue && $0.deletedAt == nil }
+            .map { vitaminDKey($0.babyId, $0.eventDate ?? AppTimeZone.appDateString(at: $0.startTime)) })
+        var markIds = Set(marks.map(\.id))
+        var markKeys = Set(marks.map { markKey($0.babyId, $0.leapNumber) })
 
         var plan = Plan()
+        plan.preview.existingBabyNames = babies
+            .filter { $0.householdId == activeId && $0.deletedAt == nil }
+            .sorted { ($0.createdAt, $0.id.uuidString) < ($1.createdAt, $1.id.uuidString) }
+            .map(\.name)
         for baby in document.babies {
             plan.preview.babyNames.append(baby.name)
-            if babyIds.insert(baby.id).inserted {
-                plan.babies.append(baby)
-            } else {
-                plan.preview.existingBabyNames.append(baby.name)
-            }
+            if babyIds.insert(baby.id).inserted { plan.babies.append(baby) }
         }
         for (index, event) in document.events.enumerated() {
             guard knownBabies.contains(event.babyId) else {
@@ -259,7 +275,7 @@ struct BackupImporter {
             plan.preview.lastEvent = max(plan.preview.lastEvent ?? event.startTime, event.startTime)
             var isNew = eventIds.insert(event.id).inserted
             if isNew, event.type == .vitamind, let day = event.eventDate ?? Self.vitaminDDate(event) {
-                isNew = vitaminDDays.insert("\(event.babyId)/\(day)").inserted
+                isNew = vitaminDDays.insert(vitaminDKey(event.babyId, day)).inserted
             }
             if isNew { plan.events.append(event) }
         }
@@ -268,13 +284,38 @@ struct BackupImporter {
                 throw BackupImportError.invalid("leapMarks[\(index)].babyId")
             }
             plan.preview.leapMarks += 1
-            let isNew = markIds.insert(mark.id).inserted && markKeys.insert("\(mark.babyId)/\(mark.leapNumber)").inserted
+            let isNew = markIds.insert(mark.id).inserted && markKeys.insert(markKey(mark.babyId, mark.leapNumber)).inserted
             if isNew { plan.leapMarks.append(mark) }
         }
+
+        let newBabyIds = Set(plan.babies.map(\.id))
+        let newEventIds = Set(plan.events.map(\.id))
+        let newDoseKeys = Set(plan.events.compactMap { event in
+            (event.eventDate ?? Self.vitaminDDate(event)).map { vitaminDKey(event.babyId, $0) }
+        })
+        let newMarkIds = Set(plan.leapMarks.map(\.id))
+        let newMarkKeys = Set(plan.leapMarks.map { markKey($0.babyId, $0.leapNumber) })
+        plan.stale += staleBabies.filter { newBabyIds.contains($0.id) } as [any PersistentModel]
+        plan.stale += staleEvents.filter { event in
+            newEventIds.contains(event.id) || (event.type == LocalEventType.vitamind.rawValue
+                && newDoseKeys.contains(vitaminDKey(event.babyId, event.eventDate ?? AppTimeZone.appDateString(at: event.startTime))))
+        } as [any PersistentModel]
+        plan.stale += staleMarks.filter {
+            newMarkIds.contains($0.id) || newMarkKeys.contains(markKey($0.babyId, $0.leapNumber))
+        } as [any PersistentModel]
+
         plan.preview.newRecords = plan.babies.count + plan.events.count + plan.leapMarks.count
         plan.preview.existingRecords = document.babies.count + document.events.count + document.leapMarks.count
             - plan.preview.newRecords
         return plan
+    }
+
+    private func split<Model>(_ models: [Model], present: (Model) -> Bool) -> (present: [Model], stale: [Model]) {
+        var kept: [Model] = [], stale: [Model] = []
+        for model in models {
+            if present(model) { kept.append(model) } else { stale.append(model) }
+        }
+        return (kept, stale)
     }
 
     // MARK: - Validation

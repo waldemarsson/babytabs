@@ -60,7 +60,10 @@ def normalize_iso8601(value):
         return None
     year, month, day, hour, minute, second, fraction, offset = match.groups()
     micros = int((fraction or "0")[:6].ljust(6, "0"))
-    instant = datetime(int(year), int(month), int(day), int(hour), int(minute), int(second), micros)
+    try:
+        instant = datetime(int(year), int(month), int(day), int(hour), int(minute), int(second), micros)
+    except ValueError:  # e.g. 2026-02-30
+        return None
     if offset != "Z":
         sign = 1 if offset[0] == "+" else -1
         instant -= sign * timedelta(hours=int(offset[1:3]), minutes=int(offset[4:6]))
@@ -86,10 +89,11 @@ def open_readonly(db_path):
     if not path.is_file():
         raise ExportError("Database not found: %s" % db_path)
     uri = path.as_uri() + "?mode=ro"
+    conn = sqlite3.connect(uri, uri=True)
     try:
-        conn = sqlite3.connect(uri, uri=True)
         conn.execute("SELECT count(*) FROM sqlite_master").fetchone()
     except sqlite3.OperationalError:
+        conn.close()
         if Path(str(path) + "-wal").exists():
             raise
         conn = sqlite3.connect(uri + "&immutable=1", uri=True)
