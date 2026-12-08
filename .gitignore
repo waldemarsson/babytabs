@@ -14,9 +14,21 @@ npm-debug.log*
 # Frontend static build output (generated into backend wwwroot by `npm run build`, see T4/T6)
 backend/BabyTabs.Api/wwwroot/*
 
-# Environment
+# Environment (only the placeholder template is committed)
 .env
-.env.local
+.env.*
+!.env.example
+
+# Local databases, backups and migration exports (real family data; see AGENTS.md).
+# Name synthetic fixtures something else, e.g. sample-backup.json.
+*.db
+*.db-wal
+*.db-shm
+*.db-journal
+*.sqlite
+*.sqlite3
+*.sqlite-*
+babytabs-export*.json
 
 # OS
 .DS_Store
@@ -30,8 +42,16 @@ backend/BabyTabs.Api/wwwroot/*
 # trailmix workflow artifacts (local, not shared)
 .trailmix/
 
-# Xcode per-user state
+# Xcode per-user state, local signing overrides and test result bundles
 xcuserdata/
+Local.xcconfig
+*.xcresult
+
+# Apple signing certificates, keys and provisioning profiles
+*.mobileprovision
+*.p12
+*.p8
+*.cer
 
 # Factory evidence (screenshots, test results)
 .evidence/
