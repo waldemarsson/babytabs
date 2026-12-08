@@ -53,9 +53,6 @@ struct TileGrid: View {
     let now: Date
     let vitaminDLate: Bool
     let pendingTile: TodayStore.TileAction?
-    /// Offline (PWA `TodayStatusPanel`): no starting a sleep, no one-tap dose.
-    let sleepDisabled: Bool
-    let vitaminDDisabled: Bool
     let actions: StatusCardActions
 
     var body: some View {
@@ -84,7 +81,6 @@ struct TileGrid: View {
                 tint: EventKind.sleep.tint,
                 filled: running,
                 pending: pendingTile == .sleep,
-                disabled: sleepDisabled,
                 action: actions.sleep
             )
             .accessibilityIdentifier("tile-sleep")
@@ -117,7 +113,6 @@ struct TileGrid: View {
                 tint: warning ? Theme.Colors.warning : EventKind.vitaminD.tint,
                 warning: warning,
                 pending: pendingTile == .vitaminD,
-                disabled: vitaminDDisabled,
                 // Taken has nothing to do: the card is inert, as in the PWA.
                 action: model.vitaminD == nil ? actions.vitaminD : nil
             )
@@ -410,8 +405,6 @@ struct QuickActionBar: View {
     let running: RunningSessions
     let vitaminDGiven: Bool
     let pending: TodayStore.TileAction?
-    let sleepDisabled: Bool
-    let vitaminDDisabled: Bool
     let action: (QuickActionKind) -> Void
 
     var body: some View {
@@ -435,7 +428,6 @@ struct QuickActionBar: View {
         case .vitaminD: (.vitaminD, "Vitamin D", "vitaminD", false, pending == .vitaminD)
         }
         let done = kind == .vitaminD && vitaminDGiven
-        let disabled = (kind == .sleep && sleepDisabled) || (kind == .vitaminD && vitaminDDisabled)
         return Button { action(kind) } label: {
             Group {
                 if busy {
@@ -443,7 +435,7 @@ struct QuickActionBar: View {
                 } else {
                     eventKind.image
                         .font(.system(size: 18, weight: .semibold))
-                        .foregroundStyle(eventKind.tint.opacity(done || disabled ? 0.4 : 1))
+                        .foregroundStyle(eventKind.tint.opacity(done ? 0.4 : 1))
                 }
             }
             .frame(maxWidth: .infinity, minHeight: 48)
@@ -459,7 +451,7 @@ struct QuickActionBar: View {
             .contentShape(.rect)
         }
         .buttonStyle(.plain)
-        .disabled(busy || done || disabled)
+        .disabled(busy || done)
         .accessibilityLabel(Text(name))
         .accessibilityValue(live ? Text("Running") : done ? Text("Given today") : Text(verbatim: ""))
         .accessibilityIdentifier("quickAction-\(id)")

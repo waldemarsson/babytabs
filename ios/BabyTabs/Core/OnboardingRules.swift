@@ -2,50 +2,21 @@ import Foundation
 
 /// Every screen the app can show; the router picks one.
 nonisolated enum Screen: Equatable, Sendable {
-    case launching, unreachable(APIError)
-    case signIn, name, household, join, addBaby, invite, home
+    case launching, name, addBaby, home
 }
 
-/// The pure decisions behind sign-in and onboarding, mirroring the PWA's `post-login.ts`, `auth.ts`
-/// and `BabyForm.svelte`.
+/// The pure decisions behind local onboarding and baby validation (`BabyForm.svelte`).
 nonisolated enum OnboardingRules {
-    static let loginCodeLength = 6
-    static let inviteCodeLength = 8
     /// The backend's `MaxDueDateOffsetDays` (`BabyEndpoints.TryValidateDueDate`).
     static let maxDueDateOffsetDays = 60
     /// The PWA's year list starts 20 years back.
     static let birthYearsBack = 20
 
-    /// Where a signed-in user belongs, in onboarding order: name, household, first baby, the app.
-    static func route(_ me: Me) -> Screen {
-        guard me.name != nil else { return .name }
-        guard let household = me.household else { return .household }
-        return household.babyCount > 0 ? .home : .addBaby
-    }
-
-    static func route(afterJoining household: Household) -> Screen {
-        household.babies.isEmpty ? .addBaby : .home
-    }
-
-    /// A code is six digits and nothing else, so anything else is formatting pasted along with it.
-    static func normalizeLoginCode(_ raw: String) -> String {
-        String(raw.filter(\.isASCIIDigit).prefix(loginCodeLength))
-    }
-
-    static func isCompleteLoginCode(_ code: String) -> Bool {
-        code.count == loginCodeLength && code.allSatisfy(\.isASCIIDigit)
-    }
-
-    /// The invite code's characters as typed or pasted: uppercased, ASCII letters and digits only,
-    /// at most eight. The dash is display, not content.
-    static func normalizeInviteCode(_ raw: String) -> String {
-        String(raw.uppercased().filter { $0.isASCII && ($0.isLetter || $0.isNumber) }.prefix(inviteCodeLength))
-    }
-
-    /// `XXXX-XXXX`, the shape the backend issues and matches; `nil` until all eight are there.
-    static func formattedInviteCode(_ characters: String) -> String? {
-        guard characters.count == inviteCodeLength else { return nil }
-        return "\(characters.prefix(4))-\(characters.suffix(4))"
+    /// Where the app belongs on launch or after a change: name, first baby, or Today.
+    static func route(caregiverName: String?, household: Household?) -> Screen {
+        guard caregiverName != nil else { return .name }
+        guard let household, !household.babies.isEmpty else { return .addBaby }
+        return .home
     }
 
     static func trimmedName(_ raw: String) -> String? {
@@ -53,7 +24,7 @@ nonisolated enum OnboardingRules {
         return name.isEmpty ? nil : name
     }
 
-    /// Today in Stockholm, the day the backend validates birth dates against.
+    /// Today in Stockholm, the day birth dates are validated against.
     static func today(at instant: Date = .now) -> String {
         AppTimeZone.appDateString(at: instant)
     }
@@ -87,8 +58,4 @@ nonisolated enum OnboardingRules {
         // Stockholm midnight is 1–2 hours off a UTC day boundary; rounding absorbs that and DST.
         return Int((start.timeIntervalSince1970 / 86_400).rounded())
     }
-}
-
-nonisolated private extension Character {
-    var isASCIIDigit: Bool { isASCII && isNumber }
 }

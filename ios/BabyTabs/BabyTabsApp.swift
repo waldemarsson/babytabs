@@ -3,33 +3,35 @@
 //  BabyTabs
 //
 
+import SwiftData
 import SwiftUI
 
 @main
 struct BabyTabsApp: App {
-    @State private var language: LanguageSetting
+    @State private var profile: LocalProfileStore
     @State private var session: AppSession
 
     init() {
-        #if DEBUG
-        // UI tests start each launch signed out without reinstalling the app.
-        if ProcessInfo.processInfo.arguments.contains("-babytabs-reset-session") {
-            for cookie in HTTPCookieStorage.shared.cookies(for: APIConfiguration.baseURL) ?? [] {
-                HTTPCookieStorage.shared.deleteCookie(cookie)
-            }
+        let container: ModelContainer
+        do {
+            container = try LocalModelContainer.make()
+        } catch {
+            // Fall back to an in-memory container if on-disk initialization ever fails.
+            container = try! LocalModelContainer.make(inMemory: true)
         }
+        #if DEBUG
+        LocalSeed.applyLaunchArguments(container: container)
         #endif
-        let language = LanguageSetting()
-        _language = State(initialValue: language)
-        _session = State(initialValue: AppSession(
-            client: APIClient(baseURL: APIConfiguration.baseURL), language: language, connectivity: .system()
-        ))
+        let profile = LocalProfileStore()
+        let store = LocalStore(container: container, profile: profile)
+        _profile = State(initialValue: profile)
+        _session = State(initialValue: AppSession(store: store, profile: profile))
     }
 
     var body: some Scene {
         WindowGroup {
-            RootView(session: session, language: language)
-                .environment(\.locale, language.locale)
+            RootView(session: session, language: profile.language)
+                .environment(\.locale, profile.language.locale)
                 // Dark is the only design; Info.plist's UIUserInterfaceStyle forces it for UIKit too.
                 .preferredColorScheme(.dark)
         }

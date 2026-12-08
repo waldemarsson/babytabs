@@ -2,72 +2,32 @@ import Foundation
 import Testing
 @testable import BabyTabs
 
-private func me(name: String? = "Someone", household: HouseholdSummary? = HouseholdSummary(id: UUID(), memberCount: 1, babyCount: 1)) -> Me {
-    Me(id: UUID(), email: "someone@example.com", name: name, language: "en", household: household)
-}
-
 private func household(babies: Int) -> Household {
-    Household(id: UUID(), inviteCode: "ABCD-EFGH", babies: (0..<babies).map {
+    Household(id: UUID(), inviteCode: "", babies: (0..<babies).map {
         Baby(id: UUID(), name: "Baby \($0)", birthDate: "2026-07-01", avatarColor: .sage)
     })
 }
 
-// AC8: the cases of frontend/src/lib/post-login.test.ts.
 struct RouteTests {
-    @Test func aUserWithoutANameGoesToTheNameStep() {
-        #expect(OnboardingRules.route(me(name: nil)) == .name)
+    @Test func missingCaregiverNameGoesToNameStep() {
+        #expect(OnboardingRules.route(caregiverName: nil, household: household(babies: 1)) == .name)
+        #expect(OnboardingRules.route(caregiverName: nil, household: nil) == .name)
     }
 
-    @Test func aNamedUserWithoutAHouseholdGoesToTheHouseholdStep() {
-        #expect(OnboardingRules.route(me(household: nil)) == .household)
+    @Test func namedCaregiverWithoutHouseholdGoesToAddBaby() {
+        #expect(OnboardingRules.route(caregiverName: "Alex", household: nil) == .addBaby)
     }
 
-    @Test func aHouseholdWithoutBabiesGoesToAddBaby() {
-        #expect(OnboardingRules.route(me(household: HouseholdSummary(id: UUID(), memberCount: 1, babyCount: 0))) == .addBaby)
+    @Test func householdWithoutBabiesGoesToAddBaby() {
+        #expect(OnboardingRules.route(caregiverName: "Alex", household: household(babies: 0)) == .addBaby)
     }
 
-    @Test func aFullyOnboardedUserGoesHome() {
-        #expect(OnboardingRules.route(me()) == .home)
-    }
-
-    @Test func theNameStepComesBeforeTheHouseholdStep() {
-        #expect(OnboardingRules.route(me(name: nil, household: nil)) == .name)
-    }
-
-    @Test func joiningAHouseholdWithABabyGoesHome() {
-        #expect(OnboardingRules.route(afterJoining: household(babies: 1)) == .home)
-    }
-
-    @Test func joiningAHouseholdWithoutBabiesGoesToAddBaby() {
-        #expect(OnboardingRules.route(afterJoining: household(babies: 0)) == .addBaby)
+    @Test func householdWithBabiesGoesHome() {
+        #expect(OnboardingRules.route(caregiverName: "Alex", household: household(babies: 1)) == .home)
     }
 }
 
-// AC9
 struct InputRuleTests {
-    @Test(arguments: [(" 123 456", "123456"), ("123-456", "123456"), ("abc123456789", "123456"), ("12", "12"), ("", "")])
-    func loginCodeKeepsTheFirstSixDigits(raw: String, expected: String) {
-        #expect(OnboardingRules.normalizeLoginCode(raw) == expected)
-    }
-
-    @Test(arguments: [("123456", true), ("12345", false), ("", false)])
-    func signInNeedsSixDigits(code: String, enabled: Bool) {
-        #expect(OnboardingRules.isCompleteLoginCode(code) == enabled)
-    }
-
-    @Test(arguments: [
-        ("abcd efgh", "ABCDEFGH"), ("abcd-efgh", "ABCDEFGH"), ("ABCDEFGH", "ABCDEFGH"),
-        (" ab cd ", "ABCD"), ("abcdefgh123", "ABCDEFGH"), ("åb-ç", "B"),
-    ])
-    func inviteCodeKeepsUppercaseLettersAndDigits(raw: String, expected: String) {
-        #expect(OnboardingRules.normalizeInviteCode(raw) == expected)
-    }
-
-    @Test func inviteCodeIsSentWithTheDashOnlyWhenComplete() {
-        #expect(OnboardingRules.formattedInviteCode(OnboardingRules.normalizeInviteCode("abcd efgh")) == "ABCD-EFGH")
-        #expect(OnboardingRules.formattedInviteCode("ABCDEFG") == nil)
-    }
-
     @Test(arguments: [("  Ann ", "Ann"), ("Ann", "Ann")])
     func namesAreTrimmed(raw: String, expected: String) {
         #expect(OnboardingRules.trimmedName(raw) == expected)
@@ -79,7 +39,6 @@ struct InputRuleTests {
     }
 }
 
-// AC9
 struct BabyDateRuleTests {
     private let today = "2026-12-04"
 

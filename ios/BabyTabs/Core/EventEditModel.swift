@@ -1,6 +1,35 @@
 import Foundation
 import Observation
 
+/// Partial update for editing an event. Every field is optional and a `nil` one leaves the stored
+/// value unchanged; `notes: ""` clears the note.
+nonisolated struct EventEdit: Encodable, Equatable, Sendable {
+    var startTime: Date?
+    var endTime: Date?
+    var notes: String?
+    var pee: Bool?
+    var poop: Bool?
+    var size: DiaperSize?
+    var amountMl: Int?
+    /// Replaces a completed breastfeed's segments wholesale.
+    var segments: [BreastSegment]?
+
+    var isEmpty: Bool { self == EventEdit() }
+
+    var patch: EventEditPatch {
+        EventEditPatch(
+            startTime: startTime,
+            endTime: endTime,
+            notes: notes,
+            pee: pee,
+            poop: poop,
+            diaperSize: size,
+            amountMl: amountMl,
+            segments: segments
+        )
+    }
+}
+
 // I6: editing and deleting a completed timeline entry (PWA `routes/log/{sleep,feed,diaper}/[eventId]`,
 // `log/feed/breastfeed/[eventId]`).
 
