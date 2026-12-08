@@ -11,6 +11,7 @@ protocol CloudSyncTransport: AnyObject {
     func enqueue(saves: [CKRecord.ID])
     func enqueue(saveZone: CKRecordZone.ID)
     func enqueue(deleteZone: CKRecordZone.ID)
+    func enqueue(deletes: [CKRecord.ID])
     func isPending(_ id: CKRecord.ID) -> Bool
     func sendChanges() async throws
     func fetchChanges() async throws
@@ -84,7 +85,12 @@ final class CloudSyncManager: CloudSyncTransportDelegate {
         }
         let wasActive = isActive
         if !(next == .available && status == .quotaExceeded) { status = next }
-        if isActive && !wasActive { enqueueUnsynced() }
+        if isActive && !wasActive {
+            // Also starts both engines (and their push subscriptions) and pulls what other
+            // devices changed, even when nothing local is waiting to upload.
+            enqueueUnsynced()
+            await syncNow()
+        }
     }
 
     /// Sends pending changes and fetches remote ones on both databases.
@@ -98,6 +104,14 @@ final class CloudSyncManager: CloudSyncTransportDelegate {
                 Self.log.error("Sync \(scope.rawValue, privacy: .public) failed: \(error.localizedDescription, privacy: .public)")
             }
         }
+    }
+
+    /// Back in the foreground: re-checks the account (it may have signed in or out in Settings)
+    /// and syncs. Becoming available already syncs, so that path doesn't sync twice.
+    func resume() async {
+        let wasActive = isActive
+        await refreshAccountStatus()
+        if wasActive && isActive { await syncNow() }
     }
 
     func syncPrivateNow() async throws {
@@ -115,8 +129,7 @@ final class CloudSyncManager: CloudSyncTransportDelegate {
                 let scope = CloudScope(rawValue: household.zoneScope) ?? .private
                 let zoneID = CloudRecordMapper.zoneID(for: household)
                 if household.deletedAt != nil {
-                    // Deleting the zone deletes everything in it and stops sharing it.
-                    transports[scope]?.enqueue(deleteZone: zoneID)
+                    removeFromCloud(zoneID: zoneID, scope: scope)
                     continue
                 }
                 if scope == .private, household.ckSystemFields == nil {
@@ -184,12 +197,14 @@ final class CloudSyncManager: CloudSyncTransportDelegate {
             setSystemFields(CloudRecordMapper.systemFields(of: record), for: record.recordID)
         }
         var quotaExceeded = false
+        var merged = false
         for (record, error) in failed {
             let id = record.recordID
             switch error.code {
             case .serverRecordChanged:
                 if let server = error.serverRecord {
                     reconcile(server: server, scope: scope, localPending: true)
+                    merged = true
                 }
             case .zoneNotFound, .userDeletedZone:
                 if scope == .private {
@@ -205,9 +220,15 @@ final class CloudSyncManager: CloudSyncTransportDelegate {
             case .quotaExceeded:
                 quotaExceeded = true
                 transports[scope]?.enqueue(saves: [id])
-            default:
-                Self.log.error("Save \(id.recordName, privacy: .public) failed: \(error.localizedDescription, privacy: .public)")
+            case .permissionFailure where scope == .shared:
+                // No longer allowed to write: the owner removed this caregiver.
+                removeHousehold(zoneID: id.zoneID, scope: scope)
+            case .networkFailure, .networkUnavailable, .serviceUnavailable, .requestRateLimited,
+                 .zoneBusy, .notAuthenticated, .accountTemporarilyUnavailable:
                 transports[scope]?.enqueue(saves: [id])
+            default:
+                // Permanent: retrying would fail the same way forever.
+                Self.log.error("Save \(id.recordName, privacy: .public) failed, dropped: \(error.localizedDescription, privacy: .public)")
             }
         }
         if quotaExceeded {
@@ -216,6 +237,7 @@ final class CloudSyncManager: CloudSyncTransportDelegate {
             status = .available
         }
         save()
+        if merged { onRemoteChange() }
     }
 
     func didDeleteZone(_ zoneID: CKRecordZone.ID, scope: CloudScope) {
@@ -302,9 +324,20 @@ final class CloudSyncManager: CloudSyncTransportDelegate {
     /// local copy is cleared. The owner's and other caregivers' data is untouched.
     func leaveSharedHousehold() {
         guard let household = try? store.activeHousehold(), household.zoneScope == CloudScope.shared.rawValue else { return }
-        transports[.shared]?.enqueue(deleteZone: CloudRecordMapper.zoneID(for: household))
+        removeFromCloud(zoneID: CloudRecordMapper.zoneID(for: household), scope: .shared)
         purgeHousehold(id: household.id)
         onRemoteChange()
+    }
+
+    /// The owner deletes the zone (everything in it, and the share). A caregiver can't delete the
+    /// owner's zone; deleting the zone-wide share record in their shared database leaves it.
+    private func removeFromCloud(zoneID: CKRecordZone.ID, scope: CloudScope) {
+        switch scope {
+        case .private:
+            transports[.private]?.enqueue(deleteZone: zoneID)
+        case .shared:
+            transports[.shared]?.enqueue(deletes: [CKRecord.ID(recordName: CKRecordNameZoneWideShare, zoneID: zoneID)])
+        }
     }
 
     private func removeHousehold(zoneID: CKRecordZone.ID, scope: CloudScope) {

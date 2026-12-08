@@ -19,9 +19,13 @@ struct CloudSharingTests {
         let baby = try owner.env.seedBaby(name: "Shared Baby")
         _ = try owner.store.logBottle(babyId: baby.id, amountMl: 80)
         await owner.sync()
-        let household = try owner.activeHousehold()
-        cloud.share(zone: household.zoneName, with: "Sam")
-        return (owner, CloudRecordMapper.zoneID(for: household))
+        return (owner, CloudRecordMapper.zoneID(for: try owner.activeHousehold()))
+    }
+
+    /// Tapping the invite: CloudKit adds the caregiver to the share, then the app takes it over.
+    private func accept(_ peer: SyncPeer, _ zoneID: CKRecordZone.ID, in cloud: InMemoryCloud) async {
+        cloud.share(zone: zoneID.zoneName, with: peer.name)
+        await peer.manager.handleAcceptedShare(zoneID: zoneID)
     }
 
     @Test func acceptingWithAnEmptyOwnHouseholdSwitchesAtOnce() async throws {
@@ -31,7 +35,7 @@ struct CloudSharingTests {
         let empty = try sam.store.createHousehold()
         await sam.sync()
 
-        await sam.manager.handleAcceptedShare(zoneID: zoneID)
+        await accept(sam, zoneID, in: cloud)
 
         #expect(sam.manager.pendingShareSwitch == nil)
         #expect(try sam.store.household()?.id == owner.store.household()?.id)
@@ -49,7 +53,7 @@ struct CloudSharingTests {
         let ownBaby = try sam.env.seedBaby(name: "Own Baby")
         let ownHousehold = try sam.activeHousehold().id
 
-        await sam.manager.handleAcceptedShare(zoneID: zoneID)
+        await accept(sam, zoneID, in: cloud)
 
         // Nothing switches until the user confirms.
         let sharedId = try owner.activeHousehold().id
@@ -70,7 +74,7 @@ struct CloudSharingTests {
         _ = try sam.env.seedBaby(name: "Own Baby")
         let ownHousehold = try sam.activeHousehold().id
 
-        await sam.manager.handleAcceptedShare(zoneID: zoneID)
+        await accept(sam, zoneID, in: cloud)
         sam.manager.declineShareSwitch()
 
         #expect(sam.manager.pendingShareSwitch == nil)
@@ -81,7 +85,7 @@ struct CloudSharingTests {
         let cloud = InMemoryCloud()
         let (owner, zoneID) = try await ownerWithShare(cloud)
         let sam = try await SyncPeer("Sam", cloud: cloud, now: now)
-        await sam.manager.handleAcceptedShare(zoneID: zoneID)
+        await accept(sam, zoneID, in: cloud)
         let recordsBefore = cloud.recordCount(zone: zoneID.zoneName)
 
         sam.manager.leaveSharedHousehold()
@@ -89,6 +93,8 @@ struct CloudSharingTests {
 
         #expect(try sam.store.household() == nil)
         #expect(try sam.store.context.fetch(FetchDescriptor<StoredEvent>()).isEmpty)
+        // Left by deleting the zone-wide share (a participant can't delete the owner's zone).
+        #expect(cloud.rejectedDeletes.isEmpty)
         #expect(!cloud.participants(zone: zoneID.zoneName).contains("Sam"))
         #expect(cloud.recordCount(zone: zoneID.zoneName) == recordsBefore)
         await owner.sync()
@@ -111,6 +117,7 @@ struct CloudSharingTests {
         let session = AppSession(store: env.store, profile: env.profile, sync: manager)
         await session.start()
 
+        cloud.share(zone: zoneID.zoneName, with: "Sam")
         await manager.handleAcceptedShare(zoneID: zoneID)
         #expect(session.screen == .home)
         #expect(session.isSharedHousehold)
@@ -125,7 +132,7 @@ struct CloudSharingTests {
         let cloud = InMemoryCloud()
         let (_, zoneID) = try await ownerWithShare(cloud)
         let sam = try await SyncPeer("Sam", cloud: cloud, now: now)
-        await sam.manager.handleAcceptedShare(zoneID: zoneID)
+        await accept(sam, zoneID, in: cloud)
         #expect(try sam.store.household() != nil)
 
         cloud.removeParticipant("Sam", zone: zoneID.zoneName)
@@ -140,7 +147,7 @@ struct CloudSharingTests {
         let cloud = InMemoryCloud()
         let (owner, zoneID) = try await ownerWithShare(cloud)
         let sam = try await SyncPeer("Sam", cloud: cloud, now: now)
-        await sam.manager.handleAcceptedShare(zoneID: zoneID)
+        await accept(sam, zoneID, in: cloud)
 
         try owner.store.deleteHousehold()
         await owner.sync()

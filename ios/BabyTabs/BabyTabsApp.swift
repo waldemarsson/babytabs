@@ -28,7 +28,7 @@ struct BabyTabsApp: App {
         #endif
         let profile = LocalProfileStore()
         let store = LocalStore(container: container, profile: profile)
-        let sync = CloudSyncManager.isDisabled ? nil : CloudSyncManager.live(store: store)
+        let sync = CloudSyncManager.isDisabled ? nil : CloudSyncManager.make(store: store)
         _profile = State(initialValue: profile)
         _session = State(initialValue: AppSession(store: store, profile: profile, sync: sync))
     }
@@ -45,7 +45,7 @@ struct BabyTabsApp: App {
                 }
         }
         .onChange(of: scenePhase) { _, phase in
-            if phase == .active, let sync = session.sync { Task { await sync.syncNow() } }
+            if phase == .active, let sync = session.sync { Task { await sync.resume() } }
         }
     }
 }

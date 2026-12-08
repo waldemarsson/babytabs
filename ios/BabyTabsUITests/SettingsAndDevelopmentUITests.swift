@@ -84,7 +84,8 @@ final class SettingsAndDevelopmentUITests: LocalUITestCase {
 
     /// Without an iCloud account the app keeps working locally and explains why sharing is off.
     func testHouseholdWithoutICloudAccount() {
-        let app = launch(locale: "en", mode: .seedSample, sync: true)
+        // A fixed status: CI simulators' iCloud daemon may never answer `accountStatus()`.
+        let app = launch(locale: "en", mode: .seedSample, sync: true, extraArguments: ["-babytabs-sync-status", "noAccount"])
         waitForHome(app, baby: "Freja")
 
         openSettings(app)

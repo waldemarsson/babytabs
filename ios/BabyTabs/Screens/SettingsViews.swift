@@ -240,7 +240,8 @@ private struct SharingSection: View {
                 .disabled(store.syncStatus != .available || store.preparingInvite)
                 .accessibilityIdentifier("inviteCaregiversButton")
             }
-            ForEach(caregivers, id: \.self) { name in
+            // Two caregivers can share a display name.
+            ForEach(Array(caregivers.enumerated()), id: \.offset) { _, name in
                 HStack(spacing: 12) {
                     InitialAvatar(name: name, size: 26)
                     Text(verbatim: name).foregroundStyle(Theme.Colors.textPrimary)

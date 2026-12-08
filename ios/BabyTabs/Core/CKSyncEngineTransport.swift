@@ -42,6 +42,10 @@ final class CKSyncEngineTransport: CloudSyncTransport, CKSyncEngineDelegate {
         engine.state.add(pendingDatabaseChanges: [.deleteZone(deleteZone)])
     }
 
+    func enqueue(deletes: [CKRecord.ID]) {
+        engine.state.add(pendingRecordZoneChanges: deletes.map { .deleteRecord($0) })
+    }
+
     func isPending(_ id: CKRecord.ID) -> Bool {
         engine.state.pendingRecordZoneChanges.contains(.saveRecord(id))
     }
@@ -82,8 +86,14 @@ final class CKSyncEngineTransport: CloudSyncTransport, CKSyncEngineDelegate {
             for failure in sent.failedZoneSaves {
                 Self.log.error("Zone save failed: \(failure.error.localizedDescription, privacy: .public)")
             }
-        case .willFetchChanges, .willFetchRecordZoneChanges, .didFetchRecordZoneChanges,
-             .didFetchChanges, .willSendChanges, .didSendChanges:
+        case .didFetchRecordZoneChanges(let fetched):
+            // A shared zone this caregiver lost access to can fail the fetch instead of arriving
+            // as a database deletion.
+            if scope == .shared, let error = fetched.error,
+               [.zoneNotFound, .userDeletedZone, .permissionFailure].contains(error.code) {
+                delegate?.didDeleteZone(fetched.zoneID, scope: scope)
+            }
+        case .willFetchChanges, .willFetchRecordZoneChanges, .didFetchChanges, .willSendChanges, .didSendChanges:
             break
         @unknown default:
             break

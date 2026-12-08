@@ -16,8 +16,9 @@ private func sharedPair(now: Date = instant("2026-07-15T08:00:00Z")) async throw
     let baby = try a.env.seedBaby(name: "Test Baby", birthDate: "2026-06-01")
     await a.sync()
     let household = try a.activeHousehold()
-    cloud.share(zone: household.zoneName, with: "Sam")
     let b = try await SyncPeer("Sam", cloud: cloud, now: now)
+    // Accepting the invite: CloudKit adds Sam to the share, then the app fetches it.
+    cloud.share(zone: household.zoneName, with: "Sam")
     await b.manager.handleAcceptedShare(zoneID: CloudRecordMapper.zoneID(for: household))
     return (cloud, a, b, baby)
 }
@@ -119,6 +120,71 @@ struct CloudSyncTwoPeerTests {
 
         let zone = try a.activeHousehold().zoneName
         #expect(cloud.recordCount(zone: zone) == 3)
+    }
+}
+
+/// Starting sync and coming back to the app.
+@MainActor
+struct CloudSyncLifecycleTests {
+    @Test func aNewDeviceFetchesExistingDataOnStart() async throws {
+        let cloud = InMemoryCloud()
+        let first = try await SyncPeer("Alex", cloud: cloud, now: instant("2026-07-15T08:00:00Z"))
+        _ = try first.env.seedBaby(name: "Test Baby")
+        await first.sync()
+
+        // A second iPhone on the same Apple ID, nothing local yet: starting sync alone pulls it in.
+        let second = try await SyncPeer("Alex", cloud: cloud, now: instant("2026-07-15T08:00:00Z"))
+        #expect(try second.store.household()?.babies.map(\.name) == ["Test Baby"])
+    }
+
+    @Test func signingInWhileAwayStartsSyncOnReturn() async throws {
+        let cloud = InMemoryCloud()
+        let peer = try await SyncPeer("Alex", cloud: cloud, now: instant("2026-07-15T08:00:00Z"), account: .noAccount)
+        _ = try peer.env.seedBaby()
+        #expect(peer.manager.status == .noAccount)
+
+        // Signs in to iCloud in iOS Settings, then returns to the app.
+        peer.account = .available
+        await peer.manager.resume()
+
+        #expect(peer.manager.status == .available)
+        #expect(cloud.recordCount(zone: try peer.activeHousehold().zoneName) == 2)
+    }
+
+    @Test func permanentSaveErrorsAreNotRetriedForever() async throws {
+        let (cloud, a, _, baby) = try await sharedPair()
+        cloud.failNextSave = CKError(.invalidArguments)
+        let bottle = try a.store.logBottle(babyId: baby.id, amountMl: 50)
+        await a.manager.syncNow()
+
+        let zoneID = CloudRecordMapper.zoneID(for: try a.activeHousehold())
+        #expect(!a.privateTransport.isPending(CKRecord.ID(recordName: "event-\(bottle.id)", zoneID: zoneID)))
+    }
+
+    @Test func transientSaveErrorsAreRetried() async throws {
+        let (cloud, a, b, baby) = try await sharedPair()
+        cloud.failNextSave = CKError(.networkFailure)
+        _ = try a.store.logBottle(babyId: baby.id, amountMl: 50)
+        await a.sync()
+        await b.sync()
+        #expect(try liveEvents(b, type: .bottle).count == 1)
+    }
+
+    @Test func aResolvedConflictRefreshesTheScreen() async throws {
+        let (_, a, b, baby) = try await sharedPair()
+        a.offline = true
+        b.offline = true
+        _ = try a.store.setLeapMark(babyId: baby.id, leapNumber: 3, mark: .inProgress)
+        b.advance(60)
+        _ = try b.store.setLeapMark(babyId: baby.id, leapNumber: 3, mark: .completed)
+        b.offline = false
+        await b.sync()
+        a.offline = false
+        // Only send: the conflict's merge alone must refresh the visible screen.
+        let before = a.remoteChanges
+        try await a.privateTransport.sendChanges()
+        #expect(a.remoteChanges > before)
+        #expect(try a.store.leapMarks(babyId: baby.id).map(\.mark) == [.completed])
     }
 }
 
@@ -229,6 +295,69 @@ struct CloudSyncConflictTests {
             } else {
                 Issue.record("\(peer.name) lost the feed")
             }
+        }
+    }
+
+    @Test func switchAfterAConcurrentFinishKeepsTheFeedRunning() async throws {
+        let start = instant("2026-07-15T08:00:00Z")
+        let (_, a, b, baby) = try await sharedPair(now: start)
+        let feed = try a.store.startBreast(babyId: baby.id, side: .left)
+        let feedId = UUID(uuidString: feed.eventId)!
+        await a.sync()
+        await b.sync()
+
+        a.offline = true
+        b.offline = true
+        a.advance(300)
+        _ = try a.store.finishBreast(eventId: feedId)
+        b.advance(400)
+        _ = try b.store.switchBreast(eventId: feedId)
+
+        a.offline = false
+        b.offline = false
+        await a.sync()
+        await b.sync()
+        await a.sync()
+
+        for peer in [a, b] {
+            let event = try #require(try liveEvents(peer, type: .breast).first)
+            let segments = try #require(LocalEventJSON.decode(BreastFeedPayload.self, from: event.dataJSON)?.segments)
+            // Never "finished" with an open segment: the later switch keeps it running.
+            #expect(event.endTime == nil)
+            #expect(segments == [
+                BreastSegment(side: .left, startedAt: start, endedAt: start.addingTimeInterval(300)),
+                BreastSegment(side: .right, startedAt: start.addingTimeInterval(400), endedAt: nil),
+            ])
+        }
+    }
+
+    @Test func finishAfterAConcurrentSwitchClosesEverything() async throws {
+        let start = instant("2026-07-15T08:00:00Z")
+        let (_, a, b, baby) = try await sharedPair(now: start)
+        let feed = try a.store.startBreast(babyId: baby.id, side: .left)
+        let feedId = UUID(uuidString: feed.eventId)!
+        await a.sync()
+        await b.sync()
+
+        a.offline = true
+        b.offline = true
+        b.advance(200)
+        _ = try b.store.switchBreast(eventId: feedId)
+        a.advance(300)
+        _ = try a.store.finishBreast(eventId: feedId)
+
+        a.offline = false
+        b.offline = false
+        await b.sync()
+        await a.sync()
+        await b.sync()
+
+        for peer in [a, b] {
+            let event = try #require(try liveEvents(peer, type: .breast).first)
+            let segments = try #require(LocalEventJSON.decode(BreastFeedPayload.self, from: event.dataJSON)?.segments)
+            #expect(event.endTime == start.addingTimeInterval(300))
+            #expect(segments.allSatisfy { $0.endedAt != nil })
+            #expect(segments.last == BreastSegment(side: .right, startedAt: start.addingTimeInterval(200), endedAt: start.addingTimeInterval(300)))
         }
     }
 

@@ -89,7 +89,9 @@ enum CloudConflictResolver {
         let recommended = (winner === local ? localPayload : serverPayload).recommendedStartSide
         merged[F.data] = LocalEventJSON.encode(BreastFeedPayload(segments: segments, recommendedStartSide: recommended))
         if let first = segments.first { merged[F.startTime] = first.startedAt }
-        let finished = local[F.endTime] != nil || server[F.endTime] != nil
+        // A segment still open (a switch or resume after the other device finished) keeps the
+        // feed running; a finished feed never has an open segment.
+        let finished = (local[F.endTime] != nil || server[F.endTime] != nil) && segments.allSatisfy { $0.endedAt != nil }
         merged[F.endTime] = finished ? segments.compactMap(\.endedAt).max() : nil
     }
 

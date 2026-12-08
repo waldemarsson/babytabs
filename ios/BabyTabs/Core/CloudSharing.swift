@@ -40,6 +40,17 @@ extension CloudSyncManager {
             || process.environment["XCTestConfigurationFilePath"] != nil
     }
 
+    /// Sync for this app run. Debug UI tests can fix the iCloud account status with
+    /// `-babytabs-sync-status noAccount`, because a test simulator's iCloud daemon may never answer.
+    static func make(store: LocalStore) -> CloudSyncManager {
+        #if DEBUG
+        if UserDefaults.standard.string(forKey: "babytabs-sync-status") == "noAccount" {
+            return CloudSyncManager(store: store, transports: [:], accountStatus: { .noAccount })
+        }
+        #endif
+        return live(store: store)
+    }
+
     /// A tapped invite link: joins the share, then switches to it (`handleAcceptedShare`).
     func acceptShare(_ metadata: CKShare.Metadata) async {
         guard let container else { return }
@@ -81,8 +92,10 @@ extension CloudSyncManager {
         let share = CKShare(recordZoneID: zoneID)
         share[CKShare.SystemFieldKey.title] = title
         share.publicPermission = .none
+        // UICloudSharingController needs the saved copy: it carries the URL and change tag.
         let (results, _) = try await database.modifyRecords(saving: [share], deleting: [])
-        if case .failure(let error) = results[share.recordID] { throw error }
-        return (share, container)
+        guard let result = results[share.recordID] else { throw CKError(.internalError) }
+        guard let saved = try result.get() as? CKShare else { throw CKError(.internalError) }
+        return (saved, container)
     }
 }
