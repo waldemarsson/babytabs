@@ -211,6 +211,22 @@ private func assertSane(_ p: SleepPrediction) {
         #expect(p.projectedBedtime != nil)
     }
 
+    @Test("a night that wasn't logged, or days with no logs, don't leak stale mornings into the fit", arguments: [1, 3])
+    func missedNights(gapDays: Int) throws {
+        let history = F.regularDays(before: today, count: 21)
+        let baseline = predict(history, at: F.at(today, "07:00"))
+        // Nothing logged from noon 10 days ago until the morning `gapDays` later: the naps after the
+        // gap follow a morning wake that is `gapDays` days old.
+        let gapDay = try AppTimeZone.addDays(-10, to: today)
+        let cut = F.at(gapDay, "12:00"), resume = F.at(try AppTimeZone.addDays(gapDays, to: gapDay), "06:30")
+        let gapped = history.filter { $0.start < cut || $0.start >= resume }
+        #expect(gapped.count < history.count)
+        let p = predict(gapped, at: F.at(today, "07:00"))
+        let mae = try #require(p.rollingMaeMinutes), base = try #require(baseline.rollingMaeMinutes)
+        #expect(mae <= base + 3, "MAE \(mae) vs \(base)")
+        #expect(abs(minutes(baseline.nextNap!.pointEstimate, p.nextNap!.pointEstimate)) <= 10)
+    }
+
     // MARK: AC5
 
     @Test("a running daytime nap is asleep with an expected wake and the rest of the day")
@@ -248,6 +264,16 @@ private func assertSane(_ p: SleepPrediction) {
         let wake = try #require(p.expectedWake)
         #expect(abs(minutes(F.at(next, "06:30"), wake.pointEstimate)) <= 15)
         #expect(p.nextNap == nil && p.remainingNaps.isEmpty)
+    }
+
+    @Test("any sleep still running after 22:00 is night sleep, even before a late usual bedtime")
+    func runningPastTen() throws {
+        // A late-schedule baby: up at 10:00, naps until 21:00, bedtime 01:30.
+        let naps = [("12:00", "13:00"), ("16:00", "17:00"), ("20:00", "21:00")]
+        let history = F.regularDays(before: today, count: 14, naps: naps, bedtime: "25:30", wake: "10:00")
+        let day = [F.sleep(today, "12:00", "13:00"), F.sleep(today, "16:00", "17:00"), F.sleep(today, "22:15", nil)]
+        let p = predict(history + day, at: F.at(today, "22:30"))
+        #expect(p.state == .nightSleep)
     }
 
     @Test("a sleep started after the night's waking continues the night")

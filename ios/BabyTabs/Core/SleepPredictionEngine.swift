@@ -153,7 +153,7 @@ nonisolated enum SleepPredictionEngine {
             let isNight = startMinute < 330
                 || planBefore.naps.isEmpty
                 || activeStart >= planBefore.bedtime.pointEstimate - 1.5
-                || (nowH >= tenPm && activeStart < tenPm)
+                || nowH >= tenPm
             let sAtStart = before.pressure(at: activeStart, model: model)
             if isNight {
                 result.state = .nightSleep
@@ -349,11 +349,15 @@ nonisolated enum SleepPredictionEngine {
                     if onset < 720 { onset += 1440 }
                     bedtimes.append((onset - 720, weight))
                 }
-                let dayEnd = k + 1 < nights.count ? nights[k + 1].onset : nil
+                // A day lasts at most `maxDay` from its morning: after a night that wasn't logged
+                // (or days without logs) the next naps would otherwise follow a stale morning.
+                let nextOnset = k + 1 < nights.count ? nights[k + 1].onset : nil
+                let dayEnd = nextOnset.flatMap { $0 - night.wake < Self.maxDay ? $0 : nil }
                 var prevEnd = night.wake, prevBlock = night.lastPiece, napCount = 0
                 for j in (night.lastPiece + 1)..<blocks.count where !nightPiece[j] {
                     let b = blocks[j]
-                    if let dayEnd, b.start >= dayEnd { break }
+                    if let nextOnset, b.start >= nextOnset { break }
+                    if b.start - night.wake >= Self.maxDay { break }
                     let wake = b.start - prevEnd
                     if wake <= maxWake {
                         observations.append(Observation(wakeBlock: prevBlock, morningWake: night.wake, wakeStart: prevEnd, observed: wake, daysAgo: daysAgo, weight: weight))
@@ -389,8 +393,11 @@ nonisolated enum SleepPredictionEngine {
 
         /// The morning wake that starts the day containing `time`, if one was logged in the last 20 h.
         func morningWake(before time: Double) -> Double? {
-            nights.last { $0.wake <= time && time - $0.wake < 20 }?.wake
+            nights.last { $0.wake <= time && time - $0.wake < Self.maxDay }?.wake
         }
+
+        /// Hours after a morning wake that can still belong to its day.
+        static let maxDay = 20.0
 
         static func quantiles(_ values: [(Double, Double)]) -> (p25: Double, median: Double, p75: Double, iqr: Double)? {
             guard !values.isEmpty else { return nil }
