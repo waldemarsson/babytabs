@@ -52,6 +52,7 @@ struct TileGrid: View {
     let format: TodayFormat
     let now: Date
     let vitaminDLate: Bool
+    let missedVitaminDYesterday: Bool
     let pendingTile: TodayStore.TileAction?
     let actions: StatusCardActions
 
@@ -108,7 +109,7 @@ struct TileGrid: View {
             let warning = model.vitaminD == nil && vitaminDLate
             StatusCard(
                 kindName: "Vitamin D",
-                status: format.vitaminDTile(model.vitaminD, pending: pendingTile == .vitaminD),
+                status: format.vitaminDTile(model.vitaminD, pending: pendingTile == .vitaminD, missedYesterday: missedVitaminDYesterday),
                 icon: EventKind.vitaminD.image,
                 tint: warning ? Theme.Colors.warning : EventKind.vitaminD.tint,
                 warning: warning,

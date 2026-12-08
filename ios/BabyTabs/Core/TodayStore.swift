@@ -25,6 +25,8 @@ final class TodayStore {
     private(set) var pendingTile: TileAction?
     /// The last tile action's failure, shown under the grid.
     private(set) var tileError: FlowError?
+    /// Yesterday had logged events without a Vitamin D dose, and today's dose is still untaken.
+    private(set) var missedVitaminDYesterday = false
 
     enum TileAction: Equatable { case sleep, vitaminD }
 
@@ -227,7 +229,20 @@ final class TodayStore {
             let date = selectedDate
             let (today, events) = try await session.loadDay(babyId: baby.id, date: date)
             guard mine == generation else { return }
-            content = .loaded(TodayRules.buildTodayViewModel(today: today, events: events, fetchedAt: fetchedAt, date: date))
+            let viewModel = TodayRules.buildTodayViewModel(today: today, events: events, fetchedAt: fetchedAt, date: date)
+            if followsToday, let yesterday = try? AppTimeZone.previousDateString(date) {
+                let yesterdayRaw = (try? await session.loadEvents(babyId: baby.id, date: yesterday)) ?? []
+                let yesterdayTimeline = yesterdayRaw.map(TodayRules.timelineEvent)
+                missedVitaminDYesterday = TodayRules.missedVitaminDYesterday(
+                    viewModel.vitaminD,
+                    yesterdayEvents: yesterdayTimeline,
+                    yesterdayDate: yesterday,
+                    preferences: preferences
+                )
+            } else {
+                missedVitaminDYesterday = false
+            }
+            content = .loaded(viewModel)
             dayEvents = events
             lastFetchedAt = fetchedAt
         } catch {

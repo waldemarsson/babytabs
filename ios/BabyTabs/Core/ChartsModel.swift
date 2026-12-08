@@ -78,3 +78,73 @@ final class ChartsModel {
     private var histories: [Tab: History] = [:]
     @ObservationIgnored private var requestIds: [Tab: Int] = [:]
 }
+
+/// Edit and delete state for an existing weight entry.
+@Observable
+final class WeightEditModel {
+    enum Action: Equatable { case save, delete }
+
+    let original: Weight
+    var gramsText: String
+    var date: Date
+    var notes: String
+    private(set) var pending: Action?
+    private(set) var error: FlowError?
+    private(set) var finished = false
+
+    @ObservationIgnored private let session: AppSession
+
+    init(session: AppSession, weight: Weight) {
+        self.session = session
+        self.original = weight
+        self.gramsText = String(weight.grams)
+        self.date = (try? AppTimeZone.dayRange(weight.measuredOn).start) ?? .now
+        self.notes = weight.notes ?? ""
+    }
+
+    var measuredOnString: String {
+        AppTimeZone.appDateString(at: date)
+    }
+
+    var trimmedNotes: String {
+        notes.trimmingCharacters(in: .whitespacesAndNewlines)
+    }
+
+    var canSave: Bool {
+        guard pending == nil, let grams = WeightRules.grams(gramsText) else { return false }
+        return grams != original.grams
+            || measuredOnString != original.measuredOn
+            || trimmedNotes != (original.notes ?? "")
+    }
+
+    func save() async {
+        guard canSave, let grams = WeightRules.grams(gramsText) else { return }
+        pending = .save
+        error = nil
+        let nextGrams = grams != original.grams ? grams : nil
+        let nextDate = measuredOnString != original.measuredOn ? measuredOnString : nil
+        let nextNotes = trimmedNotes != (original.notes ?? "") ? trimmedNotes : nil
+        do throws(FlowError) {
+            _ = try await session.editWeight(eventId: original.id, measuredOn: nextDate, grams: nextGrams, notes: nextNotes)
+            finished = true
+        } catch .eventGone {
+            finished = true
+        } catch {
+            self.error = error
+        }
+        pending = nil
+    }
+
+    func delete() async {
+        guard pending == nil else { return }
+        pending = .delete
+        error = nil
+        do throws(FlowError) {
+            try await session.deleteWeight(eventId: original.id)
+            finished = true
+        } catch {
+            self.error = error
+        }
+        pending = nil
+    }
+}

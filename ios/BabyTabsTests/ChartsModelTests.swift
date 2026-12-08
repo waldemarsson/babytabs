@@ -79,4 +79,30 @@ struct ChartsModelTests {
         }
         #expect(days.count == 7)
     }
+
+    @Test func weightEditModelUpdatesAndDeletesWeightInLocalStore() async throws {
+        let env = try LocalTestEnv(now: { now })
+        let baby = try env.seedBaby(birthDate: "2026-06-01")
+        let weight = try env.store.logWeight(babyId: baby.id, measuredOn: "2026-07-10", grams: 4200, notes: "Morning")
+
+        let edit = WeightEditModel(session: env.session, weight: weight)
+        #expect(!edit.canSave)
+
+        edit.gramsText = "4350"
+        edit.notes = "After feed"
+        #expect(edit.canSave)
+
+        await edit.save()
+        #expect(edit.finished)
+        #expect(edit.error == nil)
+        let updated = try env.store.weights(babyId: baby.id)
+        #expect(updated.count == 1)
+        #expect(updated.first?.grams == 4350)
+        #expect(updated.first?.notes == "After feed")
+
+        let deleteModel = WeightEditModel(session: env.session, weight: try #require(updated.first))
+        await deleteModel.delete()
+        #expect(deleteModel.finished)
+        #expect(try env.store.weights(babyId: baby.id).isEmpty)
+    }
 }

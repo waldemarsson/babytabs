@@ -109,4 +109,21 @@ struct TodayStoreTests {
         #expect(store.dayEvents.isEmpty)
         #expect(store.deleteError == nil)
     }
+
+    @Test func missedVitaminDYesterdayTrueWhenYesterdayLoggedWithoutDose() async throws {
+        let env = try LocalTestEnv(now: { baseNow })
+        let baby = try env.seedBaby(birthDate: "2026-06-01")
+        _ = try env.store.logBottle(babyId: baby.id, amountMl: 90, fedAt: APIDate.parse("2026-07-29T10:00:00Z")!)
+
+        let store = TodayStore(session: env.session, defaults: env.defaults, clock: { baseNow })
+        await store.start()
+        #expect(store.missedVitaminDYesterday == true)
+
+        let tile = TodayFormat(language: "en").vitaminDTile(nil, missedYesterday: store.missedVitaminDYesterday)
+        #expect(tile.meta == "Missed yesterday")
+
+        // Logging today's Vitamin D clears the missed-yesterday note.
+        await store.logVitaminD()
+        #expect(store.missedVitaminDYesterday == false)
+    }
 }

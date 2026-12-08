@@ -13,6 +13,7 @@ struct ChartsView: View {
 
     @State private var model: ChartsModel
     @State private var loggingWeight = false
+    @State private var editingWeight: Weight?
 
     init(store: TodayStore, format: TodayFormat, baby: Baby) {
         self.store = store
@@ -66,6 +67,12 @@ struct ChartsView: View {
                 .accessibilityElement(children: .contain)
                 .accessibilityIdentifier("logWeightSheet")
         }
+        .sheet(item: $editingWeight, onDismiss: { Task { await model.loadWeights() } }) { weight in
+            EditWeightView(session: store.session, format: format, baby: baby, weight: weight)
+                .fittedSheet()
+                .accessibilityElement(children: .contain)
+                .accessibilityIdentifier("editWeightSheet")
+        }
         .onAppear { Task { await model.loadWeights() } }
         .task(id: model.tab) { await model.loadHistory(model.tab) }
     }
@@ -113,32 +120,36 @@ struct ChartsView: View {
     }
 
     private func weightRow(_ row: WeightRow) -> some View {
-        HStack(spacing: 10) {
-            VStack(alignment: .leading, spacing: 2) {
-                Text(verbatim: ChartDate.long(row.weight.measuredOn, language: format.language))
-                    .font(Theme.Fonts.row.weight(.semibold))
-                    .foregroundStyle(Theme.Colors.textPrimary)
-                if let age = format.babyAge(birthDate: baby.birthDate, on: row.weight.measuredOn) {
-                    Text(verbatim: age)
-                        .font(Theme.Fonts.rowTime)
-                        .foregroundStyle(Theme.Colors.textSecondary)
+        Button { editingWeight = row.weight } label: {
+            HStack(spacing: 10) {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(verbatim: ChartDate.long(row.weight.measuredOn, language: format.language))
+                        .font(Theme.Fonts.row.weight(.semibold))
+                        .foregroundStyle(Theme.Colors.textPrimary)
+                    if let age = format.babyAge(birthDate: baby.birthDate, on: row.weight.measuredOn) {
+                        Text(verbatim: age)
+                            .font(Theme.Fonts.rowTime)
+                            .foregroundStyle(Theme.Colors.textSecondary)
+                    }
+                }
+                Spacer(minLength: 0)
+                Text(verbatim: format.grams(row.weight.grams))
+                    .font(Theme.Fonts.secondary)
+                    .foregroundStyle(Theme.Colors.textSecondary)
+                if let delta = row.deltaGrams {
+                    // Peach, not danger: a lighter reading is worth noticing but isn't an error.
+                    Text(verbatim: format.weightDelta(delta))
+                        .font(Theme.Fonts.secondary.weight(.bold))
+                        .foregroundStyle(delta < 0 ? Theme.Colors.peach : Theme.Colors.sage)
+                        .frame(minWidth: 64, alignment: .trailing)
                 }
             }
-            Spacer(minLength: 0)
-            Text(verbatim: format.grams(row.weight.grams))
-                .font(Theme.Fonts.secondary)
-                .foregroundStyle(Theme.Colors.textSecondary)
-            if let delta = row.deltaGrams {
-                // Peach, not danger: a lighter reading is worth noticing but isn't an error.
-                Text(verbatim: format.weightDelta(delta))
-                    .font(Theme.Fonts.secondary.weight(.bold))
-                    .foregroundStyle(delta < 0 ? Theme.Colors.peach : Theme.Colors.sage)
-                    .frame(minWidth: 64, alignment: .trailing)
-            }
+            .padding(.horizontal, 16)
+            .padding(.vertical, 14)
+            .background(Theme.Colors.surface, in: .rect(cornerRadius: Theme.Radius.card))
+            .contentShape(.rect)
         }
-        .padding(.horizontal, 16)
-        .padding(.vertical, 14)
-        .background(Theme.Colors.surface, in: .rect(cornerRadius: Theme.Radius.card))
+        .buttonStyle(.plain)
         .accessibilityElement(children: .combine)
         .accessibilityIdentifier("weightRow")
     }
@@ -429,6 +440,82 @@ struct LogWeightView: View {
     }
 
     /// Birth date … today, in Stockholm.
+    private var pickableDates: ClosedRange<Date> {
+        let now = Date()
+        let birth = (try? AppTimeZone.dayRange(baby.birthDate).start) ?? now
+        return min(birth, now)...now
+    }
+}
+
+// MARK: Edit weight
+
+/// Edit or delete a logged weight entry (mirrors `frontend/src/routes/charts/weight/[weightId]/+page.svelte`).
+struct EditWeightView: View {
+    let format: TodayFormat
+    let baby: Baby
+
+    @State private var model: WeightEditModel
+    @State private var confirmingDelete = false
+    @Environment(\.dismiss) private var dismiss
+
+    private static let stockholm = TimeZone(identifier: AppTimeZone.id)!
+
+    init(session: AppSession, format: TodayFormat, baby: Baby, weight: Weight) {
+        self.format = format
+        self.baby = baby
+        _model = State(initialValue: WeightEditModel(session: session, weight: weight))
+    }
+
+    var body: some View {
+        VStack(spacing: 14) {
+            SheetHeader(image: Image(systemName: "scalemass"), tint: Theme.Colors.sage, title: "Edit weight", subtitle: Text(verbatim: baby.name))
+            TextField(text: $model.gramsText, prompt: Text("Weight (g)").foregroundStyle(Theme.Colors.textTertiary)) { Text("Weight (g)") }
+                .keyboardType(.numberPad)
+                .disabled(model.pending != nil)
+                .onChange(of: model.gramsText) { _, text in
+                    let clean = WeightRules.sanitize(text)
+                    if clean != text { model.gramsText = clean }
+                }
+                .fieldBackground()
+                .accessibilityIdentifier("gramsField")
+            DatePicker("Date", selection: $model.date, in: pickableDates, displayedComponents: .date)
+                .environment(\.timeZone, Self.stockholm)
+                .disabled(model.pending != nil)
+                .accessibilityIdentifier("weightDatePicker")
+                .fieldBackground()
+            TextField(text: $model.notes, prompt: Text("Note").foregroundStyle(Theme.Colors.textTertiary)) { Text("Note") }
+                .disabled(model.pending != nil)
+                .fieldBackground()
+                .accessibilityIdentifier("weightNoteField")
+            ErrorText(error: model.error)
+            Button {
+                Task { await model.save() }
+            } label: {
+                PendingLabel(title: "Save", pending: model.pending == .save)
+            }
+            .buttonStyle(PrimaryButtonStyle())
+            .disabled(!model.canSave)
+            .accessibilityIdentifier("saveWeightButton")
+            Button(role: .destructive) {
+                confirmingDelete = true
+            } label: {
+                PendingLabel(title: "Delete weight", pending: model.pending == .delete, tint: Theme.Colors.danger)
+            }
+            .buttonStyle(TextActionStyle(tint: Theme.Colors.danger))
+            .disabled(model.pending != nil)
+            .accessibilityIdentifier("deleteWeightButton")
+        }
+        .interactiveDismissDisabled(model.pending != nil)
+        .onChange(of: model.finished) { _, finished in
+            if finished { dismiss() }
+        }
+        .alert("Delete this weight? This cannot be undone.", isPresented: $confirmingDelete) {
+            Button("Delete weight", role: .destructive) { Task { await model.delete() } }
+                .accessibilityIdentifier("confirmDeleteWeightButton")
+            Button("Cancel", role: .cancel) {}
+        }
+    }
+
     private var pickableDates: ClosedRange<Date> {
         let now = Date()
         let birth = (try? AppTimeZone.dayRange(baby.birthDate).start) ?? now

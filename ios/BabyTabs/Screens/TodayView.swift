@@ -50,7 +50,9 @@ struct TodayView: View {
                         }
                         if store.followsToday, case .loaded(let model) = store.content {
                             TileGrid(
-                                kinds: tileKinds(model), model: model, format: format, now: now, vitaminDLate: vitaminDLate(model),
+                                kinds: tileKinds(model), model: model, format: format, now: now,
+                                vitaminDLate: vitaminDLate(model),
+                                missedVitaminDYesterday: store.missedVitaminDYesterday,
                                 pendingTile: store.pendingTile,
                                 actions: cardActions(model)
                             )

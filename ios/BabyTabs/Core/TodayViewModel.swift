@@ -347,7 +347,7 @@ nonisolated enum TodayRules {
         }
     }
 
-    private static func timelineEvent(_ event: EventResponse) -> TimelineEvent {
+    static func timelineEvent(_ event: EventResponse) -> TimelineEvent {
         let detail: EventDetail
         var running = false
         switch event.detail {
