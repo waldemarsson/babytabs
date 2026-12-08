@@ -366,6 +366,14 @@ final class AppSession {
         }
     }
 
+    func sleepIntervalsForPrediction(babyId: UUID, asOf: Date) async throws(FlowError) -> [SleepInterval] {
+        do {
+            return try store.sleepIntervalsForPrediction(babyId: babyId, asOf: asOf)
+        } catch {
+            throw FlowError.general(error)
+        }
+    }
+
     // MARK: - Development Leaps
 
     func leapMarks(babyId: UUID) async throws(FlowError) -> [LeapMarkRecord] {
