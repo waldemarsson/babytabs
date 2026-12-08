@@ -7,7 +7,7 @@ final class E2ESleepTests: E2ETestCase {
 
     // AC1, AC2, AC7 (E4, E5). Born yesterday: half an hour ago is always allowed, two days ago
     // never.
-    func testTileAndRunningSleepScreen() async throws {
+    func testTileBarAndSleepDrawer() async throws {
         waitOutMidnightIfClose()
         let email = uniqueEmail("sleep")
         let api = API(baseURL: apiURL)
@@ -17,37 +17,43 @@ final class E2ESleepTests: E2ETestCase {
         let app = launch()
         try signInToToday(app, email: email, baby: "Nova")
 
-        // AC1: one tap starts, a second stops.
+        // AC1 (SWF-25 AC5): one tap starts; the card fills, the row is LIVE, a tap opens the drawer.
         let tile = app.buttons["tile-sleep"]
-        let hero = app.descendants(matching: .any)["sleepHero"]
+        let runningRow = app.buttons["runningSleepRow"]
+        let stop = app.buttons["stopSleepButton"]
         XCTAssertTrue(tile.waitForExistence(timeout: 10))
         tile.tap()
-        XCTAssertTrue(hero.waitForExistence(timeout: 10), "no sleep hero after start")
-        XCTAssertTrue(hero.label.contains("Nova is sleeping"), hero.label)
+        XCTAssertTrue(runningRow.waitForExistence(timeout: 10), "no running row after start")
+        XCTAssertTrue(runningRow.label.contains("LIVE"), runningRow.label)
         XCTAssertTrue(tile.label.contains("Asleep"), tile.label)
         shot(app, "ac1-running")
         tile.tap()
-        XCTAssertTrue(hero.waitForNonExistence(timeout: 10), "hero still there after stop")
+        XCTAssertTrue(stop.waitForExistence(timeout: 10), "the running card didn't open the drawer")
+        shot(app, "ac1-drawer")
+        stop.tap()
+        XCTAssertTrue(app.staticTexts["savedTitle"].waitForExistence(timeout: 10), "no Saved confirmation")
+        XCTAssertTrue(runningRow.waitForNonExistence(timeout: 10), "row still running after stop")
         XCTAssertTrue(app.descendants(matching: .any)["timeline"].waitForExistence(timeout: 10), "no finished sleep row")
-        XCTAssertTrue(tile.label.contains("Awake"), tile.label)
+        XCTAssertTrue(waitFor(tile, "label CONTAINS %@", "Awake"), tile.label)
         shot(app, "ac1-stopped")
 
-        // AC2: the hero and the running row both open the screen.
-        tile.tap()
-        XCTAssertTrue(hero.waitForExistence(timeout: 10))
-        hero.tap()
-        let stop = app.buttons["stopSleepButton"]
-        XCTAssertTrue(stop.waitForExistence(timeout: 10), "hero didn't open the running sleep")
-        shot(app, "ac2-running-screen")
-        app.navigationBars.buttons.firstMatch.tap()
-        // Back to back with the first sleep, so it sits in a group: expand it.
+        // AC2: the bar starts in one tap and opens the drawer while it runs; closing the drawer
+        // leaves the sleep running; the LIVE row opens it too.
+        let bar = app.buttons["quickAction-sleep"]
+        bar.tap()
+        // Back to back with the first sleep, so it may sit in a group: expand it.
         let group = app.buttons["sleepGroup"]
         if group.waitForExistence(timeout: 5) { group.tap() }
-        let runningRow = app.buttons["runningSleepRow"]
-        XCTAssertTrue(runningRow.waitForExistence(timeout: 10), "no running row")
+        XCTAssertTrue(runningRow.waitForExistence(timeout: 10), "the bar didn't start a sleep")
+        bar.tap()
+        XCTAssertTrue(stop.waitForExistence(timeout: 10), "the bar didn't open the drawer")
+        shot(app, "ac2-running-screen")
+        dismissSheet(app)
+        XCTAssertTrue(stop.waitForNonExistence(timeout: 10), "drawer didn't close")
+        XCTAssertTrue(runningRow.waitForExistence(timeout: 10), "closing the drawer stopped the sleep")
         shot(app, "ac2-running-row")
         runningRow.tap()
-        XCTAssertTrue(stop.waitForExistence(timeout: 10), "running row didn't open the running sleep")
+        XCTAssertTrue(stop.waitForExistence(timeout: 10), "running row didn't open the drawer")
 
         // Early in a minute, so "Started 30 min ago" doesn't round to 31 by the time it shows.
         waitForSecond(below: 5)
@@ -83,15 +89,14 @@ final class E2ESleepTests: E2ETestCase {
         shot(app, "e5-before-birth")
         app.buttons["cancelStartButton"].tap()
 
-        // Stop → Saved → Today.
+        // Stop → Saved → the drawer closes on Today.
         stop.tap()
         let saved = app.staticTexts["savedTitle"]
         XCTAssertTrue(saved.waitForExistence(timeout: 10), "no Saved confirmation")
         shot(app, "ac2-saved")
         XCTAssertEqual(saved.label, "Nap logged")
         XCTAssertTrue(app.staticTexts["savedSubtitle"].label.contains("–"), app.staticTexts["savedSubtitle"].label)
-        XCTAssertTrue(tile.waitForExistence(timeout: 10), "didn't return to Today")
-        XCTAssertTrue(hero.waitForNonExistence(timeout: 10))
+        XCTAssertTrue(saved.waitForNonExistence(timeout: 10), "drawer didn't close")
         XCTAssertFalse(app.buttons["runningSleepRow"].exists)
         shot(app, "ac2-today")
     }
@@ -106,50 +111,64 @@ final class E2ESleepTests: E2ETestCase {
         let app = launch()
         try signInToToday(app, email: email, baby: "Elsa")
         let tile = app.buttons["tile-sleep"]
-        let hero = app.descendants(matching: .any)["sleepHero"]
-        let error = app.staticTexts["errorMessage"]
+        let running = app.buttons["runningSleepRow"]
+        let stop = app.buttons["stopSleepButton"]
+        // Today's error sits under the cards; the drawer has its own.
+        let error = app.staticTexts["errorMessage"].firstMatch
+        let drawerError = app.descendants(matching: .any)["runningDrawer"].staticTexts["errorMessage"]
         XCTAssertTrue(tile.waitForExistence(timeout: 10))
 
         // AC3: started elsewhere, shown after a pull, stopped here, ended for both.
         _ = try await api.startSleep(babyId: elsa)
         pullToRefresh(app)
-        XCTAssertTrue(hero.waitForExistence(timeout: 15), "API sleep not shown as running")
+        XCTAssertTrue(running.waitForExistence(timeout: 15), "API sleep not shown as running")
         shot(app, "ac3-running-from-api")
         tile.tap()
-        XCTAssertTrue(hero.waitForNonExistence(timeout: 10))
+        XCTAssertTrue(stop.waitForExistence(timeout: 10))
+        stop.tap()
+        XCTAssertTrue(running.waitForNonExistence(timeout: 10))
         let lastSleep = try await api.today(babyId: elsa)["lastSleep"] as? [String: Any]
         XCTAssertEqual(lastSleep?["isActive"] as? Bool, false)
         XCTAssertNotNil(lastSleep?["endedAt"] as? String)
+        XCTAssertTrue(app.staticTexts["savedTitle"].waitForNonExistence(timeout: 10), "drawer didn't close")
         shot(app, "ac3-stopped-in-app")
 
-        // E1: Today is stale; the start conflicts and Today catches up.
+        // E1: Today is stale; the one-tap start conflicts and Today catches up.
         let elsewhere = try await api.startSleep(babyId: elsa)
         tile.tap()
         XCTAssertTrue(error.waitForExistence(timeout: 10))
         XCTAssertEqual(error.label, "A sleep is already running.")
-        XCTAssertTrue(hero.waitForExistence(timeout: 10), "Today didn't refresh to the running sleep")
+        // Back to back with the sleep above, so its row may sit in a collapsed group: read the card.
+        XCTAssertTrue(waitFor(tile, "label CONTAINS %@", "Asleep"), "Today didn't refresh to the running sleep")
         shot(app, "e1-already-running")
 
-        // E2: stopped elsewhere while Today shows it running.
-        try await api.stopSleep(eventId: elsewhere)
+        // E2: stopped elsewhere while the drawer is open.
         tile.tap()
-        XCTAssertTrue(app.staticTexts["This sleep has already been stopped."].waitForExistence(timeout: 10))
-        XCTAssertTrue(hero.waitForNonExistence(timeout: 10), "Today didn't refresh after E2")
+        XCTAssertTrue(stop.waitForExistence(timeout: 10))
+        try await api.stopSleep(eventId: elsewhere)
+        stop.tap()
+        XCTAssertTrue(drawerError.waitForExistence(timeout: 10))
+        XCTAssertEqual(drawerError.label, "This sleep has already been stopped.")
         shot(app, "e2-already-stopped")
+        dismissSheet(app)
+        XCTAssertTrue(waitFor(tile, "label CONTAINS %@", "Awake"), "Today didn't refresh after E2")
 
-        // E3: deleted elsewhere while the running-sleep screen is open.
+        // E3: deleted elsewhere while the drawer is open.
         let deleted = try await api.startSleep(babyId: elsa)
         pullToRefresh(app)
-        XCTAssertTrue(hero.waitForExistence(timeout: 15))
-        hero.tap()
-        let stop = app.buttons["stopSleepButton"]
+        XCTAssertTrue(waitFor(tile, "label CONTAINS %@", "Asleep"))
+        tile.tap()
         XCTAssertTrue(stop.waitForExistence(timeout: 10))
         try await api.deleteEvent(deleted)
         stop.tap()
-        XCTAssertTrue(error.waitForExistence(timeout: 10))
-        XCTAssertEqual(error.label, "This sleep no longer exists.")
+        XCTAssertTrue(drawerError.waitForExistence(timeout: 10))
+        XCTAssertEqual(drawerError.label, "This sleep no longer exists.")
         XCTAssertTrue(stop.isHittable)
         shot(app, "e3-sleep-gone")
+    }
+
+    private func waitFor(_ element: XCUIElement, _ format: String, _ argument: String) -> Bool {
+        XCTWaiter().wait(for: [XCTNSPredicateExpectation(predicate: NSPredicate(format: format, argument), object: element)], timeout: 10) == .completed
     }
 
     // MARK: Helpers
@@ -198,7 +217,9 @@ final class E2ESleepTests: E2ETestCase {
         formatter.timeZone = Self.stockholm
         formatter.dateFormat = "MMM d"
         let day = formatter.string(from: date)
-        wheels.element(boundBy: 0).adjust(toPickerWheelValue: day)
+        // Already on today: adjusting from "Today" to "Dec 6" overshoots a day in the drawer.
+        let onToday = wheels.element(boundBy: 0).value as? String == "Today" && calendar.isDate(date, inSameDayAs: Date())
+        if !onToday { wheels.element(boundBy: 0).adjust(toPickerWheelValue: day) }
         if wheels.count == 4 {
             wheels.element(boundBy: 1).adjust(toPickerWheelValue: String(hour % 12 == 0 ? 12 : hour % 12))
             wheels.element(boundBy: 2).adjust(toPickerWheelValue: String(format: "%02d", minute))

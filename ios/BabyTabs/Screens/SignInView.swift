@@ -16,28 +16,28 @@ struct SignInView: View {
     @State private var resent = false
 
     var body: some View {
-        VStack(spacing: 20) {
-            Spacer()
+        GroupedList {
             switch step {
             case .email: emailStep
             case .code: codeStep
             }
-            Spacer()
         }
-        .padding(.horizontal, 28)
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .background(Theme.Colors.bg)
+        .contentMargins(.top, 48, for: .scrollContent)
         .disabled(pending != nil)
     }
 
     @ViewBuilder private var emailStep: some View {
-        Image("AppMark")
-            .resizable()
-            .frame(width: 72, height: 72)
-            .clipShape(.rect(cornerRadius: 16))
-            .accessibilityLabel(Text("BabyTabs icon"))
-        ScreenHeader(title: "Sign in to BabyTabs", subtitle: Text("We'll email you a code — no password needed."), centered: true)
-        FormField(label: "Email") {
+        VStack(spacing: 20) {
+            Image("AppMark")
+                .resizable()
+                .frame(width: 72, height: 72)
+                .clipShape(.rect(cornerRadius: 16))
+                .accessibilityLabel(Text("BabyTabs icon"))
+            ScreenHeader(title: "Sign in to BabyTabs", subtitle: Text("We'll email you a code — no password needed."), centered: true)
+        }
+        .padding(.bottom, 8)
+        .clearRow()
+        Section("Email") {
             TextField("Email", text: $email, prompt: Text("you@email.com").foregroundStyle(Theme.Colors.textTertiary))
                 .keyboardType(.emailAddress)
                 .textContentType(.username)
@@ -47,27 +47,31 @@ struct SignInView: View {
                 .onSubmit(requestCode)
                 .accessibilityIdentifier("emailField")
         }
-        .padding(.top, 8)
         Button(action: requestCode) { PendingLabel(title: "Send code", pending: pending == .request) }
             .buttonStyle(PrimaryButtonStyle())
             .disabled(trimmedEmail.isEmpty)
+            .clearRow(edgeToEdge: true)
             .accessibilityIdentifier("sendCodeButton")
-        ErrorText(error: error, centered: true)
+        ErrorText(error: error, centered: true).clearRow()
     }
 
     @ViewBuilder private var codeStep: some View {
-        Image(systemName: "envelope")
-            .font(.system(size: 28, weight: .medium))
-            .foregroundStyle(Theme.Colors.sage)
-            .frame(width: 72, height: 72)
-            .background(Theme.Colors.surfaceAlt, in: .rect(cornerRadius: 24))
-            .accessibilityHidden(true)
-        ScreenHeader(
-            title: "Check your email",
-            subtitle: Text("We sent a 6-digit code to \(Text(verbatim: trimmedEmail).foregroundStyle(Theme.Colors.textPrimary)). Enter it below to sign in."),
-            centered: true
-        )
-        FormField(label: "Code") {
+        VStack(spacing: 20) {
+            Image(systemName: "envelope")
+                .font(.system(size: 28, weight: .medium))
+                .foregroundStyle(Theme.Colors.sage)
+                .frame(width: 72, height: 72)
+                .background(Theme.Colors.surface, in: .rect(cornerRadius: 24))
+                .accessibilityHidden(true)
+            ScreenHeader(
+                title: "Check your email",
+                subtitle: Text("We sent a 6-digit code to \(Text(verbatim: trimmedEmail).foregroundStyle(Theme.Colors.textPrimary)). Enter it below to sign in."),
+                centered: true
+            )
+        }
+        .padding(.bottom, 8)
+        .clearRow()
+        Section("Code") {
             TextField("Code", text: $code, prompt: Text(verbatim: "000000").foregroundStyle(Theme.Colors.textTertiary))
                 .keyboardType(.numberPad)
                 .textContentType(.oneTimeCode)
@@ -77,24 +81,31 @@ struct SignInView: View {
                 }
                 .accessibilityIdentifier("codeField")
         }
-        .padding(.top, 8)
+        // One button per row: a list row with several buttons sends a tap to all of them.
         Button(action: verify) { PendingLabel(title: "Sign in", pending: pending == .verify) }
             .buttonStyle(PrimaryButtonStyle())
             .disabled(!OnboardingRules.isCompleteLoginCode(code))
+            .clearRow(edgeToEdge: true)
             .accessibilityIdentifier("signInButton")
-        ErrorText(error: error, centered: true)
+        ErrorText(error: error, centered: true).clearRow()
         if resent {
             Text("New code sent. The previous one no longer works.")
                 .font(Theme.Fonts.secondary)
                 .foregroundStyle(Theme.Colors.textSecondary)
                 .multilineTextAlignment(.center)
+                .frame(maxWidth: .infinity)
+                .clearRow()
                 .accessibilityIdentifier("noticeMessage")
         }
         Button(action: resend) { Text("Send a new code") }
             .buttonStyle(TextActionStyle())
+            .frame(maxWidth: .infinity)
+            .clearRow()
             .accessibilityIdentifier("resendButton")
         Button(action: useDifferentEmail) { Text("Use a different email") }
             .buttonStyle(TextActionStyle(muted: true))
+            .frame(maxWidth: .infinity)
+            .clearRow()
             .accessibilityIdentifier("differentEmailButton")
     }
 

@@ -91,6 +91,13 @@ final class TodayStore {
         await load(household: .skip, quiet: false)
     }
 
+    /// Back to today from a past day, so a log from the quick-action bar shows its row.
+    func showToday() async {
+        guard !followsToday else { return }
+        followsToday = true
+        await load(household: .skip, quiet: false)
+    }
+
     /// Keeps the selected day; the choice is remembered across launches.
     func selectBaby(_ id: UUID) async {
         guard id != selectedBabyId, babies.contains(where: { $0.id == id }) else { return }

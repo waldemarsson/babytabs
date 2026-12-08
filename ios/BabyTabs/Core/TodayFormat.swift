@@ -271,6 +271,13 @@ nonisolated struct TodayFormat: Sendable {
         return t("\(startText)–\(Self.clockTime(end))")
     }
 
+    /// A finished session's end on its timeline row's second line.
+    func until(_ end: Date) -> String { t("until \(Self.clockTime(end))") }
+
+    var previousDayMarker: String { t("prev. day") }
+    var intoTodayMarker: String { t("into today") }
+    var intoNextDayMarker: String { t("into next day") }
+
     func sleepGroupDescription(totalMinutes: Int, count: Int) -> String {
         t("\(duration(Double(totalMinutes) * 60)) · \(count) sleeps")
     }

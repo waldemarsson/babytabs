@@ -32,14 +32,15 @@ final class E2EBreastfeedTests: E2ETestCase {
         XCTAssertEqual(banner.label, "Suggested start: \(suggested.capitalized)")
         let first = app.buttons[startButton(suggested)], second = app.buttons[startButton(other)]
         XCTAssertTrue(first.exists && second.exists)
-        XCTAssertLessThan(first.frame.minY, second.frame.minY, "suggested side isn't first")
+        XCTAssertLessThan(first.frame.minX, second.frame.minX, "suggested side isn't first")
         XCTAssertTrue(app.buttons["bottleOption"].exists)
         shot(app, "ac1-feed-suggestion")
 
-        // AC2: start → running on that side, a ticking timer, nothing banked.
+        // AC2: start → running on that side in the same sheet, a ticking timer, nothing banked.
         first.tap()
         let value = app.staticTexts["currentSideValue"]
-        XCTAssertTrue(value.waitForExistence(timeout: 10), "no running screen")
+        XCTAssertTrue(value.waitForExistence(timeout: 10), "no running view")
+        XCTAssertTrue(app.descendants(matching: .any)["logSheet"].exists, "the running view left the sheet")
         XCTAssertTrue(value.label.hasPrefix("\(suggested.capitalized) · 00:0"), value.label)
         XCTAssertTrue(header(app).label.contains("Total 0 min"), header(app).label)
         let started = value.label
@@ -90,9 +91,10 @@ final class E2EBreastfeedTests: E2ETestCase {
         let expected = Self.description(duration: duration, left: left, right: right)
         XCTAssertEqual(app.staticTexts["savedSubtitle"].label, expected)
         shot(app, "ac5-saved")
+        XCTAssertTrue(saved.waitForNonExistence(timeout: 10), "sheet didn't close")
         XCTAssertTrue(tile.waitForExistence(timeout: 10), "didn't return to Today")
         // A finished row is a button since I6 (it opens the edit sheet).
-        let row = app.descendants(matching: .any)["timeline"].buttons.matching(NSPredicate(format: "label == %@", expected)).firstMatch
+        let row = app.descendants(matching: .any)["timeline"].buttons.matching(NSPredicate(format: "label CONTAINS %@", expected)).firstMatch
         XCTAssertTrue(row.waitForExistence(timeout: 10), "no Today row reading \(expected)")
         shot(app, "ac5-today-row")
         print("E2E-BREASTFEED-ENTRY email=\(email) baby=\(nova) expected=\(expected)")
@@ -111,26 +113,29 @@ final class E2EBreastfeedTests: E2ETestCase {
         let app = launch()
         try signInToToday(app, email: email, baby: "Elsa")
 
-        // AC6: running on Today; the Feed tile opens it.
-        let hero = app.descendants(matching: .any)["feedHero"]
+        // AC6: running on Today (LIVE row, filled card); the Feed card opens its drawer.
+        let runningRow = app.buttons["runningBreastfeedRow"]
         let tile = app.buttons["tile-feed"]
-        XCTAssertTrue(hero.waitForExistence(timeout: 10), "API breastfeed not shown as running")
+        XCTAssertTrue(runningRow.waitForExistence(timeout: 10), "API breastfeed not shown as running")
+        XCTAssertTrue(runningRow.label.contains("LIVE"), runningRow.label)
         XCTAssertTrue(tile.label.contains("Left"), tile.label)
         shot(app, "ac6-pwa-started-running")
         tile.tap()
         let value = app.staticTexts["currentSideValue"]
-        XCTAssertTrue(value.waitForExistence(timeout: 10), "tile didn't open the running screen")
+        XCTAssertTrue(value.waitForExistence(timeout: 10), "card didn't open the drawer")
         XCTAssertTrue(value.label.hasPrefix("Left · "), value.label)
         shot(app, "ac6-tile-opens-running")
-        app.navigationBars.buttons.firstMatch.tap()
+        dismissSheet(app)
 
-        // AC7: the hero and the running timeline row.
-        XCTAssertTrue(hero.waitForExistence(timeout: 10))
-        hero.tap()
-        XCTAssertTrue(value.waitForExistence(timeout: 10), "hero didn't open the running screen")
-        shot(app, "ac7-hero-opens-running")
-        app.navigationBars.buttons.firstMatch.tap()
-        let runningRow = app.buttons["runningBreastfeedRow"]
+        // AC7 (SWF-25 AC4): closing leaves it running; the bar and the LIVE row reopen the same
+        // session.
+        XCTAssertTrue(value.waitForNonExistence(timeout: 10), "drawer didn't close")
+        app.buttons["quickAction-breastfeed"].tap()
+        XCTAssertTrue(value.waitForExistence(timeout: 10), "the bar didn't open the drawer")
+        XCTAssertTrue(app.descendants(matching: .any)["runningDrawer"].exists)
+        XCTAssertTrue(value.label.hasPrefix("Left · "), value.label)
+        shot(app, "drawer-breastfeed-running")
+        dismissSheet(app)
         XCTAssertTrue(runningRow.waitForExistence(timeout: 10), "no running breastfeed row")
         shot(app, "ac7-running-row")
         runningRow.tap()
@@ -157,12 +162,15 @@ final class E2EBreastfeedTests: E2ETestCase {
         XCTAssertTrue(app.staticTexts["savedTitle"].waitForExistence(timeout: 10))
         let finished = try await lastFeed(api, elsa)
         XCTAssertEqual(finished["isActive"] as? Bool, false)
-        XCTAssertTrue(hero.waitForNonExistence(timeout: 15), "hero still there after finish")
+        XCTAssertTrue(app.staticTexts["savedTitle"].waitForNonExistence(timeout: 15), "drawer didn't close")
+        XCTAssertFalse(runningRow.exists, "row still running after finish")
 
-        // AC6: started in the app, active on /today with the same side.
-        tile.tap()
+        // AC6 (SWF-25 AC4): started from the bar's drawer, active on /today with the same side.
+        app.buttons["quickAction-breastfeed"].tap()
         let start = app.buttons["startLeftButton"]
         XCTAssertTrue(start.waitForExistence(timeout: 10))
+        XCTAssertFalse(app.buttons["bottleOption"].exists, "the bar's drawer offers Bottle")
+        shot(app, "drawer-breastfeed-start")
         start.tap()
         XCTAssertTrue(waitForPrefix(value, "Left · 00:0"), value.label)
         let fromApp = try await lastFeed(api, elsa)
@@ -183,9 +191,9 @@ final class E2EBreastfeedTests: E2ETestCase {
         try await api.breastfeed("switch", eventId: eventId)
         let app = launch(locale: "sv")
         try signInToToday(app, email: email, baby: "Maja")
-        let hero = app.descendants(matching: .any)["feedHero"]
-        XCTAssertTrue(hero.waitForExistence(timeout: 10))
-        hero.tap()
+        let tile = app.buttons["tile-feed"]
+        XCTAssertTrue(tile.waitForExistence(timeout: 10))
+        tile.tap()
         let value = app.staticTexts["currentSideValue"]
         XCTAssertTrue(value.waitForExistence(timeout: 10))
         XCTAssertTrue(value.label.hasPrefix("Vänster · "), value.label)

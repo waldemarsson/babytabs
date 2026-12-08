@@ -38,16 +38,17 @@ final class E2EReachabilityTests: E2ETestCase {
         XCTAssertFalse(startLeft.isEnabled)
         XCTAssertFalse(app.buttons["startRightButton"].isEnabled)
         shot(app, "ac6-feed-offline")
-        goBack(app)
+        dismissSheet(app)
+        XCTAssertTrue(sleepTile.waitForExistence(timeout: 10))
 
-        // A running sleep keeps its tile (stopping is allowed there, like the PWA), while the
-        // Sleep screen's own controls are disabled.
+        // A running sleep keeps its card enabled (opening the drawer is allowed), while the
+        // running sleep drawer's own controls are disabled offline.
         _ = try await api.startSleep(babyId: elsa)
         pullToRefresh(app)
-        let hero = app.buttons["sleepHero"]
-        XCTAssertTrue(hero.waitForExistence(timeout: 15), "no sleep hero after pull")
-        XCTAssertTrue(sleepTile.isEnabled, "sleep tile can't stop a running sleep offline")
-        hero.tap()
+        let runningRow = app.buttons["runningSleepRow"]
+        XCTAssertTrue(runningRow.waitForExistence(timeout: 15), "no running sleep row after pull")
+        XCTAssertTrue(sleepTile.isEnabled, "sleep card disabled while sleep is running offline")
+        sleepTile.tap()
         let stop = app.buttons["stopSleepButton"]
         XCTAssertTrue(stop.waitForExistence(timeout: 10))
         XCTAssertFalse(stop.isEnabled)

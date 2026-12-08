@@ -132,6 +132,24 @@ struct TodayStoreTests {
         #expect(shownRows(store) == ["Maja-2026-07-30"])
     }
 
+    /// A log from the bar on a past day comes back to today, so its row shows (SWF-25).
+    @Test func showTodayReturnsFromAPastDay() async {
+        let store = store()
+        await store.start()
+        await store.showPreviousDay()
+        await store.showToday()
+        #expect(store.followsToday && store.selectedDate == "2026-07-30")
+        #expect(shownRows(store) == ["Maja-2026-07-30"])
+    }
+
+    @Test func showTodayDoesNothingOnToday() async {
+        let store = store()
+        await store.start()
+        let before = stub.requests.count
+        await store.showToday()
+        #expect(store.followsToday && stub.requests.count == before)
+    }
+
     @Test func nextDayDoesNothingOnToday() async {
         let store = store()
         await store.start()

@@ -14,7 +14,7 @@
 #   DESTINATION           xcodebuild destination (default iPhone 17, iOS 27.2)
 #   RESULTS_DIR           where to write e2e.xcresult, e2e-today.xcresult, e2e-sleep.xcresult,
 #                         e2e-log.xcresult, e2e-breastfeed.xcresult, e2e-edit.xcresult,
-#                         e2e-charts.xcresult, e2e-settings-*.xcresult, e2e-development.xcresult
+#                         e2e-charts.xcresult, e2e-quick-actions.xcresult, e2e-settings-*.xcresult, e2e-development.xcresult
 #                         and e2e-rate-limit.xcresult
 #                         (default: a new temp directory per run, kept after the run). A given
 #                         directory is created if missing; each run replaces only its own
@@ -45,7 +45,7 @@ else
   mkdir -p "$RESULTS_DIR"
 fi
 results_dir=$(cd "${results_dir:-$RESULTS_DIR}" && pwd)
-bundles=(e2e e2e-today e2e-sleep e2e-log e2e-breastfeed e2e-edit e2e-charts
+bundles=(e2e e2e-today e2e-sleep e2e-log e2e-breastfeed e2e-edit e2e-charts e2e-quick-actions
   e2e-settings-account e2e-settings-household e2e-settings-tracking e2e-settings-babies e2e-development
   e2e-reachability e2e-rate-limit)
 
@@ -89,6 +89,8 @@ sleep 60
 run_suite E2EEditTests e2e-edit "$@" || status=$?
 sleep 60
 run_suite E2EChartsTests e2e-charts "$@" || status=$?
+sleep 60
+run_suite E2EQuickActionTests e2e-quick-actions "$@" || status=$?
 # One Settings test a minute: each signs in two or three times.
 for test in account:testHomeAndAccount household:testHouseholdMembersInviteAndDelete \
   tracking:testTrackingFollowsToToday babies:testBabiesAddEditRemove; do
