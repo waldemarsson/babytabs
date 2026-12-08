@@ -1,8 +1,24 @@
 import Foundation
 import Observation
 
-/// Live numbers on the running screen (PWA `log/feed/breastfeed/+page.svelte`): the server's
-/// banked minutes plus the open segment, which only the clock moves.
+/// A running or paused breastfeed session. The minutes are closed segments only; the open one runs
+/// from `currentSideStartedAt`, which is `nil` while paused.
+nonisolated struct BreastSession: Decodable, Sendable, Equatable {
+    var eventId: String
+    var isActive: Bool
+    var leftMinutes: Int
+    var rightMinutes: Int
+    var currentSide: BreastSide?
+    var currentSideStartedAt: Date?
+    var isPaused: Bool
+}
+
+nonisolated enum BreastfeedAction: String, Sendable {
+    case `switch`, pause, resume
+}
+
+/// Live numbers on the running screen (PWA `log/feed/breastfeed/+page.svelte`): the banked minutes
+/// plus the open segment, which only the clock moves.
 nonisolated enum BreastfeedRules {
     struct Totals: Equatable {
         var left: Int

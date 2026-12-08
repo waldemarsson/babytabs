@@ -43,9 +43,6 @@ struct TodayView: View {
         NavigationStack(path: $path) {
             ScrollView {
                 VStack(alignment: .leading, spacing: 10) {
-                    if !store.isOnline {
-                        OfflineBanner()
-                    }
                     if let baby = store.selectedBaby {
                         header(baby)
                         if let card = store.developmentCard(today: AppTimeZone.appDateString(at: now)) {
@@ -53,10 +50,10 @@ struct TodayView: View {
                         }
                         if store.followsToday, case .loaded(let model) = store.content {
                             TileGrid(
-                                kinds: tileKinds(model), model: model, format: format, now: now, vitaminDLate: vitaminDLate(model),
+                                kinds: tileKinds(model), model: model, format: format, now: now,
+                                vitaminDLate: vitaminDLate(model),
+                                missedVitaminDYesterday: store.missedVitaminDYesterday,
                                 pendingTile: store.pendingTile,
-                                sleepDisabled: store.sleepTileDisabled,
-                                vitaminDDisabled: store.vitaminDTileDisabled,
                                 actions: cardActions(model)
                             )
                             ErrorText(error: store.tileError)
@@ -190,8 +187,7 @@ struct TodayView: View {
         let kinds = store.selectedBaby == nil ? [] : TodayRules.quickActionKinds(store.preferences, running: running)
         if !kinds.isEmpty {
             QuickActionBar(
-                kinds: kinds, running: running, vitaminDGiven: model?.vitaminD != nil, pending: store.pendingTile,
-                sleepDisabled: store.sleepTileDisabled, vitaminDDisabled: store.vitaminDTileDisabled
+                kinds: kinds, running: running, vitaminDGiven: model?.vitaminD != nil, pending: store.pendingTile
             ) { kind in
                 switch kind {
                 case .sleep: running.sleep ? open(.sleep) : perform(store.toggleSleep)

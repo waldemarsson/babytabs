@@ -345,10 +345,12 @@ nonisolated struct TodayFormat: Sendable {
         return TileStatus(value: diaperType(last.diaperType, size: last.size), meta: relativeTime(last.at, now: now))
     }
 
-    /// Taken: who gave it and when (just the time without a name); else "Not given".
-    func vitaminDTile(_ dose: VitaminDSummary?, pending: Bool = false) -> TileStatus {
+    /// Taken: who gave it and when (just the time without a name); else "Not given" (plus "Missed yesterday" when appropriate).
+    func vitaminDTile(_ dose: VitaminDSummary?, pending: Bool = false, missedYesterday: Bool = false) -> TileStatus {
         if pending { return TileStatus(value: t("Logging…")) }
-        guard let dose else { return TileStatus(value: t("Not given")) }
+        guard let dose else {
+            return TileStatus(value: t("Not given"), meta: missedYesterday ? t("Missed yesterday") : nil)
+        }
         let at = Self.clockTime(dose.at)
         guard let name = dose.loggedByName, !name.isEmpty else { return TileStatus(value: at) }
         return TileStatus(value: name, meta: at)

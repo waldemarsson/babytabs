@@ -1,184 +1,355 @@
 import Foundation
 import Observation
 
-/// The signed-in user and the screen the app shows, mirroring the PWA's `post-login.ts` and
-/// `guard.ts`. Screens call its actions; every action that fails throws the `FlowError` to show,
-/// and any 401 from an authenticated call signs out locally before it is thrown.
+/// Local root state machine backed by `LocalStore` and `LocalProfileStore`.
 @Observable
 final class AppSession {
     private(set) var screen = Screen.launching
-    private(set) var me: Me?
-    @ObservationIgnored private let client: APIClient
-    /// The device's network, for the offline banner and the controls it disables.
-    @ObservationIgnored let connectivity: Connectivity
-    /// Bounds the unreachable screen's automatic recoveries for the life of the process.
-    @ObservationIgnored let recoveryGuard = AutoRecoverGuard()
-    @ObservationIgnored private let language: LanguageSetting
-    /// The invite screen follows the first baby only on the create path, not on resume or join.
-    @ObservationIgnored private var createdHousehold = false
+    private(set) var household: Household?
 
-    /// HTTPCookieStorage writes to disk lazily, so an app killed right after signing out can find
-    /// the deleted cookie again, and the server would still accept it. UserDefaults hands the
-    /// marker to cfprefsd at once; until the next sign-in, every launch drops the cookies again.
-    @ObservationIgnored private let defaults: UserDefaults
-    private static let signedOutKey = "babytabs-signed-out"
+    @ObservationIgnored let store: LocalStore
+    @ObservationIgnored let profile: LocalProfileStore
 
-    init(client: APIClient, language: LanguageSetting, defaults: UserDefaults = .standard, connectivity: Connectivity = Connectivity()) {
-        self.client = client
-        self.connectivity = connectivity
-        self.language = language
-        self.defaults = defaults
+    var language: LanguageSetting { profile.language }
+    var caregiverName: String? { profile.name }
+
+    init(store: LocalStore, profile: LocalProfileStore) {
+        self.store = store
+        self.profile = profile
     }
 
-    /// The launch check, and "Try again" on the unreachable screen: cookies are kept either way.
+    /// Launch routing: checks local profile and SwiftData household with zero network calls.
     func start() async {
-        screen = .launching
-        if defaults.bool(forKey: Self.signedOutKey) {
-            await client.clearSession()
-        }
-        do {
-            adopt(try await client.me())
-        } catch APIError.signedOut {
-            screen = .signIn
-        } catch let error as APIError {
-            screen = .unreachable(error)
-        } catch {
-            screen = .unreachable(.decoding)
-        }
+        refreshRoute()
     }
 
-    /// One `/health/live` check: true only when the API answered 2xx.
-    func probe() async -> Bool {
-        await client.probe()
+    func refreshHousehold() {
+        household = try? store.household()
     }
 
-    /// A read failed with no response. Mid-session, that moves to the unreachable screen only once
-    /// a probe confirms it (PWA `guard.ts`), and never while the device is offline: the screen
-    /// then keeps what it shows, under the offline banner. Returns whether it moved.
-    func escalateIfUnreachable(_ error: FlowError) async -> Bool {
-        guard error == .unreachable, connectivity.isOnline, await !probe() else { return false }
-        // Signed out meanwhile (a 401 elsewhere): stay on sign-in.
-        guard screen != .signIn else { return false }
-        // The code is a stand-in: `FlowError` doesn't keep it, and the screen only reads the case.
-        screen = .unreachable(.unreachable(.cannotConnectToHost))
-        return true
+    private func refreshRoute() {
+        let loaded = try? store.household()
+        household = loaded
+        screen = OnboardingRules.route(caregiverName: profile.name, household: loaded)
     }
 
-    func requestCode(email: String) async throws(FlowError) {
-        do {
-            try await client.requestLoginCode(email: email.trimmingCharacters(in: .whitespacesAndNewlines))
-        } catch {
-            throw FlowError.requestCode(error)
-        }
-    }
-
-    func verify(email: String, code: String) async throws(FlowError) {
-        do {
-            let me = try await client.verifyLoginCode(
-                email: email.trimmingCharacters(in: .whitespacesAndNewlines),
-                code: OnboardingRules.normalizeLoginCode(code)
-            )
-            defaults.removeObject(forKey: Self.signedOutKey)
-            adopt(me)
-        } catch {
-            throw FlowError.verify(error)
-        }
-    }
+    // MARK: - Profile & Onboarding
 
     func saveProfile(name: String, language code: String) async throws(FlowError) {
-        adopt(try await authenticated(FlowError.general) { try await $0.updateMe(name: name, language: code) })
+        profile.setName(name)
+        profile.language.setLanguage(code)
+        do {
+            if try store.household() == nil {
+                _ = try store.createHousehold()
+            }
+        } catch {
+            throw FlowError.general(error)
+        }
+        refreshRoute()
     }
 
-    func createHousehold() async throws(FlowError) {
-        _ = try await authenticated(FlowError.general) { try await $0.createHousehold() }
-        createdHousehold = true
-        screen = .addBaby
-    }
-
-    func showJoin() {
-        screen = .join
-    }
-
-    func showHousehold() {
-        screen = .household
-    }
-
-    func join(code: String) async throws(FlowError) {
-        let household = try await authenticated(FlowError.join) { try await $0.joinHousehold(code: code) }
-        screen = OnboardingRules.route(afterJoining: household)
+    func updateAccount(name: String, language code: String) async throws(FlowError) {
+        profile.setName(name)
+        profile.language.setLanguage(code)
     }
 
     func addBaby(_ baby: NewBaby) async throws(FlowError) {
-        try await authenticated(FlowError.addBaby) { try await $0.addBaby(baby) }
-        screen = createdHousehold ? .invite : .home
-        createdHousehold = false
-    }
-
-    /// The household for the invite and home screens. A 404 means it is gone (left or deleted
-    /// elsewhere): re-route from `/auth/me` like the PWA's guards.
-    func loadHousehold() async throws(FlowError) -> Household {
-        do throws(FlowError) {
-            return try await authenticated(FlowError.general) { try await $0.currentHousehold() }
-        } catch .failed(status: 404) {
-            try await reroute()
-            throw .conflict
-        }
-    }
-
-    /// One day of Today: `/today` and `/events` for the same Stockholm `date`, together. A 401 signs
-    /// out like every authenticated call.
-    func loadDay(babyId: UUID, date: String) async throws(FlowError) -> (TodayResponse, [EventResponse]) {
-        try await authenticated(FlowError.general) { client in
-            async let today = client.today(babyId: babyId, date: date)
-            async let events = client.events(babyId: babyId, date: date)
-            return try await (today, events)
-        }
-    }
-
-    func finishInvite() {
-        screen = .home
-    }
-
-    /// Always ends signed out on this device, even when the server can't be told.
-    func signOut() async {
-        try? await client.logout()
-        await clearLocalSession()
-    }
-
-    func adopt(_ me: Me) {
-        self.me = me
-        language.setLanguage(me.language)
-        screen = OnboardingRules.route(me)
-    }
-
-    func reroute() async throws(FlowError) {
-        adopt(try await authenticated(FlowError.general) { try await $0.me() })
-    }
-
-    /// Runs an authenticated call: a lost session signs out, a 409 re-routes from a fresh
-    /// `/auth/me`; everything else is mapped for the screen by `map`.
-    func authenticated<T>(_ map: (any Error) -> FlowError, _ call: (APIClient) async throws -> T) async throws(FlowError) -> T {
         do {
-            return try await call(client)
-        } catch {
-            let flowError = map(error)
-            switch flowError {
-            case .signedOut:
-                await clearLocalSession()
-            case .conflict:
-                try await reroute()
-            default:
-                break
+            if try store.household() == nil {
+                _ = try store.createHousehold()
             }
-            throw flowError
+            _ = try store.addBaby(name: baby.name, birthDate: baby.birthDate, dueDate: baby.dueDate, avatarColor: baby.avatarColor)
+        } catch {
+            throw FlowError.addBaby(error)
+        }
+        refreshRoute()
+    }
+
+    // MARK: - Household & Babies
+
+    func loadHousehold() async throws(FlowError) -> Household {
+        let loaded: Household?
+        do {
+            loaded = try store.household()
+        } catch {
+            throw FlowError.general(error)
+        }
+        guard let loaded else {
+            refreshRoute()
+            throw .failed
+        }
+        household = loaded
+        return loaded
+    }
+
+    func savePreferences(_ preferences: HouseholdPreferences) async throws(FlowError) -> Household {
+        do {
+            let updated = try store.updatePreferences(preferences)
+            household = updated
+            return updated
+        } catch {
+            throw FlowError.general(error)
         }
     }
 
-    private func clearLocalSession() async {
-        defaults.set(true, forKey: Self.signedOutKey)
-        await client.clearSession()
-        me = nil
-        createdHousehold = false
-        screen = .signIn
+    func deleteHousehold() async throws(FlowError) {
+        do {
+            try store.deleteHousehold()
+        } catch {
+            throw FlowError.general(error)
+        }
+        refreshRoute()
+    }
+
+    func baby(id: UUID) async throws(FlowError) -> Baby {
+        do {
+            return try store.baby(id: id)
+        } catch {
+            throw FlowError.general(error)
+        }
+    }
+
+    func addSettingsBaby(_ baby: NewBaby) async throws(FlowError) {
+        do {
+            _ = try store.addBaby(name: baby.name, birthDate: baby.birthDate, dueDate: baby.dueDate, avatarColor: baby.avatarColor)
+            refreshHousehold()
+        } catch {
+            throw FlowError.addBaby(error)
+        }
+    }
+
+    func updateBaby(id: UUID, _ baby: NewBaby) async throws(FlowError) {
+        do {
+            _ = try store.updateBaby(id: id, name: baby.name, birthDate: baby.birthDate, dueDate: baby.dueDate, avatarColor: baby.avatarColor)
+            refreshHousehold()
+        } catch {
+            throw FlowError.addBaby(error)
+        }
+    }
+
+    /// Removing the last baby re-routes to "Add your baby".
+    func removeBaby(id: UUID) async throws(FlowError) {
+        do {
+            try store.removeBaby(id: id)
+        } catch {
+            throw FlowError.general(error)
+        }
+        refreshRoute()
+    }
+
+    // MARK: - Today
+
+    func loadDay(babyId: UUID, date: String) async throws(FlowError) -> (TodayResponse, [EventResponse]) {
+        do {
+            let today = try store.today(babyId: babyId, date: date)
+            let events = try store.events(babyId: babyId, date: date)
+            return (today, events)
+        } catch {
+            throw FlowError.general(error)
+        }
+    }
+
+    func loadEvents(babyId: UUID, date: String) async throws(FlowError) -> [EventResponse] {
+        do {
+            return try store.events(babyId: babyId, date: date)
+        } catch {
+            throw FlowError.general(error)
+        }
+    }
+
+    // MARK: - Sleep, Bottle, Diaper, Vitamin D
+
+    func startSleep(babyId: UUID) async throws(FlowError) -> EventResponse {
+        do {
+            return try store.startSleep(babyId: babyId)
+        } catch {
+            throw FlowError.startSleep(error)
+        }
+    }
+
+    func stopSleep(eventId: String) async throws(FlowError) -> EventResponse {
+        guard let uuid = UUID(uuidString: eventId) else { throw .sleepGone }
+        do {
+            return try store.stopSleep(eventId: uuid)
+        } catch {
+            throw FlowError.stopSleep(error)
+        }
+    }
+
+    func editSleepStart(eventId: String, startTime: Date) async throws(FlowError) -> EventResponse {
+        guard let uuid = UUID(uuidString: eventId) else { throw .sleepGone }
+        do {
+            return try store.editEvent(eventId: uuid, patch: EventEditPatch(startTime: startTime))
+        } catch {
+            throw FlowError.editSleepStart(error)
+        }
+    }
+
+    func logBottle(babyId: UUID, amountMl: Int) async throws(FlowError) -> EventResponse {
+        do {
+            return try store.logBottle(babyId: babyId, amountMl: amountMl)
+        } catch {
+            throw FlowError.logBottle(error)
+        }
+    }
+
+    func logDiaper(babyId: UUID, _ option: DiaperOption, notes: String?) async throws(FlowError) -> EventResponse {
+        let req = DiaperRequest(option: option, notes: notes)
+        do {
+            return try store.logDiaper(babyId: babyId, pee: req.pee, poop: req.poop, size: req.size, notes: req.notes)
+        } catch {
+            throw FlowError.general(error)
+        }
+    }
+
+    func logVitaminD(babyId: UUID) async throws(FlowError) -> EventResponse {
+        do {
+            return try store.logVitaminD(babyId: babyId)
+        } catch {
+            throw FlowError.logVitaminD(error)
+        }
+    }
+
+    // MARK: - Breastfeed
+
+    func breastRecommendation(babyId: UUID) async throws(FlowError) -> BreastSide? {
+        do {
+            return try store.breastRecommendation(babyId: babyId)
+        } catch {
+            throw FlowError.general(error)
+        }
+    }
+
+    func startBreastfeed(babyId: UUID, side: BreastSide) async throws(FlowError) -> BreastSession {
+        do {
+            return try store.startBreast(babyId: babyId, side: side)
+        } catch {
+            throw FlowError.startBreastfeed(error)
+        }
+    }
+
+    func breastfeedAction(_ action: BreastfeedAction, eventId: String) async throws(FlowError) -> BreastSession {
+        guard let uuid = UUID(uuidString: eventId) else { throw .breastfeedGone }
+        do {
+            return switch action {
+            case .switch: try store.switchBreast(eventId: uuid)
+            case .pause: try store.pauseBreast(eventId: uuid)
+            case .resume: try store.resumeBreast(eventId: uuid)
+            }
+        } catch {
+            throw FlowError.breastfeedAction(error)
+        }
+    }
+
+    func finishBreastfeed(eventId: String) async throws(FlowError) -> EventResponse {
+        guard let uuid = UUID(uuidString: eventId) else { throw .breastfeedGone }
+        do {
+            return try store.finishBreast(eventId: uuid)
+        } catch {
+            throw FlowError.finishBreastfeed(error)
+        }
+    }
+
+    // MARK: - Edit & Delete Event
+
+    func editEvent(eventId: String, _ edit: EventEdit) async throws(FlowError) -> EventResponse {
+        guard let uuid = UUID(uuidString: eventId) else { throw .eventGone }
+        do {
+            return try store.editEvent(eventId: uuid, patch: edit.patch)
+        } catch {
+            throw FlowError.editEvent(error)
+        }
+    }
+
+    /// Already gone counts as deleted.
+    func deleteEvent(eventId: String) async throws(FlowError) {
+        guard let uuid = UUID(uuidString: eventId) else { return }
+        do {
+            try store.deleteEvent(eventId: uuid)
+        } catch LocalStoreError.notFound {
+            return
+        } catch {
+            throw FlowError.deleteEvent(error)
+        }
+    }
+
+    // MARK: - Charts & Weights
+
+    func weights(babyId: UUID) async throws(FlowError) -> [Weight] {
+        do {
+            return try store.weights(babyId: babyId)
+        } catch {
+            throw FlowError.general(error)
+        }
+    }
+
+    func logWeight(babyId: UUID, measuredOn: String, grams: Int, notes: String? = nil) async throws(FlowError) -> Weight {
+        do {
+            return try store.logWeight(babyId: babyId, measuredOn: measuredOn, grams: grams, notes: notes)
+        } catch {
+            throw FlowError.logWeight(error)
+        }
+    }
+
+    func editWeight(eventId: String, measuredOn: String?, grams: Int?, notes: String?) async throws(FlowError) -> Weight {
+        guard let uuid = UUID(uuidString: eventId) else { throw .eventGone }
+        do {
+            return try store.editWeight(eventId: uuid, measuredOn: measuredOn, grams: grams, notes: notes)
+        } catch {
+            throw FlowError.editWeight(error)
+        }
+    }
+
+    func deleteWeight(eventId: String) async throws(FlowError) {
+        guard let uuid = UUID(uuidString: eventId) else { return }
+        do {
+            try store.deleteWeight(eventId: uuid)
+        } catch LocalStoreError.notFound {
+            return
+        } catch {
+            throw FlowError.deleteEvent(error)
+        }
+    }
+
+    func breastfeedingHistory(babyId: UUID, endDate: String, days: HistoryDays) async throws(FlowError) -> [DailyDuration] {
+        do {
+            return try store.breastfeedingHistory(babyId: babyId, endDate: endDate, days: days)
+        } catch {
+            throw FlowError.general(error)
+        }
+    }
+
+    func sleepHistory(babyId: UUID, endDate: String, days: HistoryDays) async throws(FlowError) -> [DailyDuration] {
+        do {
+            return try store.sleepHistory(babyId: babyId, endDate: endDate, days: days)
+        } catch {
+            throw FlowError.general(error)
+        }
+    }
+
+    // MARK: - Development Leaps
+
+    func leapMarks(babyId: UUID) async throws(FlowError) -> [LeapMarkRecord] {
+        do {
+            return try store.leapMarks(babyId: babyId)
+        } catch {
+            throw FlowError.general(error)
+        }
+    }
+
+    func setLeapMark(babyId: UUID, leapNumber: Int, mark: LeapMark) async throws(FlowError) {
+        do {
+            _ = try store.setLeapMark(babyId: babyId, leapNumber: leapNumber, mark: mark)
+        } catch {
+            throw FlowError.general(error)
+        }
+    }
+
+    func clearLeapMark(babyId: UUID, leapNumber: Int) async throws(FlowError) {
+        do {
+            _ = try store.clearLeapMark(babyId: babyId, leapNumber: leapNumber)
+        } catch {
+            throw FlowError.general(error)
+        }
     }
 }

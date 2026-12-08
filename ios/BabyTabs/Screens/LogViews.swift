@@ -183,7 +183,7 @@ struct RunningSleepView: View {
             if model.editingStart == nil {
                 Button("Change start time") { model.openEditor() }
                     .buttonStyle(TextActionStyle(tint: EventKind.sleep.tint))
-                    .disabled(model.pending || !store.isOnline)
+                    .disabled(model.pending)
                     .accessibilityIdentifier("changeStartButton")
             } else {
                 startEditor
@@ -193,7 +193,7 @@ struct RunningSleepView: View {
                 PendingLabel(title: "Stop sleep", pending: model.pending && model.editingStart == nil, tint: Theme.Colors.bg)
             }
             .buttonStyle(PrimaryButtonStyle(tint: EventKind.sleep.tint))
-            .disabled(model.pending || model.editingStart != nil || !store.isOnline)
+            .disabled(model.pending || model.editingStart != nil)
             .accessibilityIdentifier("stopSleepButton")
         }
     }
@@ -224,7 +224,7 @@ struct RunningSleepView: View {
                     .accessibilityIdentifier("cancelStartButton")
                 Button { Task { await model.saveStart() } } label: { Text("Save") }
                     .buttonStyle(TextActionStyle(tint: EventKind.sleep.tint))
-                    .disabled(model.pending || !store.isOnline)
+                    .disabled(model.pending)
                     .accessibilityIdentifier("saveStartButton")
             }
         }
@@ -289,7 +289,7 @@ private struct BreastStartView: View {
         VStack(alignment: .leading, spacing: 14) {
             SheetHeader(kind: .breastfeed, title: "Log feed", subtitle: Text("\(store.selectedBaby?.name ?? "") · now"))
             if model.loaded {
-                BreastStartButtons(model: model, format: format, online: store.isOnline)
+                BreastStartButtons(model: model, format: format)
             } else {
                 ProgressView().tint(EventKind.breastfeed.tint).frame(maxWidth: .infinity).padding(.vertical, 24)
             }

@@ -1,22 +1,5 @@
 import Foundation
 
-/// `GET/PATCH /auth/me` and `POST /auth/verify`: the signed-in user.
-nonisolated struct Me: Decodable, Sendable, Equatable {
-    let id: UUID
-    let email: String
-    /// `nil` until the name step of onboarding.
-    let name: String?
-    let language: String
-    /// `nil` until the user creates or joins a household.
-    let household: HouseholdSummary?
-}
-
-nonisolated struct HouseholdSummary: Decodable, Sendable, Equatable {
-    let id: UUID
-    let memberCount: Int
-    let babyCount: Int
-}
-
 /// The parts of `HouseholdResponse` the app reads so far; unknown fields are ignored.
 nonisolated struct Household: Decodable, Sendable, Equatable {
     let id: UUID

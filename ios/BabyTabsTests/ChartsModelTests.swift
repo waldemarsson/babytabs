@@ -1,105 +1,108 @@
 import Foundation
-import Synchronization
+import SwiftData
 import Testing
 @testable import BabyTabs
 
-private let babyId = UUID(uuidString: "11111111-0000-0000-0000-000000000001")!
-private let babyPath = "/api/v1/babies/11111111-0000-0000-0000-000000000001"
-
-private func history(_ totals: [Int]) -> String {
-    "[" + totals.enumerated().map { #"{"date":"2026-07-\#(String(format: "%02d", $0.offset + 1))","totalMinutes":\#($0.element)}"# }.joined(separator: ",") + "]"
-}
-
-private func days(_ request: URLRequest) -> String? {
-    request.url.flatMap { URLComponents(url: $0, resolvingAgainstBaseURL: false) }?.queryItems?.first { $0.name == "days" }?.value
-}
-
-/// The Charts screen's states (PWA `routes/charts/{weight,breastfeeding,sleep}/+page.svelte`).
 @MainActor
 @Suite(.timeLimit(.minutes(1)))
 struct ChartsModelTests {
-    private let defaults = UserDefaults(suiteName: "charts-\(UUID().uuidString)")!
     /// 23:30 UTC on Jul 30 is already Jul 31 in Stockholm.
     private let now = APIDate.parse("2026-07-30T23:30:00Z")!
 
-    private func model(_ stub: Stub) -> ChartsModel {
-        let session = AppSession(client: stub.client(), language: LanguageSetting(defaults: defaults), defaults: defaults)
-        let now = now
-        return ChartsModel(session: session, babyId: babyId, clock: { now })
-    }
+    @Test func opensOnTheWeightTabAndLoadsWeights() async throws {
+        let env = try LocalTestEnv(now: { now })
+        let baby = try env.seedBaby(birthDate: "2026-06-01")
+        let logged = try env.store.logWeight(babyId: baby.id, measuredOn: "2026-07-01", grams: 3800)
 
-    @Test func opensOnTheWeightTab() {
-        #expect(model(Stub(routes: [:])).tab == .weight)
-    }
-
-    @Test func loadsTheWeights() async {
-        let stub = Stub(routes: ["\(babyPath)/weights": .json(#"[{"id":"a","measuredOn":"2026-07-01","grams":3800,"notes":null,"loggedByName":null}]"#)])
-        let charts = model(stub)
+        let charts = ChartsModel(session: env.session, babyId: baby.id, clock: { now })
+        #expect(charts.tab == .weight)
         await charts.loadWeights()
-        #expect(charts.weights == .loaded([Weight(id: "a", measuredOn: "2026-07-01", grams: 3800)]))
+        #expect(charts.weights == .loaded([logged]))
     }
 
-    @Test func aFailedWeightLoadShowsItsError() async {
-        let stub = Stub(routes: ["\(babyPath)/weights": Reply(status: 500)])
-        let charts = model(stub)
+    @Test func missingBabyShowsWeightError() async throws {
+        let env = try LocalTestEnv(now: { now })
+        let charts = ChartsModel(session: env.session, babyId: UUID(), clock: { now })
         await charts.loadWeights()
-        #expect(charts.weights == .failed(.failed(status: 500)))
+        #expect(charts.weights == .failed(.failed))
     }
 
     @Test func historyDefaultsTo30DaysEndingOnStockholmToday() async throws {
-        let stub = Stub(routes: ["\(babyPath)/sleep/history": .json(history([0, 65]))])
-        let charts = model(stub)
+        let env = try LocalTestEnv(now: { now })
+        let baby = try env.seedBaby(birthDate: "2026-06-01")
+        let sleepStart = APIDate.parse("2026-07-30T10:00:00Z")!
+        let sleepEnd = sleepStart.addingTimeInterval(65 * 60)
+        env.store.context.insert(StoredEvent(
+            babyId: baby.id, type: LocalEventType.sleep.rawValue,
+            startTime: sleepStart, endTime: sleepEnd, createdAt: sleepStart, updatedAt: sleepEnd, dataJSON: "{}"
+        ))
+        try env.store.context.save()
+
+        let charts = ChartsModel(session: env.session, babyId: baby.id, clock: { now })
         #expect(charts.range(.sleep) == .thirty)
         await charts.loadHistory(.sleep)
-        let request = try #require(stub.requests(to: "\(babyPath)/sleep/history").first)
-        #expect(request.url?.query()?.contains("endDate=2026-07-31") == true)
-        #expect(days(request) == "30")
-        #expect(charts.history(.sleep) == .ready([DailyDuration(date: "2026-07-01", totalMinutes: 0), DailyDuration(date: "2026-07-02", totalMinutes: 65)]))
+        guard case .ready(let days) = charts.history(.sleep) else {
+            Issue.record("Expected ready sleep history")
+            return
+        }
+        #expect(days.count == 30)
+        #expect(days.last?.date == "2026-07-31")
+        #expect(days.first(where: { $0.date == "2026-07-30" })?.totalMinutes == 65)
     }
 
-    @Test func anAllZeroRangeIsEmpty() async {
-        let stub = Stub(routes: ["\(babyPath)/feeds/breast/history": .json(history([0, 0, 0]))])
-        let charts = model(stub)
+    @Test func anAllZeroRangeIsEmpty() async throws {
+        let env = try LocalTestEnv(now: { now })
+        let baby = try env.seedBaby(birthDate: "2026-06-01")
+        let charts = ChartsModel(session: env.session, babyId: baby.id, clock: { now })
         await charts.loadHistory(.breastfeeding)
         #expect(charts.history(.breastfeeding) == .empty)
     }
 
-    @Test func aFailedHistoryLoadIsAnError() async {
-        let stub = Stub(routes: ["\(babyPath)/feeds/breast/history": Reply(status: 502)])
-        let charts = model(stub)
-        await charts.loadHistory(.breastfeeding)
-        #expect(charts.history(.breastfeeding) == .failed)
-    }
+    @Test func selectingRangeReloadsWithNewDayCount() async throws {
+        let env = try LocalTestEnv(now: { now })
+        let baby = try env.seedBaby(birthDate: "2026-06-01")
+        let sleepStart = APIDate.parse("2026-07-30T10:00:00Z")!
+        let sleepEnd = sleepStart.addingTimeInterval(30 * 60)
+        env.store.context.insert(StoredEvent(
+            babyId: baby.id, type: LocalEventType.sleep.rawValue,
+            startTime: sleepStart, endTime: sleepEnd, createdAt: sleepStart, updatedAt: sleepEnd, dataJSON: "{}"
+        ))
+        try env.store.context.save()
 
-    @Test func selectingTheCurrentRangeDoesNotReload() async {
-        let stub = Stub(routes: ["\(babyPath)/sleep/history": .json(history([5]))])
-        let charts = model(stub)
+        let charts = ChartsModel(session: env.session, babyId: baby.id, clock: { now })
         await charts.loadHistory(.sleep)
-        await charts.selectRange(.thirty, for: .sleep)
-        #expect(stub.requests(to: "\(babyPath)/sleep/history").count == 1)
         await charts.selectRange(.seven, for: .sleep)
-        #expect(stub.requests(to: "\(babyPath)/sleep/history").count == 2)
         #expect(charts.range(.sleep) == .seven)
+        guard case .ready(let days) = charts.history(.sleep) else {
+            Issue.record("Expected ready sleep history")
+            return
+        }
+        #expect(days.count == 7)
     }
 
-    @Test func onlyTheLatestRangesResultIsShown() async throws {
-        // The 30-day answer is slow and arrives after the 7-day one; it must not replace it.
-        let stub = Stub { request in
-            guard request.url?.path() == "\(babyPath)/sleep/history" else { return Reply(status: 404) }
-            if days(request) == "30" {
-                Thread.sleep(forTimeInterval: 0.5)
-                return .json(history([30]))
-            }
-            return .json(history([7]))
-        }
-        let charts = model(stub)
-        let slow = Task { await charts.loadHistory(.sleep) }
-        for _ in 0..<200 where stub.requests(to: "\(babyPath)/sleep/history").isEmpty {
-            try await Task.sleep(for: .milliseconds(10))
-        }
-        try #require(stub.requests(to: "\(babyPath)/sleep/history").count == 1)
-        await charts.selectRange(.seven, for: .sleep)
-        await slow.value
-        #expect(charts.history(.sleep) == .ready([DailyDuration(date: "2026-07-01", totalMinutes: 7)]))
+    @Test func weightEditModelUpdatesAndDeletesWeightInLocalStore() async throws {
+        let env = try LocalTestEnv(now: { now })
+        let baby = try env.seedBaby(birthDate: "2026-06-01")
+        let weight = try env.store.logWeight(babyId: baby.id, measuredOn: "2026-07-10", grams: 4200, notes: "Morning")
+
+        let edit = WeightEditModel(session: env.session, weight: weight)
+        #expect(!edit.canSave)
+
+        edit.gramsText = "4350"
+        edit.notes = "After feed"
+        #expect(edit.canSave)
+
+        await edit.save()
+        #expect(edit.finished)
+        #expect(edit.error == nil)
+        let updated = try env.store.weights(babyId: baby.id)
+        #expect(updated.count == 1)
+        #expect(updated.first?.grams == 4350)
+        #expect(updated.first?.notes == "After feed")
+
+        let deleteModel = WeightEditModel(session: env.session, weight: try #require(updated.first))
+        await deleteModel.delete()
+        #expect(deleteModel.finished)
+        #expect(try env.store.weights(babyId: baby.id).isEmpty)
     }
 }

@@ -6,7 +6,6 @@ import SwiftUI
 struct BreastStartButtons: View {
     let model: BreastStartModel
     let format: TodayFormat
-    let online: Bool
 
     var body: some View {
         VStack(spacing: 10) {
@@ -46,8 +45,8 @@ struct BreastStartButtons: View {
                     .contentShape(.rect)
             }
             .buttonStyle(.plain)
-            .disabled(model.starting != nil || model.opensRunning || !online)
-            .opacity(model.starting != nil || model.opensRunning || !online ? 0.5 : 1)
+            .disabled(model.starting != nil || model.opensRunning)
+            .opacity(model.starting != nil || model.opensRunning ? 0.5 : 1)
             .accessibilityIdentifier(side == .left ? "startLeftButton" : "startRightButton")
         }
     }
@@ -107,7 +106,7 @@ struct BreastfeedView: View {
     private func running(_ session: BreastSession) -> some View {
         let totals = BreastfeedRules.totals(session, now: now)
         let side = session.currentSide ?? .left
-        let busy = model.pending != nil || !store.isOnline
+        let busy = model.pending != nil
         return VStack(spacing: 14) {
             SheetHeader(kind: .breastfeed, title: "Breastfeeding", subtitle: Text(verbatim: format.breastfeedTotal(minutes: totals.total)))
                 .accessibilityElement(children: .combine)
@@ -159,8 +158,8 @@ struct BreastfeedView: View {
                 .contentShape(.capsule)
         }
         .buttonStyle(.plain)
-        .disabled(model.pending != nil || !store.isOnline)
-        .opacity((model.pending != nil && model.pending != action) || !store.isOnline ? 0.6 : 1)
+        .disabled(model.pending != nil)
+        .opacity(model.pending != nil && model.pending != action ? 0.6 : 1)
         .accessibilityIdentifier(id)
     }
 

@@ -1,6 +1,35 @@
 import Foundation
 import Observation
 
+/// One of the diaper screen's seven tiles (PWA `lib/diapers.ts`): pee, poop or both in a size, or
+/// empty without one.
+nonisolated struct DiaperOption: Hashable, Sendable {
+    var type: DiaperType
+    var size: DiaperSize?
+
+    static let all = [
+        DiaperOption(type: .pee, size: .small), DiaperOption(type: .pee, size: .large),
+        DiaperOption(type: .poop, size: .small), DiaperOption(type: .poop, size: .large),
+        DiaperOption(type: .both, size: .small), DiaperOption(type: .both, size: .large),
+        DiaperOption(type: .empty, size: nil),
+    ]
+}
+
+/// Maps a `DiaperOption` tile to the store's `(pee, poop, size, notes)` fields.
+nonisolated struct DiaperRequest: Encodable, Equatable, Sendable {
+    var pee: Bool
+    var poop: Bool
+    var size: DiaperSize?
+    var notes: String?
+
+    init(option: DiaperOption, notes: String?) {
+        pee = option.type == .pee || option.type == .both
+        poop = option.type == .poop || option.type == .both
+        size = option.type == .empty ? nil : option.size
+        self.notes = notes
+    }
+}
+
 /// The running-sleep screen (PWA `routes/log/sleep/+page.svelte`).
 @Observable
 final class RunningSleepModel {

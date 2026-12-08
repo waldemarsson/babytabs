@@ -1,45 +1,34 @@
 import SwiftUI
-import UIKit
 
-// I8: Settings (PWA `routes/settings/**`, handoff Round 3). Each area is a screen pushed on Today's
-// NavigationStack; confirmations are native alerts with the PWA's prompt copy (spec A1).
+// Settings: Account (local caregiver name + language), Household (iCloud sharing placeholder,
+// tracking preferences, delete household), and Babies CRUD.
 
-/// Settings home: who is signed in, and the three areas with live counts.
+/// Settings home: local caregiver identity and the three areas.
 struct SettingsHomeView: View {
     let session: AppSession
 
     var body: some View {
         GroupedList {
-            if let me = session.me {
-                Section { identity(me) }
-                Section {
-                    row(.settingsAccount, title: "Account", value: nil, id: "settingsAccountRow")
-                    row(.settingsHousehold, title: "Household", value: me.household.map { Text("\($0.memberCount) members") }, id: "settingsHouseholdRow")
-                    row(.settingsBabies, title: "Babies", value: me.household.map { Text("\($0.babyCount) babies") }, id: "settingsBabiesRow")
-                }
+            Section { identity }
+            Section {
+                row(.settingsAccount, title: "Account", value: nil, id: "settingsAccountRow")
+                row(.settingsHousehold, title: "Household", value: nil, id: "settingsHouseholdRow")
+                row(.settingsBabies, title: "Babies", value: session.household.map { Text("\($0.babies.count) babies") }, id: "settingsBabiesRow")
             }
         }
         .navigationTitle(Text("Settings"))
-        // Again on every return, so the counts follow what the sub-screens changed.
-        .onAppear { Task { try? await session.reroute() } }
+        // Again on every return, so counts follow what the sub-screens changed.
+        .onAppear { session.refreshHousehold() }
     }
 
-    private func identity(_ me: Me) -> some View {
+    private var identity: some View {
         HStack(spacing: 14) {
-            InitialAvatar(name: me.name ?? me.email, size: 48)
-            VStack(alignment: .leading, spacing: 2) {
-                Text(verbatim: me.name ?? me.email)
-                    .font(Theme.Fonts.body.weight(.bold))
-                    .foregroundStyle(Theme.Colors.textPrimary)
-                    .accessibilityIdentifier("settingsIdentityName")
-                if me.name != nil {
-                    Text(verbatim: me.email)
-                        .font(Theme.Fonts.caption)
-                        .foregroundStyle(Theme.Colors.textSecondary)
-                        .accessibilityIdentifier("settingsIdentityEmail")
-                }
-            }
-            .lineLimit(1)
+            InitialAvatar(name: session.caregiverName, size: 48)
+            Text(verbatim: session.caregiverName ?? "")
+                .font(Theme.Fonts.body.weight(.bold))
+                .foregroundStyle(Theme.Colors.textPrimary)
+                .lineLimit(1)
+                .accessibilityIdentifier("settingsIdentityName")
         }
         .padding(.vertical, 4)
     }
@@ -77,21 +66,19 @@ struct InitialAvatar: View {
 
 // MARK: Account
 
-/// Name and language, saved together (`PATCH /auth/me`); the app switches language from the
-/// response. Log out keeps the `logOutButton` id the older UI tests use.
+/// Local caregiver display name and UI language (`en`/`sv`), saved to `LocalProfileStore`.
 struct AccountView: View {
     let session: AppSession
 
     @State private var name: String
     @State private var language: String
     @State private var saving = false
-    @State private var signingOut = false
     @State private var error: FlowError?
 
     init(session: AppSession) {
         self.session = session
-        _name = State(initialValue: session.me?.name ?? "")
-        _language = State(initialValue: session.me?.language ?? "en")
+        _name = State(initialValue: session.caregiverName ?? "")
+        _language = State(initialValue: session.language.code)
     }
 
     var body: some View {
@@ -104,22 +91,6 @@ struct AccountView: View {
                     .textContentType(.givenName)
                     .submitLabel(.done)
                     .accessibilityIdentifier("accountNameField")
-            }
-            Section("Email") {
-                HStack {
-                    Text(verbatim: session.me?.email ?? "")
-                        .lineLimit(1)
-                        .truncationMode(.middle)
-                        .foregroundStyle(Theme.Colors.textSecondary)
-                        .accessibilityIdentifier("accountEmail")
-                    Spacer()
-                    Text("Verified")
-                        .font(Theme.Fonts.micro)
-                        .foregroundStyle(Theme.Colors.sage)
-                        .padding(.horizontal, 8)
-                        .padding(.vertical, 3)
-                        .background(Theme.Colors.sageTintBg, in: .capsule)
-                }
             }
             Section {
                 Picker("Language", selection: $language) {
@@ -134,14 +105,6 @@ struct AccountView: View {
                 Text("Language")
             } footer: {
                 ErrorText(error: error)
-            }
-            Section {
-                Button(role: .destructive) {
-                    signingOut = true
-                    Task { await session.signOut() }
-                } label: { PendingLabel(title: "Log out", pending: signingOut, tint: Theme.Colors.danger) }
-                    .disabled(signingOut)
-                    .accessibilityIdentifier("logOutButton")
             }
         }
         .navigationTitle(Text("Account"))
@@ -172,33 +135,17 @@ struct AccountView: View {
 
 // MARK: Household
 
-/// Members, invite code, tracking preferences and the danger zone (PWA
-/// `routes/settings/household/+page.svelte`). Tracking is open to every member (spec A2).
+/// iCloud sharing placeholder, tracking preferences, and deleting the local household.
 struct SettingsHouseholdView: View {
     let store: SettingsStore
     let format: TodayFormat
 
-    private enum Confirm: Identifiable {
-        case remove(HouseholdMember), leave, delete
-        var id: String {
-            switch self {
-            case .remove(let member): member.userId.uuidString
-            case .leave: "leave"
-            case .delete: "delete"
-            }
-        }
-    }
-
-    @State private var confirming: Confirm?
-    @State private var copied = false
+    @State private var confirmingDelete = false
 
     var body: some View {
         GroupedList {
             if let household = store.household {
-                Section("Members") {
-                    ForEach(household.members, id: \.userId) { memberRow($0) }
-                }
-                invite(household)
+                sharingPlaceholder
                 if let preferences = household.preferences {
                     TrackingSection(store: store, preferences: preferences)
                 }
@@ -211,153 +158,45 @@ struct SettingsHouseholdView: View {
         }
         .navigationTitle(Text("Household"))
         .onAppear { Task { await store.load() } }
-        .alert(confirmTitle, isPresented: Binding(get: { confirming != nil }, set: { if !$0 { confirming = nil } }), presenting: confirming) { target in
-            switch target {
-            case .remove(let member):
-                Button("Remove", role: .destructive) { Task { await store.remove(member.userId) } }
-                    .accessibilityIdentifier("confirmRemoveMemberButton")
-            case .leave:
-                Button("Leave household", role: .destructive) { Task { await store.leave() } }
-                    .accessibilityIdentifier("confirmLeaveButton")
-            case .delete:
-                Button("Delete household", role: .destructive) { Task { await store.delete() } }
-                    .accessibilityIdentifier("confirmDeleteHouseholdButton")
-            }
+        .alert("Delete this household? This removes all babies and cannot be undone.", isPresented: $confirmingDelete) {
+            Button("Delete household", role: .destructive) { Task { await store.delete() } }
+                .accessibilityIdentifier("confirmDeleteHouseholdButton")
             Button("Cancel", role: .cancel) {}
         }
     }
 
-    private var confirmTitle: Text {
-        switch confirming {
-        case .remove(let member): Text("Remove \(Self.displayName(member)) from this household?")
-        case .leave: Text("Leave this household?")
-        case .delete, nil: Text("Delete this household? This removes all babies and cannot be undone.")
-        }
-    }
-
-    /// The PWA shows the user id for a member who hasn't picked a name yet.
-    private static func displayName(_ member: HouseholdMember) -> String {
-        member.name ?? member.userId.uuidString.lowercased()
-    }
-
-    private func memberRow(_ member: HouseholdMember) -> some View {
-        let name = Self.displayName(member)
-        return HStack(spacing: 12) {
-            InitialAvatar(name: member.name)
-            VStack(alignment: .leading, spacing: 2) {
-                HStack(spacing: 6) {
-                    Text(verbatim: name)
+    private var sharingPlaceholder: some View {
+        Section("Sharing") {
+            HStack(spacing: 12) {
+                Image(systemName: "icloud")
+                    .font(.system(size: 18, weight: .medium))
+                    .foregroundStyle(Theme.Colors.sage)
+                    .frame(width: 26)
+                    .accessibilityHidden(true)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("Household sharing via iCloud")
                         .font(Theme.Fonts.body)
                         .foregroundStyle(Theme.Colors.textPrimary)
-                        .lineLimit(1)
-                    if member.userId == store.session.me?.id {
-                        Text("(you)")
-                            .font(Theme.Fonts.caption)
-                            .foregroundStyle(Theme.Colors.textTertiary)
-                            .accessibilityIdentifier("youTag")
-                    }
-                }
-                Text(verbatim: format.joined(member.joinedAt))
-                    .font(Theme.Fonts.caption)
-                    .foregroundStyle(Theme.Colors.textSecondary)
-            }
-            Spacer(minLength: 8)
-            if member.isAdmin {
-                Text("Admin")
-                    .font(Theme.Fonts.micro)
-                    .foregroundStyle(Theme.Colors.sage)
-                    .padding(.horizontal, 10)
-                    .padding(.vertical, 4)
-                    .background(Theme.Colors.sageTintBg, in: .capsule)
-                    .accessibilityIdentifier("adminPill")
-            } else if store.isAdmin {
-                Button { confirming = .remove(member) } label: {
-                    if store.removingUserId == member.userId {
-                        ProgressView().tint(Theme.Colors.danger)
-                    } else {
-                        Text("Remove")
-                    }
-                }
-                // Borderless: only the button takes the tap, not the whole row.
-                .buttonStyle(.borderless)
-                .font(Theme.Fonts.secondary.weight(.semibold))
-                .foregroundStyle(Theme.Colors.danger)
-                .disabled(store.removingUserId != nil)
-                .accessibilityIdentifier("removeMemberButton-\(name)")
-            }
-        }
-        .padding(.vertical, 2)
-        .accessibilityElement(children: .contain)
-        .accessibilityIdentifier("memberRow-\(name)")
-    }
-
-    private func invite(_ household: Household) -> some View {
-        Section {
-            Text(verbatim: household.inviteCode)
-                .font(.title.weight(.heavy))
-                .tracking(2)
-                .foregroundStyle(Theme.Colors.sage)
-                .frame(maxWidth: .infinity)
-                .padding(.vertical, 8)
-                .accessibilityIdentifier("inviteCode")
-            ShareLink(item: household.inviteCode, subject: Text("BabyTabs invite code")) {
-                Label("Share code", systemImage: "square.and.arrow.up")
-            }
-            .accessibilityIdentifier("shareCodeButton")
-            Button { copy(household.inviteCode) } label: {
-                Label(copied ? "Copied!" : "Copy code", systemImage: copied ? "checkmark" : "doc.on.doc")
-            }
-            .accessibilityIdentifier("copyCodeButton")
-            Button { Task { await store.rotate() } } label: {
-                HStack {
-                    Label("Rotate code", systemImage: "arrow.triangle.2.circlepath")
-                    if store.rotating {
-                        Spacer()
-                        ProgressView()
-                    }
+                    Text("Coming next")
+                        .font(Theme.Fonts.caption)
+                        .foregroundStyle(Theme.Colors.textSecondary)
                 }
             }
-            .disabled(!store.isAdmin || store.rotating)
-            .accessibilityIdentifier("rotateCodeButton")
-        } header: {
-            Text("Invite code")
-        } footer: {
-            ErrorText(error: store.error)
+            .padding(.vertical, 2)
+            .accessibilityElement(children: .combine)
+            .accessibilityIdentifier("icloudSharingPlaceholder")
         }
     }
 
     private var dangerZone: some View {
         Section {
-            Button(role: .destructive) { confirming = .leave } label: {
-                PendingLabel(title: "Leave household", pending: store.leaving, tint: Theme.Colors.danger)
-            }
-            .disabled(store.isSoleMember || store.leaving)
-            .accessibilityIdentifier("leaveHouseholdButton")
-            Button(role: .destructive) { confirming = .delete } label: {
+            Button(role: .destructive) { confirmingDelete = true } label: {
                 PendingLabel(title: "Delete household", pending: store.deleting, tint: Theme.Colors.danger)
             }
-            .disabled(!store.canDelete || store.deleting)
+            .disabled(store.deleting)
             .accessibilityIdentifier("deleteHouseholdButton")
         } footer: {
-            VStack(alignment: .leading, spacing: 4) {
-                if store.isSoleMember {
-                    Text("You're the only member — delete the household instead of leaving.")
-                        .accessibilityIdentifier("leaveHelper")
-                }
-                if !store.canDelete {
-                    Text("Only available when you're the sole member")
-                        .accessibilityIdentifier("deleteHelper")
-                }
-            }
-        }
-    }
-
-    private func copy(_ code: String) {
-        UIPasteboard.general.string = code
-        copied = true
-        Task {
-            try? await Task.sleep(for: .seconds(1.5))
-            copied = false
+            ErrorText(error: store.error)
         }
     }
 }

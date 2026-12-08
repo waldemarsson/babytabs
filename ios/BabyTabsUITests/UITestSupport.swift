@@ -1,0 +1,104 @@
+import XCTest
+
+/// Base class for local-first XCUITests (zero Docker or backend dependency).
+@MainActor
+class LocalUITestCase: XCTestCase {
+    enum LaunchMode {
+        /// Wipes SwiftData and UserDefaults to test fresh onboarding.
+        case reset
+        /// Seeds caregiver "Alex", baby "Freja", yesterday events (no Vitamin D), today events, weights, and a leap mark.
+        case seedSample
+        /// Seeds caregiver "Alex" and baby "Freja" with zero events.
+        case seedEmptyBaby
+        /// Keeps existing on-disk SwiftData and UserDefaults across relaunches.
+        case keepStore
+    }
+
+    override func setUpWithError() throws {
+        continueAfterFailure = false
+    }
+
+    func launch(
+        locale: String? = "en",
+        mode: LaunchMode = .seedEmptyBaby,
+        extraArguments: [String] = []
+    ) -> XCUIApplication {
+        let app = XCUIApplication()
+        if let locale {
+            app.launchArguments += ["-babytabs-locale", locale]
+        }
+        app.launchArguments += ["-babytabs-saved-delay", "1"]
+        switch mode {
+        case .reset:
+            app.launchArguments.append("-babytabs-reset-store")
+        case .seedSample:
+            app.launchArguments.append("-babytabs-seed-sample")
+        case .seedEmptyBaby:
+            app.launchArguments.append("-babytabs-seed-empty-baby")
+        case .keepStore:
+            break
+        }
+        app.launchArguments += extraArguments
+        app.launch()
+        return app
+    }
+
+    func shot(_ app: XCUIApplication, _ name: String) {
+        let attachment = XCTAttachment(screenshot: app.screenshot())
+        attachment.name = name
+        attachment.lifetime = .keepAlways
+        add(attachment)
+    }
+
+    func type(_ text: String, into element: XCUIElement) {
+        XCTAssertTrue(element.waitForExistence(timeout: 10), "\(element) missing")
+        element.tap()
+        element.typeText(text)
+    }
+
+    func clearAndType(_ text: String, into element: XCUIElement) {
+        XCTAssertTrue(element.waitForExistence(timeout: 10), "\(element) missing")
+        element.tap()
+        if let current = element.value as? String, !current.isEmpty {
+            let deleteString = String(repeating: XCUIKeyboardKey.delete.rawValue, count: current.count)
+            element.typeText(deleteString)
+        }
+        element.typeText(text)
+    }
+
+    func waitForHome(_ app: XCUIApplication, baby: String = "Freja") {
+        let babyName = app.descendants(matching: .any)
+            .matching(NSPredicate(format: "identifier IN %@", ["homeBabyName", "babyPicker"]))
+            .firstMatch
+        XCTAssertTrue(babyName.waitForExistence(timeout: 15), "no home screen")
+        XCTAssertEqual(babyName.label, baby)
+    }
+
+    func openSettings(_ app: XCUIApplication) {
+        let accountButton = app.buttons["accountButton"]
+        XCTAssertTrue(accountButton.waitForExistence(timeout: 10))
+        accountButton.tap()
+        XCTAssertTrue(app.buttons["settingsAccountRow"].waitForExistence(timeout: 10), "no settings screen")
+    }
+
+    func dismissSheet(_ app: XCUIApplication) {
+        app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.08)).tap()
+    }
+
+    func goBack(_ app: XCUIApplication) {
+        app.navigationBars.buttons.firstMatch.tap()
+    }
+
+    func scrollTo(_ element: XCUIElement, in app: XCUIApplication) {
+        var up = 0, down = 0
+        while !(element.exists && element.isHittable), up + down < 24 {
+            if up >= 12 || (element.exists && element.frame.maxY < app.frame.height * 0.3) {
+                app.swipeDown()
+                down += 1
+            } else {
+                app.swipeUp()
+                up += 1
+            }
+        }
+    }
+}
