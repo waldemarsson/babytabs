@@ -47,6 +47,10 @@ plist allows plain HTTP to local hosts; Release keeps App Transport Security ful
 Test action sets `TZ=Pacific/Auckland`, so a test that reads the device zone instead of
 `Europe/Stockholm` fails. CI's `ios` job runs only when a pull request touches `ios/` or `ci.yml`.
 
+iCloud sync and caregiver sharing (CloudKit), the owner's one-time signing and schema deploy, and
+the TestFlight QA checklist are in [`docs/cloudkit-setup.md`](./docs/cloudkit-setup.md). Tests and
+simulators run unsigned with sync off (`-babytabs-disable-sync`).
+
 The XCUITests against the local backend (`ios/BabyTabsUITests/E2E*.swift`: sign-in and onboarding,
 Today, its quick-action bar, sleep, bottle/diaper/vitamin D) need it running and skip without it. `ios/scripts/e2e-test.sh` runs
 them against `docker compose up -d`: it follows the backend log so the tests can read their login
