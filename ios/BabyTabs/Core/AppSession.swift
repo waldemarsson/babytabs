@@ -83,6 +83,21 @@ final class AppSession {
         refreshRoute()
     }
 
+    // MARK: - Backup Import
+
+    func previewBackup(_ document: BackupDocument) throws -> BackupPreview {
+        try BackupImporter(store: store).preview(document)
+    }
+
+    /// Imports the NAS backup, then leaves onboarding if it was open and reloads the visible screen.
+    @discardableResult
+    func importBackup(_ document: BackupDocument) throws -> BackupPreview {
+        let preview = try BackupImporter(store: store).importBackup(document)
+        refreshRoute()
+        syncGeneration += 1
+        return preview
+    }
+
     // MARK: - Household & Babies
 
     func loadHousehold() async throws(FlowError) -> Household {

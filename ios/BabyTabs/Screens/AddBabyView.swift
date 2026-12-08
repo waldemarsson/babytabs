@@ -24,10 +24,15 @@ struct AddBabyView: View {
         }
         .safeAreaInset(edge: .bottom) {
             BottomAction {
-                Button(action: save) { PendingLabel(title: "Add baby", pending: saving) }
-                    .buttonStyle(PrimaryButtonStyle())
-                    .disabled(newBaby == nil)
-                    .accessibilityIdentifier("addBabyButton")
+                VStack(spacing: 12) {
+                    Button(action: save) { PendingLabel(title: "Add baby", pending: saving) }
+                        .buttonStyle(PrimaryButtonStyle())
+                        .disabled(newBaby == nil)
+                        .accessibilityIdentifier("addBabyButton")
+                    // Moving from the NAS server: bring the babies and their history instead.
+                    ImportBackupButton(session: session)
+                        .frame(maxWidth: .infinity)
+                }
             }
         }
         .disabled(saving)

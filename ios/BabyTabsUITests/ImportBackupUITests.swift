@@ -1,0 +1,90 @@
+import XCTest
+
+/// AC4: Import backup from onboarding and Settings → Household, with a count preview first.
+@MainActor
+final class ImportBackupUITests: LocalUITestCase {
+    /// The fixture `scripts/export-nas-sqlite.py` generated; the Debug-only `-babytabs-import-file`
+    /// argument stands in for the system file picker, which UI tests can't drive.
+    private var importArguments: [String] {
+        let fixture = URL(fileURLWithPath: #filePath)
+            .deletingLastPathComponent()
+            .deletingLastPathComponent()
+            .appending(path: "BabyTabsTests/Fixtures/sample-backup.json")
+        return ["-babytabs-import-file", fixture.path]
+    }
+
+    private func value(_ app: XCUIApplication, _ id: String) -> String {
+        let row = app.descendants(matching: .any)[id]
+        XCTAssertTrue(row.waitForExistence(timeout: 10), "\(id) missing")
+        return row.label
+    }
+
+    func testImportFromOnboardingShowsPreviewThenTodayAndCharts() {
+        let app = launch(locale: "en", mode: .reset, extraArguments: importArguments)
+        type("Alex", into: app.textFields["nameField"])
+        app.buttons["continueButton"].tap()
+
+        let importButton = app.buttons["importBackupButton"]
+        XCTAssertTrue(importButton.waitForExistence(timeout: 15), "no add baby screen")
+        shot(app, "ac4-step1-onboarding")
+        importButton.tap()
+
+        XCTAssertTrue(value(app, "importPreviewBabies").contains("Juniper and Rowan"))
+        XCTAssertTrue(value(app, "importPreviewDates").contains("2026-12-01 – 2026-12-07"))
+        XCTAssertTrue(value(app, "importPreviewSleeps").hasSuffix("14"))
+        XCTAssertTrue(value(app, "importPreviewBreastfeeds").hasSuffix("7"))
+        XCTAssertTrue(value(app, "importPreviewBottles").hasSuffix("8"))
+        XCTAssertTrue(value(app, "importPreviewDiapers").hasSuffix("16"))
+        XCTAssertTrue(value(app, "importPreviewVitaminD").hasSuffix("7"))
+        XCTAssertTrue(value(app, "importPreviewWeights").hasSuffix("3"))
+        XCTAssertTrue(value(app, "importPreviewLeapMarks").hasSuffix("2"))
+        XCTAssertTrue(value(app, "importPreviewNew").hasSuffix("59"))
+        shot(app, "ac4-step2-preview")
+
+        app.buttons["confirmImportButton"].tap()
+        // Today opens on the newest baby, like after adding one; Juniper holds the week of history.
+        waitForHome(app, baby: "Rowan")
+        app.buttons["babyPicker"].tap()
+        let juniper = app.buttons["babyOption-Juniper"]
+        XCTAssertTrue(juniper.waitForExistence(timeout: 5))
+        juniper.tap()
+        waitForHome(app, baby: "Juniper")
+        shot(app, "ac4-step3-today")
+
+        app.buttons["trendsButton"].tap()
+        let weightRows = app.buttons.matching(identifier: "weightRow")
+        XCTAssertTrue(weightRows.firstMatch.waitForExistence(timeout: 10))
+        XCTAssertEqual(weightRows.count, 3)
+        app.segmentedControls["chartsTabs"].buttons.element(boundBy: 1).tap()
+        XCTAssertTrue(app.descendants(matching: .any)["historyChart"].waitForExistence(timeout: 10))
+        shot(app, "ac4-step4-charts-sleep")
+    }
+
+    func testImportFromSettingsHouseholdIsIdempotent() {
+        let app = launch(locale: "en", mode: .seedEmptyBaby, extraArguments: importArguments)
+        waitForHome(app, baby: "Freja")
+        openSettings(app)
+        app.buttons["settingsHouseholdRow"].tap()
+
+        XCTAssertTrue(app.switches["trackSleepToggle"].waitForExistence(timeout: 10))
+        let importButton = app.buttons["importBackupButton"]
+        scrollTo(importButton, in: app)
+        importButton.tap()
+        XCTAssertTrue(value(app, "importPreviewNew").hasSuffix("59"))
+        app.buttons["confirmImportButton"].tap()
+        let done = app.staticTexts["importBackupDone"]
+        XCTAssertTrue(done.waitForExistence(timeout: 10))
+        XCTAssertEqual(done.label, "Records imported: 59")
+        shot(app, "ac4-step5-settings-imported")
+
+        // The same file again: everything is already here, nothing is added.
+        importButton.tap()
+        XCTAssertTrue(value(app, "importPreviewAlreadyHere").hasSuffix("59"))
+        XCTAssertTrue(value(app, "importPreviewNew").hasSuffix("0"))
+        XCTAssertTrue(app.staticTexts["importPreviewExisting"].exists)
+        shot(app, "ac4-step6-reimport-preview")
+        app.buttons["confirmImportButton"].tap()
+        XCTAssertTrue(done.waitForExistence(timeout: 10))
+        XCTAssertEqual(done.label, "Records imported: 0")
+    }
+}
