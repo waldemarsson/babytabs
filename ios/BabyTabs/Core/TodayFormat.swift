@@ -400,4 +400,60 @@ nonisolated struct TodayFormat: Sendable {
     func savedBottle(_ amountMl: Int) -> String { t("\(amountMl) ml · just now") }
 
     func savedDiaper(_ option: DiaperOption) -> String { t("\(diaperType(option.type, size: option.size)) · just now") }
+
+    // MARK: Nap prediction
+
+    func timeWindow(_ start: Date, _ end: Date) -> String {
+        let from = Self.clockTime(start), to = Self.clockTime(end)
+        return from == to ? from : "\(from)–\(to)"
+    }
+
+    /// The P25–P75 nap length.
+    func napLength(_ nap: PredictedNap) -> String {
+        let low = duration(Double(nap.durationMinMinutes) * 60), high = duration(Double(nap.durationMaxMinutes) * 60)
+        return low == high ? low : "\(low)–\(high)"
+    }
+
+    /// Calm on purpose (spec D2): never "overdue", only where the window stands.
+    func napWindowStatus(_ nap: PredictedNap, now: Date) -> String {
+        if now < nap.windowStart { return t("In \(duration(nap.windowStart.timeIntervalSince(now)))") }
+        return now <= nap.windowEnd ? t("Window open") : t("Past typical window")
+    }
+
+    /// One line on why the plan looks the way it does: the most specific reason present.
+    func sleepReason(_ reasons: [SleepAdjustmentReason]) -> String {
+        let order: [SleepAdjustmentReason] = [
+            .nightWaking, .bedtimeGuardrail, .shortPreviousNap, .longPreviousNap, .earlyMorningWake,
+            .lateMorningWake, .learningBaseline, .youngInfantLowConfidence,
+        ]
+        return switch order.first(where: reasons.contains) ?? .typicalPattern {
+        case .nightWaking: t("Night waking – the night continues")
+        case .bedtimeGuardrail: t("Earlier bedtime instead of a late nap")
+        case .shortPreviousNap: t("Earlier after a short nap")
+        case .longPreviousNap: t("Later after a long nap")
+        case .earlyMorningWake: t("Adjusted for an early morning")
+        case .lateMorningWake: t("Adjusted for a late morning")
+        case .learningBaseline: t("Still learning – based on age")
+        case .youngInfantLowConfidence: t("Young babies vary a lot")
+        case .typicalPattern: t("Follows the usual pattern")
+        }
+    }
+
+    func confidence(_ confidence: SleepPredictionConfidence) -> String {
+        switch confidence {
+        case .low: t("Low")
+        case .medium: t("Medium")
+        case .high: t("High")
+        }
+    }
+
+    func sampleDays(_ days: Int) -> String {
+        days == 1 ? t("1 day of logs") : t("\(days) days of logs")
+    }
+
+    /// The rolling mean error of recent start predictions; shown from 7 days of logs.
+    func accuracy(_ minutes: Int?) -> String {
+        guard let minutes else { return t("Not enough logs yet") }
+        return t("±\(minutes) min")
+    }
 }

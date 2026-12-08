@@ -184,6 +184,23 @@ final class LocalStore {
         return try denseHistory(startDate: startDate, days: days.rawValue, rawMinutesByDate: rawMinutesByDate)
     }
 
+    /// Sleeps the nap prediction learns from: live sleeps overlapping the last `days` Stockholm days
+    /// (plus a day of lookback), and the running sleep however long ago it started.
+    func sleepIntervalsForPrediction(babyId: UUID, asOf: Date, days: Int = 60) throws -> [SleepInterval] {
+        _ = try requireBaby(id: babyId)
+        let today = AppTimeZone.appDateString(at: asOf)
+        let (windowStart, _) = try validDayRange(try AppTimeZone.addDays(-(days - 1), to: today), field: "asOf")
+        let lookbackStart = windowStart.addingTimeInterval(-Self.dayOverlapLookbackSeconds)
+        return try activeEvents(babyId: babyId)
+            .filter { event in
+                guard event.type == LocalEventType.sleep.rawValue else { return false }
+                guard let end = event.endTime else { return true }
+                return end > lookbackStart && event.startTime <= asOf
+            }
+            .sorted { $0.startTime < $1.startTime }
+            .map { SleepInterval(start: $0.startTime, end: $0.endTime) }
+    }
+
     func breastfeedingHistory(babyId: UUID, endDate: String, days: HistoryDays) throws -> [DailyDuration] {
         _ = try requireBaby(id: babyId)
         let (startDate, rangeStart, rangeEnd) = try historyBounds(endDate: endDate, days: days)

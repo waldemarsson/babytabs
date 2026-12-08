@@ -51,6 +51,18 @@ iCloud sync and caregiver sharing (CloudKit), the owner's one-time signing and s
 the TestFlight QA checklist, and the one-time cutover of the NAS history (`scripts/export-nas-sqlite.py` → *Import backup*) are in [`docs/cloudkit-setup.md`](./docs/cloudkit-setup.md). Tests and
 simulators run unsigned with sync off (`-babytabs-disable-sync`).
 
+Today's nap prediction is computed on the device from the last 60 days of sleep logs
+(`ios/BabyTabs/Core/SleepPredictionEngine.swift`; the model and its sources are in its doc
+comments). To measure its accuracy on real history without committing it, point the opt-in
+backtest at a backup — the NAS JSON export or a read-only copy of the SQLite database — and run
+only that suite; it prints walk-forward nap-start error per baby next to two simple baselines:
+
+```
+TEST_RUNNER_BABYTABS_BACKTEST_JSON=/path/to/export.json xcodebuild test -project ios/BabyTabs.xcodeproj \
+  -scheme BabyTabs -destination 'platform=iOS Simulator,name=iPhone 17' \
+  -only-testing:BabyTabsTests/SleepPredictionBacktestTests   # or TEST_RUNNER_BABYTABS_BACKTEST_SQLITE=…
+```
+
 The XCUITests against the local backend (`ios/BabyTabsUITests/E2E*.swift`: sign-in and onboarding,
 Today, its quick-action bar, sleep, bottle/diaper/vitamin D) need it running and skip without it. `ios/scripts/e2e-test.sh` runs
 them against `docker compose up -d`: it follows the backend log so the tests can read their login
