@@ -9,16 +9,16 @@ extension EventKind {
         switch self {
         case .sleep: "moon.zzz"
         case .bottle: "waterbottle"
-        case .breastfeed: "circle.circle"
-        // A custom symbol (`Assets.xcassets/diaper.symbolset`): SF Symbols has no diaper.
+        // Custom symbols (`Assets.xcassets/*.symbolset`): SF Symbols has no breastfeed or diaper.
+        case .breastfeed: "breastfeed"
         case .diaper: "diaper"
         case .vitaminD: "sun.max"
         }
     }
 
-    /// The kind's glyph; the diaper comes from the asset catalog.
+    /// The kind's glyph; breastfeed and diaper come from the asset catalog.
     var image: Image {
-        self == .diaper ? Image(symbol) : Image(systemName: symbol)
+        self == .breastfeed || self == .diaper ? Image(symbol) : Image(systemName: symbol)
     }
 
     var tint: Color {
