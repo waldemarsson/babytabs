@@ -58,6 +58,18 @@ final class CKSyncEngineTransport: CloudSyncTransport, CKSyncEngineDelegate {
         try await engine.fetchChanges()
     }
 
+    /// Transient zone-save failures go back in the queue (the same codes `CloudSyncManager.didSend`
+    /// retries for records); anything else would fail the same way forever.
+    nonisolated static func retriesZoneSave(after error: CKError) -> Bool {
+        switch error.code {
+        case .networkFailure, .networkUnavailable, .serviceUnavailable, .requestRateLimited,
+             .zoneBusy, .notAuthenticated, .accountTemporarilyUnavailable, .quotaExceeded:
+            true
+        default:
+            false
+        }
+    }
+
     // MARK: CKSyncEngineDelegate
 
     func handleEvent(_ event: CKSyncEngine.Event, syncEngine: CKSyncEngine) async {
@@ -84,7 +96,9 @@ final class CKSyncEngineTransport: CloudSyncTransport, CKSyncEngineDelegate {
             )
         case .sentDatabaseChanges(let sent):
             for failure in sent.failedZoneSaves {
-                Self.log.error("Zone save failed: \(failure.error.localizedDescription, privacy: .public)")
+                let retry = Self.retriesZoneSave(after: failure.error)
+                Self.log.error("Zone save failed, \(retry ? "retrying" : "dropped", privacy: .public): \(CloudSyncManager.diagnostics(for: failure.error), privacy: .public)")
+                if retry { syncEngine.state.add(pendingDatabaseChanges: [.saveZone(failure.zone)]) }
             }
         case .didFetchRecordZoneChanges(let fetched):
             // A shared zone this caregiver lost access to can fail the fetch instead of arriving

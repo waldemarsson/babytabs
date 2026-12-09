@@ -1,6 +1,7 @@
 import CloudKit
 import Foundation
 import Observation
+import OSLog
 
 /// The Settings household screen's state: iCloud sync and sharing, tracking preferences, and
 /// deleting or leaving the household. The Babies list reads its household here too.
@@ -55,6 +56,7 @@ final class SettingsStore {
         do {
             invite = try await sync.shareForInvite(title: title)
         } catch {
+            CloudSyncManager.shareLog.error("Invite failed: \(CloudSyncManager.diagnostics(for: error), privacy: .public)")
             inviteFailed = true
         }
         preparingInvite = false
