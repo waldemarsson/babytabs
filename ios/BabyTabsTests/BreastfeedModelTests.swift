@@ -73,7 +73,7 @@ struct BreastfeedModelTests {
         #expect(paused.rightMinutes == 3)
 
         current.withLock { $0 = $0.addingTimeInterval(2 * 60) }
-        await model.perform(.resume)
+        await model.perform(.resume(nil))
         guard case .running(let resumed) = model.phase else {
             Issue.record("Expected resumed")
             return

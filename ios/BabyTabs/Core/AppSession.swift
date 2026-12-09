@@ -273,7 +273,7 @@ final class AppSession {
             return switch action {
             case .switch: try store.switchBreast(eventId: uuid)
             case .pause: try store.pauseBreast(eventId: uuid)
-            case .resume: try store.resumeBreast(eventId: uuid)
+            case .resume(let side): try store.resumeBreast(eventId: uuid, side: side)
             }
         } catch {
             throw FlowError.breastfeedAction(error)

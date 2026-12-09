@@ -252,8 +252,9 @@ extension LocalStore {
         return mapBreastSession(event, payload: updated)
     }
 
+    /// Opens a segment on `side`, or on the last segment's side without one.
     @discardableResult
-    func resumeBreast(eventId: UUID) throws -> BreastSession {
+    func resumeBreast(eventId: UUID, side: BreastSide? = nil) throws -> BreastSession {
         let (event, payload) = try requireActiveBreastEvent(id: eventId)
         if payload.segments.contains(where: { $0.endedAt == nil }) {
             throw LocalStoreError.conflict(.breastfeedNotPaused)
@@ -263,7 +264,7 @@ extension LocalStore {
         }
         let timestamp = now()
         var segments = payload.segments
-        segments.append(BreastSegment(side: lastSegment.side, startedAt: timestamp, endedAt: nil))
+        segments.append(BreastSegment(side: side ?? lastSegment.side, startedAt: timestamp, endedAt: nil))
 
         let updated = BreastFeedPayload(segments: segments, recommendedStartSide: payload.recommendedStartSide)
         event.dataJSON = LocalEventJSON.encode(updated)

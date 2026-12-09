@@ -135,6 +135,17 @@ nonisolated struct TodayFormat: Sendable {
         return t("Switch to \(language == "sv" ? label.lowercased() : label)")
     }
 
+    /// A side tile's caption in the running drawer. `running`: a segment is open; `current`: the tile
+    /// is its side, or the side that was paused.
+    func sideTileCaption(running: Bool, current: Bool) -> String {
+        switch (running, current) {
+        case (true, true): t("Feeding")
+        case (true, false): t("Tap to switch")
+        case (false, true): t("Paused")
+        case (false, false): t("Tap to resume")
+        }
+    }
+
     func startSide(_ side: BreastSide) -> String { side == .left ? t("Start Left") : t("Start Right") }
 
     /// The confirmation's line, the same as the finished entry's timeline row.

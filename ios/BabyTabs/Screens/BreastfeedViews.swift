@@ -53,7 +53,8 @@ struct BreastStartButtons: View {
 }
 
 /// The running session's drawer, from a start in the feed sheet, the bar, the filled Feed card and
-/// the LIVE row: the current side's timer, both sides' minutes, Pause/Resume, Switch and Finish.
+/// the LIVE row: a tile per side (the feeding one with its timer; tap the other to switch), then
+/// Pause/Resume and Finish.
 /// Closing it leaves the session running.
 struct BreastfeedView: View {
     let store: TodayStore
@@ -105,40 +106,21 @@ struct BreastfeedView: View {
 
     private func running(_ session: BreastSession) -> some View {
         let totals = BreastfeedRules.totals(session, now: now)
-        let side = session.currentSide ?? .left
-        let busy = model.pending != nil
         return VStack(spacing: 14) {
             SheetHeader(kind: .breastfeed, title: "Breastfeeding", subtitle: Text(verbatim: format.breastfeedTotal(minutes: totals.total)))
                 .accessibilityElement(children: .combine)
                 .accessibilityIdentifier("breastfeedHeader")
             HStack(spacing: 12) {
-                currentSideCard(session, side: side, totals: totals)
-                sessionCard(totals)
+                sideTile(.left, session: session, minutes: totals.left)
+                sideTile(.right, session: session, minutes: totals.right)
             }
             .fixedSize(horizontal: false, vertical: true)
             ErrorText(error: model.error)
-            HStack(spacing: 8) {
+            ThirdsRow(spacing: 8) {
                 if session.isPaused {
-                    actionButton("Resume", action: .session(.resume), id: "resumeButton", prominent: false) { await model.perform(.resume) }
+                    actionButton("Resume", action: .session(.resume(nil)), id: "resumeButton", prominent: false) { await model.perform(.resume(nil)) }
                 } else {
                     actionButton("Pause", action: .session(.pause), id: "pauseButton", prominent: false) { await model.perform(.pause) }
-                    Button { Task { await model.perform(.switch) } } label: {
-                        Text(verbatim: format.switchTo(side == .left ? .right : .left))
-                            .lineLimit(1)
-                            .minimumScaleFactor(0.8)
-                            .opacity(model.pending == .session(.switch) ? 0 : 1)
-                            .overlay { if model.pending == .session(.switch) { ProgressView().tint(Theme.Colors.textPrimary) } }
-                            .font(Theme.Fonts.button)
-                            .foregroundStyle(Theme.Colors.textPrimary)
-                            .frame(maxWidth: .infinity)
-                            .padding(.vertical, 16)
-                            .background(Theme.Colors.surfaceAlt, in: .capsule)
-                            .contentShape(.capsule)
-                    }
-                    .buttonStyle(.plain)
-                    .disabled(busy)
-                    .opacity(busy ? 0.6 : 1)
-                    .accessibilityIdentifier("switchSideButton")
                 }
                 actionButton("Finish", action: .finish, id: "finishButton", prominent: true) { await model.finish() }
             }
@@ -163,61 +145,86 @@ struct BreastfeedView: View {
         .accessibilityIdentifier(id)
     }
 
-    /// Running: the open segment's timer. Paused: no segment ticks, so the side's banked minutes show
-    /// instead, tinted.
-    private func currentSideCard(_ session: BreastSession, side: BreastSide, totals: BreastfeedRules.Totals) -> some View {
-        let value = session.isPaused
-            ? format.duration(Double(side == .left ? totals.left : totals.right) * 60)
-            : format.timer(BreastfeedRules.currentSideElapsed(session, now: now))
-        return VStack(spacing: 4) {
-            Text(session.isPaused ? "Paused" : "Current side")
+    /// One side: its minutes this session, and the open segment's timer while it feeds. Tapping the
+    /// other side switches; while paused, tapping either side resumes on it.
+    @ViewBuilder
+    private func sideTile(_ side: BreastSide, session: BreastSession, minutes: Int) -> some View {
+        let current = side == (session.currentSide ?? .left)
+        let feeding = current && !session.isPaused
+        let caption = format.sideTileCaption(running: !session.isPaused, current: current)
+        let duration = format.duration(Double(minutes) * 60)
+        let content = VStack(alignment: .leading, spacing: 2) {
+            Text(verbatim: caption)
                 .font(Theme.Fonts.caption)
-                .foregroundStyle(session.isPaused ? tint : Theme.Colors.textSecondary)
-                .accessibilityIdentifier("currentSideLabel")
-            Text(verbatim: "\(format.sideLabel(side)) · \(value)")
+                .foregroundStyle(feeding ? Theme.Colors.bg : current ? tint : Theme.Colors.textSecondary)
+            Text(verbatim: format.sideLabel(side))
+                .font(Theme.Fonts.cardTitle)
+                .padding(.top, 4)
+            Text(verbatim: feeding ? format.timer(BreastfeedRules.currentSideElapsed(session, now: now)) : duration)
                 .font(.title2.weight(.heavy))
                 .monospacedDigit()
-                .lineLimit(1)
-                .minimumScaleFactor(0.7)
-                .foregroundStyle(Theme.Colors.textPrimary)
-                .accessibilityIdentifier("currentSideValue")
-        }
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .padding(.horizontal, 12)
-        .padding(.vertical, 14)
-        .background(session.isPaused ? EventKind.breastfeed.badge : Theme.Colors.surface, in: .rect(cornerRadius: 18))
-        .overlay {
-            if session.isPaused {
-                RoundedRectangle(cornerRadius: 18).strokeBorder(tint.opacity(0.4), lineWidth: 1)
+            if feeding {
+                Text(verbatim: duration).font(Theme.Fonts.caption)
             }
+        }
+        .foregroundStyle(feeding ? Theme.Colors.bg : Theme.Colors.textPrimary)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        .padding(14)
+        .background(feeding ? tint : Theme.Colors.surface, in: .rect(cornerRadius: 18))
+        .overlay {
+            if current && session.isPaused {
+                RoundedRectangle(cornerRadius: 18).strokeBorder(tint, lineWidth: 2)
+            }
+        }
+        if feeding {
+            content
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel(Text(verbatim: "\(format.sideLabel(side)), \(duration), \(caption)"))
+                .accessibilityIdentifier("sideTile-\(side.rawValue)")
+        } else {
+            let tap: BreastfeedAction = session.isPaused ? .resume(side) : .switch
+            let action = BreastfeedModel.Action.session(tap)
+            let spoken = session.isPaused ? caption : format.switchTo(side)
+            Button { Task { await model.perform(tap) } } label: {
+                content
+                    .overlay(alignment: .topTrailing) {
+                        if model.pending == action { ProgressView().tint(Theme.Colors.textPrimary).padding(12) }
+                    }
+                    .contentShape(.rect(cornerRadius: 18))
+            }
+            .buttonStyle(.plain)
+            .disabled(model.pending != nil)
+            .opacity(model.pending != nil && model.pending != action ? 0.6 : 1)
+            .accessibilityLabel(Text(verbatim: "\(format.sideLabel(side)), \(duration), \(spoken)"))
+            .accessibilityIdentifier(session.isPaused ? "sideTile-\(side.rawValue)" : "switchSideButton")
         }
     }
+}
 
-    /// Both sides, the larger first (`sortedBreastSides`; a tie goes to the left).
-    private func sessionCard(_ totals: BreastfeedRules.Totals) -> some View {
-        let sides: [(BreastSide, Int)] = totals.left >= totals.right
-            ? [(.left, totals.left), (.right, totals.right)]
-            : [(.right, totals.right), (.left, totals.left)]
-        return VStack(alignment: .leading, spacing: 6) {
-            Text("This session")
-                .font(Theme.Fonts.micro)
-                .textCase(.uppercase)
-                .foregroundStyle(Theme.Colors.textTertiary)
-            ForEach(sides, id: \.0) { side, minutes in
-                HStack {
-                    Text(verbatim: format.sideLabel(side))
-                    Spacer()
-                    Text(verbatim: format.duration(Double(minutes) * 60)).monospacedDigit()
-                }
-                .font(Theme.Fonts.row)
-                .foregroundStyle(Theme.Colors.textPrimary)
-                .accessibilityElement(children: .combine)
-                .accessibilityIdentifier("sessionRow-\(side.rawValue)")
-            }
-        }
-        .padding(.horizontal, 14)
-        .padding(.vertical, 12)
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
-        .background(Theme.Colors.surfaceAlt, in: .rect(cornerRadius: 18))
+/// Two views on one row: the first a third of the width, the second the rest.
+private struct ThirdsRow: Layout {
+    var spacing: CGFloat
+
+    private func widths(_ total: CGFloat) -> (CGFloat, CGFloat) {
+        let first = (total - spacing) / 3
+        return (first, total - spacing - first)
+    }
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        guard subviews.count == 2 else { return .zero }
+        let width = proposal.replacingUnspecifiedDimensions().width
+        let (first, second) = widths(width)
+        let height = max(
+            subviews[0].sizeThatFits(.init(width: first, height: nil)).height,
+            subviews[1].sizeThatFits(.init(width: second, height: nil)).height
+        )
+        return CGSize(width: width, height: height)
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        guard subviews.count == 2 else { return }
+        let (first, second) = widths(bounds.width)
+        subviews[0].place(at: bounds.origin, proposal: .init(width: first, height: bounds.height))
+        subviews[1].place(at: CGPoint(x: bounds.minX + first + spacing, y: bounds.minY), proposal: .init(width: second, height: bounds.height))
     }
 }

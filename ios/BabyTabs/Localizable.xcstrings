@@ -1745,22 +1745,6 @@
         }
       }
     },
-    "Current side": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Current side"
-          }
-        },
-        "sv": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Nuvarande sida"
-          }
-        }
-      }
-    },
     "Custom amount": {
       "localizations": {
         "en": {
@@ -2397,6 +2381,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "Matning loggad"
+          }
+        }
+      }
+    },
+    "Feeding": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Feeding"
+          }
+        },
+        "sv": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ammar"
           }
         }
       }
@@ -4705,6 +4705,38 @@
         }
       }
     },
+    "Tap to resume": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tap to resume"
+          }
+        },
+        "sv": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tryck för att återuppta"
+          }
+        }
+      }
+    },
+    "Tap to switch": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tap to switch"
+          }
+        },
+        "sv": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tryck för att byta"
+          }
+        }
+      }
+    },
     "That code is invalid or has expired. Request a new one if it has been a while.": {
       "localizations": {
         "en": {
@@ -4861,22 +4893,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Hushållet har redan %@. Bara poster som inte redan finns här läggs till."
-          }
-        }
-      }
-    },
-    "This session": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "This session"
-          }
-        },
-        "sv": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Den här omgången"
           }
         }
       }
