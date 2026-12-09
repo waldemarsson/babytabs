@@ -99,22 +99,26 @@ private struct StatusListRow: View {
                     Spacer(minLength: 0)
                 }
             }
+            // Read-only, yet it takes its own taps: otherwise the prediction line's touch area
+            // reaches up into this row and a tap on the status opens the Sleep plan.
+            .contentShape(.rect)
+            .onTapGesture {}
             .accessibilityElement(children: .combine)
             .accessibilityIdentifier("status-\(row.kind)")
             .accessibilityHint(row.warning ? Text("Still not given this afternoon.") : Text(verbatim: ""))
             if let napHeadline {
-                Button(action: openSleepPlan) {
-                    HStack(spacing: 4) {
-                        Text(verbatim: napHeadline).lineLimit(2)
-                        Image(systemName: "chevron.right").font(.caption2.weight(.semibold)).accessibilityHidden(true)
-                    }
-                    .font(Theme.Fonts.caption)
-                    .foregroundStyle(row.running ? Theme.Colors.bg : EventKind.sleep.tint)
-                    .padding(.leading, 34)
-                    .padding(.bottom, 2)
-                    .contentShape(.rect)
+                HStack(spacing: 4) {
+                    Text(verbatim: napHeadline).lineLimit(2)
+                    Image(systemName: "chevron.right").font(.caption2.weight(.semibold)).accessibilityHidden(true)
                 }
-                .buttonStyle(.plain)
+                .font(Theme.Fonts.caption)
+                .foregroundStyle(row.running ? Theme.Colors.bg : EventKind.sleep.tint)
+                .padding(.leading, 34)
+                .padding(.bottom, 2)
+                .contentShape(.rect)
+                .onTapGesture(perform: openSleepPlan)
+                .accessibilityElement(children: .combine)
+                .accessibilityAddTraits(.isButton)
                 .accessibilityHint(Text("Show sleep plan"))
                 .accessibilityIdentifier("nextNapLine")
             }
