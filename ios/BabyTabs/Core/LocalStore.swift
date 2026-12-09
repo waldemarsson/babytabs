@@ -83,25 +83,12 @@ final class LocalStore {
         let appDate = date ?? AppTimeZone.appDateString(at: now())
         let (dayStart, dayEnd) = try validDayRange(appDate, field: "date")
 
-        let babyEvents = try activeEvents(babyId: babyId)
+        let latestSleep = try latestEvent(babyId: babyId, types: [.sleep])
+        let latestFeed = try latestEvent(babyId: babyId, types: [.bottle, .breast])
+        let latestDiaper = try latestEvent(babyId: babyId, types: [.diaper])
 
-        let latestSleep = babyEvents
-            .filter { $0.type == LocalEventType.sleep.rawValue }
-            .max(by: { $0.startTime < $1.startTime })
-
-        let latestFeed = babyEvents
-            .filter { $0.type == LocalEventType.bottle.rawValue || $0.type == LocalEventType.breast.rawValue }
-            .max(by: { $0.startTime < $1.startTime })
-
-        let latestDiaper = babyEvents
-            .filter { $0.type == LocalEventType.diaper.rawValue }
-            .max(by: { $0.startTime < $1.startTime })
-
-        let diapersOnDate = babyEvents.filter {
-            $0.type == LocalEventType.diaper.rawValue && $0.startTime >= dayStart && $0.startTime < dayEnd
-        }
-        let vitaminDOnDate = babyEvents
-            .filter { $0.type == LocalEventType.vitamind.rawValue && $0.startTime >= dayStart && $0.startTime < dayEnd }
+        let diapersOnDate = try activeEvents(babyId: babyId, types: [.diaper], from: dayStart, to: dayEnd)
+        let vitaminDOnDate = try activeEvents(babyId: babyId, types: [.vitamind], from: dayStart, to: dayEnd)
             .max(by: { $0.startTime < $1.startTime })
 
         return TodayResponse(
@@ -127,10 +114,7 @@ final class LocalStore {
             throw LocalStoreError.validation(field: "date", message: "date must be a valid YYYY-MM-DD date.")
         }
         let (dayStart, dayEnd) = try validDayRange(yesterday, field: "date")
-        let babyEvents = try activeEvents(babyId: babyId)
-        return babyEvents.contains {
-            $0.type == LocalEventType.vitamind.rawValue && $0.startTime >= dayStart && $0.startTime < dayEnd
-        }
+        return try !activeEvents(babyId: babyId, types: [.vitamind], from: dayStart, to: dayEnd).isEmpty
     }
 
     // MARK: - Per-day Timeline
@@ -141,11 +125,8 @@ final class LocalStore {
         let lookbackStart = dayStart.addingTimeInterval(-Self.dayOverlapLookbackSeconds)
         let currentNow = now()
 
-        let matching = try activeEvents(babyId: babyId)
+        let matching = try activeEvents(babyId: babyId, types: LocalEventType.timelineKinds.compactMap(LocalEventType.init(rawValue:)), from: lookbackStart, to: dayEnd)
             .filter { ev in
-                guard LocalEventType.timelineKinds.contains(ev.type),
-                      ev.startTime >= lookbackStart && ev.startTime < dayEnd
-                else { return false }
                 if ev.startTime >= dayStart { return true }
                 return (ev.type == LocalEventType.sleep.rawValue || ev.type == LocalEventType.breast.rawValue)
                     && (ev.endTime == nil || ev.endTime! > dayStart)
@@ -166,12 +147,8 @@ final class LocalStore {
         let (startDate, rangeStart, rangeEnd) = try historyBounds(endDate: endDate, days: days)
         let lookbackStart = rangeStart.addingTimeInterval(-Self.dayOverlapLookbackSeconds)
 
-        let sleeps = try activeEvents(babyId: babyId).filter {
-            $0.type == LocalEventType.sleep.rawValue
-                && $0.endTime != nil
-                && $0.startTime >= lookbackStart
-                && $0.startTime < rangeEnd
-        }
+        let sleeps = try activeEvents(babyId: babyId, types: [.sleep], from: lookbackStart, to: rangeEnd)
+            .filter { $0.endTime != nil }
 
         var rawMinutesByDate: [String: Double] = [:]
         for sleep in sleeps {
@@ -191,9 +168,13 @@ final class LocalStore {
         let today = AppTimeZone.appDateString(at: asOf)
         let (windowStart, _) = try validDayRange(try AppTimeZone.addDays(-(days - 1), to: today), field: "asOf")
         let lookbackStart = windowStart.addingTimeInterval(-Self.dayOverlapLookbackSeconds)
-        return try activeEvents(babyId: babyId)
+        let sleep = LocalEventType.sleep.rawValue
+        let unended = Date.distantFuture
+        let candidates = try context.fetch(FetchDescriptor<StoredEvent>(predicate: #Predicate {
+            $0.babyId == babyId && $0.deletedAt == nil && $0.type == sleep && ($0.endTime ?? unended) > lookbackStart
+        }))
+        return candidates
             .filter { event in
-                guard event.type == LocalEventType.sleep.rawValue else { return false }
                 guard let end = event.endTime else { return true }
                 return end > lookbackStart && event.startTime <= asOf
             }
@@ -206,12 +187,8 @@ final class LocalStore {
         let (startDate, rangeStart, rangeEnd) = try historyBounds(endDate: endDate, days: days)
         let lookbackStart = rangeStart.addingTimeInterval(-Self.dayOverlapLookbackSeconds)
 
-        let feeds = try activeEvents(babyId: babyId).filter {
-            $0.type == LocalEventType.breast.rawValue
-                && $0.endTime != nil
-                && $0.startTime >= lookbackStart
-                && $0.startTime < rangeEnd
-        }
+        let feeds = try activeEvents(babyId: babyId, types: [.breast], from: lookbackStart, to: rangeEnd)
+            .filter { $0.endTime != nil }
 
         var rawMinutesByDate: [String: Double] = [:]
         for feed in feeds {
@@ -231,8 +208,7 @@ final class LocalStore {
 
     func weights(babyId: UUID) throws -> [Weight] {
         _ = try requireBaby(id: babyId)
-        return try activeEvents(babyId: babyId)
-            .filter { $0.type == LocalEventType.weight.rawValue }
+        return try activeEvents(babyId: babyId, types: [.weight])
             .sorted { lhs, rhs in
                 if lhs.startTime != rhs.startTime { return lhs.startTime < rhs.startTime }
                 if lhs.createdAt != rhs.createdAt { return lhs.createdAt < rhs.createdAt }
@@ -264,22 +240,49 @@ final class LocalStore {
     }
 
     func requireBaby(id: UUID) throws -> StoredBaby {
-        guard let baby = try context.fetch(FetchDescriptor<StoredBaby>()).first(where: { $0.id == id && $0.deletedAt == nil }) else {
+        var descriptor = FetchDescriptor<StoredBaby>(predicate: #Predicate { $0.id == id && $0.deletedAt == nil })
+        descriptor.fetchLimit = 1
+        guard let baby = try context.fetch(descriptor).first else {
             throw LocalStoreError.notFound("Baby '\(id.uuidString.lowercased())' was not found.")
         }
         return baby
     }
 
+    // Event reads filter in SwiftData, never in Swift: a fetch without a predicate materialises
+    // every event row, and with an imported history (thousands of rows) on the main actor that
+    // froze the UI, quadratically so in sync.
+
     func activeEvents(babyId: UUID) throws -> [StoredEvent] {
-        try context.fetch(FetchDescriptor<StoredEvent>())
-            .filter { $0.babyId == babyId && $0.deletedAt == nil }
+        try context.fetch(FetchDescriptor<StoredEvent>(predicate: #Predicate { $0.babyId == babyId && $0.deletedAt == nil }))
+    }
+
+    /// Live events of `types` starting in `[from, to)`.
+    func activeEvents(babyId: UUID, types: [LocalEventType], from: Date = .distantPast, to: Date = .distantFuture) throws -> [StoredEvent] {
+        let types = types.map(\.rawValue)
+        return try context.fetch(FetchDescriptor<StoredEvent>(predicate: #Predicate {
+            $0.babyId == babyId && $0.deletedAt == nil && types.contains($0.type) && $0.startTime >= from && $0.startTime < to
+        }))
+    }
+
+    /// The live event of `types` with the latest start, running or not.
+    func latestEvent(babyId: UUID, types: [LocalEventType]) throws -> StoredEvent? {
+        let types = types.map(\.rawValue)
+        var descriptor = FetchDescriptor<StoredEvent>(
+            predicate: #Predicate { $0.babyId == babyId && $0.deletedAt == nil && types.contains($0.type) },
+            sortBy: [SortDescriptor(\.startTime, order: .reverse)]
+        )
+        descriptor.fetchLimit = 1
+        return try context.fetch(descriptor).first
     }
 
     func lastCompletedBreastData(babyId: UUID) throws -> BreastFeedPayload? {
-        let candidates = try activeEvents(babyId: babyId)
-            .filter { $0.type == LocalEventType.breast.rawValue && $0.endTime != nil }
-            .sorted { $0.startTime > $1.startTime }
-            .prefix(Self.breastRecommendationCandidates)
+        let breast = LocalEventType.breast.rawValue
+        var descriptor = FetchDescriptor<StoredEvent>(
+            predicate: #Predicate { $0.babyId == babyId && $0.deletedAt == nil && $0.type == breast && $0.endTime != nil },
+            sortBy: [SortDescriptor(\.startTime, order: .reverse)]
+        )
+        descriptor.fetchLimit = Self.breastRecommendationCandidates
+        let candidates = try context.fetch(descriptor)
 
         for candidate in candidates {
             if let payload = LocalEventJSON.decode(BreastFeedPayload.self, from: candidate.dataJSON),

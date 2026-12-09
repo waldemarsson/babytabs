@@ -163,12 +163,13 @@ enum CloudRecordMapper {
     // MARK: CKRecord → Local
 
     /// Upserts the record into `context` (without saving) and archives its system fields.
-    /// Records that are malformed are skipped rather than failing the whole batch.
-    static func apply(_ record: CKRecord, scope: CloudScope, to context: ModelContext) throws {
+    /// Records that are malformed are skipped rather than failing the whole batch. A sync batch
+    /// passes its `events` lookup so finding each event doesn't cost a query.
+    static func apply(_ record: CKRecord, scope: CloudScope, to context: ModelContext, events: EventLookup? = nil) throws {
         switch record.recordType {
         case CloudSchema.RecordType.household: try applyHousehold(record, scope: scope, context: context)
         case CloudSchema.RecordType.baby: try applyBaby(record, context: context)
-        case CloudSchema.RecordType.event: try applyEvent(record, context: context)
+        case CloudSchema.RecordType.event: try applyEvent(record, context: context, events: events)
         case CloudSchema.RecordType.leapMark: try applyLeapMark(record, context: context)
         default: break
         }
@@ -214,14 +215,16 @@ enum CloudRecordMapper {
         stored.ckSystemFields = systemFields(of: record)
     }
 
-    private static func applyEvent(_ record: CKRecord, context: ModelContext) throws {
+    private static func applyEvent(_ record: CKRecord, context: ModelContext, events: EventLookup?) throws {
         guard let eventId = uuid(record[F.eventId]),
               let babyId = uuid(record[F.babyId]),
               let type = record[F.type] as? String,
               let startTime = record[F.startTime] as? Date
         else { return }
-        let stored = try existingEvent(recordName: record.recordID.recordName, eventId: eventId, context: context)
-            ?? insert(StoredEvent(id: eventId, babyId: babyId, type: type, startTime: startTime), into: context)
+        let name = record.recordID.recordName
+        let existing = if let events { events[name] } else { try existingEvent(recordName: name, eventId: eventId, context: context) }
+        let stored = existing ?? insert(StoredEvent(id: eventId, babyId: babyId, type: type, startTime: startTime), into: context)
+        events?[name] = stored
         // Vitamin D rows converge on the winning dose's id, so every device shows the same event.
         stored.id = eventId
         stored.babyId = babyId
@@ -259,15 +262,67 @@ enum CloudRecordMapper {
     /// deleted dose and a re-logged one); the live one wins.
     static func existingEvent(recordName: String, eventId: UUID? = nil, context: ModelContext) throws -> StoredEvent? {
         if recordName.hasPrefix("vitamind-") {
-            return try context.fetch(FetchDescriptor<StoredEvent>())
-                .filter { $0.type == LocalEventType.vitamind.rawValue && Self.recordName(for: $0) == recordName }
-                .max { lhs, rhs in
-                    if (lhs.deletedAt == nil) != (rhs.deletedAt == nil) { return lhs.deletedAt != nil }
-                    return lhs.updatedAt < rhs.updatedAt
-                }
+            // "vitamind-<baby uuid>-<day>": the day may come from `startTime` in Stockholm time,
+            // which a predicate can't compute, so narrow to the baby's doses and match in Swift.
+            let vitamind = LocalEventType.vitamind.rawValue
+            guard let babyId = vitaminDBabyId(recordName: recordName) else { return nil }
+            return try context.fetch(FetchDescriptor<StoredEvent>(predicate: #Predicate { $0.babyId == babyId && $0.type == vitamind }))
+                .filter { Self.recordName(for: $0) == recordName }
+                .max(by: ranksBelow)
         }
         guard let id = eventId ?? uuid(fromRecordName: recordName, prefix: "event-") else { return nil }
-        return try context.fetch(FetchDescriptor<StoredEvent>()).first { $0.id == id }
+        var descriptor = FetchDescriptor<StoredEvent>(predicate: #Predicate { $0.id == id })
+        descriptor.fetchLimit = 1
+        return try context.fetch(descriptor).first
+    }
+
+    /// For rows sharing a Vitamin D record name: a deleted dose ranks below a live one, then the
+    /// older change below the newer.
+    private static func ranksBelow(_ lhs: StoredEvent, _ rhs: StoredEvent) -> Bool {
+        if (lhs.deletedAt == nil) != (rhs.deletedAt == nil) { return lhs.deletedAt != nil }
+        return lhs.updatedAt < rhs.updatedAt
+    }
+
+    /// "vitamind-<baby uuid>-<day>"
+    private static func vitaminDBabyId(recordName: String) -> UUID? {
+        guard recordName.hasPrefix("vitamind-") else { return nil }
+        return UUID(uuidString: String(recordName.dropFirst("vitamind-".count).prefix(36)))
+    }
+
+    /// The local events a sync batch refers to, by record name, read in one query per kind when
+    /// the batch starts. A query per record would also have to match the batch's own unsaved
+    /// changes, which is quadratic over a batch that touches every row (an imported history).
+    /// The batch records the rows it inserts and deletes here, so a record seen twice still
+    /// updates one row; lookups give the same answers as `existingEvent`.
+    final class EventLookup {
+        private var events: [String: StoredEvent] = [:]
+
+        init(recordNames: [String], context: ModelContext) throws {
+            let ids = recordNames.compactMap { uuid(fromRecordName: $0, prefix: "event-") }
+            if !ids.isEmpty {
+                for event in try context.fetch(FetchDescriptor<StoredEvent>(predicate: #Predicate { ids.contains($0.id) })) {
+                    let name = "event-\(event.id.uuidString.lowercased())"
+                    if events[name] == nil { events[name] = event }
+                }
+            }
+            let babyIds = Array(Set(recordNames.compactMap { vitaminDBabyId(recordName: $0) }))
+            if !babyIds.isEmpty {
+                let vitamind = LocalEventType.vitamind.rawValue
+                let names = Set(recordNames)
+                let doses = try context.fetch(FetchDescriptor<StoredEvent>(predicate: #Predicate { babyIds.contains($0.babyId) && $0.type == vitamind }))
+                for dose in doses {
+                    let name = recordName(for: dose)
+                    guard names.contains(name) else { continue }
+                    if let current = events[name], !ranksBelow(current, dose) { continue }
+                    events[name] = dose
+                }
+            }
+        }
+
+        subscript(recordName: String) -> StoredEvent? {
+            get { events[recordName].flatMap { $0.isDeleted || $0.modelContext == nil ? nil : $0 } }
+            set { events[recordName] = newValue }
+        }
     }
 
     static func uuid(fromRecordName name: String, prefix: String) -> UUID? {

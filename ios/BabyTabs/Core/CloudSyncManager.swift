@@ -127,6 +127,14 @@ final class CloudSyncManager: CloudSyncTransportDelegate {
     func enqueue(_ models: [any PersistentModel]) {
         guard isActive else { return }
         var saves: [CloudScope: [CKRecord.ID]] = [:]
+        // An import enqueues thousands of events of one baby: resolve each baby's zone once.
+        var babyLocations: [UUID: (CloudScope, CKRecordZone.ID)?] = [:]
+        func babyLocation(_ babyId: UUID) -> (CloudScope, CKRecordZone.ID)? {
+            if let cached = babyLocations[babyId] { return cached }
+            let resolved = location(babyId: babyId)
+            babyLocations[babyId] = resolved
+            return resolved
+        }
         for model in models {
             switch model {
             case let household as StoredHousehold:
@@ -144,10 +152,10 @@ final class CloudSyncManager: CloudSyncTransportDelegate {
                 guard let (scope, zoneID) = location(householdId: baby.householdId) else { continue }
                 saves[scope, default: []].append(CKRecord.ID(recordName: CloudRecordMapper.recordName(baby: baby.id), zoneID: zoneID))
             case let event as StoredEvent:
-                guard let (scope, zoneID) = location(babyId: event.babyId) else { continue }
+                guard let (scope, zoneID) = babyLocation(event.babyId) else { continue }
                 saves[scope, default: []].append(CKRecord.ID(recordName: CloudRecordMapper.recordName(for: event), zoneID: zoneID))
             case let mark as StoredLeapMark:
-                guard let (scope, zoneID) = location(babyId: mark.babyId) else { continue }
+                guard let (scope, zoneID) = babyLocation(mark.babyId) else { continue }
                 saves[scope, default: []].append(CKRecord.ID(recordName: CloudRecordMapper.recordName(leapMarkBaby: mark.babyId, leapNumber: mark.leapNumber), zoneID: zoneID))
             default:
                 continue
@@ -162,12 +170,16 @@ final class CloudSyncManager: CloudSyncTransportDelegate {
         var models: [any PersistentModel] = []
         models += ((try? context.fetch(FetchDescriptor<StoredHousehold>())) ?? []).filter { $0.ckSystemFields == nil && $0.deletedAt == nil }
         models += ((try? context.fetch(FetchDescriptor<StoredBaby>())) ?? []).filter { $0.ckSystemFields == nil && $0.deletedAt == nil }
-        models += ((try? context.fetch(FetchDescriptor<StoredEvent>())) ?? []).filter { $0.ckSystemFields == nil && $0.deletedAt == nil }
+        models += (try? context.fetch(FetchDescriptor<StoredEvent>(predicate: #Predicate { $0.ckSystemFields == nil && $0.deletedAt == nil }))) ?? []
         models += ((try? context.fetch(FetchDescriptor<StoredLeapMark>())) ?? []).filter { $0.ckSystemFields == nil && $0.deletedAt == nil }
         enqueue(models)
     }
 
     func recordToSave(_ id: CKRecord.ID, scope: CloudScope) -> CKRecord? {
+        recordToSave(id, events: nil)
+    }
+
+    private func recordToSave(_ id: CKRecord.ID, events: CloudRecordMapper.EventLookup?) -> CKRecord? {
         let context = store.context
         let name = id.recordName
         if let householdId = CloudRecordMapper.uuid(fromRecordName: name, prefix: "household-") {
@@ -181,24 +193,26 @@ final class CloudSyncManager: CloudSyncTransportDelegate {
         if let mark = leapMark(recordName: name) {
             return CloudRecordMapper.record(for: mark, zoneID: id.zoneID)
         }
-        guard let event = try? CloudRecordMapper.existingEvent(recordName: name, context: context) else { return nil }
+        guard let event = event(recordName: name, in: events) else { return nil }
         return CloudRecordMapper.record(for: event, zoneID: id.zoneID)
     }
 
     // MARK: CloudKit → Local
 
     func didFetch(records: [CKRecord], deletions: [CKRecord.ID], scope: CloudScope) {
+        let events = eventLookup(records.map(\.recordID) + deletions)
         for record in records {
-            reconcile(server: record, scope: scope, localPending: transports[scope]?.isPending(record.recordID) ?? false)
+            reconcile(server: record, scope: scope, localPending: transports[scope]?.isPending(record.recordID) ?? false, events: events)
         }
-        for id in deletions { deleteLocal(id) }
+        for id in deletions { deleteLocal(id, events: events) }
         save()
         if !records.isEmpty || !deletions.isEmpty { onRemoteChange() }
     }
 
     func didSend(saved: [CKRecord], failed: [(record: CKRecord, error: CKError)], scope: CloudScope) {
+        let events = eventLookup((saved + failed.map(\.record)).map(\.recordID))
         for record in saved {
-            setSystemFields(CloudRecordMapper.systemFields(of: record), for: record.recordID)
+            setSystemFields(CloudRecordMapper.systemFields(of: record), for: record.recordID, events: events)
         }
         var quotaExceeded = false
         var merged = false
@@ -207,7 +221,7 @@ final class CloudSyncManager: CloudSyncTransportDelegate {
             switch error.code {
             case .serverRecordChanged:
                 if let server = error.serverRecord {
-                    reconcile(server: server, scope: scope, localPending: true)
+                    reconcile(server: server, scope: scope, localPending: true, events: events)
                     merged = true
                 }
             case .zoneNotFound, .userDeletedZone:
@@ -219,7 +233,7 @@ final class CloudSyncManager: CloudSyncTransportDelegate {
                 }
             case .unknownItem:
                 // Gone on the server: forget the stale change tag and upload it as new.
-                setSystemFields(nil, for: id)
+                setSystemFields(nil, for: id, events: events)
                 transports[scope]?.enqueue(saves: [id])
             case .quotaExceeded:
                 quotaExceeded = true
@@ -254,21 +268,21 @@ final class CloudSyncManager: CloudSyncTransportDelegate {
 
     /// Applies the server copy; if this device also changed the record, applies the deterministic
     /// merge instead and pushes it when it differs from the server.
-    private func reconcile(server: CKRecord, scope: CloudScope, localPending: Bool) {
-        guard localPending, let local = recordToSave(server.recordID, scope: scope) else {
-            apply(server, scope: scope)
+    private func reconcile(server: CKRecord, scope: CloudScope, localPending: Bool, events: CloudRecordMapper.EventLookup?) {
+        guard localPending, let local = recordToSave(server.recordID, events: events) else {
+            apply(server, scope: scope, events: events)
             return
         }
         let merged = CloudConflictResolver.merge(local: local, server: server)
-        apply(merged, scope: scope)
+        apply(merged, scope: scope, events: events)
         if !CloudConflictResolver.sameValues(merged, server) {
             transports[scope]?.enqueue(saves: [server.recordID])
         }
     }
 
-    private func apply(_ record: CKRecord, scope: CloudScope) {
+    private func apply(_ record: CKRecord, scope: CloudScope, events: CloudRecordMapper.EventLookup?) {
         do {
-            try CloudRecordMapper.apply(record, scope: scope, to: store.context)
+            try CloudRecordMapper.apply(record, scope: scope, to: store.context, events: events)
         } catch {
             Self.log.error("Apply \(record.recordID.recordName, privacy: .public) failed: \(error.localizedDescription, privacy: .public)")
         }
@@ -394,7 +408,7 @@ final class CloudSyncManager: CloudSyncTransportDelegate {
         return try? store.context.fetch(FetchDescriptor<StoredLeapMark>()).first { $0.babyId == babyId && $0.leapNumber == leapNumber }
     }
 
-    private func setSystemFields(_ data: Data?, for id: CKRecord.ID) {
+    private func setSystemFields(_ data: Data?, for id: CKRecord.ID, events: CloudRecordMapper.EventLookup?) {
         let context = store.context
         let name = id.recordName
         if let householdId = CloudRecordMapper.uuid(fromRecordName: name, prefix: "household-") {
@@ -403,12 +417,12 @@ final class CloudSyncManager: CloudSyncTransportDelegate {
             try? context.fetch(FetchDescriptor<StoredBaby>()).first { $0.id == babyId }?.ckSystemFields = data
         } else if let mark = leapMark(recordName: name) {
             mark.ckSystemFields = data
-        } else if let event = try? CloudRecordMapper.existingEvent(recordName: name, context: context) {
+        } else if let event = event(recordName: name, in: events) {
             event.ckSystemFields = data
         }
     }
 
-    private func deleteLocal(_ id: CKRecord.ID) {
+    private func deleteLocal(_ id: CKRecord.ID, events: CloudRecordMapper.EventLookup?) {
         let context = store.context
         let name = id.recordName
         if let householdId = CloudRecordMapper.uuid(fromRecordName: name, prefix: "household-") {
@@ -417,9 +431,20 @@ final class CloudSyncManager: CloudSyncTransportDelegate {
             if let baby = try? context.fetch(FetchDescriptor<StoredBaby>()).first(where: { $0.id == babyId }) { context.delete(baby) }
         } else if let mark = leapMark(recordName: name) {
             context.delete(mark)
-        } else if let event = try? CloudRecordMapper.existingEvent(recordName: name, context: context) {
+        } else if let event = event(recordName: name, in: events) {
             context.delete(event)
+            events?[name] = nil
         }
+    }
+
+    /// One lookup per sync batch; if reading it fails, each record falls back to its own query.
+    private func eventLookup(_ ids: [CKRecord.ID]) -> CloudRecordMapper.EventLookup? {
+        try? CloudRecordMapper.EventLookup(recordNames: ids.map(\.recordName), context: store.context)
+    }
+
+    private func event(recordName: String, in events: CloudRecordMapper.EventLookup?) -> StoredEvent? {
+        if let events { return events[recordName] }
+        return try? CloudRecordMapper.existingEvent(recordName: recordName, context: store.context)
     }
 }
 
