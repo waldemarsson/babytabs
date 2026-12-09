@@ -78,12 +78,19 @@ reads zone changes, so no query indexes are needed.
    ```
 
    Saving records from a Debug build isn't a substitute: CloudKit only creates fields that were
-   non-nil on save, so `deletedAt`, `dueDate` or `notes` can be missed. `CKShare` needs nothing
-   here; it uses built-in system fields only.
+   non-nil on save, so `deletedAt`, `dueDate` or `notes` can be missed.
+
+   **Then seed the share type.** The share record type `cloudkit.share` (with its `cloudkit.title`
+   field) can't be declared in the `.ckdb` file, and Production can't create it on the fly. Run a
+   signed Debug build on a device or simulator signed in to iCloud and tap *Invite caregivers*
+   (Settings → Household) once; the share sheet opening means the share was saved. Check that
+   Schema → Record Types in the **Development** environment now lists `cloudkit.share`.
 4. **Deploy to Production.** In [CloudKit Console](https://icloud.developer.apple.com/) open the
-   container, then Schema → *Deploy Schema Changes…* → confirm. Check that all four record types and
-   their fields (table above) are listed. TestFlight and App Store builds use **Production**; without
-   this step they fail every save with "record type not found".
+   container, then Schema → *Deploy Schema Changes…* → confirm. Then switch to **Production** and
+   check Schema → Record Types lists all four record types with their fields (table above) **and**
+   `cloudkit.share`. TestFlight and App Store builds use Production; without this step they fail
+   every save with "record type not found", and without `cloudkit.share` every invite fails (see
+   Troubleshooting).
 5. After any release that adds a field or record type, repeat steps 3 and 4.
 
 ## Xcode Cloud: TestFlight builds
@@ -187,6 +194,12 @@ before anything is written.
 ## Troubleshooting
 
 - **Nothing syncs in TestFlight but Debug works:** the Production schema wasn't deployed (step 4).
+- **"Could not open sharing. Please try again." on *Invite caregivers* in TestFlight:** usually
+  `cloudkit.share` is missing from the Production schema. CloudKit Console → Logs (Production)
+  shows a `RecordSave` with `overallStatus: "USER_ERROR"`, `error: "BAD_REQUEST"` and
+  `returnedRecordTypes: "_pcs_data"`. Seed it in Development and deploy again (steps 3 and 4).
+  The app logs the CloudKit error code and the per-record cause under category `CloudSharing`
+  (Console.app, filter on subsystem `com.narvallabs.babytabs`).
 - **"Storage full" in Settings:** the owner's iCloud storage is full. Everything stays on the
   phone and uploads once space is freed.
 - **Invite link opens Safari/Files instead of BabyTabs:** the build lacks `CKSharingSupported`, or

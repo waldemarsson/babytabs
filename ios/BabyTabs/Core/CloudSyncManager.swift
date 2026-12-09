@@ -45,6 +45,8 @@ final class CloudSyncManager: CloudSyncTransportDelegate {
     @ObservationIgnored let container: CKContainer?
     @ObservationIgnored private let transports: [CloudScope: any CloudSyncTransport]
     @ObservationIgnored private let accountStatus: () async throws -> CKAccountStatus
+    /// The private database calls behind invites; tests pass a stub, live runs the container's.
+    @ObservationIgnored let shareDatabase: (any CloudShareDatabase)?
     /// Remote data landed: the visible screen should reload.
     @ObservationIgnored var onRemoteChange: () -> Void = {}
 
@@ -54,11 +56,13 @@ final class CloudSyncManager: CloudSyncTransportDelegate {
         store: LocalStore,
         transports: [CloudScope: any CloudSyncTransport],
         container: CKContainer? = nil,
+        shareDatabase: (any CloudShareDatabase)? = nil,
         accountStatus: @escaping () async throws -> CKAccountStatus
     ) {
         self.store = store
         self.transports = transports
         self.container = container
+        self.shareDatabase = shareDatabase ?? container?.privateCloudDatabase
         self.accountStatus = accountStatus
         for transport in transports.values { transport.delegate = self }
     }
