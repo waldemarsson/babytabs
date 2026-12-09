@@ -172,6 +172,13 @@ private let busyDay = model {
         #expect(en.napHeadline(prediction(.awake, bedtime: window), now: now) == "Bedtime 10:15")
     }
 
+    @Test func aWellPastWindowSaysNoSleepWasLoggedInsteadOfATime() {
+        var stale = prediction(.awake, bedtime: window)
+        stale.noSleepSince = d("2026-07-31T08:15:00Z")
+        #expect(en.napHeadline(stale, now: now) == "No sleep logged since 10:15")
+        #expect(sv.napHeadline(stale, now: now) == "Ingen sömn loggad sedan 10:15")
+    }
+
     @Test func insufficientDataHasNoLine() {
         #expect(en.napHeadline(prediction(.insufficientData, nap: nap), now: now) == nil)
         #expect(en.napHeadline(prediction(.asleep), now: now) == nil)

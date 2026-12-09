@@ -51,6 +51,9 @@ nonisolated struct SleepPrediction: Sendable, Equatable {
     var remainingNaps: [PredictedNap]
     var projectedBedtime: PredictedTimeWindow?
     var generatedAt: Date
+    /// Awake with nothing left to predict: the next nap's (or bedtime's) window ended more than
+    /// `pastWindowGrace` ago and no sleep was logged since this wake (SWF-59).
+    var noSleepSince: Date? = nil
 }
 
 // MARK: - Age prior
@@ -116,6 +119,10 @@ nonisolated enum SleepPredictionEngine {
     static let halfLifeDays = 14.0
     static let maxNaps = 6
     static let youngInfantDays = 84
+    /// How long after a nap's or bedtime's window ends it still shows as "Past typical window"
+    /// before Today says no sleep was logged instead (SWF-59 D5; same scale as the window
+    /// half-widths and the bedtime clamp, no published source).
+    static let pastWindowGrace: TimeInterval = 60 * 60
 
     static func predict(birthDate: String, dueDate: String?, sleeps: [SleepInterval], now: Date) -> SleepPrediction {
         let today = AppTimeZone.appDateString(at: now)
@@ -188,6 +195,15 @@ nonisolated enum SleepPredictionEngine {
         result.nextNap = plan.naps.first
         result.remainingNaps = Array(plan.naps.dropFirst())
         result.projectedBedtime = plan.bedtime.window
+        // The plan chains forward from the last wake and never looks at now: once the next nap
+        // (or bedtime) is well past and nothing was logged, say so and keep only what's ahead.
+        let notPast = { (end: Date) in end.addingTimeInterval(pastWindowGrace) >= now }
+        if !notPast(plan.naps.first?.windowEnd ?? plan.bedtime.window.windowEnd) {
+            result.noSleepSince = date(last.end)
+            result.nextNap = nil
+            result.remainingNaps = plan.naps.dropFirst().filter { notPast($0.windowEnd) }
+            result.projectedBedtime = notPast(plan.bedtime.window.windowEnd) ? plan.bedtime.window : nil
+        }
 
         var reasons = baseReasons
         if plan.guardrail { reasons.append(.bedtimeGuardrail) }

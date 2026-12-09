@@ -19,6 +19,9 @@ struct SleepPlanSheet: View {
             }
             VStack(spacing: 0) {
                 // Night sleep and a night waking both lead with the morning wake.
+                if let since = prediction.noSleepSince {
+                    row("No sleep logged since \(TodayFormat.clockTime(since))", "", symbol: "moon.zzz", id: "sleepPlanNoSleepSince")
+                }
                 if let wake = prediction.expectedWake {
                     row(prediction.state == .asleep ? "Expected wake" : "Morning wake", format.timeWindow(wake.windowStart, wake.windowEnd), symbol: "sun.horizon", id: "sleepPlanWake")
                 }
@@ -27,7 +30,7 @@ struct SleepPlanSheet: View {
                         format.timeWindow(nap.windowStart, nap.windowEnd),
                         detail: Text("Length \(format.napLength(nap))"), symbol: "moon.zzz", id: "sleepPlanNap-\(index)")
                 }
-                if naps.isEmpty && prediction.state == .awake && prediction.expectedWake == nil {
+                if naps.isEmpty && prediction.state == .awake && prediction.expectedWake == nil && prediction.noSleepSince == nil {
                     row("No more naps today", "", symbol: "moon.zzz", id: "sleepPlanNoNaps")
                 }
                 if let bed = prediction.projectedBedtime {

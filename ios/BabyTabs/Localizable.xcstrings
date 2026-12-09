@@ -3489,6 +3489,22 @@
         }
       }
     },
+    "No sleep logged since %@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No sleep logged since %@"
+          }
+        },
+        "sv": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ingen sömn loggad sedan %@"
+          }
+        }
+      }
+    },
     "No sleep logged yet": {
       "localizations": {
         "en": {
