@@ -1,5 +1,8 @@
 DEFINE SCHEMA
 
+    /* CloudKit-managed types, as CloudKit exports them. import-schema replaces the whole schema,
+       so leaving one out asks CloudKit to delete it and the import fails. cloudkit.share is the
+       invite share; Production can't create it on the fly. */
     RECORD TYPE Users (
         "___createTime"         TIMESTAMP,
         "___createdBy"          REFERENCE,
@@ -9,6 +12,21 @@ DEFINE SCHEMA
         "___recordID"           REFERENCE,
         roles                   LIST<INT64>,
         GRANT WRITE TO "_creator",
+        GRANT READ TO "_world"
+    );
+
+    RECORD TYPE "cloudkit.share" (
+        "___createTime"               TIMESTAMP,
+        "___createdBy"                REFERENCE,
+        "___etag"                     STRING,
+        "___modTime"                  TIMESTAMP,
+        "___modifiedBy"               REFERENCE,
+        "___recordID"                 REFERENCE,
+        "cloudkit.thumbnailImageData" BYTES,
+        "cloudkit.title"              STRING,
+        "cloudkit.type"               STRING,
+        GRANT WRITE TO "_creator",
+        GRANT CREATE TO "_icloud",
         GRANT READ TO "_world"
     );
 

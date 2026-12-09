@@ -80,11 +80,10 @@ reads zone changes, so no query indexes are needed.
    Saving records from a Debug build isn't a substitute: CloudKit only creates fields that were
    non-nil on save, so `deletedAt`, `dueDate` or `notes` can be missed.
 
-   **Then seed the share type.** The share record type `cloudkit.share` (with its `cloudkit.title`
-   field) can't be declared in the `.ckdb` file, and Production can't create it on the fly. Run a
-   signed Debug build on a device or simulator signed in to iCloud and tap *Invite caregivers*
-   (Settings → Household) once; the share sheet opening means the share was saved. Check that
-   Schema → Record Types in the **Development** environment now lists `cloudkit.share`.
+   The file includes the CloudKit-managed share type `cloudkit.share` (with its `cloudkit.title`
+   field), which invites need and Production can't create on the fly. No Debug-build invite is
+   needed to seed it. Keep it in the file: once Development has it, an import without it fails
+   (see Troubleshooting).
 4. **Deploy to Production.** In [CloudKit Console](https://icloud.developer.apple.com/) open the
    container, then Schema → *Deploy Schema Changes…* → confirm. Then switch to **Production** and
    check Schema → Record Types lists all four record types with their fields (table above) **and**
@@ -197,9 +196,15 @@ before anything is written.
 - **"Could not open sharing. Please try again." on *Invite caregivers* in TestFlight:** usually
   `cloudkit.share` is missing from the Production schema. CloudKit Console → Logs (Production)
   shows a `RecordSave` with `overallStatus: "USER_ERROR"`, `error: "BAD_REQUEST"` and
-  `returnedRecordTypes: "_pcs_data"`. Seed it in Development and deploy again (steps 3 and 4).
+  `returnedRecordTypes: "_pcs_data"`. Re-import `ios/cloudkit-schema.ckdb` and deploy again
+  (steps 3 and 4).
   The app logs the CloudKit error code and the per-record cause under category `CloudSharing`
   (Console.app, filter on subsystem `com.narvallabs.babytabs`).
+- **`import-schema` fails with "invalid attempt to delete cloudkit managed record type":** the
+  file is missing a CloudKit-managed type that Development has (`Users`, `cloudkit.share`, or one
+  CloudKit added later). Export the Development schema (`xcrun cktool export-schema --team-id
+  <TEAM_ID> --container-id iCloud.com.narvallabs.babytabs --environment development --output-file
+  dev.ckdb`), copy the missing `RECORD TYPE` block into `ios/cloudkit-schema.ckdb` and import again.
 - **"Storage full" in Settings:** the owner's iCloud storage is full. Everything stays on the
   phone and uploads once space is freed.
 - **Invite link opens Safari/Files instead of BabyTabs:** the build lacks `CKSharingSupported`, or
