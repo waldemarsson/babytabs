@@ -259,15 +259,26 @@ enum CloudRecordMapper {
     /// deleted dose and a re-logged one); the live one wins.
     static func existingEvent(recordName: String, eventId: UUID? = nil, context: ModelContext) throws -> StoredEvent? {
         if recordName.hasPrefix("vitamind-") {
-            return try context.fetch(FetchDescriptor<StoredEvent>())
-                .filter { $0.type == LocalEventType.vitamind.rawValue && Self.recordName(for: $0) == recordName }
+            // "vitamind-<baby uuid>-<day>": the day may come from `startTime` in Stockholm time,
+            // which a predicate can't compute, so narrow to the baby's doses and match in Swift.
+            let vitamind = LocalEventType.vitamind.rawValue
+            guard let babyId = UUID(uuidString: String(recordName.dropFirst("vitamind-".count).prefix(36))) else { return nil }
+            return try context.fetch(FetchDescriptor<StoredEvent>(predicate: #Predicate { $0.babyId == babyId && $0.type == vitamind }))
+                .filter { Self.recordName(for: $0) == recordName }
                 .max { lhs, rhs in
                     if (lhs.deletedAt == nil) != (rhs.deletedAt == nil) { return lhs.deletedAt != nil }
                     return lhs.updatedAt < rhs.updatedAt
                 }
         }
         guard let id = eventId ?? uuid(fromRecordName: recordName, prefix: "event-") else { return nil }
-        return try context.fetch(FetchDescriptor<StoredEvent>()).first { $0.id == id }
+        var descriptor = FetchDescriptor<StoredEvent>(predicate: #Predicate { $0.id == id })
+        descriptor.fetchLimit = 1
+        // Matching unsaved changes costs O(changed rows) per fetch, which is quadratic over a sync
+        // batch that touches every row, so look in the saved store only. Nothing needs an unsaved
+        // insert: local writes save at once, and a sync batch names each record once and saves
+        // when it ends. A delete made earlier in the batch still hides the row.
+        descriptor.includePendingChanges = false
+        return try context.fetch(descriptor).first.flatMap { $0.isDeleted ? nil : $0 }
     }
 
     static func uuid(fromRecordName name: String, prefix: String) -> UUID? {

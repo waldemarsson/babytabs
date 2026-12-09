@@ -127,6 +127,14 @@ final class CloudSyncManager: CloudSyncTransportDelegate {
     func enqueue(_ models: [any PersistentModel]) {
         guard isActive else { return }
         var saves: [CloudScope: [CKRecord.ID]] = [:]
+        // An import enqueues thousands of events of one baby: resolve each baby's zone once.
+        var babyLocations: [UUID: (CloudScope, CKRecordZone.ID)?] = [:]
+        func babyLocation(_ babyId: UUID) -> (CloudScope, CKRecordZone.ID)? {
+            if let cached = babyLocations[babyId] { return cached }
+            let resolved = location(babyId: babyId)
+            babyLocations[babyId] = resolved
+            return resolved
+        }
         for model in models {
             switch model {
             case let household as StoredHousehold:
@@ -144,10 +152,10 @@ final class CloudSyncManager: CloudSyncTransportDelegate {
                 guard let (scope, zoneID) = location(householdId: baby.householdId) else { continue }
                 saves[scope, default: []].append(CKRecord.ID(recordName: CloudRecordMapper.recordName(baby: baby.id), zoneID: zoneID))
             case let event as StoredEvent:
-                guard let (scope, zoneID) = location(babyId: event.babyId) else { continue }
+                guard let (scope, zoneID) = babyLocation(event.babyId) else { continue }
                 saves[scope, default: []].append(CKRecord.ID(recordName: CloudRecordMapper.recordName(for: event), zoneID: zoneID))
             case let mark as StoredLeapMark:
-                guard let (scope, zoneID) = location(babyId: mark.babyId) else { continue }
+                guard let (scope, zoneID) = babyLocation(mark.babyId) else { continue }
                 saves[scope, default: []].append(CKRecord.ID(recordName: CloudRecordMapper.recordName(leapMarkBaby: mark.babyId, leapNumber: mark.leapNumber), zoneID: zoneID))
             default:
                 continue
@@ -162,7 +170,7 @@ final class CloudSyncManager: CloudSyncTransportDelegate {
         var models: [any PersistentModel] = []
         models += ((try? context.fetch(FetchDescriptor<StoredHousehold>())) ?? []).filter { $0.ckSystemFields == nil && $0.deletedAt == nil }
         models += ((try? context.fetch(FetchDescriptor<StoredBaby>())) ?? []).filter { $0.ckSystemFields == nil && $0.deletedAt == nil }
-        models += ((try? context.fetch(FetchDescriptor<StoredEvent>())) ?? []).filter { $0.ckSystemFields == nil && $0.deletedAt == nil }
+        models += (try? context.fetch(FetchDescriptor<StoredEvent>(predicate: #Predicate { $0.ckSystemFields == nil && $0.deletedAt == nil }))) ?? []
         models += ((try? context.fetch(FetchDescriptor<StoredLeapMark>())) ?? []).filter { $0.ckSystemFields == nil && $0.deletedAt == nil }
         enqueue(models)
     }

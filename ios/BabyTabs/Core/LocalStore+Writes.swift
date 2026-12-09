@@ -144,9 +144,7 @@ extension LocalStore {
     @discardableResult
     func startSleep(babyId: UUID) throws -> EventResponse {
         _ = try requireBaby(id: babyId)
-        let hasActiveSleep = try activeEvents(babyId: babyId).contains {
-            $0.type == LocalEventType.sleep.rawValue && $0.endTime == nil
-        }
+        let hasActiveSleep = try activeEvents(babyId: babyId, types: [.sleep]).contains { $0.endTime == nil }
         if hasActiveSleep {
             throw LocalStoreError.conflict(.activeSleepExists)
         }
@@ -188,9 +186,7 @@ extension LocalStore {
     func startBreast(babyId: UUID, side: BreastSide) throws -> BreastSession {
         _ = try requireBaby(id: babyId)
         // Only the baby's latest breastfeed by startTime counts as running (`docs/architecture.md:159`).
-        let latestBreast = try activeEvents(babyId: babyId)
-            .filter { $0.type == LocalEventType.breast.rawValue }
-            .max(by: { $0.startTime < $1.startTime })
+        let latestBreast = try latestEvent(babyId: babyId, types: [.breast])
         if let latestBreast, latestBreast.endTime == nil {
             throw LocalStoreError.conflict(.activeBreastfeedExists)
         }
@@ -356,9 +352,8 @@ extension LocalStore {
         let appDate = AppTimeZone.appDateString(at: currentNow)
         let (dayStart, dayEnd) = try validDayRange(appDate, field: "date")
 
-        let alreadyLogged = try activeEvents(babyId: babyId).contains {
-            $0.type == LocalEventType.vitamind.rawValue
-                && (($0.startTime >= dayStart && $0.startTime < dayEnd) || $0.eventDate == appDate)
+        let alreadyLogged = try activeEvents(babyId: babyId, types: [.vitamind]).contains {
+            ($0.startTime >= dayStart && $0.startTime < dayEnd) || $0.eventDate == appDate
         }
         if alreadyLogged {
             throw LocalStoreError.conflict(.vitaminDAlreadyLogged)
@@ -591,7 +586,9 @@ extension LocalStore {
     // MARK: - Validation & Lookup Helpers
 
     private func requireEvent(id: UUID) throws -> StoredEvent {
-        guard let event = try context.fetch(FetchDescriptor<StoredEvent>()).first(where: { $0.id == id && $0.deletedAt == nil }) else {
+        var descriptor = FetchDescriptor<StoredEvent>(predicate: #Predicate { $0.id == id && $0.deletedAt == nil })
+        descriptor.fetchLimit = 1
+        guard let event = try context.fetch(descriptor).first else {
             throw LocalStoreError.notFound("Event '\(id.uuidString.lowercased())' was not found.")
         }
         _ = try requireBaby(id: event.babyId)
