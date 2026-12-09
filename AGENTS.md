@@ -43,15 +43,15 @@ CI runs every UI test on pull requests that touch the app, so locally run the un
 | `Screens/SleepPlanViews.swift`, `Core/SleepPredictionEngine.swift` | `SleepPredictionUITests` |
 | `Screens/ChartsViews.swift`, `Core/ChartsModel*.swift`, `Core/*ChartScale.swift`, `Core/WeightRows.swift` | `ChartsUITests`, `ImportBackupUITests` |
 | `Screens/SettingsViews.swift`, `Screens/CloudSharingView.swift` | `SettingsAndDevelopmentUITests`, `ImportBackupUITests` |
-| `Screens/SettingsBabyViews.swift`, `Screens/DevelopmentView.swift`, `Core/Development*.swift`, `Core/AccountModels.swift` | `SettingsAndDevelopmentUITests` |
-| `Core/LeapSchedule.swift` | `SettingsAndDevelopmentUITests`, `SleepPredictionUITests` |
+| `Screens/SettingsBabyViews.swift`, `Screens/DevelopmentView.swift`, `Core/Development*.swift` | `SettingsAndDevelopmentUITests` |
+| `Core/LeapSchedule.swift` | `SettingsAndDevelopmentUITests`, `SleepPredictionUITests`, `ImportBackupUITests` |
 | `Screens/ImportBackupViews.swift`, `Core/BackupImporter.swift` | `ImportBackupUITests` |
 
 - No UI test covers `LogWeightView` (in `ChartsViews.swift`), `SegmentEditorView.swift` or
   `CloudSharingView.swift`: run the classes in their row, and check the screen by hand or add a test.
 - Run the full `BabyTabsUITests` suite for any change to: `BabyTabsApp.swift`, `Screens/RootView.swift`,
   `Screens/TodayView.swift`, `Screens/TodayComponents.swift`, `Screens/Components.swift`, `Theme/`,
-  `Core/AppSession.swift`, `Core/Today*.swift`, `Core/SettingsStore.swift`, `Core/LocalStore*.swift`,
+  `Core/AppSession.swift`, `Core/AccountModels.swift`, `Core/Today*.swift`, `Core/SettingsStore.swift`, `Core/LocalStore*.swift`,
   `Core/LocalModels.swift`, `Core/LocalEventPayloads.swift`, `Core/LocalProfileStore.swift`,
   `Core/LocalSeed.swift`, `Core/AppClock.swift`, `Core/AppTimeZone.swift`, `Core/LanguageSetting.swift`,
   `Core/FlowError.swift`, `Core/Cloud*.swift`, `Core/CKSyncEngineTransport.swift`, `Assets.xcassets/`,
