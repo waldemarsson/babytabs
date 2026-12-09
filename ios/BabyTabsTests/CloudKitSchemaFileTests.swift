@@ -15,9 +15,9 @@ struct CloudKitSchemaFileTests {
     private static func declaredSchema() -> [String: [String: String]] {
         let text = (try? String(contentsOf: schemaURL, encoding: .utf8)) ?? ""
         var schema: [String: [String: String]] = [:]
-        for match in text.matches(of: /RECORD TYPE "?(\w+)"? \(([^;]*)\);/) {
+        for match in text.matches(of: /RECORD TYPE "?([\w.]+)"? \(([^;]*)\);/) {
             var fields: [String: String] = [:]
-            for field in match.output.2.matches(of: /"?(\w+)"?\s+([A-Z0-9<>]+)/) {
+            for field in match.output.2.matches(of: /"?([\w.]+)"?\s+([A-Z0-9<>]+)/) {
                 fields[String(field.output.1)] = String(field.output.2)
             }
             schema[String(match.output.1)] = fields
@@ -68,5 +68,12 @@ struct CloudKitSchemaFileTests {
                 #expect(declared[key] == expected, "\(record.recordType).\(key) should be \(expected)")
             }
         }
+    }
+
+    /// CloudKit manages `cloudkit.share`, but `import-schema` replaces the whole Development schema:
+    /// a file without it is a delete CloudKit rejects, failing every import.
+    @Test func schemaFileDeclaresTheShareType() {
+        let share = Self.declaredSchema()["cloudkit.share"] ?? [:]
+        #expect(share["cloudkit.title"] == "STRING", "cloudkit.share with cloudkit.title STRING missing from cloudkit-schema.ckdb")
     }
 }
