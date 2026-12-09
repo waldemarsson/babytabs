@@ -35,8 +35,8 @@ final class TrackingUITests: LocalUITestCase {
         waitForExpectations(timeout: 10)
         shot(app, "ac1-sleep-running")
 
-        app.buttons["tile-vitaminD"].tap()
         let vitaminD = app.buttons["quickAction-vitaminD"]
+        vitaminD.tap()
         expectation(for: NSPredicate(format: "value == %@", "Given today"), evaluatedWith: vitaminD)
         waitForExpectations(timeout: 10)
         shot(app, "ac4-sleep-running-vitamind-given")
