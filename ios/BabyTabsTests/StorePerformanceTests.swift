@@ -8,7 +8,7 @@ import Testing
 /// soft-deleted ones. Generated in code, so no real family data is involved.
 @MainActor
 private struct ImportedHousehold {
-    nonisolated static let firstDay = APIDate.parse("2026-07-22T00:00:00Z")!
+    nonisolated static let firstDay = APIDate.parse("2026-01-15T00:00:00Z")!
     nonisolated static let days = 140
     nonisolated static let now = firstDay.addingTimeInterval(Double(days - 1) * 86_400 + 20 * 3_600)
 
@@ -18,7 +18,7 @@ private struct ImportedHousehold {
 
     init() async throws {
         peer = try await SyncPeer("Alex", cloud: InMemoryCloud(), now: Self.now)
-        baby = try peer.env.seedBaby(name: "Test Baby", birthDate: "2026-07-22")
+        baby = try peer.env.seedBaby(name: "Test Baby", birthDate: "2026-01-15")
         let context = peer.store.context
         let span = Double(Self.days - 1) * 86_400 + 19 * 3_600
         var live = 0
@@ -42,18 +42,18 @@ private struct ImportedHousehold {
                 BreastSegment(side: .right, startedAt: start.addingTimeInterval(600), endedAt: start.addingTimeInterval(1_200)),
             ]))
         }
-        add(.breast, 1_393, every: { span * Double($0) / 1_393 }, duration: 1_200, data: breast)
-        add(.sleep, 365, every: { span * Double($0) / 365 + 1_800 }, duration: 5_400, data: { _ in "{}" })
+        add(.breast, 1_400, every: { span * Double($0) / 1_400 }, duration: 1_200, data: breast)
+        add(.sleep, 360, every: { span * Double($0) / 360 + 1_800 }, duration: 5_400, data: { _ in "{}" })
         // Vitamin D on the last 120 days; half carry `eventDate`, half rely on `startTime`.
         add(.vitamind, 120, every: { Double(20 + $0) * 86_400 + 8 * 3_600 }, duration: 0,
             data: { _ in LocalEventJSON.encode(VitaminDPayload(drops: 5)) },
             eventDate: { i, start in i.isMultiple(of: 2) ? AppTimeZone.appDateString(at: start) : nil })
-        add(.diaper, 19, every: { Double($0 * 7) * 86_400 + 12 * 3_600 }, duration: 0,
+        add(.diaper, 20, every: { Double($0 * 7) * 86_400 + 12 * 3_600 }, duration: 0,
             data: { _ in LocalEventJSON.encode(DiaperPayload(pee: true, poop: false, size: .small)) })
-        add(.weight, 11, every: { Double($0 * 13) * 86_400 + 10 * 3_600 }, duration: nil,
+        add(.weight, 15, every: { Double($0 * 9) * 86_400 + 10 * 3_600 }, duration: nil,
             data: { _ in LocalEventJSON.encode(WeightPayload(grams: 3_500)) })
         // Soft-deleted rows, including a deleted vitamin D dose on a day that also has a live one.
-        for i in 0..<88 {
+        for i in 0..<90 {
             let start = Self.firstDay.addingTimeInterval(Double(20 + i) * 86_400 + 8 * 3_600 + 60)
             let type: LocalEventType = i < 10 ? .vitamind : (i.isMultiple(of: 2) ? .breast : .sleep)
             context.insert(StoredEvent(
@@ -125,12 +125,12 @@ struct StorePerformanceTests {
         #expect(unsynced.isEmpty)
         #expect(confirm < .seconds(3), "took \(confirm)")
 
-        let receiver = try LocalTestEnv(caregiverName: "Sam", now: { ImportedHousehold.now })
-        let receive = try clock.measure {
-            for record in records { try CloudRecordMapper.apply(record, scope: .shared, to: receiver.store.context) }
-            try receiver.store.context.save()
+        // The other caregiver's device receives the whole history in one fetch batch.
+        let receiver = try await SyncPeer("Sam", cloud: InMemoryCloud(), now: ImportedHousehold.now)
+        let receive = clock.measure {
+            receiver.manager.didFetch(records: records, deletions: [], scope: .shared)
         }
-        print("apply: \(records.count) records in \(receive)")
+        print("didFetch: \(records.count) records in \(receive)")
         let received = try receiver.store.context.fetch(FetchDescriptor<StoredEvent>()).count
         #expect(received == household.liveEvents)
         #expect(receive < .seconds(3), "took \(receive)")
