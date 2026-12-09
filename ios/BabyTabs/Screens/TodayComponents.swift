@@ -1,7 +1,7 @@
 import SwiftUI
 
 // Today's building blocks in direction D (SWF-24/25, `ios/Mockups/BabyTabsMockups/DirectionD.swift`):
-// status cards without kind labels, a one-row summary, C′'s rail timeline and the glass quick-action
+// a read-only status list (SWF-57), C′'s rail timeline and the glass quick-action
 // bar. Each kind keeps its color everywhere.
 
 extension EventKind {
@@ -35,199 +35,166 @@ extension EventKind {
     var badge: Color { tint.opacity(0.16) }
 }
 
-// MARK: Status cards
+// MARK: Status list
 
-/// What tapping each status card does; Today decides (start in place, or open a sheet).
-struct StatusCardActions {
-    let sleep: () -> Void
-    let feed: () -> Void
-    let diaper: () -> Void
-    let vitaminD: () -> Void
-}
-
-/// The 2×2 status grid; an odd count makes the last card full width, and nothing tracked drops it.
-struct TileGrid: View {
-    let kinds: [TrackedKind]
-    let model: TodayViewModel
-    let format: TodayFormat
-    let now: Date
-    let vitaminDLate: Bool
-    let missedVitaminDYesterday: Bool
-    let pendingTile: TodayStore.TileAction?
-    let actions: StatusCardActions
+/// Today's status in one read-only card (SWF-57): a row per kind, what happened last and when on the
+/// left, the day's total in the kind's color on the right. Logging lives in the quick-action bar;
+/// the only tap target is the sleep row's prediction line, which opens the Sleep plan.
+struct StatusList: View {
+    let rows: [StatusRow]
+    /// The sleep row's second line; nil hides it.
+    let napHeadline: String?
+    let openSleepPlan: () -> Void
 
     var body: some View {
-        if !kinds.isEmpty {
-            VStack(spacing: 8) {
-                ForEach(Array(stride(from: 0, to: kinds.count, by: 2)), id: \.self) { start in
-                    HStack(spacing: 8) {
-                        ForEach(kinds[start..<min(start + 2, kinds.count)], id: \.self) { tile($0) }
-                    }
-                    // Both cards of a row take the taller one's height.
-                    .fixedSize(horizontal: false, vertical: true)
+        if !rows.isEmpty {
+            VStack(spacing: 0) {
+                ForEach(Array(rows.enumerated()), id: \.offset) { index, row in
+                    if index > 0 { Theme.Colors.divider.frame(height: 1) }
+                    StatusListRow(row: row, napHeadline: row.kind == .sleep ? napHeadline : nil, openSleepPlan: openSleepPlan)
                 }
             }
-        }
-    }
-
-    @ViewBuilder
-    private func tile(_ kind: TrackedKind) -> some View {
-        switch kind {
-        case .sleep:
-            let running = model.runningSleepStartedAt != nil
-            StatusCard(
-                kindName: "Sleep",
-                status: format.sleepTile(runningSince: model.runningSleepStartedAt, awakeSince: model.awakeSince, now: now),
-                icon: running ? Image(systemName: "moon.fill") : EventKind.sleep.image,
-                tint: EventKind.sleep.tint,
-                filled: running,
-                pending: pendingTile == .sleep,
-                action: actions.sleep
-            )
-            .accessibilityIdentifier("tile-sleep")
-        case .feed:
-            let kind: EventKind = model.activeBreastfeed != nil || model.lastFeed?.detail.kind == .breastfeed ? .breastfeed : .bottle
-            StatusCard(
-                kindName: "Feed",
-                status: format.feedTile(active: model.activeBreastfeed, lastFeed: model.lastFeed, now: now),
-                icon: kind.image,
-                tint: kind.tint,
-                filled: model.activeBreastfeed != nil,
-                action: actions.feed
-            )
-            .accessibilityIdentifier("tile-feed")
-        case .diaper:
-            StatusCard(
-                kindName: "Diaper",
-                status: format.diaperTile(model.lastDiaper, now: now),
-                icon: EventKind.diaper.image,
-                tint: EventKind.diaper.tint,
-                action: actions.diaper
-            )
-            .accessibilityIdentifier("tile-diaper")
-        case .vitaminD:
-            let warning = model.vitaminD == nil && vitaminDLate
-            StatusCard(
-                kindName: "Vitamin D",
-                status: format.vitaminDTile(model.vitaminD, pending: pendingTile == .vitaminD, missedYesterday: missedVitaminDYesterday),
-                icon: EventKind.vitaminD.image,
-                tint: warning ? Theme.Colors.warning : EventKind.vitaminD.tint,
-                warning: warning,
-                pending: pendingTile == .vitaminD,
-                // Taken has nothing to do: the card is inert, as in the PWA.
-                action: model.vitaminD == nil ? actions.vitaminD : nil
-            )
-            .accessibilityIdentifier("tile-vitaminD")
+            .background(Theme.Colors.surfaceAlt)
+            .clipShape(.rect(cornerRadius: 16))
+            .accessibilityElement(children: .contain)
+            .accessibilityIdentifier("statusList")
         }
     }
 }
 
-/// Two lines, value and when; the colored icon names the kind. A running session fills the card
-/// with its kind's color.
-private struct StatusCard: View {
-    let kindName: LocalizedStringKey
-    let status: TileStatus
-    let icon: Image
-    let tint: Color
-    var filled = false
-    var warning = false
-    /// While its action runs: a spinner in the icon's place, and taps are ignored.
-    var pending = false
-    var disabled = false
-    var action: (() -> Void)?
+/// One kind: the icon, "Awake · 1h 20m ago", and "3h 10m" over "3 naps". A running session fills the
+/// row with its kind's color; a late vitamin D dose turns it amber.
+private struct StatusListRow: View {
+    let row: StatusRow
+    let napHeadline: String?
+    let openSleepPlan: () -> Void
+
+    private var tint: Color { row.warning ? Theme.Colors.warning : row.icon.tint }
+    private var primary: Color { row.running ? Theme.Colors.bg : row.warning ? Theme.Colors.warning : Theme.Colors.textPrimary }
+    private var secondary: Color { row.running ? Theme.Colors.bg.opacity(0.7) : Theme.Colors.textSecondary }
 
     var body: some View {
-        if let action {
-            Button(action: action) { content }.buttonStyle(.plain).disabled(pending || disabled).opacity(disabled ? 0.5 : 1)
-        } else {
-            content
-        }
-    }
-
-    private var content: some View {
-        HStack(spacing: 10) {
-            Group {
-                if pending {
-                    ProgressView().controlSize(.small).tint(filled ? Theme.Colors.bg : tint)
-                } else {
+        VStack(alignment: .leading, spacing: 0) {
+            // One line when it fits; else the total stacks on the right, and finally drops under the
+            // status (Swedish, large text), so neither is ever clipped.
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: 10) {
                     icon
-                        .font(.system(size: 14, weight: .semibold))
-                        .foregroundStyle(filled ? Theme.Colors.bg : tint)
+                    status.lineLimit(1)
+                    Spacer(minLength: 8)
+                    if let total = row.total { inlineTotal(total).lineLimit(1).fixedSize() }
                 }
-            }
-            .frame(width: 30, height: 30)
-            .background(filled ? Theme.Colors.bg.opacity(0.15) : tint.opacity(0.16), in: .circle)
-            .accessibilityLabel(Text(kindName))
-            VStack(alignment: .leading, spacing: 1) {
-                HStack(spacing: 4) {
-                    if warning {
-                        Image(systemName: "exclamationmark.triangle.fill").font(.caption2)
+                HStack(spacing: 10) {
+                    icon
+                    status.lineLimit(1)
+                    Spacer(minLength: 8)
+                    if let total = row.total { stackedTotal(total).fixedSize() }
+                }
+                HStack(alignment: .top, spacing: 10) {
+                    icon
+                    VStack(alignment: .leading, spacing: 1) {
+                        status.lineLimit(2)
+                        if let total = row.total { inlineTotal(total) }
                     }
-                    Text(verbatim: status.value).font(Theme.Fonts.tileValue)
-                }
-                .foregroundStyle(filled ? Theme.Colors.bg : warning ? Theme.Colors.warning : Theme.Colors.textPrimary)
-                if let meta = status.meta {
-                    Text(verbatim: meta)
-                        .font(.caption)
-                        .foregroundStyle(filled ? Theme.Colors.bg.opacity(0.7) : Theme.Colors.textSecondary)
+                    Spacer(minLength: 0)
                 }
             }
-            .lineLimit(1)
-            Spacer(minLength: 0)
+            .accessibilityElement(children: .combine)
+            .accessibilityIdentifier("status-\(row.kind)")
+            .accessibilityHint(row.warning ? Text("Still not given this afternoon.") : Text(verbatim: ""))
+            if let napHeadline {
+                Button(action: openSleepPlan) {
+                    HStack(spacing: 4) {
+                        Text(verbatim: napHeadline).lineLimit(2)
+                        Image(systemName: "chevron.right").font(.caption2.weight(.semibold)).accessibilityHidden(true)
+                    }
+                    .font(Theme.Fonts.caption)
+                    .foregroundStyle(row.running ? Theme.Colors.bg : EventKind.sleep.tint)
+                    .padding(.leading, 34)
+                    .padding(.bottom, 2)
+                    .contentShape(.rect)
+                }
+                .buttonStyle(.plain)
+                .accessibilityHint(Text("Show sleep plan"))
+                .accessibilityIdentifier("nextNapLine")
+            }
         }
-        .padding(9)
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
-        .background(filled ? tint : warning ? Theme.Colors.warningBg : Theme.Colors.surfaceAlt, in: .rect(cornerRadius: 16))
-        .overlay {
-            if warning { RoundedRectangle(cornerRadius: 16).strokeBorder(Theme.Colors.warningBorder, lineWidth: 1) }
-        }
-        .contentShape(.rect)
-        .accessibilityElement(children: .combine)
-        .accessibilityHint(warning ? Text("Still not given this afternoon.") : Text(verbatim: ""))
-    }
-}
-
-// MARK: Summary
-
-/// The day in one row: up to three columns, each value in its kind's color over what it counts.
-struct SummaryCard: View {
-    let rows: [SummaryRowKind]
-    let totals: DailyTotals
-    let diaperCounts: DiaperCounts
-    let format: TodayFormat
-
-    var body: some View {
-        HStack(spacing: 0) {
-            ForEach(rows, id: \.self) { column($0) }
-        }
-        .padding(.vertical, 9)
-        .background(Theme.Colors.surfaceAlt, in: .rect(cornerRadius: 16))
-        .accessibilityElement(children: .contain)
-        .accessibilityIdentifier("summaryCard")
+        .padding(.horizontal, 12)
+        .padding(.vertical, 6)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(row.running ? row.icon.tint : row.warning ? Theme.Colors.warningBg : .clear)
     }
 
-    private func column(_ kind: SummaryRowKind) -> some View {
-        // The whole day's feeds, whatever the method, in the breastfeed color.
-        let (tint, value, label): (Color, String, String) = switch kind {
-        case .sleep: (EventKind.sleep.tint, format.sleepTotal(minutes: totals.sleepMinutes), format.naps(totals.sleepCount))
-        case .feed: (EventKind.breastfeed.tint, format.feedTotal(totals), format.feeds(totals.feedCount))
-        case .diapers: (EventKind.diaper.tint, String(diaperCounts.total), format.diaperBreakdown(diaperCounts))
+    private var icon: some View {
+        Group {
+            if row.running && row.kind == .sleep {
+                Image(systemName: "moon.fill")
+            } else {
+                row.icon.image
+            }
         }
-        return VStack(spacing: 0) {
-            Text(verbatim: value)
-                .font(.subheadline.weight(.bold))
+        .font(.system(size: 12, weight: .semibold))
+        .foregroundStyle(row.running ? Theme.Colors.bg : tint)
+        .frame(width: 24, height: 24)
+        .background(row.running ? Theme.Colors.bg.opacity(0.15) : tint.opacity(0.16), in: .circle)
+        .accessibilityLabel(Text(kindName))
+    }
+
+    private var kindName: LocalizedStringKey {
+        switch row.kind {
+        case .sleep: "Sleep"
+        case .feed: "Feed"
+        case .diaper: "Diaper"
+        case .vitaminD: "Vitamin D"
+        }
+    }
+
+    /// "Awake · 1h 20m ago"; a past day names the kind instead. Truncating cuts the meta first.
+    @ViewBuilder
+    private var status: some View {
+        if let status = row.status {
+            HStack(spacing: 4) {
+                if row.warning {
+                    Image(systemName: "exclamationmark.triangle.fill").font(.caption2).foregroundStyle(Theme.Colors.warning)
+                }
+                Text(line(status.value, font: Theme.Fonts.tileValue, color: primary, meta: status.meta, metaColor: secondary))
+            }
+        } else {
+            Text(kindName).font(Theme.Fonts.tileValue).foregroundStyle(primary)
+        }
+    }
+
+    private func stackedTotal(_ total: TileStatus) -> some View {
+        VStack(alignment: .trailing, spacing: 0) {
+            Text(verbatim: total.value)
+                .font(.footnote.weight(.bold))
                 .monospacedDigit()
-                .foregroundStyle(tint)
-                .minimumScaleFactor(0.8)
-            Text(verbatim: label)
-                .font(.caption2)
-                .foregroundStyle(Theme.Colors.textSecondary)
+                .foregroundStyle(row.running ? Theme.Colors.bg : totalTint)
+            if let meta = total.meta {
+                Text(verbatim: meta).font(.caption2).foregroundStyle(secondary)
+            }
         }
-        .lineLimit(1)
-        .padding(.horizontal, 4)
-        .frame(maxWidth: .infinity)
-        .accessibilityElement(children: .combine)
-        .accessibilityIdentifier("summaryTotal-\(kind)")
+    }
+
+    private func inlineTotal(_ total: TileStatus) -> some View {
+        Text(line(total.value, font: .footnote.weight(.bold), color: row.running ? Theme.Colors.bg : totalTint, meta: total.meta, metaColor: secondary))
+            .monospacedDigit()
+    }
+
+    /// The whole day's feeds, whatever the method, in the breastfeed color, as the summary had.
+    private var totalTint: Color { row.kind == .feed ? EventKind.breastfeed.tint : row.icon.tint }
+
+    private func line(_ value: String, font: Font, color: Color, meta: String?, metaColor: Color) -> AttributedString {
+        var text = AttributedString(value)
+        text.font = font
+        text.foregroundColor = color
+        if let meta {
+            var rest = AttributedString(" · \(meta)")
+            rest.font = .footnote
+            rest.foregroundColor = metaColor
+            text += rest
+        }
+        return text
     }
 }
 

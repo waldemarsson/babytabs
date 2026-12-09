@@ -420,8 +420,8 @@ nonisolated struct TodayFormat: Sendable {
         }
     }
 
-    /// The sleep row's second line: the prediction's headline ("Next nap 15:05–15:35 · In 35 min ·
-    /// 30–45 min"); nil when there is nothing to show.
+    /// The sleep row's second line: the prediction's headline ("Next nap 15:05–15:35 · In 35 min");
+    /// nil when there is nothing to show.
     func napHeadline(_ prediction: SleepPrediction, now: Date) -> String? {
         let parts: [String]
         switch prediction.state {
@@ -435,7 +435,8 @@ nonisolated struct TodayFormat: Sendable {
             parts = [t("Morning wake"), timeWindow(wake.windowStart, wake.windowEnd)]
         case .awake:
             if let nap = prediction.nextNap {
-                return "\(t("Next nap")) \(timeWindow(nap.windowStart, nap.windowEnd)) · \(napWindowStatus(nap, now: now)) · \(napLength(nap))"
+                // The nap's length is on the Sleep plan sheet, one tap away (SWF-57 A7).
+                return "\(t("Next nap")) \(timeWindow(nap.windowStart, nap.windowEnd)) · \(napWindowStatus(nap, now: now))"
             } else if let bed = prediction.projectedBedtime {
                 parts = [t("Bedtime"), timeWindow(bed.windowStart, bed.windowEnd)]
             } else if let wake = prediction.expectedWake {

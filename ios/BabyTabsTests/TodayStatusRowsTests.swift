@@ -161,9 +161,9 @@ private let busyDay = model {
                                    durationMinMinutes: 30, durationMedianMinutes: 40, durationMaxMinutes: 45)
     private let window = PredictedTimeWindow(windowStart: d("2026-07-31T08:15:00Z"), pointEstimate: d("2026-07-31T08:15:00Z"), windowEnd: d("2026-07-31T08:15:00Z"))
 
-    @Test func nextNapIsTheWindowStatusAndLength() {
-        #expect(en.napHeadline(prediction(.awake, nap: nap), now: now) == "Next nap 14:35–15:05 · In 35 min · 30 min–45 min")
-        #expect(sv.napHeadline(prediction(.awake, nap: nap), now: now) == "Nästa tupplur 14:35–15:05 · Om 35 min · 30 min–45 min")
+    @Test func nextNapIsTheWindowAndStatus() {
+        #expect(en.napHeadline(prediction(.awake, nap: nap), now: now) == "Next nap 14:35–15:05 · In 35 min")
+        #expect(sv.napHeadline(prediction(.awake, nap: nap), now: now) == "Nästa tupplur 14:35–15:05 · Om 35 min")
     }
 
     @Test func otherStatesShowTheirHeadline() {
