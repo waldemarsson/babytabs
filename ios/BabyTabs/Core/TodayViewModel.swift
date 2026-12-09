@@ -226,6 +226,19 @@ nonisolated enum TodayRules {
         return kinds
     }
 
+    /// The status block's rows: on today the tiles' rule; on a past day only the kinds with a total.
+    static func statusRowKinds(_ preferences: HouseholdPreferences?, running: RunningSessions, totalKinds: [SummaryRowKind], isToday: Bool) -> [TrackedKind] {
+        guard !isToday else { return enabledTileKinds(preferences, running: running) }
+        return TrackedKind.allCases.filter { kind in
+            switch kind {
+            case .sleep: totalKinds.contains(.sleep)
+            case .feed: totalKinds.contains(.feed)
+            case .diaper: totalKinds.contains(.diapers)
+            case .vitaminD: false
+            }
+        }
+    }
+
     /// Today's dose untaken at or after the household's Stockholm warning hour. `loaded` keeps a
     /// placeholder or failed first fetch from claiming anything.
     static func isVitaminDLate(_ vitaminD: VitaminDSummary?, now: Date, loaded: Bool, preferences: HouseholdPreferences?) -> Bool {

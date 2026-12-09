@@ -8,17 +8,16 @@ final class TrackingUITests: LocalUITestCase {
         let app = launch(locale: "en", mode: .seedSample)
         waitForHome(app, baby: "Freja")
 
-        let vitDTile = app.buttons["tile-vitaminD"]
-        XCTAssertTrue(vitDTile.waitForExistence(timeout: 10))
-        XCTAssertTrue(vitDTile.label.contains("Missed yesterday"), "expected Missed yesterday note, got: \(vitDTile.label)")
+        let vitDRow = app.descendants(matching: .any)["status-vitaminD"]
+        XCTAssertTrue(vitDRow.waitForExistence(timeout: 10))
+        XCTAssertTrue(vitDRow.label.contains("Missed yesterday"), "expected Missed yesterday note, got: \(vitDRow.label)")
         shot(app, "ac2-today-missed-vitamind")
 
-        vitDTile.tap()
-        let givenTile = app.descendants(matching: .any)["tile-vitaminD"]
+        app.buttons["quickAction-vitaminD"].tap()
         let taken = NSPredicate(format: "label CONTAINS %@", "Alex")
-        expectation(for: taken, evaluatedWith: givenTile)
+        expectation(for: taken, evaluatedWith: vitDRow)
         waitForExpectations(timeout: 10)
-        XCTAssertFalse(givenTile.label.contains("Missed yesterday"))
+        XCTAssertFalse(vitDRow.label.contains("Missed yesterday"))
     }
 
     /// SWF-55: the quick-action bar marks a running sleep or breastfeed (tinted backdrop) and keeps
@@ -65,7 +64,7 @@ final class TrackingUITests: LocalUITestCase {
         let app = launch(locale: "en", mode: .seedEmptyBaby)
         waitForHome(app, baby: "Freja")
 
-        app.buttons["tile-sleep"].tap()
+        app.buttons["quickAction-sleep"].tap()
         let runningRow = app.buttons["runningSleepRow"]
         XCTAssertTrue(runningRow.waitForExistence(timeout: 10), "sleep did not start")
 

@@ -1,6 +1,6 @@
 import XCTest
 
-/// SWF-30 AC8: the Next Nap card and Sleep Plan on Today, on a fixed clock (`-babytabs-now`) over
+/// SWF-30 AC8: the Next nap line (SWF-57: the sleep row's second line) and Sleep Plan on Today, on a fixed clock (`-babytabs-now`) over
 /// three weeks of seeded sleep (`-babytabs-seed-sleep-history`: naps 09:00, 12:45, 16:30; night 19:30–06:30).
 final class SleepPredictionUITests: LocalUITestCase {
     private func launch(_ scenario: String, at time: String, on day: String = "2026-11-20", locale: String = "en") -> XCUIApplication {
@@ -13,8 +13,8 @@ final class SleepPredictionUITests: LocalUITestCase {
     }
 
     private func card(_ app: XCUIApplication, contains text: String, timeout: TimeInterval = 10) -> XCUIElement {
-        let card = app.buttons["nextNapCard"]
-        XCTAssertTrue(card.waitForExistence(timeout: timeout), "no Next Nap card")
+        let card = app.buttons["nextNapLine"]
+        XCTAssertTrue(card.waitForExistence(timeout: timeout), "no Next nap line")
         expectation(for: NSPredicate(format: "label CONTAINS %@", text), evaluatedWith: card)
         waitForExpectations(timeout: timeout)
         return card
@@ -35,18 +35,18 @@ final class SleepPredictionUITests: LocalUITestCase {
 
     func testLateShortNapMovesBedtimeEarlier() {
         let app = launch("evening", at: "17:00")
-        _ = card(app, contains: "Bedtime")
-        _ = card(app, contains: "Earlier bedtime instead of a late nap")
+        card(app, contains: "Bedtime").tap()
         shot(app, "ac8-evening-bedtime")
+        // The reason line lives on the Sleep plan sheet (SWF-57 A3).
+        XCTAssertTrue(app.staticTexts["Earlier bedtime instead of a late nap"].waitForExistence(timeout: 10))
     }
 
     func testSleepPlanSheetListsTheRestOfTheDay() {
         for locale in ["en", "sv"] {
-            // Also the awake card itself, in both languages: one launch each instead of two.
+            // Also the awake line itself, in both languages: one launch each instead of two.
             let app = launch("awake", at: "10:30", locale: locale)
             let card = card(app, contains: locale == "en" ? "Next nap" : "Nästa tupplur")
             XCTAssertTrue(card.label.contains(locale == "en" ? "In " : "Om "), card.label)
-            if locale == "en" { XCTAssertTrue(card.label.contains("Follows the usual pattern"), card.label) }
             shot(app, "ac8-awake-\(locale)")
             card.tap()
             let sheet = app.descendants(matching: .any)["sleepPlanSheet"]
@@ -55,6 +55,7 @@ final class SleepPredictionUITests: LocalUITestCase {
             XCTAssertTrue(app.descendants(matching: .any)["sleepPlanNap-1"].label.contains(locale == "en" ? "Later nap" : "Senare tupplur"))
             XCTAssertTrue(app.descendants(matching: .any)["sleepPlanBedtime"].exists)
             XCTAssertTrue(app.descendants(matching: .any)["sleepPlanConfidence"].label.contains(locale == "en" ? "High" : "Hög"))
+            if locale == "en" { XCTAssertTrue(app.staticTexts["Follows the usual pattern"].exists) }
             shot(app, "ac8-sleep-plan-\(locale)")
             app.buttons["sleepPlanDone"].tap()
             expectation(for: NSPredicate(format: "exists == false"), evaluatedWith: sheet)
@@ -73,12 +74,12 @@ final class SleepPredictionUITests: LocalUITestCase {
         shot(app, "ac8-night-waking-plan")
     }
 
-    func testSwitchingBabyRecomputesTheCard() {
+    func testSwitchingBabyRecomputesTheLine() {
         let app = launch("twoBabies", at: "10:30")
         _ = card(app, contains: "Next nap")
         pickBaby("Rowan", in: app)
-        // Rowan has no sleep logged: insufficient data hides the card.
-        expectation(for: NSPredicate(format: "exists == false"), evaluatedWith: app.buttons["nextNapCard"])
+        // Rowan has no sleep logged: insufficient data hides the line.
+        expectation(for: NSPredicate(format: "exists == false"), evaluatedWith: app.buttons["nextNapLine"])
         waitForExpectations(timeout: 10)
         pickBaby("Freja", in: app)
         _ = card(app, contains: "Next nap")
@@ -96,11 +97,11 @@ final class SleepPredictionUITests: LocalUITestCase {
         waitForExpectations(timeout: 10)
     }
 
-    func testCardRecomputesWhenASleepStartsStopsAndIsDeleted() {
+    func testLineRecomputesWhenASleepStartsStopsAndIsDeleted() {
         let app = launch("awake", at: "10:30")
         let before = card(app, contains: "Next nap").label
 
-        app.buttons["tile-sleep"].tap()
+        app.buttons["quickAction-sleep"].tap()
         _ = card(app, contains: "Expected wake")
 
         app.buttons["runningSleepRow"].tap()
@@ -119,7 +120,7 @@ final class SleepPredictionUITests: LocalUITestCase {
         deleteButton.tap()
         app.alerts.buttons["confirmDeleteButton"].firstMatch.tap()
         let changed = NSPredicate(format: "label != %@", before)
-        expectation(for: changed, evaluatedWith: app.buttons["nextNapCard"])
+        expectation(for: changed, evaluatedWith: app.buttons["nextNapLine"])
         waitForExpectations(timeout: 10)
     }
 }
