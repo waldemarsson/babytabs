@@ -1,3 +1,4 @@
+import CloudKit
 import Foundation
 import SwiftData
 import Testing
@@ -46,6 +47,26 @@ struct StoreLookupTests {
         let name = CloudRecordMapper.recordName(for: live)
         #expect(name == "vitamind-\(baby.id.uuidString.lowercased())-2026-08-10")
         #expect(try CloudRecordMapper.existingEvent(recordName: name, context: context)?.id == live.id)
+    }
+
+    @Test func fetchBatchNamingAnEventTwiceUpdatesOneRowAndHonoursItsDeletion() async throws {
+        let peer = try await SyncPeer("Sam", cloud: InMemoryCloud(), now: now)
+        let zone = CKRecordZone.ID(zoneName: "household-test", ownerName: "owner")
+        let sleep = StoredEvent(babyId: UUID(), type: "sleep", startTime: now)
+        let started = CloudRecordMapper.record(for: sleep, zoneID: zone)
+        sleep.endTime = now.addingTimeInterval(3_600)
+        let stopped = CloudRecordMapper.record(for: sleep, zoneID: zone)
+        let context = peer.store.context
+
+        peer.manager.didFetch(records: [started, stopped], deletions: [], scope: .shared)
+        let rows = try context.fetch(FetchDescriptor<StoredEvent>())
+        #expect(rows.count == 1)
+        #expect(rows.first?.endTime == sleep.endTime)
+
+        let other = StoredEvent(babyId: sleep.babyId, type: "diaper", startTime: now)
+        let otherRecord = CloudRecordMapper.record(for: other, zoneID: zone)
+        peer.manager.didFetch(records: [otherRecord], deletions: [otherRecord.recordID, started.recordID], scope: .shared)
+        #expect(try context.fetch(FetchDescriptor<StoredEvent>()).isEmpty)
     }
 
     @Test func eventRecordFindsSavedRowsButNotOnesDeletedSince() throws {

@@ -173,6 +173,17 @@ struct CloudRecordMapperTests {
         #expect(events.first?.startTime == second.startTime)
     }
 
+    @Test func applyingTheSameEventRecordTwiceBeforeSavingUpdatesIt() throws {
+        let sleep = StoredEvent(babyId: UUID(), type: "sleep", startTime: instant("2026-07-01T06:00:00Z"))
+        let context = try freshContext()
+        try CloudRecordMapper.apply(CloudRecordMapper.record(for: sleep, zoneID: zoneID), scope: .private, to: context)
+        sleep.endTime = instant("2026-07-01T07:00:00Z")
+        try CloudRecordMapper.apply(CloudRecordMapper.record(for: sleep, zoneID: zoneID), scope: .private, to: context)
+        let events = try context.fetch(FetchDescriptor<StoredEvent>())
+        #expect(events.count == 1)
+        #expect(events.first?.endTime == sleep.endTime)
+    }
+
     @Test func systemFieldsArchiveRestoresRecordIdentity() throws {
         let baby = StoredBaby(householdId: UUID(), name: "Ebba", birthDate: "2026-06-01", avatarColor: "sage")
         let original = CloudRecordMapper.record(for: baby, zoneID: zoneID)
