@@ -27,10 +27,42 @@ is deleted. Before every commit and PR, check that none of the following is in i
   the factory machine) and no machine-specific paths (`/Users/<name>/…`); use repo-relative
   paths.
 
+## iOS tests: what to run locally
+
+Commands (unit only, one UI class, full suite) are in [`README.md` § iOS app](./README.md#ios-app).
+CI runs every UI test on pull requests that touch the app, so locally run the unit tests plus the
+`BabyTabsUITests` classes a change can reach:
+
+| Changed file (`ios/BabyTabs/…`) | UI test classes |
+|---|---|
+| `Screens/OnboardingViews.swift`, `Core/OnboardingRules.swift` | `OnboardingUITests`, `ImportBackupUITests` (+ `SettingsAndDevelopmentUITests` for `OnboardingRules`) |
+| `Screens/AddBabyView.swift` | `OnboardingUITests`, `SettingsAndDevelopmentUITests`, `ImportBackupUITests` |
+| `Screens/BreastfeedViews.swift`, `Core/Breastfeed*.swift`, `Core/BreastRecommendation.swift` | `TrackingUITests` |
+| `Screens/LogViews.swift` (shares `SavedConfirmationView`, `SheetHeader`, `DiaperGlyph`), `Core/LogModels.swift` | `TrackingUITests`, `ChartsUITests`, `SleepPredictionUITests` |
+| `Screens/EditEventViews.swift`, `Screens/SegmentEditorView.swift`, `Core/EventEditModel.swift` | `TrackingUITests`, `SleepPredictionUITests` |
+| `Screens/SleepPlanViews.swift`, `Core/SleepPredictionEngine.swift` | `SleepPredictionUITests` |
+| `Screens/ChartsViews.swift`, `Core/ChartsModel*.swift`, `Core/*ChartScale.swift`, `Core/WeightRows.swift` | `ChartsUITests`, `ImportBackupUITests` |
+| `Screens/SettingsViews.swift`, `Screens/CloudSharingView.swift` | `SettingsAndDevelopmentUITests`, `ImportBackupUITests` |
+| `Screens/SettingsBabyViews.swift`, `Screens/DevelopmentView.swift`, `Core/Development*.swift` | `SettingsAndDevelopmentUITests` |
+| `Core/LeapSchedule.swift` | `SettingsAndDevelopmentUITests`, `SleepPredictionUITests`, `ImportBackupUITests` |
+| `Screens/ImportBackupViews.swift`, `Core/BackupImporter.swift` | `ImportBackupUITests` |
+
+- No UI test covers `LogWeightView` (in `ChartsViews.swift`), `SegmentEditorView.swift` or
+  `CloudSharingView.swift`: run the classes in their row, and check the screen by hand or add a test.
+- Run the full `BabyTabsUITests` suite for any change to: `BabyTabsApp.swift`, `Screens/RootView.swift`,
+  `Screens/TodayView.swift`, `Screens/TodayComponents.swift`, `Screens/Components.swift`, `Theme/`,
+  `Core/AppSession.swift`, `Core/AccountModels.swift`, `Core/Today*.swift`, `Core/SettingsStore.swift`, `Core/LocalStore*.swift`,
+  `Core/LocalModels.swift`, `Core/LocalEventPayloads.swift`, `Core/LocalProfileStore.swift`,
+  `Core/LocalSeed.swift`, `Core/AppClock.swift`, `Core/AppTimeZone.swift`, `Core/LanguageSetting.swift`,
+  `Core/FlowError.swift`, `Core/Cloud*.swift`, `Core/CKSyncEngineTransport.swift`, `Assets.xcassets/`,
+  `Localizable.xcstrings`, `ios/BabyTabsUITests/UITestSupport.swift`, `ios/Config/`, `ios/BabyTabs.xcodeproj`.
+- Adding or editing a UI test: run its class and the classes of every screen it touches.
+- Not sure which class covers a file: run the full suite.
+
 ## Gotchas
 
 - Screenshotting the frontend with stubbed API responses (Playwright `page.route`): create the context with `serviceWorkers: 'block'` — the app registers its service worker in dev too, and its fetches bypass `page.route`, so the stubs never fire and the app redirects to `/login`.
-- iOS (`ios/`): `xcodebuild test` clones the destination simulator for parallel testing and leaves the original shut down — `xcrun simctl boot <UDID>` again before `simctl install`/`launch`/screenshots.
+- iOS (`ios/`): `xcodebuild test` without `-parallel-testing-enabled NO` clones the destination simulator for parallel testing and leaves the original shut down — `xcrun simctl boot <UDID>` again before `simctl install`/`launch`/screenshots.
 - iOS (`ios/`): `BabyTabsUITests` run locally with zero Docker/backend using Debug launch arguments `-babytabs-reset-store`, `-babytabs-seed-sample`, and `-babytabs-seed-empty-baby` (see `ios/BabyTabs/Core/LocalSeed.swift` and `ios/BabyTabsUITests/UITestSupport.swift`).
 - iOS String Catalog: give every key an explicit `en` unit, or no `en.lproj` is built and English lookups can fall back to another table.
 - iOS XCUITest: pin the UI language per launch with `app.launchArguments += ["-babytabs-locale", "en"]` (UserDefaults argument domain); omit it on relaunch when verifying persisted language changes.

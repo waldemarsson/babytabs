@@ -36,14 +36,25 @@ a dev-only setup; the production single-container image is `docker/Dockerfile` (
 ## iOS app
 
 ```
+# Full suite: unit + UI tests
 xcodebuild test -project ios/BabyTabs.xcodeproj -scheme BabyTabs \
   -destination 'platform=iOS Simulator,name=iPhone 17'
+
+# Unit tests only
+xcodebuild test -project ios/BabyTabs.xcodeproj -scheme BabyTabs \
+  -destination 'platform=iOS Simulator,name=iPhone 17' \
+  -only-testing:BabyTabsTests -parallel-testing-enabled NO
+
+# One UI test class (or the whole UI suite with -only-testing:BabyTabsUITests)
+xcodebuild test -project ios/BabyTabs.xcodeproj -scheme BabyTabs \
+  -destination 'platform=iOS Simulator,name=iPhone 17' \
+  -only-testing:BabyTabsUITests/TrackingUITests -parallel-testing-enabled NO
 ```
 
-The API base URL is `BabyTabsAPIBaseURL` in `ios/Config/Info-<Configuration>.plist`; set
-`BABYTABS_API_URL` in the launch environment to point a run elsewhere (e.g.
-`SIMCTL_CHILD_BABYTABS_API_URL=http://localhost:18080 xcrun simctl launch …`). Only the Debug
-plist allows plain HTTP to local hosts; Release keeps App Transport Security fully on. The scheme's
+The UI tests (`ios/BabyTabsUITests/`) run against the app's local store and need no backend.
+`-parallel-testing-enabled NO` runs them serially on the destination simulator, as CI does; with
+parallel clones a UI test's app launch can time out. When several simulators share a name, use
+`id=<UDID>` (from `xcrun simctl list devices`) instead of `name=…`. The scheme's
 Test action sets `TZ=Pacific/Auckland`, so a test that reads the device zone instead of
 `Europe/Stockholm` fails. CI's `ios` job runs the unit tests when a pull request touches `ios/` or `ci.yml`, and the UI
 tests too when it touches files they can see (gates in `.github/workflows/ci.yml`).
@@ -64,16 +75,9 @@ TEST_RUNNER_BABYTABS_BACKTEST_JSON=/path/to/export.json xcodebuild test -project
   -only-testing:BabyTabsTests/SleepPredictionBacktestTests   # or TEST_RUNNER_BABYTABS_BACKTEST_SQLITE=…
 ```
 
-The XCUITests against the local backend (`ios/BabyTabsUITests/E2E*.swift`: sign-in and onboarding,
-Today, its quick-action bar, sleep, bottle/diaper/vitamin D) need it running and skip without it. `ios/scripts/e2e-test.sh` runs
-them against `docker compose up -d`: it follows the backend log so the tests can read their login
-codes, and runs them serially, a minute apart for the request-code rate limit, with the rate-limit
-test last. Result bundles go to `RESULTS_DIR` (default: a new temp directory per run) and the script
-prints the path; a re-run replaces only its own bundles there. Set `BABYTABS_PORT` (read by `docker-compose.yml` too) when 8080 is taken.
 `ios/scripts/seed-today.sh` seeds a household with two caregivers and a busy yesterday and today,
 for comparing the app's Today with the PWA's on the same data. `ios/scripts/seed-charts.sh` does the same for
-Charts (weights and 30 days of sleeps and breastfeeds); `E2EChartsTests.testSeededCharts` screenshots
-that account when `TEST_RUNNER_BABYTABS_CHARTS_SEED_EMAIL` names it.
+Charts (weights and 30 days of sleeps and breastfeeds).
 
 ## Deploy
 
