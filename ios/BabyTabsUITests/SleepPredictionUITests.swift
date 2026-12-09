@@ -77,6 +77,18 @@ final class SleepPredictionUITests: LocalUITestCase {
         shot(relaunched, "swf59-ac5-today-on")
     }
 
+    /// SWF-59 AC9: the switch and its footer in Swedish.
+    func testNapPredictionSwitchInSwedish() {
+        let app = launch("awake", at: "10:30", locale: "sv")
+        openSettings(app)
+        app.buttons["settingsHouseholdRow"].tap()
+        let control = app.switches["napPredictionToggle"]
+        scrollTo(control, in: app)
+        XCTAssertTrue(control.label.contains("Tupplursprognos"), control.label)
+        XCTAssertTrue(app.staticTexts["Visar när nästa tupplur och läggdags troligen blir. Gäller bara den här iPhonen."].exists)
+        shot(app, "swf59-ac9-settings-sv")
+    }
+
     private func setNapPrediction(_ on: Bool, in app: XCUIApplication) {
         openSettings(app)
         app.buttons["settingsHouseholdRow"].tap()
