@@ -13,8 +13,10 @@ nonisolated struct BreastSession: Decodable, Sendable, Equatable {
     var isPaused: Bool
 }
 
-nonisolated enum BreastfeedAction: String, Sendable {
-    case `switch`, pause, resume
+nonisolated enum BreastfeedAction: Sendable, Equatable {
+    case `switch`, pause
+    /// On the given side; `nil` continues the last one.
+    case resume(BreastSide?)
 }
 
 /// Live numbers on the running screen (PWA `log/feed/breastfeed/+page.svelte`): the banked minutes

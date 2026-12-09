@@ -190,6 +190,38 @@ struct LocalStoreWritesTests {
         #expect(next.isActive == true)
     }
 
+    @Test func resumeBreastOnChosenSideKeepsBankedMinutes() throws {
+        let (store, clock) = try makeStore(now: instant("2026-07-15T10:00:00Z"))
+        _ = try store.createHousehold()
+        let baby = try store.addBaby(name: "Astrid", birthDate: "2026-06-01", avatarColor: .sage)
+        let eventId = try #require(UUID(uuidString: try store.startBreast(babyId: baby.id, side: .left).eventId))
+
+        // Paused on Left after 10 min; resume on Right at 10:12.
+        clock.now = instant("2026-07-15T10:10:00Z")
+        _ = try store.pauseBreast(eventId: eventId)
+        clock.now = instant("2026-07-15T10:12:00Z")
+        let other = try store.resumeBreast(eventId: eventId, side: .right)
+        #expect(other.isPaused == false)
+        #expect(other.currentSide == .right)
+        #expect(other.currentSideStartedAt == clock.now)
+        #expect(other.leftMinutes == 10)
+        #expect(other.rightMinutes == 0)
+
+        // Resuming while running conflicts, whatever the side.
+        #expect(throws: LocalStoreError.conflict(.breastfeedNotPaused)) {
+            try store.resumeBreast(eventId: eventId, side: .left)
+        }
+
+        // Paused on Right after 5 min; choosing the same side continues it.
+        clock.now = instant("2026-07-15T10:17:00Z")
+        _ = try store.pauseBreast(eventId: eventId)
+        clock.now = instant("2026-07-15T10:20:00Z")
+        let same = try store.resumeBreast(eventId: eventId, side: .right)
+        #expect(same.currentSide == .right)
+        #expect(same.leftMinutes == 10)
+        #expect(same.rightMinutes == 5)
+    }
+
     @Test func vitaminDOnePerStockholmDayAndRelogAfterSoftDelete() throws {
         let (store, clock) = try makeStore(now: instant("2026-07-15T10:00:00Z"))
         _ = try store.createHousehold()
