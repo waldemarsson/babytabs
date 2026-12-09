@@ -26,7 +26,7 @@ struct SleepPlanSheet: View {
                     row(prediction.state == .asleep ? "Expected wake" : "Morning wake", format.timeWindow(wake.windowStart, wake.windowEnd), symbol: "sun.horizon", id: "sleepPlanWake")
                 }
                 ForEach(Array(naps.enumerated()), id: \.offset) { index, nap in
-                    row(index == 0 && prediction.state == .awake ? "Next nap" : "Later nap",
+                    row(index == 0 && prediction.nextNap != nil ? "Next nap" : "Later nap",
                         format.timeWindow(nap.windowStart, nap.windowEnd),
                         detail: Text("Length \(format.napLength(nap))"), symbol: "moon.zzz", id: "sleepPlanNap-\(index)")
                 }

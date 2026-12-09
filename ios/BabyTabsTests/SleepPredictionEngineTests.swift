@@ -349,6 +349,8 @@ private func assertSane(_ p: SleepPrediction) {
             let p = predict(sleeps, at: now)
             for end in shownEnds(p) {
                 #expect(end.addingTimeInterval(SleepPredictionEngine.pastWindowGrace) >= now, "\(minutes): \(end)")
+                // Under the notice the Sleep plan lists only what's still ahead (D3).
+                if p.noSleepSince != nil { #expect(end >= now, "\(minutes): \(end)") }
             }
             // A notice replaces the next nap; a later nap or bedtime still ahead stays for the plan.
             #expect(p.noSleepSince == nil || p.nextNap == nil, "\(minutes)")

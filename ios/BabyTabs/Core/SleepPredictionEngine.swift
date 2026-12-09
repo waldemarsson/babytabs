@@ -197,12 +197,12 @@ nonisolated enum SleepPredictionEngine {
         result.projectedBedtime = plan.bedtime.window
         // The plan chains forward from the last wake and never looks at now: once the next nap
         // (or bedtime) is well past and nothing was logged, say so and keep only what's ahead.
-        let notPast = { (end: Date) in end.addingTimeInterval(pastWindowGrace) >= now }
-        if !notPast(plan.naps.first?.windowEnd ?? plan.bedtime.window.windowEnd) {
+        if (plan.naps.first?.windowEnd ?? plan.bedtime.window.windowEnd).addingTimeInterval(pastWindowGrace) < now {
             result.noSleepSince = date(last.end)
             result.nextNap = nil
-            result.remainingNaps = plan.naps.dropFirst().filter { notPast($0.windowEnd) }
-            result.projectedBedtime = notPast(plan.bedtime.window.windowEnd) ? plan.bedtime.window : nil
+            // Under the notice, only what's still ahead (D3): no grace for the later items.
+            result.remainingNaps = plan.naps.dropFirst().filter { $0.windowEnd >= now }
+            result.projectedBedtime = plan.bedtime.window.windowEnd >= now ? plan.bedtime.window : nil
         }
 
         var reasons = baseReasons
