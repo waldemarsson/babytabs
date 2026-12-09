@@ -107,3 +107,15 @@ struct DiaperSymbolTests {
         #expect(image.isSymbolImage)
     }
 }
+
+/// SWF-54 AC3: the breastfeed kind uses the custom parent-and-baby symbol, not `circle.circle`.
+struct BreastfeedSymbolTests {
+    @MainActor @Test func breastfeedKindUsesTheCustomSymbol() {
+        #expect(EventKind.breastfeed.symbol == "breastfeed")
+    }
+
+    @Test func breastfeedSymbolLoadsAsATemplate() throws {
+        let image = try #require(UIImage(named: "breastfeed"))
+        #expect(image.isSymbolImage)
+    }
+}
