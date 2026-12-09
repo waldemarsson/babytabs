@@ -6,6 +6,21 @@ nonisolated struct TileStatus: Equatable, Sendable {
     var meta: String?
 }
 
+/// One row of Today's status block.
+nonisolated struct StatusRow: Equatable, Sendable {
+    var kind: TrackedKind
+    /// What happened last and when; nil on a past day, which shows only totals.
+    var status: TileStatus?
+    /// The day's total over what it counts ("3h 10m" over "3 naps"); nil with nothing counted.
+    var total: TileStatus?
+    /// The icon's kind: feed is a breastfeed or a bottle.
+    var icon: EventKind
+    /// A running sleep or breastfeed fills the row with its color.
+    var running = false
+    /// Today's vitamin D dose is late.
+    var warning = false
+}
+
 /// The Today formatters of `frontend/src/lib/format.ts`, in one UI language. Copy comes from the
 /// String Catalog's `en`/`sv` tables, so tests can check both whatever the device language is.
 nonisolated struct TodayFormat: Sendable {
@@ -354,6 +369,83 @@ nonisolated struct TodayFormat: Sendable {
         let at = Self.clockTime(dose.at)
         guard let name = dose.loggedByName, !name.isEmpty else { return TileStatus(value: at) }
         return TileStatus(value: name, meta: at)
+    }
+
+    // MARK: Status list
+
+    /// Today's status block (SWF-57): one row per kind, what happened last and the day's total. A
+    /// past day keeps only the kinds with a total, without the "now" status.
+    func statusRows(
+        _ model: TodayViewModel, preferences: HouseholdPreferences?, isToday: Bool, now: Date,
+        vitaminDLate: Bool = false, missedVitaminDYesterday: Bool = false, vitaminDPending: Bool = false
+    ) -> [StatusRow] {
+        // Past-day totals never tick: they are computed as of the fetch.
+        let totals = TodayRules.buildDailyTotals(model.events, now: isToday ? now : model.fetchedAt, fetchedAt: model.fetchedAt)
+        let totalKinds = TodayRules.summaryRowKinds(totals, diaperCounts: model.diaperCounts, preferences: preferences)
+        let running = isToday
+            ? RunningSessions(sleep: model.runningSleepStartedAt != nil, feed: model.activeBreastfeed != nil)
+            : RunningSessions(sleep: false, feed: false)
+        return TodayRules.statusRowKinds(preferences, running: running, totalKinds: totalKinds, isToday: isToday).map { kind in
+            switch kind {
+            case .sleep:
+                return StatusRow(
+                    kind: kind,
+                    status: isToday ? sleepTile(runningSince: model.runningSleepStartedAt, awakeSince: model.awakeSince, now: now) : nil,
+                    total: totalKinds.contains(.sleep) ? TileStatus(value: sleepTotal(minutes: totals.sleepMinutes), meta: naps(totals.sleepCount)) : nil,
+                    icon: .sleep, running: running.sleep
+                )
+            case .feed:
+                // A past day's feeds are the whole day's, in the breastfeed color as the summary had.
+                let breast = !isToday || model.activeBreastfeed != nil || model.lastFeed?.detail.kind == .breastfeed
+                return StatusRow(
+                    kind: kind,
+                    status: isToday ? feedTile(active: model.activeBreastfeed, lastFeed: model.lastFeed, now: now) : nil,
+                    total: totalKinds.contains(.feed) ? TileStatus(value: feedTotal(totals), meta: feeds(totals.feedCount)) : nil,
+                    icon: breast ? .breastfeed : .bottle, running: running.feed
+                )
+            case .diaper:
+                return StatusRow(
+                    kind: kind,
+                    status: isToday ? diaperTile(model.lastDiaper, now: now) : nil,
+                    total: totalKinds.contains(.diapers) ? TileStatus(value: String(model.diaperCounts.total), meta: diaperBreakdown(model.diaperCounts)) : nil,
+                    icon: .diaper
+                )
+            case .vitaminD:
+                return StatusRow(
+                    kind: kind,
+                    status: vitaminDTile(model.vitaminD, pending: vitaminDPending, missedYesterday: missedVitaminDYesterday),
+                    icon: .vitaminD, warning: model.vitaminD == nil && vitaminDLate
+                )
+            }
+        }
+    }
+
+    /// The sleep row's second line: the prediction's headline ("Next nap 15:05–15:35 · In 35 min");
+    /// nil when there is nothing to show.
+    func napHeadline(_ prediction: SleepPrediction, now: Date) -> String? {
+        let parts: [String]
+        switch prediction.state {
+        case .insufficientData:
+            return nil
+        case .asleep:
+            guard let wake = prediction.expectedWake else { return nil }
+            parts = [t("Expected wake"), timeWindow(wake.windowStart, wake.windowEnd)]
+        case .nightSleep:
+            guard let wake = prediction.expectedWake else { return nil }
+            parts = [t("Morning wake"), timeWindow(wake.windowStart, wake.windowEnd)]
+        case .awake:
+            if let nap = prediction.nextNap {
+                // The nap's length is on the Sleep plan sheet, one tap away (SWF-57 A7).
+                return "\(t("Next nap")) \(timeWindow(nap.windowStart, nap.windowEnd)) · \(napWindowStatus(nap, now: now))"
+            } else if let bed = prediction.projectedBedtime {
+                parts = [t("Bedtime"), timeWindow(bed.windowStart, bed.windowEnd)]
+            } else if let wake = prediction.expectedWake {
+                parts = [t("Morning wake"), timeWindow(wake.windowStart, wake.windowEnd)]
+            } else {
+                return nil
+            }
+        }
+        return parts.joined(separator: " ")
     }
 
     // MARK: Charts

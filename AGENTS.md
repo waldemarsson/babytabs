@@ -77,6 +77,7 @@ CI runs every UI test on pull requests that touch the app, so locally run the un
 - iOS XCUITest: SwiftUI `List` rows far off screen aren't in the hierarchy (not even `exists`); call `scrollTo(_:in:)` from `UITestSupport.swift` before querying or tapping them.
 - iOS XCUITest: log sheets and drawers close by tapping Today above them (`dismissSheet` in `UITestSupport.swift`); Today's elements stay in the query tree under a sheet.
 - iOS SwiftUI `List` rows: a row holding several buttons fires all of them on a tap; give each `.buttonStyle(.borderless)` or its own row.
+- iOS SwiftUI: a small tappable view (Button or `onTapGesture`) takes touches ~12 pt beyond its frame, so a tap on a read-only view next to it fires it; give the read-only view `.contentShape(.rect).onTapGesture {}` (Today's `StatusListRow`).
 - iOS SwiftUI `List`: a `Label` icon drops the custom symbols (`EventKind.diaper.image`, `EventKind.breastfeed.image`); put the image in an `HStack` with an explicit font.
 - iOS custom symbols with weight masters (`breastfeed.symbolset`: Ultralight-S, Regular-S, Black-S): every master needs the same contours and point count in the same order, or Xcode can't interpolate the other weights. Outline strokes so the masters differ only in stroke width, and fill nonzero (overlaps union, holes run the other way).
 - iOS SwiftUI `List`: text in a row with a zero leading `listRowInsets` loses the first letter of each line; use `clearRow()` (inset) for text, `clearRow(edgeToEdge: true)` only for buttons and grids.

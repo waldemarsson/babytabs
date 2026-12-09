@@ -12,9 +12,9 @@ enum LogSheet: String, Identifiable {
     var id: String { rawValue }
 }
 
-/// The hub in direction D (SWF-24/25): header, development line, status cards, the day's summary
-/// and rail timeline, and the quick-action bar pinned to the bottom. Cards show on today; a past day
-/// shows its summary and timeline, and the bar logs for today from anywhere.
+/// The hub in direction D (SWF-24/25): header, development line, the read-only status list (SWF-57)
+/// and rail timeline, and the quick-action bar pinned to the bottom. A past day's status list shows
+/// only its totals, and the bar logs for today from anywhere.
 struct TodayView: View {
     let session: AppSession
 
@@ -48,19 +48,6 @@ struct TodayView: View {
                         header(baby)
                         if let card = store.developmentCard(today: AppTimeZone.appDateString(at: now)) {
                             DevelopmentLine(content: card, format: DevelopmentFormat(language: format.language))
-                        }
-                        if store.followsToday, case .loaded(let model) = store.content {
-                            TileGrid(
-                                kinds: tileKinds(model), model: model, format: format, now: now,
-                                vitaminDLate: vitaminDLate(model),
-                                missedVitaminDYesterday: store.missedVitaminDYesterday,
-                                pendingTile: store.pendingTile,
-                                actions: cardActions(model)
-                            )
-                            ErrorText(error: store.tileError)
-                            if let prediction = store.sleepPrediction {
-                                NextNapCard(prediction: prediction, format: format, now: now) { showingSleepPlan = true }
-                            }
                         }
                         dayContent
                     } else if case .failed(let error) = store.content {
@@ -193,16 +180,6 @@ struct TodayView: View {
         }
     }
 
-    private func cardActions(_ model: TodayViewModel) -> StatusCardActions {
-        StatusCardActions(
-            // Starts in place; a running sleep opens its drawer (stop and start-time edit).
-            sleep: { model.runningSleepStartedAt != nil ? open(.sleep) : perform(store.toggleSleep) },
-            feed: { open(model.activeBreastfeed != nil ? .breastfeed : .feed) },
-            diaper: { open(.diaper) },
-            vitaminD: { perform(store.logVitaminD) }
-        )
-    }
-
     // MARK: Quick actions
 
     @ViewBuilder
@@ -299,16 +276,6 @@ struct TodayView: View {
         .accessibilityIdentifier(id)
     }
 
-    // MARK: Today only
-
-    private func tileKinds(_ model: TodayViewModel) -> [TrackedKind] {
-        TodayRules.enabledTileKinds(store.preferences, running: RunningSessions(sleep: model.runningSleepStartedAt != nil, feed: model.activeBreastfeed != nil))
-    }
-
-    private func vitaminDLate(_ model: TodayViewModel) -> Bool {
-        TodayRules.isVitaminDLate(model.vitaminD, now: now, loaded: true, preferences: store.preferences)
-    }
-
     // MARK: The selected day
 
     @ViewBuilder
@@ -328,12 +295,16 @@ struct TodayView: View {
     @ViewBuilder
     private func loadedDay(_ model: TodayViewModel) -> some View {
         let layout = TodayRules.toTodayScreenLayout(model, isToday: store.followsToday)
-        // Past-day totals never tick: they are computed as of the fetch.
-        let totals = TodayRules.buildDailyTotals(model.events, now: store.followsToday ? now : model.fetchedAt, fetchedAt: model.fetchedAt)
-        let rows = TodayRules.summaryRowKinds(totals, diaperCounts: model.diaperCounts, preferences: store.preferences)
-        if !rows.isEmpty {
-            SummaryCard(rows: rows, totals: totals, diaperCounts: model.diaperCounts, format: format)
-        }
+        let isToday = store.followsToday
+        StatusList(
+            rows: format.statusRows(
+                model, preferences: store.preferences, isToday: isToday, now: now,
+                vitaminDLate: TodayRules.isVitaminDLate(model.vitaminD, now: now, loaded: true, preferences: store.preferences),
+                missedVitaminDYesterday: store.missedVitaminDYesterday, vitaminDPending: store.pendingTile == .vitaminD
+            ),
+            napHeadline: isToday ? store.sleepPrediction.flatMap { format.napHeadline($0, now: now) } : nil
+        ) { showingSleepPlan = true }
+        if isToday { ErrorText(error: store.tileError) }
         DaySwitcher(store: store, format: format, today: AppTimeZone.appDateString(at: now))
         if layout.showEmptyCard {
             VStack(spacing: 4) {
