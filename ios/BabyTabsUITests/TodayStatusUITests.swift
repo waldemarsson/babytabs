@@ -6,6 +6,8 @@ final class TodayStatusUITests: LocalUITestCase {
     private static let sampleNow = ["-babytabs-now", "2026-12-09T14:30:00+01:00"]
 
     /// AC1: the timeline starts at least 100 pt higher than with the cards (512 pt on an iPhone 17 with the sample seed).
+    /// SWF-59 moved the nap prediction out of the sleep row into its own line (mockup 2, ~40 pt), so
+    /// the guard is now 460 pt (455 pt measured).
     func testTimelineStartsHigherThanWithTheCards() {
         let app = launch(locale: "en", mode: .seedSample, extraArguments: Self.sampleNow)
         waitForHome(app)
@@ -14,7 +16,7 @@ final class TodayStatusUITests: LocalUITestCase {
         let top = timeline.frame.minY
         print("SWF-57 timeline minY: \(top)")
         shot(app, "ac1-today")
-        XCTAssertLessThanOrEqual(top, 412, "timeline starts at \(top) pt")
+        XCTAssertLessThanOrEqual(top, 460, "timeline starts at \(top) pt")
     }
 
     private func row(_ kind: String, in app: XCUIElement) -> XCUIElement {
@@ -49,7 +51,7 @@ final class TodayStatusUITests: LocalUITestCase {
         waitForHome(asleep)
         XCTAssertTrue(row("sleep", in: asleep).waitForExistence(timeout: 10))
         XCTAssertTrue(row("sleep", in: asleep).label.contains("Asleep"), row("sleep", in: asleep).label)
-        XCTAssertTrue(asleep.buttons["nextNapLine"].label.contains("Expected wake"), asleep.buttons["nextNapLine"].label)
+        XCTAssertTrue(asleep.buttons["sleepPredictionLine"].label.contains("Expected wake"), asleep.buttons["sleepPredictionLine"].label)
         shot(asleep, "ac4-asleep")
         asleep.terminate()
 
@@ -82,7 +84,7 @@ final class TodayStatusUITests: LocalUITestCase {
         XCTAssertTrue(row("diaper", in: app).exists)
         XCTAssertFalse(row("sleep", in: app).exists)
         XCTAssertFalse(row("vitaminD", in: app).exists)
-        XCTAssertFalse(app.buttons["nextNapLine"].exists)
+        XCTAssertFalse(app.buttons["sleepPredictionLine"].exists)
         shot(app, "ac7-past-day")
         app.buttons["nextDayButton"].tap()
 

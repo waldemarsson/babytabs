@@ -1,6 +1,6 @@
 import XCTest
 
-/// SWF-30 AC8: the Next nap line (SWF-57: the sleep row's second line) and Sleep Plan on Today, on a fixed clock (`-babytabs-now`) over
+/// SWF-30 AC8: the Next nap line (SWF-59: its own line above the status list) and Sleep Plan on Today, on a fixed clock (`-babytabs-now`) over
 /// three weeks of seeded sleep (`-babytabs-seed-sleep-history`: naps 09:00, 12:45, 16:30; night 19:30–06:30).
 final class SleepPredictionUITests: LocalUITestCase {
     private func launch(_ scenario: String, at time: String, on day: String = "2026-11-20", locale: String = "en") -> XCUIApplication {
@@ -13,11 +13,47 @@ final class SleepPredictionUITests: LocalUITestCase {
     }
 
     private func card(_ app: XCUIApplication, contains text: String, timeout: TimeInterval = 10) -> XCUIElement {
-        let card = app.buttons["nextNapLine"]
+        let card = app.buttons["sleepPredictionLine"]
         XCTAssertTrue(card.waitForExistence(timeout: timeout), "no Next nap line")
         expectation(for: NSPredicate(format: "label CONTAINS %@", text), evaluatedWith: card)
         waitForExpectations(timeout: timeout)
         return card
+    }
+
+    /// SWF-59 AC1/AC2: the prediction is its own line between the development line and the status
+    /// list, the sleep row is one line, and tapping the line opens the Sleep plan.
+    func testPredictionIsItsOwnLineAboveTheStatusList() {
+        let app = launch("awake", at: "13:30")
+        let line = card(app, contains: "Next nap")
+        let list = app.descendants(matching: .any)["statusList"]
+        let sleepRow = app.descendants(matching: .any)["status-sleep"]
+        XCTAssertTrue(list.waitForExistence(timeout: 10))
+        XCTAssertLessThanOrEqual(line.frame.maxY, list.frame.minY, "line \(line.frame) list \(list.frame)")
+        XCTAssertFalse(sleepRow.label.contains("Next nap"), sleepRow.label)
+        let development = app.descendants(matching: .any)["developmentCard"]
+        if development.exists { XCTAssertLessThanOrEqual(development.frame.maxY, line.frame.minY) }
+        shot(app, "swf59-ac1-awake-1330")
+        line.tap()
+        XCTAssertTrue(app.descendants(matching: .any)["sleepPlanSheet"].waitForExistence(timeout: 10), "no Sleep Plan")
+        shot(app, "swf59-ac2-sleep-plan")
+    }
+
+    /// SWF-59 AC7: no sleep since 10:15 and it's 21:40: a notice, never a nap time hours ago.
+    func testNoSleepLoggedLateInTheDayShowsANotice() {
+        for locale in ["en", "sv"] {
+            let app = launch("awake", at: "21:40", locale: locale)
+            let line = card(app, contains: locale == "en" ? "No sleep logged since 10:15" : "Ingen sömn loggad sedan 10:15")
+            XCTAssertFalse(line.label.contains(locale == "en" ? "Next nap" : "Nästa tupplur"), line.label)
+            shot(app, "swf59-ac7-notice-\(locale)")
+            line.tap()
+            let notice = app.descendants(matching: .any)["sleepPlanNoSleepSince"]
+            XCTAssertTrue(notice.waitForExistence(timeout: 10), "no notice in the Sleep Plan")
+            XCTAssertFalse(app.descendants(matching: .any)["sleepPlanNap-0"].exists)
+            XCTAssertFalse(app.descendants(matching: .any)["sleepPlanBedtime"].exists)
+            XCTAssertFalse(app.descendants(matching: .any)["sleepPlanNoNaps"].exists)
+            shot(app, "swf59-ac7-sleep-plan-\(locale)")
+            app.terminate()
+        }
     }
 
     func testRunningNapShowsExpectedWake() {
@@ -79,7 +115,7 @@ final class SleepPredictionUITests: LocalUITestCase {
         _ = card(app, contains: "Next nap")
         pickBaby("Rowan", in: app)
         // Rowan has no sleep logged: insufficient data hides the line.
-        expectation(for: NSPredicate(format: "exists == false"), evaluatedWith: app.buttons["nextNapLine"])
+        expectation(for: NSPredicate(format: "exists == false"), evaluatedWith: app.buttons["sleepPredictionLine"])
         waitForExpectations(timeout: 10)
         pickBaby("Freja", in: app)
         _ = card(app, contains: "Next nap")
@@ -120,7 +156,7 @@ final class SleepPredictionUITests: LocalUITestCase {
         deleteButton.tap()
         app.alerts.buttons["confirmDeleteButton"].firstMatch.tap()
         let changed = NSPredicate(format: "label != %@", before)
-        expectation(for: changed, evaluatedWith: app.buttons["nextNapLine"])
+        expectation(for: changed, evaluatedWith: app.buttons["sleepPredictionLine"])
         waitForExpectations(timeout: 10)
     }
 }

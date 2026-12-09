@@ -12,7 +12,8 @@ enum LogSheet: String, Identifiable {
     var id: String { rawValue }
 }
 
-/// The hub in direction D (SWF-24/25): header, development line, the read-only status list (SWF-57)
+/// The hub in direction D (SWF-24/25): header, development line, nap prediction line (SWF-59), the
+/// read-only status list (SWF-57)
 /// and rail timeline, and the quick-action bar pinned to the bottom. A past day's status list shows
 /// only its totals, and the bar logs for today from anywhere.
 struct TodayView: View {
@@ -296,14 +297,16 @@ struct TodayView: View {
     private func loadedDay(_ model: TodayViewModel) -> some View {
         let layout = TodayRules.toTodayScreenLayout(model, isToday: store.followsToday)
         let isToday = store.followsToday
+        if isToday, let headline = store.sleepPrediction.flatMap({ format.napHeadline($0, now: now) }) {
+            SleepPredictionLine(headline: headline) { showingSleepPlan = true }
+        }
         StatusList(
             rows: format.statusRows(
                 model, preferences: store.preferences, isToday: isToday, now: now,
                 vitaminDLate: TodayRules.isVitaminDLate(model.vitaminD, now: now, loaded: true, preferences: store.preferences),
                 missedVitaminDYesterday: store.missedVitaminDYesterday, vitaminDPending: store.pendingTile == .vitaminD
-            ),
-            napHeadline: isToday ? store.sleepPrediction.flatMap { format.napHeadline($0, now: now) } : nil
-        ) { showingSleepPlan = true }
+            )
+        )
         if isToday { ErrorText(error: store.tileError) }
         DaySwitcher(store: store, format: format, today: AppTimeZone.appDateString(at: now))
         if layout.showEmptyCard {
@@ -425,5 +428,41 @@ private struct DevelopmentLine: View {
         .accessibilityElement(children: .combine)
         .accessibilityHint(Text(verbatim: format.t("development.blockAria")))
         .accessibilityIdentifier("developmentCard")
+    }
+}
+
+/// The nap prediction on its own line (SWF-59 mockup 2), shaped like `DevelopmentLine` but tinted
+/// in the sleep color so the two don't read as one list. It wraps rather than cut the time window
+/// (Swedish, large text). Tapping opens the Sleep plan.
+private struct SleepPredictionLine: View {
+    let headline: String
+    let open: () -> Void
+
+    var body: some View {
+        Button(action: open) {
+            HStack(spacing: 8) {
+                Image(systemName: "moon.zzz.fill")
+                    .font(.footnote)
+                Text(verbatim: headline)
+                    .font(.subheadline.weight(.semibold))
+                    .fixedSize(horizontal: false, vertical: true)
+                Spacer(minLength: 0)
+                Image(systemName: "chevron.right")
+                    .font(.caption.weight(.semibold))
+                    .foregroundStyle(Theme.Colors.textTertiary)
+                    .accessibilityHidden(true)
+            }
+            .foregroundStyle(EventKind.sleep.tint)
+            .padding(.horizontal, 12)
+            .padding(.vertical, 10)
+            .background(EventKind.sleep.tint.opacity(0.14), in: .rect(cornerRadius: 14))
+            .background(Theme.Colors.surfaceAlt, in: .rect(cornerRadius: 14))
+            .overlay(RoundedRectangle(cornerRadius: 14).strokeBorder(EventKind.sleep.tint.opacity(0.35), lineWidth: 1))
+            .contentShape(.rect)
+        }
+        .buttonStyle(.plain)
+        .accessibilityElement(children: .combine)
+        .accessibilityHint(Text("Show sleep plan"))
+        .accessibilityIdentifier("sleepPredictionLine")
     }
 }

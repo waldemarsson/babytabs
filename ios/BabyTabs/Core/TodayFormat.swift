@@ -431,7 +431,7 @@ nonisolated struct TodayFormat: Sendable {
         }
     }
 
-    /// The sleep row's second line: the prediction's headline ("Next nap 15:05–15:35 · In 35 min");
+    /// Today's prediction line (SWF-59): the headline ("Next nap 15:05–15:35 · In 35 min");
     /// nil when there is nothing to show.
     func napHeadline(_ prediction: SleepPrediction, now: Date) -> String? {
         let parts: [String]
