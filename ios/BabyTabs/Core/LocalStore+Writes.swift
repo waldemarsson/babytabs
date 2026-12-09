@@ -144,7 +144,10 @@ extension LocalStore {
     @discardableResult
     func startSleep(babyId: UUID) throws -> EventResponse {
         _ = try requireBaby(id: babyId)
-        let hasActiveSleep = try activeEvents(babyId: babyId, types: [.sleep]).contains { $0.endTime == nil }
+        let sleep = LocalEventType.sleep.rawValue
+        let hasActiveSleep = try context.fetchCount(FetchDescriptor<StoredEvent>(predicate: #Predicate {
+            $0.babyId == babyId && $0.deletedAt == nil && $0.type == sleep && $0.endTime == nil
+        })) > 0
         if hasActiveSleep {
             throw LocalStoreError.conflict(.activeSleepExists)
         }
@@ -352,9 +355,12 @@ extension LocalStore {
         let appDate = AppTimeZone.appDateString(at: currentNow)
         let (dayStart, dayEnd) = try validDayRange(appDate, field: "date")
 
-        let alreadyLogged = try activeEvents(babyId: babyId, types: [.vitamind]).contains {
-            ($0.startTime >= dayStart && $0.startTime < dayEnd) || $0.eventDate == appDate
-        }
+        let vitamind = LocalEventType.vitamind.rawValue
+        let loggedDate: String? = appDate
+        let alreadyLogged = try context.fetchCount(FetchDescriptor<StoredEvent>(predicate: #Predicate {
+            $0.babyId == babyId && $0.deletedAt == nil && $0.type == vitamind
+                && (($0.startTime >= dayStart && $0.startTime < dayEnd) || $0.eventDate == loggedDate)
+        })) > 0
         if alreadyLogged {
             throw LocalStoreError.conflict(.vitaminDAlreadyLogged)
         }
