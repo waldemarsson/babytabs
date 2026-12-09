@@ -53,6 +53,19 @@ struct TodaySleepPredictionTests {
         #expect(store.sleepPrediction?.adjustmentReasons.contains(.longPreviousNap) == false)
     }
 
+    @Test("prediction switched off on this iPhone: the engine isn't run; on again, it's back without relaunch")
+    func switchedOff() async throws {
+        let now = SleepFixture.at(today, "07:00")
+        let (env, _) = try seeded(now: now)
+        let store = TodayStore(session: env.session, defaults: env.defaults, clock: { now })
+        env.profile.setShowsNapPrediction(false)
+        await store.start()
+        #expect(store.sleepPrediction == nil)
+        env.profile.setShowsNapPrediction(true)
+        await store.refresh()
+        #expect(store.sleepPrediction != nil)
+    }
+
     @Test("no prediction on a past day")
     func pastDay() async throws {
         let now = SleepFixture.at(today, "07:00")

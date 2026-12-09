@@ -3345,6 +3345,22 @@
         }
       }
     },
+    "Nap prediction": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nap prediction"
+          }
+        },
+        "sv": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tupplursprognos"
+          }
+        }
+      }
+    },
     "New": {
       "localizations": {
         "en": {
@@ -4269,6 +4285,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "Visa sömnplan"
+          }
+        }
+      }
+    },
+    "Shows when the next nap and bedtime are likely. Applies to this iPhone only.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Shows when the next nap and bedtime are likely. Applies to this iPhone only."
+          }
+        },
+        "sv": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Visar när nästa tupplur och läggdags troligen blir. Gäller bara den här iPhonen."
           }
         }
       }

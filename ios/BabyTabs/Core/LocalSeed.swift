@@ -45,6 +45,7 @@ enum LocalSeed {
 
         defaults.removeObject(forKey: LocalProfileStore.nameStorageKey)
         defaults.removeObject(forKey: LanguageSetting.storageKey)
+        defaults.removeObject(forKey: LocalProfileStore.napPredictionStorageKey)
         defaults.removeObject(forKey: TodayStore.selectedBabyKey)
     }
 

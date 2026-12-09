@@ -56,6 +56,40 @@ final class SleepPredictionUITests: LocalUITestCase {
         }
     }
 
+    /// SWF-59 AC5: the per-iPhone switch hides the line (the sleep row stays), survives a relaunch,
+    /// and switching it back on shows the line again without one.
+    func testNapPredictionSwitchHidesTheLine() {
+        let app = launch("awake", at: "10:30")
+        _ = card(app, contains: "Next nap")
+        setNapPrediction(false, in: app)
+        XCTAssertTrue(app.descendants(matching: .any)["status-sleep"].waitForExistence(timeout: 10))
+        expectation(for: NSPredicate(format: "exists == false"), evaluatedWith: app.buttons["sleepPredictionLine"])
+        waitForExpectations(timeout: 10)
+        shot(app, "swf59-ac5-today-off")
+        app.terminate()
+
+        let relaunched = launch(mode: .keepStore, extraArguments: ["-babytabs-now", "2026-11-20T10:30:00+01:00"])
+        waitForHome(relaunched)
+        XCTAssertTrue(relaunched.descendants(matching: .any)["status-sleep"].waitForExistence(timeout: 10))
+        XCTAssertFalse(relaunched.buttons["sleepPredictionLine"].waitForExistence(timeout: 2), "the switch didn't survive a relaunch")
+        setNapPrediction(true, in: relaunched)
+        _ = card(relaunched, contains: "Next nap")
+        shot(relaunched, "swf59-ac5-today-on")
+    }
+
+    private func setNapPrediction(_ on: Bool, in app: XCUIApplication) {
+        openSettings(app)
+        app.buttons["settingsHouseholdRow"].tap()
+        let control = app.switches["napPredictionToggle"]
+        scrollTo(control, in: app)
+        control.switches.firstMatch.tap()
+        expectation(for: NSPredicate(format: "value == %@", on ? "1" : "0"), evaluatedWith: control)
+        waitForExpectations(timeout: 10)
+        shot(app, "swf59-ac5-settings-\(on ? "on" : "off")")
+        goBack(app)
+        goBack(app)
+    }
+
     func testRunningNapShowsExpectedWake() {
         let app = launch("asleep", at: "09:30")
         _ = card(app, contains: "Expected wake")
