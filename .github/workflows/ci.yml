@@ -104,11 +104,11 @@ jobs:
         working-directory: frontend
         run: npm run build
 
-  # Gates the macOS jobs below, so they run only for the iOS changes that can affect them. Job-level
-  # `if:`s rather than a workflow `paths` filter, which would gate backend and frontend too.
-  # ios_unit: anything under ios/. ios_ui: only what the UI tests can see (the app, its config and
-  # project, the UI tests, the fixtures they import, CI scripts), so a unit-test- or schema-only PR
-  # skips them.
+  # Gates the macOS job below and its UI test step, so they run only for the iOS changes that can
+  # affect them. `if:`s rather than a workflow `paths` filter, which would gate backend and frontend
+  # too. ios_unit: anything under ios/. ios_ui: only what the UI tests can see (the app, its config
+  # and project, the UI tests, the fixtures they import, CI scripts), so a unit-test- or schema-only
+  # PR skips them.
   ios-changes:
     runs-on: ubuntu-latest
     outputs:
@@ -132,17 +132,15 @@ jobs:
           echo "ios_unit=$(gate '^(ios/|\.github/workflows/ci\.yml$)')" >> "$GITHUB_OUTPUT"
           echo "ios_ui=$(gate '^(ios/(BabyTabs|BabyTabsUITests|Config|BabyTabs\.xcodeproj|BabyTabsTests/Fixtures|scripts)/|\.github/workflows/ci\.yml$)')" >> "$GITHUB_OUTPUT"
 
-  # The public repo gets free standard macOS minutes, but at most 5 concurrent macOS jobs across
-  # the account: these three leave two for another PR. Each job builds while its simulator boots
-  # (ios/scripts/ci-build-for-testing.sh) instead of sharing one build, which would pay the macOS
-  # runner queue twice.
-  ios-unit:
+  # One macOS job: GitHub's hosted xcode-27 pool abandoned most jobs when a PR asked for three at
+  # once (not acquired within 15 min), so unit and UI tests share a runner and a simulator.
+  ios:
     needs: ios-changes
     if: needs.ios-changes.outputs.ios_unit == 'true'
     runs-on: xcode-27
-    timeout-minutes: 20
+    timeout-minutes: 30
     concurrency:
-      group: ios-unit-${{ github.event.pull_request.number }}
+      group: ios-${{ github.event.pull_request.number }}
       cancel-in-progress: true
     steps:
       - name: Checkout
@@ -152,10 +150,11 @@ jobs:
       - name: Select Xcode 27.2
         run: sudo xcode-select -s /Applications/Xcode_27.2.app
 
-      - name: Build while the simulator boots
+      - name: Build, then boot the simulator
         run: ios/scripts/ci-build-for-testing.sh
 
-      # Serial, like the UI tests: a parallel clone of the simulator would boot from scratch.
+      # Serial: with parallel clones, the UI test's app launch competes with the other clones on
+      # the runner and times out ("Timed out while launching application via Xcode").
       - name: Run unit tests
         run: >-
           xcodebuild test-without-building
@@ -164,60 +163,11 @@ jobs:
           -destination "platform=iOS Simulator,id=$UDID"
           -only-testing:BabyTabsTests
           -parallel-testing-enabled NO
-          -resultBundlePath ios-unit.xcresult
+          -resultBundlePath ios-tests/unit.xcresult
 
-      - name: Upload test results
-        if: failure()
-        uses: actions/upload-artifact@v7
-        with:
-          name: ios-unit.xcresult
-          path: ios-unit.xcresult
-
-      # A simulator left running makes the runner's orphan-process cleanup take minutes.
-      - name: Shut down the simulator
-        if: always() && env.UDID != ''
-        run: xcrun simctl shutdown "$UDID" || true
-
-  ios-ui:
-    needs: ios-changes
-    if: needs.ios-changes.outputs.ios_ui == 'true'
-    runs-on: xcode-27
-    timeout-minutes: 20
-    strategy:
-      fail-fast: false
-      matrix:
-        shard: [1, 2]
-    concurrency:
-      group: ios-ui-${{ matrix.shard }}-${{ github.event.pull_request.number }}
-      cancel-in-progress: true
-    steps:
-      - name: Checkout
-        uses: actions/checkout@v7
-
-      - name: Select Xcode 27.2
-        run: sudo xcode-select -s /Applications/Xcode_27.2.app
-
-      - name: Build while the simulator boots
-        run: ios/scripts/ci-build-for-testing.sh
-
-      # From the built tests, so a new UI test lands in a shard without editing this file.
-      - name: Pick this shard's UI tests
-        run: |
-          python3 -m unittest ios/scripts/test_partition_ui_tests.py
-          xcodebuild test-without-building \
-            -project ios/BabyTabs.xcodeproj \
-            -scheme BabyTabs \
-            -destination "platform=iOS Simulator,id=$UDID" \
-            -only-testing:BabyTabsUITests \
-            -enumerate-tests -test-enumeration-style flat -test-enumeration-format json \
-            -test-enumeration-output-path ui-tests.json
-          ios/scripts/partition-ui-tests.py ui-tests.json ${{ matrix.shard }} ${{ strategy.job-total }} > shard-tests.txt
-          cat shard-tests.txt
-
-      # Serial: with parallel clones, the UI test's app launch competes with the other clones on
-      # the runner and times out ("Timed out while launching application via Xcode").
       # Screenshots the tests attach for review are skipped; failure screenshots are kept.
       - name: Run UI tests
+        if: needs.ios-changes.outputs.ios_ui == 'true'
         env:
           TEST_RUNNER_BABYTABS_SKIP_SCREENSHOTS: "1"
         run: >-
@@ -225,55 +175,20 @@ jobs:
           -project ios/BabyTabs.xcodeproj
           -scheme BabyTabs
           -destination "platform=iOS Simulator,id=$UDID"
-          -only-testing @shard-tests.txt
+          -only-testing:BabyTabsUITests
           -parallel-testing-enabled NO
-          -resultBundlePath ios-ui-shard-${{ matrix.shard }}.xcresult
+          -resultBundlePath ios-tests/ui.xcresult
 
+      # Holds whichever bundles were written; a build failure writes none and uploads nothing.
       - name: Upload test results
         if: failure()
         uses: actions/upload-artifact@v7
         with:
-          name: ios-ui-shard-${{ matrix.shard }}.xcresult
-          path: ios-ui-shard-${{ matrix.shard }}.xcresult
+          name: ios-tests.xcresult
+          path: ios-tests/
+          if-no-files-found: ignore
 
       # A simulator left running makes the runner's orphan-process cleanup take minutes.
       - name: Shut down the simulator
         if: always() && env.UDID != ''
         run: xcrun simctl shutdown "$UDID" || true
-
-  # The single check branch protection can require. A skipped job counts as passed there, so this
-  # fails unless ios-changes succeeded and every job its gates selected succeeded too.
-  ios:
-    needs: [ios-changes, ios-unit, ios-ui]
-    if: always()
-    runs-on: ubuntu-latest
-    steps:
-      - name: Check iOS jobs
-        env:
-          CHANGES: ${{ needs.ios-changes.result }}
-          UNIT_GATE: ${{ needs.ios-changes.outputs.ios_unit }}
-          UNIT: ${{ needs.ios-unit.result }}
-          UI_GATE: ${{ needs.ios-changes.outputs.ios_ui }}
-          UI: ${{ needs.ios-ui.result }}
-        run: |
-          if [ "$CHANGES" != success ]; then
-            echo "::error::ios-changes: $CHANGES"
-            exit 1
-          fi
-          fail=0
-          check() {
-            if [ "$2" = true ] && [ "$3" != success ]; then
-              echo "::error::$1: $3"
-              fail=1
-            elif [ "$2" = false ] && [ "$3" != skipped ]; then
-              echo "::error::$1 should have been skipped: $3"
-              fail=1
-            elif [ "$2" != true ] && [ "$2" != false ]; then
-              echo "::error::$1: no gate from ios-changes ('$2')"
-              fail=1
-            fi
-            echo "$1: gate $2, $3"
-          }
-          check ios-unit "$UNIT_GATE" "$UNIT"
-          check ios-ui "$UI_GATE" "$UI"
-          exit $fail

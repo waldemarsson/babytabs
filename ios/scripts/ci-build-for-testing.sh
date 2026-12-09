@@ -1,10 +1,9 @@
 #!/bin/bash
-# CI only: builds the app and tests for the iPhone 17 / iOS 27.2 simulator while it cold-boots,
-# then waits until it has booted, so the ~3 min boot overlaps the build instead of following it.
-# The build targets the generic simulator: given the booting device, xcodebuild waits on it.
-# ARCHS=arm64, because a generic build would also compile x86_64 for nothing.
-# Booting it ourselves before testing also avoids xcodebuild's 120 s "lockdown" timeout on a
-# simulator that is still starting. Exports UDID to later steps.
+# CI only: builds the app and tests, then boots the iPhone 17 / iOS 27.2 simulator and waits until
+# it has booted. In this order, not overlapped: on the 3-vCPU runner they slow each other down
+# (build+boot ~400 s overlapped vs ~280 s in turn), and a compile error fails before the boot.
+# Booting it ourselves before testing avoids xcodebuild's 120 s "lockdown" timeout on a simulator
+# that is still starting. Exports UDID to later steps.
 set -euo pipefail
 
 udid=$(xcrun simctl list devices available --json | jq -r '
@@ -14,12 +13,9 @@ if [ -z "$udid" ]; then
   echo "::error::No available iPhone 17 simulator on iOS 27.2"
   exit 1
 fi
-echo "UDID=$udid" >> "$GITHUB_ENV"
 
-# Detached from the step's stdio, or the step waits on the open descriptors; fails harmlessly
-# when the simulator is already booted.
-(xcrun simctl boot "$udid" </dev/null >/dev/null 2>&1 || true) &
-
+# The generic simulator, so the build never waits on a device; ARCHS=arm64, because a generic
+# build would also compile x86_64 for nothing.
 start=$SECONDS
 xcodebuild build-for-testing \
   -project ios/BabyTabs.xcodeproj \
@@ -29,5 +25,9 @@ xcodebuild build-for-testing \
   -quiet
 echo "Built in $((SECONDS - start)) s"
 
+# Exported only now: the shutdown step runs only once there is a simulator to shut down.
+echo "UDID=$udid" >> "$GITHUB_ENV"
+start=$SECONDS
+xcrun simctl boot "$udid" || true
 xcrun simctl bootstatus "$udid" -b
-echo "Booted after $((SECONDS - start)) s"
+echo "Booted in $((SECONDS - start)) s"

@@ -45,9 +45,8 @@ The API base URL is `BabyTabsAPIBaseURL` in `ios/Config/Info-<Configuration>.pli
 `SIMCTL_CHILD_BABYTABS_API_URL=http://localhost:18080 xcrun simctl launch …`). Only the Debug
 plist allows plain HTTP to local hosts; Release keeps App Transport Security fully on. The scheme's
 Test action sets `TZ=Pacific/Auckland`, so a test that reads the device zone instead of
-`Europe/Stockholm` fails. In CI, unit tests (`ios-unit`) and two UI test shards (`ios-ui`) run as
-parallel macOS jobs, each only when a pull request touches files they test (gates in
-`.github/workflows/ci.yml`); the `ios` job reports them as one check.
+`Europe/Stockholm` fails. CI's `ios` job runs the unit tests when a pull request touches `ios/` or `ci.yml`, and the UI
+tests too when it touches files they can see (gates in `.github/workflows/ci.yml`).
 
 iCloud sync and caregiver sharing (CloudKit), the owner's one-time signing and schema deploy, and
 the TestFlight QA checklist, and the one-time cutover of the NAS history (`scripts/export-nas-sqlite.py` → *Import backup*) are in [`docs/cloudkit-setup.md`](./docs/cloudkit-setup.md). Tests and
