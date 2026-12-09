@@ -20,6 +20,46 @@ final class TrackingUITests: LocalUITestCase {
         XCTAssertFalse(vitDRow.label.contains("Missed yesterday"))
     }
 
+    /// SWF-55: the quick-action bar marks a running sleep or breastfeed (tinted backdrop) and keeps
+    /// vitamin D's checkmark; VoiceOver reads "Running" only while the session runs.
+    func testQuickActionBarMarksRunningSessions() {
+        let app = launch(locale: "en", mode: .seedSample)
+        waitForHome(app, baby: "Freja")
+        let sleep = app.buttons["quickAction-sleep"]
+        XCTAssertTrue(sleep.waitForExistence(timeout: 10))
+        XCTAssertEqual(sleep.value as? String ?? "", "")
+        shot(app, "ac3-idle-bar")
+
+        sleep.tap()
+        expectation(for: NSPredicate(format: "value == %@", "Running"), evaluatedWith: sleep)
+        waitForExpectations(timeout: 10)
+        shot(app, "ac1-sleep-running")
+
+        let vitaminD = app.buttons["quickAction-vitaminD"]
+        vitaminD.tap()
+        expectation(for: NSPredicate(format: "value == %@", "Given today"), evaluatedWith: vitaminD)
+        waitForExpectations(timeout: 10)
+        shot(app, "ac4-sleep-running-vitamind-given")
+
+        app.buttons["quickAction-breastfeed"].tap()
+        let startLeft = app.buttons["startLeftButton"]
+        XCTAssertTrue(startLeft.waitForExistence(timeout: 10))
+        startLeft.tap()
+        XCTAssertTrue(app.buttons["switchSideButton"].waitForExistence(timeout: 10))
+        dismissSheet(app)
+        let feed = app.buttons["quickAction-breastfeed"]
+        expectation(for: NSPredicate(format: "value == %@ AND hittable == true", "Running"), evaluatedWith: feed)
+        waitForExpectations(timeout: 10)
+        shot(app, "ac2-breastfeed-and-sleep-running")
+
+        app.buttons["runningSleepRow"].tap()
+        let stop = app.buttons["stopSleepButton"]
+        XCTAssertTrue(stop.waitForExistence(timeout: 10))
+        stop.tap()
+        expectation(for: NSPredicate(format: "value == %@", ""), evaluatedWith: sleep)
+        waitForExpectations(timeout: 10)
+    }
+
     func testSleepStartSurvivesRelaunchAndStops() {
         let app = launch(locale: "en", mode: .seedEmptyBaby)
         waitForHome(app, baby: "Freja")

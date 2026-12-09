@@ -375,7 +375,7 @@ struct TimelineList: View {
 // MARK: Quick-action bar
 
 /// C′'s bottom bar as one glass capsule: one button per kind. Sleep and vitamin D act in one tap;
-/// the others (and a running sleep) open their sheet. A running kind shows a dot.
+/// the others (and a running sleep) open their sheet. A running kind's glyph sits on a tinted circle.
 struct QuickActionBar: View {
     let kinds: [QuickActionKind]
     let running: RunningSessions
@@ -409,18 +409,21 @@ struct QuickActionBar: View {
                 if busy {
                     ProgressView().tint(eventKind.tint)
                 } else {
+                    // A running kind sits on a solid circle in its tint, like the timeline's dots.
                     eventKind.image
                         .font(.system(size: 18, weight: .semibold))
-                        .foregroundStyle(eventKind.tint.opacity(done ? 0.4 : 1))
+                        .foregroundStyle(live ? Theme.Colors.bg : eventKind.tint.opacity(done ? 0.4 : 1))
+                        .frame(width: 36, height: 36)
+                        .background(live ? eventKind.tint : .clear, in: .circle)
                 }
             }
             .frame(maxWidth: .infinity, minHeight: 48)
             .overlay(alignment: .topTrailing) {
-                if live || done {
-                    Image(systemName: done ? "checkmark.circle.fill" : "circle.fill")
-                        .font(.system(size: done ? 10 : 7))
+                if done {
+                    Image(systemName: "checkmark.circle.fill")
+                        .font(.system(size: 10))
                         .foregroundStyle(eventKind.tint)
-                        .padding(.top, done ? 8 : 10)
+                        .padding(.top, 8)
                         .padding(.trailing, 10)
                 }
             }
