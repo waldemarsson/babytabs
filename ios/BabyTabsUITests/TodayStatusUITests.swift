@@ -77,6 +77,8 @@ final class TodayStatusUITests: LocalUITestCase {
         // The seeded yesterday has a bottle and a diaper: their totals, no "ago", no sleep or vitamin D.
         XCTAssertTrue(row("feed", in: app).waitForExistence(timeout: 10))
         XCTAssertFalse(row("feed", in: app).label.contains("ago"), row("feed", in: app).label)
+        // VoiceOver names the kind once, though the row shows its name in place of a status.
+        XCTAssertEqual(row("feed", in: app).label.components(separatedBy: "Feed").count, 2, row("feed", in: app).label)
         XCTAssertTrue(row("diaper", in: app).exists)
         XCTAssertFalse(row("sleep", in: app).exists)
         XCTAssertFalse(row("vitaminD", in: app).exists)

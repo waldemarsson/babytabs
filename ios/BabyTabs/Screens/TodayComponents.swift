@@ -115,6 +115,8 @@ private struct StatusListRow: View {
                 .foregroundStyle(row.running ? Theme.Colors.bg : EventKind.sleep.tint)
                 .padding(.leading, 34)
                 .padding(.bottom, 2)
+                // The whole width takes the tap, not just a short headline.
+                .frame(maxWidth: .infinity, alignment: .leading)
                 .contentShape(.rect)
                 .onTapGesture(perform: openSleepPlan)
                 .accessibilityElement(children: .combine)
@@ -142,6 +144,8 @@ private struct StatusListRow: View {
         .frame(width: 24, height: 24)
         .background(row.running ? Theme.Colors.bg.opacity(0.15) : tint.opacity(0.16), in: .circle)
         .accessibilityLabel(Text(kindName))
+        // A past day's row already shows the kind's name as its text.
+        .accessibilityHidden(row.status == nil)
     }
 
     private var kindName: LocalizedStringKey {
