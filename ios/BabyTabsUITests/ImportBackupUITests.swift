@@ -13,9 +13,17 @@ final class ImportBackupUITests: LocalUITestCase {
         return ["-babytabs-import-file", fixture.path]
     }
 
+    /// Waits for the preview (decoded off the main actor) to show its first row.
     private func value(_ app: XCUIApplication, _ id: String) -> String {
         let row = app.descendants(matching: .any)[id]
         XCTAssertTrue(row.waitForExistence(timeout: 10), "\(id) missing")
+        return row.label
+    }
+
+    /// A row of a preview already on screen: rendered together with the first, so no wait.
+    private func shown(_ app: XCUIApplication, _ id: String) -> String {
+        let row = app.descendants(matching: .any)[id]
+        XCTAssertTrue(row.exists, "\(id) missing")
         return row.label
     }
 
@@ -30,15 +38,15 @@ final class ImportBackupUITests: LocalUITestCase {
         importButton.tap()
 
         XCTAssertTrue(value(app, "importPreviewBabies").contains("Juniper and Rowan"))
-        XCTAssertTrue(value(app, "importPreviewDates").contains("2026-12-01 – 2026-12-07"))
-        XCTAssertTrue(value(app, "importPreviewSleeps").hasSuffix("14"))
-        XCTAssertTrue(value(app, "importPreviewBreastfeeds").hasSuffix("7"))
-        XCTAssertTrue(value(app, "importPreviewBottles").hasSuffix("8"))
-        XCTAssertTrue(value(app, "importPreviewDiapers").hasSuffix("16"))
-        XCTAssertTrue(value(app, "importPreviewVitaminD").hasSuffix("7"))
-        XCTAssertTrue(value(app, "importPreviewWeights").hasSuffix("3"))
-        XCTAssertTrue(value(app, "importPreviewLeapMarks").hasSuffix("2"))
-        XCTAssertTrue(value(app, "importPreviewNew").hasSuffix("59"))
+        XCTAssertTrue(shown(app, "importPreviewDates").contains("2026-12-01 – 2026-12-07"))
+        XCTAssertTrue(shown(app, "importPreviewSleeps").hasSuffix("14"))
+        XCTAssertTrue(shown(app, "importPreviewBreastfeeds").hasSuffix("7"))
+        XCTAssertTrue(shown(app, "importPreviewBottles").hasSuffix("8"))
+        XCTAssertTrue(shown(app, "importPreviewDiapers").hasSuffix("16"))
+        XCTAssertTrue(shown(app, "importPreviewVitaminD").hasSuffix("7"))
+        XCTAssertTrue(shown(app, "importPreviewWeights").hasSuffix("3"))
+        XCTAssertTrue(shown(app, "importPreviewLeapMarks").hasSuffix("2"))
+        XCTAssertTrue(shown(app, "importPreviewNew").hasSuffix("59"))
         shot(app, "ac4-step2-preview")
 
         app.buttons["confirmImportButton"].tap()
@@ -79,7 +87,7 @@ final class ImportBackupUITests: LocalUITestCase {
         // The same file again: everything is already here, nothing is added.
         importButton.tap()
         XCTAssertTrue(value(app, "importPreviewAlreadyHere").hasSuffix("59"))
-        XCTAssertTrue(value(app, "importPreviewNew").hasSuffix("0"))
+        XCTAssertTrue(shown(app, "importPreviewNew").hasSuffix("0"))
         XCTAssertTrue(app.staticTexts["importPreviewExisting"].exists)
         shot(app, "ac4-step6-reimport-preview")
         app.buttons["confirmImportButton"].tap()

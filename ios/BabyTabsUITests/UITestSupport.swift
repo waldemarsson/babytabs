@@ -28,7 +28,8 @@ class LocalUITestCase: XCTestCase {
         if let locale {
             app.launchArguments += ["-babytabs-locale", locale]
         }
-        app.launchArguments += ["-babytabs-saved-delay", "1"]
+        // Debug-only: no animations or 1 Hz re-renders, and a short Saved confirmation.
+        app.launchArguments += ["-babytabs-ui-test", "-babytabs-saved-delay", "0.05"]
         // Off unless a test checks it: test simulators have no iCloud account.
         if !sync { app.launchArguments.append("-babytabs-disable-sync") }
         switch mode {
@@ -46,7 +47,10 @@ class LocalUITestCase: XCTestCase {
         return app
     }
 
+    /// CI skips these (`TEST_RUNNER_BABYTABS_SKIP_SCREENSHOTS=1`): nobody reads them there, and they
+    /// make the result bundle slow to write. Failure screenshots are still taken.
     func shot(_ app: XCUIApplication, _ name: String) {
+        if ProcessInfo.processInfo.environment["BABYTABS_SKIP_SCREENSHOTS"] == "1" { return }
         let attachment = XCTAttachment(screenshot: app.screenshot())
         attachment.name = name
         attachment.lifetime = .keepAlways
@@ -54,22 +58,25 @@ class LocalUITestCase: XCTestCase {
     }
 
     func type(_ text: String, into element: XCUIElement) {
-        XCTAssertTrue(element.waitForExistence(timeout: 10), "\(element) missing")
-        element.tap()
-        // CI runners sometimes drop the first tap's focus ("Neither element nor any descendant has
-        // keyboard focus"): tap again when no keyboard came up.
-        if !XCUIApplication().keyboards.firstMatch.waitForExistence(timeout: 3) { element.tap() }
+        focus(element)
         element.typeText(text)
     }
 
     func clearAndType(_ text: String, into element: XCUIElement) {
-        XCTAssertTrue(element.waitForExistence(timeout: 10), "\(element) missing")
-        element.tap()
+        focus(element)
         if let current = element.value as? String, !current.isEmpty {
             let deleteString = String(repeating: XCUIKeyboardKey.delete.rawValue, count: current.count)
             element.typeText(deleteString)
         }
         element.typeText(text)
+    }
+
+    private func focus(_ element: XCUIElement) {
+        XCTAssertTrue(element.waitForExistence(timeout: 10), "\(element) missing")
+        element.tap()
+        // CI runners sometimes drop the first tap's focus ("Neither element nor any descendant has
+        // keyboard focus"): tap again when no keyboard came up.
+        if !XCUIApplication().keyboards.firstMatch.waitForExistence(timeout: 3) { element.tap() }
     }
 
     func waitForHome(_ app: XCUIApplication, baby: String = "Freja") {

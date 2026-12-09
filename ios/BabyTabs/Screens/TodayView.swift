@@ -162,7 +162,7 @@ struct TodayView: View {
         }
         .task {
             // Elapsed times come from server timestamps; this only re-renders them.
-            while !Task.isCancelled {
+            while !AppClock.isUITest, !Task.isCancelled {
                 try? await Task.sleep(for: .seconds(1))
                 now = AppClock.now()
             }

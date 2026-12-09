@@ -93,7 +93,7 @@ struct BreastfeedView: View {
         }
         .task { await model.load() }
         .task {
-            while !Task.isCancelled {
+            while !AppClock.isUITest, !Task.isCancelled {
                 try? await Task.sleep(for: .seconds(1))
                 now = Date()
             }

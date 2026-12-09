@@ -25,6 +25,7 @@ struct BabyTabsApp: App {
         }
         #if DEBUG
         LocalSeed.applyLaunchArguments(container: container, now: AppClock.now())
+        if AppClock.isUITest { UIView.setAnimationsEnabled(false) }
         #endif
         let profile = LocalProfileStore()
         let store = LocalStore(container: container, profile: profile, now: AppClock.now)

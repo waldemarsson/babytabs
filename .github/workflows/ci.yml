@@ -104,13 +104,16 @@ jobs:
         working-directory: frontend
         run: npm run build
 
-  # Gates the macOS job below: macOS minutes are billed at a multiple on this private repo, so the
-  # iOS build runs only when the PR touches ios/ or this workflow. A job-level `if:` rather than a
-  # workflow `paths` filter, which would gate backend and frontend too.
+  # Gates the macOS job below and its UI test step, so they run only for the iOS changes that can
+  # affect them. `if:`s rather than a workflow `paths` filter, which would gate backend and frontend
+  # too. ios_unit: anything under ios/. ios_ui: only what the UI tests can see (the app, its config
+  # and project, the UI tests, the fixtures they import, CI scripts), so a unit-test- or schema-only
+  # PR skips them.
   ios-changes:
     runs-on: ubuntu-latest
     outputs:
-      ios: ${{ steps.diff.outputs.ios }}
+      ios_unit: ${{ steps.diff.outputs.ios_unit }}
+      ios_ui: ${{ steps.diff.outputs.ios_ui }}
     steps:
       - name: Checkout
         uses: actions/checkout@v7
@@ -124,15 +127,16 @@ jobs:
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
           HEAD_SHA: ${{ github.event.pull_request.head.sha }}
         run: |
-          if git diff --name-only "$BASE_SHA...$HEAD_SHA" | grep -qE '^(ios/|\.github/workflows/ci\.yml$)'; then
-            echo "ios=true" >> "$GITHUB_OUTPUT"
-          else
-            echo "ios=false" >> "$GITHUB_OUTPUT"
-          fi
+          changed=$(git diff --name-only "$BASE_SHA...$HEAD_SHA")
+          gate() { grep -qE "$1" <<< "$changed" && echo true || echo false; }
+          echo "ios_unit=$(gate '^(ios/|\.github/workflows/ci\.yml$)')" >> "$GITHUB_OUTPUT"
+          echo "ios_ui=$(gate '^(ios/(BabyTabs|BabyTabsUITests|Config|BabyTabs\.xcodeproj|BabyTabsTests/Fixtures|scripts)/|\.github/workflows/ci\.yml$)')" >> "$GITHUB_OUTPUT"
 
+  # One macOS job: GitHub's hosted xcode-27 pool abandoned most jobs when a PR asked for three at
+  # once (not acquired within 15 min), so unit and UI tests share a runner and a simulator.
   ios:
     needs: ios-changes
-    if: needs.ios-changes.outputs.ios == 'true'
+    if: needs.ios-changes.outputs.ios_unit == 'true'
     runs-on: xcode-27
     timeout-minutes: 30
     concurrency:
@@ -146,20 +150,45 @@ jobs:
       - name: Select Xcode 27.2
         run: sudo xcode-select -s /Applications/Xcode_27.2.app
 
-      # Serial: with parallel clones, the UI test's app launch competes with the unit-test clones
-      # on the runner and times out ("Timed out while launching application via Xcode").
-      - name: Build and test
+      - name: Build, then boot the simulator
+        run: ios/scripts/ci-build-for-testing.sh
+
+      # Serial: with parallel clones, the UI test's app launch competes with the other clones on
+      # the runner and times out ("Timed out while launching application via Xcode").
+      - name: Run unit tests
         run: >-
-          xcodebuild test
+          xcodebuild test-without-building
           -project ios/BabyTabs.xcodeproj
           -scheme BabyTabs
-          -destination 'platform=iOS Simulator,name=iPhone 17,OS=27.2'
+          -destination "platform=iOS Simulator,id=$UDID"
+          -only-testing:BabyTabsTests
           -parallel-testing-enabled NO
-          -resultBundlePath ios-tests.xcresult
+          -resultBundlePath ios-tests/unit.xcresult
 
+      # Screenshots the tests attach for review are skipped; failure screenshots are kept.
+      - name: Run UI tests
+        if: needs.ios-changes.outputs.ios_ui == 'true'
+        env:
+          TEST_RUNNER_BABYTABS_SKIP_SCREENSHOTS: "1"
+        run: >-
+          xcodebuild test-without-building
+          -project ios/BabyTabs.xcodeproj
+          -scheme BabyTabs
+          -destination "platform=iOS Simulator,id=$UDID"
+          -only-testing:BabyTabsUITests
+          -parallel-testing-enabled NO
+          -resultBundlePath ios-tests/ui.xcresult
+
+      # Holds whichever bundles were written; a build failure writes none and uploads nothing.
       - name: Upload test results
         if: failure()
         uses: actions/upload-artifact@v7
         with:
           name: ios-tests.xcresult
-          path: ios-tests.xcresult
+          path: ios-tests/
+          if-no-files-found: ignore
+
+      # A simulator left running makes the runner's orphan-process cleanup take minutes.
+      - name: Shut down the simulator
+        if: always() && env.UDID != ''
+        run: xcrun simctl shutdown "$UDID" || true
