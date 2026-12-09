@@ -77,6 +77,7 @@ CI runs every UI test on pull requests that touch the app, so locally run the un
 - iOS XCUITest: SwiftUI `List` rows far off screen aren't in the hierarchy (not even `exists`); call `scrollTo(_:in:)` from `UITestSupport.swift` before querying or tapping them.
 - iOS XCUITest: log sheets and drawers close by tapping Today above them (`dismissSheet` in `UITestSupport.swift`); Today's elements stay in the query tree under a sheet.
 - iOS SwiftUI `List` rows: a row holding several buttons fires all of them on a tap; give each `.buttonStyle(.borderless)` or its own row.
+- iOS SwiftUI: a small tappable view (Button or `onTapGesture`) takes touches ~12 pt beyond its frame, so a tap on a read-only view next to it fires it; give the read-only view `.contentShape(.rect).onTapGesture {}` (Today's `StatusListRow`).
 - iOS SwiftUI `List`: a `Label` icon drops the custom diaper symbol (`EventKind.diaper.image`); put the image in an `HStack` with an explicit font.
 - iOS SwiftUI `List`: text in a row with a zero leading `listRowInsets` loses the first letter of each line; use `clearRow()` (inset) for text, `clearRow(edgeToEdge: true)` only for buttons and grids.
 - iOS CloudKit sync is off in unit tests (XCTest detected) and UI tests (`UITestSupport.launch` adds `-babytabs-disable-sync` unless `sync: true`; then also pass `-babytabs-sync-status noAccount`, since CI simulators may never answer `accountStatus()`); test sync logic with the in-memory server in `ios/BabyTabsTests/CloudSyncTestSupport.swift`, not live iCloud.
