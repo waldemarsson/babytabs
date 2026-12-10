@@ -75,7 +75,7 @@ change can reach:
   `Core/LocalModels.swift`, `Core/LocalEventPayloads.swift`, `Core/LocalProfileStore.swift`,
   `Core/LocalSeed.swift`, `Core/AppClock.swift`, `Core/AppTimeZone.swift`, `Core/LanguageSetting.swift`,
   `Core/FlowError.swift`, `Core/Cloud*.swift`, `Core/CKSyncEngineTransport.swift`, `Assets.xcassets/`,
-  `Localizable.xcstrings`, `ios/UITestSupport/`, `ios/Config/`, `ios/BabyTabs.xcodeproj`, `ios/*.xctestplan`.
+  `Localizable.xcstrings`, `ios/UITestSupport/`, `ios/BabyTabs/Info.plist`, `ios/BabyTabs.xcodeproj`, `ios/*.xctestplan`.
 - Adding or editing a UI test: run its class and the classes of every screen it touches.
 - Not sure which class covers a file: run the whole `BabyTabsCI` plan.
 
