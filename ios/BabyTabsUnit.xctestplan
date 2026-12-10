@@ -1,0 +1,33 @@
+{
+  "configurations" : [
+    {
+      "id" : "2F6A1C3E-6B0D-4E7A-9C51-0A1B2C3D4E01",
+      "name" : "Default",
+      "options" : {}
+    }
+  ],
+  "defaultOptions" : {
+    "environmentVariableEntries" : [
+      {
+        "key" : "TZ",
+        "value" : "Pacific/Auckland"
+      }
+    ],
+    "targetForVariableExpansion" : {
+      "containerPath" : "container:BabyTabs.xcodeproj",
+      "identifier" : "7933C4EE8BA6D0E56EDD9FFB",
+      "name" : "BabyTabs"
+    }
+  },
+  "testTargets" : [
+    {
+      "parallelizable" : true,
+      "target" : {
+        "containerPath" : "container:BabyTabs.xcodeproj",
+        "identifier" : "5D2E0A8694D45B5E591350CC",
+        "name" : "BabyTabsTests"
+      }
+    }
+  ],
+  "version" : 1
+}
