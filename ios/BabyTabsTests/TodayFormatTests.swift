@@ -340,6 +340,15 @@ private let minute: TimeInterval = 60
         #expect(sv.switchTo(.left) == "Byt till vänster")
     }
 
+    // SWF-62: the side tiles' VoiceOver labels, moved down from TrackingUITests.
+    @Test func sideTileLabels() {
+        #expect(en.sideTileLabel(.left, minutes: 0, paused: false, current: true) == "Left, 0 min, Feeding")
+        #expect(en.sideTileLabel(.right, minutes: 3, paused: false, current: false) == "Right, 3 min, Switch to Right")
+        #expect(en.sideTileLabel(.right, minutes: 0, paused: true, current: true) == "Right, 0 min, Paused")
+        #expect(en.sideTileLabel(.left, minutes: 4, paused: true, current: false) == "Left, 4 min, Tap to resume")
+        #expect(sv.sideTileLabel(.left, minutes: 0, paused: false, current: true) == "Vänster, 0 min, Ammar")
+    }
+
     @Test func startButtons() {
         #expect(en.startSide(.left) == "Start Left")
         #expect(sv.startSide(.right) == "Starta höger")
@@ -387,5 +396,24 @@ private let minute: TimeInterval = 60
     @Test func joinedUsesTheStockholmDay() {
         #expect(en.joined(d("2026-07-28T23:30:00Z")) == "Joined Jul 29, 2026")
         #expect(sv.joined(d("2026-07-28T23:30:00Z")) == "Gick med 29 juli 2026")
+    }
+}
+
+// Settings › Household's iCloud row (SWF-62: moved down from SettingsAndDevelopmentUITests).
+@Suite struct SyncStatusDetailTests {
+    @Test func syncOffOnThisIPhone() {
+        #expect(en.syncStatusDetail(nil) == "Off on this iPhone")
+        #expect(sv.syncStatusDetail(nil) == "Av på den här iPhonen")
+    }
+
+    @Test func noICloudAccountAsksToSignIn() {
+        #expect(en.syncStatusDetail(.noAccount) == "Sign in to iCloud to sync & share")
+        #expect(sv.syncStatusDetail(.noAccount) == "Logga in på iCloud för att synka och dela")
+    }
+
+    @Test func otherStates() {
+        #expect(en.syncStatusDetail(.starting) == "Checking iCloud…")
+        #expect(en.syncStatusDetail(.available) == "On. Changes reach every caregiver within seconds.")
+        #expect(en.syncStatusDetail(.quotaExceeded) == "iCloud storage is full. Everything is saved on this iPhone.")
     }
 }

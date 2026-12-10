@@ -127,8 +127,29 @@ private let busyDay = model {
             StatusRow(kind: .feed, total: TileStatus(value: "20 min · 120 ml", meta: "2 feeds"), icon: .breastfeed),
             StatusRow(kind: .diaper, total: TileStatus(value: "2", meta: "1 pee · 1 poop"), icon: .diaper),
         ])
+        // VoiceOver names the kind once: the past day's text is the name, so the icon is silent.
+        #expect(rows(busyDay, isToday: false).allSatisfy { !$0.speaksKindName })
+        #expect(rows(busyDay).allSatisfy { $0.speaksKindName })
         // Nothing that day: no rows; a running sleep (today's) doesn't reach back.
         #expect(rows(model { $0.runningSleepStartedAt = now }, isToday: false).isEmpty)
+    }
+}
+
+// SWF-62: the quick-action bar's VoiceOver values, moved down from TrackingUITests.
+@Suite struct QuickActionMarkTests {
+    @Test func aRunningSessionMarksItsKindOnly() {
+        let both = RunningSessions(sleep: true, feed: true)
+        #expect(TodayRules.quickActionMark(.sleep, running: both, vitaminDGiven: false) == .running)
+        #expect(TodayRules.quickActionMark(.breastfeed, running: both, vitaminDGiven: false) == .running)
+        #expect(TodayRules.quickActionMark(.bottle, running: both, vitaminDGiven: false) == QuickActionMark.none)
+        #expect(TodayRules.quickActionMark(.diaper, running: both, vitaminDGiven: false) == QuickActionMark.none)
+        #expect(TodayRules.quickActionMark(.sleep, running: nothingRunning, vitaminDGiven: true) == QuickActionMark.none)
+        #expect(TodayRules.quickActionMark(.breastfeed, running: .init(sleep: true, feed: false), vitaminDGiven: false) == QuickActionMark.none)
+    }
+
+    @Test func vitaminDIsMarkedGivenTodayOnceLogged() {
+        #expect(TodayRules.quickActionMark(.vitaminD, running: nothingRunning, vitaminDGiven: true) == .givenToday)
+        #expect(TodayRules.quickActionMark(.vitaminD, running: .init(sleep: true, feed: true), vitaminDGiven: false) == QuickActionMark.none)
     }
 }
 

@@ -21,12 +21,20 @@
 			remoteGlobalIDString = 7933C4EE8BA6D0E56EDD9FFB;
 			remoteInfo = BabyTabs;
 		};
+		A1B2C3D4E5F60718293A4B01 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 9607B72107F5B15BFF9701AC /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = 7933C4EE8BA6D0E56EDD9FFB;
+			remoteInfo = BabyTabs;
+		};
 /* End PBXContainerItemProxy section */
 
 /* Begin PBXFileReference section */
 		1C05EA58EE5D34280F6D10B6 /* BabyTabs.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = BabyTabs.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		F1A59DA2040418A159F554C7 /* BabyTabsTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = BabyTabsTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 		C8C1F9908297378E6217B64C /* BabyTabsUITests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = BabyTabsUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
+		A1B2C3D4E5F60718293A4B02 /* BabyTabsScreenshotTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = BabyTabsScreenshotTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 /* End PBXFileReference section */
 
 /* Begin PBXFileSystemSynchronizedRootGroup section */
@@ -43,6 +51,16 @@
 		7D551DA2D77B2B9297722CF9 /* BabyTabsUITests */ = {
 			isa = PBXFileSystemSynchronizedRootGroup;
 			path = BabyTabsUITests;
+			sourceTree = "<group>";
+		};
+		A1B2C3D4E5F60718293A4B03 /* BabyTabsScreenshotTests */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			path = BabyTabsScreenshotTests;
+			sourceTree = "<group>";
+		};
+		A1B2C3D4E5F60718293A4B04 /* UITestSupport */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			path = UITestSupport;
 			sourceTree = "<group>";
 		};
 /* End PBXFileSystemSynchronizedRootGroup section */
@@ -69,6 +87,13 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		A1B2C3D4E5F60718293A4B05 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXFrameworksBuildPhase section */
 
 /* Begin PBXGroup section */
@@ -78,6 +103,8 @@
 				0B52A95372F60E2BE4246B0A /* BabyTabs */,
 				96843C0F93436CFB9C3FDF00 /* BabyTabsTests */,
 				7D551DA2D77B2B9297722CF9 /* BabyTabsUITests */,
+				A1B2C3D4E5F60718293A4B03 /* BabyTabsScreenshotTests */,
+				A1B2C3D4E5F60718293A4B04 /* UITestSupport */,
 				E47FE4BE933A6E247A14A72B /* Products */,
 			);
 			sourceTree = "<group>";
@@ -88,6 +115,7 @@
 				1C05EA58EE5D34280F6D10B6 /* BabyTabs.app */,
 				F1A59DA2040418A159F554C7 /* BabyTabsTests.xctest */,
 				C8C1F9908297378E6217B64C /* BabyTabsUITests.xctest */,
+				A1B2C3D4E5F60718293A4B02 /* BabyTabsScreenshotTests.xctest */,
 			);
 			name = Products;
 			sourceTree = "<group>";
@@ -155,12 +183,37 @@
 			);
 			fileSystemSynchronizedGroups = (
 				7D551DA2D77B2B9297722CF9 /* BabyTabsUITests */,
+				A1B2C3D4E5F60718293A4B04 /* UITestSupport */,
 			);
 			name = BabyTabsUITests;
 			packageProductDependencies = (
 			);
 			productName = BabyTabsUITests;
 			productReference = C8C1F9908297378E6217B64C /* BabyTabsUITests.xctest */;
+			productType = "com.apple.product-type.bundle.ui-testing";
+		};
+		A1B2C3D4E5F60718293A4B06 /* BabyTabsScreenshotTests */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = A1B2C3D4E5F60718293A4B0C /* Build configuration list for PBXNativeTarget "BabyTabsScreenshotTests" */;
+			buildPhases = (
+				A1B2C3D4E5F60718293A4B08 /* Sources */,
+				A1B2C3D4E5F60718293A4B05 /* Frameworks */,
+				A1B2C3D4E5F60718293A4B07 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				A1B2C3D4E5F60718293A4B09 /* PBXTargetDependency */,
+			);
+			fileSystemSynchronizedGroups = (
+				A1B2C3D4E5F60718293A4B03 /* BabyTabsScreenshotTests */,
+				A1B2C3D4E5F60718293A4B04 /* UITestSupport */,
+			);
+			name = BabyTabsScreenshotTests;
+			packageProductDependencies = (
+			);
+			productName = BabyTabsScreenshotTests;
+			productReference = A1B2C3D4E5F60718293A4B02 /* BabyTabsScreenshotTests.xctest */;
 			productType = "com.apple.product-type.bundle.ui-testing";
 		};
 /* End PBXNativeTarget section */
@@ -184,6 +237,10 @@
 						CreatedOnToolsVersion = 27.2;
 						TestTargetID = 7933C4EE8BA6D0E56EDD9FFB;
 					};
+					A1B2C3D4E5F60718293A4B06 = {
+						CreatedOnToolsVersion = 27.2;
+						TestTargetID = 7933C4EE8BA6D0E56EDD9FFB;
+					};
 				};
 			};
 			buildConfigurationList = E997665762A6036E5576F801 /* Build configuration list for PBXProject "BabyTabs" */;
@@ -204,6 +261,7 @@
 				7933C4EE8BA6D0E56EDD9FFB /* BabyTabs */,
 				5D2E0A8694D45B5E591350CC /* BabyTabsTests */,
 				C6DCFE4EA6DFB0784EE8F837 /* BabyTabsUITests */,
+				A1B2C3D4E5F60718293A4B06 /* BabyTabsScreenshotTests */,
 			);
 		};
 /* End PBXProject section */
@@ -224,6 +282,13 @@
 			runOnlyForDeploymentPostprocessing = 0;
 		};
 		50CE2B23A17CFA1CC3DEF6DF /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		A1B2C3D4E5F60718293A4B07 /* Resources */ = {
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
@@ -254,6 +319,13 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		A1B2C3D4E5F60718293A4B08 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXSourcesBuildPhase section */
 
 /* Begin PBXTargetDependency section */
@@ -266,6 +338,11 @@
 			isa = PBXTargetDependency;
 			target = 7933C4EE8BA6D0E56EDD9FFB /* BabyTabs */;
 			targetProxy = 6DA373151D430E191531ACC3 /* PBXContainerItemProxy */;
+		};
+		A1B2C3D4E5F60718293A4B09 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = 7933C4EE8BA6D0E56EDD9FFB /* BabyTabs */;
+			targetProxy = A1B2C3D4E5F60718293A4B01 /* PBXContainerItemProxy */;
 		};
 /* End PBXTargetDependency section */
 
@@ -543,6 +620,46 @@
 			};
 			name = Release;
 		};
+		A1B2C3D4E5F60718293A4B0A /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = "";
+				GENERATE_INFOPLIST_FILE = YES;
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.narvallabs.babytabsScreenshotTests;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				STRING_CATALOG_GENERATE_SYMBOLS = NO;
+				SWIFT_APPROACHABLE_CONCURRENCY = YES;
+				SWIFT_EMIT_LOC_STRINGS = NO;
+				SWIFT_UPCOMING_FEATURE_MEMBER_IMPORT_VISIBILITY = YES;
+				SWIFT_VERSION = 6.0;
+				TARGETED_DEVICE_FAMILY = 1;
+				TEST_TARGET_NAME = BabyTabs;
+			};
+			name = Debug;
+		};
+		A1B2C3D4E5F60718293A4B0B /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = "";
+				GENERATE_INFOPLIST_FILE = YES;
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.narvallabs.babytabsScreenshotTests;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				STRING_CATALOG_GENERATE_SYMBOLS = NO;
+				SWIFT_APPROACHABLE_CONCURRENCY = YES;
+				SWIFT_EMIT_LOC_STRINGS = NO;
+				SWIFT_UPCOMING_FEATURE_MEMBER_IMPORT_VISIBILITY = YES;
+				SWIFT_VERSION = 6.0;
+				TARGETED_DEVICE_FAMILY = 1;
+				TEST_TARGET_NAME = BabyTabs;
+			};
+			name = Release;
+		};
 /* End XCBuildConfiguration section */
 
 /* Begin XCConfigurationList section */
@@ -578,6 +695,15 @@
 			buildConfigurations = (
 				972F98A6CC6F803EE15DA299 /* Debug */,
 				238D8E44B4DBE313390121CA /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		A1B2C3D4E5F60718293A4B0C /* Build configuration list for PBXNativeTarget "BabyTabsScreenshotTests" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				A1B2C3D4E5F60718293A4B0A /* Debug */,
+				A1B2C3D4E5F60718293A4B0B /* Release */,
 			);
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Release;

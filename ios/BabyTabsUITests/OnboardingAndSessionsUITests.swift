@@ -1,0 +1,86 @@
+import XCTest
+
+/// R1–R3: fresh onboarding (Name → Add Baby → Today), a sleep and a breastfeed started from the
+/// quick-action bar, the drawer's side, pause and resume wiring, and both sessions surviving a relaunch.
+@MainActor
+final class OnboardingAndSessionsUITests: LocalUITestCase {
+    func testOnboardingThenRunningSessionsSurviveARestart() {
+        let app = launch(locale: "en", mode: .reset)
+
+        // R1: straight to the Name step, no sign-in or unreachable screen.
+        let nameField = app.textFields["nameField"]
+        XCTAssertTrue(nameField.waitForExistence(timeout: 15), "R1: no name screen on fresh launch")
+        XCTAssertFalse(app.textFields["emailField"].exists)
+        XCTAssertFalse(app.staticTexts["unreachableMessage"].exists)
+        type("Alex", into: nameField)
+        app.buttons["continueButton"].tap()
+
+        // The auto-created household skips straight to Add Baby, which offers a backup import.
+        let babyNameField = app.textFields["babyNameField"]
+        XCTAssertTrue(babyNameField.waitForExistence(timeout: 15), "R1: no add baby screen")
+        XCTAssertTrue(app.buttons["importBackupButton"].exists, "R1: no import on Add Baby")
+        type("Freja\n", into: babyNameField)
+        app.buttons["swatch-peach"].tap()
+        app.buttons["addBabyButton"].tap()
+        waitForHome(app, baby: "Freja")
+
+        // R3: one-tap sleep marks its quick action as running.
+        let sleep = app.buttons["quickAction-sleep"]
+        XCTAssertEqual(sleep.value as? String ?? "", "")
+        sleep.tap()
+        expectation(for: NSPredicate(format: "value == %@", "Running"), evaluatedWith: sleep)
+        waitForExpectations(timeout: 10)
+        XCTAssertTrue(app.buttons["runningSleepRow"].exists, "R2: sleep did not start")
+
+        // R3: the drawer: start left, switch, pause, resume, then the other tile while paused.
+        app.buttons["quickAction-breastfeed"].tap()
+        let startLeft = app.buttons["startLeftButton"]
+        XCTAssertTrue(startLeft.waitForExistence(timeout: 10), "R3: no breastfeed drawer")
+        startLeft.tap()
+        let switchTile = app.buttons["switchSideButton"]
+        XCTAssertTrue(switchTile.waitForExistence(timeout: 10), "R3: left did not start")
+        switchTile.tap()
+        XCTAssertTrue(app.descendants(matching: .any)["sideTile-right"].waitForExistence(timeout: 10), "R3: switch did not start the right side")
+        app.buttons["pauseButton"].tap()
+        let resume = app.buttons["resumeButton"]
+        XCTAssertTrue(resume.waitForExistence(timeout: 10), "R3: pause did nothing")
+        resume.tap()
+        XCTAssertTrue(app.buttons["pauseButton"].waitForExistence(timeout: 10), "R3: resume did nothing")
+        app.buttons["pauseButton"].tap()
+        let leftTile = app.buttons["sideTile-left"]
+        XCTAssertTrue(leftTile.waitForExistence(timeout: 10), "R3: no paused left tile")
+        leftTile.tap()
+        XCTAssertTrue(app.buttons["pauseButton"].waitForExistence(timeout: 10), "R3: the paused tile did not resume")
+        // Feeding again on the left: that tile is no longer a button, the right one is the switch.
+        XCTAssertTrue(app.buttons["switchSideButton"].exists, "R3: not feeding on the left")
+        dismissSheet(app)
+        let feed = app.buttons["quickAction-breastfeed"]
+        expectation(for: NSPredicate(format: "value == %@ AND hittable == true", "Running"), evaluatedWith: feed)
+        waitForExpectations(timeout: 10)
+
+        // R1/R2: relaunch without reset lands on Today with the baby and both sessions still running.
+        app.terminate()
+        let relaunched = launch(locale: "en", mode: .keepStore)
+        waitForHome(relaunched, baby: "Freja")
+        let runningSleep = relaunched.buttons["runningSleepRow"]
+        XCTAssertTrue(runningSleep.waitForExistence(timeout: 10), "R2: running sleep lost on relaunch")
+        XCTAssertTrue(relaunched.buttons["runningBreastfeedRow"].exists, "R2: running breastfeed lost on relaunch")
+
+        runningSleep.tap()
+        let stop = relaunched.buttons["stopSleepButton"]
+        XCTAssertTrue(stop.waitForExistence(timeout: 10), "R2: no sleep drawer")
+        stop.tap()
+        let relaunchedSleep = relaunched.buttons["quickAction-sleep"]
+        expectation(for: NSPredicate(format: "value == %@", ""), evaluatedWith: relaunchedSleep)
+        waitForExpectations(timeout: 10)
+        XCTAssertTrue(relaunched.buttons["timelineRow"].waitForExistence(timeout: 10), "R2: stopped sleep not in the timeline")
+
+        relaunched.buttons["runningBreastfeedRow"].tap()
+        let finish = relaunched.buttons["finishButton"]
+        XCTAssertTrue(finish.waitForExistence(timeout: 10), "R2: no breastfeed drawer after relaunch")
+        finish.tap()
+        expectation(for: NSPredicate(format: "count == 2"), evaluatedWith: relaunched.buttons.matching(identifier: "timelineRow"))
+        waitForExpectations(timeout: 10)
+        XCTAssertEqual(relaunched.buttons["quickAction-breastfeed"].value as? String ?? "", "")
+    }
+}

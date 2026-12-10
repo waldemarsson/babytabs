@@ -119,8 +119,7 @@ private struct StatusListRow: View {
         .frame(width: 24, height: 24)
         .background(row.running ? Theme.Colors.bg.opacity(0.15) : tint.opacity(0.16), in: .circle)
         .accessibilityLabel(Text(kindName))
-        // A past day's row already shows the kind's name as its text.
-        .accessibilityHidden(row.status == nil)
+        .accessibilityHidden(!row.speaksKindName)
     }
 
     private var kindName: LocalizedStringKey {
@@ -371,14 +370,15 @@ struct QuickActionBar: View {
     }
 
     private func button(_ kind: QuickActionKind) -> some View {
-        let (eventKind, name, id, live, busy): (EventKind, LocalizedStringKey, String, Bool, Bool) = switch kind {
-        case .sleep: (.sleep, "Sleep", "sleep", running.sleep, pending == .sleep)
-        case .breastfeed: (.breastfeed, "Breastfeed", "breastfeed", running.feed, false)
-        case .bottle: (.bottle, "Bottle", "bottle", false, false)
-        case .diaper: (.diaper, "Diaper", "diaper", false, false)
-        case .vitaminD: (.vitaminD, "Vitamin D", "vitaminD", false, pending == .vitaminD)
+        let (eventKind, name, id, busy): (EventKind, LocalizedStringKey, String, Bool) = switch kind {
+        case .sleep: (.sleep, "Sleep", "sleep", pending == .sleep)
+        case .breastfeed: (.breastfeed, "Breastfeed", "breastfeed", false)
+        case .bottle: (.bottle, "Bottle", "bottle", false)
+        case .diaper: (.diaper, "Diaper", "diaper", false)
+        case .vitaminD: (.vitaminD, "Vitamin D", "vitaminD", pending == .vitaminD)
         }
-        let done = kind == .vitaminD && vitaminDGiven
+        let mark = TodayRules.quickActionMark(kind, running: running, vitaminDGiven: vitaminDGiven)
+        let live = mark == .running, done = mark == .givenToday
         return Button { action(kind) } label: {
             Group {
                 if busy {

@@ -1,6 +1,6 @@
 import XCTest
 
-/// AC4: Import backup from onboarding and Settings → Household, with a count preview first.
+/// R11: import a backup from Settings › Household, with a count preview first, twice.
 @MainActor
 final class ImportBackupUITests: LocalUITestCase {
     /// The fixture `scripts/export-nas-sqlite.py` generated; the Debug-only `-babytabs-import-file`
@@ -25,46 +25,6 @@ final class ImportBackupUITests: LocalUITestCase {
         let row = app.descendants(matching: .any)[id]
         XCTAssertTrue(row.exists, "\(id) missing")
         return row.label
-    }
-
-    func testImportFromOnboardingShowsPreviewThenTodayAndCharts() {
-        let app = launch(locale: "en", mode: .reset, extraArguments: importArguments)
-        type("Alex", into: app.textFields["nameField"])
-        app.buttons["continueButton"].tap()
-
-        let importButton = app.buttons["importBackupButton"]
-        XCTAssertTrue(importButton.waitForExistence(timeout: 15), "no add baby screen")
-        shot(app, "ac4-step1-onboarding")
-        importButton.tap()
-
-        XCTAssertTrue(value(app, "importPreviewBabies").contains("Juniper and Rowan"))
-        XCTAssertTrue(shown(app, "importPreviewDates").contains("2026-12-01 – 2026-12-07"))
-        XCTAssertTrue(shown(app, "importPreviewSleeps").hasSuffix("14"))
-        XCTAssertTrue(shown(app, "importPreviewBreastfeeds").hasSuffix("7"))
-        XCTAssertTrue(shown(app, "importPreviewBottles").hasSuffix("8"))
-        XCTAssertTrue(shown(app, "importPreviewDiapers").hasSuffix("16"))
-        XCTAssertTrue(shown(app, "importPreviewVitaminD").hasSuffix("7"))
-        XCTAssertTrue(shown(app, "importPreviewWeights").hasSuffix("3"))
-        XCTAssertTrue(shown(app, "importPreviewLeapMarks").hasSuffix("2"))
-        XCTAssertTrue(shown(app, "importPreviewNew").hasSuffix("59"))
-        shot(app, "ac4-step2-preview")
-
-        app.buttons["confirmImportButton"].tap()
-        // Today opens on the newest baby, like after adding one.
-        waitForHome(app, baby: "Rowan")
-        // Relaunch on Juniper, who holds the week of history (the menu picker is flaky to drive).
-        app.terminate()
-        let relaunched = launch(locale: "en", mode: .keepStore, extraArguments: ["-babytabs-selected-baby", "6f1d2c3b-0000-4000-8000-0000000000b1"])
-        waitForHome(relaunched, baby: "Juniper")
-        shot(relaunched, "ac4-step3-today")
-
-        relaunched.buttons["trendsButton"].tap()
-        let weightRows = relaunched.buttons.matching(identifier: "weightRow")
-        XCTAssertTrue(weightRows.firstMatch.waitForExistence(timeout: 10))
-        XCTAssertEqual(weightRows.count, 3)
-        relaunched.segmentedControls["chartsTabs"].buttons.element(boundBy: 1).tap()
-        XCTAssertTrue(relaunched.descendants(matching: .any)["historyChart"].waitForExistence(timeout: 10))
-        shot(relaunched, "ac4-step4-charts-sleep")
     }
 
     func testImportFromSettingsHouseholdIsIdempotent() {

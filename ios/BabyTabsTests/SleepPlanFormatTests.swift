@@ -52,3 +52,60 @@ private let nap = PredictedNap(windowStart: at("12:30"), pointEstimate: at("12:4
         #expect(sv.accuracy(nil) == "För få loggar än")
     }
 }
+
+// The Sleep plan sheet's lines (SWF-62: moved down from SleepPredictionUITests).
+@Suite struct SleepPlanLinesTests {
+    private let later = PredictedNap(windowStart: at("15:30"), pointEstimate: at("15:45"), windowEnd: at("16:00"),
+                                     durationMinMinutes: 30, durationMedianMinutes: 35, durationMaxMinutes: 40)
+    private let bedtime = PredictedTimeWindow(windowStart: at("19:00"), pointEstimate: at("19:15"), windowEnd: at("19:30"))
+    private let wake = PredictedTimeWindow(windowStart: at("06:15"), pointEstimate: at("06:30"), windowEnd: at("06:45"))
+
+    private func prediction(_ state: SleepPredictionState, next: PredictedNap? = nil, remaining: [PredictedNap] = [],
+                            wake: PredictedTimeWindow? = nil, bedtime: PredictedTimeWindow? = nil, noSleepSince: Date? = nil) -> SleepPrediction {
+        SleepPrediction(state: state, confidence: .high, sampleDays: 21, rollingMaeMinutes: 12, adjustmentReasons: [], nextNap: next,
+                        expectedWake: wake, remainingNaps: remaining, projectedBedtime: bedtime, generatedAt: at("10:30"),
+                        noSleepSince: noSleepSince)
+    }
+
+    @Test("awake: the next nap, a later nap, then bedtime")
+    func restOfTheDay() {
+        let p = prediction(.awake, next: nap, remaining: [later], bedtime: bedtime)
+        #expect(en.sleepPlanLines(p) == [
+            SleepPlanLine(id: "sleepPlanNap-0", title: "Next nap", value: "12:30–13:00", detail: "Length 45 min–1h 25m", symbol: "moon.zzz"),
+            SleepPlanLine(id: "sleepPlanNap-1", title: "Later nap", value: "15:30–16:00", detail: "Length 30 min–40 min", symbol: "moon.zzz"),
+            SleepPlanLine(id: "sleepPlanBedtime", title: "Bedtime", value: "19:00–19:30", symbol: "bed.double"),
+        ])
+        #expect(sv.sleepPlanLines(p).map(\.title) == ["Nästa tupplur", "Senare tupplur", "Läggdags"])
+    }
+
+    @Test("no sleep logged for hours: the notice alone, no naps, no bedtime and no \"No more naps\"")
+    func noticeWithoutNaps() {
+        let p = prediction(.awake, noSleepSince: at("10:15"))
+        #expect(en.sleepPlanLines(p) == [SleepPlanLine(id: "sleepPlanNoSleepSince", title: "No sleep logged since 10:15", symbol: "moon.zzz")])
+        #expect(sv.sleepPlanLines(p).map(\.title) == ["Ingen sömn loggad sedan 10:15"])
+    }
+
+    @Test("a night waking leads with the morning wake and says nothing about naps")
+    func nightWaking() {
+        let p = prediction(.awake, wake: wake)
+        #expect(en.sleepPlanLines(p) == [SleepPlanLine(id: "sleepPlanWake", title: "Morning wake", value: "06:15–06:45", symbol: "sun.horizon")])
+    }
+
+    @Test("asleep: the expected wake, then the naps after this one are later naps")
+    func asleep() {
+        let p = prediction(.asleep, remaining: [later], wake: wake, bedtime: bedtime)
+        #expect(en.sleepPlanLines(p).map(\.title) == ["Expected wake", "Later nap", "Bedtime"])
+        #expect(en.sleepPlanLines(p).map(\.id) == ["sleepPlanWake", "sleepPlanNap-0", "sleepPlanBedtime"])
+    }
+
+    @Test("awake with nothing left: no more naps today")
+    func nothingLeft() {
+        #expect(en.sleepPlanLines(prediction(.awake)) == [SleepPlanLine(id: "sleepPlanNoNaps", title: "No more naps today", symbol: "moon.zzz")])
+        #expect(en.sleepPlanLines(prediction(.awake, bedtime: bedtime)).map(\.id) == ["sleepPlanNoNaps", "sleepPlanBedtime"])
+    }
+
+    @Test("a late short nap gives the bedtime-guardrail reason")
+    func bedtimeGuardrailReason() {
+        #expect(en.sleepReason([.bedtimeGuardrail, .shortPreviousNap]) == "Earlier bedtime instead of a late nap")
+    }
+}
