@@ -1,0 +1,63 @@
+import XCTest
+
+/// R9: Settings › Household: sync off on this iPhone, what we track and the nap prediction switch
+/// reaching Today, and deleting the household.
+@MainActor
+final class SettingsHouseholdUITests: LocalUITestCase {
+    func testSyncTrackingNapPredictionAndDeleteHousehold() {
+        let app = launch(sleep: "awake", at: "10:30")
+        predictionLine(app, contains: "Next nap")
+
+        openSettings(app)
+        app.buttons["settingsHouseholdRow"].tap()
+        let syncStatus = app.descendants(matching: .any)["syncStatusRow"]
+        XCTAssertTrue(syncStatus.waitForExistence(timeout: 10), "R9: no sync row")
+        XCTAssertTrue(syncStatus.label.contains("Off on this iPhone"), syncStatus.label)
+        // Sync is off for UI tests, so inviting is shown but unavailable.
+        let invite = app.buttons["inviteCaregiversButton"]
+        XCTAssertTrue(invite.exists)
+        XCTAssertFalse(invite.isEnabled)
+
+        for toggle in ["trackFeedToggle", "trackDiaperToggle", "trackVitaminDToggle", "napPredictionToggle"] {
+            setOff(toggle, in: app)
+        }
+        goBack(app)
+        goBack(app)
+
+        // Today: only the sleep row is left, and no prediction line.
+        XCTAssertTrue(app.descendants(matching: .any)["status-sleep"].waitForExistence(timeout: 10), "R9: no sleep row")
+        expectation(for: NSPredicate(format: "exists == false"), evaluatedWith: app.descendants(matching: .any)["status-feed"])
+        waitForExpectations(timeout: 10)
+        XCTAssertFalse(app.descendants(matching: .any)["status-diaper"].exists, "R9: diaper row still shown")
+        XCTAssertFalse(app.descendants(matching: .any)["status-vitaminD"].exists, "R9: vitamin D row still shown")
+        XCTAssertFalse(app.buttons["sleepPredictionLine"].exists, "R9: prediction line still shown")
+
+        // Not tracking sleep disables the nap prediction switch (SWF-59: disabled, not hidden).
+        openSettings(app)
+        app.buttons["settingsHouseholdRow"].tap()
+        setOff("trackSleepToggle", in: app)
+        let napPrediction = app.switches["napPredictionToggle"]
+        scrollTo(napPrediction, in: app)
+        XCTAssertTrue(napPrediction.exists, "R9: nap prediction switch hidden")
+        XCTAssertFalse(napPrediction.isEnabled, "R9: nap prediction switch enabled without sleep")
+
+        // The owner is warned that shared caregivers lose access too; then back to Add Baby.
+        let deleteHousehold = app.buttons["deleteHouseholdButton"]
+        scrollTo(deleteHousehold, in: app)
+        deleteHousehold.tap()
+        let warning = app.alerts.firstMatch
+        XCTAssertTrue(warning.waitForExistence(timeout: 5), "R9: no delete warning")
+        XCTAssertTrue(warning.label.contains("loses access immediately"), warning.label)
+        app.alerts.buttons["confirmDeleteHouseholdButton"].firstMatch.tap()
+        XCTAssertTrue(app.textFields["babyNameField"].waitForExistence(timeout: 15), "R9: not back on Add Baby")
+    }
+
+    private func setOff(_ toggle: String, in app: XCUIApplication) {
+        let control = app.switches[toggle]
+        scrollTo(control, in: app)
+        XCTAssertTrue(control.exists, "R9: no \(toggle)")
+        control.switches.firstMatch.tap()
+        expectation(for: NSPredicate(format: "value == '0'"), evaluatedWith: control)
+        waitForExpectations(timeout: 10)
+    }
+}
