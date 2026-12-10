@@ -12,42 +12,61 @@ import UIKit
 struct BabyTabsApp: App {
     @UIApplicationDelegateAdaptor(AppDelegate.self) private var appDelegate
     @Environment(\.scenePhase) private var scenePhase
-    @State private var profile: LocalProfileStore
-    @State private var session: AppSession
+    @State private var bootstrap: AppBootstrap
 
     init() {
-        let container: ModelContainer
-        do {
-            container = try LocalModelContainer.make()
-        } catch {
-            // Fall back to an in-memory container if on-disk initialization ever fails.
-            container = try! LocalModelContainer.make(inMemory: true)
-        }
         #if DEBUG
-        LocalSeed.applyLaunchArguments(container: container, now: AppClock.now())
         if AppClock.isUITest { UIView.setAnimationsEnabled(false) }
         #endif
-        let profile = LocalProfileStore()
-        let store = LocalStore(container: container, profile: profile, now: AppClock.now)
-        let sync = CloudSyncManager.isDisabled ? nil : CloudSyncManager.make(store: store)
-        _profile = State(initialValue: profile)
-        _session = State(initialValue: AppSession(store: store, profile: profile, sync: sync))
+        _bootstrap = State(initialValue: AppBootstrap(
+            openContainer: Self.openContainer(),
+            makeSession: { container, profile in
+                let store = LocalStore(container: container, profile: profile, now: AppClock.now)
+                let sync = CloudSyncManager.isDisabled ? nil : CloudSyncManager.make(store: store)
+                return AppSession(store: store, profile: profile, sync: sync)
+            }
+        ))
     }
 
     var body: some Scene {
         WindowGroup {
-            RootView(session: session, language: profile.language)
-                .environment(\.locale, profile.language.locale)
-                // Dark is the only design; Info.plist's UIUserInterfaceStyle forces it for UIKit too.
-                .preferredColorScheme(.dark)
-                .onAppear {
-                    guard let sync = session.sync else { return }
-                    ShareAcceptance.handler = { metadata in Task { await sync.acceptShare(metadata) } }
+            Group {
+                switch bootstrap.state {
+                case .ready(let session):
+                    RootView(session: session, language: bootstrap.profile.language)
+                        .onAppear {
+                            guard let sync = session.sync else { return }
+                            ShareAcceptance.handler = { metadata in Task { await sync.acceptShare(metadata) } }
+                        }
+                case .failed(let failure):
+                    StorageRecoveryView(failure: failure, retryCount: bootstrap.retryCount, onRetry: bootstrap.retry)
                 }
+            }
+            .environment(\.locale, bootstrap.profile.language.locale)
+            // Dark is the only design; Info.plist's UIUserInterfaceStyle forces it for UIKit too.
+            .preferredColorScheme(.dark)
         }
         .onChange(of: scenePhase) { _, phase in
-            if phase == .active, let sync = session.sync { Task { await sync.resume() } }
+            // Recovery stays explicit: becoming active never retries the store.
+            if phase == .active, let sync = bootstrap.session?.sync { Task { await sync.resume() } }
         }
+    }
+
+    private static func openContainer() -> () -> Result<ModelContainer, StorageOpenError> {
+        #if DEBUG
+        // `-babytabs-simulate-store-error` fails the first open (`always`: every open) so the recovery
+        // screen and its retry can be tested.
+        let arguments = ProcessInfo.processInfo.arguments
+        if let index = arguments.firstIndex(of: "-babytabs-simulate-store-error") {
+            var failuresLeft = arguments.indices.contains(index + 1) && arguments[index + 1] == "always" ? Int.max : 1
+            return {
+                guard failuresLeft > 0 else { return LocalModelContainer.open() }
+                failuresLeft -= 1
+                return .failure(StorageOpenError(category: .unknown, diagnosticCode: "com.narvallabs.babytabs.storage (1)"))
+            }
+        }
+        #endif
+        return { LocalModelContainer.open() }
     }
 }
 
