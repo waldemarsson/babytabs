@@ -152,4 +152,19 @@ struct LocalModelsTests {
         #expect(reloaded.name == nil)
         #expect(LocalProfileStore(defaults: defaults).name == nil)
     }
+
+    @Test func napPredictionIsOnByDefaultAndStoredOnThisDevice() {
+        let suite = "LocalProfileStoreTests.\(UUID().uuidString)"
+        let defaults = UserDefaults(suiteName: suite)!
+        defer { defaults.removePersistentDomain(forName: suite) }
+
+        let store = LocalProfileStore(defaults: defaults)
+        #expect(store.showsNapPrediction)
+        store.setShowsNapPrediction(false)
+        #expect(!store.showsNapPrediction)
+        #expect(defaults.object(forKey: LocalProfileStore.napPredictionStorageKey) as? Bool == false)
+        #expect(!LocalProfileStore(defaults: defaults).showsNapPrediction)
+        store.setShowsNapPrediction(true)
+        #expect(LocalProfileStore(defaults: defaults).showsNapPrediction)
+    }
 }

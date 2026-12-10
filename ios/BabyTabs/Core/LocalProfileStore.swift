@@ -1,12 +1,15 @@
 import Foundation
 import Observation
 
-/// Local caregiver profile backed by `UserDefaults`, storing display name alongside UI language.
+/// Local caregiver profile backed by `UserDefaults`, storing display name alongside UI language and
+/// whether Today shows the nap prediction (SWF-59: per iPhone, never synced).
 @Observable
 final class LocalProfileStore {
     static let nameStorageKey = "babytabs-caregiver-name"
+    static let napPredictionStorageKey = "babytabs-nap-prediction"
 
     private(set) var name: String?
+    private(set) var showsNapPrediction: Bool
     let language: LanguageSetting
     @ObservationIgnored let defaults: UserDefaults
 
@@ -14,6 +17,12 @@ final class LocalProfileStore {
         self.defaults = defaults
         self.language = LanguageSetting(defaults: defaults)
         self.name = Self.normalizedName(defaults.string(forKey: Self.nameStorageKey))
+        self.showsNapPrediction = defaults.object(forKey: Self.napPredictionStorageKey) as? Bool ?? true
+    }
+
+    func setShowsNapPrediction(_ shows: Bool) {
+        showsNapPrediction = shows
+        defaults.set(shows, forKey: Self.napPredictionStorageKey)
     }
 
     func setName(_ raw: String?) {

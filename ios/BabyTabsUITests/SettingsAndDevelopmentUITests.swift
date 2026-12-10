@@ -67,6 +67,11 @@ final class SettingsAndDevelopmentUITests: LocalUITestCase {
         let sleepToggle = app.switches["trackSleepToggle"]
         XCTAssertTrue(sleepToggle.waitForExistence(timeout: 10))
         sleepToggle.switches.firstMatch.tap()
+        // SWF-59: the per-iPhone nap prediction depends on sleep, so it's disabled, not hidden.
+        expectation(for: NSPredicate(format: "value == '0'"), evaluatedWith: sleepToggle)
+        waitForExpectations(timeout: 10)
+        XCTAssertTrue(app.switches["napPredictionToggle"].exists)
+        XCTAssertFalse(app.switches["napPredictionToggle"].isEnabled)
 
         let deleteHousehold = app.buttons["deleteHouseholdButton"]
         scrollTo(deleteHousehold, in: app)

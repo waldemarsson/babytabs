@@ -290,6 +290,74 @@ private func assertSane(_ p: SleepPrediction) {
         #expect(p.state == .nightSleep)
     }
 
+    // MARK: SWF-59 · no past windows
+
+    private func shownEnds(_ p: SleepPrediction) -> [Date] {
+        ([p.nextNap].compactMap { $0 } + p.remainingNaps).map(\.windowEnd) + [p.projectedBedtime].compactMap { $0?.windowEnd }
+    }
+
+    @Test("no sleep since a morning nap: at 21:40 the line says so instead of a past nap")
+    func reportedCase() {
+        let sleeps = F.regularDays(before: today, count: 14) + [F.sleep(today, "09:00", "10:15")]
+        let p = predict(sleeps, at: F.at(today, "21:40"))
+        #expect(p.state == .awake)
+        #expect(p.noSleepSince == F.at(today, "10:15"))
+        #expect(p.nextNap == nil)
+        #expect(p.remainingNaps.isEmpty)
+        #expect(p.projectedBedtime == nil)
+    }
+
+    @Test("the next nap stays until the grace period after its window has passed")
+    func graceBoundary() throws {
+        let sleeps = F.regularDays(before: today, count: 14) + [F.sleep(today, "09:00", "10:15")]
+        let end = try #require(predict(sleeps, at: F.at(today, "10:20")).nextNap).windowEnd
+        let grace = SleepPredictionEngine.pastWindowGrace
+        let inside = predict(sleeps, at: end.addingTimeInterval(grace - 5 * 60))
+        #expect(inside.noSleepSince == nil)
+        #expect(inside.nextNap != nil)
+        let after = predict(sleeps, at: end.addingTimeInterval(grace + 5 * 60))
+        #expect(after.noSleepSince == F.at(today, "10:15"))
+        #expect(after.nextNap == nil)
+    }
+
+    @Test("a bedtime more than the grace period past is a notice, not a past bedtime")
+    func bedtimePast() {
+        let sleeps = F.regularDays(before: today, count: 14) + F.typicalNaps.map { F.sleep(today, $0.0, $0.1) }
+        let evening = predict(sleeps, at: F.at(today, "19:40"))
+        #expect(evening.noSleepSince == nil)
+        #expect(evening.projectedBedtime != nil)
+        let late = predict(sleeps, at: F.at(today, "21:40"))
+        #expect(late.state == .awake)
+        #expect(late.noSleepSince == F.at(today, "17:00"))
+        #expect(late.projectedBedtime == nil)
+    }
+
+    @Test("a sleep logged late replaces the notice with a normal prediction")
+    func backfilled() {
+        let morning = F.regularDays(before: today, count: 14) + [F.sleep(today, "09:00", "10:15")]
+        #expect(predict(morning, at: F.at(today, "15:00")).noSleepSince != nil)
+        let p = predict(morning + [F.sleep(today, "12:40", "14:00")], at: F.at(today, "15:00"))
+        #expect(p.noSleepSince == nil)
+        #expect(p.nextNap != nil)
+    }
+
+    @Test("awake all day: nothing shown ever ended more than the grace period ago")
+    func neverShowsAPastWindow() {
+        let sleeps = F.regularDays(before: today, count: 14) + [F.sleep(today, "09:00", "10:15")]
+        for minutes in stride(from: 10 * 60 + 20, through: 21 * 60 + 50, by: 20) {
+            let now = F.at(today, String(format: "%02d:%02d", minutes / 60, minutes % 60))
+            let p = predict(sleeps, at: now)
+            for end in shownEnds(p) {
+                #expect(end.addingTimeInterval(SleepPredictionEngine.pastWindowGrace) >= now, "\(minutes): \(end)")
+                // Under the notice the Sleep plan lists only what's still ahead (D3).
+                if p.noSleepSince != nil { #expect(end >= now, "\(minutes): \(end)") }
+            }
+            // A notice replaces the next nap; a later nap or bedtime still ahead stays for the plan.
+            #expect(p.noSleepSince == nil || p.nextNap == nil, "\(minutes)")
+            #expect(p.noSleepSince != nil || p.nextNap != nil || p.projectedBedtime != nil, "\(minutes)")
+        }
+    }
+
     // MARK: AC6
 
     @Test("walk-forward MAE beats the static age prior and matches slot EWMA", arguments: [

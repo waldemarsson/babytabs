@@ -38,20 +38,17 @@ extension EventKind {
 // MARK: Status list
 
 /// Today's status in one read-only card (SWF-57): a row per kind, what happened last and when on the
-/// left, the day's total in the kind's color on the right. Logging lives in the quick-action bar;
-/// the only tap target is the sleep row's prediction line, which opens the Sleep plan.
+/// left, the day's total in the kind's color on the right. Logging lives in the quick-action bar,
+/// and the nap prediction in its own line above (SWF-59).
 struct StatusList: View {
     let rows: [StatusRow]
-    /// The sleep row's second line; nil hides it.
-    let napHeadline: String?
-    let openSleepPlan: () -> Void
 
     var body: some View {
         if !rows.isEmpty {
             VStack(spacing: 0) {
                 ForEach(Array(rows.enumerated()), id: \.offset) { index, row in
                     if index > 0 { Theme.Colors.divider.frame(height: 1) }
-                    StatusListRow(row: row, napHeadline: row.kind == .sleep ? napHeadline : nil, openSleepPlan: openSleepPlan)
+                    StatusListRow(row: row)
                 }
             }
             .background(Theme.Colors.surfaceAlt)
@@ -66,65 +63,43 @@ struct StatusList: View {
 /// row with its kind's color; a late vitamin D dose turns it amber.
 private struct StatusListRow: View {
     let row: StatusRow
-    let napHeadline: String?
-    let openSleepPlan: () -> Void
 
     private var tint: Color { row.warning ? Theme.Colors.warning : row.icon.tint }
     private var primary: Color { row.running ? Theme.Colors.bg : row.warning ? Theme.Colors.warning : Theme.Colors.textPrimary }
     private var secondary: Color { row.running ? Theme.Colors.bg.opacity(0.7) : Theme.Colors.textSecondary }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            // One line when it fits; else the total stacks on the right, and finally drops under the
-            // status (Swedish, large text), so neither is ever clipped.
-            ViewThatFits(in: .horizontal) {
-                HStack(spacing: 10) {
-                    icon
-                    status.lineLimit(1)
-                    Spacer(minLength: 8)
-                    if let total = row.total { inlineTotal(total).lineLimit(1).fixedSize() }
-                }
-                HStack(spacing: 10) {
-                    icon
-                    status.lineLimit(1)
-                    Spacer(minLength: 8)
-                    if let total = row.total { stackedTotal(total).fixedSize() }
-                }
-                HStack(alignment: .top, spacing: 10) {
-                    icon
-                    VStack(alignment: .leading, spacing: 1) {
-                        status.lineLimit(2)
-                        if let total = row.total { inlineTotal(total) }
-                    }
-                    Spacer(minLength: 0)
-                }
+        // One line when it fits; else the total stacks on the right, and finally drops under the
+        // status (Swedish, large text), so neither is ever clipped.
+        ViewThatFits(in: .horizontal) {
+            HStack(spacing: 10) {
+                icon
+                status.lineLimit(1)
+                Spacer(minLength: 8)
+                if let total = row.total { inlineTotal(total).lineLimit(1).fixedSize() }
             }
-            // Read-only, yet it takes its own taps: otherwise the prediction line's touch area
-            // reaches up into this row and a tap on the status opens the Sleep plan.
-            .contentShape(.rect)
-            .onTapGesture {}
-            .accessibilityElement(children: .combine)
-            .accessibilityIdentifier("status-\(row.kind)")
-            .accessibilityHint(row.warning ? Text("Still not given this afternoon.") : Text(verbatim: ""))
-            if let napHeadline {
-                HStack(spacing: 4) {
-                    Text(verbatim: napHeadline).lineLimit(2)
-                    Image(systemName: "chevron.right").font(.caption2.weight(.semibold)).accessibilityHidden(true)
+            HStack(spacing: 10) {
+                icon
+                status.lineLimit(1)
+                Spacer(minLength: 8)
+                if let total = row.total { stackedTotal(total).fixedSize() }
+            }
+            HStack(alignment: .top, spacing: 10) {
+                icon
+                VStack(alignment: .leading, spacing: 1) {
+                    status.lineLimit(2)
+                    if let total = row.total { inlineTotal(total) }
                 }
-                .font(Theme.Fonts.caption)
-                .foregroundStyle(row.running ? Theme.Colors.bg : EventKind.sleep.tint)
-                .padding(.leading, 34)
-                .padding(.bottom, 2)
-                // The whole width takes the tap, not just a short headline.
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .contentShape(.rect)
-                .onTapGesture(perform: openSleepPlan)
-                .accessibilityElement(children: .combine)
-                .accessibilityAddTraits(.isButton)
-                .accessibilityHint(Text("Show sleep plan"))
-                .accessibilityIdentifier("nextNapLine")
+                Spacer(minLength: 0)
             }
         }
+        // Read-only, yet it takes its own taps: otherwise the prediction line's touch area
+        // reaches down into the first row and a tap on the status opens the Sleep plan.
+        .contentShape(.rect)
+        .onTapGesture {}
+        .accessibilityElement(children: .combine)
+        .accessibilityIdentifier("status-\(row.kind)")
+        .accessibilityHint(row.warning ? Text("Still not given this afternoon.") : Text(verbatim: ""))
         .padding(.horizontal, 12)
         .padding(.vertical, 6)
         .frame(maxWidth: .infinity, alignment: .leading)

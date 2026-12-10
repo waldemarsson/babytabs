@@ -328,6 +328,7 @@ private struct TrackingSection: View {
     var body: some View {
         Section {
             toggle("Sleep", \.trackSleep, id: "trackSleepToggle", image: EventKind.sleep.image, color: EventKind.sleep.tint)
+            napPredictionToggle
             toggle("Feeds", \.trackFeed, id: "trackFeedToggle", image: EventKind.breastfeed.image, color: EventKind.breastfeed.tint)
             toggle("Diapers", \.trackDiaper, id: "trackDiaperToggle", image: EventKind.diaper.image, color: EventKind.diaper.tint)
             toggle("Vitamin D", \.trackVitaminD, id: "trackVitaminDToggle", image: EventKind.vitaminD.image, color: EventKind.vitaminD.tint)
@@ -338,6 +339,7 @@ private struct TrackingSection: View {
         } footer: {
             VStack(alignment: .leading, spacing: 6) {
                 Text("Turn off what you don’t log. Anything already logged stays in the timeline.")
+                Text("Shows when the next nap and bedtime are likely. Applies to this iPhone only.")
                 Text("Hides the weekly note on Today and the development screen. Anything you have marked is kept.")
                 if !preferences.trackSleep, !preferences.trackFeed, !preferences.trackDiaper, !preferences.trackVitaminD {
                     Text("Nothing is tracked — your home screen will just show the timeline.")
@@ -371,6 +373,25 @@ private struct TrackingSection: View {
                 }
             }
         }
+    }
+
+    /// Per iPhone, so it saves at once rather than through the household's preferences (SWF-59 B).
+    /// Disabled rather than hidden while sleep is off, like the vitamin D reminder.
+    private var napPredictionToggle: some View {
+        let profile = store.session.profile
+        return Toggle(isOn: Binding(get: { profile.showsNapPrediction }, set: { profile.setShowsNapPrediction($0) })) {
+            HStack(spacing: 14) {
+                Image(systemName: "moon.stars")
+                    .font(.system(size: 17, weight: .medium))
+                    .foregroundStyle(EventKind.sleep.tint)
+                    .frame(width: 26)
+                    .accessibilityHidden(true)
+                Text("Nap prediction")
+            }
+        }
+        .tint(EventKind.sleep.tint)
+        .disabled(!preferences.trackSleep)
+        .accessibilityIdentifier("napPredictionToggle")
     }
 
     private func toggle(_ label: LocalizedStringKey, _ keyPath: WritableKeyPath<HouseholdPreferences, Bool>, id: String, image: Image? = nil, color: Color, enabled: Bool = true) -> some View {

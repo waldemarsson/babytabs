@@ -431,7 +431,7 @@ nonisolated struct TodayFormat: Sendable {
         }
     }
 
-    /// The sleep row's second line: the prediction's headline ("Next nap 15:05–15:35 · In 35 min");
+    /// Today's prediction line (SWF-59): the headline ("Next nap 15:05–15:35 · In 35 min");
     /// nil when there is nothing to show.
     func napHeadline(_ prediction: SleepPrediction, now: Date) -> String? {
         let parts: [String]
@@ -445,7 +445,9 @@ nonisolated struct TodayFormat: Sendable {
             guard let wake = prediction.expectedWake else { return nil }
             parts = [t("Morning wake"), timeWindow(wake.windowStart, wake.windowEnd)]
         case .awake:
-            if let nap = prediction.nextNap {
+            if let since = prediction.noSleepSince {
+                return noSleepSince(since)
+            } else if let nap = prediction.nextNap {
                 // The nap's length is on the Sleep plan sheet, one tap away (SWF-57 A7).
                 return "\(t("Next nap")) \(timeWindow(nap.windowStart, nap.windowEnd)) · \(napWindowStatus(nap, now: now))"
             } else if let bed = prediction.projectedBedtime {
@@ -516,6 +518,9 @@ nonisolated struct TodayFormat: Sendable {
         let low = duration(Double(nap.durationMinMinutes) * 60), high = duration(Double(nap.durationMaxMinutes) * 60)
         return low == high ? low : "\(low)–\(high)"
     }
+
+    /// The next nap or bedtime is well past and nothing was logged (SWF-59 D3): a fact, not a time.
+    func noSleepSince(_ wake: Date) -> String { t("No sleep logged since \(Self.clockTime(wake))") }
 
     /// Calm on purpose (spec D2): never "overdue", only where the window stands.
     func napWindowStatus(_ nap: PredictedNap, now: Date) -> String {

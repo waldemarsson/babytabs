@@ -30,7 +30,8 @@ final class TodayStore {
 
     enum TileAction: Equatable { case sleep, vitaminD }
 
-    /// The selected baby's nap prediction; only on today, and only while sleep is tracked.
+    /// The selected baby's nap prediction; only on today, while sleep is tracked and the prediction
+    /// is switched on on this iPhone.
     private(set) var sleepPrediction: SleepPrediction?
 
     /// The selected day's events as served, for the edit sheets (notes, segments).
@@ -260,7 +261,7 @@ final class TodayStore {
     /// Recomputed on every load, so starting, stopping, editing or deleting a sleep, switching baby,
     /// a due-date edit and synced changes all move it. A read failure just hides the card.
     private func predictSleep(baby: Baby, at now: Date) async -> SleepPrediction? {
-        guard followsToday, TodayRules.tracks(preferences, .sleep),
+        guard followsToday, TodayRules.tracks(preferences, .sleep), session.profile.showsNapPrediction,
               let sleeps = try? await session.sleepIntervalsForPrediction(babyId: baby.id, asOf: now)
         else { return nil }
         return SleepPredictionEngine.predict(birthDate: baby.birthDate, dueDate: baby.dueDate, sleeps: sleeps, now: now)
