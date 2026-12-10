@@ -147,7 +147,7 @@ struct SettingsHouseholdView: View {
     var body: some View {
         GroupedList {
             if let household = store.household {
-                SharingSection(store: store)
+                SharingSection(store: store, format: format)
                 if let preferences = household.preferences {
                     TrackingSection(store: store, preferences: preferences)
                 }
@@ -223,10 +223,11 @@ struct SettingsHouseholdView: View {
 /// Sync status, then: the owner's invite button and caregivers, or who shared it with this user.
 private struct SharingSection: View {
     let store: SettingsStore
+    let format: TodayFormat
 
     var body: some View {
         Section {
-            SyncStatusRow(status: store.syncStatus)
+            SyncStatusRow(status: store.syncStatus, format: format)
             if store.isParticipant {
                 if let owner = store.sharing?.ownerName {
                     LabeledContent("Shared by") { Text(verbatim: owner) }
@@ -275,6 +276,7 @@ private struct SharingSection: View {
 /// What iCloud sync is doing; local logging works in every state.
 private struct SyncStatusRow: View {
     let status: CloudSyncManager.Status?
+    let format: TodayFormat
 
     var body: some View {
         HStack(spacing: 12) {
@@ -287,7 +289,7 @@ private struct SyncStatusRow: View {
                 Text("iCloud sync")
                     .font(Theme.Fonts.body)
                     .foregroundStyle(Theme.Colors.textPrimary)
-                Text(detail)
+                Text(verbatim: format.syncStatusDetail(status))
                     .font(Theme.Fonts.caption)
                     .foregroundStyle(Theme.Colors.textSecondary)
             }
@@ -303,18 +305,6 @@ private struct SyncStatusRow: View {
         case .starting: "icloud"
         case nil: "icloud.slash"
         default: "exclamationmark.icloud"
-        }
-    }
-
-    private var detail: LocalizedStringKey {
-        switch status {
-        case nil: "Off on this iPhone"
-        case .starting: "Checking iCloud…"
-        case .available: "On. Changes reach every caregiver within seconds."
-        case .noAccount: "Sign in to iCloud to sync & share"
-        case .restricted: "iCloud is restricted on this iPhone. Everything is saved on this iPhone."
-        case .temporarilyUnavailable: "iCloud is unavailable right now. Everything is saved on this iPhone."
-        case .quotaExceeded: "iCloud storage is full. Everything is saved on this iPhone."
         }
     }
 }

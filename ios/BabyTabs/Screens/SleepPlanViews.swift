@@ -6,8 +6,6 @@ struct SleepPlanSheet: View {
     let format: TodayFormat
     let done: () -> Void
 
-    private var naps: [PredictedNap] { (prediction.nextNap.map { [$0] } ?? []) + prediction.remainingNaps }
-
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
             HStack {
@@ -18,24 +16,7 @@ struct SleepPlanSheet: View {
                     .accessibilityIdentifier("sleepPlanDone")
             }
             VStack(spacing: 0) {
-                // Night sleep and a night waking both lead with the morning wake.
-                if let since = prediction.noSleepSince {
-                    row("No sleep logged since \(TodayFormat.clockTime(since))", "", symbol: "moon.zzz", id: "sleepPlanNoSleepSince")
-                }
-                if let wake = prediction.expectedWake {
-                    row(prediction.state == .asleep ? "Expected wake" : "Morning wake", format.timeWindow(wake.windowStart, wake.windowEnd), symbol: "sun.horizon", id: "sleepPlanWake")
-                }
-                ForEach(Array(naps.enumerated()), id: \.offset) { index, nap in
-                    row(index == 0 && prediction.nextNap != nil ? "Next nap" : "Later nap",
-                        format.timeWindow(nap.windowStart, nap.windowEnd),
-                        detail: Text("Length \(format.napLength(nap))"), symbol: "moon.zzz", id: "sleepPlanNap-\(index)")
-                }
-                if naps.isEmpty && prediction.state == .awake && prediction.expectedWake == nil && prediction.noSleepSince == nil {
-                    row("No more naps today", "", symbol: "moon.zzz", id: "sleepPlanNoNaps")
-                }
-                if let bed = prediction.projectedBedtime {
-                    row("Bedtime", format.timeWindow(bed.windowStart, bed.windowEnd), symbol: "bed.double", id: "sleepPlanBedtime")
-                }
+                ForEach(format.sleepPlanLines(prediction), id: \.id) { row($0) }
             }
             .background(Theme.Colors.surfaceAlt, in: .rect(cornerRadius: 16))
 
@@ -60,25 +41,25 @@ struct SleepPlanSheet: View {
         .accessibilityIdentifier("sleepPlanSheet")
     }
 
-    private func row(_ title: LocalizedStringKey, _ value: String, detail: Text? = nil, symbol: String, id: String) -> some View {
+    private func row(_ line: SleepPlanLine) -> some View {
         HStack(spacing: 12) {
-            Image(systemName: symbol)
+            Image(systemName: line.symbol)
                 .font(.subheadline)
                 .foregroundStyle(EventKind.sleep.tint)
                 .frame(width: 24)
             VStack(alignment: .leading, spacing: 1) {
-                Text(title).font(Theme.Fonts.caption).foregroundStyle(Theme.Colors.textSecondary)
-                if let detail {
-                    detail.font(Theme.Fonts.meta).foregroundStyle(Theme.Colors.textTertiary)
+                Text(verbatim: line.title).font(Theme.Fonts.caption).foregroundStyle(Theme.Colors.textSecondary)
+                if let detail = line.detail {
+                    Text(verbatim: detail).font(Theme.Fonts.meta).foregroundStyle(Theme.Colors.textTertiary)
                 }
             }
             Spacer()
-            Text(verbatim: value).font(Theme.Fonts.tileValue).monospacedDigit().foregroundStyle(Theme.Colors.textPrimary)
+            Text(verbatim: line.value).font(Theme.Fonts.tileValue).monospacedDigit().foregroundStyle(Theme.Colors.textPrimary)
         }
         .padding(.horizontal, 12)
         .padding(.vertical, 10)
         .accessibilityElement(children: .combine)
-        .accessibilityIdentifier(id)
+        .accessibilityIdentifier(line.id)
     }
 
     private func stat(_ label: LocalizedStringKey, _ value: String, id: String) -> some View {

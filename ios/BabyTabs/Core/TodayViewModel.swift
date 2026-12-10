@@ -117,6 +117,11 @@ nonisolated struct RunningSessions: Sendable {
     var feed: Bool
 }
 
+/// What a quick action's VoiceOver value says (SWF-55): its session runs, or vitamin D was given today.
+nonisolated enum QuickActionMark: Sendable {
+    case none, running, givenToday
+}
+
 nonisolated enum SummaryRowKind: Sendable {
     case sleep, feed, diapers
 }
@@ -214,6 +219,15 @@ nonisolated enum TodayRules {
             case .diaper: [.diaper]
             case .vitaminD: [.vitaminD]
             }
+        }
+    }
+
+    static func quickActionMark(_ kind: QuickActionKind, running: RunningSessions, vitaminDGiven: Bool) -> QuickActionMark {
+        switch kind {
+        case .sleep: running.sleep ? .running : .none
+        case .breastfeed: running.feed ? .running : .none
+        case .bottle, .diaper: .none
+        case .vitaminD: vitaminDGiven ? .givenToday : .none
         }
     }
 

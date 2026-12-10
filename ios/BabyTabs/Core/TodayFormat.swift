@@ -19,6 +19,19 @@ nonisolated struct StatusRow: Equatable, Sendable {
     var running = false
     /// Today's vitamin D dose is late.
     var warning = false
+
+    /// VoiceOver says the kind's name from the icon only when the row has a status: a past day's
+    /// row already shows the name as its text.
+    var speaksKindName: Bool { status != nil }
+}
+
+/// One line of the Sleep plan sheet.
+nonisolated struct SleepPlanLine: Equatable, Sendable {
+    var id: String
+    var title: String
+    var value = ""
+    var detail: String?
+    var symbol: String
 }
 
 /// The Today formatters of `frontend/src/lib/format.ts`, in one UI language. Copy comes from the
@@ -144,6 +157,12 @@ nonisolated struct TodayFormat: Sendable {
         case (false, true): t("Paused")
         case (false, false): t("Tap to resume")
         }
+    }
+
+    /// VoiceOver's label for a side tile: "Left, 5 min, Feeding", "Right, 0 min, Switch to Right".
+    func sideTileLabel(_ side: BreastSide, minutes: Int, paused: Bool, current: Bool) -> String {
+        let spoken = paused || current ? sideTileCaption(running: !paused, current: current) : switchTo(side)
+        return "\(sideLabel(side)), \(duration(Double(minutes) * 60)), \(spoken)"
     }
 
     func startSide(_ side: BreastSide) -> String { side == .left ? t("Start Left") : t("Start Right") }
@@ -519,6 +538,32 @@ nonisolated struct TodayFormat: Sendable {
         return low == high ? low : "\(low)–\(high)"
     }
 
+    /// The Sleep plan's lines, top to bottom: a no-sleep notice, the wake, the naps, "No more naps
+    /// today" when nothing else is left, then bedtime.
+    func sleepPlanLines(_ prediction: SleepPrediction) -> [SleepPlanLine] {
+        var lines: [SleepPlanLine] = []
+        if let since = prediction.noSleepSince {
+            lines.append(SleepPlanLine(id: "sleepPlanNoSleepSince", title: noSleepSince(since), symbol: "moon.zzz"))
+        }
+        // Night sleep and a night waking both lead with the morning wake.
+        if let wake = prediction.expectedWake {
+            lines.append(SleepPlanLine(id: "sleepPlanWake", title: prediction.state == .asleep ? t("Expected wake") : t("Morning wake"),
+                                       value: timeWindow(wake.windowStart, wake.windowEnd), symbol: "sun.horizon"))
+        }
+        let naps = (prediction.nextNap.map { [$0] } ?? []) + prediction.remainingNaps
+        for (index, nap) in naps.enumerated() {
+            lines.append(SleepPlanLine(id: "sleepPlanNap-\(index)", title: index == 0 && prediction.nextNap != nil ? t("Next nap") : t("Later nap"),
+                                       value: timeWindow(nap.windowStart, nap.windowEnd), detail: t("Length \(napLength(nap))"), symbol: "moon.zzz"))
+        }
+        if naps.isEmpty && prediction.state == .awake && prediction.expectedWake == nil && prediction.noSleepSince == nil {
+            lines.append(SleepPlanLine(id: "sleepPlanNoNaps", title: t("No more naps today"), symbol: "moon.zzz"))
+        }
+        if let bed = prediction.projectedBedtime {
+            lines.append(SleepPlanLine(id: "sleepPlanBedtime", title: t("Bedtime"), value: timeWindow(bed.windowStart, bed.windowEnd), symbol: "bed.double"))
+        }
+        return lines
+    }
+
     /// The next nap or bedtime is well past and nothing was logged (SWF-59 D3): a fact, not a time.
     func noSleepSince(_ wake: Date) -> String { t("No sleep logged since \(Self.clockTime(wake))") }
 
@@ -563,5 +608,20 @@ nonisolated struct TodayFormat: Sendable {
     func accuracy(_ minutes: Int?) -> String {
         guard let minutes else { return t("Not enough logs yet") }
         return t("±\(minutes) min")
+    }
+
+    // MARK: Settings
+
+    /// The iCloud sync row's line; nil: sync is off on this iPhone.
+    func syncStatusDetail(_ status: CloudSyncManager.Status?) -> String {
+        switch status {
+        case nil: t("Off on this iPhone")
+        case .starting: t("Checking iCloud…")
+        case .available: t("On. Changes reach every caregiver within seconds.")
+        case .noAccount: t("Sign in to iCloud to sync & share")
+        case .restricted: t("iCloud is restricted on this iPhone. Everything is saved on this iPhone.")
+        case .temporarilyUnavailable: t("iCloud is unavailable right now. Everything is saved on this iPhone.")
+        case .quotaExceeded: t("iCloud storage is full. Everything is saved on this iPhone.")
+        }
     }
 }

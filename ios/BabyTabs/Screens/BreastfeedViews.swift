@@ -153,6 +153,7 @@ struct BreastfeedView: View {
         let feeding = current && !session.isPaused
         let caption = format.sideTileCaption(running: !session.isPaused, current: current)
         let duration = format.duration(Double(minutes) * 60)
+        let label = format.sideTileLabel(side, minutes: minutes, paused: session.isPaused, current: current)
         let content = VStack(alignment: .leading, spacing: 2) {
             Text(verbatim: caption)
                 .font(Theme.Fonts.caption)
@@ -179,12 +180,11 @@ struct BreastfeedView: View {
         if feeding {
             content
                 .accessibilityElement(children: .ignore)
-                .accessibilityLabel(Text(verbatim: "\(format.sideLabel(side)), \(duration), \(caption)"))
+                .accessibilityLabel(Text(verbatim: label))
                 .accessibilityIdentifier("sideTile-\(side.rawValue)")
         } else {
             let tap: BreastfeedAction = session.isPaused ? .resume(side) : .switch
             let action = BreastfeedModel.Action.session(tap)
-            let spoken = session.isPaused ? caption : format.switchTo(side)
             Button { Task { await model.perform(tap) } } label: {
                 content
                     .overlay(alignment: .topTrailing) {
@@ -195,7 +195,7 @@ struct BreastfeedView: View {
             .buttonStyle(.plain)
             .disabled(model.pending != nil)
             .opacity(model.pending != nil && model.pending != action ? 0.6 : 1)
-            .accessibilityLabel(Text(verbatim: "\(format.sideLabel(side)), \(duration), \(spoken)"))
+            .accessibilityLabel(Text(verbatim: label))
             .accessibilityIdentifier(session.isPaused ? "sideTile-\(side.rawValue)" : "switchSideButton")
         }
     }
