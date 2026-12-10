@@ -2,6 +2,7 @@ import CloudKit
 import Foundation
 import SwiftData
 import Testing
+
 @testable import BabyTabs
 
 private func instant(_ iso: String) -> Date {
@@ -10,7 +11,9 @@ private func instant(_ iso: String) -> Date {
 
 /// Owner "Alex" with one baby, shared with caregiver "Sam", both synced.
 @MainActor
-private func sharedPair(now: Date = instant("2026-07-15T08:00:00Z")) async throws -> (cloud: InMemoryCloud, a: SyncPeer, b: SyncPeer, baby: Baby) {
+private func sharedPair(now: Date = instant("2026-07-15T08:00:00Z")) async throws -> (
+    cloud: InMemoryCloud, a: SyncPeer, b: SyncPeer, baby: Baby
+) {
     let cloud = InMemoryCloud()
     let a = try await SyncPeer("Alex", cloud: cloud, now: now)
     let baby = try a.env.seedBaby(name: "Test Baby", birthDate: "2026-06-01")
@@ -25,7 +28,9 @@ private func sharedPair(now: Date = instant("2026-07-15T08:00:00Z")) async throw
 
 @MainActor
 private func liveEvents(_ peer: SyncPeer, type: LocalEventType) throws -> [StoredEvent] {
-    try peer.store.context.fetch(FetchDescriptor<StoredEvent>()).filter { $0.type == type.rawValue && $0.deletedAt == nil }
+    try peer.store.context.fetch(FetchDescriptor<StoredEvent>()).filter {
+        $0.type == type.rawValue && $0.deletedAt == nil
+    }
 }
 
 /// AC2: two caregivers sync both ways through the transport.
@@ -282,7 +287,8 @@ struct CloudSyncConflictTests {
 
         let expected = [
             BreastSegment(side: .left, startedAt: start, endedAt: start.addingTimeInterval(300)),
-            BreastSegment(side: .right, startedAt: start.addingTimeInterval(300), endedAt: start.addingTimeInterval(600)),
+            BreastSegment(
+                side: .right, startedAt: start.addingTimeInterval(300), endedAt: start.addingTimeInterval(600)),
         ]
         for peer in [a, b] {
             let event = try #require(try liveEvents(peer, type: .breast).first)
@@ -324,10 +330,11 @@ struct CloudSyncConflictTests {
             let segments = try #require(LocalEventJSON.decode(BreastFeedPayload.self, from: event.dataJSON)?.segments)
             // Never "finished" with an open segment: the later switch keeps it running.
             #expect(event.endTime == nil)
-            #expect(segments == [
-                BreastSegment(side: .left, startedAt: start, endedAt: start.addingTimeInterval(300)),
-                BreastSegment(side: .right, startedAt: start.addingTimeInterval(400), endedAt: nil),
-            ])
+            #expect(
+                segments == [
+                    BreastSegment(side: .left, startedAt: start, endedAt: start.addingTimeInterval(300)),
+                    BreastSegment(side: .right, startedAt: start.addingTimeInterval(400), endedAt: nil),
+                ])
         }
     }
 
@@ -357,7 +364,10 @@ struct CloudSyncConflictTests {
             let segments = try #require(LocalEventJSON.decode(BreastFeedPayload.self, from: event.dataJSON)?.segments)
             #expect(event.endTime == start.addingTimeInterval(300))
             #expect(segments.allSatisfy { $0.endedAt != nil })
-            #expect(segments.last == BreastSegment(side: .right, startedAt: start.addingTimeInterval(200), endedAt: start.addingTimeInterval(300)))
+            #expect(
+                segments.last
+                    == BreastSegment(
+                        side: .right, startedAt: start.addingTimeInterval(200), endedAt: start.addingTimeInterval(300)))
         }
     }
 

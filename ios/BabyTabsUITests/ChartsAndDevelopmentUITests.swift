@@ -40,9 +40,11 @@ final class ChartsAndDevelopmentUITests: LocalUITestCase {
 
         // Sleep and Breastfeeding tabs.
         app.segmentedControls["chartsTabs"].buttons.element(boundBy: 1).tap()
-        XCTAssertTrue(app.descendants(matching: .any)["historyChart"].waitForExistence(timeout: 10), "R7: no sleep chart")
+        XCTAssertTrue(
+            app.descendants(matching: .any)["historyChart"].waitForExistence(timeout: 10), "R7: no sleep chart")
         app.segmentedControls["chartsTabs"].buttons.element(boundBy: 2).tap()
-        XCTAssertTrue(app.descendants(matching: .any)["historyChart"].waitForExistence(timeout: 10), "R7: no breastfeeding chart")
+        XCTAssertTrue(
+            app.descendants(matching: .any)["historyChart"].waitForExistence(timeout: 10), "R7: no breastfeeding chart")
         goBack(app)
 
         // R10: Development → leap 2's action moves its status on.

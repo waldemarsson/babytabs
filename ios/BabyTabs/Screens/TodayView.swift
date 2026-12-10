@@ -3,7 +3,8 @@ import SwiftUI
 /// The screens Today pushes.
 enum TodayDestination: Hashable {
     case charts, development
-    case settings, settingsAccount, settingsHousehold, settingsBabies, addBaby, editBaby(UUID)
+    case settings, settingsAccount, settingsHousehold, settingsBabies, addBaby
+    case editBaby(UUID)
 }
 
 /// The log sheets and running drawers Today presents over itself (SWF-25 D3).
@@ -77,7 +78,9 @@ struct TodayView: View {
                     }
                 case .development:
                     if let baby = store.selectedBaby {
-                        DevelopmentView(session: session, babyId: baby.id, format: DevelopmentFormat(language: format.language)) {
+                        DevelopmentView(
+                            session: session, babyId: baby.id, format: DevelopmentFormat(language: format.language)
+                        ) {
                             path.append(.editBaby(baby.id))
                         }
                     }
@@ -113,14 +116,31 @@ struct TodayView: View {
                     .fittedSheet()
             }
         }
-        .deleteConfirmation(isPresented: Binding(get: { confirmingDelete != nil }, set: { if !$0 { confirmingDelete = nil } })) {
+        .deleteConfirmation(
+            isPresented: Binding(get: { confirmingDelete != nil }, set: { if !$0 { confirmingDelete = nil } })
+        ) {
             guard let id = confirmingDelete else { return }
             Task { await store.deleteEvent(id: id) }
         }
         // One sheet at a time: opening one closes the other.
-        .onChange(of: sheet) { _, new in if new != nil { editing = nil; showingSleepPlan = false } }
-        .onChange(of: editing) { _, new in if new != nil { sheet = nil; showingSleepPlan = false } }
-        .onChange(of: showingSleepPlan) { _, new in if new { sheet = nil; editing = nil } }
+        .onChange(of: sheet) { _, new in
+            if new != nil {
+                editing = nil
+                showingSleepPlan = false
+            }
+        }
+        .onChange(of: editing) { _, new in
+            if new != nil {
+                sheet = nil
+                showingSleepPlan = false
+            }
+        }
+        .onChange(of: showingSleepPlan) { _, new in
+            if new {
+                sheet = nil
+                editing = nil
+            }
+        }
         // A drawer acts for the baby it opened on.
         .onChange(of: store.selectedBabyId) {
             sheet = nil
@@ -241,7 +261,11 @@ struct TodayView: View {
                         Task { await store.selectBaby(option.id) }
                     } label: {
                         if option.id == baby.id {
-                            Label { Text(verbatim: option.name) } icon: { Image(systemName: "checkmark") }
+                            Label {
+                                Text(verbatim: option.name)
+                            } icon: {
+                                Image(systemName: "checkmark")
+                            }
                         } else {
                             Text(verbatim: option.name)
                         }
@@ -264,7 +288,9 @@ struct TodayView: View {
         }
     }
 
-    private func glassLink(_ destination: TodayDestination, symbol: String, label: LocalizedStringKey, id: String) -> some View {
+    private func glassLink(_ destination: TodayDestination, symbol: String, label: LocalizedStringKey, id: String)
+        -> some View
+    {
         NavigationLink(value: destination) {
             Image(systemName: symbol)
                 .font(.body.weight(.semibold))
@@ -303,7 +329,8 @@ struct TodayView: View {
         StatusList(
             rows: format.statusRows(
                 model, preferences: store.preferences, isToday: isToday, now: now,
-                vitaminDLate: TodayRules.isVitaminDLate(model.vitaminD, now: now, loaded: true, preferences: store.preferences),
+                vitaminDLate: TodayRules.isVitaminDLate(
+                    model.vitaminD, now: now, loaded: true, preferences: store.preferences),
                 missedVitaminDYesterday: store.missedVitaminDYesterday, vitaminDPending: store.pendingTile == .vitaminD
             )
         )
@@ -369,13 +396,21 @@ private struct DaySwitcher: View {
                 .foregroundStyle(Theme.Colors.textPrimary)
                 .accessibilityIdentifier("dayLabel")
             Spacer()
-            Button { Task { await store.showPreviousDay() } } label: { chevron("chevron.left", disabled: false) }
-                .accessibilityLabel(Text("Previous day"))
-                .accessibilityIdentifier("previousDayButton")
-            Button { Task { await store.showNextDay() } } label: { chevron("chevron.right", disabled: store.followsToday) }
-                .disabled(store.followsToday)
-                .accessibilityLabel(Text("Next day"))
-                .accessibilityIdentifier("nextDayButton")
+            Button {
+                Task { await store.showPreviousDay() }
+            } label: {
+                chevron("chevron.left", disabled: false)
+            }
+            .accessibilityLabel(Text("Previous day"))
+            .accessibilityIdentifier("previousDayButton")
+            Button {
+                Task { await store.showNextDay() }
+            } label: {
+                chevron("chevron.right", disabled: store.followsToday)
+            }
+            .disabled(store.followsToday)
+            .accessibilityLabel(Text("Next day"))
+            .accessibilityIdentifier("nextDayButton")
         }
         .padding(.top, 2)
     }
@@ -408,9 +443,12 @@ private struct DevelopmentLine: View {
                         .layoutPriority(1)
                 }
                 if let leap = content.leap {
-                    Text(verbatim: "\(content.note == nil ? "" : "· ")\(format.leapNumbered(leap.number)) · \(format.leapTiming(daysUntilStart: leap.daysUntilStart))")
-                        .font(.subheadline)
-                        .foregroundStyle(Theme.Colors.textSecondary)
+                    Text(
+                        verbatim:
+                            "\(content.note == nil ? "" : "· ")\(format.leapNumbered(leap.number)) · \(format.leapTiming(daysUntilStart: leap.daysUntilStart))"
+                    )
+                    .font(.subheadline)
+                    .foregroundStyle(Theme.Colors.textSecondary)
                 }
                 Spacer(minLength: 0)
                 Image(systemName: "chevron.right")

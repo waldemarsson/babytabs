@@ -56,13 +56,14 @@ extension BreastSession {
         guard let eventId = active.eventId else { return nil }
         self.init(
             eventId: eventId, isActive: true, leftMinutes: active.leftMinutes, rightMinutes: active.rightMinutes,
-            currentSide: active.currentSide, currentSideStartedAt: active.currentSideStartedAt, isPaused: active.isPaused
+            currentSide: active.currentSide, currentSideStartedAt: active.currentSideStartedAt,
+            isPaused: active.isPaused
         )
     }
 }
 
-private extension TodayStore {
-    var activeBreastSession: BreastSession? {
+extension TodayStore {
+    fileprivate var activeBreastSession: BreastSession? {
         guard case .loaded(let model) = content, let active = model.activeBreastfeed else { return nil }
         return BreastSession(active)
     }

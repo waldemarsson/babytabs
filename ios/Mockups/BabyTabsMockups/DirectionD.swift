@@ -20,7 +20,8 @@ extension Sample.Kind {
 /// A diaper drawn as a shape: SF Symbols has none (the shipping app uses `humidity`).
 nonisolated struct DiaperShape: Shape {
     func path(in rect: CGRect) -> Path {
-        let w = rect.width, h = rect.height
+        let w = rect.width
+        let h = rect.height
         func p(_ x: CGFloat, _ y: CGFloat) -> CGPoint { CGPoint(x: rect.minX + x * w, y: rect.minY + y * h) }
         var path = Path()
         // Waistband straight across, sides down, leg openings curving into a narrow rounded crotch.
@@ -33,7 +34,9 @@ nonisolated struct DiaperShape: Shape {
         path.closeSubpath()
         // The fastening tabs either side of the waist.
         for x in [-0.1, 0.92] as [CGFloat] {
-            path.addRoundedRect(in: CGRect(origin: p(x, 0.2), size: CGSize(width: 0.18 * w, height: 0.16 * h)), cornerSize: CGSize(width: 0.05 * w, height: 0.05 * w))
+            path.addRoundedRect(
+                in: CGRect(origin: p(x, 0.2), size: CGSize(width: 0.18 * w, height: 0.16 * h)),
+                cornerSize: CGSize(width: 0.05 * w, height: 0.05 * w))
         }
         return path
     }
@@ -150,7 +153,8 @@ struct HybridToday: View {
     }
 
     private func tile(_ kind: Sample.Kind, _ value: String, _ meta: String) -> some View {
-        Button {} label: {
+        Button {
+        } label: {
             HStack(spacing: 10) {
                 KindIcon(kind: kind, size: 14)
                     .foregroundStyle(kind.soft)
@@ -183,7 +187,8 @@ struct HybridToday: View {
 
     private func total(_ kind: Sample.Kind, _ value: String, _ label: String) -> some View {
         VStack(spacing: 0) {
-            Text(value).font(.subheadline.weight(.bold)).monospacedDigit().foregroundStyle(kind.soft).lineLimit(1).minimumScaleFactor(0.8)
+            Text(value).font(.subheadline.weight(.bold)).monospacedDigit().foregroundStyle(kind.soft).lineLimit(1)
+                .minimumScaleFactor(0.8)
             Text(label).font(.caption2).foregroundStyle(.secondary).lineLimit(1)
         }
         .frame(maxWidth: .infinity)
@@ -208,7 +213,8 @@ struct HybridToday: View {
     /// C′'s rail: time, a colored dot on the line, what happened, who.
     private func entry(_ event: Sample.Event, live: Bool = false) -> some View {
         HStack(spacing: 10) {
-            Text(event.time).font(.footnote.weight(.medium)).monospacedDigit().foregroundStyle(.secondary).frame(width: 40, alignment: .trailing)
+            Text(event.time).font(.footnote.weight(.medium)).monospacedDigit().foregroundStyle(.secondary).frame(
+                width: 40, alignment: .trailing)
             ZStack {
                 Rectangle().fill(Color.white.opacity(0.12)).frame(width: 2)
                 KindIcon(kind: event.kind, size: 11)
@@ -226,7 +232,8 @@ struct HybridToday: View {
                     }
                 }
                 if let end = event.end {
-                    Text("until \(end)\(event.note.map { " · \($0)" } ?? "")").font(.caption2).foregroundStyle(.secondary)
+                    Text("until \(end)\(event.note.map { " · \($0)" } ?? "")").font(.caption2).foregroundStyle(
+                        .secondary)
                 }
             }
             .lineLimit(1)
@@ -242,7 +249,8 @@ struct HybridToday: View {
         GlassEffectContainer {
             HStack(spacing: 0) {
                 ForEach(Sample.Kind.allCases, id: \.self) { kind in
-                    Button {} label: {
+                    Button {
+                    } label: {
                         KindIcon(kind: kind, size: 18)
                             .foregroundStyle(kind.soft)
                             .frame(maxWidth: .infinity, minHeight: 44)

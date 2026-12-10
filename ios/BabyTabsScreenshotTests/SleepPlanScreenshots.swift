@@ -10,7 +10,8 @@ final class SleepPlanScreenshots: LocalUITestCase {
             predictionLine(app, contains: locale == "en" ? "Next nap" : "Nästa tupplur")
             shot(app, "ac8-awake-\(locale)")
             app.buttons["sleepPredictionLine"].tap()
-            XCTAssertTrue(app.descendants(matching: .any)["sleepPlanBedtime"].waitForExistence(timeout: 10), "no Sleep Plan")
+            XCTAssertTrue(
+                app.descendants(matching: .any)["sleepPlanBedtime"].waitForExistence(timeout: 10), "no Sleep Plan")
             shot(app, "ac8-sleep-plan-\(locale)")
             app.terminate()
         }
@@ -20,10 +21,13 @@ final class SleepPlanScreenshots: LocalUITestCase {
     func testNoSleepNotice() {
         for locale in ["en", "sv"] {
             let app = launch(sleep: "awake", at: "21:40", locale: locale)
-            predictionLine(app, contains: locale == "en" ? "No sleep logged since 10:15" : "Ingen sömn loggad sedan 10:15")
+            predictionLine(
+                app, contains: locale == "en" ? "No sleep logged since 10:15" : "Ingen sömn loggad sedan 10:15")
             shot(app, "swf59-ac7-notice-\(locale)")
             app.buttons["sleepPredictionLine"].tap()
-            XCTAssertTrue(app.descendants(matching: .any)["sleepPlanNoSleepSince"].waitForExistence(timeout: 10), "no notice in the Sleep Plan")
+            XCTAssertTrue(
+                app.descendants(matching: .any)["sleepPlanNoSleepSince"].waitForExistence(timeout: 10),
+                "no notice in the Sleep Plan")
             shot(app, "swf59-ac7-sleep-plan-\(locale)")
             app.terminate()
         }
@@ -37,7 +41,8 @@ final class SleepPlanScreenshots: LocalUITestCase {
         let control = app.switches["napPredictionToggle"]
         scrollTo(control, in: app)
         XCTAssertTrue(control.label.contains("Tupplursprognos"), control.label)
-        XCTAssertTrue(app.staticTexts["Visar när nästa tupplur och läggdags troligen blir. Gäller bara den här iPhonen."].exists)
+        XCTAssertTrue(
+            app.staticTexts["Visar när nästa tupplur och läggdags troligen blir. Gäller bara den här iPhonen."].exists)
         shot(app, "swf59-ac9-settings-sv")
     }
 }

@@ -26,7 +26,8 @@ final class SettingsHouseholdUITests: LocalUITestCase {
 
         // Today: only the sleep row is left, and no prediction line.
         XCTAssertTrue(app.descendants(matching: .any)["status-sleep"].waitForExistence(timeout: 10), "R9: no sleep row")
-        expectation(for: NSPredicate(format: "exists == false"), evaluatedWith: app.descendants(matching: .any)["status-feed"])
+        expectation(
+            for: NSPredicate(format: "exists == false"), evaluatedWith: app.descendants(matching: .any)["status-feed"])
         waitForExpectations(timeout: 10)
         XCTAssertFalse(app.descendants(matching: .any)["status-diaper"].exists, "R9: diaper row still shown")
         XCTAssertFalse(app.descendants(matching: .any)["status-vitaminD"].exists, "R9: vitamin D row still shown")

@@ -215,11 +215,12 @@ nonisolated enum LocalModelContainer {
     ])
 
     static func make(inMemory: Bool = false, url: URL? = nil) throws -> ModelContainer {
-        let config: ModelConfiguration = if let url {
-            ModelConfiguration(schema: schema, url: url, cloudKitDatabase: .none)
-        } else {
-            ModelConfiguration(schema: schema, isStoredInMemoryOnly: inMemory, cloudKitDatabase: .none)
-        }
+        let config: ModelConfiguration =
+            if let url {
+                ModelConfiguration(schema: schema, url: url, cloudKitDatabase: .none)
+            } else {
+                ModelConfiguration(schema: schema, isStoredInMemoryOnly: inMemory, cloudKitDatabase: .none)
+            }
         return try ModelContainer(for: schema, configurations: [config])
     }
 }

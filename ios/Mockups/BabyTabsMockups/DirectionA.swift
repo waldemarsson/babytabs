@@ -58,9 +58,12 @@ struct SystemToday: View {
                     total(.diaper, Sample.diaperTotal, Sample.diaperBreakdown)
                 }
                 .compactRow()
-                NavigationLink {} label: {
+                NavigationLink {
+                } label: {
                     Label {
-                        Text("\(Sample.weekNote) · \(Sample.weekNoteName) \(Text(verbatim: "· Leap 3 in 5 d").foregroundStyle(.secondary))")
+                        Text(
+                            "\(Sample.weekNote) · \(Sample.weekNoteName) \(Text(verbatim: "· Leap 3 in 5 d").foregroundStyle(.secondary))"
+                        )
                     } icon: {
                         Image(systemName: "sparkles").foregroundStyle(Color.sage)
                     }
@@ -72,7 +75,8 @@ struct SystemToday: View {
             Section {
                 ForEach(Sample.timeline) { event in
                     HStack(spacing: 10) {
-                        Text(event.time).monospacedDigit().foregroundStyle(.secondary).frame(width: 46, alignment: .leading)
+                        Text(event.time).monospacedDigit().foregroundStyle(.secondary).frame(
+                            width: 46, alignment: .leading)
                         icon(event.kind, size: 22)
                         Text(event.text).lineLimit(1)
                         Spacer(minLength: 4)
@@ -131,7 +135,11 @@ struct SystemToday: View {
             }
             .lineLimit(1)
         } label: {
-            Label { Text(title) } icon: { icon(kind, size: 22) }
+            Label {
+                Text(title)
+            } icon: {
+                icon(kind, size: 22)
+            }
         }
         .font(.subheadline)
         .compactRow()
@@ -146,21 +154,22 @@ struct SystemToday: View {
     }
 }
 
-private extension View {
+extension View {
     /// Tighter than the system's row padding, so ≥ 6 timeline rows clear the tab bar.
-    func compactRow() -> some View {
+    fileprivate func compactRow() -> some View {
         listRowInsets(EdgeInsets(top: 7, leading: 16, bottom: 7, trailing: 16))
     }
 }
 
 /// Settings-style rounded-square icon badges.
 private func icon(_ kind: Sample.Kind, size: CGFloat = 28) -> some View {
-    let color: Color = switch kind {
-    case .sleep: .sage
-    case .breastfeed, .bottle: .peach
-    case .diaper: .gray
-    case .vitaminD: .purple
-    }
+    let color: Color =
+        switch kind {
+        case .sleep: .sage
+        case .breastfeed, .bottle: .peach
+        case .diaper: .gray
+        case .vitaminD: .purple
+        }
     return Image(systemName: kind.symbol)
         .font(.system(size: size / 2, weight: .semibold))
         .foregroundStyle(.white)
@@ -216,12 +225,15 @@ private struct SystemBreastfeed: View {
             }
             .safeAreaInset(edge: .bottom) {
                 HStack(spacing: 12) {
-                    Button {} label: {
+                    Button {
+                    } label: {
                         Label("Pause", systemImage: "pause.fill").frame(maxWidth: .infinity, minHeight: 34)
                     }
                     .buttonStyle(.glass)
-                    Button {} label: {
-                        Label("Switch to \(Sample.feedOtherSide)", systemImage: "arrow.left.arrow.right").frame(maxWidth: .infinity, minHeight: 34)
+                    Button {
+                    } label: {
+                        Label("Switch to \(Sample.feedOtherSide)", systemImage: "arrow.left.arrow.right").frame(
+                            maxWidth: .infinity, minHeight: 34)
                     }
                     .buttonStyle(.glassProminent)
                 }

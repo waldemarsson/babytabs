@@ -13,9 +13,11 @@ final class TodayScreenshots: LocalUITestCase {
         shot(sv, "ac8-sv")
         sv.terminate()
 
-        let large = launch(locale: "sv", mode: .seedSample, extraArguments: sampleNow + [
-            "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryXXXL",
-        ])
+        let large = launch(
+            locale: "sv", mode: .seedSample,
+            extraArguments: sampleNow + [
+                "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryXXXL",
+            ])
         waitForHome(large)
         XCTAssertTrue(large.descendants(matching: .any)["status-feed"].waitForExistence(timeout: 10))
         shot(large, "ac8-sv-xxxlarge")

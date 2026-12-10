@@ -84,8 +84,8 @@ nonisolated enum Theme {
     }
 }
 
-private extension Color {
-    nonisolated init(hex: UInt32, opacity: Double = 1) {
+extension Color {
+    fileprivate nonisolated init(hex: UInt32, opacity: Double = 1) {
         self.init(
             .sRGB,
             red: Double(hex >> 16 & 0xff) / 255,

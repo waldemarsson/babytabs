@@ -1,6 +1,7 @@
 import Foundation
 import SwiftData
 import Testing
+
 @testable import BabyTabs
 
 @MainActor
@@ -32,10 +33,11 @@ struct ChartsModelTests {
         let baby = try env.seedBaby(birthDate: "2026-06-01")
         let sleepStart = APIDate.parse("2026-07-30T10:00:00Z")!
         let sleepEnd = sleepStart.addingTimeInterval(65 * 60)
-        env.store.context.insert(StoredEvent(
-            babyId: baby.id, type: LocalEventType.sleep.rawValue,
-            startTime: sleepStart, endTime: sleepEnd, createdAt: sleepStart, updatedAt: sleepEnd, dataJSON: "{}"
-        ))
+        env.store.context.insert(
+            StoredEvent(
+                babyId: baby.id, type: LocalEventType.sleep.rawValue,
+                startTime: sleepStart, endTime: sleepEnd, createdAt: sleepStart, updatedAt: sleepEnd, dataJSON: "{}"
+            ))
         try env.store.context.save()
 
         let charts = ChartsModel(session: env.session, babyId: baby.id, clock: { now })
@@ -63,10 +65,11 @@ struct ChartsModelTests {
         let baby = try env.seedBaby(birthDate: "2026-06-01")
         let sleepStart = APIDate.parse("2026-07-30T10:00:00Z")!
         let sleepEnd = sleepStart.addingTimeInterval(30 * 60)
-        env.store.context.insert(StoredEvent(
-            babyId: baby.id, type: LocalEventType.sleep.rawValue,
-            startTime: sleepStart, endTime: sleepEnd, createdAt: sleepStart, updatedAt: sleepEnd, dataJSON: "{}"
-        ))
+        env.store.context.insert(
+            StoredEvent(
+                babyId: baby.id, type: LocalEventType.sleep.rawValue,
+                startTime: sleepStart, endTime: sleepEnd, createdAt: sleepStart, updatedAt: sleepEnd, dataJSON: "{}"
+            ))
         try env.store.context.save()
 
         let charts = ChartsModel(session: env.session, babyId: baby.id, clock: { now })

@@ -106,8 +106,11 @@ struct DevelopmentView: View {
                 header("development.overview.past", id: "pastSection")
             }
         } footer: {
-            Text(verbatim: "\(format.t("development.overview.sourceNote")) \(format.t("development.overview.sourceOwnWords"))")
-                .accessibilityIdentifier("sourceNote")
+            Text(
+                verbatim:
+                    "\(format.t("development.overview.sourceNote")) \(format.t("development.overview.sourceOwnWords"))"
+            )
+            .accessibilityIdentifier("sourceNote")
         }
     }
 
@@ -163,7 +166,10 @@ struct DevelopmentView: View {
                 Spacer()
                 Text(verbatim: format.status(leap.status))
                     .font(Theme.Fonts.micro)
-                    .foregroundStyle(leap.status == .ongoing || leap.status == .inProgress ? Theme.Colors.sage : Theme.Colors.textTertiary)
+                    .foregroundStyle(
+                        leap.status == .ongoing || leap.status == .inProgress
+                            ? Theme.Colors.sage : Theme.Colors.textTertiary
+                    )
                     .accessibilityIdentifier("leapStatus-\(leap.number)")
             }
             Text(verbatim: format.leapName(leap.number))

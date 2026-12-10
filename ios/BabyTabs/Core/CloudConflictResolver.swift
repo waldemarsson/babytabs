@@ -33,7 +33,7 @@ enum CloudConflictResolver {
         return keys.allSatisfy { key in
             switch (lhs[key], rhs[key]) {
             case (nil, nil): true
-            case let (l?, r?): (l as? NSObject)?.isEqual(r) ?? false
+            case (let l?, let r?): (l as? NSObject)?.isEqual(r) ?? false
             default: false
             }
         }
@@ -79,9 +79,9 @@ enum CloudConflictResolver {
         // A pause or finish on either device (its newest segment closed) closes the merged open one.
         for payload in [localPayload, serverPayload] {
             guard let closedAt = payload.segments.last?.endedAt,
-                  let last = segments.indices.last,
-                  segments[last].endedAt == nil,
-                  segments[last].startedAt < closedAt
+                let last = segments.indices.last,
+                segments[last].endedAt == nil,
+                segments[last].startedAt < closedAt
             else { continue }
             segments[last].endedAt = closedAt
         }
@@ -91,7 +91,8 @@ enum CloudConflictResolver {
         if let first = segments.first { merged[F.startTime] = first.startedAt }
         // A segment still open (a switch or resume after the other device finished) keeps the
         // feed running; a finished feed never has an open segment.
-        let finished = (local[F.endTime] != nil || server[F.endTime] != nil) && segments.allSatisfy { $0.endedAt != nil }
+        let finished =
+            (local[F.endTime] != nil || server[F.endTime] != nil) && segments.allSatisfy { $0.endedAt != nil }
         merged[F.endTime] = finished ? segments.compactMap(\.endedAt).max() : nil
     }
 

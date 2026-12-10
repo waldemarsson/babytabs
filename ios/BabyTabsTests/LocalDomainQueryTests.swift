@@ -1,6 +1,7 @@
 import Foundation
 import SwiftData
 import Testing
+
 @testable import BabyTabs
 
 private func instant(_ iso: String) -> Date {
@@ -31,7 +32,8 @@ struct BreastRecommendationTests {
     @Test func returnsSideWithLessTimeWhenBothSidesUsed() {
         let segments = [
             BreastSegment(side: .left, startedAt: start, endedAt: start.addingTimeInterval(12 * 60)),
-            BreastSegment(side: .right, startedAt: start.addingTimeInterval(12 * 60), endedAt: start.addingTimeInterval(16 * 60)),
+            BreastSegment(
+                side: .right, startedAt: start.addingTimeInterval(12 * 60), endedAt: start.addingTimeInterval(16 * 60)),
         ]
         #expect(BreastRecommendation.recommend(segments: segments) == .right)
     }
@@ -39,7 +41,8 @@ struct BreastRecommendationTests {
     @Test func returnsOppositeOfStartingSideWhenTiedAndStartedLeft() {
         let segments = [
             BreastSegment(side: .left, startedAt: start, endedAt: start.addingTimeInterval(8 * 60)),
-            BreastSegment(side: .right, startedAt: start.addingTimeInterval(8 * 60), endedAt: start.addingTimeInterval(16 * 60)),
+            BreastSegment(
+                side: .right, startedAt: start.addingTimeInterval(8 * 60), endedAt: start.addingTimeInterval(16 * 60)),
         ]
         #expect(BreastRecommendation.recommend(segments: segments) == .right)
     }
@@ -47,7 +50,8 @@ struct BreastRecommendationTests {
     @Test func returnsOppositeOfStartingSideWhenTiedAndStartedRight() {
         let segments = [
             BreastSegment(side: .right, startedAt: start, endedAt: start.addingTimeInterval(8 * 60)),
-            BreastSegment(side: .left, startedAt: start.addingTimeInterval(8 * 60), endedAt: start.addingTimeInterval(16 * 60)),
+            BreastSegment(
+                side: .left, startedAt: start.addingTimeInterval(8 * 60), endedAt: start.addingTimeInterval(16 * 60)),
         ]
         #expect(BreastRecommendation.recommend(segments: segments) == .left)
     }
@@ -133,13 +137,14 @@ struct LocalDomainQueryTests {
         let (store, babyId) = try makeFixture(now: now)
 
         // Completed sleep from 2 days ago (latest ever)
-        store.context.insert(StoredEvent(
-            babyId: babyId,
-            type: "sleep",
-            startTime: instant("2026-07-13T10:00:00Z"),
-            endTime: instant("2026-07-13T11:30:00Z"),
-            dataJSON: "{}"
-        ))
+        store.context.insert(
+            StoredEvent(
+                babyId: babyId,
+                type: "sleep",
+                startTime: instant("2026-07-13T10:00:00Z"),
+                endTime: instant("2026-07-13T11:30:00Z"),
+                dataJSON: "{}"
+            ))
 
         // Completed breastfeed yesterday (latest feed; lastFeed.at must be endTime, not startTime)
         let bfStart = instant("2026-07-14T15:00:00Z")
@@ -148,47 +153,52 @@ struct LocalDomainQueryTests {
             BreastSegment(side: .left, startedAt: bfStart, endedAt: bfStart.addingTimeInterval(15 * 60)),
             BreastSegment(side: .right, startedAt: bfStart.addingTimeInterval(15 * 60), endedAt: bfEnd),
         ])
-        store.context.insert(StoredEvent(
-            babyId: babyId,
-            type: "breast",
-            startTime: bfStart,
-            endTime: bfEnd,
-            dataJSON: LocalEventJSON.encode(bfPayload)
-        ))
+        store.context.insert(
+            StoredEvent(
+                babyId: babyId,
+                type: "breast",
+                startTime: bfStart,
+                endTime: bfEnd,
+                dataJSON: LocalEventJSON.encode(bfPayload)
+            ))
 
         // Legacy non-empty diaper today missing `size` -> defaults to `.small`
-        store.context.insert(StoredEvent(
-            babyId: babyId,
-            type: "diaper",
-            startTime: instant("2026-07-15T06:00:00Z"),
-            endTime: instant("2026-07-15T06:00:00Z"),
-            dataJSON: #"{"pee":true,"poop":true}"#
-        ))
+        store.context.insert(
+            StoredEvent(
+                babyId: babyId,
+                type: "diaper",
+                startTime: instant("2026-07-15T06:00:00Z"),
+                endTime: instant("2026-07-15T06:00:00Z"),
+                dataJSON: #"{"pee":true,"poop":true}"#
+            ))
         // Empty diaper today
-        store.context.insert(StoredEvent(
-            babyId: babyId,
-            type: "diaper",
-            startTime: instant("2026-07-15T05:00:00Z"),
-            endTime: instant("2026-07-15T05:00:00Z"),
-            dataJSON: #"{"pee":false,"poop":false}"#
-        ))
+        store.context.insert(
+            StoredEvent(
+                babyId: babyId,
+                type: "diaper",
+                startTime: instant("2026-07-15T05:00:00Z"),
+                endTime: instant("2026-07-15T05:00:00Z"),
+                dataJSON: #"{"pee":false,"poop":false}"#
+            ))
         // Soft-deleted diaper today (excluded)
-        store.context.insert(StoredEvent(
-            babyId: babyId,
-            type: "diaper",
-            startTime: instant("2026-07-15T08:00:00Z"),
-            endTime: instant("2026-07-15T08:00:00Z"),
-            deletedAt: now,
-            dataJSON: #"{"pee":true,"poop":false,"size":"large"}"#
-        ))
+        store.context.insert(
+            StoredEvent(
+                babyId: babyId,
+                type: "diaper",
+                startTime: instant("2026-07-15T08:00:00Z"),
+                endTime: instant("2026-07-15T08:00:00Z"),
+                deletedAt: now,
+                dataJSON: #"{"pee":true,"poop":false,"size":"large"}"#
+            ))
         // Yesterday diaper (excluded from today's counts)
-        store.context.insert(StoredEvent(
-            babyId: babyId,
-            type: "diaper",
-            startTime: instant("2026-07-14T10:00:00Z"),
-            endTime: instant("2026-07-14T10:00:00Z"),
-            dataJSON: #"{"pee":true,"poop":false,"size":"large"}"#
-        ))
+        store.context.insert(
+            StoredEvent(
+                babyId: babyId,
+                type: "diaper",
+                startTime: instant("2026-07-14T10:00:00Z"),
+                endTime: instant("2026-07-14T10:00:00Z"),
+                dataJSON: #"{"pee":true,"poop":false,"size":"large"}"#
+            ))
 
         // Vitamin D today with loggedByName
         let vitDAt = instant("2026-07-15T07:00:00Z")
@@ -218,7 +228,9 @@ struct LocalDomainQueryTests {
         #expect(today.lastDiaper?.diaperType == .both)
         #expect(today.lastDiaper?.size == .small)
         #expect(today.diaperCounts == DiaperCounts(total: 2, pee: 1, poop: 1, empty: 1))
-        #expect(today.vitaminD == VitaminDSummary(eventId: vitD.id.uuidString.lowercased(), at: vitDAt, loggedByName: "Anna"))
+        #expect(
+            today.vitaminD
+                == VitaminDSummary(eventId: vitD.id.uuidString.lowercased(), at: vitDAt, loggedByName: "Anna"))
         #expect(try store.hadVitaminDYesterday(babyId: babyId, date: "2026-07-15") == false)
 
         // Add yesterday vitamin D -> hadVitaminDYesterday becomes true
@@ -248,41 +260,48 @@ struct LocalDomainQueryTests {
         let validStart = instant("2026-07-15T06:00:00Z")
         let validPayload = BreastFeedPayload(segments: [
             BreastSegment(side: .left, startedAt: validStart, endedAt: validStart.addingTimeInterval(12 * 60)),
-            BreastSegment(side: .right, startedAt: validStart.addingTimeInterval(12 * 60), endedAt: validStart.addingTimeInterval(16 * 60)),
+            BreastSegment(
+                side: .right, startedAt: validStart.addingTimeInterval(12 * 60),
+                endedAt: validStart.addingTimeInterval(16 * 60)),
         ])
-        store.context.insert(StoredEvent(
-            babyId: babyId,
-            type: "breast",
-            startTime: validStart,
-            endTime: validStart.addingTimeInterval(16 * 60),
-            dataJSON: LocalEventJSON.encode(validPayload)
-        ))
+        store.context.insert(
+            StoredEvent(
+                babyId: babyId,
+                type: "breast",
+                startTime: validStart,
+                endTime: validStart.addingTimeInterval(16 * 60),
+                dataJSON: LocalEventJSON.encode(validPayload)
+            ))
         // Newer corrupt completed row
-        store.context.insert(StoredEvent(
-            babyId: babyId,
-            type: "breast",
-            startTime: instant("2026-07-15T08:00:00Z"),
-            endTime: instant("2026-07-15T08:10:00Z"),
-            dataJSON: "not-json"
-        ))
+        store.context.insert(
+            StoredEvent(
+                babyId: babyId,
+                type: "breast",
+                startTime: instant("2026-07-15T08:00:00Z"),
+                endTime: instant("2026-07-15T08:10:00Z"),
+                dataJSON: "not-json"
+            ))
         // Newer empty-segments completed row
-        store.context.insert(StoredEvent(
-            babyId: babyId,
-            type: "breast",
-            startTime: instant("2026-07-15T09:00:00Z"),
-            endTime: instant("2026-07-15T09:05:00Z"),
-            dataJSON: #"{"segments":[]}"#
-        ))
+        store.context.insert(
+            StoredEvent(
+                babyId: babyId,
+                type: "breast",
+                startTime: instant("2026-07-15T09:00:00Z"),
+                endTime: instant("2026-07-15T09:05:00Z"),
+                dataJSON: #"{"segments":[]}"#
+            ))
         // Active (unfinished) breastfeed -> ignored
-        store.context.insert(StoredEvent(
-            babyId: babyId,
-            type: "breast",
-            startTime: instant("2026-07-15T09:30:00Z"),
-            endTime: nil,
-            dataJSON: LocalEventJSON.encode(BreastFeedPayload(segments: [
-                BreastSegment(side: .right, startedAt: instant("2026-07-15T09:30:00Z"), endedAt: nil),
-            ]))
-        ))
+        store.context.insert(
+            StoredEvent(
+                babyId: babyId,
+                type: "breast",
+                startTime: instant("2026-07-15T09:30:00Z"),
+                endTime: nil,
+                dataJSON: LocalEventJSON.encode(
+                    BreastFeedPayload(segments: [
+                        BreastSegment(side: .right, startedAt: instant("2026-07-15T09:30:00Z"), endedAt: nil)
+                    ]))
+            ))
         try store.context.save()
 
         #expect(try store.breastRecommendation(babyId: babyId) == .right)
@@ -290,7 +309,7 @@ struct LocalDomainQueryTests {
 
     @Test func timelineEventsApply24hLookbackMidnightOverlapPerSideRoundingAndExcludeWeights() throws {
         // 2026-07-15 in Stockholm: 2026-07-14T22:00:00Z .. 2026-07-15T22:00:00Z
-        let now = instant("2026-07-15T04:00:00Z") // 06:00 CEST
+        let now = instant("2026-07-15T04:00:00Z")  // 06:00 CEST
         let (store, babyId) = try makeFixture(now: now)
 
         // 1. Overnight sleep started 2026-07-14 23:00 CEST (21:00Z), ended 2026-07-15 02:00 CEST (00:00Z) -> 120m on 07-15
@@ -316,10 +335,15 @@ struct LocalDomainQueryTests {
             type: "breast",
             startTime: instant("2026-07-14T21:50:00Z"),
             endTime: instant("2026-07-14T22:15:00Z"),
-            dataJSON: LocalEventJSON.encode(BreastFeedPayload(segments: [
-                BreastSegment(side: .left, startedAt: instant("2026-07-14T21:50:00Z"), endedAt: instant("2026-07-14T21:55:00Z")),
-                BreastSegment(side: .right, startedAt: instant("2026-07-14T22:05:00Z"), endedAt: instant("2026-07-14T22:15:00Z")),
-            ]))
+            dataJSON: LocalEventJSON.encode(
+                BreastFeedPayload(segments: [
+                    BreastSegment(
+                        side: .left, startedAt: instant("2026-07-14T21:50:00Z"),
+                        endedAt: instant("2026-07-14T21:55:00Z")),
+                    BreastSegment(
+                        side: .right, startedAt: instant("2026-07-14T22:05:00Z"),
+                        endedAt: instant("2026-07-14T22:15:00Z")),
+                ]))
         )
         // 4. Bottle on 07-15 -> dayMinutes must be nil
         let bottle = StoredEvent(
@@ -343,11 +367,12 @@ struct LocalDomainQueryTests {
 
         let list = try store.events(babyId: babyId, date: "2026-07-15")
         try #require(list.count == 3)
-        #expect(list.map(\.id) == [
-            bottle.id.uuidString.lowercased(),
-            bf.id.uuidString.lowercased(),
-            overnightSleep.id.uuidString.lowercased(),
-        ])
+        #expect(
+            list.map(\.id) == [
+                bottle.id.uuidString.lowercased(),
+                bf.id.uuidString.lowercased(),
+                overnightSleep.id.uuidString.lowercased(),
+            ])
         #expect(list[0].dayMinutes == nil)
         #expect(list[1].dayMinutes == 10)
         #expect(list[2].dayMinutes == 120)
@@ -360,65 +385,77 @@ struct LocalDomainQueryTests {
 
         // Sleep starting before window's first day (2026-03-23 23:00 CET = 22:00Z) -> 2026-03-24 01:00 CET (00:00Z)
         // Contributes 60m to 2026-03-24 (via 24h lookback)
-        store.context.insert(StoredEvent(
-            babyId: babyId,
-            type: "sleep",
-            startTime: instant("2026-03-23T22:00:00Z"),
-            endTime: instant("2026-03-24T00:00:00Z"),
-            dataJSON: "{}"
-        ))
+        store.context.insert(
+            StoredEvent(
+                babyId: babyId,
+                type: "sleep",
+                startTime: instant("2026-03-23T22:00:00Z"),
+                endTime: instant("2026-03-24T00:00:00Z"),
+                dataJSON: "{}"
+            ))
         // Sleep across spring-forward DST night: 2026-03-28 23:00 CET (22:00Z) .. 2026-03-29 04:00 CEST (02:00Z)
         // 60m on 2026-03-28 (22:00Z..23:00Z), 180m on 2026-03-29 (23:00Z..02:00Z)
-        store.context.insert(StoredEvent(
-            babyId: babyId,
-            type: "sleep",
-            startTime: instant("2026-03-28T22:00:00Z"),
-            endTime: instant("2026-03-29T02:00:00Z"),
-            dataJSON: "{}"
-        ))
+        store.context.insert(
+            StoredEvent(
+                babyId: babyId,
+                type: "sleep",
+                startTime: instant("2026-03-28T22:00:00Z"),
+                endTime: instant("2026-03-29T02:00:00Z"),
+                dataJSON: "{}"
+            ))
         // Running sleep -> excluded
-        store.context.insert(StoredEvent(
-            babyId: babyId,
-            type: "sleep",
-            startTime: instant("2026-03-30T08:00:00Z"),
-            endTime: nil,
-            dataJSON: "{}"
-        ))
+        store.context.insert(
+            StoredEvent(
+                babyId: babyId,
+                type: "sleep",
+                startTime: instant("2026-03-30T08:00:00Z"),
+                endTime: nil,
+                dataJSON: "{}"
+            ))
         // Deleted sleep -> excluded
-        store.context.insert(StoredEvent(
-            babyId: babyId,
-            type: "sleep",
-            startTime: instant("2026-03-25T10:00:00Z"),
-            endTime: instant("2026-03-25T11:00:00Z"),
-            deletedAt: now,
-            dataJSON: "{}"
-        ))
+        store.context.insert(
+            StoredEvent(
+                babyId: babyId,
+                type: "sleep",
+                startTime: instant("2026-03-25T10:00:00Z"),
+                endTime: instant("2026-03-25T11:00:00Z"),
+                deletedAt: now,
+                dataJSON: "{}"
+            ))
 
         // Breastfeed with pause across midnight + two fractional sessions summed raw before rounding once:
         // Session 1: 2026-03-28 23:50 CET (22:50Z) .. 23:55 CET (5m on 03-28), pause, 00:05 CET (23:05Z) .. 00:15 CET (10m on 03-29)
-        store.context.insert(StoredEvent(
-            babyId: babyId,
-            type: "breast",
-            startTime: instant("2026-03-28T22:50:00Z"),
-            endTime: instant("2026-03-28T23:15:00Z"),
-            dataJSON: LocalEventJSON.encode(BreastFeedPayload(segments: [
-                BreastSegment(side: .left, startedAt: instant("2026-03-28T22:50:00Z"), endedAt: instant("2026-03-28T22:55:00Z")),
-                BreastSegment(side: .right, startedAt: instant("2026-03-28T23:05:00Z"), endedAt: instant("2026-03-28T23:15:00Z")),
-            ]))
-        ))
+        store.context.insert(
+            StoredEvent(
+                babyId: babyId,
+                type: "breast",
+                startTime: instant("2026-03-28T22:50:00Z"),
+                endTime: instant("2026-03-28T23:15:00Z"),
+                dataJSON: LocalEventJSON.encode(
+                    BreastFeedPayload(segments: [
+                        BreastSegment(
+                            side: .left, startedAt: instant("2026-03-28T22:50:00Z"),
+                            endedAt: instant("2026-03-28T22:55:00Z")),
+                        BreastSegment(
+                            side: .right, startedAt: instant("2026-03-28T23:05:00Z"),
+                            endedAt: instant("2026-03-28T23:15:00Z")),
+                    ]))
+            ))
         // Two 24-second (0.4 min) breastfeeds on 2026-03-26 -> sum raw = 0.8 min -> rounds once to 1 (not 0+0)
         for offset in [0.0, 3600.0] {
             let s = instant("2026-03-26T10:00:00Z").addingTimeInterval(offset)
             let e = s.addingTimeInterval(24)
-            store.context.insert(StoredEvent(
-                babyId: babyId,
-                type: "breast",
-                startTime: s,
-                endTime: e,
-                dataJSON: LocalEventJSON.encode(BreastFeedPayload(segments: [
-                    BreastSegment(side: .left, startedAt: s, endedAt: e),
-                ]))
-            ))
+            store.context.insert(
+                StoredEvent(
+                    babyId: babyId,
+                    type: "breast",
+                    startTime: s,
+                    endTime: e,
+                    dataJSON: LocalEventJSON.encode(
+                        BreastFeedPayload(segments: [
+                            BreastSegment(side: .left, startedAt: s, endedAt: e)
+                        ]))
+                ))
         }
         try store.context.save()
 

@@ -70,7 +70,9 @@ nonisolated enum LocalEventJSON {
         decoder.dateDecodingStrategy = .custom { decoder in
             let container = try decoder.singleValueContainer()
             let string = try container.decode(String.self)
-            if let date = try? Date(string, strategy: .iso8601.year().month().day().time(includingFractionalSeconds: true)) {
+            if let date = try? Date(
+                string, strategy: .iso8601.year().month().day().time(includingFractionalSeconds: true))
+            {
                 return date
             }
             if let date = try? Date(string, strategy: .iso8601) {
@@ -83,7 +85,7 @@ nonisolated enum LocalEventJSON {
 
     static func encode<T: Encodable>(_ value: T) -> String {
         guard let data = try? makeEncoder().encode(value),
-              let string = String(data: data, encoding: .utf8)
+            let string = String(data: data, encoding: .utf8)
         else { return "{}" }
         return string
     }

@@ -1,6 +1,7 @@
 import Foundation
 import SwiftData
 import Testing
+
 @testable import BabyTabs
 
 @MainActor
@@ -81,8 +82,11 @@ struct EventEditTests {
 
     @Test func vitaminDAndActiveSessionsHaveNoEditDraft() {
         let vitD = EventResponse(id: "1", startTime: baseNow, endTime: baseNow, detail: .vitaminD(drops: 5))
-        let activeSleep = EventResponse(id: "2", startTime: baseNow, endTime: nil, detail: .sleep(durationMinutes: 0, isActive: true))
-        let activeBreast = EventResponse(id: "3", startTime: baseNow, endTime: nil, detail: .breastfeed(durationMinutes: 0, leftMinutes: 0, rightMinutes: 0, isActive: true))
+        let activeSleep = EventResponse(
+            id: "2", startTime: baseNow, endTime: nil, detail: .sleep(durationMinutes: 0, isActive: true))
+        let activeBreast = EventResponse(
+            id: "3", startTime: baseNow, endTime: nil,
+            detail: .breastfeed(durationMinutes: 0, leftMinutes: 0, rightMinutes: 0, isActive: true))
         #expect(EventDraft(vitD) == nil)
         #expect(EventDraft(activeSleep) == nil)
         #expect(EventDraft(activeBreast) == nil)

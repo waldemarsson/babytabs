@@ -30,7 +30,8 @@ let headerHeight: CGFloat = 90
 func load(_ name: String) -> CGImage {
     let url = dir.appendingPathComponent(name)
     guard let source = CGImageSourceCreateWithURL(url as CFURL, nil),
-          let image = CGImageSourceCreateImageAtIndex(source, 0, nil) else {
+        let image = CGImageSourceCreateImageAtIndex(source, 0, nil)
+    else {
         FileHandle.standardError.write(Data("cannot read \(url.path)\n".utf8))
         exit(1)
     }
@@ -43,20 +44,26 @@ let cellHeight = cellWidth * CGFloat(first.height) / CGFloat(first.width)
 let width = rowLabelWidth + CGFloat(columns.count) * cellWidth + CGFloat(columns.count + 1) * gap
 let height = headerHeight + CGFloat(rows.count) * cellHeight + CGFloat(rows.count + 1) * gap
 
-let context = CGContext(data: nil, width: Int(width), height: Int(height), bitsPerComponent: 8, bytesPerRow: 0,
-                        space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)!
+let context = CGContext(
+    data: nil, width: Int(width), height: Int(height), bitsPerComponent: 8, bytesPerRow: 0,
+    space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)!
 context.setFillColor(CGColor(gray: 0.13, alpha: 1))
 context.fill(CGRect(x: 0, y: 0, width: width, height: height))
 
 /// Draws `text` with its top-left at (x, top) in a top-down coordinate space, wrapped to `maxWidth`.
-func draw(_ text: String, x: CGFloat, top: CGFloat, size: CGFloat, weight: NSFont.Weight, maxWidth: CGFloat, center: Bool = false) {
+func draw(
+    _ text: String, x: CGFloat, top: CGFloat, size: CGFloat, weight: NSFont.Weight, maxWidth: CGFloat,
+    center: Bool = false
+) {
     let style = NSMutableParagraphStyle()
     style.alignment = center ? .center : .left
-    let string = NSAttributedString(string: text, attributes: [
-        .font: NSFont.systemFont(ofSize: size, weight: weight),
-        .foregroundColor: NSColor(white: 0.95, alpha: 1),
-        .paragraphStyle: style,
-    ])
+    let string = NSAttributedString(
+        string: text,
+        attributes: [
+            .font: NSFont.systemFont(ofSize: size, weight: weight),
+            .foregroundColor: NSColor(white: 0.95, alpha: 1),
+            .paragraphStyle: style,
+        ])
     let framesetter = CTFramesetterCreateWithAttributedString(string)
     let box = CGRect(x: x, y: height - top - 400, width: maxWidth, height: 400)
     let frame = CTFramesetterCreateFrame(framesetter, CFRange(), CGPath(rect: box, transform: nil), nil)

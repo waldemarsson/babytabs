@@ -2,6 +2,7 @@ import CloudKit
 import Foundation
 import SwiftData
 import Testing
+
 @testable import BabyTabs
 
 /// Pins the lookups that moved from Swift filters to SwiftData predicates: per-baby scoping,
@@ -38,9 +39,13 @@ struct StoreLookupTests {
         let context = env.store.context
         let morning = APIDate.parse("2026-08-10T06:00:00Z")!
         // No `eventDate`: the record name's day comes from `startTime` in Stockholm time.
-        let deleted = StoredEvent(babyId: baby.id, type: "vitamind", startTime: morning, updatedAt: morning.addingTimeInterval(600), deletedAt: morning)
-        let live = StoredEvent(babyId: baby.id, type: "vitamind", startTime: morning.addingTimeInterval(60), updatedAt: morning)
-        let otherBaby = StoredEvent(babyId: other.id, type: "vitamind", startTime: morning, updatedAt: morning.addingTimeInterval(900))
+        let deleted = StoredEvent(
+            babyId: baby.id, type: "vitamind", startTime: morning, updatedAt: morning.addingTimeInterval(600),
+            deletedAt: morning)
+        let live = StoredEvent(
+            babyId: baby.id, type: "vitamind", startTime: morning.addingTimeInterval(60), updatedAt: morning)
+        let otherBaby = StoredEvent(
+            babyId: other.id, type: "vitamind", startTime: morning, updatedAt: morning.addingTimeInterval(900))
         [deleted, live, otherBaby].forEach(context.insert)
         try context.save()
 
@@ -65,7 +70,8 @@ struct StoreLookupTests {
 
         let other = StoredEvent(babyId: sleep.babyId, type: "diaper", startTime: now)
         let otherRecord = CloudRecordMapper.record(for: other, zoneID: zone)
-        peer.manager.didFetch(records: [otherRecord], deletions: [otherRecord.recordID, started.recordID], scope: .shared)
+        peer.manager.didFetch(
+            records: [otherRecord], deletions: [otherRecord.recordID, started.recordID], scope: .shared)
         #expect(try context.fetch(FetchDescriptor<StoredEvent>()).isEmpty)
     }
 

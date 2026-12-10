@@ -105,13 +105,13 @@ nonisolated enum AppTimeZone {
     private static func parse(_ date: String, function: String) throws -> DateParts {
         let invalid = InvalidDate(function: function, input: date)
         guard let match = date.wholeMatch(of: /([0-9]{4})-([0-9]{2})-([0-9]{2})/),
-              let year = Int(match.1), let month = Int(match.2), let day = Int(match.3)
+            let year = Int(match.1), let month = Int(match.2), let day = Int(match.3)
         else { throw invalid }
         let parts = DateParts(year: year, month: month, day: day)
         // Round-trip through the calendar rejects impossible parts (2026-13-45, 2026-02-30)
         // instead of rolling them over the way JS Date does.
         guard let instant = utc.date(from: DateComponents(year: year, month: month, day: day)),
-              partsOf(instant, in: utc) == parts
+            partsOf(instant, in: utc) == parts
         else { throw invalid }
         return parts
     }

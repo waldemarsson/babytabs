@@ -71,13 +71,16 @@ struct SettingsBabyFormView: View {
     var body: some View {
         GroupedList {
             if loaded {
-                BabyFormFields(today: today, name: $name, birthDate: $birthDate, dueDate: $dueDate, avatarColor: $avatarColor)
+                BabyFormFields(
+                    today: today, name: $name, birthDate: $birthDate, dueDate: $dueDate, avatarColor: $avatarColor)
                 if error != nil {
                     ErrorText(error: error).clearRow()
                 }
                 if babyId != nil {
                     Section {
-                        Button(role: .destructive) { confirmingRemove = true } label: {
+                        Button(role: .destructive) {
+                            confirmingRemove = true
+                        } label: {
                             PendingLabel(title: "Remove baby", pending: removing, tint: Theme.Colors.danger)
                         }
                         .disabled(saving || removing)
@@ -93,9 +96,11 @@ struct SettingsBabyFormView: View {
         .navigationTitle(babyId == nil ? Text("Add baby") : Text("Edit baby"))
         .toolbar {
             ToolbarItem(placement: .confirmationAction) {
-                Button(action: save) { PendingLabel(title: babyId == nil ? "Add" : "Save", pending: saving, tint: Theme.Colors.sage) }
-                    .disabled(newBaby == nil || saving || removing)
-                    .accessibilityIdentifier("saveBabyButton")
+                Button(action: save) {
+                    PendingLabel(title: babyId == nil ? "Add" : "Save", pending: saving, tint: Theme.Colors.sage)
+                }
+                .disabled(newBaby == nil || saving || removing)
+                .accessibilityIdentifier("saveBabyButton")
             }
         }
         .task { await load() }
@@ -107,7 +112,8 @@ struct SettingsBabyFormView: View {
     }
 
     private var newBaby: NewBaby? {
-        OnboardingRules.newBaby(name: name, birthDate: birthDate, dueDate: dueDate, avatarColor: avatarColor, today: today)
+        OnboardingRules.newBaby(
+            name: name, birthDate: birthDate, dueDate: dueDate, avatarColor: avatarColor, today: today)
     }
 
     private func load() async {

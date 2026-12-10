@@ -1,6 +1,7 @@
 import Foundation
 import SQLite3
 import Testing
+
 @testable import BabyTabs
 
 /// One baby's sleeps read from a backup, for the walk-forward backtest.
@@ -47,10 +48,13 @@ nonisolated enum BacktestSource {
 
         var babies: [BacktestBaby] = []
         for row in try rows(db, "SELECT Id, Name, BirthDate, DueDate FROM Babies") {
-            let sleeps = try rows(db, """
+            let sleeps = try rows(
+                db,
+                """
                 SELECT StartTime, EndTime FROM Events
                 WHERE BabyId = ? AND lower(Type) = 'sleep' AND DeletedAt IS NULL ORDER BY StartTime
-                """, binding: row[0] ?? "").compactMap { r -> SleepInterval? in
+                """, binding: row[0] ?? ""
+            ).compactMap { r -> SleepInterval? in
                 guard let start = r[0].flatMap(Int64.init) else { return nil }
                 return SleepInterval(start: date(ticks: start), end: r[1].flatMap(Int64.init).map(date(ticks:)))
             }
@@ -84,9 +88,10 @@ nonisolated enum BacktestSource {
         if let value { sqlite3_bind_text(statement, 1, value, -1, unsafeBitCast(-1, to: sqlite3_destructor_type.self)) }
         var out: [[String?]] = []
         while sqlite3_step(statement) == SQLITE_ROW {
-            out.append((0..<sqlite3_column_count(statement)).map { i in
-                sqlite3_column_text(statement, i).map { String(cString: $0) }
-            })
+            out.append(
+                (0..<sqlite3_column_count(statement)).map { i in
+                    sqlite3_column_text(statement, i).map { String(cString: $0) }
+                })
         }
         return out
     }
@@ -100,9 +105,12 @@ nonisolated enum BacktestSource {
         print("Backtest (\(source)): walk-forward nap-start MAE, last 30 days, refit per prediction")
         for baby in babies {
             guard let last = baby.sleeps.compactMap(\.end).max() else { continue }
-            let r = NapBacktest.run(sleeps: baby.sleeps, birthDate: baby.birthDate, dueDate: baby.dueDate, now: last.addingTimeInterval(60))
-            print(String(format: "  %@ · n=%d · two-process %.1f min · slot-EWMA %.1f min · static prior %.1f min",
-                         baby.name, r.count, r.engine, r.slotEWMA, r.staticPrior))
+            let r = NapBacktest.run(
+                sleeps: baby.sleeps, birthDate: baby.birthDate, dueDate: baby.dueDate, now: last.addingTimeInterval(60))
+            print(
+                String(
+                    format: "  %@ · n=%d · two-process %.1f min · slot-EWMA %.1f min · static prior %.1f min",
+                    baby.name, r.count, r.engine, r.slotEWMA, r.staticPrior))
         }
     }
 
@@ -121,7 +129,8 @@ nonisolated enum BacktestSource {
     // MARK: Loaders, on synthetic fixtures
 
     private static let lastDay = "2026-11-20"
-    private static let synthetic = SyntheticBaby.generate(.init(seed: 5, firstWake: (120, 140)), lastDay: lastDay, days: 40)
+    private static let synthetic = SyntheticBaby.generate(
+        .init(seed: 5, firstWake: (120, 140)), lastDay: lastDay, days: 40)
 
     private func tempURL(_ ext: String) -> URL {
         FileManager.default.temporaryDirectory.appendingPathComponent("backtest-\(UUID().uuidString).\(ext)")
@@ -133,20 +142,34 @@ nonisolated enum BacktestSource {
         iso.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
         let babyId = "00000000-0000-4000-8000-0000000000b1"
         var events: [[String: Any]] = Self.synthetic.map { s in
-            ["id": UUID().uuidString.lowercased(), "babyId": babyId, "type": "sleep",
-             "startTime": iso.string(from: s.start), "endTime": iso.string(from: s.end!),
-             "createdAt": iso.string(from: s.start), "updatedAt": iso.string(from: s.end!), "data": [:] as [String: Any]]
+            [
+                "id": UUID().uuidString.lowercased(), "babyId": babyId, "type": "sleep",
+                "startTime": iso.string(from: s.start), "endTime": iso.string(from: s.end!),
+                "createdAt": iso.string(from: s.start), "updatedAt": iso.string(from: s.end!),
+                "data": [:] as [String: Any],
+            ]
         }
-        events.append(["id": UUID().uuidString.lowercased(), "babyId": babyId, "type": "bottle",
-                       "startTime": iso.string(from: Self.synthetic[0].start), "createdAt": iso.string(from: Self.synthetic[0].start),
-                       "updatedAt": iso.string(from: Self.synthetic[0].start), "data": ["amountMl": 90]])
+        events.append([
+            "id": UUID().uuidString.lowercased(), "babyId": babyId, "type": "bottle",
+            "startTime": iso.string(from: Self.synthetic[0].start),
+            "createdAt": iso.string(from: Self.synthetic[0].start),
+            "updatedAt": iso.string(from: Self.synthetic[0].start), "data": ["amountMl": 90],
+        ])
         let document: [String: Any] = [
             "schemaVersion": 1,
-            "household": ["id": "00000000-0000-4000-8000-000000000001", "createdAt": "2026-06-01T08:00:00.000Z",
-                          "preferences": ["trackSleep": true, "trackFeed": true, "trackDiaper": true, "trackVitaminD": true,
-                                          "trackDevelopment": true, "vitaminDWarningEnabled": true, "vitaminDWarningHour": 14]],
-            "babies": [["id": babyId, "name": "Testbaby", "birthDate": "2026-06-01", "dueDate": "2026-06-10",
-                        "avatarColor": "sage", "createdAt": "2026-06-01T08:00:00.000Z"]],
+            "household": [
+                "id": "00000000-0000-4000-8000-000000000001", "createdAt": "2026-06-01T08:00:00.000Z",
+                "preferences": [
+                    "trackSleep": true, "trackFeed": true, "trackDiaper": true, "trackVitaminD": true,
+                    "trackDevelopment": true, "vitaminDWarningEnabled": true, "vitaminDWarningHour": 14,
+                ],
+            ],
+            "babies": [
+                [
+                    "id": babyId, "name": "Testbaby", "birthDate": "2026-06-01", "dueDate": "2026-06-10",
+                    "avatarColor": "sage", "createdAt": "2026-06-01T08:00:00.000Z",
+                ]
+            ],
             "events": events,
             "leapMarks": [] as [Any],
         ]
@@ -169,19 +192,26 @@ nonisolated enum BacktestSource {
         #expect(sqlite3_open(url.path, &db) == SQLITE_OK)
         func exec(_ sql: String) { #expect(sqlite3_exec(db, sql, nil, nil, nil) == SQLITE_OK, "\(sql)") }
         exec("PRAGMA journal_mode=WAL")
-        exec("""
+        exec(
+            """
             CREATE TABLE Babies (Id TEXT PRIMARY KEY, Name TEXT NOT NULL, BirthDate TEXT NOT NULL, DueDate TEXT NULL);
             CREATE TABLE Events (Id TEXT PRIMARY KEY, BabyId TEXT NOT NULL, Type TEXT NOT NULL, StartTime INTEGER NOT NULL,
                                  EndTime INTEGER NULL, DeletedAt INTEGER NULL);
             INSERT INTO Babies VALUES ('B1', 'Testbaby', '2026-06-01', NULL);
             """)
-        func ticks(_ date: Date) -> Int64 { 621_355_968_000_000_000 + Int64((date.timeIntervalSince1970 * 10_000_000).rounded()) }
+        func ticks(_ date: Date) -> Int64 {
+            621_355_968_000_000_000 + Int64((date.timeIntervalSince1970 * 10_000_000).rounded())
+        }
         for (i, s) in Self.synthetic.enumerated() {
             // The backend wrote "Sleep"; match it case-insensitively.
-            exec("INSERT INTO Events VALUES ('E\(i)', 'B1', '\(i.isMultiple(of: 2) ? "Sleep" : "sleep")', \(ticks(s.start)), \(ticks(s.end!)), NULL)")
+            exec(
+                "INSERT INTO Events VALUES ('E\(i)', 'B1', '\(i.isMultiple(of: 2) ? "Sleep" : "sleep")', \(ticks(s.start)), \(ticks(s.end!)), NULL)"
+            )
         }
         let first = Self.synthetic[0].start
-        exec("INSERT INTO Events VALUES ('D1', 'B1', 'sleep', \(ticks(first)), \(ticks(first.addingTimeInterval(600))), \(ticks(first)))")
+        exec(
+            "INSERT INTO Events VALUES ('D1', 'B1', 'sleep', \(ticks(first)), \(ticks(first.addingTimeInterval(600))), \(ticks(first)))"
+        )
         exec("INSERT INTO Events VALUES ('X1', 'B1', 'bottle', \(ticks(first)), NULL, NULL)")
         exec("PRAGMA wal_checkpoint(TRUNCATE)")
         sqlite3_close(db)

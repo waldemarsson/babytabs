@@ -1,5 +1,6 @@
 import Foundation
 import Testing
+
 @testable import BabyTabs
 
 /// The String Catalog compiles to one table per language; a key without an `sv` unit is missing
@@ -16,7 +17,8 @@ import Testing
     }
 
     @Test func everyEnglishKeyHasASwedishTranslation() throws {
-        let en = try keys("en"), sv = try keys("sv")
+        let en = try keys("en")
+        let sv = try keys("sv")
         #expect(!en.isEmpty)
         #expect(en.subtracting(sv).sorted() == [])
     }

@@ -62,11 +62,14 @@ nonisolated enum FeedSummary: Decodable, Sendable, Equatable {
         let container = try decoder.container(keyedBy: CodingKeys.self)
         switch try container.decode(String.self, forKey: .kind) {
         case "bottle":
-            self = .bottle(at: try container.decode(Date.self, forKey: .at), amountMl: try container.decode(Int.self, forKey: .amountMl))
+            self = .bottle(
+                at: try container.decode(Date.self, forKey: .at),
+                amountMl: try container.decode(Int.self, forKey: .amountMl))
         case "breastfeed":
             self = .breastfeed(try BreastfeedSummary(from: decoder))
         case let kind:
-            throw DecodingError.dataCorruptedError(forKey: .kind, in: container, debugDescription: "Unknown feed kind \(kind)")
+            throw DecodingError.dataCorruptedError(
+                forKey: .kind, in: container, debugDescription: "Unknown feed kind \(kind)")
         }
     }
 }
@@ -123,7 +126,9 @@ nonisolated struct EventResponse: Decodable, Sendable, Equatable {
             let c = try decoder.container(keyedBy: CodingKeys.self)
             switch try c.decode(String.self, forKey: .kind) {
             case "sleep":
-                self = .sleep(durationMinutes: try c.decode(Int.self, forKey: .durationMinutes), isActive: try c.decode(Bool.self, forKey: .isActive))
+                self = .sleep(
+                    durationMinutes: try c.decode(Int.self, forKey: .durationMinutes),
+                    isActive: try c.decode(Bool.self, forKey: .isActive))
             case "bottle":
                 self = .bottle(amountMl: try c.decode(Int.self, forKey: .amountMl))
             case "breastfeed":
@@ -134,11 +139,14 @@ nonisolated struct EventResponse: Decodable, Sendable, Equatable {
                     isActive: try c.decode(Bool.self, forKey: .isActive)
                 )
             case "diaper":
-                self = .diaper(try c.decode(DiaperType.self, forKey: .diaperType), size: try c.decodeIfPresent(DiaperSize.self, forKey: .size))
+                self = .diaper(
+                    try c.decode(DiaperType.self, forKey: .diaperType),
+                    size: try c.decodeIfPresent(DiaperSize.self, forKey: .size))
             case "vitaminD":
                 self = .vitaminD(drops: try c.decode(Int.self, forKey: .drops))
             case let kind:
-                throw DecodingError.dataCorruptedError(forKey: .kind, in: c, debugDescription: "Unknown event kind \(kind)")
+                throw DecodingError.dataCorruptedError(
+                    forKey: .kind, in: c, debugDescription: "Unknown event kind \(kind)")
             }
         }
     }
@@ -159,7 +167,8 @@ nonisolated extension EventResponse {
         loggedByName = try c.decodeIfPresent(String.self, forKey: .loggedByName)
         dayMinutes = try c.decodeIfPresent(Int.self, forKey: .dayMinutes)
         notes = try c.decodeIfPresent(String.self, forKey: .notes)
-        segments = try c.nestedContainer(keyedBy: SegmentsKey.self, forKey: .detail).decodeIfPresent([BreastSegment].self, forKey: .segments)
+        segments = try c.nestedContainer(keyedBy: SegmentsKey.self, forKey: .detail).decodeIfPresent(
+            [BreastSegment].self, forKey: .segments)
     }
 }
 

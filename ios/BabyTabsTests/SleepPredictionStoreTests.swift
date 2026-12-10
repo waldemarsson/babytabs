@@ -1,15 +1,20 @@
 import Foundation
 import SwiftData
 import Testing
+
 @testable import BabyTabs
 
 @MainActor
 struct SleepPredictionStoreTests {
     private let now = SleepFixture.at("2026-11-20", "12:00")
 
-    private func insert(_ env: LocalTestEnv, baby: UUID, type: LocalEventType = .sleep, _ start: Date, _ end: Date?, deleted: Bool = false) throws {
-        let event = StoredEvent(babyId: baby, type: type.rawValue, startTime: start, endTime: end,
-                                createdAt: start, updatedAt: start, loggedByName: "Alex", dataJSON: "{}")
+    private func insert(
+        _ env: LocalTestEnv, baby: UUID, type: LocalEventType = .sleep, _ start: Date, _ end: Date?,
+        deleted: Bool = false
+    ) throws {
+        let event = StoredEvent(
+            babyId: baby, type: type.rawValue, startTime: start, endTime: end,
+            createdAt: start, updatedAt: start, loggedByName: "Alex", dataJSON: "{}")
         if deleted { event.deletedAt = start }
         env.store.context.insert(event)
         try env.store.context.save()

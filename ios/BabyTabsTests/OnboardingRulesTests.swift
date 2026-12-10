@@ -1,11 +1,14 @@
 import Foundation
 import Testing
+
 @testable import BabyTabs
 
 private func household(babies: Int) -> Household {
-    Household(id: UUID(), inviteCode: "", babies: (0..<babies).map {
-        Baby(id: UUID(), name: "Baby \($0)", birthDate: "2026-07-01", avatarColor: .sage)
-    })
+    Household(
+        id: UUID(), inviteCode: "",
+        babies: (0..<babies).map {
+            Baby(id: UUID(), name: "Baby \($0)", birthDate: "2026-07-01", avatarColor: .sage)
+        })
 }
 
 struct RouteTests {
@@ -48,7 +51,9 @@ struct BabyDateRuleTests {
         #expect(range.upperBound == today)
     }
 
-    @Test(arguments: [("2026-12-05", FlowError.birthDateFuture), ("2027-01-01", .birthDateFuture)] as [(String, FlowError)])
+    @Test(
+        arguments: [("2026-12-05", FlowError.birthDateFuture), ("2027-01-01", .birthDateFuture)]
+            as [(String, FlowError)])
     func aFutureBirthDateIsAnError(birthDate: String, expected: FlowError) {
         #expect(OnboardingRules.birthDateError(birthDate, today: today) == expected)
     }
@@ -79,14 +84,23 @@ struct BabyDateRuleTests {
     }
 
     @Test func aClearedDueDateIsSentAsNull() {
-        let baby = OnboardingRules.newBaby(name: " Elsa ", birthDate: "2026-10-01", dueDate: nil, avatarColor: .peach, today: today)
+        let baby = OnboardingRules.newBaby(
+            name: " Elsa ", birthDate: "2026-10-01", dueDate: nil, avatarColor: .peach, today: today)
         #expect(baby == NewBaby(name: "Elsa", birthDate: "2026-10-01", dueDate: nil, avatarColor: .peach))
     }
 
     @Test func anInvalidFormBuildsNoBaby() {
-        #expect(OnboardingRules.newBaby(name: " ", birthDate: "2026-10-01", dueDate: nil, avatarColor: .sage, today: today) == nil)
-        #expect(OnboardingRules.newBaby(name: "Elsa", birthDate: "2026-12-05", dueDate: nil, avatarColor: .sage, today: today) == nil)
-        #expect(OnboardingRules.newBaby(name: "Elsa", birthDate: "2005-12-31", dueDate: nil, avatarColor: .sage, today: today) == nil)
-        #expect(OnboardingRules.newBaby(name: "Elsa", birthDate: "2026-10-01", dueDate: "2026-12-01", avatarColor: .sage, today: today) == nil)
+        #expect(
+            OnboardingRules.newBaby(name: " ", birthDate: "2026-10-01", dueDate: nil, avatarColor: .sage, today: today)
+                == nil)
+        #expect(
+            OnboardingRules.newBaby(
+                name: "Elsa", birthDate: "2026-12-05", dueDate: nil, avatarColor: .sage, today: today) == nil)
+        #expect(
+            OnboardingRules.newBaby(
+                name: "Elsa", birthDate: "2005-12-31", dueDate: nil, avatarColor: .sage, today: today) == nil)
+        #expect(
+            OnboardingRules.newBaby(
+                name: "Elsa", birthDate: "2026-10-01", dueDate: "2026-12-01", avatarColor: .sage, today: today) == nil)
     }
 }

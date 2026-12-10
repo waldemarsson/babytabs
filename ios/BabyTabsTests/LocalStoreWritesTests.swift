@@ -1,6 +1,7 @@
 import Foundation
 import SwiftData
 import Testing
+
 @testable import BabyTabs
 
 private func instant(_ iso: String) -> Date {
@@ -14,7 +15,9 @@ struct LocalStoreWritesTests {
         init(_ now: Date) { self.now = now }
     }
 
-    private func makeStore(now: Date = instant("2026-07-15T10:00:00Z"), caregiver: String? = "Martin") throws -> (store: LocalStore, clock: MutableClock) {
+    private func makeStore(now: Date = instant("2026-07-15T10:00:00Z"), caregiver: String? = "Martin") throws -> (
+        store: LocalStore, clock: MutableClock
+    ) {
         let clock = MutableClock(now)
         let container = try LocalModelContainer.make(inMemory: true)
         let store = LocalStore(container: container, caregiverName: { caregiver }, now: { clock.now })
@@ -54,16 +57,19 @@ struct LocalStoreWritesTests {
             try store.addBaby(name: "Astrid", birthDate: "2026-07-16", dueDate: nil, avatarColor: .sage)
         }
         #expect(throws: LocalStoreError.self) {
-            try store.addBaby(name: "Astrid", birthDate: "2026-06-01", dueDate: "2026-08-01", avatarColor: .sage) // 61 days
+            // 61 days
+            try store.addBaby(name: "Astrid", birthDate: "2026-06-01", dueDate: "2026-08-01", avatarColor: .sage)
         }
 
         // Post-term baby (dueDate 60 days before birthDate) is valid
-        let baby = try store.addBaby(name: "  Astrid  ", birthDate: "2026-06-01", dueDate: "2026-04-02", avatarColor: .sage)
+        let baby = try store.addBaby(
+            name: "  Astrid  ", birthDate: "2026-06-01", dueDate: "2026-04-02", avatarColor: .sage)
         #expect(baby.name == "Astrid")
         #expect(baby.dueDate == "2026-04-02")
 
         // Whole-replace update clears dueDate when nil
-        let updatedBaby = try store.updateBaby(id: baby.id, name: "Sigrid", birthDate: "2026-06-01", dueDate: nil, avatarColor: .peach)
+        let updatedBaby = try store.updateBaby(
+            id: baby.id, name: "Sigrid", birthDate: "2026-06-01", dueDate: nil, avatarColor: .peach)
         #expect(updatedBaby.name == "Sigrid")
         #expect(updatedBaby.dueDate == nil)
         #expect(updatedBaby.avatarColor == .peach)
@@ -174,15 +180,17 @@ struct LocalStoreWritesTests {
         #expect(finished.detail == .breastfeed(durationMinutes: 20, leftMinutes: 10, rightMinutes: 10, isActive: false))
 
         // Superseded older unfinished breastfeed does NOT block startBreast
-        store.context.insert(StoredEvent(
-            babyId: baby.id,
-            type: "breast",
-            startTime: instant("2026-07-14T08:00:00Z"),
-            endTime: nil,
-            dataJSON: LocalEventJSON.encode(BreastFeedPayload(segments: [
-                BreastSegment(side: .left, startedAt: instant("2026-07-14T08:00:00Z"), endedAt: nil),
-            ]))
-        ))
+        store.context.insert(
+            StoredEvent(
+                babyId: baby.id,
+                type: "breast",
+                startTime: instant("2026-07-14T08:00:00Z"),
+                endTime: nil,
+                dataJSON: LocalEventJSON.encode(
+                    BreastFeedPayload(segments: [
+                        BreastSegment(side: .left, startedAt: instant("2026-07-14T08:00:00Z"), endedAt: nil)
+                    ]))
+            ))
         try store.context.save()
 
         clock.now = instant("2026-07-15T12:00:00Z")
@@ -249,10 +257,18 @@ struct LocalStoreWritesTests {
         let baby = try store.addBaby(name: "Astrid", birthDate: "2026-06-01", avatarColor: .sage)
 
         // Out-of-bounds grams & dates rejected
-        #expect(throws: LocalStoreError.self) { try store.logWeight(babyId: baby.id, measuredOn: "2026-07-15", grams: 199) }
-        #expect(throws: LocalStoreError.self) { try store.logWeight(babyId: baby.id, measuredOn: "2026-07-15", grams: 30_001) }
-        #expect(throws: LocalStoreError.self) { try store.logWeight(babyId: baby.id, measuredOn: "2026-05-31", grams: 3500) }
-        #expect(throws: LocalStoreError.self) { try store.logWeight(babyId: baby.id, measuredOn: "2026-07-16", grams: 3500) }
+        #expect(throws: LocalStoreError.self) {
+            try store.logWeight(babyId: baby.id, measuredOn: "2026-07-15", grams: 199)
+        }
+        #expect(throws: LocalStoreError.self) {
+            try store.logWeight(babyId: baby.id, measuredOn: "2026-07-15", grams: 30_001)
+        }
+        #expect(throws: LocalStoreError.self) {
+            try store.logWeight(babyId: baby.id, measuredOn: "2026-05-31", grams: 3500)
+        }
+        #expect(throws: LocalStoreError.self) {
+            try store.logWeight(babyId: baby.id, measuredOn: "2026-07-16", grams: 3500)
+        }
 
         let w1 = try store.logWeight(babyId: baby.id, measuredOn: "2026-07-10", grams: 4200, notes: "Morning")
         let w2 = try store.logWeight(babyId: baby.id, measuredOn: "2026-06-15", grams: 3600)
@@ -304,8 +320,10 @@ struct LocalStoreWritesTests {
         let bfId = try #require(UUID(uuidString: bf.eventId))
         _ = try store.finishBreast(eventId: bfId)
         let newSegs = [
-            BreastSegment(side: .left, startedAt: instant("2026-07-15T08:00:00Z"), endedAt: instant("2026-07-15T08:12:00Z")),
-            BreastSegment(side: .right, startedAt: instant("2026-07-15T08:15:00Z"), endedAt: instant("2026-07-15T08:25:00Z")),
+            BreastSegment(
+                side: .left, startedAt: instant("2026-07-15T08:00:00Z"), endedAt: instant("2026-07-15T08:12:00Z")),
+            BreastSegment(
+                side: .right, startedAt: instant("2026-07-15T08:15:00Z"), endedAt: instant("2026-07-15T08:25:00Z")),
         ]
         let editedBf = try store.editEvent(eventId: bfId, patch: EventEditPatch(segments: newSegs))
         #expect(editedBf.startTime == instant("2026-07-15T08:00:00Z"))
@@ -317,14 +335,22 @@ struct LocalStoreWritesTests {
         }
         // Out-of-bounds segment date (before birthDate) rejected
         #expect(throws: LocalStoreError.self) {
-            try store.editEvent(eventId: bfId, patch: EventEditPatch(segments: [
-                BreastSegment(side: .left, startedAt: instant("2026-05-01T08:00:00Z"), endedAt: instant("2026-05-01T08:10:00Z")),
-            ]))
+            try store.editEvent(
+                eventId: bfId,
+                patch: EventEditPatch(segments: [
+                    BreastSegment(
+                        side: .left, startedAt: instant("2026-05-01T08:00:00Z"),
+                        endedAt: instant("2026-05-01T08:10:00Z"))
+                ]))
         }
 
         // Leap marks: bounds 1...10, upsert, ordered list, idempotent clear
-        #expect(throws: LocalStoreError.self) { try store.setLeapMark(babyId: baby.id, leapNumber: 0, mark: .inProgress) }
-        #expect(throws: LocalStoreError.self) { try store.setLeapMark(babyId: baby.id, leapNumber: 11, mark: .completed) }
+        #expect(throws: LocalStoreError.self) {
+            try store.setLeapMark(babyId: baby.id, leapNumber: 0, mark: .inProgress)
+        }
+        #expect(throws: LocalStoreError.self) {
+            try store.setLeapMark(babyId: baby.id, leapNumber: 11, mark: .completed)
+        }
         _ = try store.setLeapMark(babyId: baby.id, leapNumber: 3, mark: .inProgress)
         _ = try store.setLeapMark(babyId: baby.id, leapNumber: 1, mark: .completed)
         _ = try store.setLeapMark(babyId: baby.id, leapNumber: 3, mark: .completed)

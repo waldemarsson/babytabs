@@ -29,7 +29,9 @@ struct BreastStartButtons: View {
     private var startButtons: some View {
         ForEach(Array(model.order.enumerated()), id: \.element) { index, side in
             let primary = index == 0
-            Button { Task { await model.start(side) } } label: {
+            Button {
+                Task { await model.start(side) }
+            } label: {
                 Text(verbatim: format.startSide(side))
                     .font(primary ? Theme.Fonts.cardTitle.weight(.heavy) : Theme.Fonts.cardTitle)
                     .foregroundStyle(primary ? Theme.Colors.bg : Theme.Colors.textPrimary)
@@ -83,7 +85,9 @@ struct BreastfeedView: View {
             case .saved(let saved):
                 SavedConfirmationView(
                     title: "Feed logged",
-                    subtitle: format.savedBreastfeed(durationMinutes: saved.durationMinutes, leftMinutes: saved.leftMinutes, rightMinutes: saved.rightMinutes),
+                    subtitle: format.savedBreastfeed(
+                        durationMinutes: saved.durationMinutes, leftMinutes: saved.leftMinutes,
+                        rightMinutes: saved.rightMinutes),
                     tint: tint,
                     backToToday: { dismiss() }
                 )
@@ -107,9 +111,12 @@ struct BreastfeedView: View {
     private func running(_ session: BreastSession) -> some View {
         let totals = BreastfeedRules.totals(session, now: now)
         return VStack(spacing: 14) {
-            SheetHeader(kind: .breastfeed, title: "Breastfeeding", subtitle: Text(verbatim: format.breastfeedTotal(minutes: totals.total)))
-                .accessibilityElement(children: .combine)
-                .accessibilityIdentifier("breastfeedHeader")
+            SheetHeader(
+                kind: .breastfeed, title: "Breastfeeding",
+                subtitle: Text(verbatim: format.breastfeedTotal(minutes: totals.total))
+            )
+            .accessibilityElement(children: .combine)
+            .accessibilityIdentifier("breastfeedHeader")
             HStack(spacing: 12) {
                 sideTile(.left, session: session, minutes: totals.left)
                 sideTile(.right, session: session, minutes: totals.right)
@@ -118,26 +125,38 @@ struct BreastfeedView: View {
             ErrorText(error: model.error)
             ThirdsRow(spacing: 8) {
                 if session.isPaused {
-                    actionButton("Resume", action: .session(.resume(nil)), id: "resumeButton", prominent: false) { await model.perform(.resume(nil)) }
+                    actionButton("Resume", action: .session(.resume(nil)), id: "resumeButton", prominent: false) {
+                        await model.perform(.resume(nil))
+                    }
                 } else {
-                    actionButton("Pause", action: .session(.pause), id: "pauseButton", prominent: false) { await model.perform(.pause) }
+                    actionButton("Pause", action: .session(.pause), id: "pauseButton", prominent: false) {
+                        await model.perform(.pause)
+                    }
                 }
                 actionButton("Finish", action: .finish, id: "finishButton", prominent: true) { await model.finish() }
             }
         }
     }
 
-    private func actionButton(_ title: LocalizedStringKey, action: BreastfeedModel.Action, id: String, prominent: Bool, perform: @escaping () async -> Void) -> some View {
-        Button { Task { await perform() } } label: {
-            PendingLabel(title: title, pending: model.pending == action, tint: prominent ? Theme.Colors.bg : Theme.Colors.textPrimary)
-                .lineLimit(1)
-                .minimumScaleFactor(0.8)
-                .font(Theme.Fonts.button)
-                .foregroundStyle(prominent ? Theme.Colors.bg : Theme.Colors.textPrimary)
-                .frame(maxWidth: .infinity)
-                .padding(.vertical, 16)
-                .background(prominent ? tint : Theme.Colors.surfaceAlt, in: .capsule)
-                .contentShape(.capsule)
+    private func actionButton(
+        _ title: LocalizedStringKey, action: BreastfeedModel.Action, id: String, prominent: Bool,
+        perform: @escaping () async -> Void
+    ) -> some View {
+        Button {
+            Task { await perform() }
+        } label: {
+            PendingLabel(
+                title: title, pending: model.pending == action,
+                tint: prominent ? Theme.Colors.bg : Theme.Colors.textPrimary
+            )
+            .lineLimit(1)
+            .minimumScaleFactor(0.8)
+            .font(Theme.Fonts.button)
+            .foregroundStyle(prominent ? Theme.Colors.bg : Theme.Colors.textPrimary)
+            .frame(maxWidth: .infinity)
+            .padding(.vertical, 16)
+            .background(prominent ? tint : Theme.Colors.surfaceAlt, in: .capsule)
+            .contentShape(.capsule)
         }
         .buttonStyle(.plain)
         .disabled(model.pending != nil)
@@ -185,7 +204,9 @@ struct BreastfeedView: View {
         } else {
             let tap: BreastfeedAction = session.isPaused ? .resume(side) : .switch
             let action = BreastfeedModel.Action.session(tap)
-            Button { Task { await model.perform(tap) } } label: {
+            Button {
+                Task { await model.perform(tap) }
+            } label: {
                 content
                     .overlay(alignment: .topTrailing) {
                         if model.pending == action { ProgressView().tint(Theme.Colors.textPrimary).padding(12) }
@@ -225,6 +246,8 @@ private struct ThirdsRow: Layout {
         guard subviews.count == 2 else { return }
         let (first, second) = widths(bounds.width)
         subviews[0].place(at: bounds.origin, proposal: .init(width: first, height: bounds.height))
-        subviews[1].place(at: CGPoint(x: bounds.minX + first + spacing, y: bounds.minY), proposal: .init(width: second, height: bounds.height))
+        subviews[1].place(
+            at: CGPoint(x: bounds.minX + first + spacing, y: bounds.minY),
+            proposal: .init(width: second, height: bounds.height))
     }
 }

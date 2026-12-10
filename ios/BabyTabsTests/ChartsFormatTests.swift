@@ -1,4 +1,5 @@
 import Testing
+
 @testable import BabyTabs
 
 // The Charts copy of frontend/src/lib/i18n/locales/{en,sv}.ts `charts.*` and `formatHourAxisLabel`.

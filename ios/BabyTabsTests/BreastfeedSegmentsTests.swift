@@ -1,5 +1,6 @@
 import Foundation
 import Testing
+
 @testable import BabyTabs
 
 // Mirrors `frontend/src/lib/breastfeed-segments.test.ts` case for case. The PWA's rows are
@@ -45,7 +46,9 @@ private func validate(_ rows: [EditableSegment]) -> SegmentValidationError? { Br
     }
 
     @Test func rejectsARowWithABlankStartNamingThatRow() {
-        #expect(validate([segment(.left, "08:00", "08:20"), segment(.right, nil, "08:35")]) == SegmentValidationError(rule: .incomplete, index: 1))
+        #expect(
+            validate([segment(.left, "08:00", "08:20"), segment(.right, nil, "08:35")])
+                == SegmentValidationError(rule: .incomplete, index: 1))
     }
 
     @Test func rejectsARowWithABlankEndNamingThatRow() {
@@ -53,19 +56,26 @@ private func validate(_ rows: [EditableSegment]) -> SegmentValidationError? { Br
     }
 
     @Test func doesNotLetABlankRowMaskALaterOverlapCheck() {
-        #expect(validate([segment(.left, nil, nil), segment(.right, "08:00", "08:30")]) == SegmentValidationError(rule: .incomplete, index: 0))
+        #expect(
+            validate([segment(.left, nil, nil), segment(.right, "08:00", "08:30")])
+                == SegmentValidationError(rule: .incomplete, index: 0))
     }
 
     @Test func rejectsASegmentThatEndsBeforeItStarts() {
-        #expect(validate([segment(.left, "08:20", "08:00")]) == SegmentValidationError(rule: .endsBeforeStart, index: 0))
+        #expect(
+            validate([segment(.left, "08:20", "08:00")]) == SegmentValidationError(rule: .endsBeforeStart, index: 0))
     }
 
     @Test func rejectsOverlappingSegmentsNamingTheLaterRow() {
-        #expect(validate([segment(.left, "08:00", "08:20"), segment(.right, "08:10", "08:35")]) == SegmentValidationError(rule: .overlapping, index: 1))
+        #expect(
+            validate([segment(.left, "08:00", "08:20"), segment(.right, "08:10", "08:35")])
+                == SegmentValidationError(rule: .overlapping, index: 1))
     }
 
     @Test func rejectsSegmentsGivenOutOfOrderRatherThanSortingThem() {
-        #expect(validate([segment(.left, "09:00", "09:20"), segment(.right, "08:00", "08:30")]) == SegmentValidationError(rule: .overlapping, index: 1))
+        #expect(
+            validate([segment(.left, "09:00", "09:20"), segment(.right, "08:00", "08:30")])
+                == SegmentValidationError(rule: .overlapping, index: 1))
     }
 
     // Rule precedence matches the service.
@@ -76,18 +86,24 @@ private func validate(_ rows: [EditableSegment]) -> SegmentValidationError? { Br
     }
 
     @Test func reportsAnIncompleteRowBeforeAnInvertedOneLaterInTheList() {
-        #expect(validate([segment(.left, nil, nil), segment(.right, "09:00", "08:00")]) == SegmentValidationError(rule: .incomplete, index: 0))
+        #expect(
+            validate([segment(.left, nil, nil), segment(.right, "09:00", "08:00")])
+                == SegmentValidationError(rule: .incomplete, index: 0))
     }
 
     @Test func reportsAnInvertedRowBeforeAnOverlapItAlsoCauses() {
-        #expect(validate([segment(.left, "08:30", "08:00"), segment(.right, "08:10", "08:40")]) == SegmentValidationError(rule: .endsBeforeStart, index: 0))
+        #expect(
+            validate([segment(.left, "08:30", "08:00"), segment(.right, "08:10", "08:40")])
+                == SegmentValidationError(rule: .endsBeforeStart, index: 0))
     }
 }
 
 @Suite struct BreastfeedSegmentsSummaryTests {
     @Test func totalsMinutesPerSideAndOverall() {
-        #expect(BreastfeedSegments.summarize([segment(.left, "08:00", "08:20"), segment(.right, "08:20", "08:35")])
-            == SegmentSummary(totalMinutes: 35, leftMinutes: 20, rightMinutes: 15, startedAt: t("08:00"), endedAt: t("08:35")))
+        #expect(
+            BreastfeedSegments.summarize([segment(.left, "08:00", "08:20"), segment(.right, "08:20", "08:35")])
+                == SegmentSummary(
+                    totalMinutes: 35, leftMinutes: 20, rightMinutes: 15, startedAt: t("08:00"), endedAt: t("08:35")))
     }
 
     @Test func sumsTwoStretchesOnTheSameSide() {
@@ -113,7 +129,9 @@ private func validate(_ rows: [EditableSegment]) -> SegmentValidationError? { Br
 
     @Test func roundsOncePerSideAsTheBackendDoes() {
         // Two 30-second stretches: rounding each would give 2 (or 0); the side's summed 1.0 gives 1.
-        let summary = BreastfeedSegments.summarize([segment(.left, "08:00:00", "08:00:30"), segment(.left, "08:01:00", "08:01:30")])
+        let summary = BreastfeedSegments.summarize([
+            segment(.left, "08:00:00", "08:00:30"), segment(.left, "08:01:00", "08:01:30"),
+        ])
         #expect(summary.leftMinutes == 1)
     }
 }
@@ -157,16 +175,21 @@ private func validate(_ rows: [EditableSegment]) -> SegmentValidationError? { Br
     }
 
     @Test func convertsEachRowToTheWireShapeKeepingSideAndOrder() {
-        let request = BreastfeedSegments.toRequest([segment(.left, "08:00", "08:20"), segment(.right, "08:20", "08:35")])
-        #expect(request == [
-            BreastSegment(side: .left, startedAt: t("08:00"), endedAt: t("08:20")),
-            BreastSegment(side: .right, startedAt: t("08:20"), endedAt: t("08:35")),
+        let request = BreastfeedSegments.toRequest([
+            segment(.left, "08:00", "08:20"), segment(.right, "08:20", "08:35"),
         ])
+        #expect(
+            request == [
+                BreastSegment(side: .left, startedAt: t("08:00"), endedAt: t("08:20")),
+                BreastSegment(side: .right, startedAt: t("08:20"), endedAt: t("08:35")),
+            ])
     }
 
     // PWA `addSegment`: a blank row on the last row's side, Left on an empty list.
     @Test func aNewRowIsBlankOnTheLastRowsSide() {
-        #expect(BreastfeedSegments.adding(to: [segment(.left, "08:00", "08:20"), segment(.right, "08:20", "08:35")]).last == segment(.right, nil, nil))
+        #expect(
+            BreastfeedSegments.adding(to: [segment(.left, "08:00", "08:20"), segment(.right, "08:20", "08:35")]).last
+                == segment(.right, nil, nil))
         #expect(BreastfeedSegments.adding(to: []) == [segment(.left, nil, nil)])
     }
 }

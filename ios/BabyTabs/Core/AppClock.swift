@@ -7,7 +7,8 @@ nonisolated enum AppClock {
     static let offset: TimeInterval = {
         #if DEBUG
         if let value = UserDefaults.standard.string(forKey: "babytabs-now"),
-           let start = try? Date(value, strategy: .iso8601) {
+            let start = try? Date(value, strategy: .iso8601)
+        {
             return start.timeIntervalSinceNow
         }
         #endif

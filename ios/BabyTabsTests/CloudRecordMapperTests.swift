@@ -2,6 +2,7 @@ import CloudKit
 import Foundation
 import SwiftData
 import Testing
+
 @testable import BabyTabs
 
 @MainActor
@@ -17,7 +18,9 @@ struct CloudRecordMapperTests {
     }
 
     @Test func householdRoundTripsPreferencesTombstoneAndZone() throws {
-        let prefs = HouseholdPreferences(trackSleep: false, trackFeed: true, trackDiaper: false, trackVitaminD: true, trackDevelopment: false, vitaminDWarningEnabled: false, vitaminDWarningHour: 9)
+        let prefs = HouseholdPreferences(
+            trackSleep: false, trackFeed: true, trackDiaper: false, trackVitaminD: true, trackDevelopment: false,
+            vitaminDWarningEnabled: false, vitaminDWarningHour: 9)
         let id = UUID()
         let household = StoredHousehold(
             id: id,
@@ -82,14 +85,15 @@ struct CloudRecordMapperTests {
             BreastSegment(side: .left, startedAt: start, endedAt: start.addingTimeInterval(300)),
             BreastSegment(side: .right, startedAt: start.addingTimeInterval(300), endedAt: nil),
         ]
-        let dataJSON = switch type {
-        case "breast": LocalEventJSON.encode(BreastFeedPayload(segments: segments, recommendedStartSide: .left))
-        case "bottle": LocalEventJSON.encode(BottleFeedPayload(amountMl: 120))
-        case "diaper": LocalEventJSON.encode(DiaperPayload(pee: true, poop: false, size: .large))
-        case "weight": LocalEventJSON.encode(WeightPayload(grams: 4200))
-        case "vitamind": LocalEventJSON.encode(VitaminDPayload(drops: 5))
-        default: "{}"
-        }
+        let dataJSON =
+            switch type {
+            case "breast": LocalEventJSON.encode(BreastFeedPayload(segments: segments, recommendedStartSide: .left))
+            case "bottle": LocalEventJSON.encode(BottleFeedPayload(amountMl: 120))
+            case "diaper": LocalEventJSON.encode(DiaperPayload(pee: true, poop: false, size: .large))
+            case "weight": LocalEventJSON.encode(WeightPayload(grams: 4200))
+            case "vitamind": LocalEventJSON.encode(VitaminDPayload(drops: 5))
+            default: "{}"
+            }
         let event = StoredEvent(
             babyId: UUID(),
             type: type,
@@ -128,7 +132,9 @@ struct CloudRecordMapperTests {
     }
 
     @Test func leapMarkRoundTripsWithDeterministicName() throws {
-        let mark = StoredLeapMark(babyId: UUID(), leapNumber: 4, mark: LeapMark.completed.rawValue, markedAt: instant("2026-07-01T10:00:00Z"), markedByName: "Sam", updatedAt: instant("2026-07-01T10:00:00Z"))
+        let mark = StoredLeapMark(
+            babyId: UUID(), leapNumber: 4, mark: LeapMark.completed.rawValue, markedAt: instant("2026-07-01T10:00:00Z"),
+            markedByName: "Sam", updatedAt: instant("2026-07-01T10:00:00Z"))
         let record = CloudRecordMapper.record(for: mark, zoneID: zoneID)
         #expect(record.recordType == "BabyLeapMark")
         #expect(record.recordID.recordName == "leap-\(mark.babyId.uuidString.lowercased())-4")
@@ -147,7 +153,8 @@ struct CloudRecordMapperTests {
     @Test func vitaminDAndLeapNamesAreDeterministicAcrossDevices() {
         let babyId = UUID()
         // Two devices log offline: different local UUIDs, same baby and Stockholm day.
-        let deviceA = StoredEvent(babyId: babyId, type: "vitamind", startTime: instant("2026-07-01T06:00:00Z"), eventDate: "2026-07-01")
+        let deviceA = StoredEvent(
+            babyId: babyId, type: "vitamind", startTime: instant("2026-07-01T06:00:00Z"), eventDate: "2026-07-01")
         let deviceB = StoredEvent(babyId: babyId, type: "vitamind", startTime: instant("2026-07-01T20:00:00Z"))
         let nameA = CloudRecordMapper.recordName(for: deviceA)
         #expect(nameA == "vitamind-\(babyId.uuidString.lowercased())-2026-07-01")
@@ -158,13 +165,17 @@ struct CloudRecordMapperTests {
 
         let markA = StoredLeapMark(babyId: babyId, leapNumber: 2, mark: "completed")
         let markB = StoredLeapMark(babyId: babyId, leapNumber: 2, mark: "skipped")
-        #expect(CloudRecordMapper.record(for: markA, zoneID: zoneID).recordID == CloudRecordMapper.record(for: markB, zoneID: zoneID).recordID)
+        #expect(
+            CloudRecordMapper.record(for: markA, zoneID: zoneID).recordID
+                == CloudRecordMapper.record(for: markB, zoneID: zoneID).recordID)
     }
 
     @Test func applyingTheSameRecordTwiceUpdatesInsteadOfDuplicating() throws {
         let babyId = UUID()
-        let first = StoredEvent(babyId: babyId, type: "vitamind", startTime: instant("2026-07-01T06:00:00Z"), eventDate: "2026-07-01")
-        let second = StoredEvent(babyId: babyId, type: "vitamind", startTime: instant("2026-07-01T07:00:00Z"), eventDate: "2026-07-01")
+        let first = StoredEvent(
+            babyId: babyId, type: "vitamind", startTime: instant("2026-07-01T06:00:00Z"), eventDate: "2026-07-01")
+        let second = StoredEvent(
+            babyId: babyId, type: "vitamind", startTime: instant("2026-07-01T07:00:00Z"), eventDate: "2026-07-01")
         let context = try freshContext()
         try CloudRecordMapper.apply(CloudRecordMapper.record(for: first, zoneID: zoneID), scope: .private, to: context)
         try CloudRecordMapper.apply(CloudRecordMapper.record(for: second, zoneID: zoneID), scope: .private, to: context)
