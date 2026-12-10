@@ -139,6 +139,8 @@ jobs:
     if: needs.ios-changes.outputs.ios_unit == 'true'
     runs-on: xcode-27
     timeout-minutes: 30
+    env:
+      XCODE_VERSION: "27.2"
     concurrency:
       group: ios-${{ github.event.pull_request.number }}
       cancel-in-progress: true
@@ -146,9 +148,18 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v7
 
-      # The image defaults to 27.1; the factory builds with 27.2, so local and CI results agree.
-      - name: Select Xcode 27.2
-        run: sudo xcode-select -s /Applications/Xcode_27.2.app
+      # The image defaults to 27.1; the factory builds with XCODE_VERSION, so local and CI results
+      # agree. An image that no longer ships it keeps its default Xcode with a warning instead of
+      # failing; the simulator resolver then follows that Xcode's SDK.
+      - name: Select Xcode
+        run: |
+          xcode="/Applications/Xcode_${XCODE_VERSION}.app"
+          if [ -d "$xcode" ]; then
+            sudo xcode-select -s "$xcode"
+          else
+            echo "::warning::Xcode $XCODE_VERSION not on this image; using $(xcode-select -p) ($(xcodebuild -version | head -1))"
+          fi
+          xcodebuild -version
 
       - name: Build, then boot the simulator
         run: ios/scripts/ci-build-for-testing.sh
