@@ -35,29 +35,39 @@ a dev-only setup; the production single-container image is `docker/Dockerfile` (
 
 ## iOS app
 
-```
-# Full suite: unit + UI tests
-xcodebuild test -project ios/BabyTabs.xcodeproj -scheme BabyTabs \
-  -destination 'platform=iOS Simulator,name=iPhone 17'
+Three test plans (`ios/*.xctestplan`), picked with `-testPlan`:
 
-# Unit tests only
+```
+# BabyTabsCI (the scheme's default, what PR CI runs): unit tests + the smoke UI suite
+xcodebuild test -project ios/BabyTabs.xcodeproj -scheme BabyTabs -testPlan BabyTabsCI \
+  -destination 'platform=iOS Simulator,name=iPhone 17' -parallel-testing-enabled NO
+
+# BabyTabsUnit: unit tests only
+xcodebuild test -project ios/BabyTabs.xcodeproj -scheme BabyTabs -testPlan BabyTabsUnit \
+  -destination 'platform=iOS Simulator,name=iPhone 17' -parallel-testing-enabled NO
+
+# One smoke UI test class
 xcodebuild test -project ios/BabyTabs.xcodeproj -scheme BabyTabs \
   -destination 'platform=iOS Simulator,name=iPhone 17' \
-  -only-testing:BabyTabsTests -parallel-testing-enabled NO
+  -only-testing:BabyTabsUITests/QuickLoggingUITests -parallel-testing-enabled NO
 
-# One UI test class (or the whole UI suite with -only-testing:BabyTabsUITests)
-xcodebuild test -project ios/BabyTabs.xcodeproj -scheme BabyTabs \
-  -destination 'platform=iOS Simulator,name=iPhone 17' \
-  -only-testing:BabyTabsUITests/TrackingUITests -parallel-testing-enabled NO
+# BabyTabsScreenshots: PR screenshots (not run in CI), then export them as PNGs
+xcodebuild test -project ios/BabyTabs.xcodeproj -scheme BabyTabs -testPlan BabyTabsScreenshots \
+  -destination 'platform=iOS Simulator,name=iPhone 17' -parallel-testing-enabled NO \
+  -resultBundlePath /tmp/screens.xcresult
+xcrun xcresulttool export attachments --path /tmp/screens.xcresult --output-path /tmp/screens
 ```
 
-The UI tests (`ios/BabyTabsUITests/`) run against the app's local store and need no backend.
+The UI tests (`ios/BabyTabsUITests/`, `ios/BabyTabsScreenshotTests/`, sharing
+`ios/UITestSupport/`) run against the app's local store and need no backend.
 `-parallel-testing-enabled NO` runs them serially on the destination simulator, as CI does; with
 parallel clones a UI test's app launch can time out. When several simulators share a name, use
-`id=<UDID>` (from `xcrun simctl list devices`) instead of `name=…`. The scheme's
-Test action sets `TZ=Pacific/Auckland`, so a test that reads the device zone instead of
-`Europe/Stockholm` fails. CI's `ios` job runs the unit tests when a pull request touches `ios/` or `ci.yml`, and the UI
-tests too when it touches files they can see (gates in `.github/workflows/ci.yml`).
+`id=<UDID>` (from `xcrun simctl list devices`) instead of `name=…`. Every plan sets
+`TZ=Pacific/Auckland`, so a test that reads the device zone instead of `Europe/Stockholm` fails.
+Run the screenshot plan without `TEST_RUNNER_BABYTABS_SKIP_SCREENSHOTS=1` in the shell, or it
+captures nothing. CI's `ios` job runs `BabyTabsUnit` when a pull request touches `ios/` or
+`ci.yml`, and `BabyTabsCI` when it touches files the smoke UI tests can see (gates in
+`.github/workflows/ci.yml`).
 
 iCloud sync and caregiver sharing (CloudKit), the owner's one-time signing and schema deploy, and
 the TestFlight QA checklist, and the one-time cutover of the NAS history (`scripts/export-nas-sqlite.py` → *Import backup*) are in [`docs/cloudkit-setup.md`](./docs/cloudkit-setup.md). Tests and
