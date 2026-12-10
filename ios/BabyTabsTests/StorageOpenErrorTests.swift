@@ -1,6 +1,7 @@
 import Foundation
 import SwiftData
 import Testing
+
 @testable import BabyTabs
 
 /// SWF-64: store-open failures reduce to a category and a path-free `(domain, code)` chain.
@@ -52,17 +53,21 @@ struct StorageOpenErrorTests {
     @Test func swiftDataLoadIssueDefersToItsCause() {
         let wrapped = SwiftDataError.loadIssueModelContainer as NSError
         #expect(StorageOpenError.classify(wrapped).category == .unknown)
-        let error = cocoa(134_180, [
-            NSUnderlyingErrorKey: wrapped,
-            NSMultipleUnderlyingErrorsKey: [NSError(domain: NSCocoaErrorDomain, code: 134_100)],
-        ])
+        let error = cocoa(
+            134_180,
+            [
+                NSUnderlyingErrorKey: wrapped,
+                NSMultipleUnderlyingErrorsKey: [NSError(domain: NSCocoaErrorDomain, code: 134_100)],
+            ])
         #expect(StorageOpenError.classify(error).category == .migration)
     }
 
     @Test func readsEmbeddedSQLiteCodeAndDetailedErrors() {
         let embedded = cocoa(134_180, ["NSSQLiteErrorDomain": NSNumber(value: 11)])
         #expect(StorageOpenError.classify(embedded).category == .corrupted)
-        #expect(StorageOpenError.classify(embedded).diagnosticCode == "NSCocoaErrorDomain (134180) · NSSQLiteErrorDomain (11)")
+        #expect(
+            StorageOpenError.classify(embedded).diagnosticCode
+                == "NSCocoaErrorDomain (134180) · NSSQLiteErrorDomain (11)")
 
         let detailed = cocoa(134_080, ["NSDetailedErrors": [cocoa(NSFileReadNoPermissionError)]])
         #expect(StorageOpenError.classify(detailed).category == .fileProtection)
@@ -75,11 +80,14 @@ struct StorageOpenErrorTests {
 
     @Test func neverIncludesPathsOrDescriptions() {
         let path = "/var/mobile/Containers/Data/Application/X/Library/Application Support/default.store"
-        let error = cocoa(134_080, [
-            NSFilePathErrorKey: path,
-            NSLocalizedDescriptionKey: "Freja's store at \(path) is broken",
-            NSUnderlyingErrorKey: NSError(domain: NSPOSIXErrorDomain, code: Int(EACCES), userInfo: [NSFilePathErrorKey: path]),
-        ])
+        let error = cocoa(
+            134_080,
+            [
+                NSFilePathErrorKey: path,
+                NSLocalizedDescriptionKey: "Freja's store at \(path) is broken",
+                NSUnderlyingErrorKey: NSError(
+                    domain: NSPOSIXErrorDomain, code: Int(EACCES), userInfo: [NSFilePathErrorKey: path]),
+            ])
         let failure = StorageOpenError.classify(error)
         for text in [failure.diagnosticCode, failure.logSummary] {
             #expect(!text.contains("/"))
@@ -90,7 +98,7 @@ struct StorageOpenErrorTests {
 
     @Test func deepChainsStopAtDepthEight() {
         var error = NSError(domain: NSPOSIXErrorDomain, code: Int(ENOSPC))
-        for level in (0 ..< 20).reversed() {
+        for level in (0..<20).reversed() {
             error = NSError(domain: "Level\(level)", code: level, userInfo: [NSUnderlyingErrorKey: error])
         }
         let failure = StorageOpenError.classify(error)
@@ -101,7 +109,9 @@ struct StorageOpenErrorTests {
     @Test func repeatedEntriesAreListedOnce() {
         let inner = cocoa(134_100)
         let error = cocoa(134_080, [NSUnderlyingErrorKey: inner, NSMultipleUnderlyingErrorsKey: [inner, inner]])
-        #expect(StorageOpenError.classify(error).diagnosticCode == "NSCocoaErrorDomain (134080) · NSCocoaErrorDomain (134100)")
+        #expect(
+            StorageOpenError.classify(error).diagnosticCode
+                == "NSCocoaErrorDomain (134080) · NSCocoaErrorDomain (134100)")
     }
 
     @Test func openSucceedsInMemory() {

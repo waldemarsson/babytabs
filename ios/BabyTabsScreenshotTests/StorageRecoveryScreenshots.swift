@@ -9,8 +9,11 @@ final class StorageRecoveryScreenshots: LocalUITestCase {
     private let failAlways = ["-babytabs-simulate-store-error", "always"]
 
     private func waitForRecovery(_ app: XCUIApplication, step: String) {
-        XCTAssertTrue(app.staticTexts["storageRecoveryTitle"].waitForExistence(timeout: 10), "\(step): no recovery screen")
-        XCTAssertEqual(app.staticTexts["storageRecoveryErrorCode"].label, "com.narvallabs.babytabs.storage (1)", "\(step): wrong error code")
+        XCTAssertTrue(
+            app.staticTexts["storageRecoveryTitle"].waitForExistence(timeout: 10), "\(step): no recovery screen")
+        XCTAssertEqual(
+            app.staticTexts["storageRecoveryErrorCode"].label, "com.narvallabs.babytabs.storage (1)",
+            "\(step): wrong error code")
         XCTAssertTrue(app.buttons["storageRecoveryRetryButton"].isHittable, "\(step): Try again not reachable")
     }
 
@@ -20,7 +23,8 @@ final class StorageRecoveryScreenshots: LocalUITestCase {
         XCTAssertEqual(en.staticTexts["storageRecoveryTitle"].label, "Couldn’t open local storage")
         shot(en, "ac5-en")
         en.buttons["storageRecoveryRetryButton"].tap()
-        XCTAssertTrue(en.staticTexts["storageRecoveryRetryFailed"].waitForExistence(timeout: 10), "en: failed retry not shown")
+        XCTAssertTrue(
+            en.staticTexts["storageRecoveryRetryFailed"].waitForExistence(timeout: 10), "en: failed retry not shown")
         shot(en, "ac2-en-retry-failed")
         en.terminate()
 
@@ -33,9 +37,11 @@ final class StorageRecoveryScreenshots: LocalUITestCase {
         shot(sv, "ac2-sv-recovered-today")
         sv.terminate()
 
-        let large = launch(locale: "sv", extraArguments: [
-            "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryXXXL",
-        ] + failOnce)
+        let large = launch(
+            locale: "sv",
+            extraArguments: [
+                "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryXXXL",
+            ] + failOnce)
         waitForRecovery(large, step: "sv-xxxlarge")
         shot(large, "ac5-sv-xxxlarge")
     }

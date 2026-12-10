@@ -1,6 +1,7 @@
 import Foundation
 import SwiftData
 import Testing
+
 @testable import BabyTabs
 
 /// SWF-64: launch opens the on-disk store or stays on the recovery state until a retry succeeds.

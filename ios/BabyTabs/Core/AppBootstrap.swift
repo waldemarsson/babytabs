@@ -1,6 +1,6 @@
 import Foundation
-import Observation
 import OSLog
+import Observation
 import SwiftData
 
 /// Opens the on-disk store at launch; on failure it stays failed (never an in-memory fallback,
@@ -33,9 +33,13 @@ final class AppBootstrap {
     init(
         defaults: UserDefaults = .standard,
         openContainer: @escaping () -> Result<ModelContainer, StorageOpenError>,
-        prepareContainer: @escaping (ModelContainer, UserDefaults) -> Void = { applyDebugSeed(container: $0, defaults: $1) },
+        prepareContainer: @escaping (ModelContainer, UserDefaults) -> Void = {
+            applyDebugSeed(container: $0, defaults: $1)
+        },
         makeSession: @escaping (ModelContainer, LocalProfileStore) -> AppSession,
-        onFailure: @escaping (StorageOpenError) -> Void = { log.error("Local store failed to open: \($0.logSummary, privacy: .public)") }
+        onFailure: @escaping (StorageOpenError) -> Void = {
+            log.error("Local store failed to open: \($0.logSummary, privacy: .public)")
+        }
     ) {
         self.defaults = defaults
         self.openContainer = openContainer
@@ -43,7 +47,7 @@ final class AppBootstrap {
         self.makeSession = makeSession
         self.onFailure = onFailure
         profile = LocalProfileStore(defaults: defaults)
-        state = .failed(StorageOpenError(category: .unknown, diagnosticCode: "")) // replaced by open()
+        state = .failed(StorageOpenError(category: .unknown, diagnosticCode: ""))  // replaced by open()
         open()
     }
 

@@ -1,5 +1,5 @@
-import Foundation
 import CoreData
+import Foundation
 import SwiftData
 
 /// Why the on-disk SwiftData store could not be opened, reduced to error domains and numeric codes
@@ -44,7 +44,9 @@ nonisolated struct StorageOpenError: Error, Equatable, Sendable {
         if let swiftData = error as? SwiftDataError {
             schemaError = [.backwardMigration, .unknownSchema, .unknownDataStoreSchema].contains(swiftData)
         }
-        append(Entry(domain: ns.domain, code: ns.code, category: schemaError ? .migration : category(ns.domain, ns.code)), to: &entries)
+        append(
+            Entry(domain: ns.domain, code: ns.code, category: schemaError ? .migration : category(ns.domain, ns.code)),
+            to: &entries)
         if let sqlite = (ns.userInfo[sqliteDomain] as? NSNumber)?.intValue {
             append(Entry(domain: sqliteDomain, code: sqlite, category: category(sqliteDomain, sqlite)), to: &entries)
         }
@@ -66,7 +68,8 @@ nonisolated struct StorageOpenError: Error, Equatable, Sendable {
             case NSFileWriteOutOfSpaceError: .diskFull
             case NSFileReadNoPermissionError, NSFileWriteNoPermissionError: .fileProtection
             case NSPersistentStoreIncompatibleSchemaError, NSPersistentStoreIncompatibleVersionHashError,
-                 NSMigrationError ... NSEntityMigrationPolicyError: .migration
+                NSMigrationError...NSEntityMigrationPolicyError:
+                .migration
             case NSPersistentStoreInvalidTypeError, NSPersistentStoreTypeMismatchError: .corrupted
             default: nil
             }
@@ -79,9 +82,9 @@ nonisolated struct StorageOpenError: Error, Equatable, Sendable {
         case sqliteDomain:
             // Extended result codes keep the primary code in their low byte.
             switch code & 0xFF {
-            case 13: .diskFull // SQLITE_FULL
-            case 3, 14, 23: .fileProtection // SQLITE_PERM, SQLITE_CANTOPEN, SQLITE_AUTH
-            case 11, 26: .corrupted // SQLITE_CORRUPT, SQLITE_NOTADB
+            case 13: .diskFull  // SQLITE_FULL
+            case 3, 14, 23: .fileProtection  // SQLITE_PERM, SQLITE_CANTOPEN, SQLITE_AUTH
+            case 11, 26: .corrupted  // SQLITE_CORRUPT, SQLITE_NOTADB
             default: nil
             }
         default:
