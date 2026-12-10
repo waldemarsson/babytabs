@@ -16,13 +16,15 @@ want_runtime=${IOS_SIMULATOR_RUNTIME:-}
 want_device=${IOS_SIMULATOR_DEVICE:-}
 
 # Newest first. Several runtimes can share a version (e.g. iOS-27-2 and the device-specific
-# iOS-27-2-iPhone19-4), so the device is looked up across all runtimes of the newest version.
+# iOS-27-2-iPhone19-4), so the device is looked up across all runtimes of the newest version; the
+# general runtime (shorter identifier) comes first, so the iPhone fallback never lands on a
+# device-specific one while the general runtime has an iPhone.
 candidates=$(jq -c --arg sdk "$sdk" --arg want "$want_runtime" '
   def v: split(".") | map(tonumber);
   [.runtimes[]
     | select(.platform == "iOS" and .isAvailable and (.version | v) <= ($sdk | v))
     | select($want == "" or .identifier == $want or .version == $want)]
-  | sort_by(.version | v) | reverse' <<< "$runtimes")
+  | sort_by((.version | v | map(-.)), (.identifier | length))' <<< "$runtimes")
 
 if [ "$candidates" = "[]" ]; then
   available=$(jq -r '[.runtimes[] | select(.platform == "iOS") | "\(.identifier) (\(.version))"]
