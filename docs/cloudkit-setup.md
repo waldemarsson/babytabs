@@ -125,7 +125,7 @@ To check the script locally without touching your checkout, run it against a cop
 tmp=$(mktemp -d) && mkdir -p "$tmp/ios/BabyTabs.xcodeproj"
 cp ios/BabyTabs.xcodeproj/project.pbxproj "$tmp/ios/BabyTabs.xcodeproj/"
 CI_PRIMARY_REPOSITORY_PATH="$tmp" APPLE_TEAM_ID=ABCDE12345 ios/ci_scripts/ci_post_clone.sh
-grep -c 'DEVELOPMENT_TEAM = ABCDE12345;' "$tmp/ios/BabyTabs.xcodeproj/project.pbxproj"   # 6
+grep -c 'DEVELOPMENT_TEAM = ABCDE12345;' "$tmp/ios/BabyTabs.xcodeproj/project.pbxproj"   # 8
 ```
 
 ## TestFlight: two-iPhone QA checklist
