@@ -171,7 +171,7 @@ jobs:
           -parallel-testing-enabled NO
           -resultBundlePath ios-tests/tests.xcresult
 
-      # Holds whichever bundles were written; a build failure writes none and uploads nothing.
+      # Holds the test bundle if it was written; a build failure writes none and uploads nothing.
       - name: Upload test results
         if: failure()
         uses: actions/upload-artifact@v7

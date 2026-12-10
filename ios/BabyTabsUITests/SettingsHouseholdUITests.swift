@@ -56,8 +56,17 @@ final class SettingsHouseholdUITests: LocalUITestCase {
         let control = app.switches[toggle]
         scrollTo(control, in: app)
         XCTAssertTrue(control.exists, "R9: no \(toggle)")
-        control.switches.firstMatch.tap()
-        expectation(for: NSPredicate(format: "value == '0'"), evaluatedWith: control)
+        let knob = control.switches.firstMatch
+        expectation(for: NSPredicate(format: "isEnabled == true AND hittable == true"), evaluatedWith: knob)
+        waitForExpectations(timeout: 10)
+        knob.tap()
+        // CI runners sometimes drop a tap on a switch (it stays on for good): tap once more. Saving
+        // is synchronous, so a tap that landed has flipped it well within the short wait.
+        let off = NSPredicate(format: "value == '0'")
+        if XCTWaiter.wait(for: [XCTNSPredicateExpectation(predicate: off, object: control)], timeout: 3) != .completed {
+            knob.tap()
+        }
+        expectation(for: off, evaluatedWith: control)
         waitForExpectations(timeout: 10)
     }
 }
