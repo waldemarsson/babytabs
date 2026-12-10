@@ -79,6 +79,13 @@ change can reach:
 - Adding or editing a UI test: run its class and the classes of every screen it touches.
 - Not sure which class covers a file: run the whole `BabyTabsCI` plan.
 
+## iOS formatting
+
+Swift under `ios/` is formatted by `swift-format` (bundled with Xcode) with the root
+`.swift-format` (defaults plus 4-space indent, 120 columns, unindented `#if` bodies). Before
+committing Swift, run `xcrun swift-format format -i -r ios/`. The `ios` CI job runs
+`xcrun swift-format lint --strict -r ios/` first and fails on any finding, before it builds.
+
 ## Gotchas
 
 - Screenshotting the frontend with stubbed API responses (Playwright `page.route`): create the context with `serviceWorkers: 'block'` — the app registers its service worker in dev too, and its fetches bypass `page.route`, so the stubs never fire and the app redirects to `/login`.
@@ -93,6 +100,7 @@ change can reach:
 - iOS UI tests launch with `-babytabs-ui-test` (Debug only: no animations, no 1 Hz re-render of elapsed times, so the app goes idle) and `-babytabs-saved-delay 0.05` (the Saved confirmation returns to Today after 1 s otherwise); a test can pass a longer delay in `extraArguments` to read the confirmation.
 - iOS UI test screenshots (`shot()`) are skipped when `TEST_RUNNER_BABYTABS_SKIP_SCREENSHOTS=1`, as in CI; run locally without it to export them as evidence.
 - iOS `xcodebuild -only-testing` for a Swift Testing test needs the trailing `()` (`BabyTabsTests/SleepPredictionEngineTests/performance()`); without it 0 tests run and the command still succeeds. `-only-testing` doesn't prune `build-for-testing` either.
+- iOS CI picks its simulator with `ios/scripts/ci-resolve-simulator.sh` (newest iOS runtime the selected Xcode's SDK can run, `iPhone 17`) and its Xcode from the `ios` job's `XCODE_VERSION` (runner default with a warning when missing); run the resolver locally to see its pick, and pin with `IOS_SIMULATOR_RUNTIME` / `IOS_SIMULATOR_DEVICE`, which fail when they match nothing.
 - iOS CI: keep it to one `xcode-27` job per PR; GitHub's hosted pool abandoned most jobs (not acquired within 15 min) when a PR asked for three at once.
 - iOS XCUITest: SwiftUI `List` rows far off screen aren't in the hierarchy (not even `exists`); call `scrollTo(_:in:)` from `ios/UITestSupport/UITestSupport.swift` before querying or tapping them.
 - iOS XCUITest: log sheets and drawers close by tapping Today above them (`dismissSheet` in `ios/UITestSupport/UITestSupport.swift`); Today's elements stay in the query tree under a sheet.
