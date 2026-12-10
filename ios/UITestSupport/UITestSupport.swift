@@ -1,6 +1,7 @@
 import XCTest
 
-/// Base class for local-first XCUITests (zero Docker or backend dependency).
+/// Base class for local-first XCUITests (zero Docker or backend dependency). Compiled into both
+/// `BabyTabsUITests` (the PR smoke suite) and `BabyTabsScreenshotTests` (opt-in captures).
 @MainActor
 class LocalUITestCase: XCTestCase {
     enum LaunchMode {
@@ -45,6 +46,26 @@ class LocalUITestCase: XCTestCase {
         app.launchArguments += extraArguments
         app.launch()
         return app
+    }
+
+    /// Three weeks of seeded sleep (`-babytabs-seed-sleep-history`: naps 09:00, 12:45, 16:30; night
+    /// 19:30–06:30) on a fixed clock (`-babytabs-now`; November is CET, +01:00), then Today.
+    func launch(sleep scenario: String, at time: String, on day: String = "2026-11-20", locale: String = "en") -> XCUIApplication {
+        let app = launch(locale: locale, mode: .keepStore, extraArguments: [
+            "-babytabs-now", "\(day)T\(time):00+01:00", "-babytabs-seed-sleep-history", scenario,
+        ])
+        waitForHome(app)
+        return app
+    }
+
+    /// Today's nap prediction line, once its label contains `text`.
+    @discardableResult
+    func predictionLine(_ app: XCUIApplication, contains text: String) -> XCUIElement {
+        let line = app.buttons["sleepPredictionLine"]
+        XCTAssertTrue(line.waitForExistence(timeout: 10), "no nap prediction line")
+        expectation(for: NSPredicate(format: "label CONTAINS %@", text), evaluatedWith: line)
+        waitForExpectations(timeout: 10)
+        return line
     }
 
     /// CI skips these (`TEST_RUNNER_BABYTABS_SKIP_SCREENSHOTS=1`): nobody reads them there, and they
