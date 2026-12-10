@@ -20,7 +20,8 @@ want_device=${IOS_SIMULATOR_DEVICE:-}
 # general runtime (shorter identifier) comes first, so the iPhone fallback never lands on a
 # device-specific one while the general runtime has an iPhone.
 candidates=$(jq -c --arg sdk "$sdk" --arg want "$want_runtime" '
-  def v: split(".") | map(tonumber);
+  # Padded to three parts, so 27.2 and 27.2.0 tie and 27.2.1 sorts above 27.2.
+  def v: split(".") | map(tonumber) | [.[0] // 0, .[1] // 0, .[2] // 0];
   [.runtimes[]
     | select(.platform == "iOS" and .isAvailable and (.version | v) <= ($sdk | v))
     | select($want == "" or .identifier == $want or .version == $want)]
