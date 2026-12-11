@@ -23,6 +23,8 @@ struct SleepRefresh: View {
         case "plan-whatif": SRSleepPlan(layout: .whatIf)
         case "charts-pattern": SRCharts()
         case "charts-totals": SRCharts(scrolled: true)
+        case "settings": SRSettings()
+        case "lock-reminders": SRLockReminders()
         default: Text(verbatim: "Unknown mockup S-\(screen)")
         }
     }
