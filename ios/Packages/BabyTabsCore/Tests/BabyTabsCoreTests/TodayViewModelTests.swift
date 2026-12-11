@@ -1,7 +1,7 @@
 import Foundation
 import Testing
 
-@testable import BabyTabs
+@testable import BabyTabsCore
 
 // Ports frontend/src/lib/today-view-model.test.ts case by case; each test names its TS `it(...)`.
 // Cases about the PWA's two sections (today + yesterday) are adapted to the app's single selected

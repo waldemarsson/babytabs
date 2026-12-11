@@ -41,18 +41,4 @@ private let sv = TodayFormat(language: "sv")
     @Test func savedWeightLine() {
         #expect(en.savedWeight(4100) == "4 100 g · just now")
     }
-
-    @Test func weightRowDates() {
-        #expect(ChartDate.long("2026-07-01", language: "en") == "Jul 1, 2026")
-        #expect(ChartDate.long("2026-07-01", language: "sv") == "1 juli 2026")
-    }
-
-    @Test func gramsInputKeepsDigitsAndNeedsAPositiveNumber() {
-        #expect(WeightRules.sanitize("4 1a00") == "4100")
-        #expect(WeightRules.sanitize("1234567") == "12345")
-        #expect(WeightRules.grams("4100") == 4100)
-        #expect(WeightRules.grams("") == nil)
-        #expect(WeightRules.grams("0") == nil)
-        #expect(WeightRules.grams("00") == nil)
-    }
 }

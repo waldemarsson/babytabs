@@ -1,7 +1,7 @@
 import Foundation
 import Testing
 
-@testable import BabyTabs
+@testable import BabyTabsCore
 
 private func household(babies: Int) -> Household {
     Household(

@@ -1,6 +1,6 @@
 import Foundation
 
-@testable import BabyTabs
+@testable import BabyTabsCore
 
 /// Builds Stockholm-local sleep logs for prediction tests.
 nonisolated enum SleepFixture {

@@ -1,7 +1,7 @@
 import Foundation
 import Testing
 
-@testable import BabyTabs
+@testable import BabyTabsCore
 
 // Ports frontend/src/lib/weight-chart.test.ts, one test per `it`. The PWA asserts pixel positions;
 // here the same rules show up as fractions of the plot (spec D2). The scheme runs in

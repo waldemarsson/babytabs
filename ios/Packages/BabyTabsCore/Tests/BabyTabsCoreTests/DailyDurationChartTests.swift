@@ -1,7 +1,7 @@
 import Foundation
 import Testing
 
-@testable import BabyTabs
+@testable import BabyTabsCore
 
 // Ports frontend/src/lib/daily-duration-chart.test.ts, one test per `it`. Bars sit on a categorical
 // x-axis (one even slot per day), so the PWA's pixel slot assertions become bar order and count

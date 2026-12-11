@@ -1,7 +1,7 @@
 import Foundation
 import Testing
 
-@testable import BabyTabs
+@testable import BabyTabsCore
 
 private let today = "2026-11-20"
 private let birth = "2026-06-01"

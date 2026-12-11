@@ -1,19 +1,22 @@
 import Foundation
 import Testing
 
-@testable import BabyTabs
+@testable import BabyTabsCore
 
 // Ports frontend/src/lib/app-timezone.test.ts and the DayRange/ToAppDate cases of
 // backend/BabyTabs.Domain.Tests/AppTimeZoneTests.cs. The scheme's Test action pins TZ to
 // Pacific/Auckland (10–12 h ahead of Stockholm), so a helper that reads the device zone lands on a
-// different calendar date instead of a plausible wrong hour.
+// different calendar date instead of a plausible wrong hour. `swift test` doesn't read the scheme:
+// CI sets TZ=Pacific/Auckland itself, and the zone check runs only under CI so a plain local run
+// passes in any zone (BabyTabsTests keeps the unconditional check for the Xcode test plans).
 
 private func instant(_ iso: String) -> Date {
     try! Date(iso, strategy: .iso8601)
 }
 
 struct TestHarnessZone {
-    @Test func processZoneIsAuckland() {
+    @Test(.enabled(if: ProcessInfo.processInfo.environment["CI"] != nil))
+    func processZoneIsAuckland() {
         #expect(TimeZone.current.identifier == "Pacific/Auckland")
     }
 }
@@ -224,5 +227,59 @@ struct DayRangeTests {
 struct AppTimeZoneIdTests {
     @Test func isTheStockholmIanaId() {
         #expect(AppTimeZone.id == "Europe/Stockholm")
+    }
+}
+
+struct AppTimeZoneSplitTests {
+    @Test func overlapWithDayHandlesSpringForward23HourDay() throws {
+        // 2026-03-29 in Stockholm is 23 hours: 2026-03-28T23:00:00Z .. 2026-03-29T22:00:00Z
+        let overlap = try AppTimeZone.overlapWithDay(
+            "2026-03-29",
+            start: instant("2026-03-28T22:00:00Z"),
+            end: instant("2026-03-30T00:00:00Z")
+        )
+        #expect(overlap == 23 * 3600)
+    }
+
+    @Test func overlapWithDayHandlesFallBack25HourDay() throws {
+        // 2026-10-25 in Stockholm is 25 hours: 2026-10-24T22:00:00Z .. 2026-10-25T23:00:00Z
+        let overlap = try AppTimeZone.overlapWithDay(
+            "2026-10-25",
+            start: instant("2026-10-24T20:00:00Z"),
+            end: instant("2026-10-26T00:00:00Z")
+        )
+        #expect(overlap == 25 * 3600)
+    }
+
+    @Test func splitByDaySplitsOvernightAcrossDSTBoundaries() throws {
+        // Spring forward: 2026-03-28 23:30 CET (22:30Z) to 2026-03-29 03:30 CEST (01:30Z) = 3 hours total:
+        // 30m on 2026-03-28 (22:30Z..23:00Z) and 150m on 2026-03-29 (23:00Z..01:30Z)
+        let spring = AppTimeZone.splitByDay(
+            start: instant("2026-03-28T22:30:00Z"),
+            end: instant("2026-03-29T01:30:00Z")
+        )
+        try #require(spring.count == 2)
+        #expect(spring[0].date == "2026-03-28")
+        #expect(spring[0].duration == 30 * 60)
+        #expect(spring[1].date == "2026-03-29")
+        #expect(spring[1].duration == 150 * 60)
+
+        // Fall back: 2026-10-24 23:30 CEST (21:30Z) to 2026-10-25 03:30 CET (02:30Z) = 5 hours total:
+        // 30m on 2026-10-24 (21:30Z..22:00Z) and 270m on 2026-10-25 (22:00Z..02:30Z)
+        let fall = AppTimeZone.splitByDay(
+            start: instant("2026-10-24T21:30:00Z"),
+            end: instant("2026-10-25T02:30:00Z")
+        )
+        try #require(fall.count == 2)
+        #expect(fall[0].date == "2026-10-24")
+        #expect(fall[0].duration == 30 * 60)
+        #expect(fall[1].date == "2026-10-25")
+        #expect(fall[1].duration == 270 * 60)
+    }
+
+    @Test func splitByDayReturnsEmptyWhenEndNotAfterStart() {
+        let t = instant("2026-07-15T10:00:00Z")
+        #expect(AppTimeZone.splitByDay(start: t, end: t).isEmpty)
+        #expect(AppTimeZone.splitByDay(start: t, end: t.addingTimeInterval(-60)).isEmpty)
     }
 }

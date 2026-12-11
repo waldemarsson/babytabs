@@ -2,7 +2,7 @@ import Foundation
 import SQLite3
 import Testing
 
-@testable import BabyTabs
+@testable import BabyTabsCore
 
 /// One baby's sleeps read from a backup, for the walk-forward backtest.
 nonisolated struct BacktestBaby {
@@ -18,7 +18,7 @@ nonisolated enum BacktestSource {
 
     /// The `schemaVersion: 1` JSON `scripts/export-nas-sqlite.py` writes (deleted rows already dropped).
     static func json(at url: URL) throws -> [BacktestBaby] {
-        let document = try BackupImporter.decode(Data(contentsOf: url))
+        let document = try BackupDocument.decode(Data(contentsOf: url))
         return document.babies.map { baby in
             BacktestBaby(
                 name: baby.name, birthDate: baby.birthDate, dueDate: baby.dueDate,

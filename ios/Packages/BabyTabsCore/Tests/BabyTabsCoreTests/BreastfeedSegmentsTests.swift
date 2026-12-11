@@ -1,7 +1,7 @@
 import Foundation
 import Testing
 
-@testable import BabyTabs
+@testable import BabyTabsCore
 
 // Mirrors `frontend/src/lib/breastfeed-segments.test.ts` case for case. The PWA's rows are
 // `datetime-local` strings, so its "unparseable timestamp" cases have no Swift counterpart: a row's

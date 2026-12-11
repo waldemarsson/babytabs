@@ -1,7 +1,7 @@
 import Foundation
 import Testing
 
-@testable import BabyTabs
+@testable import BabyTabsCore
 
 // AC1: a case-by-case port of `frontend/src/lib/leap-schedule.test.ts`.
 
