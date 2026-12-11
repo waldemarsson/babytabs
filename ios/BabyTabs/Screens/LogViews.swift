@@ -144,7 +144,7 @@ struct RunningSleepView: View {
     let format: TodayFormat
 
     @State private var model: RunningSleepModel
-    @State private var now = Date()
+    @State private var now = AppClock.now()
     @State private var chipTaps = 0
     @Environment(\.dismiss) private var dismiss
 
@@ -178,7 +178,7 @@ struct RunningSleepView: View {
         .task {
             while !AppClock.isUITest, !Task.isCancelled {
                 try? await Task.sleep(for: .seconds(1))
-                now = Date()
+                now = AppClock.now()
             }
         }
         .sensoryFeedback(.selection, trigger: chipTaps)
@@ -234,6 +234,7 @@ struct RunningSleepView: View {
                 startedLabel(startedAt)
                 chips
             }
+            .frame(maxWidth: .infinity, alignment: .leading)
         }
         .padding(.horizontal, 12)
         .padding(.vertical, 10)
@@ -437,7 +438,8 @@ struct PastSleepView: View {
             Text(label).font(Theme.Fonts.secondary).foregroundStyle(palette.textPrimary)
         }
         .datePickerStyle(.compact)
-        // Clock times are Stockholm's everywhere in the app.
+        // Clock times are Stockholm's, on a 24-hour clock, everywhere in the app.
+        .environment(\.locale, Locale(identifier: format.language == "sv" ? "sv_SE" : "en_GB"))
         .environment(\.timeZone, TimeZone(identifier: AppTimeZone.id)!)
         .disabled(model.pending)
         .padding(.horizontal, 12)

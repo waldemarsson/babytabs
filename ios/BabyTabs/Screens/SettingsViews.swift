@@ -138,6 +138,7 @@ private struct NightModeSection: View {
             Text(title)
         }
         .environment(\.timeZone, TimeZone(identifier: AppTimeZone.id)!)
+        .environment(\.locale, Locale(identifier: profile.language.code == "sv" ? "sv_SE" : "en_GB"))
         .accessibilityIdentifier(id)
     }
 }
