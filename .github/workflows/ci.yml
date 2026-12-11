@@ -107,9 +107,9 @@ jobs:
   # Gates the macOS job below and picks its test plan, so UI tests run only for the iOS changes that
   # can affect them. `if:`s rather than a workflow `paths` filter, which would gate backend and
   # frontend too. ios_unit: anything under ios/ or .swift-format. ios_ui: only what the smoke UI
-  # tests can see (the app, its Info.plist and project, the UI tests and their shared support, the
-  # test plans, the fixtures they import, CI scripts), so a unit-test-, screenshot-test- or
-  # schema-only PR skips them.
+  # tests can see (the app, its Info.plist and project, BabyTabsCore's sources, the UI tests and
+  # their shared support, the test plans, the fixtures they import, CI scripts), so a unit-test-,
+  # screenshot-test- or schema-only PR skips them.
   ios-changes:
     runs-on: ubuntu-latest
     outputs:
@@ -131,7 +131,7 @@ jobs:
           changed=$(git diff --name-only "$BASE_SHA...$HEAD_SHA")
           gate() { grep -qE "$1" <<< "$changed" && echo true || echo false; }
           echo "ios_unit=$(gate '^(ios/|\.swift-format$|\.github/workflows/ci\.yml$)')" >> "$GITHUB_OUTPUT"
-          echo "ios_ui=$(gate '^(ios/(BabyTabs|BabyTabsUITests|UITestSupport|BabyTabs\.xcodeproj|BabyTabsTests/Fixtures|scripts)/|ios/[^/]+\.xctestplan$|\.github/workflows/ci\.yml$)')" >> "$GITHUB_OUTPUT"
+          echo "ios_ui=$(gate '^(ios/(BabyTabs|BabyTabsUITests|UITestSupport|BabyTabs\.xcodeproj|BabyTabsTests/Fixtures|scripts)/|ios/Packages/BabyTabsCore/(Package\.swift$|Sources/)|ios/[^/]+\.xctestplan$|\.github/workflows/ci\.yml$)')" >> "$GITHUB_OUTPUT"
 
   # One macOS job: GitHub's hosted xcode-27 pool abandoned most jobs when a PR asked for three at
   # once (not acquired within 15 min), so unit and UI tests share a runner and a simulator.
@@ -166,6 +166,14 @@ jobs:
       # .swift-format; fix locally with `xcrun swift-format format -i -r ios/`.
       - name: Lint Swift formatting
         run: xcrun swift-format lint --strict -r ios/
+
+      # The pure domain package on macOS: its tests fail in seconds, before the simulator boots.
+      # TZ like the Xcode test plans, so code that leaks the device zone fails here too.
+      - name: Run BabyTabsCore tests
+        working-directory: ios/Packages/BabyTabsCore
+        env:
+          TZ: Pacific/Auckland
+        run: swift test
 
       - name: Build, then boot the simulator
         run: ios/scripts/ci-build-for-testing.sh
