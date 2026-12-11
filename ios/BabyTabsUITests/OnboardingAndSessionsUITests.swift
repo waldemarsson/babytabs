@@ -73,13 +73,18 @@ final class OnboardingAndSessionsUITests: LocalUITestCase {
         sleepStatus.tap()
         let stop = relaunched.buttons["stopSleepButton"]
         XCTAssertTrue(stop.waitForExistence(timeout: 10), "AC5: running Sleep row did not open the sheet")
-        // AC4: -5m then -10m move the start back 15 min; a note typed while running is kept.
-        let startedAgo = relaunched.staticTexts["sleepStartedAgo"]
+        // AC4: -5m then -10m move the start back 15 min; a note typed while running is kept. Checked on
+        // the start's clock time: the elapsed text depends on how slow the runner is.
+        let startedAt = relaunched.descendants(matching: .any)["sleepStartedAt"]
+        XCTAssertTrue(startedAt.waitForExistence(timeout: 10), "AC4: no start time on the sleep sheet")
+        let start = clockMinutes(startedAt.label)
         relaunched.buttons["backdate-5"].tap()
-        expectation(for: NSPredicate(format: "label CONTAINS %@", "5 min"), evaluatedWith: startedAgo)
+        expectation(
+            for: NSPredicate(format: "label CONTAINS %@", clockTime(start - 5)), evaluatedWith: startedAt)
         waitForExpectations(timeout: 10)
         relaunched.buttons["backdate-10"].tap()
-        expectation(for: NSPredicate(format: "label CONTAINS %@", "15 min"), evaluatedWith: startedAgo)
+        expectation(
+            for: NSPredicate(format: "label CONTAINS %@", clockTime(start - 15)), evaluatedWith: startedAt)
         waitForExpectations(timeout: 10)
         type("Pram", into: relaunched.textFields["runningSleepNoteField"])
         stop.tap()
@@ -110,7 +115,24 @@ final class OnboardingAndSessionsUITests: LocalUITestCase {
         expectation(for: NSPredicate(format: "value == %@", "Running"), evaluatedWith: relaunchedSleep)
         waitForExpectations(timeout: 10)
         sleepStatus.tap()
-        expectation(for: NSPredicate(format: "label CONTAINS %@", "10 min"), evaluatedWith: startedAgo)
+        // Opened seconds after the start, so 10 min, or 11 if a minute turned over in between.
+        expectation(
+            for: NSPredicate(format: "label CONTAINS %@ OR label CONTAINS %@", "10 min", "11 min"),
+            evaluatedWith: relaunched.staticTexts["sleepStartedAgo"])
         waitForExpectations(timeout: 10)
+    }
+
+    /// Minutes after midnight of the `HH:MM` in a label ("Started, 08:55").
+    private func clockMinutes(_ label: String) -> Int {
+        guard let match = label.firstMatch(of: /(\d{2}):(\d{2})/), let h = Int(match.1), let m = Int(match.2) else {
+            XCTFail("AC4: no HH:MM in \"\(label)\"")
+            return 0
+        }
+        return h * 60 + m
+    }
+
+    private func clockTime(_ minutes: Int) -> String {
+        let wrapped = (minutes % 1440 + 1440) % 1440
+        return String(format: "%02d:%02d", wrapped / 60, wrapped % 60)
     }
 }

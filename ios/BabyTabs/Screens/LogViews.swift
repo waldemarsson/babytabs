@@ -181,6 +181,8 @@ struct RunningSleepView: View {
                 now = AppClock.now()
             }
         }
+        // A note typed and then swiped away is kept too.
+        .onDisappear { Task { await model.saveNote() } }
         .sensoryFeedback(.selection, trigger: chipTaps)
         .sensoryFeedback(trigger: model.error) { _, error in error == nil ? nil : .error }
     }
@@ -247,9 +249,9 @@ struct RunningSleepView: View {
                 .font(Theme.Fonts.secondary.weight(.semibold))
                 .monospacedDigit()
                 .foregroundStyle(palette.textPrimary)
-                .accessibilityIdentifier("sleepStartedAt")
         }
         .accessibilityElement(children: .combine)
+        .accessibilityIdentifier("sleepStartedAt")
     }
 
     private var chips: some View {
