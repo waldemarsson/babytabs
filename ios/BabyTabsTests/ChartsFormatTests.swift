@@ -82,4 +82,13 @@ private let sv = TodayFormat(language: "sv")
         #expect(TodayFormat.clockMinute(19 * 60 + 30) == "19:30")
         #expect(TodayFormat.clockMinute(5) == "00:05")
     }
+
+    /// AC7: the Sleep plan line shows Today's row meta once today has any sleep, and hides otherwise.
+    @Test func sleepPlanTodaySplitShowsOnlyWithSleepToday() {
+        let mixed = DailyTotals(sleepMinutes: 430, sleepCount: 3, nightMinutes: 370, napMinutes: 60, napCount: 2)
+        #expect(en.sleepPlanTodaySplit(mixed) == en.sleepMeta(mixed))
+        #expect(en.sleepPlanTodaySplit(mixed) == "6h\u{00A0}10m night · 2 naps 1h")
+        #expect(en.sleepPlanTodaySplit(DailyTotals()) == nil)
+        #expect(en.sleepPlanTodaySplit(nil) == nil)
+    }
 }

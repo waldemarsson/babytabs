@@ -23,11 +23,11 @@ struct SleepPlanSheet: View {
             }
             .background(Theme.Colors.surfaceAlt, in: .rect(cornerRadius: 16))
 
-            if let todaySleep, todaySleep.sleepCount > 0 {
+            if let split = format.sleepPlanTodaySplit(todaySleep) {
                 HStack(alignment: .firstTextBaseline) {
                     Text("Today so far").font(Theme.Fonts.caption).foregroundStyle(Theme.Colors.textSecondary)
                     Spacer()
-                    Text(verbatim: format.sleepMeta(todaySleep))
+                    Text(verbatim: split)
                         .font(Theme.Fonts.caption)
                         .foregroundStyle(Theme.Colors.textPrimary)
                         .multilineTextAlignment(.trailing)

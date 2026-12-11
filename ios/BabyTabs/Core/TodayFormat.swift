@@ -576,6 +576,11 @@ nonisolated struct TodayFormat: Sendable {
             napMinutes: day.napMinutes, napCount: day.napCount)
     }
 
+    /// The Sleep plan's "Today so far" value: the Sleep row's meta, or nil before any sleep today.
+    func sleepPlanTodaySplit(_ totals: DailyTotals?) -> String? {
+        totals.flatMap { $0.sleepCount > 0 ? sleepMeta($0) : nil }
+    }
+
     func lastDays(_ count: Int) -> String { t("Last \(count) days") }
 
     func typicalHours(_ range: SleepPatternStats.TypicalRange) -> String { t("typical \(range.low)–\(range.high)h") }
