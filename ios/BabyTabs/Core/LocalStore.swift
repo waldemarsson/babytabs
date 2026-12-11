@@ -168,15 +168,16 @@ final class LocalStore {
         return try denseHistory(startDate: startDate, days: days.rawValue, rawMinutesByDate: rawMinutesByDate)
     }
 
-    /// Completed sleeps starting from a day before `startDate` (the one-day lookback) through
-    /// `endDate`, oldest first, for the Sleep tab's pattern and totals (SWF-70).
+    /// Sleeps starting from a day before `startDate` (the one-day lookback) through `endDate`, oldest
+    /// first, for the Sleep tab (SWF-70). Running ones are included: the charts skip them, but they
+    /// keep an unfinished night out of the KPIs.
     func sleepIntervals(babyId: UUID, startDate: String, endDate: String) throws -> [SleepInterval] {
         _ = try requireBaby(id: babyId)
         let (rangeStart, _) = try validDayRange(startDate, field: "startDate")
         let (_, rangeEnd) = try validDayRange(endDate, field: "endDate")
         let lookbackStart = rangeStart.addingTimeInterval(-Self.dayOverlapLookbackSeconds)
         return try activeEvents(babyId: babyId, types: [.sleep], from: lookbackStart, to: rangeEnd)
-            .compactMap { event in event.endTime.map { SleepInterval(start: event.startTime, end: $0) } }
+            .map { SleepInterval(start: $0.startTime, end: $0.endTime) }
             .sorted { $0.start < $1.start }
     }
 

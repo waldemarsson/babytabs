@@ -76,7 +76,8 @@ public struct SleepPatternStats: Equatable, Sendable {
     public let typical: TypicalRange
 
     /// `sleeps` should cover the range plus 6 days before it (for the average) and a day of
-    /// lookback. Running sleeps are left out; night vs nap is `NightSleepRule`'s call.
+    /// lookback. A running sleep is neither drawn nor counted, but keeps its night out of the KPIs;
+    /// night vs nap is `NightSleepRule`'s call.
     public init(sleeps: [SleepInterval], endDate: String, days dayCount: Int, now: Date, ageDays: Int) {
         typical = Self.typicalRange(ageDays: ageDays)
         let today = AppTimeZone.appDateString(at: now)
@@ -121,7 +122,8 @@ public struct SleepPatternStats: Equatable, Sendable {
         let counted = self.days.filter { $0.date < today && $0.isLogged }
         guard !counted.isEmpty else { return }
         let completedDates = Set(self.days.map(\.date).filter { $0 < today })
-        let nights = Self.nights(completed, now: now).filter {
+        let running = sleeps.filter { $0.end == nil }.map(\.start)
+        let nights = Self.nights(completed, running: running, now: now).filter {
             completedDates.contains(AppTimeZone.appDateString(at: $0.last!.end))
         }
         let total = counted.reduce(0) { $0 + $1.totalMinutes }
@@ -163,8 +165,11 @@ public struct SleepPatternStats: Equatable, Sendable {
     }
 
     /// Completed night pieces grouped by the 22:00 that opens their night (as the engine does),
-    /// oldest first; a night still going on at `now` is left out.
-    private static func nights(_ sleeps: [(start: Date, end: Date)], now: Date) -> [[(start: Date, end: Date)]] {
+    /// oldest first. A night still going on at `now` is left out: one whose pieces end after `now`,
+    /// or whose onset a running sleep (`running` starts) shares.
+    private static func nights(_ sleeps: [(start: Date, end: Date)], running: [Date], now: Date)
+        -> [[(start: Date, end: Date)]]
+    {
         var nights: [(onset: Double, pieces: [(start: Date, end: Date)])] = []
         for sleep in sleeps.sorted(by: { $0.start < $1.start }) {
             guard
@@ -177,7 +182,13 @@ public struct SleepPatternStats: Equatable, Sendable {
                 nights.append((onset, [sleep]))
             }
         }
-        return nights.map(\.pieces).filter { $0.allSatisfy { $0.end <= now } }
+        let runningOnsets = Set(
+            running.compactMap {
+                NightSleepRule.nightOnset(
+                    start: SleepPredictionEngine.hours($0), end: SleepPredictionEngine.hours(max($0, now)))
+            })
+        return nights.filter { !runningOnsets.contains($0.onset) }.map(\.pieces)
+            .filter { $0.allSatisfy { $0.end <= now } }
     }
 
     private static func wallMinute(_ date: Date) -> Int {

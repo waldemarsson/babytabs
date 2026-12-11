@@ -181,4 +181,14 @@ import Testing
             endDate: "2026-12-04", now: F.at("2026-12-04", "05:00"))
         #expect(s.summary?.nights == nil)
     }
+
+    /// Review M1: the night's last piece is still running, so its completed pieces aren't a whole night.
+    @Test func aNightWithARunningPieceIsLeftOutOfTheNightKpis() {
+        let s = stats(
+            [F.sleep("2026-12-04", "19:30", "23:00"), F.sleep("2026-12-04", "23:30", nil)],
+            now: F.at("2026-12-05", "03:00"))
+        #expect(s.summary != nil)
+        #expect(s.summary?.nights == nil)
+        #expect(s.days.last?.blocks.isEmpty == true)
+    }
 }

@@ -39,7 +39,7 @@ struct ChartsModelTests {
         try env.store.context.save()
     }
 
-    @Test func sleepIntervalsAreCompletedSleepsOverlappingTheRangeWithLookback() async throws {
+    @Test func sleepIntervalsAreSleepsOverlappingTheRangeWithLookbackAndTheRunningOne() async throws {
         let env = try LocalTestEnv(now: { now })
         let baby = try env.seedBaby(birthDate: "2026-06-01")
         // Starts the evening before the range and ends inside it: kept.
@@ -47,14 +47,15 @@ struct ChartsModelTests {
         // Ends before the range: still fetched (lookback); the aggregation clips it away.
         try insertSleep(env, baby.id, "2026-07-24T10:00:00Z", minutes: 60)
         try insertSleep(env, baby.id, "2026-07-30T10:00:00Z", minutes: 65)
-        // Running: left out.
+        // Running: included, so the aggregation can keep its night out of the KPIs.
         try insertSleep(env, baby.id, "2026-07-30T21:00:00Z", minutes: nil)
 
         let intervals = try env.store.sleepIntervals(babyId: baby.id, startDate: "2026-07-25", endDate: "2026-07-31")
         #expect(
             intervals.map(\.start)
-                == ["2026-07-24T10:00:00Z", "2026-07-24T19:00:00Z", "2026-07-30T10:00:00Z"].map { APIDate.parse($0)! })
-        #expect(intervals.allSatisfy { $0.end != nil })
+                == ["2026-07-24T10:00:00Z", "2026-07-24T19:00:00Z", "2026-07-30T10:00:00Z", "2026-07-30T21:00:00Z"]
+                .map { APIDate.parse($0)! })
+        #expect(intervals.map { $0.end == nil } == [false, false, false, true])
     }
 
     @Test func sleepTabLoadsPatternFor14AndTotalsFor30DaysEndingOnStockholmToday() async throws {
