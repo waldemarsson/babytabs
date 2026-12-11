@@ -152,6 +152,11 @@ upload a fresh build before then or testers can't open the app.
     confirming, B loses the household on next sync.
 11. **Signed out:** sign out of iCloud on B. The app still logs locally, and Settings shows *Sign in
     to iCloud to sync & share* with *Invite caregivers* disabled.
+12. **Reminders follow the other phone:** on A, Settings → *Nap heads-up* and *Vitamin D reminder*
+    on (allow notifications), with B on the same household. Lock A. **B** starts a sleep: A's nap
+    heads-up never fires (or its banner disappears). **B** logs vitamin D: A gets no vitamin D
+    reminder today. Cancellation rides on CloudKit's silent push, which iOS may delay or drop (Low
+    Power Mode, force-quit app); then A's reminder can still fire and is cleared on A's next open.
 
 ## Cutover: moving the NAS history into the app
 
