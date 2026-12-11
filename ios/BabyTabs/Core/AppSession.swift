@@ -239,6 +239,16 @@ final class AppSession {
         }
     }
 
+    func editSleepNote(eventId: String, notes: String) async throws(FlowError) -> EventResponse {
+        guard let uuid = UUID(uuidString: eventId) else { throw .sleepGone }
+        do {
+            return try store.editEvent(eventId: uuid, patch: EventEditPatch(notes: notes))
+        } catch {
+            // Same failures as a start edit: gone, or a general error.
+            throw FlowError.editSleepStart(error)
+        }
+    }
+
     func logBottle(babyId: UUID, amountMl: Int) async throws(FlowError) -> EventResponse {
         do {
             return try store.logBottle(babyId: babyId, amountMl: amountMl)

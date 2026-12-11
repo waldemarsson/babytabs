@@ -68,24 +68,49 @@ final class OnboardingAndSessionsUITests: LocalUITestCase {
         XCTAssertTrue(runningSleep.waitForExistence(timeout: 10), "R2: running sleep lost on relaunch")
         XCTAssertTrue(relaunched.buttons["runningBreastfeedRow"].exists, "R2: running breastfeed lost on relaunch")
 
-        runningSleep.tap()
+        // AC5: the running Sleep status row opens the sleep sheet.
+        let sleepStatus = relaunched.descendants(matching: .any)["status-sleep"]
+        sleepStatus.tap()
         let stop = relaunched.buttons["stopSleepButton"]
-        XCTAssertTrue(stop.waitForExistence(timeout: 10), "R2: no sleep drawer")
+        XCTAssertTrue(stop.waitForExistence(timeout: 10), "AC5: running Sleep row did not open the sheet")
+        // AC4: -5m then -10m move the start back 15 min; a note typed while running is kept.
+        let startedAgo = relaunched.staticTexts["sleepStartedAgo"]
+        relaunched.buttons["backdate-5"].tap()
+        expectation(for: NSPredicate(format: "label CONTAINS %@", "5 min"), evaluatedWith: startedAgo)
+        waitForExpectations(timeout: 10)
+        relaunched.buttons["backdate-10"].tap()
+        expectation(for: NSPredicate(format: "label CONTAINS %@", "15 min"), evaluatedWith: startedAgo)
+        waitForExpectations(timeout: 10)
+        type("Pram", into: relaunched.textFields["runningSleepNoteField"])
         stop.tap()
         let relaunchedSleep = relaunched.buttons["quickAction-sleep"]
         expectation(for: NSPredicate(format: "value == %@", ""), evaluatedWith: relaunchedSleep)
         waitForExpectations(timeout: 10)
         XCTAssertTrue(
             relaunched.buttons["timelineRow"].waitForExistence(timeout: 10), "R2: stopped sleep not in the timeline")
+        // AC5: idle, the Sleep row opens nothing (checked once the breastfeed drawer below is up).
+        sleepStatus.tap()
 
         relaunched.buttons["runningBreastfeedRow"].tap()
         let finish = relaunched.buttons["finishButton"]
         XCTAssertTrue(finish.waitForExistence(timeout: 10), "R2: no breastfeed drawer after relaunch")
+        XCTAssertFalse(stop.exists, "AC5: the idle Sleep row opened the sleep sheet")
         finish.tap()
         expectation(
             for: NSPredicate(format: "count == 2"),
             evaluatedWith: relaunched.buttons.matching(identifier: "timelineRow"))
         waitForExpectations(timeout: 10)
         XCTAssertEqual(relaunched.buttons["quickAction-breastfeed"].value as? String ?? "", "")
+
+        // AC3: long-press Sleep → Started 10m ago starts a sleep ten minutes back.
+        relaunchedSleep.press(forDuration: 1.0)
+        let started10 = relaunched.buttons["sleepMenu-started10m"]
+        XCTAssertTrue(started10.waitForExistence(timeout: 10), "AC3: no Sleep menu on long-press")
+        started10.tap()
+        expectation(for: NSPredicate(format: "value == %@", "Running"), evaluatedWith: relaunchedSleep)
+        waitForExpectations(timeout: 10)
+        sleepStatus.tap()
+        expectation(for: NSPredicate(format: "label CONTAINS %@", "10 min"), evaluatedWith: startedAgo)
+        waitForExpectations(timeout: 10)
     }
 }

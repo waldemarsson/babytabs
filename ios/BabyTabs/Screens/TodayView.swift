@@ -340,7 +340,8 @@ struct TodayView: View {
                 vitaminDLate: TodayRules.isVitaminDLate(
                     model.vitaminD, now: now, loaded: true, preferences: store.preferences),
                 missedVitaminDYesterday: store.missedVitaminDYesterday, vitaminDPending: store.pendingTile == .vitaminD
-            )
+            ),
+            openRunningSleep: { open(.sleep) }
         )
         if isToday { ErrorText(error: store.tileError) }
         DaySwitcher(store: store, format: format, today: AppTimeZone.appDateString(at: now))

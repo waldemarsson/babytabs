@@ -43,13 +43,15 @@ extension EventKind {
 /// and the nap prediction in its own line above (SWF-59).
 struct StatusList: View {
     let rows: [StatusRow]
+    /// The running Sleep row opens its sheet (SWF-68); every other row stays read-only.
+    var openRunningSleep: () -> Void = {}
 
     var body: some View {
         if !rows.isEmpty {
             VStack(spacing: 0) {
                 ForEach(Array(rows.enumerated()), id: \.offset) { index, row in
                     if index > 0 { Theme.Colors.divider.frame(height: 1) }
-                    StatusListRow(row: row)
+                    StatusListRow(row: row, open: row.kind == .sleep && row.running ? openRunningSleep : nil)
                 }
             }
             .background(Theme.Colors.surfaceAlt)
@@ -64,6 +66,8 @@ struct StatusList: View {
 /// row with its kind's color; a late vitamin D dose turns it amber.
 private struct StatusListRow: View {
     let row: StatusRow
+    /// Only the running Sleep row has one; the others keep their empty tap.
+    let open: (() -> Void)?
 
     private var tint: Color { row.warning ? Theme.Colors.warning : row.icon.tint }
     private var primary: Color {
@@ -74,6 +78,30 @@ private struct StatusListRow: View {
     var body: some View {
         // One line when it fits; else the total stacks on the right, and finally drops under the
         // status (Swedish, large text), so neither is ever clipped.
+        HStack(spacing: 6) {
+            layouts
+            if open != nil {
+                Image(systemName: "chevron.right")
+                    .font(.caption.weight(.semibold))
+                    .foregroundStyle(secondary)
+                    .accessibilityHidden(true)
+            }
+        }
+        // Read-only, yet it takes its own taps: otherwise the prediction line's touch area
+        // reaches down into the first row and a tap on the status opens the Sleep plan.
+        .contentShape(.rect)
+        .onTapGesture { open?() }
+        .accessibilityElement(children: .combine)
+        .accessibilityAddTraits(open != nil ? .isButton : [])
+        .accessibilityIdentifier("status-\(row.kind)")
+        .accessibilityHint(row.warning ? Text("Still not given this afternoon.") : Text(verbatim: ""))
+        .padding(.horizontal, 12)
+        .padding(.vertical, 6)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(row.running ? row.icon.tint : row.warning ? Theme.Colors.warningBg : .clear)
+    }
+
+    private var layouts: some View {
         ViewThatFits(in: .horizontal) {
             HStack(spacing: 10) {
                 icon
@@ -96,17 +124,6 @@ private struct StatusListRow: View {
                 Spacer(minLength: 0)
             }
         }
-        // Read-only, yet it takes its own taps: otherwise the prediction line's touch area
-        // reaches down into the first row and a tap on the status opens the Sleep plan.
-        .contentShape(.rect)
-        .onTapGesture {}
-        .accessibilityElement(children: .combine)
-        .accessibilityIdentifier("status-\(row.kind)")
-        .accessibilityHint(row.warning ? Text("Still not given this afternoon.") : Text(verbatim: ""))
-        .padding(.horizontal, 12)
-        .padding(.vertical, 6)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .background(row.running ? row.icon.tint : row.warning ? Theme.Colors.warningBg : .clear)
     }
 
     private var icon: some View {

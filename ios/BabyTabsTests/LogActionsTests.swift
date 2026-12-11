@@ -94,6 +94,44 @@ struct LogActionsTests {
         #expect(model.runningSleepStartedAt == baseNow.addingTimeInterval(-10 * 60))
     }
 
+    /// AC4: -5m then -10m moves the start back 15 min and persists it; a note typed while running
+    /// is on the event after Stop.
+    @Test func runningSleepChipsBackdateAndTheNoteSurvivesStop() async throws {
+        let env = try LocalTestEnv(now: { baseNow })
+        let baby = try env.seedBaby(birthDate: "2026-06-01")
+        let started = try env.store.startSleep(babyId: baby.id)
+        let todayStore = TodayStore(session: env.session, defaults: env.defaults, clock: { baseNow })
+        await todayStore.start()
+        let model = RunningSleepModel(store: todayStore, clock: { baseNow })
+        await model.load()
+
+        await model.backdate(minutes: 5)
+        await model.backdate(minutes: 10)
+        let earlier = baseNow.addingTimeInterval(-15 * 60)
+        #expect(model.phase == .running(id: started.id, startedAt: earlier))
+        #expect(todayStore.event(id: started.id)?.startTime == earlier)
+
+        model.note = "Fell asleep in the pram"
+        await model.stop()
+        #expect(model.phase == .saved(.init(minutes: 15, startedAt: earlier, endedAt: baseNow)))
+        #expect(todayStore.event(id: started.id)?.notes == "Fell asleep in the pram")
+    }
+
+    /// A chip that would cross the birth date shows the error and keeps the start.
+    @Test func runningSleepChipStopsAtTheBirthDate() async throws {
+        let birthMorning = APIDate.parse("2026-06-01T00:05:00+02:00")!
+        let env = try LocalTestEnv(now: { birthMorning })
+        let baby = try env.seedBaby(birthDate: "2026-06-01")
+        let started = try env.store.startSleep(babyId: baby.id)
+        let todayStore = TodayStore(session: env.session, defaults: env.defaults, clock: { birthMorning })
+        await todayStore.start()
+        let model = RunningSleepModel(store: todayStore, clock: { birthMorning })
+        await model.load()
+        await model.backdate(minutes: 10)
+        #expect(model.error == .startBeforeBirth)
+        #expect(model.phase == .running(id: started.id, startedAt: birthMorning))
+    }
+
     @Test func runningSleepReturnsGoneWhenNoSleepActive() async throws {
         let env = try LocalTestEnv(now: { baseNow })
         _ = try env.seedBaby(birthDate: "2026-06-01")

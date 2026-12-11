@@ -188,10 +188,12 @@ struct RunningSleepView: View {
                 .frame(maxWidth: .infinity)
                 .accessibilityHidden(true)
             if model.editingStart == nil {
-                Button("Change start time") { model.openEditor() }
-                    .buttonStyle(TextActionStyle(tint: EventKind.sleep.tint))
-                    .disabled(model.pending)
-                    .accessibilityIdentifier("changeStartButton")
+                VStack(spacing: 0) {
+                    startRow(startedAt)
+                    Divider().overlay(Theme.Colors.divider)
+                    noteRow
+                }
+                .background(Theme.Colors.surface, in: .rect(cornerRadius: 16))
             } else {
                 startEditor
             }
@@ -206,6 +208,100 @@ struct RunningSleepView: View {
             .disabled(model.pending || model.editingStart != nil)
             .accessibilityIdentifier("stopSleepButton")
         }
+    }
+
+    /// `Started 14:12`, the -5/-10/-15 min chips (each saves at once) and the wheel editor.
+    private func startRow(_ startedAt: Date) -> some View {
+        ViewThatFits(in: .horizontal) {
+            HStack(spacing: 8) {
+                startedLabel(startedAt)
+                Spacer(minLength: 4)
+                chips
+            }
+            VStack(alignment: .leading, spacing: 8) {
+                startedLabel(startedAt)
+                chips
+            }
+        }
+        .padding(.horizontal, 12)
+        .padding(.vertical, 10)
+    }
+
+    private func startedLabel(_ startedAt: Date) -> some View {
+        VStack(alignment: .leading, spacing: 1) {
+            Text("Started").font(Theme.Fonts.caption).foregroundStyle(Theme.Colors.textSecondary)
+            Text(verbatim: TodayFormat.clockTime(startedAt))
+                .font(Theme.Fonts.secondary.weight(.semibold))
+                .monospacedDigit()
+                .foregroundStyle(Theme.Colors.textPrimary)
+                .accessibilityIdentifier("sleepStartedAt")
+        }
+        .accessibilityElement(children: .combine)
+    }
+
+    private var chips: some View {
+        HStack(spacing: 8) {
+            ForEach([5, 10, 15], id: \.self) { minutes in
+                Button {
+                    Task { await model.backdate(minutes: minutes) }
+                } label: {
+                    Text(verbatim: "-\(minutes)m")
+                        .font(.footnote.weight(.semibold))
+                        .monospacedDigit()
+                        .foregroundStyle(EventKind.sleep.tint)
+                        .padding(.horizontal, 11)
+                        .padding(.vertical, 7)
+                        .background(EventKind.sleep.tint.opacity(0.14), in: .capsule)
+                }
+                .buttonStyle(.plain)
+                .disabled(model.pending)
+                .accessibilityLabel(Text("Started \(minutes) minutes earlier"))
+                .accessibilityIdentifier("backdate-\(minutes)")
+            }
+            Button {
+                model.openEditor()
+            } label: {
+                Image(systemName: "clock")
+                    .font(.subheadline)
+                    .foregroundStyle(Theme.Colors.textSecondary)
+                    .frame(width: 32, height: 30)
+                    .contentShape(.rect)
+            }
+            .buttonStyle(.plain)
+            .disabled(model.pending)
+            .accessibilityLabel(Text("Change start time"))
+            .accessibilityIdentifier("changeStartButton")
+        }
+    }
+
+    /// Saved on submit, and before Stop.
+    private var noteRow: some View {
+        HStack(spacing: 10) {
+            Image(systemName: "note.text")
+                .font(.subheadline)
+                .foregroundStyle(Theme.Colors.textSecondary)
+                .frame(width: 22)
+                .accessibilityHidden(true)
+            TextField(
+                text: $model.note, prompt: Text("Add a note").foregroundStyle(Theme.Colors.textTertiary),
+                axis: .vertical
+            ) {
+                Text("Note")
+            }
+            .lineLimit(1...3)
+            .submitLabel(.done)
+            .font(Theme.Fonts.secondary)
+            .foregroundStyle(Theme.Colors.textPrimary)
+            // A vertical field takes Return as a newline: treat it as submit.
+            .onChange(of: model.note) { _, text in
+                guard text.contains("\n") else { return }
+                model.note = text.replacingOccurrences(of: "\n", with: "")
+                Task { await model.saveNote() }
+            }
+            .accessibilityIdentifier("runningSleepNoteField")
+        }
+        .padding(.horizontal, 12)
+        .padding(.vertical, 12)
     }
 
     private var startEditor: some View {

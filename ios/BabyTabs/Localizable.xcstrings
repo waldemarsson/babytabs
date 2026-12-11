@@ -4865,6 +4865,22 @@
         }
       }
     },
+    "Started": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Started"
+          }
+        },
+        "sv": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Startade"
+          }
+        }
+      }
+    },
     "Started %@ ago": {
       "localizations": {
         "en": {
@@ -4877,6 +4893,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "Startade för %@ sedan"
+          }
+        }
+      }
+    },
+    "Started %lld minutes earlier": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Started %lld minutes earlier"
+          }
+        },
+        "sv": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Startade %lld minuter tidigare"
           }
         }
       }
