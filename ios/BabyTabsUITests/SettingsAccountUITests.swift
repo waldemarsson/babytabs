@@ -1,7 +1,7 @@
 import XCTest
 
 /// R8: Settings › Account (no email or log out; name and language survive a relaunch) and Babies
-/// add and remove. R9: Settings home's Reminders section (SWF-69).
+/// add and remove, and Settings home's Reminders section (SWF-69).
 @MainActor
 final class SettingsAccountUITests: LocalUITestCase {
     func testNameAndLanguageSurviveRelaunchAndBabiesAddRemove() {
@@ -22,10 +22,10 @@ final class SettingsAccountUITests: LocalUITestCase {
         for id in ["reminderNapToggle", "reminderBedtimeToggle", "reminderVitaminDToggle"] {
             let toggle = app.switches[id]
             scrollTo(toggle, in: app)
-            XCTAssertEqual(toggle.value as? String, "0", "R9: \(id) missing or on")
+            XCTAssertEqual(toggle.value as? String, "0", "R8 reminders: \(id) missing or on")
         }
-        XCTAssertTrue(app.segmentedControls["reminderNapLeadPicker"].exists, "R9: no nap lead picker")
-        XCTAssertTrue(app.datePickers["reminderVitaminDTime"].exists, "R9: no vitamin D time row")
+        XCTAssertTrue(app.segmentedControls["reminderNapLeadPicker"].exists, "R8 reminders: no nap lead picker")
+        XCTAssertTrue(app.datePickers["reminderVitaminDTime"].exists, "R8 reminders: no vitamin D time row")
 
         // Relaunch without the -babytabs-locale override: Swedish and the new name persist.
         app.terminate()

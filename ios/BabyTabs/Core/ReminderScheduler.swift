@@ -130,21 +130,20 @@ final class ReminderScheduler {
     }
 
     #if DEBUG
-    /// `-babytabs-reminder-demo`: a nap heads-up and a vitamin D reminder for the first baby a few
-    /// seconds out, for the screenshot capture. `demo.` ids, so refreshes leave them alone.
-    func scheduleDemo() async {
+    /// `-babytabs-reminder-demo nap|vitamind`: that reminder for the first baby 12 seconds out, for the
+    /// screenshot capture (one per launch, so its banner can be expanded). `demo.` ids, so refreshes
+    /// leave them alone.
+    func scheduleDemo(_ kind: ReminderKind) async {
         guard await requestAuthorization(), let baby = (try? store.household())?.babies.first else { return }
         let content = ReminderContent(language: profile.language.code)
         let window = PredictedTimeWindow(
             windowStart: store.now().addingTimeInterval(20 * 60),
             pointEstimate: store.now().addingTimeInterval(35 * 60),
             windowEnd: store.now().addingTimeInterval(50 * 60))
-        for (kind, delay) in [(ReminderKind.nap, 4.0), (.vitaminD, 6.0)] {
-            let reminder = PlannedReminder(
-                id: "demo.\(kind.rawValue)", kind: kind, babyId: baby.id, babyName: baby.name,
-                fireDate: Date().addingTimeInterval(delay), window: kind == .nap ? window : nil, multipleBabies: false)
-            try? await center.add(Self.request(reminder, content: content))
-        }
+        let reminder = PlannedReminder(
+            id: "demo.\(kind.rawValue)", kind: kind, babyId: baby.id, babyName: baby.name,
+            fireDate: Date().addingTimeInterval(12), window: kind == .nap ? window : nil, multipleBabies: false)
+        try? await center.add(Self.request(reminder, content: content))
     }
     #endif
 

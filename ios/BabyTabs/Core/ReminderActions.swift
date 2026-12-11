@@ -93,8 +93,11 @@ enum AppLaunch {
         Task {
             await session.start()
             #if DEBUG
-            if ProcessInfo.processInfo.arguments.contains("-babytabs-reminder-demo") {
-                await session.reminders?.scheduleDemo()
+            let arguments = ProcessInfo.processInfo.arguments
+            if let index = arguments.firstIndex(of: "-babytabs-reminder-demo"), arguments.indices.contains(index + 1),
+                let kind = ReminderKind(rawValue: arguments[index + 1])
+            {
+                await session.reminders?.scheduleDemo(kind)
             }
             #endif
         }

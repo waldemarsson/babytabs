@@ -77,6 +77,7 @@ struct RemindersSection: View {
             .buttonStyle(.borderless)
             .accessibilityIdentifier("remindersOpenSettings")
         }
+        .accessibilityElement(children: .contain)
         .accessibilityIdentifier("remindersDeniedRow")
     }
 
@@ -124,6 +125,8 @@ struct RemindersSection: View {
             displayedComponents: .hourAndMinute
         ) {
             Text("Time")
+                .font(Theme.Fonts.meta)
+                .foregroundStyle(Theme.Colors.textSecondary)
         }
         .environment(\.timeZone, TimeZone(identifier: AppTimeZone.id)!)
         .environment(\.locale, Locale(identifier: session.profile.language.code == "sv" ? "sv_SE" : "en_GB"))
