@@ -123,7 +123,7 @@ struct SRLockScreen<Content: View>: View {
 /// A notification banner with its app icon, and its actions when expanded.
 struct SRNotification: View {
     let title: String
-    let body_: String
+    let message: String
     let time: String
     var actions: [String] = []
 
@@ -140,7 +140,7 @@ struct SRNotification: View {
                         Spacer()
                         Text(verbatim: time).font(.caption).foregroundStyle(.white.opacity(0.6))
                     }
-                    Text(verbatim: body_).font(.subheadline).fixedSize(horizontal: false, vertical: true)
+                    Text(verbatim: message).font(.subheadline).fixedSize(horizontal: false, vertical: true)
                 }
                 .foregroundStyle(.white)
             }
@@ -163,13 +163,14 @@ struct SRLockReminders: View {
         SRLockScreen {
             VStack(spacing: 8) {
                 SRNotification(
-                    title: "Nap window soon", body_: "Elsa's next nap window opens around 14:45.", time: "now",
+                    title: "Nap window soon", message: "Elsa's next nap window opens around 14:45.", time: "now",
                     actions: ["Start sleep", "Snooze 15m"])
                 SRNotification(
-                    title: "Bedtime wind-down", body_: "Bedtime is usually around 19:30–20:00. Time to dim the lights.",
+                    title: "Bedtime wind-down",
+                    message: "Bedtime is usually around 19:30–20:00. Time to dim the lights.",
                     time: "yesterday", actions: ["Start sleep", "Snooze 15m"])
                 SRNotification(
-                    title: "Vitamin D", body_: "Elsa's daily vitamin D, when it suits you.", time: "09:00",
+                    title: "Vitamin D", message: "Elsa's daily vitamin D, when it suits you.", time: "09:00",
                     actions: ["Log Vitamin D"])
             }
         }
