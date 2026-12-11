@@ -224,8 +224,9 @@ nonisolated struct TodayFormat: Sendable {
     func sleepMeta(_ totals: DailyTotals) -> String {
         guard totals.sleepCount > totals.napCount else { return naps(totals.napCount) }
         guard totals.napCount > 0 else { return t("night") }
-        let night = duration(Double(totals.nightMinutes) * 60)
-        let napTime = duration(Double(totals.napMinutes) * 60)
+        // No-break spaces keep "1 h 15 min" whole when the line wraps (Swedish, large text).
+        let night = duration(Double(totals.nightMinutes) * 60).replacingOccurrences(of: " ", with: "\u{00A0}")
+        let napTime = duration(Double(totals.napMinutes) * 60).replacingOccurrences(of: " ", with: "\u{00A0}")
         return t("\(night) night · \(naps(totals.napCount)) \(napTime)")
     }
 

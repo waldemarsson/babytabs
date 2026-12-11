@@ -139,10 +139,10 @@ private let minute: TimeInterval = 60
         let mixed = DailyTotals(sleepMinutes: 430, sleepCount: 3, nightMinutes: 370, napMinutes: 60, napCount: 2)
         let nightOnly = DailyTotals(sleepMinutes: 370, sleepCount: 1, nightMinutes: 370)
         let napsOnly = DailyTotals(sleepMinutes: 60, sleepCount: 2, napMinutes: 60, napCount: 2)
-        #expect(en.sleepMeta(mixed) == "6h 10m night · 2 naps 1h")
+        #expect(en.sleepMeta(mixed) == "6h\u{00A0}10m night · 2 naps 1h")
         #expect(en.sleepMeta(nightOnly) == "night")
         #expect(en.sleepMeta(napsOnly) == "2 naps")
-        #expect(sv.sleepMeta(mixed) == "6 h 10 min natt · 2 tupplurar 1 h")
+        #expect(sv.sleepMeta(mixed) == "6\u{00A0}h\u{00A0}10\u{00A0}min natt · 2 tupplurar 1\u{00A0}h")
         #expect(sv.sleepMeta(nightOnly) == "natt")
         #expect(sv.sleepMeta(napsOnly) == "2 tupplurar")
     }
