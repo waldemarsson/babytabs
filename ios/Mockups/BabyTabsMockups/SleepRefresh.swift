@@ -25,6 +25,9 @@ struct SleepRefresh: View {
         case "charts-totals": SRCharts(scrolled: true)
         case "settings": SRSettings()
         case "lock-reminders": SRLockReminders()
+        case "later-live": SRLaterLive()
+        case "later-widgets": SRLaterWidgets()
+        case "later-noise": SRLaterNoise()
         default: Text(verbatim: "Unknown mockup S-\(screen)")
         }
     }
