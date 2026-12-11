@@ -1,6 +1,7 @@
 import SwiftUI
 import Testing
 import UIKit
+
 @testable import BabyTabs
 
 /// AC7: every color token equals its source in frontend/src/lib/styles/global.css (which carries
@@ -56,8 +57,12 @@ struct ThemeTests {
 
     @Test(arguments: tokens)
     func colorMatchesItsSource(name: String, color: Color, css: String) {
-        var r: CGFloat = 0, g: CGFloat = 0, b: CGFloat = 0, a: CGFloat = 0
-        UIColor(color).resolvedColor(with: UITraitCollection(userInterfaceStyle: .dark)).getRed(&r, green: &g, blue: &b, alpha: &a)
+        var r: CGFloat = 0
+        var g: CGFloat = 0
+        var b: CGFloat = 0
+        var a: CGFloat = 0
+        UIColor(color).resolvedColor(with: UITraitCollection(userInterfaceStyle: .dark)).getRed(
+            &r, green: &g, blue: &b, alpha: &a)
         let expected = Self.parse(css)
         #expect(Int((r * 255).rounded()) == expected.r)
         #expect(Int((g * 255).rounded()) == expected.g)
@@ -67,8 +72,12 @@ struct ThemeTests {
 
     @Test func accentColorAssetIsSage() throws {
         let accent = try #require(UIColor(named: "AccentColor"))
-        var r: CGFloat = 0, g: CGFloat = 0, b: CGFloat = 0, a: CGFloat = 0
-        accent.resolvedColor(with: UITraitCollection(userInterfaceStyle: .dark)).getRed(&r, green: &g, blue: &b, alpha: &a)
+        var r: CGFloat = 0
+        var g: CGFloat = 0
+        var b: CGFloat = 0
+        var a: CGFloat = 0
+        accent.resolvedColor(with: UITraitCollection(userInterfaceStyle: .dark)).getRed(
+            &r, green: &g, blue: &b, alpha: &a)
         #expect([r, g, b].map { Int(($0 * 255).rounded()) } == [0x8f, 0xb8, 0xa8])
     }
 

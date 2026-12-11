@@ -1,5 +1,6 @@
 import Foundation
 import Testing
+
 @testable import BabyTabs
 
 // Ports the cases of frontend/src/lib/format.test.ts for the formatters Today uses, in English and
@@ -45,13 +46,13 @@ private let minute: TimeInterval = 60
 
 @Suite struct FormatClockTimeTests {
     @Test(arguments: [
-        ("2026-07-30T12:05:00Z", "14:05"), // summer
-        ("2026-01-15T12:05:00Z", "13:05"), // winter
-        ("2026-03-29T00:59:00Z", "01:59"), // spring forward
+        ("2026-07-30T12:05:00Z", "14:05"),  // summer
+        ("2026-01-15T12:05:00Z", "13:05"),  // winter
+        ("2026-03-29T00:59:00Z", "01:59"),  // spring forward
         ("2026-03-29T01:00:00Z", "03:00"),
-        ("2026-07-30T22:05:00Z", "00:05"), // midnight is 00, not 24
+        ("2026-07-30T22:05:00Z", "00:05"),  // midnight is 00, not 24
         ("2026-01-15T23:00:00Z", "00:00"),
-        ("2026-10-25T00:30:00Z", "02:30"), // both passes through the repeated hour
+        ("2026-10-25T00:30:00Z", "02:30"),  // both passes through the repeated hour
         ("2026-10-25T01:30:00Z", "02:30"),
     ])
     func stockholm24Hour(at: String, expected: String) {
@@ -67,7 +68,10 @@ private let minute: TimeInterval = 60
         return calendar
     }()
 
-    @Test(arguments: [(6, 0, "Good morning"), (11, 59, "Good morning"), (12, 0, "Good afternoon"), (17, 59, "Good afternoon"), (18, 0, "Good evening")])
+    @Test(arguments: [
+        (6, 0, "Good morning"), (11, 59, "Good morning"), (12, 0, "Good afternoon"), (17, 59, "Good afternoon"),
+        (18, 0, "Good evening"),
+    ])
     func greets(hour: Int, minute: Int, expected: String) {
         let now = Self.auckland.date(from: DateComponents(year: 2026, month: 7, day: 30, hour: hour, minute: minute))!
         #expect(en.greeting(now, calendar: Self.auckland) == expected)
@@ -180,7 +184,9 @@ private let minute: TimeInterval = 60
 
 @Suite struct FormatTimelineTests {
     private func event(_ detail: EventDetail = .sleep(durationMinutes: 90), endedAt: String?) -> TimelineEvent {
-        TimelineEvent(id: "e1", at: d("2026-07-30T12:00:00Z"), endedAt: endedAt.map(d), detail: detail, loggedByInitial: "A", dayMinutes: nil)
+        TimelineEvent(
+            id: "e1", at: d("2026-07-30T12:00:00Z"), endedAt: endedAt.map(d), detail: detail, loggedByInitial: "A",
+            dayMinutes: nil)
     }
 
     @Test(arguments: [
@@ -197,15 +203,23 @@ private let minute: TimeInterval = 60
 
     @Test func leadsAMidnightCrossingSessionWithItsShare() {
         #expect(en.eventDescription(.sleep(durationMinutes: 70), dayMinutes: 40) == "40 min (1h 10m)")
-        #expect(en.eventDescription(.breastfeed(durationMinutes: 18, leftMinutes: 10, rightMinutes: 8), dayMinutes: 5) == "5 min (18 min) · L10/R8")
+        #expect(
+            en.eventDescription(.breastfeed(durationMinutes: 18, leftMinutes: 10, rightMinutes: 8), dayMinutes: 5)
+                == "5 min (18 min) · L10/R8")
         #expect(sv.eventDescription(.sleep(durationMinutes: 128), dayMinutes: 102) == "1 h 42 min (2 h 08 min)")
     }
 
     @Test func eventTimeShapes() {
         #expect(en.eventTime(event(endedAt: "2026-07-30T13:30:00Z")) == "14:00–15:30")
         #expect(en.eventTime(event(endedAt: nil)) == "14:00 –")
-        #expect(en.eventTime(event(.breastfeed(durationMinutes: 10, leftMinutes: 10, rightMinutes: 0), endedAt: nil)) == "14:00 –")
-        #expect(en.eventTime(event(.breastfeed(durationMinutes: 18, leftMinutes: 10, rightMinutes: 8), endedAt: "2026-07-30T12:18:00Z")) == "14:00–14:18")
+        #expect(
+            en.eventTime(event(.breastfeed(durationMinutes: 10, leftMinutes: 10, rightMinutes: 0), endedAt: nil))
+                == "14:00 –")
+        #expect(
+            en.eventTime(
+                event(
+                    .breastfeed(durationMinutes: 18, leftMinutes: 10, rightMinutes: 8), endedAt: "2026-07-30T12:18:00Z")
+            ) == "14:00–14:18")
     }
 
     @Test(arguments: [EventDetail.bottle(amountMl: 90), .diaper(.pee, size: .small), .vitaminD(drops: 5)])
@@ -245,14 +259,21 @@ private let minute: TimeInterval = 60
     private let now = d("2026-07-30T14:00:00Z")
 
     @Test func sleepTile() {
-        #expect(en.sleepTile(runningSince: d("2026-07-30T12:36:00Z"), awakeSince: nil, now: now) == TileStatus(value: "Asleep", meta: "1h 24m"))
-        #expect(en.sleepTile(runningSince: nil, awakeSince: d("2026-07-30T13:05:00Z"), now: now) == TileStatus(value: "Awake", meta: "55 min ago"))
+        #expect(
+            en.sleepTile(runningSince: d("2026-07-30T12:36:00Z"), awakeSince: nil, now: now)
+                == TileStatus(value: "Asleep", meta: "1h 24m"))
+        #expect(
+            en.sleepTile(runningSince: nil, awakeSince: d("2026-07-30T13:05:00Z"), now: now)
+                == TileStatus(value: "Awake", meta: "55 min ago"))
         #expect(en.sleepTile(runningSince: nil, awakeSince: nil, now: now) == TileStatus(value: "Not yet"))
-        #expect(sv.sleepTile(runningSince: nil, awakeSince: d("2026-07-30T13:05:00Z"), now: now) == TileStatus(value: "Vaken", meta: "55 min sedan"))
+        #expect(
+            sv.sleepTile(runningSince: nil, awakeSince: d("2026-07-30T13:05:00Z"), now: now)
+                == TileStatus(value: "Vaken", meta: "55 min sedan"))
     }
 
     @Test func feedTile() {
-        let running = ActiveBreastfeed(currentSide: .left, currentSideStartedAt: d("2026-07-30T13:48:00Z"), isPaused: false)
+        let running = ActiveBreastfeed(
+            currentSide: .left, currentSideStartedAt: d("2026-07-30T13:48:00Z"), isPaused: false)
         let paused = ActiveBreastfeed(currentSide: .right, currentSideStartedAt: nil, isPaused: true)
         let bottle = LastFeed(detail: .bottle(amountMl: 90), at: d("2026-07-30T13:05:00Z"))
         #expect(en.feedTile(active: running, lastFeed: nil, now: now) == TileStatus(value: "Left", meta: "12 min"))
@@ -271,7 +292,9 @@ private let minute: TimeInterval = 60
     @Test func vitaminDTile() {
         let dose = VitaminDSummary(eventId: "v1", at: d("2026-07-30T06:30:00Z"), loggedByName: "Ada")
         #expect(en.vitaminDTile(dose) == TileStatus(value: "Ada", meta: "08:30"))
-        #expect(en.vitaminDTile(VitaminDSummary(eventId: "v1", at: d("2026-07-30T06:30:00Z"), loggedByName: nil)) == TileStatus(value: "08:30"))
+        #expect(
+            en.vitaminDTile(VitaminDSummary(eventId: "v1", at: d("2026-07-30T06:30:00Z"), loggedByName: nil))
+                == TileStatus(value: "08:30"))
         #expect(en.vitaminDTile(nil) == TileStatus(value: "Not given"))
         #expect(sv.vitaminDTile(nil) == TileStatus(value: "Ej given"))
     }
@@ -288,7 +311,8 @@ private let minute: TimeInterval = 60
     }
 
     @Test func runningBreastfeed() {
-        let running = ActiveBreastfeed(currentSide: .left, currentSideStartedAt: d("2026-07-30T13:48:00Z"), isPaused: false)
+        let running = ActiveBreastfeed(
+            currentSide: .left, currentSideStartedAt: d("2026-07-30T13:48:00Z"), isPaused: false)
         let paused = ActiveBreastfeed(currentSide: .left, currentSideStartedAt: nil, isPaused: true)
         #expect(en.feedingTitle("Elsa") == "Elsa is feeding")
         #expect(en.feedingSubtitle(running, now: now) == "Left · 12 min")
@@ -298,7 +322,8 @@ private let minute: TimeInterval = 60
 
 @Suite struct SavedConfirmationFormatTests {
     @Test func sleep() {
-        let start = d("2026-07-30T21:40:00Z"), end = d("2026-07-30T23:05:00Z")
+        let start = d("2026-07-30T21:40:00Z")
+        let end = d("2026-07-30T23:05:00Z")
         // Crosses Stockholm midnight: clock times only.
         #expect(en.savedSleep(minutes: 85, startedAt: start, endedAt: end) == "1h 25m · 23:40–01:05")
         #expect(sv.savedSleep(minutes: 85, startedAt: start, endedAt: end) == "1 h 25 min · 23:40–01:05")
@@ -356,7 +381,9 @@ private let minute: TimeInterval = 60
 
     @Test func savedLineMatchesTheTimelineRow() {
         #expect(en.savedBreastfeed(durationMinutes: 18, leftMinutes: 8, rightMinutes: 10) == "18 min · R10/L8")
-        #expect(en.savedBreastfeed(durationMinutes: 18, leftMinutes: 8, rightMinutes: 10) == en.eventDescription(.breastfeed(durationMinutes: 18, leftMinutes: 8, rightMinutes: 10)))
+        #expect(
+            en.savedBreastfeed(durationMinutes: 18, leftMinutes: 8, rightMinutes: 10)
+                == en.eventDescription(.breastfeed(durationMinutes: 18, leftMinutes: 8, rightMinutes: 10)))
         #expect(sv.savedBreastfeed(durationMinutes: 2, leftMinutes: 1, rightMinutes: 1) == "2 min · V1/H1")
     }
 }
@@ -365,11 +392,23 @@ private let minute: TimeInterval = 60
 @Suite struct SegmentCopyTests {
     @Test func errorsInBothLanguages() {
         let cases: [(SegmentValidationError, String, String)] = [
-            (.init(rule: .empty), "A session needs at least one segment. Delete the event instead.", "En omgång behöver minst ett segment. Radera händelsen istället."),
+            (
+                .init(rule: .empty), "A session needs at least one segment. Delete the event instead.",
+                "En omgång behöver minst ett segment. Radera händelsen istället."
+            ),
             (.init(rule: .overMax), "A session can have at most 20 segments.", "En omgång kan ha högst 20 segment."),
-            (.init(rule: .incomplete, index: 2), "Segment 3 needs both a start and an end.", "Segment 3 behöver både en start och ett slut."),
-            (.init(rule: .endsBeforeStart, index: 0), "Segment 1 ends before it starts.", "Segment 1 slutar innan det börjar."),
-            (.init(rule: .overlapping, index: 1), "Segment 2 starts before the previous one ends.", "Segment 2 börjar innan det föregående slutar."),
+            (
+                .init(rule: .incomplete, index: 2), "Segment 3 needs both a start and an end.",
+                "Segment 3 behöver både en start och ett slut."
+            ),
+            (
+                .init(rule: .endsBeforeStart, index: 0), "Segment 1 ends before it starts.",
+                "Segment 1 slutar innan det börjar."
+            ),
+            (
+                .init(rule: .overlapping, index: 1), "Segment 2 starts before the previous one ends.",
+                "Segment 2 börjar innan det föregående slutar."
+            ),
         ]
         for (error, english, swedish) in cases {
             #expect(en.segmentError(error) == english)
@@ -378,7 +417,9 @@ private let minute: TimeInterval = 60
     }
 
     @Test func summaryShowsWindowTotalAndLeftThenRight() {
-        let summary = SegmentSummary(totalMinutes: 25, leftMinutes: 10, rightMinutes: 15, startedAt: d("2026-07-30T12:05:00Z"), endedAt: d("2026-07-30T12:35:00Z"))
+        let summary = SegmentSummary(
+            totalMinutes: 25, leftMinutes: 10, rightMinutes: 15, startedAt: d("2026-07-30T12:05:00Z"),
+            endedAt: d("2026-07-30T12:35:00Z"))
         #expect(en.segmentSummary(summary) == "14:05–14:35 · 25 min · L10/R15")
         #expect(sv.segmentSummary(summary) == "14:05–14:35 · 25 min · V10/H15")
     }

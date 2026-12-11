@@ -30,7 +30,8 @@ struct ChartsView: View {
                 case .weight: weightTab
                 case .breastfeeding:
                     HistoryCard(
-                        model: model, tab: .breastfeeding, format: format, title: "Breastfeeding (Charts)", tint: EventKind.breastfeed.tint,
+                        model: model, tab: .breastfeeding, format: format, title: "Breastfeeding (Charts)",
+                        tint: EventKind.breastfeed.tint,
                         chartLabel: "Breastfeeding minutes per day", error: "Could not load the breastfeeding history.",
                         emptyTitle: "No breastfeeding sessions yet",
                         emptySubtitle: "Completed sessions in this range will show up here as a daily chart.",
@@ -126,7 +127,9 @@ struct ChartsView: View {
     }
 
     private func weightRow(_ row: WeightRow) -> some View {
-        Button { editingWeight = row.weight } label: {
+        Button {
+            editingWeight = row.weight
+        } label: {
             HStack(spacing: 10) {
                 VStack(alignment: .leading, spacing: 2) {
                     Text(verbatim: ChartDate.long(row.weight.measuredOn, language: format.language))
@@ -169,7 +172,8 @@ private struct ChartsTabs: View {
         Picker(selection: $selection) {
             Text("Weight").tag(ChartsModel.Tab.weight).accessibilityIdentifier("chartsTab-weight")
             Text("Sleep").tag(ChartsModel.Tab.sleep).accessibilityIdentifier("chartsTab-sleep")
-            Text("Breastfeeding (Charts)").tag(ChartsModel.Tab.breastfeeding).accessibilityIdentifier("chartsTab-breastfeeding")
+            Text("Breastfeeding (Charts)").tag(ChartsModel.Tab.breastfeeding).accessibilityIdentifier(
+                "chartsTab-breastfeeding")
         } label: {
             Text("Chart type")
         }
@@ -179,8 +183,8 @@ private struct ChartsTabs: View {
 }
 
 /// The y-axis and x-axis labels' look (PWA `.y-label`/`.x-label`, 9.5 px tertiary).
-private extension View {
-    func axisLabel() -> some View {
+extension View {
+    fileprivate func axisLabel() -> some View {
         font(.system(size: 10)).foregroundStyle(Theme.Colors.textTertiary)
     }
 }
@@ -260,7 +264,10 @@ private struct HistoryCard: View {
             Text(title)
                 .font(.headline)
                 .foregroundStyle(Theme.Colors.textPrimary)
-            Picker(selection: Binding(get: { model.range(tab) }, set: { days in Task { await model.selectRange(days, for: tab) } })) {
+            Picker(
+                selection: Binding(
+                    get: { model.range(tab) }, set: { days in Task { await model.selectRange(days, for: tab) } })
+            ) {
                 ForEach(HistoryDays.allCases, id: \.self) { days in
                     Group {
                         switch days {
@@ -399,7 +406,9 @@ struct LogWeightView: View {
     var body: some View {
         Group {
             if let saved = save.saved {
-                SavedConfirmationView(title: "Weight logged", subtitle: format.savedWeight(saved), tint: Theme.Colors.sage, backLabel: "Back to Charts", backToToday: { dismiss() })
+                SavedConfirmationView(
+                    title: "Weight logged", subtitle: format.savedWeight(saved), tint: Theme.Colors.sage,
+                    backLabel: "Back to Charts", backToToday: { dismiss() })
             } else {
                 form
             }
@@ -410,17 +419,21 @@ struct LogWeightView: View {
     private var form: some View {
         let grams = WeightRules.grams(gramsText)
         return VStack(spacing: 14) {
-            SheetHeader(image: Image(systemName: "scalemass"), tint: Theme.Colors.sage, title: "Log weight", subtitle: Text("\(baby.name) · now"))
-            TextField(text: $gramsText, prompt: Text("Weight (g)").foregroundStyle(Theme.Colors.textTertiary)) { Text("Weight (g)") }
-                .keyboardType(.numberPad)
-                .focused($gramsFocused)
-                .disabled(save.pending)
-                .onChange(of: gramsText) { _, text in
-                    let clean = WeightRules.sanitize(text)
-                    if clean != text { gramsText = clean }
-                }
-                .fieldBackground()
-                .accessibilityIdentifier("gramsField")
+            SheetHeader(
+                image: Image(systemName: "scalemass"), tint: Theme.Colors.sage, title: "Log weight",
+                subtitle: Text("\(baby.name) · now"))
+            TextField(text: $gramsText, prompt: Text("Weight (g)").foregroundStyle(Theme.Colors.textTertiary)) {
+                Text("Weight (g)")
+            }
+            .keyboardType(.numberPad)
+            .focused($gramsFocused)
+            .disabled(save.pending)
+            .onChange(of: gramsText) { _, text in
+                let clean = WeightRules.sanitize(text)
+                if clean != text { gramsText = clean }
+            }
+            .fieldBackground()
+            .accessibilityIdentifier("gramsField")
             // The date is a Stockholm calendar day, like everywhere in the app.
             DatePicker("Date", selection: $date, in: pickableDates, displayedComponents: .date)
                 .environment(\.timeZone, Self.stockholm)
@@ -437,10 +450,12 @@ struct LogWeightView: View {
                         return grams
                     }
                 }
-            } label: { PendingLabel(title: "Save", pending: save.pending) }
-                .buttonStyle(PrimaryButtonStyle())
-                .disabled(grams == nil || save.pending)
-                .accessibilityIdentifier("saveButton")
+            } label: {
+                PendingLabel(title: "Save", pending: save.pending)
+            }
+            .buttonStyle(PrimaryButtonStyle())
+            .disabled(grams == nil || save.pending)
+            .accessibilityIdentifier("saveButton")
         }
         .onAppear { gramsFocused = true }
     }
@@ -474,25 +489,31 @@ struct EditWeightView: View {
 
     var body: some View {
         VStack(spacing: 14) {
-            SheetHeader(image: Image(systemName: "scalemass"), tint: Theme.Colors.sage, title: "Edit weight", subtitle: Text(verbatim: baby.name))
-            TextField(text: $model.gramsText, prompt: Text("Weight (g)").foregroundStyle(Theme.Colors.textTertiary)) { Text("Weight (g)") }
-                .keyboardType(.numberPad)
-                .disabled(model.pending != nil)
-                .onChange(of: model.gramsText) { _, text in
-                    let clean = WeightRules.sanitize(text)
-                    if clean != text { model.gramsText = clean }
-                }
-                .fieldBackground()
-                .accessibilityIdentifier("gramsField")
+            SheetHeader(
+                image: Image(systemName: "scalemass"), tint: Theme.Colors.sage, title: "Edit weight",
+                subtitle: Text(verbatim: baby.name))
+            TextField(text: $model.gramsText, prompt: Text("Weight (g)").foregroundStyle(Theme.Colors.textTertiary)) {
+                Text("Weight (g)")
+            }
+            .keyboardType(.numberPad)
+            .disabled(model.pending != nil)
+            .onChange(of: model.gramsText) { _, text in
+                let clean = WeightRules.sanitize(text)
+                if clean != text { model.gramsText = clean }
+            }
+            .fieldBackground()
+            .accessibilityIdentifier("gramsField")
             DatePicker("Date", selection: $model.date, in: pickableDates, displayedComponents: .date)
                 .environment(\.timeZone, Self.stockholm)
                 .disabled(model.pending != nil)
                 .accessibilityIdentifier("weightDatePicker")
                 .fieldBackground()
-            TextField(text: $model.notes, prompt: Text("Note").foregroundStyle(Theme.Colors.textTertiary)) { Text("Note") }
-                .disabled(model.pending != nil)
-                .fieldBackground()
-                .accessibilityIdentifier("weightNoteField")
+            TextField(text: $model.notes, prompt: Text("Note").foregroundStyle(Theme.Colors.textTertiary)) {
+                Text("Note")
+            }
+            .disabled(model.pending != nil)
+            .fieldBackground()
+            .accessibilityIdentifier("weightNoteField")
             ErrorText(error: model.error)
             Button {
                 Task { await model.save() }

@@ -13,7 +13,8 @@ nonisolated struct WeightRow: Equatable, Sendable, Identifiable {
     /// are only told apart by that order.
     static func build(_ weights: [Weight]) -> [WeightRow] {
         weights.indices.map { index in
-            WeightRow(weight: weights[index], deltaGrams: index > 0 ? weights[index].grams - weights[index - 1].grams : nil)
+            WeightRow(
+                weight: weights[index], deltaGrams: index > 0 ? weights[index].grams - weights[index - 1].grams : nil)
         }
         .reversed()
     }

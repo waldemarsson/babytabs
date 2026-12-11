@@ -73,7 +73,8 @@ nonisolated struct WeightChartScale: Equatable, Sendable {
     /// readings carry no span. Never zero-anchored.
     private static func yDomain(dataMin: Double, dataMax: Double) -> (Double, Double) {
         let center = (dataMin + dataMax) / 2
-        let halfSpan = dataMax == dataMin
+        let halfSpan =
+            dataMax == dataMin
             ? max(dataMin * singlePointFraction, minSpanGrams / 2)
             : max(dataMax - dataMin, minSpanGrams) / 2 * (1 + paddingFraction)
         let step = niceStep(2 * halfSpan)

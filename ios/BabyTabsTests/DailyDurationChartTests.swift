@@ -1,5 +1,6 @@
 import Foundation
 import Testing
+
 @testable import BabyTabs
 
 // Ports frontend/src/lib/daily-duration-chart.test.ts, one test per `it`. Bars sit on a categorical
@@ -12,11 +13,14 @@ private func days(_ start: String, _ n: Int, _ totals: [Int: Int] = [:]) -> [Dai
     return (0..<n).map { i in
         let day = ChartDate.utc.date(byAdding: .day, value: i, to: first)!
         let c = ChartDate.utc.dateComponents([.year, .month, .day], from: day)
-        return DailyDuration(date: String(format: "%04d-%02d-%02d", c.year!, c.month!, c.day!), totalMinutes: totals[i] ?? 0)
+        return DailyDuration(
+            date: String(format: "%04d-%02d-%02d", c.year!, c.month!, c.day!), totalMinutes: totals[i] ?? 0)
     }
 }
 
-private func chart(_ days: [DailyDuration], _ language: String = "en", _ yAxis: DailyDurationChartScale.YAxis = .minutes) -> DailyDurationChartScale {
+private func chart(
+    _ days: [DailyDuration], _ language: String = "en", _ yAxis: DailyDurationChartScale.YAxis = .minutes
+) -> DailyDurationChartScale {
     DailyDurationChartScale(days: days, language: language, yAxis: yAxis)
 }
 
@@ -97,7 +101,8 @@ private func chart(_ days: [DailyDuration], _ language: String = "en", _ yAxis: 
 
     @Test func localizesTheDateLabelsWithoutDisturbingTheGeometry() {
         let range = days("2026-07-01", 7, [2: 33])
-        let english = chart(range, "en"), swedish = chart(range, "sv")
+        let english = chart(range, "en")
+        let swedish = chart(range, "sv")
         #expect(english.xTicks.first?.label == "Jul 1")
         #expect(swedish.xTicks.first?.label == "1 juli")
         #expect(swedish.bars.map(\.label) == ["1 juli", "2 juli", "3 juli", "4 juli", "5 juli", "6 juli", "7 juli"])
@@ -105,7 +110,10 @@ private func chart(_ days: [DailyDuration], _ language: String = "en", _ yAxis: 
     }
 
     @Test func formatsTheBarLabelFromTheDateStringAlone() {
-        #expect(chart(days("2026-01-01", 7)).bars.map(\.label) == ["Jan 1", "Jan 2", "Jan 3", "Jan 4", "Jan 5", "Jan 6", "Jan 7"])
+        #expect(
+            chart(days("2026-01-01", 7)).bars.map(\.label) == [
+                "Jan 1", "Jan 2", "Jan 3", "Jan 4", "Jan 5", "Jan 6", "Jan 7",
+            ])
     }
 
     // MARK: The hours y-axis (sleep)
@@ -135,7 +143,8 @@ private func chart(_ days: [DailyDuration], _ language: String = "en", _ yAxis: 
 
     @Test func hoursChangesOnlyTheYDomain() {
         let range = days("2026-07-01", 30, [4: 600, 9: 45])
-        let minutes = chart(range), hours = chart(range, "en", .hours)
+        let minutes = chart(range)
+        let hours = chart(range, "en", .hours)
         #expect(hours.bars == minutes.bars)
         #expect(hours.xTicks == minutes.xTicks)
         #expect(hours.yTicks != minutes.yTicks)

@@ -1,5 +1,6 @@
 import Foundation
 import Testing
+
 @testable import BabyTabs
 
 // AC2: a case-by-case port of `frontend/src/lib/development-notes.test.ts`.
@@ -133,7 +134,9 @@ private let lastNote = DevelopmentNotes.all.last ?? DevelopmentNote(key: "", uni
             let onDueDate = DevelopmentNotes.buildStates(origin: later, today: dayAfterOrigin(63))
             #expect(DevelopmentNotes.current(onBirthDate)?.note.key == "week9")
             #expect(DevelopmentNotes.current(onDueDate)?.note.key == "week5")
-            #expect(onDueDate.dropFirst(9).first?.startsOn == dayAfterOrigin(DevelopmentNotes.all.dropFirst(9).first?.fromDay ?? -1, later))
+            #expect(
+                onDueDate.dropFirst(9).first?.startsOn
+                    == dayAfterOrigin(DevelopmentNotes.all.dropFirst(9).first?.fromDay ?? -1, later))
         }
 
         @Test("reports the calendar date each entry opens on")
@@ -149,7 +152,8 @@ private let lastNote = DevelopmentNotes.all.last ?? DevelopmentNote(key: "", uni
         static let locales = ["en", "sv"]
 
         private func table(_ language: String) throws -> [String: String] {
-            let bundle = try #require(Bundle.main.path(forResource: language, ofType: "lproj").flatMap(Bundle.init(path:)))
+            let bundle = try #require(
+                Bundle.main.path(forResource: language, ofType: "lproj").flatMap(Bundle.init(path:)))
             let url = try #require(bundle.url(forResource: "Localizable.strings", withExtension: nil))
             return try #require(NSDictionary(contentsOf: url) as? [String: String])
         }

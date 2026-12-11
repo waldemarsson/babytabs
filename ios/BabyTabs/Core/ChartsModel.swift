@@ -58,7 +58,8 @@ final class ChartsModel {
         let days = range(tab)
         let result: History
         do throws(FlowError) {
-            let loaded = tab == .sleep
+            let loaded =
+                tab == .sleep
                 ? try await session.sleepHistory(babyId: babyId, endDate: endDate, days: days)
                 : try await session.breastfeedingHistory(babyId: babyId, endDate: endDate, days: days)
             result = loaded.allSatisfy { $0.totalMinutes == 0 } ? .empty : .ready(loaded)
@@ -125,7 +126,8 @@ final class WeightEditModel {
         let nextDate = measuredOnString != original.measuredOn ? measuredOnString : nil
         let nextNotes = trimmedNotes != (original.notes ?? "") ? trimmedNotes : nil
         do throws(FlowError) {
-            _ = try await session.editWeight(eventId: original.id, measuredOn: nextDate, grams: nextGrams, notes: nextNotes)
+            _ = try await session.editWeight(
+                eventId: original.id, measuredOn: nextDate, grams: nextGrams, notes: nextNotes)
             finished = true
         } catch .eventGone {
             finished = true

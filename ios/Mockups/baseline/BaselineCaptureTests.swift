@@ -6,7 +6,8 @@ final class BaselineCaptureTests: E2ETestCase {
     func testBaseline() async throws {
         let environment = ProcessInfo.processInfo.environment
         guard let todayEmail = environment["BASELINE_TODAY_EMAIL"], let babyId = environment["BASELINE_TODAY_BABY_ID"],
-              let chartsEmail = environment["BASELINE_CHARTS_EMAIL"] else {
+            let chartsEmail = environment["BASELINE_CHARTS_EMAIL"]
+        else {
             throw XCTSkip("Run ios/Mockups/scripts/capture-baseline.sh")
         }
 

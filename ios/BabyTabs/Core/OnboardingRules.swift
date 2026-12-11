@@ -45,10 +45,12 @@ nonisolated enum OnboardingRules {
     }
 
     /// The request for a valid form, `nil` while anything in it is invalid.
-    static func newBaby(name: String, birthDate: String, dueDate: String?, avatarColor: AvatarColor, today: String) -> NewBaby? {
+    static func newBaby(name: String, birthDate: String, dueDate: String?, avatarColor: AvatarColor, today: String)
+        -> NewBaby?
+    {
         guard let name = trimmedName(name),
-              birthDateRange(today: today).contains(birthDate),
-              dueDateError(dueDate, birthDate: birthDate) == nil
+            birthDateRange(today: today).contains(birthDate),
+            dueDateError(dueDate, birthDate: birthDate) == nil
         else { return nil }
         return NewBaby(name: name, birthDate: birthDate, dueDate: dueDate, avatarColor: avatarColor)
     }

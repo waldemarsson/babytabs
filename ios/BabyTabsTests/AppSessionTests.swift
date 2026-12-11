@@ -1,5 +1,6 @@
 import Foundation
 import Testing
+
 @testable import BabyTabs
 
 @MainActor
@@ -86,10 +87,12 @@ struct AppSessionTests {
         let env = try LocalTestEnv(now: { fixedNow })
         _ = try env.store.createHousehold()
         await #expect(throws: FlowError.birthDateFuture) {
-            try await env.session.addBaby(NewBaby(name: "Freja", birthDate: "2026-08-01", dueDate: nil, avatarColor: .sage))
+            try await env.session.addBaby(
+                NewBaby(name: "Freja", birthDate: "2026-08-01", dueDate: nil, avatarColor: .sage))
         }
         await #expect(throws: FlowError.dueDateRange) {
-            try await env.session.addBaby(NewBaby(name: "Freja", birthDate: "2026-06-01", dueDate: "2026-09-01", avatarColor: .sage))
+            try await env.session.addBaby(
+                NewBaby(name: "Freja", birthDate: "2026-06-01", dueDate: "2026-09-01", avatarColor: .sage))
         }
     }
 }

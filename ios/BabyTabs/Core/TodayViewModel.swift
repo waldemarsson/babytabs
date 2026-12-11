@@ -150,9 +150,13 @@ nonisolated enum TodayRules {
 
     /// Maps one day's `/today` + `/events?date=` responses. It decides nothing about which day a
     /// row belongs to and doesn't re-sort: the backend already listed each row under `date`.
-    static func buildTodayViewModel(today: TodayResponse, events: [EventResponse], fetchedAt: Date, date: String) -> TodayViewModel {
+    static func buildTodayViewModel(today: TodayResponse, events: [EventResponse], fetchedAt: Date, date: String)
+        -> TodayViewModel
+    {
         let lastSleep = today.lastSleep.flatMap { sleep in
-            sleep.isActive ? nil : LastSleep(durationMinutes: sleep.durationMinutes ?? 0, endedAt: sleep.endedAt ?? sleep.startedAt)
+            sleep.isActive
+                ? nil
+                : LastSleep(durationMinutes: sleep.durationMinutes ?? 0, endedAt: sleep.endedAt ?? sleep.startedAt)
         }
         return TodayViewModel(
             awakeSince: lastSleep?.endedAt,
@@ -179,7 +183,9 @@ nonisolated enum TodayRules {
         for event in events {
             switch event.detail {
             case .sleep(let durationMinutes):
-                totals.sleepMinutes += (event.dayMinutes ?? durationMinutes) + (event.endedAt == nil ? elapsedMinutes(since: fetchedAt, now: now) : 0)
+                totals.sleepMinutes +=
+                    (event.dayMinutes ?? durationMinutes)
+                    + (event.endedAt == nil ? elapsedMinutes(since: fetchedAt, now: now) : 0)
                 totals.sleepCount += 1
             case .breastfeed(let durationMinutes, _, _):
                 totals.breastfeedMinutes += event.dayMinutes ?? durationMinutes
@@ -199,7 +205,8 @@ nonisolated enum TodayRules {
     static func toTodayScreenLayout(_ model: TodayViewModel, isToday: Bool) -> TodayScreenLayout {
         let hasEvents = !model.events.isEmpty
         let emptyCard = isToday && !hasEvents && model.awakeSince == nil && model.activeBreastfeed == nil
-        return TodayScreenLayout(showEmptyCard: emptyCard, showTimeline: hasEvents, showEmptyDayLine: !hasEvents && !emptyCard)
+        return TodayScreenLayout(
+            showEmptyCard: emptyCard, showTimeline: hasEvents, showEmptyDayLine: !hasEvents && !emptyCard)
     }
 
     /// The tiles to render, in order. A running session keeps its tile whatever the toggle says.
@@ -222,7 +229,9 @@ nonisolated enum TodayRules {
         }
     }
 
-    static func quickActionMark(_ kind: QuickActionKind, running: RunningSessions, vitaminDGiven: Bool) -> QuickActionMark {
+    static func quickActionMark(_ kind: QuickActionKind, running: RunningSessions, vitaminDGiven: Bool)
+        -> QuickActionMark
+    {
         switch kind {
         case .sleep: running.sleep ? .running : .none
         case .breastfeed: running.feed ? .running : .none
@@ -232,7 +241,9 @@ nonisolated enum TodayRules {
     }
 
     /// A row per kind that is tracked and has something logged; no running-session exception.
-    static func summaryRowKinds(_ totals: DailyTotals, diaperCounts: DiaperCounts, preferences: HouseholdPreferences?) -> [SummaryRowKind] {
+    static func summaryRowKinds(_ totals: DailyTotals, diaperCounts: DiaperCounts, preferences: HouseholdPreferences?)
+        -> [SummaryRowKind]
+    {
         var kinds: [SummaryRowKind] = []
         if tracks(preferences, .sleep) && totals.sleepCount > 0 { kinds.append(.sleep) }
         if tracks(preferences, .feed) && totals.feedCount > 0 { kinds.append(.feed) }
@@ -241,7 +252,9 @@ nonisolated enum TodayRules {
     }
 
     /// The status block's rows: on today the tiles' rule; on a past day only the kinds with a total.
-    static func statusRowKinds(_ preferences: HouseholdPreferences?, running: RunningSessions, totalKinds: [SummaryRowKind], isToday: Bool) -> [TrackedKind] {
+    static func statusRowKinds(
+        _ preferences: HouseholdPreferences?, running: RunningSessions, totalKinds: [SummaryRowKind], isToday: Bool
+    ) -> [TrackedKind] {
         guard !isToday else { return enabledTileKinds(preferences, running: running) }
         return TrackedKind.allCases.filter { kind in
             switch kind {
@@ -255,17 +268,23 @@ nonisolated enum TodayRules {
 
     /// Today's dose untaken at or after the household's Stockholm warning hour. `loaded` keeps a
     /// placeholder or failed first fetch from claiming anything.
-    static func isVitaminDLate(_ vitaminD: VitaminDSummary?, now: Date, loaded: Bool, preferences: HouseholdPreferences?) -> Bool {
+    static func isVitaminDLate(
+        _ vitaminD: VitaminDSummary?, now: Date, loaded: Bool, preferences: HouseholdPreferences?
+    ) -> Bool {
         guard let preferences, warningApplies(preferences) else { return false }
         return loaded && vitaminD == nil && AppTimeZone.appHour(at: now) >= preferences.vitaminDWarningHour
     }
 
     /// Today's dose untaken, yesterday logged something that started yesterday, and none of it was
     /// a dose. Computed now, shown from I4.
-    static func missedVitaminDYesterday(_ vitaminD: VitaminDSummary?, yesterdayEvents: [TimelineEvent], yesterdayDate: String, preferences: HouseholdPreferences?) -> Bool {
+    static func missedVitaminDYesterday(
+        _ vitaminD: VitaminDSummary?, yesterdayEvents: [TimelineEvent], yesterdayDate: String,
+        preferences: HouseholdPreferences?
+    ) -> Bool {
         guard let preferences, warningApplies(preferences) else { return false }
         let startedYesterday = yesterdayEvents.filter { !startedBefore($0.at, date: yesterdayDate) }
-        return vitaminD == nil && !startedYesterday.isEmpty && !startedYesterday.contains { $0.detail.kind == .vitaminD }
+        return vitaminD == nil && !startedYesterday.isEmpty
+            && !startedYesterday.contains { $0.detail.kind == .vitaminD }
     }
 
     /// Started on a Stockholm day before `date`: a session carried over into that day's list.
@@ -289,7 +308,9 @@ nonisolated enum TodayRules {
         case .sleep(let minutes), .breastfeed(let minutes, _, _): durationMinutes = minutes
         default: return nil
         }
-        guard startedBefore(event.at, date: date) || endedAfter(at: event.at, endedAt: event.endedAt, date: date) else { return nil }
+        guard startedBefore(event.at, date: date) || endedAfter(at: event.at, endedAt: event.endedAt, date: date) else {
+            return nil
+        }
         return dayMinutes < durationMinutes ? dayMinutes : nil
     }
 
@@ -361,7 +382,9 @@ nonisolated enum TodayRules {
     /// A running breastfeed is reported here, never as a last feed; one without a side isn't active.
     private static func activeBreastfeed(_ feed: FeedSummary?) -> ActiveBreastfeed? {
         guard case .breastfeed(let session) = feed, session.isActive, let side = session.currentSide else { return nil }
-        return ActiveBreastfeed(eventId: session.eventId, currentSide: side, currentSideStartedAt: session.currentSideStartedAt, isPaused: session.isPaused, leftMinutes: session.leftMinutes, rightMinutes: session.rightMinutes)
+        return ActiveBreastfeed(
+            eventId: session.eventId, currentSide: side, currentSideStartedAt: session.currentSideStartedAt,
+            isPaused: session.isPaused, leftMinutes: session.leftMinutes, rightMinutes: session.rightMinutes)
     }
 
     private static func lastFeed(_ feed: FeedSummary) -> LastFeed? {
@@ -370,7 +393,10 @@ nonisolated enum TodayRules {
             return LastFeed(detail: .bottle(amountMl: amountMl), at: at)
         case .breastfeed(let session):
             guard !session.isActive else { return nil }
-            return LastFeed(detail: .breastfeed(durationMinutes: session.leftMinutes + session.rightMinutes, leftMinutes: session.leftMinutes, rightMinutes: session.rightMinutes), at: session.at)
+            return LastFeed(
+                detail: .breastfeed(
+                    durationMinutes: session.leftMinutes + session.rightMinutes, leftMinutes: session.leftMinutes,
+                    rightMinutes: session.rightMinutes), at: session.at)
         }
     }
 

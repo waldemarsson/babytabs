@@ -75,9 +75,16 @@ change can reach:
   `Core/LocalModels.swift`, `Core/LocalEventPayloads.swift`, `Core/LocalProfileStore.swift`,
   `Core/LocalSeed.swift`, `Core/AppClock.swift`, `Core/AppTimeZone.swift`, `Core/LanguageSetting.swift`,
   `Core/FlowError.swift`, `Core/Cloud*.swift`, `Core/CKSyncEngineTransport.swift`, `Assets.xcassets/`,
-  `Localizable.xcstrings`, `ios/UITestSupport/`, `ios/Config/`, `ios/BabyTabs.xcodeproj`, `ios/*.xctestplan`.
+  `Localizable.xcstrings`, `ios/UITestSupport/`, `ios/BabyTabs/Info.plist`, `ios/BabyTabs.xcodeproj`, `ios/*.xctestplan`.
 - Adding or editing a UI test: run its class and the classes of every screen it touches.
 - Not sure which class covers a file: run the whole `BabyTabsCI` plan.
+
+## iOS formatting
+
+Swift under `ios/` is formatted by `swift-format` (bundled with Xcode) with the root
+`.swift-format` (defaults plus 4-space indent, 120 columns, unindented `#if` bodies). Before
+committing Swift, run `xcrun swift-format format -i -r ios/`. The `ios` CI job runs
+`xcrun swift-format lint --strict -r ios/` first and fails on any finding, before it builds.
 
 ## Gotchas
 
@@ -87,12 +94,14 @@ change can reach:
 - iOS String Catalog: give every key an explicit `en` unit, or no `en.lproj` is built and English lookups can fall back to another table.
 - iOS XCUITest: pin the UI language per launch with `app.launchArguments += ["-babytabs-locale", "en"]` (UserDefaults argument domain); omit it on relaunch when verifying persisted language changes.
 - `docker compose -p <name> run -d …` containers survive `docker compose -p <name> down`; remove them with `docker rm -f <id>` first.
-- Factory GitHub token: `gh pr checks`, check-runs and statuses return 403; read CI through the Actions API instead: `gh api repos/<owner>/<repo>/actions/runs?head_sha=<sha>`, `…/actions/runs/<id>/jobs`, `…/actions/jobs/<id>/logs` (add `--allow-escape-sequences`), and `gh run download <id> -n ios-tests.xcresult` for the failing iOS bundle (`tests.xcresult`, from whichever plan ran).
+- Factory GitHub token: `gh pr checks`, `gh run rerun`, check-runs and statuses return 403; read CI through the Actions API instead: `gh api repos/<owner>/<repo>/actions/runs?head_sha=<sha>`, `…/actions/runs/<id>/jobs`, `…/actions/jobs/<id>/logs` (add `--allow-escape-sequences`), and `gh run download <id> -n ios-tests.xcresult` for the failing iOS bundle (`tests.xcresult`, from whichever plan ran).
 - The dev backend serves the PWA from `backend/BabyTabs.Api/wwwroot` only if it existed when the backend started: run `npm run build` in `frontend/` first, or restart the backend container after building (`GET /` answers 500 otherwise).
 - iOS SwiftUI accessibility: a `GridRow`'s modifiers land on every cell, and an `accessibilityIdentifier` on a container overrides its children's unless it is `.accessibilityElement(children: .contain)`; check identifiers in the XCUITest hierarchy dump.
 - iOS UI tests launch with `-babytabs-ui-test` (Debug only: no animations, no 1 Hz re-render of elapsed times, so the app goes idle) and `-babytabs-saved-delay 0.05` (the Saved confirmation returns to Today after 1 s otherwise); a test can pass a longer delay in `extraArguments` to read the confirmation.
 - iOS UI test screenshots (`shot()`) are skipped when `TEST_RUNNER_BABYTABS_SKIP_SCREENSHOTS=1`, as in CI; run locally without it to export them as evidence.
 - iOS `xcodebuild -only-testing` for a Swift Testing test needs the trailing `()` (`BabyTabsTests/SleepPredictionEngineTests/performance()`); without it 0 tests run and the command still succeeds. `-only-testing` doesn't prune `build-for-testing` either.
+- iOS CI picks its simulator with `ios/scripts/ci-resolve-simulator.sh` (newest iOS runtime the selected Xcode's SDK can run, `iPhone 17`) and its Xcode from the `ios` job's `XCODE_VERSION` (runner default with a warning when missing); run the resolver locally to see its pick, and pin with `IOS_SIMULATOR_RUNTIME` / `IOS_SIMULATOR_DEVICE`, which fail when they match nothing.
+- `shellcheck` and `actionlint` aren't installed on the factory Mac; run them with Docker (`koalaman/shellcheck:stable`, `rhysd/actionlint:latest -no-color`). actionlint flags `runs-on: xcode-27` as an unknown label; ignore that one with `-ignore 'label "xcode-27" is unknown'`.
 - iOS CI: keep it to one `xcode-27` job per PR; GitHub's hosted pool abandoned most jobs (not acquired within 15 min) when a PR asked for three at once.
 - iOS XCUITest: SwiftUI `List` rows far off screen aren't in the hierarchy (not even `exists`); call `scrollTo(_:in:)` from `ios/UITestSupport/UITestSupport.swift` before querying or tapping them.
 - iOS XCUITest: log sheets and drawers close by tapping Today above them (`dismissSheet` in `ios/UITestSupport/UITestSupport.swift`); Today's elements stay in the query tree under a sheet.

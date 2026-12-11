@@ -7,7 +7,8 @@ final class TodayLayoutUITests: LocalUITestCase {
     /// SWF-59's prediction line adds ~40 pt, so the guard is 460 pt, 455 pt measured), and the
     /// read-only status rows open nothing and log nothing when tapped.
     func testTimelineStartsHighAndStatusRowsAreReadOnly() {
-        let app = launch(locale: "en", mode: .seedSample, extraArguments: ["-babytabs-now", "2026-12-09T14:30:00+01:00"])
+        let app = launch(
+            locale: "en", mode: .seedSample, extraArguments: ["-babytabs-now", "2026-12-09T14:30:00+01:00"])
         waitForHome(app)
         let timeline = app.descendants(matching: .any)["timeline"]
         XCTAssertTrue(timeline.waitForExistence(timeout: 10), "R5: no timeline")

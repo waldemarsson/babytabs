@@ -19,7 +19,8 @@ struct AddBabyView: View {
             ScreenHeader(title: "Add your baby", subtitle: Text("You can add more babies later."))
                 .padding(.top, 12)
                 .clearRow()
-            BabyFormFields(today: today, name: $name, birthDate: $birthDate, dueDate: $dueDate, avatarColor: $avatarColor)
+            BabyFormFields(
+                today: today, name: $name, birthDate: $birthDate, dueDate: $dueDate, avatarColor: $avatarColor)
             ErrorText(error: error).clearRow()
         }
         .safeAreaInset(edge: .bottom) {
@@ -39,7 +40,8 @@ struct AddBabyView: View {
     }
 
     private var newBaby: NewBaby? {
-        OnboardingRules.newBaby(name: name, birthDate: birthDate, dueDate: dueDate, avatarColor: avatarColor, today: today)
+        OnboardingRules.newBaby(
+            name: name, birthDate: birthDate, dueDate: dueDate, avatarColor: avatarColor, today: today)
     }
 
     private func save() {
@@ -84,14 +86,20 @@ struct BabyFormFields: View {
         }
         Section {
             if dueDate != nil {
-                dateField("Due date", date: Binding(get: { dueDate ?? birthDate }, set: { dueDate = $0 }), in: dueDateRange)
-                    .accessibilityIdentifier("dueDatePicker")
+                dateField(
+                    "Due date", date: Binding(get: { dueDate ?? birthDate }, set: { dueDate = $0 }), in: dueDateRange
+                )
+                .accessibilityIdentifier("dueDatePicker")
                 Button("Remove due date", role: .destructive) { dueDate = nil }
                     .accessibilityIdentifier("removeDueDateButton")
             } else {
                 // Seeded from the birth date: a due date is always near it.
-                Button { dueDate = birthDate } label: { Label("Add a due date", systemImage: "plus") }
-                    .accessibilityIdentifier("addDueDateButton")
+                Button {
+                    dueDate = birthDate
+                } label: {
+                    Label("Add a due date", systemImage: "plus")
+                }
+                .accessibilityIdentifier("addDueDateButton")
             }
         } header: {
             Text("Due date (optional)")
@@ -107,7 +115,8 @@ struct BabyFormFields: View {
 
     /// Wider than the birth-date range: a baby born early has a due date still ahead.
     private var dueDateRange: ClosedRange<String> {
-        OnboardingRules.birthDateRange(today: today).lowerBound...String(format: "%04d-12-31", (Int(today.prefix(4)) ?? 0) + 1)
+        OnboardingRules.birthDateRange(today: today)
+            .lowerBound...String(format: "%04d-12-31", (Int(today.prefix(4)) ?? 0) + 1)
     }
 
     private var avatar: some View {
@@ -123,12 +132,16 @@ struct BabyFormFields: View {
     private var swatches: some View {
         HStack(spacing: 14) {
             ForEach(AvatarColor.allCases, id: \.self) { color in
-                Button { avatarColor = color } label: {
+                Button {
+                    avatarColor = color
+                } label: {
                     Circle()
                         .fill(color.color)
                         .frame(width: 34, height: 34)
                         .padding(3)
-                        .overlay(Circle().strokeBorder(avatarColor == color ? color.color.opacity(0.45) : .clear, lineWidth: 3))
+                        .overlay(
+                            Circle().strokeBorder(
+                                avatarColor == color ? color.color.opacity(0.45) : .clear, lineWidth: 3))
                 }
                 // Borderless: each swatch takes its own tap, not the whole row.
                 .buttonStyle(.borderless)
@@ -140,10 +153,14 @@ struct BabyFormFields: View {
         .padding(.vertical, 4)
     }
 
-    private func dateField(_ title: LocalizedStringKey, date: Binding<String>, in range: ClosedRange<String>) -> some View {
+    private func dateField(_ title: LocalizedStringKey, date: Binding<String>, in range: ClosedRange<String>)
+        -> some View
+    {
         DatePicker(
             title,
-            selection: Binding(get: { Self.instant(date.wrappedValue) }, set: { date.wrappedValue = AppTimeZone.appDateString(at: $0) }),
+            selection: Binding(
+                get: { Self.instant(date.wrappedValue) }, set: { date.wrappedValue = AppTimeZone.appDateString(at: $0) }
+            ),
             in: Self.instant(range.lowerBound)...Self.instant(range.upperBound),
             displayedComponents: .date
         )

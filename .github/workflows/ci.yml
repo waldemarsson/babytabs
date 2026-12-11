@@ -10,15 +10,15 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - name: Setup .NET
-        uses: actions/setup-dotnet@v6
+        uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
         with:
           global-json-file: backend/global.json
 
       - name: Setup Node
-        uses: actions/setup-node@v7
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: '24'
 
@@ -62,10 +62,10 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - name: Setup Node
-        uses: actions/setup-node@v7
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: '24'
 
@@ -106,9 +106,10 @@ jobs:
 
   # Gates the macOS job below and picks its test plan, so UI tests run only for the iOS changes that
   # can affect them. `if:`s rather than a workflow `paths` filter, which would gate backend and
-  # frontend too. ios_unit: anything under ios/. ios_ui: only what the smoke UI tests can see (the
-  # app, its config and project, the UI tests and their shared support, the test plans, the fixtures
-  # they import, CI scripts), so a unit-test-, screenshot-test- or schema-only PR skips them.
+  # frontend too. ios_unit: anything under ios/ or .swift-format. ios_ui: only what the smoke UI
+  # tests can see (the app, its Info.plist and project, the UI tests and their shared support, the
+  # test plans, the fixtures they import, CI scripts), so a unit-test-, screenshot-test- or
+  # schema-only PR skips them.
   ios-changes:
     runs-on: ubuntu-latest
     outputs:
@@ -116,7 +117,7 @@ jobs:
       ios_ui: ${{ steps.diff.outputs.ios_ui }}
     steps:
       - name: Checkout
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
 
@@ -129,8 +130,8 @@ jobs:
         run: |
           changed=$(git diff --name-only "$BASE_SHA...$HEAD_SHA")
           gate() { grep -qE "$1" <<< "$changed" && echo true || echo false; }
-          echo "ios_unit=$(gate '^(ios/|\.github/workflows/ci\.yml$)')" >> "$GITHUB_OUTPUT"
-          echo "ios_ui=$(gate '^(ios/(BabyTabs|BabyTabsUITests|UITestSupport|Config|BabyTabs\.xcodeproj|BabyTabsTests/Fixtures|scripts)/|ios/[^/]+\.xctestplan$|\.github/workflows/ci\.yml$)')" >> "$GITHUB_OUTPUT"
+          echo "ios_unit=$(gate '^(ios/|\.swift-format$|\.github/workflows/ci\.yml$)')" >> "$GITHUB_OUTPUT"
+          echo "ios_ui=$(gate '^(ios/(BabyTabs|BabyTabsUITests|UITestSupport|BabyTabs\.xcodeproj|BabyTabsTests/Fixtures|scripts)/|ios/[^/]+\.xctestplan$|\.github/workflows/ci\.yml$)')" >> "$GITHUB_OUTPUT"
 
   # One macOS job: GitHub's hosted xcode-27 pool abandoned most jobs when a PR asked for three at
   # once (not acquired within 15 min), so unit and UI tests share a runner and a simulator.
@@ -139,16 +140,32 @@ jobs:
     if: needs.ios-changes.outputs.ios_unit == 'true'
     runs-on: xcode-27
     timeout-minutes: 30
+    env:
+      XCODE_VERSION: "27.2"
     concurrency:
       group: ios-${{ github.event.pull_request.number }}
       cancel-in-progress: true
     steps:
       - name: Checkout
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
-      # The image defaults to 27.1; the factory builds with 27.2, so local and CI results agree.
-      - name: Select Xcode 27.2
-        run: sudo xcode-select -s /Applications/Xcode_27.2.app
+      # The image defaults to 27.1; the factory builds with XCODE_VERSION, so local and CI results
+      # agree. An image that no longer ships it keeps its default Xcode with a warning instead of
+      # failing; the simulator resolver then follows that Xcode's SDK.
+      - name: Select Xcode
+        run: |
+          xcode="/Applications/Xcode_${XCODE_VERSION}.app"
+          if [ -d "$xcode" ]; then
+            sudo xcode-select -s "$xcode"
+          else
+            echo "::warning::Xcode $XCODE_VERSION not on this image; using $(xcode-select -p) ($(xcodebuild -version | head -1))"
+          fi
+          xcodebuild -version
+
+      # First, so a formatting slip fails in seconds, before the build and the simulator. Config:
+      # .swift-format; fix locally with `xcrun swift-format format -i -r ios/`.
+      - name: Lint Swift formatting
+        run: xcrun swift-format lint --strict -r ios/
 
       - name: Build, then boot the simulator
         run: ios/scripts/ci-build-for-testing.sh
@@ -174,7 +191,7 @@ jobs:
       # Holds the test bundle if it was written; a build failure writes none and uploads nothing.
       - name: Upload test results
         if: failure()
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: ios-tests.xcresult
           path: ios-tests/

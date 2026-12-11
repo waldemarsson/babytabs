@@ -19,7 +19,9 @@ nonisolated struct DailyDuration: Decodable, Equatable, Sendable {
 
 /// The history range the two bar charts offer; the backend accepts only these.
 nonisolated enum HistoryDays: Int, CaseIterable, Sendable {
-    case seven = 7, thirty = 30, ninety = 90
+    case seven = 7
+    case thirty = 30
+    case ninety = 90
 }
 
 /// Chart axis dates (PWA `formatAxisDate`/`formatShortDate`): a `yyyy-MM-dd` string read and
@@ -39,13 +41,16 @@ nonisolated enum ChartDate {
     /// "Jul 1" (`en`), "1 juli" (`sv`).
     static func short(_ value: String, language: String) -> String {
         guard let date = date(value) else { return value }
-        return date.formatted(Date.FormatStyle(locale: locale(language), calendar: utc, timeZone: utc.timeZone).month(.abbreviated).day())
+        return date.formatted(
+            Date.FormatStyle(locale: locale(language), calendar: utc, timeZone: utc.timeZone).month(.abbreviated).day())
     }
 
     /// "Jul 1, 2026" / "1 juli 2026" (PWA `formatBirthDate`).
     static func long(_ value: String, language: String) -> String {
         guard let date = date(value) else { return value }
-        return date.formatted(Date.FormatStyle(locale: locale(language), calendar: utc, timeZone: utc.timeZone).month(.abbreviated).day().year())
+        return date.formatted(
+            Date.FormatStyle(locale: locale(language), calendar: utc, timeZone: utc.timeZone).month(.abbreviated).day()
+                .year())
     }
 
     private static func locale(_ language: String) -> Locale {

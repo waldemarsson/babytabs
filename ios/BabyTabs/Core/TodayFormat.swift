@@ -56,7 +56,8 @@ nonisolated struct TodayFormat: Sendable {
     /// "1h 24m" / "55 min" / "3h"; rounded to the minute, never negative.
     func duration(_ interval: TimeInterval) -> String {
         let total = max(0, Int((interval / 60).rounded()))
-        let hours = total / 60, minutes = total % 60
+        let hours = total / 60
+        let minutes = total % 60
         if hours == 0 { return t("\(minutes) min") }
         if minutes == 0 { return t("\(hours)h") }
         let padded = String(format: "%02d", minutes)
@@ -169,7 +170,8 @@ nonisolated struct TodayFormat: Sendable {
 
     /// The confirmation's line, the same as the finished entry's timeline row.
     func savedBreastfeed(durationMinutes: Int, leftMinutes: Int, rightMinutes: Int) -> String {
-        eventDescription(.breastfeed(durationMinutes: durationMinutes, leftMinutes: leftMinutes, rightMinutes: rightMinutes))
+        eventDescription(
+            .breastfeed(durationMinutes: durationMinutes, leftMinutes: leftMinutes, rightMinutes: rightMinutes))
     }
 
     // MARK: Breastfeed segment editor
@@ -245,7 +247,8 @@ nonisolated struct TodayFormat: Sendable {
         if n.day! < b.day! { months -= 1 }
 
         if months < 3 {
-            let weeks = totalDays / 7, days = totalDays % 7
+            let weeks = totalDays / 7
+            let days = totalDays % 7
             return days == 0 ? t("\(weeks)w") : t("\(weeks)w \(days)d")
         }
         if months < 24 {
@@ -256,7 +259,8 @@ nonisolated struct TodayFormat: Sendable {
             let weeks = max(0, Int(floor(day.timeIntervalSince(rolled) / (7 * 86_400))))
             return weeks == 0 ? t("\(months)mo") : t("\(months)mo \(weeks)w")
         }
-        let years = months / 12, rest = months % 12
+        let years = months / 12
+        let rest = months % 12
         return rest == 0 ? t("\(years)y") : t("\(years)y \(rest)mo")
     }
 
@@ -283,7 +287,9 @@ nonisolated struct TodayFormat: Sendable {
             return t("\(amountMl) ml")
         case .breastfeed(let minutes, let left, let right):
             let (first, firstMinutes, second, secondMinutes) = sortedBreastSides(left: left, right: right)
-            return t("\(sessionDuration(minutes, dayMinutes: dayMinutes)) · \(first)\(firstMinutes)/\(second)\(secondMinutes)")
+            return t(
+                "\(sessionDuration(minutes, dayMinutes: dayMinutes)) · \(first)\(firstMinutes)/\(second)\(secondMinutes)"
+            )
         case .diaper(let type, let size):
             return diaperType(type, size: size)
         case .vitaminD(let drops):
@@ -331,10 +337,14 @@ nonisolated struct TodayFormat: Sendable {
     func dayLabel(_ date: String, today: String) -> String {
         guard let day = Self.utcDate(date) else { return date }
         let locale = Locale(identifier: language == "sv" ? "sv-SE" : "en-US")
-        var style = Date.FormatStyle(locale: locale, calendar: Self.utc, timeZone: Self.utc.timeZone).month(.abbreviated).day()
+        var style = Date.FormatStyle(locale: locale, calendar: Self.utc, timeZone: Self.utc.timeZone).month(
+            .abbreviated
+        ).day()
         let monthDay = day.formatted(style)
         if date == today { return t("Today, \(monthDay)") }
-        if let yesterday = try? AppTimeZone.previousDateString(today), date == yesterday { return t("Yesterday, \(monthDay)") }
+        if let yesterday = try? AppTimeZone.previousDateString(today), date == yesterday {
+            return t("Yesterday, \(monthDay)")
+        }
         style = style.weekday(.abbreviated)
         return day.formatted(style)
     }
@@ -344,13 +354,18 @@ nonisolated struct TodayFormat: Sendable {
     /// The Babies list's line (PWA `formatBirthDate` + `formatBabyAge`): "Born Jul 1, 2026 · 5mo 1w".
     func born(birthDate: String, now: Date) -> String {
         guard let day = Self.utcDate(birthDate) else { return birthDate }
-        let date = day.formatted(Date.FormatStyle(locale: locale, calendar: Self.utc, timeZone: Self.utc.timeZone).month(.abbreviated).day().year())
+        let date = day.formatted(
+            Date.FormatStyle(locale: locale, calendar: Self.utc, timeZone: Self.utc.timeZone).month(.abbreviated).day()
+                .year())
         return t("Born \(date) · \(babyAge(birthDate: birthDate, now: now))")
     }
 
     /// A member's "Joined Jul 29, 2026", on the Stockholm calendar like every other day in the app.
     func joined(_ at: Date) -> String {
-        let date = at.formatted(Date.FormatStyle(locale: locale, calendar: Self.stockholm, timeZone: Self.stockholm.timeZone).month(.abbreviated).day().year())
+        let date = at.formatted(
+            Date.FormatStyle(locale: locale, calendar: Self.stockholm, timeZone: Self.stockholm.timeZone).month(
+                .abbreviated
+            ).day().year())
         return t("Joined \(date)")
     }
 
@@ -380,8 +395,12 @@ nonisolated struct TodayFormat: Sendable {
 
     /// A running breastfeed's side wins over the last finished feed.
     func feedTile(active: ActiveBreastfeed?, lastFeed: LastFeed?, now: Date) -> TileStatus {
-        if let active { return TileStatus(value: sideLabel(active.currentSide), meta: activeFeedStatus(active, now: now)) }
-        if let lastFeed { return TileStatus(value: feedSummary(lastFeed.detail), meta: relativeTime(lastFeed.at, now: now)) }
+        if let active {
+            return TileStatus(value: sideLabel(active.currentSide), meta: activeFeedStatus(active, now: now))
+        }
+        if let lastFeed {
+            return TileStatus(value: feedSummary(lastFeed.detail), meta: relativeTime(lastFeed.at, now: now))
+        }
         return TileStatus(value: t("Not yet"))
     }
 
@@ -410,18 +429,25 @@ nonisolated struct TodayFormat: Sendable {
         vitaminDLate: Bool = false, missedVitaminDYesterday: Bool = false, vitaminDPending: Bool = false
     ) -> [StatusRow] {
         // Past-day totals never tick: they are computed as of the fetch.
-        let totals = TodayRules.buildDailyTotals(model.events, now: isToday ? now : model.fetchedAt, fetchedAt: model.fetchedAt)
+        let totals = TodayRules.buildDailyTotals(
+            model.events, now: isToday ? now : model.fetchedAt, fetchedAt: model.fetchedAt)
         let totalKinds = TodayRules.summaryRowKinds(totals, diaperCounts: model.diaperCounts, preferences: preferences)
-        let running = isToday
+        let running =
+            isToday
             ? RunningSessions(sleep: model.runningSleepStartedAt != nil, feed: model.activeBreastfeed != nil)
             : RunningSessions(sleep: false, feed: false)
-        return TodayRules.statusRowKinds(preferences, running: running, totalKinds: totalKinds, isToday: isToday).map { kind in
+        return TodayRules.statusRowKinds(preferences, running: running, totalKinds: totalKinds, isToday: isToday).map {
+            kind in
             switch kind {
             case .sleep:
                 return StatusRow(
                     kind: kind,
-                    status: isToday ? sleepTile(runningSince: model.runningSleepStartedAt, awakeSince: model.awakeSince, now: now) : nil,
-                    total: totalKinds.contains(.sleep) ? TileStatus(value: sleepTotal(minutes: totals.sleepMinutes), meta: naps(totals.sleepCount)) : nil,
+                    status: isToday
+                        ? sleepTile(runningSince: model.runningSleepStartedAt, awakeSince: model.awakeSince, now: now)
+                        : nil,
+                    total: totalKinds.contains(.sleep)
+                        ? TileStatus(value: sleepTotal(minutes: totals.sleepMinutes), meta: naps(totals.sleepCount))
+                        : nil,
                     icon: .sleep, running: running.sleep
                 )
             case .feed:
@@ -429,21 +455,26 @@ nonisolated struct TodayFormat: Sendable {
                 let breast = !isToday || model.activeBreastfeed != nil || model.lastFeed?.detail.kind == .breastfeed
                 return StatusRow(
                     kind: kind,
-                    status: isToday ? feedTile(active: model.activeBreastfeed, lastFeed: model.lastFeed, now: now) : nil,
-                    total: totalKinds.contains(.feed) ? TileStatus(value: feedTotal(totals), meta: feeds(totals.feedCount)) : nil,
+                    status: isToday
+                        ? feedTile(active: model.activeBreastfeed, lastFeed: model.lastFeed, now: now) : nil,
+                    total: totalKinds.contains(.feed)
+                        ? TileStatus(value: feedTotal(totals), meta: feeds(totals.feedCount)) : nil,
                     icon: breast ? .breastfeed : .bottle, running: running.feed
                 )
             case .diaper:
                 return StatusRow(
                     kind: kind,
                     status: isToday ? diaperTile(model.lastDiaper, now: now) : nil,
-                    total: totalKinds.contains(.diapers) ? TileStatus(value: String(model.diaperCounts.total), meta: diaperBreakdown(model.diaperCounts)) : nil,
+                    total: totalKinds.contains(.diapers)
+                        ? TileStatus(value: String(model.diaperCounts.total), meta: diaperBreakdown(model.diaperCounts))
+                        : nil,
                     icon: .diaper
                 )
             case .vitaminD:
                 return StatusRow(
                     kind: kind,
-                    status: vitaminDTile(model.vitaminD, pending: vitaminDPending, missedYesterday: missedVitaminDYesterday),
+                    status: vitaminDTile(
+                        model.vitaminD, pending: vitaminDPending, missedYesterday: missedVitaminDYesterday),
                     icon: .vitaminD, warning: model.vitaminD == nil && vitaminDLate
                 )
             }
@@ -468,7 +499,8 @@ nonisolated struct TodayFormat: Sendable {
                 return noSleepSince(since)
             } else if let nap = prediction.nextNap {
                 // The nap's length is on the Sleep plan sheet, one tap away (SWF-57 A7).
-                return "\(t("Next nap")) \(timeWindow(nap.windowStart, nap.windowEnd)) · \(napWindowStatus(nap, now: now))"
+                return
+                    "\(t("Next nap")) \(timeWindow(nap.windowStart, nap.windowEnd)) · \(napWindowStatus(nap, now: now))"
             } else if let bed = prediction.projectedBedtime {
                 parts = [t("Bedtime"), timeWindow(bed.windowStart, bed.windowEnd)]
             } else if let wake = prediction.expectedWake {
@@ -484,7 +516,8 @@ nonisolated struct TodayFormat: Sendable {
 
     /// "4 200": thousands grouped with a space in both languages.
     static func groupedGrams(_ grams: Int) -> String {
-        var digits = String(abs(grams)), groups: [Substring] = []
+        var digits = String(abs(grams))
+        var groups: [Substring] = []
         while digits.count > 3 {
             groups.insert(digits.suffix(3), at: 0)
             digits.removeLast(3)
@@ -528,13 +561,15 @@ nonisolated struct TodayFormat: Sendable {
     // MARK: Nap prediction
 
     func timeWindow(_ start: Date, _ end: Date) -> String {
-        let from = Self.clockTime(start), to = Self.clockTime(end)
+        let from = Self.clockTime(start)
+        let to = Self.clockTime(end)
         return from == to ? from : "\(from)–\(to)"
     }
 
     /// The P25–P75 nap length.
     func napLength(_ nap: PredictedNap) -> String {
-        let low = duration(Double(nap.durationMinMinutes) * 60), high = duration(Double(nap.durationMaxMinutes) * 60)
+        let low = duration(Double(nap.durationMinMinutes) * 60)
+        let high = duration(Double(nap.durationMaxMinutes) * 60)
         return low == high ? low : "\(low)–\(high)"
     }
 
@@ -547,19 +582,30 @@ nonisolated struct TodayFormat: Sendable {
         }
         // Night sleep and a night waking both lead with the morning wake.
         if let wake = prediction.expectedWake {
-            lines.append(SleepPlanLine(id: "sleepPlanWake", title: prediction.state == .asleep ? t("Expected wake") : t("Morning wake"),
-                                       value: timeWindow(wake.windowStart, wake.windowEnd), symbol: "sun.horizon"))
+            lines.append(
+                SleepPlanLine(
+                    id: "sleepPlanWake", title: prediction.state == .asleep ? t("Expected wake") : t("Morning wake"),
+                    value: timeWindow(wake.windowStart, wake.windowEnd), symbol: "sun.horizon"))
         }
         let naps = (prediction.nextNap.map { [$0] } ?? []) + prediction.remainingNaps
         for (index, nap) in naps.enumerated() {
-            lines.append(SleepPlanLine(id: "sleepPlanNap-\(index)", title: index == 0 && prediction.nextNap != nil ? t("Next nap") : t("Later nap"),
-                                       value: timeWindow(nap.windowStart, nap.windowEnd), detail: t("Length \(napLength(nap))"), symbol: "moon.zzz"))
+            lines.append(
+                SleepPlanLine(
+                    id: "sleepPlanNap-\(index)",
+                    title: index == 0 && prediction.nextNap != nil ? t("Next nap") : t("Later nap"),
+                    value: timeWindow(nap.windowStart, nap.windowEnd), detail: t("Length \(napLength(nap))"),
+                    symbol: "moon.zzz"))
         }
-        if naps.isEmpty && prediction.state == .awake && prediction.expectedWake == nil && prediction.noSleepSince == nil {
+        if naps.isEmpty && prediction.state == .awake && prediction.expectedWake == nil
+            && prediction.noSleepSince == nil
+        {
             lines.append(SleepPlanLine(id: "sleepPlanNoNaps", title: t("No more naps today"), symbol: "moon.zzz"))
         }
         if let bed = prediction.projectedBedtime {
-            lines.append(SleepPlanLine(id: "sleepPlanBedtime", title: t("Bedtime"), value: timeWindow(bed.windowStart, bed.windowEnd), symbol: "bed.double"))
+            lines.append(
+                SleepPlanLine(
+                    id: "sleepPlanBedtime", title: t("Bedtime"), value: timeWindow(bed.windowStart, bed.windowEnd),
+                    symbol: "bed.double"))
         }
         return lines
     }

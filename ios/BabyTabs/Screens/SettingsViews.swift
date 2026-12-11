@@ -13,7 +13,9 @@ struct SettingsHomeView: View {
             Section {
                 row(.settingsAccount, title: "Account", value: nil, id: "settingsAccountRow")
                 row(.settingsHousehold, title: "Household", value: nil, id: "settingsHouseholdRow")
-                row(.settingsBabies, title: "Babies", value: session.household.map { Text("\($0.babies.count) babies") }, id: "settingsBabiesRow")
+                row(
+                    .settingsBabies, title: "Babies",
+                    value: session.household.map { Text("\($0.babies.count) babies") }, id: "settingsBabiesRow")
             }
         }
         .navigationTitle(Text("Settings"))
@@ -33,7 +35,8 @@ struct SettingsHomeView: View {
         .padding(.vertical, 4)
     }
 
-    private func row(_ destination: TodayDestination, title: LocalizedStringKey, value: Text?, id: String) -> some View {
+    private func row(_ destination: TodayDestination, title: LocalizedStringKey, value: Text?, id: String) -> some View
+    {
         NavigationLink(value: destination) {
             HStack {
                 Text(title)
@@ -154,7 +157,9 @@ struct SettingsHouseholdView: View {
                 Section {
                     ImportBackupButton(session: store.session)
                 } footer: {
-                    Text("Moving from the BabyTabs server? Import the backup its export script wrote. Anything already here is kept.")
+                    Text(
+                        "Moving from the BabyTabs server? Import the backup its export script wrote. Anything already here is kept."
+                    )
                 }
                 dangerZone
             } else if let error = store.loadError {
@@ -178,8 +183,10 @@ struct SettingsHouseholdView: View {
         }
         .sheet(isPresented: inviteShown) {
             if let invite = store.invite {
-                CloudSharingView(share: invite.share, container: invite.container, title: String(localized: "BabyTabs household"))
-                    .ignoresSafeArea()
+                CloudSharingView(
+                    share: invite.share, container: invite.container, title: String(localized: "BabyTabs household")
+                )
+                .ignoresSafeArea()
             }
         }
     }
@@ -203,12 +210,16 @@ struct SettingsHouseholdView: View {
     private var dangerZone: some View {
         Section {
             if store.isParticipant {
-                Button(role: .destructive) { confirmingLeave = true } label: {
+                Button(role: .destructive) {
+                    confirmingLeave = true
+                } label: {
                     Text("Leave shared household")
                 }
                 .accessibilityIdentifier("leaveHouseholdButton")
             } else {
-                Button(role: .destructive) { confirmingDelete = true } label: {
+                Button(role: .destructive) {
+                    confirmingDelete = true
+                } label: {
                     PendingLabel(title: "Delete household", pending: store.deleting, tint: Theme.Colors.danger)
                 }
                 .disabled(store.deleting)
@@ -234,12 +245,16 @@ private struct SharingSection: View {
                         .accessibilityIdentifier("householdOwnerRow")
                 }
             } else {
-                Button { Task { await store.prepareInvite(title: String(localized: "BabyTabs household")) } } label: {
+                Button {
+                    Task { await store.prepareInvite(title: String(localized: "BabyTabs household")) }
+                } label: {
                     HStack(spacing: 12) {
                         Image(systemName: "person.badge.plus")
                             .frame(width: 26)
                             .accessibilityHidden(true)
-                        PendingLabel(title: caregivers.isEmpty ? "Invite caregivers" : "Manage caregivers", pending: store.preparingInvite, tint: Theme.Colors.sage)
+                        PendingLabel(
+                            title: caregivers.isEmpty ? "Invite caregivers" : "Manage caregivers",
+                            pending: store.preparingInvite, tint: Theme.Colors.sage)
                     }
                     .foregroundStyle(store.syncStatus == .available ? Theme.Colors.sage : Theme.Colors.textSecondary)
                 }
@@ -317,13 +332,23 @@ private struct TrackingSection: View {
 
     var body: some View {
         Section {
-            toggle("Sleep", \.trackSleep, id: "trackSleepToggle", image: EventKind.sleep.image, color: EventKind.sleep.tint)
+            toggle(
+                "Sleep", \.trackSleep, id: "trackSleepToggle", image: EventKind.sleep.image, color: EventKind.sleep.tint
+            )
             napPredictionToggle
-            toggle("Feeds", \.trackFeed, id: "trackFeedToggle", image: EventKind.breastfeed.image, color: EventKind.breastfeed.tint)
-            toggle("Diapers", \.trackDiaper, id: "trackDiaperToggle", image: EventKind.diaper.image, color: EventKind.diaper.tint)
-            toggle("Vitamin D", \.trackVitaminD, id: "trackVitaminDToggle", image: EventKind.vitaminD.image, color: EventKind.vitaminD.tint)
+            toggle(
+                "Feeds", \.trackFeed, id: "trackFeedToggle", image: EventKind.breastfeed.image,
+                color: EventKind.breastfeed.tint)
+            toggle(
+                "Diapers", \.trackDiaper, id: "trackDiaperToggle", image: EventKind.diaper.image,
+                color: EventKind.diaper.tint)
+            toggle(
+                "Vitamin D", \.trackVitaminD, id: "trackVitaminDToggle", image: EventKind.vitaminD.image,
+                color: EventKind.vitaminD.tint)
             // Today's development line's symbol and accent.
-            toggle("Development", \.trackDevelopment, id: "trackDevelopmentToggle", image: Image(systemName: "sparkles"), color: Theme.Colors.sage)
+            toggle(
+                "Development", \.trackDevelopment, id: "trackDevelopmentToggle", image: Image(systemName: "sparkles"),
+                color: Theme.Colors.sage)
         } header: {
             Text("What we track")
         } footer: {
@@ -331,7 +356,8 @@ private struct TrackingSection: View {
                 Text("Turn off what you don’t log. Anything already logged stays in the timeline.")
                 Text("Shows when the next nap and bedtime are likely. Applies to this iPhone only.")
                 Text("Hides the weekly note on Today and the development screen. Anything you have marked is kept.")
-                if !preferences.trackSleep, !preferences.trackFeed, !preferences.trackDiaper, !preferences.trackVitaminD {
+                if !preferences.trackSleep, !preferences.trackFeed, !preferences.trackDiaper, !preferences.trackVitaminD
+                {
                     Text("Nothing is tracked — your home screen will just show the timeline.")
                         .accessibilityIdentifier("nothingTracked")
                 }
@@ -339,7 +365,9 @@ private struct TrackingSection: View {
         }
         Section {
             // Disabled rather than hidden while vitamin D is off, so the dependency stays visible.
-            toggle("Warn if the dose is late", \.vitaminDWarningEnabled, id: "vitaminDWarningToggle", color: EventKind.vitaminD.tint, enabled: preferences.trackVitaminD)
+            toggle(
+                "Warn if the dose is late", \.vitaminDWarningEnabled, id: "vitaminDWarningToggle",
+                color: EventKind.vitaminD.tint, enabled: preferences.trackVitaminD)
             Picker("Warn from", selection: binding(\.vitaminDWarningHour)) {
                 ForEach(0..<24, id: \.self) { hour in
                     Text(verbatim: String(format: "%02d:00", hour)).tag(hour)
@@ -384,7 +412,10 @@ private struct TrackingSection: View {
         .accessibilityIdentifier("napPredictionToggle")
     }
 
-    private func toggle(_ label: LocalizedStringKey, _ keyPath: WritableKeyPath<HouseholdPreferences, Bool>, id: String, image: Image? = nil, color: Color, enabled: Bool = true) -> some View {
+    private func toggle(
+        _ label: LocalizedStringKey, _ keyPath: WritableKeyPath<HouseholdPreferences, Bool>, id: String,
+        image: Image? = nil, color: Color, enabled: Bool = true
+    ) -> some View {
         Toggle(isOn: binding(keyPath)) {
             if let image {
                 // Not a Label: a list Label drops the custom diaper symbol.

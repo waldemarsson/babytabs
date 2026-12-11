@@ -110,12 +110,16 @@ enum Sample {
 }
 
 enum ChartType: String, CaseIterable, Identifiable {
-    case weight = "Weight", sleep = "Sleep", breastfeed = "Breastfeed"
+    case weight = "Weight"
+    case sleep = "Sleep"
+    case breastfeed = "Breastfeed"
     var id: Self { self }
 }
 
 enum ChartRange: String, CaseIterable, Identifiable {
-    case seven = "7 days", thirty = "30 days", ninety = "90 days"
+    case seven = "7 days"
+    case thirty = "30 days"
+    case ninety = "90 days"
     var id: Self { self }
     var short: String {
         switch self {

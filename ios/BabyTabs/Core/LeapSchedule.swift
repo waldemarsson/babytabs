@@ -83,19 +83,21 @@ nonisolated enum LeapSchedule {
             // An open-ended leap gives way to the next; leap 10 has none, so it stays ongoing.
             let next = windows.indices.contains(index + 1) ? windows[index + 1].startDay : nil
             let effectiveEnd = window.endDay ?? next
-            let derived: LeapStatus = if let effectiveEnd, ageDays > effectiveEnd {
-                .past
-            } else if ageDays >= window.startDay {
-                .ongoing
-            } else {
-                .upcoming
-            }
+            let derived: LeapStatus =
+                if let effectiveEnd, ageDays > effectiveEnd {
+                    .past
+                } else if ageDays >= window.startDay {
+                    .ongoing
+                } else {
+                    .upcoming
+                }
             guard let startsOn = addDays(origin, window.startDay) else { return nil }
-            let status: LeapStatus = switch marks[window.number] {
-            case .inProgress: .inProgress
-            case .completed: .completed
-            case nil: derived
-            }
+            let status: LeapStatus =
+                switch marks[window.number] {
+                case .inProgress: .inProgress
+                case .completed: .completed
+                case nil: derived
+                }
             return LeapState(
                 number: window.number,
                 status: status,
@@ -122,7 +124,7 @@ nonisolated enum LeapSchedule {
 
     private static func utcDate(_ date: String) -> Date? {
         guard let m = date.wholeMatch(of: /([0-9]{4})-([0-9]{2})-([0-9]{2})/),
-              let year = Int(m.1), let month = Int(m.2), let day = Int(m.3)
+            let year = Int(m.1), let month = Int(m.2), let day = Int(m.3)
         else { return nil }
         return utc.date(from: DateComponents(year: year, month: month, day: day))
     }

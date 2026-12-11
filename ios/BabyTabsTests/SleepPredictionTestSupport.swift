@@ -1,4 +1,5 @@
 import Foundation
+
 @testable import BabyTabs
 
 /// Builds Stockholm-local sleep logs for prediction tests.
@@ -8,7 +9,8 @@ nonisolated enum SleepFixture {
         let parts = hhmm.split(separator: ":").compactMap { Int($0) }
         let minutes = Double(parts[0] * 60 + parts[1])
         let (start, _) = try! AppTimeZone.dayRange(day)
-        return SleepPredictionEngine.date(SleepPredictionEngine.clock(minutes, dayOf: SleepPredictionEngine.hours(start) + 1))
+        return SleepPredictionEngine.date(
+            SleepPredictionEngine.clock(minutes, dayOf: SleepPredictionEngine.hours(start) + 1))
     }
 
     static func sleep(_ day: String, _ from: String, _ to: String?) -> SleepInterval {
@@ -19,8 +21,10 @@ nonisolated enum SleepFixture {
 
     /// `count` regular days before `today`: night 19:30 → 06:30 and the given naps.
     /// The night into `today` is included (ending 06:30 on `today`).
-    static func regularDays(before today: String, count: Int, naps: [(String, String)] = typicalNaps,
-                            bedtime: String = "19:30", wake: String = "06:30") -> [SleepInterval] {
+    static func regularDays(
+        before today: String, count: Int, naps: [(String, String)] = typicalNaps,
+        bedtime: String = "19:30", wake: String = "06:30"
+    ) -> [SleepInterval] {
         var out: [SleepInterval] = []
         for offset in stride(from: count, through: 1, by: -1) {
             let day = try! AppTimeZone.addDays(-offset, to: today)
@@ -46,7 +50,8 @@ nonisolated struct SeededRandom {
     }
 
     mutating func normal(_ mean: Double, _ sd: Double) -> Double {
-        let u1 = max(next(), 1e-12), u2 = next()
+        let u1 = max(next(), 1e-12)
+        let u2 = next()
         return mean + sd * sqrt(-2 * log(u1)) * cos(2 * .pi * u2)
     }
 
@@ -90,7 +95,10 @@ nonisolated enum SyntheticBaby {
                 let length = single ? rng.uniform(25, 48) : rng.uniform(75, 110)
                 // No nap that would end within 2 h of bedtime.
                 if napStart + length / 60 + 2 > bedtimeLatest { break }
-                out.append(SleepInterval(start: SleepPredictionEngine.date(napStart), end: SleepPredictionEngine.date(napStart + length / 60)))
+                out.append(
+                    SleepInterval(
+                        start: SleepPredictionEngine.date(napStart),
+                        end: SleepPredictionEngine.date(napStart + length / 60)))
                 t = napStart + length / 60
                 previousShort = length < 50
                 napIndex += 1
@@ -101,10 +109,13 @@ nonisolated enum SyntheticBaby {
             if rng.next() < 0.25 {
                 let wakeAt = SleepPredictionEngine.hours(SleepFixture.at(next, "02:00")) + rng.normal(0, 0.5)
                 let back = wakeAt + rng.uniform(20, 60) / 60
-                out.append(SleepInterval(start: SleepPredictionEngine.date(bed), end: SleepPredictionEngine.date(wakeAt)))
-                out.append(SleepInterval(start: SleepPredictionEngine.date(back), end: SleepPredictionEngine.date(morning)))
+                out.append(
+                    SleepInterval(start: SleepPredictionEngine.date(bed), end: SleepPredictionEngine.date(wakeAt)))
+                out.append(
+                    SleepInterval(start: SleepPredictionEngine.date(back), end: SleepPredictionEngine.date(morning)))
             } else {
-                out.append(SleepInterval(start: SleepPredictionEngine.date(bed), end: SleepPredictionEngine.date(morning)))
+                out.append(
+                    SleepInterval(start: SleepPredictionEngine.date(bed), end: SleepPredictionEngine.date(morning)))
             }
         }
         return out
@@ -114,31 +125,45 @@ nonisolated enum SyntheticBaby {
 /// Walk-forward evaluation: each nap start is predicted from what was logged up to the wake that
 /// preceded it, with a fresh fit per prediction. Reports mean absolute error in minutes.
 nonisolated enum NapBacktest {
-    struct Result { var engine: Double; var slotEWMA: Double; var staticPrior: Double; var count: Int }
+    struct Result {
+        var engine: Double
+        var slotEWMA: Double
+        var staticPrior: Double
+        var count: Int
+    }
 
-    static func run(sleeps: [SleepInterval], birthDate: String, dueDate: String?, evaluateLastDays: Int = 30, now: Date) -> Result {
+    static func run(sleeps: [SleepInterval], birthDate: String, dueDate: String?, evaluateLastDays: Int = 30, now: Date)
+        -> Result
+    {
         let sorted = sleeps.filter { $0.end != nil }.sorted { $0.start < $1.start }
         let nowH = SleepPredictionEngine.hours(now)
         let (blocks, _) = SleepPredictionEngine.preprocess(sorted, now: nowH)
         let today = AppTimeZone.appDateString(at: now)
-        let age = max(0, LeapSchedule.daysBetween(LeapSchedule.origin(birthDate: birthDate, dueDate: dueDate), today) ?? 0)
+        let age = max(
+            0, LeapSchedule.daysBetween(LeapSchedule.origin(birthDate: birthDate, dueDate: dueDate), today) ?? 0)
         let prior = SleepAgePrior.forAge(days: age)
         let history = SleepPredictionEngine.History(blocks: blocks, now: nowH, prior: prior)
         let cutoff = nowH - Double(evaluateLastDays) * 24
 
-        var engineErr = 0.0, slotErr = 0.0, priorErr = 0.0, n = 0
+        var engineErr = 0.0
+        var slotErr = 0.0
+        var priorErr = 0.0
+        var n = 0
         var slotMean: [Int: Double] = [:]
         // Slot EWMA learns from every day in order, evaluated only inside the window.
         for (k, night) in history.nights.enumerated() {
             let dayEnd = k + 1 < history.nights.count ? history.nights[k + 1].onset : nowH
-            var prevEnd = night.wake, slot = 0
-            for b in blocks.indices where !history.isNightPiece(b) && blocks[b].start > night.wake && blocks[b].start < dayEnd {
+            var prevEnd = night.wake
+            var slot = 0
+            for b in blocks.indices
+            where !history.isNightPiece(b) && blocks[b].start > night.wake && blocks[b].start < dayEnd {
                 let block = blocks[b]
                 let observed = (block.start - prevEnd) * 60
                 if prevEnd >= cutoff {
                     let past = sorted.filter { $0.end! <= SleepPredictionEngine.date(prevEnd) }
                     let at = SleepPredictionEngine.date(prevEnd + 1.0 / 60)
-                    let prediction = SleepPredictionEngine.predict(birthDate: birthDate, dueDate: dueDate, sleeps: past, now: at)
+                    let prediction = SleepPredictionEngine.predict(
+                        birthDate: birthDate, dueDate: dueDate, sleeps: past, now: at)
                     if let next = prediction.nextNap {
                         let predicted = (SleepPredictionEngine.hours(next.pointEstimate) - prevEnd) * 60
                         engineErr += abs(predicted - observed)

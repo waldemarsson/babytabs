@@ -76,7 +76,8 @@ final class AppSession {
             if try store.household() == nil {
                 _ = try store.createHousehold()
             }
-            _ = try store.addBaby(name: baby.name, birthDate: baby.birthDate, dueDate: baby.dueDate, avatarColor: baby.avatarColor)
+            _ = try store.addBaby(
+                name: baby.name, birthDate: baby.birthDate, dueDate: baby.dueDate, avatarColor: baby.avatarColor)
         } catch {
             throw FlowError.addBaby(error)
         }
@@ -150,7 +151,8 @@ final class AppSession {
 
     func addSettingsBaby(_ baby: NewBaby) async throws(FlowError) {
         do {
-            _ = try store.addBaby(name: baby.name, birthDate: baby.birthDate, dueDate: baby.dueDate, avatarColor: baby.avatarColor)
+            _ = try store.addBaby(
+                name: baby.name, birthDate: baby.birthDate, dueDate: baby.dueDate, avatarColor: baby.avatarColor)
             refreshHousehold()
         } catch {
             throw FlowError.addBaby(error)
@@ -159,7 +161,9 @@ final class AppSession {
 
     func updateBaby(id: UUID, _ baby: NewBaby) async throws(FlowError) {
         do {
-            _ = try store.updateBaby(id: id, name: baby.name, birthDate: baby.birthDate, dueDate: baby.dueDate, avatarColor: baby.avatarColor)
+            _ = try store.updateBaby(
+                id: id, name: baby.name, birthDate: baby.birthDate, dueDate: baby.dueDate, avatarColor: baby.avatarColor
+            )
             refreshHousehold()
         } catch {
             throw FlowError.addBaby(error)
@@ -322,7 +326,8 @@ final class AppSession {
         }
     }
 
-    func logWeight(babyId: UUID, measuredOn: String, grams: Int, notes: String? = nil) async throws(FlowError) -> Weight {
+    func logWeight(babyId: UUID, measuredOn: String, grams: Int, notes: String? = nil) async throws(FlowError) -> Weight
+    {
         do {
             return try store.logWeight(babyId: babyId, measuredOn: measuredOn, grams: grams, notes: notes)
         } catch {
@@ -330,7 +335,8 @@ final class AppSession {
         }
     }
 
-    func editWeight(eventId: String, measuredOn: String?, grams: Int?, notes: String?) async throws(FlowError) -> Weight {
+    func editWeight(eventId: String, measuredOn: String?, grams: Int?, notes: String?) async throws(FlowError) -> Weight
+    {
         guard let uuid = UUID(uuidString: eventId) else { throw .eventGone }
         do {
             return try store.editWeight(eventId: uuid, measuredOn: measuredOn, grams: grams, notes: notes)
@@ -350,7 +356,9 @@ final class AppSession {
         }
     }
 
-    func breastfeedingHistory(babyId: UUID, endDate: String, days: HistoryDays) async throws(FlowError) -> [DailyDuration] {
+    func breastfeedingHistory(babyId: UUID, endDate: String, days: HistoryDays) async throws(FlowError)
+        -> [DailyDuration]
+    {
         do {
             return try store.breastfeedingHistory(babyId: babyId, endDate: endDate, days: days)
         } catch {

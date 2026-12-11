@@ -1,6 +1,7 @@
 import CloudKit
 import Foundation
 import SwiftData
+
 @testable import BabyTabs
 
 /// A minimal CloudKit server: zones with an owner and participants, per-record versions standing in
@@ -63,7 +64,9 @@ final class InMemoryCloud {
 
     /// Deleting the zone-wide `CKShare` as a participant leaves the share.
     func deleteRecord(_ id: CKRecord.ID, by peer: String, scope: CloudScope) -> CKError? {
-        guard let zone = zones[id.zoneID.zoneName], canAccess(zone, peer: peer, scope: scope) else { return CKError(.zoneNotFound) }
+        guard let zone = zones[id.zoneID.zoneName], canAccess(zone, peer: peer, scope: scope) else {
+            return CKError(.zoneNotFound)
+        }
         guard id.recordName == CKRecordNameZoneWideShare else {
             zones[id.zoneID.zoneName]?.records[id.recordName] = nil
             return nil
@@ -85,7 +88,10 @@ final class InMemoryCloud {
         }
         let name = record.recordID.recordName
         if let existing = zone.records[name], seen[device]?[name] != existing.version {
-            return .failure(CKError(.serverRecordChanged, userInfo: [CKRecordChangedErrorServerRecordKey: existing.record.copy() as! CKRecord]))
+            return .failure(
+                CKError(
+                    .serverRecordChanged,
+                    userInfo: [CKRecordChangedErrorServerRecordKey: existing.record.copy() as! CKRecord]))
         }
         seq += 1
         let version = (zone.records[name]?.version ?? 0) + 1
@@ -94,7 +100,9 @@ final class InMemoryCloud {
         return .success(record.copy() as! CKRecord)
     }
 
-    func changes(for peer: String, device: String, scope: CloudScope) -> (records: [CKRecord], removedZones: [CKRecordZone.ID]) {
+    func changes(for peer: String, device: String, scope: CloudScope) -> (
+        records: [CKRecord], removedZones: [CKRecordZone.ID]
+    ) {
         var records: [(CKRecord, Int)] = []
         // One token per zone, so a zone shared later is fetched from the start.
         for (zoneName, zone) in zones where canAccess(zone, peer: peer, scope: scope) {

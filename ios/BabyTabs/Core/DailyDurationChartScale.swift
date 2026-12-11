@@ -32,7 +32,8 @@ nonisolated struct DailyDurationChartScale: Equatable, Sendable {
         guard let maxTotal = days.map(\.totalMinutes).max() else { return }
 
         let target = maxTotal <= 0 ? Self.minYMaxMinutes : Double(maxTotal) * (1 + Self.paddingFraction)
-        let step = yAxis == .hours ? Self.hourStep(target) : WeightChartScale.niceStep(target, fallback: Self.minYMaxMinutes)
+        let step =
+            yAxis == .hours ? Self.hourStep(target) : WeightChartScale.niceStep(target, fallback: Self.minYMaxMinutes)
         yMax = (target / step).rounded(.up) * step
         var value = 0.0
         while value <= yMax + step / 1000 {
@@ -40,7 +41,9 @@ nonisolated struct DailyDurationChartScale: Equatable, Sendable {
             value += step
         }
 
-        bars = days.map { Bar(date: $0.date, totalMinutes: $0.totalMinutes, label: ChartDate.short($0.date, language: language)) }
+        bars = days.map {
+            Bar(date: $0.date, totalMinutes: $0.totalMinutes, label: ChartDate.short($0.date, language: language))
+        }
         // Every day up to a week; past that, the same thinning as the weight chart.
         xTicks = WeightChartScale.thinned(bars.count, max: bars.count <= 7 ? 7 : Self.maxXTicks).map { bars[$0] }
     }

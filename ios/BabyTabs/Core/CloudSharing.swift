@@ -66,11 +66,12 @@ extension CloudSyncManager {
     /// The active household's share, or an empty summary when it isn't shared.
     func sharingSummary() async -> SharingSummary? {
         guard let container, status == .available,
-              let household = try? store.activeHousehold(),
-              let scope = CloudScope(rawValue: household.zoneScope)
+            let household = try? store.activeHousehold(),
+            let scope = CloudScope(rawValue: household.zoneScope)
         else { return nil }
         let database = scope == .private ? container.privateCloudDatabase : container.sharedCloudDatabase
-        let shareID = CKRecord.ID(recordName: CKRecordNameZoneWideShare, zoneID: CloudRecordMapper.zoneID(for: household))
+        let shareID = CKRecord.ID(
+            recordName: CKRecordNameZoneWideShare, zoneID: CloudRecordMapper.zoneID(for: household))
         guard let share = try? await database.record(for: shareID) as? CKShare else { return SharingSummary() }
         return SharingSummary(share: share)
     }
@@ -86,8 +87,8 @@ extension CloudSyncManager {
     /// `shareForInvite` without the container, so tests can run it against a stub database.
     func inviteShare(title: String) async throws -> CKShare {
         guard let database = shareDatabase,
-              let household = try store.activeHousehold(),
-              household.zoneScope == CloudScope.private.rawValue
+            let household = try store.activeHousehold(),
+            household.zoneScope == CloudScope.private.rawValue
         else { throw CKError(.notAuthenticated) }
         let zoneID = CloudRecordMapper.zoneID(for: household)
         do {
@@ -95,7 +96,9 @@ extension CloudSyncManager {
             // zone save may not have run or may have failed; saving an existing zone is a no-op.
             try await database.saveZone(zoneID)
             try await syncPrivateNow()
-            if let existing = try await database.fetchShare(CKRecord.ID(recordName: CKRecordNameZoneWideShare, zoneID: zoneID)) {
+            if let existing = try await database.fetchShare(
+                CKRecord.ID(recordName: CKRecordNameZoneWideShare, zoneID: zoneID))
+            {
                 return existing
             }
             let share = CKShare(recordZoneID: zoneID)

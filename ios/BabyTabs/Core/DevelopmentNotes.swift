@@ -52,7 +52,8 @@ nonisolated enum DevelopmentNotes {
     }
 
     private static func month(_ value: Int) -> DevelopmentNote {
-        DevelopmentNote(key: "month\(value)", unit: .month, value: value, fromDay: Int((Double(value) * daysPerMonth).rounded()))
+        DevelopmentNote(
+            key: "month\(value)", unit: .month, value: value, fromDay: Int((Double(value) * daysPerMonth).rounded()))
     }
 
     /// Day from which no entry is current: the last anchor plus its month.

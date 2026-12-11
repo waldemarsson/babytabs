@@ -50,10 +50,14 @@ class LocalUITestCase: XCTestCase {
 
     /// Three weeks of seeded sleep (`-babytabs-seed-sleep-history`: naps 09:00, 12:45, 16:30; night
     /// 19:30–06:30) on a fixed clock (`-babytabs-now`; November is CET, +01:00), then Today.
-    func launch(sleep scenario: String, at time: String, on day: String = "2026-11-20", locale: String = "en") -> XCUIApplication {
-        let app = launch(locale: locale, mode: .keepStore, extraArguments: [
-            "-babytabs-now", "\(day)T\(time):00+01:00", "-babytabs-seed-sleep-history", scenario,
-        ])
+    func launch(sleep scenario: String, at time: String, on day: String = "2026-11-20", locale: String = "en")
+        -> XCUIApplication
+    {
+        let app = launch(
+            locale: locale, mode: .keepStore,
+            extraArguments: [
+                "-babytabs-now", "\(day)T\(time):00+01:00", "-babytabs-seed-sleep-history", scenario,
+            ])
         waitForHome(app)
         return app
     }
@@ -124,7 +128,8 @@ class LocalUITestCase: XCTestCase {
     }
 
     func scrollTo(_ element: XCUIElement, in app: XCUIApplication) {
-        var up = 0, down = 0
+        var up = 0
+        var down = 0
         while !(element.exists && element.isHittable), up + down < 24 {
             if up >= 12 || (element.exists && element.frame.maxY < app.frame.height * 0.3) {
                 app.swipeDown()

@@ -1,6 +1,7 @@
 import CloudKit
 import Foundation
 import Testing
+
 @testable import BabyTabs
 
 /// `ios/cloudkit-schema.ckdb` is what gets imported and deployed to Production; a field the mapper
@@ -41,13 +42,20 @@ struct CloudKitSchemaFileTests {
         let householdId = UUID()
         let household = StoredHousehold(
             id: householdId, createdAt: now, updatedAt: now, deletedAt: now,
-            preferences: HouseholdPreferences(trackSleep: true, trackFeed: true, trackDiaper: true, trackVitaminD: true, trackDevelopment: true, vitaminDWarningEnabled: true, vitaminDWarningHour: 18),
+            preferences: HouseholdPreferences(
+                trackSleep: true, trackFeed: true, trackDiaper: true, trackVitaminD: true, trackDevelopment: true,
+                vitaminDWarningEnabled: true, vitaminDWarningHour: 18),
             zoneScope: "private", zoneName: "household-test"
         )
-        let baby = StoredBaby(householdId: householdId, name: "Test Baby", birthDate: "2026-06-01", dueDate: "2026-06-10", avatarColor: "sage", createdAt: now, updatedAt: now)
+        let baby = StoredBaby(
+            householdId: householdId, name: "Test Baby", birthDate: "2026-06-01", dueDate: "2026-06-10",
+            avatarColor: "sage", createdAt: now, updatedAt: now)
         baby.deletedAt = now
-        let event = StoredEvent(babyId: baby.id, type: "sleep", startTime: now, endTime: now, createdAt: now, updatedAt: now, deletedAt: now, notes: "note", loggedByName: "Alex", eventDate: "2026-07-01", dataJSON: "{}")
-        let mark = StoredLeapMark(babyId: baby.id, leapNumber: 1, mark: "completed", markedAt: now, markedByName: "Sam", updatedAt: now)
+        let event = StoredEvent(
+            babyId: baby.id, type: "sleep", startTime: now, endTime: now, createdAt: now, updatedAt: now,
+            deletedAt: now, notes: "note", loggedByName: "Alex", eventDate: "2026-07-01", dataJSON: "{}")
+        let mark = StoredLeapMark(
+            babyId: baby.id, leapNumber: 1, mark: "completed", markedAt: now, markedByName: "Sam", updatedAt: now)
         mark.deletedAt = now
         return [
             CloudRecordMapper.record(for: household),
@@ -74,6 +82,8 @@ struct CloudKitSchemaFileTests {
     /// a file without it is a delete CloudKit rejects, failing every import.
     @Test func schemaFileDeclaresTheShareType() {
         let share = Self.declaredSchema()["cloudkit.share"] ?? [:]
-        #expect(share["cloudkit.title"] == "STRING", "cloudkit.share with cloudkit.title STRING missing from cloudkit-schema.ckdb")
+        #expect(
+            share["cloudkit.title"] == "STRING",
+            "cloudkit.share with cloudkit.title STRING missing from cloudkit-schema.ckdb")
     }
 }

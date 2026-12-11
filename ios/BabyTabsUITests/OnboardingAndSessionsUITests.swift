@@ -40,7 +40,9 @@ final class OnboardingAndSessionsUITests: LocalUITestCase {
         let switchTile = app.buttons["switchSideButton"]
         XCTAssertTrue(switchTile.waitForExistence(timeout: 10), "R3: left did not start")
         switchTile.tap()
-        XCTAssertTrue(app.descendants(matching: .any)["sideTile-right"].waitForExistence(timeout: 10), "R3: switch did not start the right side")
+        XCTAssertTrue(
+            app.descendants(matching: .any)["sideTile-right"].waitForExistence(timeout: 10),
+            "R3: switch did not start the right side")
         app.buttons["pauseButton"].tap()
         let resume = app.buttons["resumeButton"]
         XCTAssertTrue(resume.waitForExistence(timeout: 10), "R3: pause did nothing")
@@ -73,13 +75,16 @@ final class OnboardingAndSessionsUITests: LocalUITestCase {
         let relaunchedSleep = relaunched.buttons["quickAction-sleep"]
         expectation(for: NSPredicate(format: "value == %@", ""), evaluatedWith: relaunchedSleep)
         waitForExpectations(timeout: 10)
-        XCTAssertTrue(relaunched.buttons["timelineRow"].waitForExistence(timeout: 10), "R2: stopped sleep not in the timeline")
+        XCTAssertTrue(
+            relaunched.buttons["timelineRow"].waitForExistence(timeout: 10), "R2: stopped sleep not in the timeline")
 
         relaunched.buttons["runningBreastfeedRow"].tap()
         let finish = relaunched.buttons["finishButton"]
         XCTAssertTrue(finish.waitForExistence(timeout: 10), "R2: no breastfeed drawer after relaunch")
         finish.tap()
-        expectation(for: NSPredicate(format: "count == 2"), evaluatedWith: relaunched.buttons.matching(identifier: "timelineRow"))
+        expectation(
+            for: NSPredicate(format: "count == 2"),
+            evaluatedWith: relaunched.buttons.matching(identifier: "timelineRow"))
         waitForExpectations(timeout: 10)
         XCTAssertEqual(relaunched.buttons["quickAction-breastfeed"].value as? String ?? "", "")
     }

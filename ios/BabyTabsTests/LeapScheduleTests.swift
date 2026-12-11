@@ -1,5 +1,6 @@
 import Foundation
 import Testing
+
 @testable import BabyTabs
 
 // AC1: a case-by-case port of `frontend/src/lib/leap-schedule.test.ts`.
@@ -67,8 +68,9 @@ private func state(_ states: [LeapState], _ number: Int) -> LeapState? {
     @Suite("derived status at each window boundary") struct Boundaries {
         // Every bounded leap, at the days that matter: before it opens, the day it opens, the day it
         // closes, and the day after.
-        @Test("leap opens on its start day and closes on its end day",
-              arguments: LeapSchedule.windows.filter { $0.endDay != nil })
+        @Test(
+            "leap opens on its start day and closes on its end day",
+            arguments: LeapSchedule.windows.filter { $0.endDay != nil })
         func boundary(_ window: LeapWindow) throws {
             let end = try #require(window.endDay)
             #expect(statusOn(window.startDay - 1, window.number) == .upcoming)

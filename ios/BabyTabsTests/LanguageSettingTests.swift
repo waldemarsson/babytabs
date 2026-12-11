@@ -1,5 +1,6 @@
 import Foundation
 import Testing
+
 @testable import BabyTabs
 
 @MainActor
@@ -44,7 +45,10 @@ struct StringCatalogTests {
         ("en", "Send code", "Send code"),
         ("sv", "Send code", "Skicka kod"),
         ("sv", "Enter a valid email address.", "Ange en giltig e-postadress."),
-        ("sv", "No household has that code. Check it and try again.", "Inget hushåll har den koden. Kontrollera den och försök igen."),
+        (
+            "sv", "No household has that code. Check it and try again.",
+            "Inget hushåll har den koden. Kontrollera den och försök igen."
+        ),
         ("sv", "Something went wrong", "Något gick fel"),
         ("sv", "Language", "Språk"),
     ])

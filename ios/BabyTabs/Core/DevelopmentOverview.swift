@@ -40,9 +40,11 @@ nonisolated struct DevelopmentOverview: Equatable, Sendable {
     init(notes: [NoteState], leaps: [LeapState]) {
         current = notes.first { $0.status == .current }
         running = leaps.filter { $0.status == .ongoing || $0.status == .inProgress }
-        let upcomingRows = notes.filter { $0.status == .upcoming }.map(DevelopmentRow.note)
+        let upcomingRows =
+            notes.filter { $0.status == .upcoming }.map(DevelopmentRow.note)
             + leaps.filter { $0.status == .upcoming }.map(DevelopmentRow.leap)
-        let pastRows = notes.filter { $0.status == .past }.map(DevelopmentRow.note)
+        let pastRows =
+            notes.filter { $0.status == .past }.map(DevelopmentRow.note)
             + leaps.filter { $0.status == .past || $0.status == .completed }.map(DevelopmentRow.leap)
         upcoming = Self.stableSorted(upcomingRows) { $0.on < $1.on }
         past = Self.stableSorted(pastRows) { $0.on > $1.on }
@@ -50,7 +52,9 @@ nonisolated struct DevelopmentOverview: Equatable, Sendable {
     }
 
     /// Like the PWA's `Array.sort` (stable): on a shared date the note stays before the leap.
-    private static func stableSorted(_ rows: [DevelopmentRow], by before: (DevelopmentRow, DevelopmentRow) -> Bool) -> [DevelopmentRow] {
+    private static func stableSorted(_ rows: [DevelopmentRow], by before: (DevelopmentRow, DevelopmentRow) -> Bool)
+        -> [DevelopmentRow]
+    {
         rows.enumerated()
             .sorted { before($0.element, $1.element) || (!before($1.element, $0.element) && $0.offset < $1.offset) }
             .map(\.element)

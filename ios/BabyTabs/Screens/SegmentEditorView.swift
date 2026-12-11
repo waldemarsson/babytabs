@@ -16,9 +16,13 @@ struct SegmentEditor: View {
             Section("Segment \(index + 1)") { row(index) }
         }
         Section {
-            Button { change(BreastfeedSegments.adding(to: rows)) } label: { Label("Add segment", systemImage: "plus") }
-                .accessibilityIdentifier("addSegmentButton")
-                .id(Self.addRowId)
+            Button {
+                change(BreastfeedSegments.adding(to: rows))
+            } label: {
+                Label("Add segment", systemImage: "plus")
+            }
+            .accessibilityIdentifier("addSegmentButton")
+            .id(Self.addRowId)
         } footer: {
             if let error {
                 Text(verbatim: format.segmentError(error))
@@ -41,8 +45,10 @@ struct SegmentEditor: View {
         .pickerStyle(.segmented)
         .labelsHidden()
         .accessibilityIdentifier("segmentSide-\(index)")
-        time("Start", segment.startedAt, identifier: "segmentStart-\(index)",
-             suggested: index > 0 ? rows[index - 1].endedAt : segment.endedAt) { value in
+        time(
+            "Start", segment.startedAt, identifier: "segmentStart-\(index)",
+            suggested: index > 0 ? rows[index - 1].endedAt : segment.endedAt
+        ) { value in
             edit(index) { $0.startedAt = value }
         }
         time("End", segment.endedAt, identifier: "segmentEnd-\(index)", suggested: segment.startedAt) { value in
@@ -64,11 +70,16 @@ struct SegmentEditor: View {
 
     /// A picked time, or "Set" while the row has none (a new row starts blank, like the PWA's).
     @ViewBuilder
-    private func time(_ label: LocalizedStringKey, _ value: Date?, identifier: String, suggested: Date?, set: @escaping (Date) -> Void) -> some View {
+    private func time(
+        _ label: LocalizedStringKey, _ value: Date?, identifier: String, suggested: Date?, set: @escaping (Date) -> Void
+    ) -> some View {
         if let value {
-            DatePicker(label, selection: Binding(get: { value }, set: { set(EventDraft.minute($0)) }), displayedComponents: [.date, .hourAndMinute])
-                .environment(\.timeZone, TimeZone(identifier: AppTimeZone.id)!)
-                .accessibilityIdentifier(identifier)
+            DatePicker(
+                label, selection: Binding(get: { value }, set: { set(EventDraft.minute($0)) }),
+                displayedComponents: [.date, .hourAndMinute]
+            )
+            .environment(\.timeZone, TimeZone(identifier: AppTimeZone.id)!)
+            .accessibilityIdentifier(identifier)
         } else {
             HStack {
                 Text(label)

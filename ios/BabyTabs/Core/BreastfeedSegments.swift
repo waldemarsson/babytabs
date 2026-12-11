@@ -36,12 +36,15 @@ nonisolated enum BreastfeedSegments {
         if segments.isEmpty { return SegmentValidationError(rule: .empty) }
         if segments.count > maxSegments { return SegmentValidationError(rule: .overMax) }
         for (index, segment) in segments.enumerated() {
-            guard let start = segment.startedAt, let end = segment.endedAt else { return SegmentValidationError(rule: .incomplete, index: index) }
+            guard let start = segment.startedAt, let end = segment.endedAt else {
+                return SegmentValidationError(rule: .incomplete, index: index)
+            }
             if end < start { return SegmentValidationError(rule: .endsBeforeStart, index: index) }
         }
         // Out-of-order rows are rejected rather than sorted, like the service.
         for index in segments.indices.dropFirst() {
-            if let start = segments[index].startedAt, let previousEnd = segments[index - 1].endedAt, start < previousEnd {
+            if let start = segments[index].startedAt, let previousEnd = segments[index - 1].endedAt, start < previousEnd
+            {
                 return SegmentValidationError(rule: .overlapping, index: index)
             }
         }
@@ -57,10 +60,15 @@ nonisolated enum BreastfeedSegments {
         }
         guard let first = complete.first, let last = complete.last else { return SegmentSummary() }
         func minutes(_ side: BreastSide) -> Int {
-            Int((complete.filter { $0.side == side }.reduce(0) { $0 + $1.end.timeIntervalSince($1.start) } / 60).rounded())
+            Int(
+                (complete.filter { $0.side == side }.reduce(0) { $0 + $1.end.timeIntervalSince($1.start) } / 60)
+                    .rounded())
         }
-        let left = minutes(.left), right = minutes(.right)
-        return SegmentSummary(totalMinutes: left + right, leftMinutes: left, rightMinutes: right, startedAt: first.start, endedAt: last.end)
+        let left = minutes(.left)
+        let right = minutes(.right)
+        return SegmentSummary(
+            totalMinutes: left + right, leftMinutes: left, rightMinutes: right, startedAt: first.start,
+            endedAt: last.end)
     }
 
     /// A fetched session's rows. An unclosed segment is dropped: the editor is for completed

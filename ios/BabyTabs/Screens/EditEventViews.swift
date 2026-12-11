@@ -34,8 +34,11 @@ struct EditEventSheet: View {
                             .accessibilityIdentifier("noteField")
                     }
                     Section {
-                        Button(role: .destructive) { confirmingDelete = true } label: {
-                            PendingLabel(title: "Delete event", pending: model.pending == .delete, tint: Theme.Colors.danger)
+                        Button(role: .destructive) {
+                            confirmingDelete = true
+                        } label: {
+                            PendingLabel(
+                                title: "Delete event", pending: model.pending == .delete, tint: Theme.Colors.danger)
                         }
                         .accessibilityIdentifier("deleteEventButton")
                     }
@@ -53,7 +56,9 @@ struct EditEventSheet: View {
                         .accessibilityIdentifier("editCancelButton")
                 }
                 ToolbarItem(placement: .confirmationAction) {
-                    Button { Task { await model.save() } } label: {
+                    Button {
+                        Task { await model.save() }
+                    } label: {
                         PendingLabel(title: "Save", pending: model.pending == .save, tint: kind.tint)
                     }
                     .disabled(!model.canSave)
@@ -143,13 +148,17 @@ private struct BottleFields: View {
         LazyVGrid(columns: [GridItem(.flexible(), spacing: 10), GridItem(.flexible())], spacing: 10) {
             ForEach(BottleRules.presets, id: \.self) { amount in
                 let selected = preset == amount && !customOpen
-                Button { change(amount, false, "") } label: {
+                Button {
+                    change(amount, false, "")
+                } label: {
                     Text("\(amount) ml")
                         .font(Theme.Fonts.cardTitle)
                         .foregroundStyle(selected ? Theme.Colors.bg : Theme.Colors.textPrimary)
                         .frame(maxWidth: .infinity)
                         .padding(.vertical, 18)
-                        .background(selected ? EventKind.bottle.tint : Theme.Colors.surface, in: .rect(cornerRadius: 16))
+                        .background(
+                            selected ? EventKind.bottle.tint : Theme.Colors.surface, in: .rect(cornerRadius: 16)
+                        )
                         .contentShape(.rect)
                 }
                 // Borderless: each preset takes its own tap, not the whole row.
@@ -161,11 +170,13 @@ private struct BottleFields: View {
         .clearRow(edgeToEdge: true)
         Section {
             if customOpen {
-                TextField(text: Binding(get: { customText }, set: { change(nil, true, BottleRules.sanitize($0)) }),
-                          prompt: Text("Amount (ml)")) { Text("Amount (ml)") }
-                    .keyboardType(.numberPad)
-                    .focused($customFocused)
-                    .accessibilityIdentifier("customAmountField")
+                TextField(
+                    text: Binding(get: { customText }, set: { change(nil, true, BottleRules.sanitize($0)) }),
+                    prompt: Text("Amount (ml)")
+                ) { Text("Amount (ml)") }
+                .keyboardType(.numberPad)
+                .focused($customFocused)
+                .accessibilityIdentifier("customAmountField")
             } else {
                 Button("Custom amount") {
                     change(nil, true, "")
@@ -187,7 +198,9 @@ private struct DiaperFields: View {
         LazyVGrid(columns: [GridItem(.flexible(), spacing: 10), GridItem(.flexible())], spacing: 10) {
             ForEach(DiaperOption.all, id: \.self) { option in
                 let isSelected = option == selected
-                Button { change(option) } label: {
+                Button {
+                    change(option)
+                } label: {
                     VStack(spacing: 10) {
                         DiaperGlyph(type: option.type).frame(width: 26, height: 26)
                         Text(verbatim: format.diaperType(option.type, size: option.size))
@@ -197,7 +210,10 @@ private struct DiaperFields: View {
                     .frame(maxWidth: .infinity)
                     .padding(.vertical, 16)
                     .background(isSelected ? EventKind.diaper.badge : Theme.Colors.surface, in: .rect(cornerRadius: 16))
-                    .overlay(RoundedRectangle(cornerRadius: 16).strokeBorder(isSelected ? EventKind.diaper.tint : .clear, lineWidth: 1.5))
+                    .overlay(
+                        RoundedRectangle(cornerRadius: 16).strokeBorder(
+                            isSelected ? EventKind.diaper.tint : .clear, lineWidth: 1.5)
+                    )
                     .contentShape(.rect)
                 }
                 .buttonStyle(.borderless)
