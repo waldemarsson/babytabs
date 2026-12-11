@@ -55,3 +55,7 @@ Local.xcconfig
 
 # Factory evidence (screenshots, test results)
 .evidence/
+
+# Swift package build output
+.build/
+.swiftpm/

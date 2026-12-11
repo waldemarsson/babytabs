@@ -1,6 +1,6 @@
 import Foundation
 
-nonisolated enum LocalEventType: String, Sendable {
+public enum LocalEventType: String, Sendable {
     case sleep
     case bottle
     case breast
@@ -8,7 +8,7 @@ nonisolated enum LocalEventType: String, Sendable {
     case weight
     case vitamind
 
-    static let timelineKinds: Set<String> = [
+    public static let timelineKinds: Set<String> = [
         sleep.rawValue,
         bottle.rawValue,
         breast.rawValue,
@@ -17,21 +17,30 @@ nonisolated enum LocalEventType: String, Sendable {
     ]
 }
 
-nonisolated struct BottleFeedPayload: Codable, Sendable, Equatable {
-    var amountMl: Int
+public struct BottleFeedPayload: Codable, Sendable, Equatable {
+    public var amountMl: Int
+
+    public init(amountMl: Int) {
+        self.amountMl = amountMl
+    }
 }
 
-nonisolated struct BreastFeedPayload: Codable, Sendable, Equatable {
-    var segments: [BreastSegment]
-    var recommendedStartSide: BreastSide? = nil
+public struct BreastFeedPayload: Codable, Sendable, Equatable {
+    public var segments: [BreastSegment]
+    public var recommendedStartSide: BreastSide? = nil
+
+    public init(segments: [BreastSegment], recommendedStartSide: BreastSide? = nil) {
+        self.segments = segments
+        self.recommendedStartSide = recommendedStartSide
+    }
 }
 
-nonisolated struct DiaperPayload: Codable, Sendable, Equatable {
-    var pee: Bool
-    var poop: Bool
-    var size: DiaperSize? = nil
+public struct DiaperPayload: Codable, Sendable, Equatable {
+    public var pee: Bool
+    public var poop: Bool
+    public var size: DiaperSize? = nil
 
-    var diaperType: DiaperType {
+    public var diaperType: DiaperType {
         switch (pee, poop) {
         case (true, true): .both
         case (true, false): .pee
@@ -41,21 +50,35 @@ nonisolated struct DiaperPayload: Codable, Sendable, Equatable {
     }
 
     /// Legacy non-empty diapers missing `size` default to `.small` (`EfEventService.cs:1609-1612`).
-    var resolvedSize: DiaperSize? {
+    public var resolvedSize: DiaperSize? {
         (!pee && !poop) ? nil : (size ?? .small)
+    }
+
+    public init(pee: Bool, poop: Bool, size: DiaperSize? = nil) {
+        self.pee = pee
+        self.poop = poop
+        self.size = size
     }
 }
 
-nonisolated struct WeightPayload: Codable, Sendable, Equatable {
-    var grams: Int
+public struct WeightPayload: Codable, Sendable, Equatable {
+    public var grams: Int
+
+    public init(grams: Int) {
+        self.grams = grams
+    }
 }
 
-nonisolated struct VitaminDPayload: Codable, Sendable, Equatable {
-    static let dailyDrops = 5
-    var drops: Int
+public struct VitaminDPayload: Codable, Sendable, Equatable {
+    public static let dailyDrops = 5
+    public var drops: Int
+
+    public init(drops: Int) {
+        self.drops = drops
+    }
 }
 
-nonisolated enum LocalEventJSON {
+public enum LocalEventJSON {
     private static func makeEncoder() -> JSONEncoder {
         let encoder = JSONEncoder()
         encoder.dateEncodingStrategy = .custom { date, encoder in
@@ -65,7 +88,7 @@ nonisolated enum LocalEventJSON {
         return encoder
     }
 
-    static func makeDecoder() -> JSONDecoder {
+    public static func makeDecoder() -> JSONDecoder {
         let decoder = JSONDecoder()
         decoder.dateDecodingStrategy = .custom { decoder in
             let container = try decoder.singleValueContainer()
@@ -83,14 +106,14 @@ nonisolated enum LocalEventJSON {
         return decoder
     }
 
-    static func encode<T: Encodable>(_ value: T) -> String {
+    public static func encode<T: Encodable>(_ value: T) -> String {
         guard let data = try? makeEncoder().encode(value),
             let string = String(data: data, encoding: .utf8)
         else { return "{}" }
         return string
     }
 
-    static func decode<T: Decodable>(_ type: T.Type, from json: String) -> T? {
+    public static func decode<T: Decodable>(_ type: T.Type, from json: String) -> T? {
         guard let data = json.data(using: .utf8) else { return nil }
         return try? makeDecoder().decode(type, from: data)
     }

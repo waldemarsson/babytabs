@@ -3,20 +3,31 @@ import Foundation
 /// The single calendar zone the app resolves days in, mirroring `frontend/src/lib/app-timezone.ts`
 /// and `BabyTabs.Domain.Common.AppTimeZone`: "today" is the Stockholm calendar day for everyone,
 /// never the device's day and never the UTC day. Nothing here reads the device zone or locale.
-nonisolated enum AppTimeZone {
+public enum AppTimeZone {
     /// The IANA id of the app's calendar zone; the one place this literal appears in Swift code.
-    static let id = "Europe/Stockholm"
+    public static let id = "Europe/Stockholm"
 
-    struct DateParts: Equatable, Sendable {
-        let year: Int
-        let month: Int
-        let day: Int
+    public struct DateParts: Equatable, Sendable {
+        public let year: Int
+        public let month: Int
+        public let day: Int
+
+        public init(year: Int, month: Int, day: Int) {
+            self.year = year
+            self.month = month
+            self.day = day
+        }
     }
 
-    struct InvalidDate: Error, CustomStringConvertible {
-        let function: String
-        let input: String
-        var description: String { "\(function) expects a YYYY-MM-DD date, received \"\(input)\"." }
+    public struct InvalidDate: Error, CustomStringConvertible {
+        public let function: String
+        public let input: String
+        public var description: String { "\(function) expects a YYYY-MM-DD date, received \"\(input)\"." }
+
+        public init(function: String, input: String) {
+            self.function = function
+            self.input = input
+        }
     }
 
     // The tz database ships with the OS; a missing Stockholm entry is a broken install, not input.
@@ -32,54 +43,54 @@ nonisolated enum AppTimeZone {
     }
 
     /// The Stockholm calendar date `at` falls on, as `YYYY-MM-DD` (the `/events?date=` spelling).
-    static func appDateString(at: Date) -> String {
+    public static func appDateString(at: Date) -> String {
         format(appDateParts(at: at))
     }
 
     /// The Stockholm clock hour `at` falls in, 0–23.
-    static func appHour(at: Date) -> Int {
+    public static func appHour(at: Date) -> Int {
         stockholm.component(.hour, from: at)
     }
 
     /// The Stockholm calendar date of `at`, with a 1-based month.
-    static func appDateParts(at: Date) -> DateParts {
+    public static func appDateParts(at: Date) -> DateParts {
         partsOf(at, in: stockholm)
     }
 
     /// The calendar day before a `YYYY-MM-DD` date. Calendar arithmetic, never a 24-hour
     /// subtraction: a Stockholm day holds 23, 24 or 25 hours.
-    static func previousDateString(_ date: String) throws -> String {
+    public static func previousDateString(_ date: String) throws -> String {
         let parts = try parse(date, function: "previousDateString")
         return format(addDays(-1, to: parts))
     }
 
     /// The calendar day after a `YYYY-MM-DD` date; calendar arithmetic like `previousDateString`.
-    static func nextDateString(_ date: String) throws -> String {
+    public static func nextDateString(_ date: String) throws -> String {
         let parts = try parse(date, function: "nextDateString")
         return format(addDays(1, to: parts))
     }
 
     /// Today and yesterday in Stockholm, newest first: the two dates the Today screen fetches.
-    static func timelineDates(now: Date) -> (today: String, yesterday: String) {
+    public static func timelineDates(now: Date) -> (today: String, yesterday: String) {
         let today = appDateParts(at: now)
         return (format(today), format(addDays(-1, to: today)))
     }
 
     /// The calendar day `days` offset from a `YYYY-MM-DD` date.
-    static func addDays(_ days: Int, to date: String) throws -> String {
+    public static func addDays(_ days: Int, to date: String) throws -> String {
         let parts = try parse(date, function: "addDays")
         return format(addDays(days, to: parts))
     }
 
     /// The half-open UTC range `[start, end)` of a Stockholm calendar date. Both bounds are
     /// converted independently, so DST days come out 23 or 25 hours long.
-    static func dayRange(_ date: String) throws -> (start: Date, end: Date) {
+    public static func dayRange(_ date: String) throws -> (start: Date, end: Date) {
         let parts = try parse(date, function: "dayRange")
         return (startOfDay(parts), startOfDay(addDays(1, to: parts)))
     }
 
     /// How much of `[start, end)` falls inside a Stockholm calendar date; never negative.
-    static func overlapWithDay(_ date: String, start: Date, end: Date) throws -> TimeInterval {
+    public static func overlapWithDay(_ date: String, start: Date, end: Date) throws -> TimeInterval {
         let (dayStart, dayEnd) = try dayRange(date)
         let clippedStart = max(start, dayStart)
         let clippedEnd = min(end, dayEnd)
@@ -87,7 +98,7 @@ nonisolated enum AppTimeZone {
     }
 
     /// Splits `[start, end)` at every Stockholm midnight it crosses, oldest first.
-    static func splitByDay(start: Date, end: Date) -> [(date: String, duration: TimeInterval)] {
+    public static func splitByDay(start: Date, end: Date) -> [(date: String, duration: TimeInterval)] {
         guard end > start else { return [] }
         var parts: [(date: String, duration: TimeInterval)] = []
         var current = appDateString(at: start)

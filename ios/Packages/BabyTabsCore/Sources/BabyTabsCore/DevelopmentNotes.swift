@@ -1,48 +1,61 @@
 import Foundation
 
 /// Which unit an entry is labelled in.
-nonisolated enum NoteUnit: Equatable, Sendable {
+public enum NoteUnit: Equatable, Sendable {
     case week, month
 }
 
 /// One entry's fixed position in the catalogue.
-nonisolated struct DevelopmentNote: Equatable, Sendable {
+public struct DevelopmentNote: Equatable, Sendable {
     /// String Catalog key under `development.notes` — `week9`, `month18`.
-    let key: String
-    let unit: NoteUnit
+    public let key: String
+    public let unit: NoteUnit
     /// The number shown beside the unit: week 9, month 18.
-    let value: Int
+    public let value: Int
     /// First day the entry is current, in whole days from the leap origin.
-    let fromDay: Int
+    public let fromDay: Int
+
+    public init(key: String, unit: NoteUnit, value: Int, fromDay: Int) {
+        self.key = key
+        self.unit = unit
+        self.value = value
+        self.fromDay = fromDay
+    }
 }
 
-nonisolated enum NoteStatus: Equatable, Sendable {
+public enum NoteStatus: Equatable, Sendable {
     case past, current, upcoming
 }
 
-nonisolated struct NoteState: Equatable, Sendable {
-    let note: DevelopmentNote
-    let status: NoteStatus
+public struct NoteState: Equatable, Sendable {
+    public let note: DevelopmentNote
+    public let status: NoteStatus
     /// `YYYY-MM-DD` the entry becomes current.
-    let startsOn: String
+    public let startsOn: String
+
+    public init(note: DevelopmentNote, status: NoteStatus, startsOn: String) {
+        self.note = note
+        self.status = status
+        self.startsOn = startsOn
+    }
 }
 
 /// Port of `frontend/src/lib/development-notes.ts`: the week-by-week catalogue and the rule for
 /// which entry a baby is in. Pure, integer days from the same origin as `LeapSchedule`; copy lives in
 /// the String Catalog (`development.notes.<key>.{name,body}`).
-nonisolated enum DevelopmentNotes {
+public enum DevelopmentNotes {
     /// How long month 24, which has no successor, stays current before the catalogue retires.
-    static let lastNoteDurationDays = 30
+    public static let lastNoteDurationDays = 30
 
     /// The one-line budget for an entry name on the Today card, in UTF-16 units like the PWA.
-    static let maxNoteNameLength = 24
+    public static let maxNoteNameLength = 24
 
     /// Mean days per month; only places the monthly anchors.
     private static let daysPerMonth = 30.44
 
     /// 52 anchors: weekly through week 26, fortnightly to week 50, monthly (on the mean month) to
     /// month 24. Labels come from `unit`/`value`, never from the baby's calendar age.
-    static let all: [DevelopmentNote] =
+    public static let all: [DevelopmentNote] =
         Array(stride(from: 0, through: 26, by: 1)).map(week)
         + Array(stride(from: 28, through: 50, by: 2)).map(week)
         + Array(stride(from: 12, through: 24, by: 1)).map(month)
@@ -67,7 +80,7 @@ nonisolated enum DevelopmentNotes {
     }
 
     /// The whole catalogue for one baby on one Stockholm day. Empty when a date does not parse.
-    static func buildStates(origin: String, today: String) -> [NoteState] {
+    public static func buildStates(origin: String, today: String) -> [NoteState] {
         guard let ageDays = LeapSchedule.daysBetween(origin, today) else { return [] }
         let current = currentIndex(ageDays)
         return all.enumerated().compactMap { index, note in
@@ -78,7 +91,7 @@ nonisolated enum DevelopmentNotes {
     }
 
     /// The single entry Today shows, or nil before the first anchor and after the last.
-    static func current(_ states: [NoteState]) -> NoteState? {
+    public static func current(_ states: [NoteState]) -> NoteState? {
         states.first { $0.status == .current }
     }
 }

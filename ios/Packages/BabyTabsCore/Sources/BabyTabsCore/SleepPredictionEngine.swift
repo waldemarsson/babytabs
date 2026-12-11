@@ -3,57 +3,99 @@ import Foundation
 // MARK: - Values
 
 /// One logged sleep as the engine sees it; `end == nil` is the sleep still running.
-nonisolated struct SleepInterval: Sendable, Equatable {
-    let start: Date
-    let end: Date?
+public struct SleepInterval: Sendable, Equatable {
+    public let start: Date
+    public let end: Date?
+
+    public init(start: Date, end: Date?) {
+        self.start = start
+        self.end = end
+    }
 }
 
-nonisolated struct PredictedTimeWindow: Sendable, Equatable {
-    let windowStart: Date
-    let pointEstimate: Date
-    let windowEnd: Date
+public struct PredictedTimeWindow: Sendable, Equatable {
+    public let windowStart: Date
+    public let pointEstimate: Date
+    public let windowEnd: Date
+
+    public init(windowStart: Date, pointEstimate: Date, windowEnd: Date) {
+        self.windowStart = windowStart
+        self.pointEstimate = pointEstimate
+        self.windowEnd = windowEnd
+    }
 }
 
-nonisolated struct PredictedNap: Sendable, Equatable {
-    let windowStart: Date
-    let pointEstimate: Date
-    let windowEnd: Date
+public struct PredictedNap: Sendable, Equatable {
+    public let windowStart: Date
+    public let pointEstimate: Date
+    public let windowEnd: Date
     /// P25, median and P75 of this baby's naps at that time of day after a similar wake.
-    let durationMinMinutes: Int
-    let durationMedianMinutes: Int
-    let durationMaxMinutes: Int
+    public let durationMinMinutes: Int
+    public let durationMedianMinutes: Int
+    public let durationMaxMinutes: Int
+
+    public init(
+        windowStart: Date, pointEstimate: Date, windowEnd: Date, durationMinMinutes: Int, durationMedianMinutes: Int,
+        durationMaxMinutes: Int
+    ) {
+        self.windowStart = windowStart
+        self.pointEstimate = pointEstimate
+        self.windowEnd = windowEnd
+        self.durationMinMinutes = durationMinMinutes
+        self.durationMedianMinutes = durationMedianMinutes
+        self.durationMaxMinutes = durationMaxMinutes
+    }
 }
 
-nonisolated enum SleepPredictionState: Sendable, Equatable {
+public enum SleepPredictionState: Sendable, Equatable {
     case awake, asleep, nightSleep, insufficientData
 }
 
-nonisolated enum SleepPredictionConfidence: Sendable, Equatable {
+public enum SleepPredictionConfidence: Sendable, Equatable {
     case low, medium, high
 }
 
-nonisolated enum SleepAdjustmentReason: String, Sendable, Equatable {
+public enum SleepAdjustmentReason: String, Sendable, Equatable {
     case typicalPattern, shortPreviousNap, longPreviousNap, earlyMorningWake, lateMorningWake
     case nightWaking, bedtimeGuardrail, learningBaseline, youngInfantLowConfidence
 }
 
-nonisolated struct SleepPrediction: Sendable, Equatable {
-    var state: SleepPredictionState
-    var confidence: SleepPredictionConfidence
-    var sampleDays: Int
-    var rollingMaeMinutes: Int?
-    var adjustmentReasons: [SleepAdjustmentReason]
-    var nextNap: PredictedNap?
+public struct SleepPrediction: Sendable, Equatable {
+    public var state: SleepPredictionState
+    public var confidence: SleepPredictionConfidence
+    public var sampleDays: Int
+    public var rollingMaeMinutes: Int?
+    public var adjustmentReasons: [SleepAdjustmentReason]
+    public var nextNap: PredictedNap?
     /// When the running sleep should end (`.asleep`, `.nightSleep`), or the morning wake during a
     /// night waking.
-    var expectedWake: PredictedTimeWindow?
+    public var expectedWake: PredictedTimeWindow?
     /// Daytime naps after `nextNap` (awake) or after the running nap (asleep).
-    var remainingNaps: [PredictedNap]
-    var projectedBedtime: PredictedTimeWindow?
-    var generatedAt: Date
+    public var remainingNaps: [PredictedNap]
+    public var projectedBedtime: PredictedTimeWindow?
+    public var generatedAt: Date
     /// Awake with nothing left to predict: the next nap's (or bedtime's) window ended more than
     /// `pastWindowGrace` ago and no sleep was logged since this wake (SWF-59).
-    var noSleepSince: Date? = nil
+    public var noSleepSince: Date? = nil
+
+    public init(
+        state: SleepPredictionState, confidence: SleepPredictionConfidence, sampleDays: Int,
+        rollingMaeMinutes: Int? = nil, adjustmentReasons: [SleepAdjustmentReason], nextNap: PredictedNap? = nil,
+        expectedWake: PredictedTimeWindow? = nil, remainingNaps: [PredictedNap],
+        projectedBedtime: PredictedTimeWindow? = nil, generatedAt: Date, noSleepSince: Date? = nil
+    ) {
+        self.state = state
+        self.confidence = confidence
+        self.sampleDays = sampleDays
+        self.rollingMaeMinutes = rollingMaeMinutes
+        self.adjustmentReasons = adjustmentReasons
+        self.nextNap = nextNap
+        self.expectedWake = expectedWake
+        self.remainingNaps = remainingNaps
+        self.projectedBedtime = projectedBedtime
+        self.generatedAt = generatedAt
+        self.noSleepSince = noSleepSince
+    }
 }
 
 // MARK: - Age prior
@@ -68,11 +110,11 @@ nonisolated struct SleepPrediction: Sendable, Equatable {
 /// - Naps/day: rounded modal counts (5 → 4 → 3 → 2 → 1) consistent with the polyphasic-to-
 ///   consolidated course in Mindell et al. 2016 (doi:10.1111/jsr.12414) and Iglowstein 2003.
 /// The mean wake window follows: awake hours / (naps + 1); the mean nap: daytime sleep / naps.
-nonisolated struct SleepAgePrior: Sendable, Equatable {
-    let wakeWindowHours: Double
-    let napHours: Double
-    let napsPerDay: Double
-    let nightHours: Double
+public struct SleepAgePrior: Sendable, Equatable {
+    public let wakeWindowHours: Double
+    public let napHours: Double
+    public let napsPerDay: Double
+    public let nightHours: Double
 
     private static let anchors: [(months: Double, total: Double, day: Double, naps: Double)] = [
         (0, 14.6, 5.3, 5),
@@ -83,7 +125,7 @@ nonisolated struct SleepAgePrior: Sendable, Equatable {
         (24, 13.2, 1.9, 1),
     ]
 
-    static func forAge(days: Int) -> SleepAgePrior {
+    public static func forAge(days: Int) -> SleepAgePrior {
         let months = Double(max(0, days)) / 30.4375
         let a = anchors
         var total = a.last!.total
@@ -99,6 +141,13 @@ nonisolated struct SleepAgePrior: Sendable, Equatable {
         return SleepAgePrior(
             wakeWindowHours: (24 - total) / (naps + 1), napHours: day / naps, napsPerDay: naps, nightHours: total - day)
     }
+
+    public init(wakeWindowHours: Double, napHours: Double, napsPerDay: Double, nightHours: Double) {
+        self.wakeWindowHours = wakeWindowHours
+        self.napHours = napHours
+        self.napsPerDay = napsPerDay
+        self.nightHours = nightHours
+    }
 }
 
 // MARK: - Engine
@@ -113,21 +162,23 @@ nonisolated struct SleepAgePrior: Sendable, Equatable {
 /// nap forward, and a long one pushes it back. τw, the threshold and its slope, and a drift term
 /// for growing wake windows are fitted by robust weighted least squares (14-day half-life) with
 /// Empirical-Bayes shrinkage toward the age prior. Pure, deterministic and side-effect free.
-nonisolated enum SleepPredictionEngine {
-    static let minimumSleep: TimeInterval = 5 * 60
-    static let resettleGap: TimeInterval = 15 * 60
-    static let nightWakingGap: TimeInterval = 90 * 60
-    static let staleAfter: TimeInterval = 24 * 3600
-    static let historyDays = 60.0
-    static let halfLifeDays = 14.0
-    static let maxNaps = 6
-    static let youngInfantDays = 84
+public enum SleepPredictionEngine {
+    public static let minimumSleep: TimeInterval = 5 * 60
+    public static let resettleGap: TimeInterval = 15 * 60
+    public static let nightWakingGap: TimeInterval = 90 * 60
+    public static let staleAfter: TimeInterval = 24 * 3600
+    public static let historyDays = 60.0
+    public static let halfLifeDays = 14.0
+    public static let maxNaps = 6
+    public static let youngInfantDays = 84
     /// How long after a nap's or bedtime's window ends it still shows as "Past typical window"
     /// before Today says no sleep was logged instead (SWF-59 D5; same scale as the window
     /// half-widths and the bedtime clamp, no published source).
-    static let pastWindowGrace: TimeInterval = 60 * 60
+    public static let pastWindowGrace: TimeInterval = 60 * 60
 
-    static func predict(birthDate: String, dueDate: String?, sleeps: [SleepInterval], now: Date) -> SleepPrediction {
+    public static func predict(birthDate: String, dueDate: String?, sleeps: [SleepInterval], now: Date)
+        -> SleepPrediction
+    {
         let today = AppTimeZone.appDateString(at: now)
         let ageDays = max(
             0, LeapSchedule.daysBetween(LeapSchedule.origin(birthDate: birthDate, dueDate: dueDate), today) ?? 0)
@@ -231,15 +282,20 @@ nonisolated enum SleepPredictionEngine {
 
     // MARK: Preprocessing
 
-    struct Block: Equatable {
-        var start: Double
-        var end: Double
+    public struct Block: Equatable {
+        public var start: Double
+        public var end: Double
+
+        public init(start: Double, end: Double) {
+            self.start = start
+            self.end = end
+        }
     }
 
     /// Drops accidental taps, clamps future ends to now, merges overlaps, daytime resettles under
     /// 15 min and night wakings under 90 min that resume before 06:30. Returns completed blocks
     /// (oldest first) and the start of the running sleep, if any.
-    static func preprocess(_ sleeps: [SleepInterval], now: Double) -> (blocks: [Block], active: Double?) {
+    public static func preprocess(_ sleeps: [SleepInterval], now: Double) -> (blocks: [Block], active: Double?) {
         var completed: [Block] = []
         var active: Double?
         for sleep in sleeps {
@@ -285,14 +341,14 @@ nonisolated enum SleepPredictionEngine {
     // MARK: Time
 
     /// Engine time is hours since the reference date: elapsed arithmetic is DST-free.
-    static func hours(_ date: Date) -> Double { date.timeIntervalSinceReferenceDate / 3600 }
-    static func date(_ hours: Double) -> Date { Date(timeIntervalSinceReferenceDate: hours * 3600) }
+    public static func hours(_ date: Date) -> Double { date.timeIntervalSinceReferenceDate / 3600 }
+    public static func date(_ hours: Double) -> Date { Date(timeIntervalSinceReferenceDate: hours * 3600) }
 
     private static let zone = TimeZone(identifier: AppTimeZone.id)!
 
     /// Stockholm minutes since local midnight. Offset arithmetic rather than calendar components:
     /// it runs for every block on every prediction.
-    static func minuteOfDay(_ hours: Double) -> Double {
+    public static func minuteOfDay(_ hours: Double) -> Double {
         let seconds = hours * 3600
         let local = seconds + Double(zone.secondsFromGMT(for: date(hours)))
         let r = local.truncatingRemainder(dividingBy: 86400)
@@ -301,7 +357,7 @@ nonisolated enum SleepPredictionEngine {
 
     /// The instant a Stockholm clock shows `minutes` (may exceed 1440: the next day) on the local
     /// day of `day`. The offset is re-read at the target, so 23 h and 25 h days land right.
-    static func clock(_ minutes: Double, dayOf day: Double) -> Double {
+    public static func clock(_ minutes: Double, dayOf day: Double) -> Double {
         let seconds = day * 3600
         let offset = Double(zone.secondsFromGMT(for: date(day)))
         let local = seconds + offset
@@ -314,44 +370,69 @@ nonisolated enum SleepPredictionEngine {
     // MARK: History
 
     /// Night/day segmentation and the observations the fit uses.
-    struct History {
-        struct Night {
-            var onset: Double
-            var wake: Double
-            var lastPiece: Int
+    public struct History {
+        public struct Night {
+            public var onset: Double
+            public var wake: Double
+            public var lastPiece: Int
+
+            public init(onset: Double, wake: Double, lastPiece: Int) {
+                self.onset = onset
+                self.wake = wake
+                self.lastPiece = lastPiece
+            }
         }
-        struct Observation {
-            let wakeBlock: Int
-            let morningWake: Double
-            let wakeStart: Double
-            let observed: Double
-            let daysAgo: Double
-            let weight: Double
+        public struct Observation {
+            public let wakeBlock: Int
+            public let morningWake: Double
+            public let wakeStart: Double
+            public let observed: Double
+            public let daysAgo: Double
+            public let weight: Double
+
+            public init(
+                wakeBlock: Int, morningWake: Double, wakeStart: Double, observed: Double, daysAgo: Double,
+                weight: Double
+            ) {
+                self.wakeBlock = wakeBlock
+                self.morningWake = morningWake
+                self.wakeStart = wakeStart
+                self.observed = observed
+                self.daysAgo = daysAgo
+                self.weight = weight
+            }
         }
-        struct NapSample {
-            let startMinute: Double
-            let precedingWake: Double
-            let minutes: Double
-            let weight: Double
+        public struct NapSample {
+            public let startMinute: Double
+            public let precedingWake: Double
+            public let minutes: Double
+            public let weight: Double
+
+            public init(startMinute: Double, precedingWake: Double, minutes: Double, weight: Double) {
+                self.startMinute = startMinute
+                self.precedingWake = precedingWake
+                self.minutes = minutes
+                self.weight = weight
+            }
         }
 
-        let blocks: [Block]
-        let now: Double
-        private(set) var nightPiece: [Bool]
-        private(set) var nights: [Night] = []
-        private(set) var observations: [Observation] = []
-        private(set) var napSamples: [NapSample] = []
-        private(set) var sampleDays = 0
-        private(set) var morningWakeMinute: Double?
-        private(set) var morningWakeSpread: Double = 30
+        public let blocks: [Block]
+        public let now: Double
+        public private(set) var nightPiece: [Bool]
+        public private(set) var nights: [Night] = []
+        public private(set) var observations: [Observation] = []
+        public private(set) var napSamples: [NapSample] = []
+        public private(set) var sampleDays = 0
+        public private(set) var morningWakeMinute: Double?
+        public private(set) var morningWakeSpread: Double = 30
         /// Typical night onset in minutes after local noon (19:30 → 450).
-        private(set) var bedtimeAfterNoon: Double?
-        private(set) var bedtimeSpread: Double = 30
-        private(set) var lastWakeWindow: Double?
+        public private(set) var bedtimeAfterNoon: Double?
+        public private(set) var bedtimeSpread: Double = 30
+        public private(set) var lastWakeWindow: Double?
         /// Whether naps were logged on recent complete days; false for a baby who has dropped them.
-        private(set) var stillNaps = true
+        public private(set) var stillNaps = true
 
-        init(blocks: [Block], now: Double, prior: SleepAgePrior) {
+        public init(blocks: [Block], now: Double, prior: SleepAgePrior) {
             self.blocks = blocks
             self.now = now
             nightPiece = Array(repeating: false, count: blocks.count)
@@ -444,18 +525,19 @@ nonisolated enum SleepPredictionEngine {
             stillNaps = napDays.count < 3 || napDays.contains { $0 > 0 }
         }
 
-        func isNightPiece(_ index: Int) -> Bool { nightPiece.indices.contains(index) && nightPiece[index] }
+        public func isNightPiece(_ index: Int) -> Bool { nightPiece.indices.contains(index) && nightPiece[index] }
 
         /// The morning wake that starts the day containing `time`, if one was logged in the last 20 h.
-        func morningWake(before time: Double) -> Double? {
+        public func morningWake(before time: Double) -> Double? {
             nights.last { $0.wake <= time && time - $0.wake < Self.maxDay }?.wake
         }
 
         /// Hours after a morning wake that can still belong to its day.
-        static let maxDay = 20.0
+        public static let maxDay = 20.0
 
-        static func quantiles(_ values: [(Double, Double)]) -> (p25: Double, median: Double, p75: Double, iqr: Double)?
-        {
+        public static func quantiles(_ values: [(Double, Double)]) -> (
+            p25: Double, median: Double, p75: Double, iqr: Double
+        )? {
             guard !values.isEmpty else { return nil }
             let sorted = values.sorted { $0.0 < $1.0 }
             let total = sorted.reduce(0) { $0 + $1.1 }
@@ -475,27 +557,29 @@ nonisolated enum SleepPredictionEngine {
 
     // MARK: Model
 
-    struct Model {
-        static let decayRatio = 4.2 / 18.2
+    public struct Model {
+        public static let decayRatio = 4.2 / 18.2
 
-        var logTauW: Double
-        var h0: Double
-        var hSlope: Double
-        var drift: Double
+        public var logTauW: Double
+        public var h0: Double
+        public var hSlope: Double
+        public var drift: Double
         /// S at the end of each completed block, under these parameters.
-        var pressureAfter: [Double] = []
-        var residualHalfWidth: Double = 20
-        var rollingMae: Double?
+        public var pressureAfter: [Double] = []
+        public var residualHalfWidth: Double = 20
+        public var rollingMae: Double?
 
-        func tauW(daysAgo: Double) -> Double { exp(logTauW) * max(0.3, 1 - drift * daysAgo / 30) }
-        func tauS(daysAgo: Double) -> Double { tauW(daysAgo: daysAgo) * Self.decayRatio }
+        public func tauW(daysAgo: Double) -> Double { exp(logTauW) * max(0.3, 1 - drift * daysAgo / 30) }
+        public func tauS(daysAgo: Double) -> Double { tauW(daysAgo: daysAgo) * Self.decayRatio }
 
-        func threshold(at time: Double, morningWake: Double) -> Double {
+        public func threshold(at time: Double, morningWake: Double) -> Double {
             min(0.95, h0 + hSlope * max(0, time - morningWake))
         }
 
         /// Hours awake until S, starting at `pressure`, meets the rising threshold (fixed point).
-        func wakeWindow(from wakeStart: Double, pressure: Double, morningWake: Double, daysAgo: Double = 0) -> Double {
+        public func wakeWindow(from wakeStart: Double, pressure: Double, morningWake: Double, daysAgo: Double = 0)
+            -> Double
+        {
             let tau = tauW(daysAgo: daysAgo)
             var w = 0.0
             for _ in 0..<6 {
@@ -506,7 +590,7 @@ nonisolated enum SleepPredictionEngine {
             return max(1.0 / 6, w)
         }
 
-        func trajectory(_ blocks: [Block], now: Double) -> [Double] {
+        public func trajectory(_ blocks: [Block], now: Double) -> [Double] {
             var out = [Double](repeating: 0, count: blocks.count)
             var s = h0
             for (i, b) in blocks.enumerated() {
@@ -521,7 +605,7 @@ nonisolated enum SleepPredictionEngine {
             return out
         }
 
-        static func prior(_ prior: SleepAgePrior) -> Model {
+        public static func prior(_ prior: SleepAgePrior) -> Model {
             // Solve τw so the age-typical day repeats: a mean nap followed by a mean wake window.
             let h = 0.6 + 0.01 * 4
             var lo = 0.2
@@ -534,7 +618,7 @@ nonisolated enum SleepPredictionEngine {
             return Model(logTauW: log((lo + hi) / 2), h0: 0.6, hSlope: 0.01, drift: 0)
         }
 
-        func get(_ j: Int) -> Double {
+        public func get(_ j: Int) -> Double {
             switch j {
             case 0: logTauW
             case 1: h0
@@ -543,7 +627,7 @@ nonisolated enum SleepPredictionEngine {
             }
         }
 
-        mutating func set(_ j: Int, _ value: Double) {
+        public mutating func set(_ j: Int, _ value: Double) {
             switch j {
             case 0: logTauW = value
             case 1: h0 = value
@@ -552,14 +636,14 @@ nonisolated enum SleepPredictionEngine {
             }
         }
 
-        static let lower = [log(0.2), 0.2, 0, -0.5]
-        static let upper = [log(40.0), 0.9, 0.04, 0.5]
-        static let priorScale = [0.4, 0.15, 0.02, 0.2]
-        static let initialStep = [0.15, 0.05, 0.005, 0.05]
+        public static let lower = [log(0.2), 0.2, 0, -0.5]
+        public static let upper = [log(40.0), 0.9, 0.04, 0.5]
+        public static let priorScale = [0.4, 0.15, 0.02, 0.2]
+        public static let initialStep = [0.15, 0.05, 0.005, 0.05]
         /// Prior weight in units of one fully weighted observation's squared error at σ.
-        static let priorStrength = 2.0
+        public static let priorStrength = 2.0
 
-        func residuals(_ history: History, pressure: [Double]) -> [Double] {
+        public func residuals(_ history: History, pressure: [Double]) -> [Double] {
             history.observations.map { o in
                 let w = wakeWindow(
                     from: o.wakeStart, pressure: pressure[o.wakeBlock], morningWake: o.morningWake, daysAgo: o.daysAgo)
@@ -567,7 +651,7 @@ nonisolated enum SleepPredictionEngine {
             }
         }
 
-        func loss(_ history: History, prior: Model, sigma: Double) -> Double {
+        public func loss(_ history: History, prior: Model, sigma: Double) -> Double {
             let pressure = trajectory(history.blocks, now: history.now)
             var total = 0.0
             for o in history.observations {
@@ -584,7 +668,7 @@ nonisolated enum SleepPredictionEngine {
         }
 
         /// Deterministic bounded coordinate descent.
-        mutating func descend(_ history: History, prior: Model, sigma: Double) {
+        public mutating func descend(_ history: History, prior: Model, sigma: Double) {
             var step = Self.initialStep
             var best = loss(history, prior: prior, sigma: sigma)
             for _ in 0..<30 {
@@ -609,7 +693,7 @@ nonisolated enum SleepPredictionEngine {
             }
         }
 
-        static func fit(history: History, prior ageprior: SleepAgePrior) -> Model {
+        public static func fit(history: History, prior ageprior: SleepAgePrior) -> Model {
             let start = Model.prior(ageprior)
             var model = start
             if !history.observations.isEmpty {
@@ -632,39 +716,66 @@ nonisolated enum SleepPredictionEngine {
             }
             return model
         }
+
+        public init(
+            logTauW: Double, h0: Double, hSlope: Double, drift: Double, pressureAfter: [Double] = [],
+            residualHalfWidth: Double = 20, rollingMae: Double? = nil
+        ) {
+            self.logTauW = logTauW
+            self.h0 = h0
+            self.hSlope = hSlope
+            self.drift = drift
+            self.pressureAfter = pressureAfter
+            self.residualHalfWidth = residualHalfWidth
+            self.rollingMae = rollingMae
+        }
     }
 
     // MARK: Planning
 
-    struct Context {
-        var wakeStart: Double
-        var pressureAtWake: Double
-        var morningWake: Double
+    public struct Context {
+        public var wakeStart: Double
+        public var pressureAtWake: Double
+        public var morningWake: Double
 
-        func pressure(at time: Double, model: Model) -> Double {
+        public func pressure(at time: Double, model: Model) -> Double {
             1 - (1 - pressureAtWake) * exp(-(time - wakeStart) / model.tauW(daysAgo: 0))
+        }
+
+        public init(wakeStart: Double, pressureAtWake: Double, morningWake: Double) {
+            self.wakeStart = wakeStart
+            self.pressureAtWake = pressureAtWake
+            self.morningWake = morningWake
         }
     }
 
-    struct Plan {
-        var naps: [PredictedNap]
-        var bedtime: (pointEstimate: Double, window: PredictedTimeWindow)
-        var guardrail: Bool
+    public struct Plan {
+        public var naps: [PredictedNap]
+        public var bedtime: (pointEstimate: Double, window: PredictedTimeWindow)
+        public var guardrail: Bool
+
+        public init(
+            naps: [PredictedNap], bedtime: (pointEstimate: Double, window: PredictedTimeWindow), guardrail: Bool
+        ) {
+            self.naps = naps
+            self.bedtime = bedtime
+            self.guardrail = guardrail
+        }
     }
 
-    struct Planner {
-        let history: History
-        let model: Model
-        let prior: SleepAgePrior
-        let confidence: SleepPredictionConfidence
+    public struct Planner {
+        public let history: History
+        public let model: Model
+        public let prior: SleepAgePrior
+        public let confidence: SleepPredictionConfidence
 
-        var startHalfWidth: Double {
+        public var startHalfWidth: Double {
             let half = min(30, max(10, model.residualHalfWidth))
             return confidence == .low ? min(30, max(half, 20)) : half
         }
 
         /// The awake stretch that began at the end of `last` (or with no history, at `until`).
-        func context(awakeFrom last: Block?, until time: Double) -> Context {
+        public func context(awakeFrom last: Block?, until time: Double) -> Context {
             guard let last, let index = history.blocks.firstIndex(of: last) else {
                 let fallback = clock(history.morningWakeMinute ?? 7 * 60, dayOf: time)
                 return Context(wakeStart: time, pressureAtWake: 0.1, morningWake: min(fallback, time))
@@ -681,7 +792,7 @@ nonisolated enum SleepPredictionEngine {
             return Context(wakeStart: wakeStart, pressureAtWake: model.pressureAfter[index], morningWake: morning)
         }
 
-        func durations(startAt start: Double, precedingWake: Double, survivedPast elapsed: Double) -> (
+        public func durations(startAt start: Double, precedingWake: Double, survivedPast elapsed: Double) -> (
             p25: Double, median: Double, p75: Double
         ) {
             let tod = minuteOfDay(start)
@@ -703,8 +814,9 @@ nonisolated enum SleepPredictionEngine {
             return (q.p25, q.median, q.p75)
         }
 
-        func napWake(start: Double, precedingWake: Double, now: Double) -> (point: Double, window: PredictedTimeWindow)
-        {
+        public func napWake(start: Double, precedingWake: Double, now: Double) -> (
+            point: Double, window: PredictedTimeWindow
+        ) {
             let elapsed = max(0, (now - start) * 60)
             let d = durations(startAt: start, precedingWake: precedingWake, survivedPast: elapsed)
             let point = max(now, start + d.median / 60)
@@ -717,7 +829,7 @@ nonisolated enum SleepPredictionEngine {
             )
         }
 
-        func morningWake(after time: Double, now: Double) -> PredictedTimeWindow {
+        public func morningWake(after time: Double, now: Double) -> PredictedTimeWindow {
             let typical = history.morningWakeMinute ?? 7 * 60
             var point = clock(typical, dayOf: time)
             if point <= time { point = clock(typical + 1440, dayOf: time) }
@@ -729,7 +841,7 @@ nonisolated enum SleepPredictionEngine {
                 windowStart: date(max(now, point - half)), pointEstimate: date(point), windowEnd: date(point + half))
         }
 
-        func plan(from context: Context) -> Plan {
+        public func plan(from context: Context) -> Plan {
             let bedtimeMinute = (history.bedtimeAfterNoon ?? (7 * 60 - prior.nightHours * 60 + 1440 - 720)) + 720
             let target = clock(bedtimeMinute, dayOf: context.morningWake)
             let earliest = target - 1
@@ -771,6 +883,13 @@ nonisolated enum SleepPredictionEngine {
             let window = PredictedTimeWindow(
                 windowStart: date(point - bedHalf), pointEstimate: date(point), windowEnd: date(point + bedHalf))
             return Plan(naps: naps, bedtime: (point, window), guardrail: false)
+        }
+
+        public init(history: History, model: Model, prior: SleepAgePrior, confidence: SleepPredictionConfidence) {
+            self.history = history
+            self.model = model
+            self.prior = prior
+            self.confidence = confidence
         }
     }
 }

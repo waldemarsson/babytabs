@@ -1,112 +1,6 @@
 import Foundation
 import SwiftData
 
-/// The backup JSON `scripts/export-nas-sqlite.py` writes from the NAS database (`schemaVersion` 1).
-nonisolated struct BackupDocument: Decodable, Sendable {
-    static let supportedVersion = 1
-
-    struct HouseholdRecord: Decodable, Sendable {
-        let id: UUID
-        let createdAt: Date
-        let preferences: HouseholdPreferences
-    }
-
-    struct BabyRecord: Decodable, Sendable {
-        let id: UUID
-        let name: String
-        let birthDate: String
-        let dueDate: String?
-        let avatarColor: AvatarColor
-        let createdAt: Date
-    }
-
-    struct EventRecord: Decodable, Sendable {
-        let id: UUID
-        let babyId: UUID
-        let type: LocalEventType
-        let startTime: Date
-        let endTime: Date?
-        let createdAt: Date
-        let updatedAt: Date
-        let notes: String?
-        let loggedByName: String?
-        let eventDate: String?
-        /// `data` decoded as the type's payload (which validates it), re-encoded the way the app stores it.
-        let dataJSON: String
-
-        private enum CodingKeys: String, CodingKey {
-            case id, babyId, type, startTime, endTime, createdAt, updatedAt, notes, loggedByName, eventDate, data
-        }
-
-        init(from decoder: any Decoder) throws {
-            let container = try decoder.container(keyedBy: CodingKeys.self)
-            id = try container.decode(UUID.self, forKey: .id)
-            babyId = try container.decode(UUID.self, forKey: .babyId)
-            type = try container.decode(LocalEventType.self, forKey: .type)
-            startTime = try container.decode(Date.self, forKey: .startTime)
-            endTime = try container.decodeIfPresent(Date.self, forKey: .endTime)
-            createdAt = try container.decode(Date.self, forKey: .createdAt)
-            updatedAt = try container.decode(Date.self, forKey: .updatedAt)
-            notes = try container.decodeIfPresent(String.self, forKey: .notes)
-            loggedByName = try container.decodeIfPresent(String.self, forKey: .loggedByName)
-            eventDate = try container.decodeIfPresent(String.self, forKey: .eventDate)
-            dataJSON =
-                switch type {
-                case .sleep: "{}"
-                case .bottle: LocalEventJSON.encode(try container.decode(BottleFeedPayload.self, forKey: .data))
-                case .breast: LocalEventJSON.encode(try container.decode(BreastFeedPayload.self, forKey: .data))
-                case .diaper: LocalEventJSON.encode(try container.decode(DiaperPayload.self, forKey: .data))
-                case .weight: LocalEventJSON.encode(try container.decode(WeightPayload.self, forKey: .data))
-                case .vitamind: LocalEventJSON.encode(try container.decode(VitaminDPayload.self, forKey: .data))
-                }
-        }
-    }
-
-    struct LeapMarkRecord: Decodable, Sendable {
-        let id: UUID
-        let babyId: UUID
-        let leapNumber: Int
-        let mark: LeapMark
-        let markedAt: Date
-        let markedByName: String?
-    }
-
-    let schemaVersion: Int
-    let household: HouseholdRecord
-    let babies: [BabyRecord]
-    let events: [EventRecord]
-    let leapMarks: [LeapMarkRecord]
-}
-
-extension LocalEventType: Decodable {}
-
-nonisolated enum BackupImportError: Error, Equatable, Sendable {
-    /// Not JSON, or JSON that isn't a BabyTabs backup.
-    case unreadable
-    case unsupportedVersion(Int)
-    /// A backup with a bad value; the associated value is its path, e.g. `events[6].data.amountMl`.
-    case invalid(String)
-}
-
-/// What an import would add, shown before anything is written.
-nonisolated struct BackupPreview: Equatable, Sendable {
-    var babyNames: [String] = []
-    /// Live babies already in the household: a re-import, or a baby added before importing.
-    var existingBabyNames: [String] = []
-    var sleeps = 0
-    var breastfeeds = 0
-    var bottles = 0
-    var diapers = 0
-    var vitaminD = 0
-    var weights = 0
-    var leapMarks = 0
-    var firstEvent: Date?
-    var lastEvent: Date?
-    /// Babies, events and leap marks the import adds, and those it skips because they're already here.
-    var newRecords = 0
-    var existingRecords = 0
-}
-
 /// One-time import of the NAS backup into the local store. Records keep their original UUIDs and
 /// anything already on the device is skipped, so importing the same file again changes nothing.
 struct BackupImporter {
@@ -114,22 +8,7 @@ struct BackupImporter {
 
     /// Parses and validates a backup file. Off the main actor: a year of history is a few MB.
     nonisolated static func decode(_ data: Data) throws -> BackupDocument {
-        struct VersionProbe: Decodable { let schemaVersion: Int }
-        let decoder = LocalEventJSON.makeDecoder()
-        guard let probe = try? decoder.decode(VersionProbe.self, from: data) else {
-            throw BackupImportError.unreadable
-        }
-        guard probe.schemaVersion == BackupDocument.supportedVersion else {
-            throw BackupImportError.unsupportedVersion(probe.schemaVersion)
-        }
-        let document: BackupDocument
-        do {
-            document = try decoder.decode(BackupDocument.self, from: data)
-        } catch let error as DecodingError {
-            throw BackupImportError.invalid(path(of: error))
-        }
-        try validate(document)
-        return document
+        try BackupDocument.decode(data)
     }
 
     func preview(_ document: BackupDocument) throws -> BackupPreview {
@@ -344,50 +223,5 @@ struct BackupImporter {
     /// The Stockholm day a vitamin D dose counts for; `nil` for every other event type.
     nonisolated private static func vitaminDDate(_ event: BackupDocument.EventRecord) -> String? {
         event.type == .vitamind ? AppTimeZone.appDateString(at: event.startTime) : nil
-    }
-
-    /// The checks a backup must pass that its JSON types can't express.
-    nonisolated private static func validate(_ document: BackupDocument) throws {
-        guard (0...23).contains(document.household.preferences.vitaminDWarningHour) else {
-            throw BackupImportError.invalid("household.preferences.vitaminDWarningHour")
-        }
-        for (index, baby) in document.babies.enumerated() {
-            if baby.name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
-                throw BackupImportError.invalid("babies[\(index)].name")
-            }
-            if (try? AppTimeZone.dayRange(baby.birthDate)) == nil {
-                throw BackupImportError.invalid("babies[\(index)].birthDate")
-            }
-            if let dueDate = baby.dueDate, (try? AppTimeZone.dayRange(dueDate)) == nil {
-                throw BackupImportError.invalid("babies[\(index)].dueDate")
-            }
-        }
-        for (index, event) in document.events.enumerated() {
-            if let endTime = event.endTime, endTime < event.startTime {
-                throw BackupImportError.invalid("events[\(index)].endTime")
-            }
-            if let eventDate = event.eventDate, (try? AppTimeZone.dayRange(eventDate)) == nil {
-                throw BackupImportError.invalid("events[\(index)].eventDate")
-            }
-        }
-        for (index, mark) in document.leapMarks.enumerated()
-        where !(LocalStore.minLeapNumber...LocalStore.maxLeapNumber).contains(mark.leapNumber) {
-            throw BackupImportError.invalid("leapMarks[\(index)].leapNumber")
-        }
-    }
-
-    /// `events[6].data.amountMl` for the value that failed to decode.
-    nonisolated private static func path(of error: DecodingError) -> String {
-        let codingPath: [any CodingKey] =
-            switch error {
-            case .typeMismatch(_, let context), .valueNotFound(_, let context), .dataCorrupted(let context):
-                context.codingPath
-            case .keyNotFound(let key, let context): context.codingPath + [key]
-            @unknown default: []
-            }
-        return codingPath.reduce("") { path, key in
-            if let index = key.intValue { return path + "[\(index)]" }
-            return path.isEmpty ? key.stringValue : path + "." + key.stringValue
-        }
     }
 }

@@ -2,17 +2,29 @@ import Foundation
 
 /// The weight chart's axes (PWA `lib/weight-chart.ts`) in data space: Swift Charts lays out, this
 /// decides the domains, ticks and labels so both clients draw the same chart for the same data.
-nonisolated struct WeightChartScale: Equatable, Sendable {
-    struct Point: Equatable, Sendable, Identifiable {
-        let id: String
-        let grams: Int
-        let measuredOn: String
-        let date: Date
+public struct WeightChartScale: Equatable, Sendable {
+    public struct Point: Equatable, Sendable, Identifiable {
+        public let id: String
+        public let grams: Int
+        public let measuredOn: String
+        public let date: Date
+
+        public init(id: String, grams: Int, measuredOn: String, date: Date) {
+            self.id = id
+            self.grams = grams
+            self.measuredOn = measuredOn
+            self.date = date
+        }
     }
 
-    struct XTick: Equatable, Sendable {
-        let date: Date
-        let label: String
+    public struct XTick: Equatable, Sendable {
+        public let date: Date
+        public let label: String
+
+        public init(date: Date, label: String) {
+            self.date = date
+            self.label = label
+        }
     }
 
     /// The smallest y span (g), so a near-flat trend doesn't read as a climb.
@@ -25,15 +37,15 @@ nonisolated struct WeightChartScale: Equatable, Sendable {
     /// Share of the plot width held back at each end, so the outer readings sit inside it.
     private static let xInsetFraction = 0.06
 
-    private(set) var points: [Point] = []
-    private(set) var yTicks: [Double] = []
-    private(set) var xTicks: [XTick] = []
-    private(set) var yMin: Double = 0
-    private(set) var yMax: Double = 0
+    public private(set) var points: [Point] = []
+    public private(set) var yTicks: [Double] = []
+    public private(set) var xTicks: [XTick] = []
+    public private(set) var yMin: Double = 0
+    public private(set) var yMax: Double = 0
     /// The x-scale domain, wider than the data by the inset; one day either side of a single date.
-    private(set) var xDomain: ClosedRange<Date> = Date(timeIntervalSince1970: 0)...Date(timeIntervalSince1970: 0)
+    public private(set) var xDomain: ClosedRange<Date> = Date(timeIntervalSince1970: 0)...Date(timeIntervalSince1970: 0)
 
-    init(weights: [Weight], language: String) {
+    public init(weights: [Weight], language: String) {
         let dated = weights.compactMap { weight in ChartDate.date(weight.measuredOn).map { (weight, $0) } }
         guard let timeMin = dated.map(\.1).min(), let timeMax = dated.map(\.1).max() else { return }
 
@@ -60,12 +72,12 @@ nonisolated struct WeightChartScale: Equatable, Sendable {
     }
 
     /// Where `date` falls across the plot, 0 at the left edge and 1 at the right.
-    func xFraction(_ date: Date) -> Double {
+    public func xFraction(_ date: Date) -> Double {
         date.timeIntervalSince(xDomain.lowerBound) / xDomain.upperBound.timeIntervalSince(xDomain.lowerBound)
     }
 
     /// Where `grams` falls up the plot, 0 at the bottom and 1 at the top.
-    func yFraction(_ grams: Double) -> Double {
+    public func yFraction(_ grams: Double) -> Double {
         yMax > yMin ? (grams - yMin) / (yMax - yMin) : 0.5
     }
 
@@ -96,7 +108,7 @@ nonisolated struct WeightChartScale: Equatable, Sendable {
 
     /// The indices to label out of `count`: all of them up to `max`, else `max` evenly spaced ones
     /// keeping the first and last.
-    static func thinned(_ count: Int, max: Int) -> [Int] {
+    public static func thinned(_ count: Int, max: Int) -> [Int] {
         guard count > max else { return Array(0..<count) }
         let step = Double(count - 1) / Double(max - 1)
         var used: [Int] = []

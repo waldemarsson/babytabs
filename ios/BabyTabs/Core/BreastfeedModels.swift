@@ -1,67 +1,6 @@
 import Foundation
 import Observation
 
-/// A running or paused breastfeed session. The minutes are closed segments only; the open one runs
-/// from `currentSideStartedAt`, which is `nil` while paused.
-nonisolated struct BreastSession: Decodable, Sendable, Equatable {
-    var eventId: String
-    var isActive: Bool
-    var leftMinutes: Int
-    var rightMinutes: Int
-    var currentSide: BreastSide?
-    var currentSideStartedAt: Date?
-    var isPaused: Bool
-}
-
-nonisolated enum BreastfeedAction: Sendable, Equatable {
-    case `switch`, pause
-    /// On the given side; `nil` continues the last one.
-    case resume(BreastSide?)
-}
-
-/// Live numbers on the running screen (PWA `log/feed/breastfeed/+page.svelte`): the banked minutes
-/// plus the open segment, which only the clock moves.
-nonisolated enum BreastfeedRules {
-    struct Totals: Equatable {
-        var left: Int
-        var right: Int
-        var total: Int { left + right }
-    }
-
-    /// Time on the open segment; 0 while paused.
-    static func currentSideElapsed(_ session: BreastSession, now: Date) -> TimeInterval {
-        guard let start = session.currentSideStartedAt else { return 0 }
-        return max(0, now.timeIntervalSince(start))
-    }
-
-    /// Per side: the server's closed minutes, plus the open segment's rounded minutes on the current
-    /// side (the page's `sideTotals`).
-    static func totals(_ session: BreastSession, now: Date) -> Totals {
-        let open = Int((currentSideElapsed(session, now: now) / 60).rounded())
-        return Totals(
-            left: session.leftMinutes + (session.currentSide == .left ? open : 0),
-            right: session.rightMinutes + (session.currentSide == .right ? open : 0)
-        )
-    }
-
-    /// The suggested side first; without a suggestion, Left (PWA `?? 'left'`).
-    static func startOrder(suggested: BreastSide?) -> [BreastSide] {
-        suggested == .right ? [.right, .left] : [.left, .right]
-    }
-}
-
-extension BreastSession {
-    /// Today's running breastfeed as the session the screen acts on; `nil` without an event id.
-    init?(_ active: ActiveBreastfeed) {
-        guard let eventId = active.eventId else { return nil }
-        self.init(
-            eventId: eventId, isActive: true, leftMinutes: active.leftMinutes, rightMinutes: active.rightMinutes,
-            currentSide: active.currentSide, currentSideStartedAt: active.currentSideStartedAt,
-            isPaused: active.isPaused
-        )
-    }
-}
-
 extension TodayStore {
     fileprivate var activeBreastSession: BreastSession? {
         guard case .loaded(let model) = content, let active = model.activeBreastfeed else { return nil }

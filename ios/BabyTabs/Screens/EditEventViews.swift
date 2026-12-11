@@ -4,10 +4,6 @@ import SwiftUI
 // and Save in the toolbar, the kind's fields, Note, and Delete event at the bottom, tinted in the
 // event's kind color (SWF-27 D5).
 
-extension EventDraft: Identifiable {
-    var id: String { original.id }
-}
-
 struct EditEventSheet: View {
     let format: TodayFormat
 

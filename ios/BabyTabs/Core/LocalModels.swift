@@ -1,19 +1,6 @@
 import Foundation
 import SwiftData
 
-extension HouseholdPreferences {
-    /// Matches `HouseholdPreferences.Default` in the backend: everything tracked, warn at 14:00 Stockholm.
-    nonisolated static let `default` = HouseholdPreferences(
-        trackSleep: true,
-        trackFeed: true,
-        trackDiaper: true,
-        trackVitaminD: true,
-        trackDevelopment: true,
-        vitaminDWarningEnabled: true,
-        vitaminDWarningHour: 14
-    )
-}
-
 @Model
 final class StoredHousehold {
     var id: UUID

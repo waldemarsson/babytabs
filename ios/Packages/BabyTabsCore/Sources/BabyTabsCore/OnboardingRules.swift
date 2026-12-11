@@ -1,51 +1,53 @@
 import Foundation
 
 /// Every screen the app can show; the router picks one.
-nonisolated enum Screen: Equatable, Sendable {
+public enum Screen: Equatable, Sendable {
     case launching, name, addBaby, home
 }
 
 /// The pure decisions behind local onboarding and baby validation (`BabyForm.svelte`).
-nonisolated enum OnboardingRules {
+public enum OnboardingRules {
     /// The backend's `MaxDueDateOffsetDays` (`BabyEndpoints.TryValidateDueDate`).
-    static let maxDueDateOffsetDays = 60
+    public static let maxDueDateOffsetDays = 60
     /// The PWA's year list starts 20 years back.
-    static let birthYearsBack = 20
+    public static let birthYearsBack = 20
 
     /// Where the app belongs on launch or after a change: name, first baby, or Today.
-    static func route(caregiverName: String?, household: Household?) -> Screen {
+    public static func route(caregiverName: String?, household: Household?) -> Screen {
         guard caregiverName != nil else { return .name }
         guard let household, !household.babies.isEmpty else { return .addBaby }
         return .home
     }
 
-    static func trimmedName(_ raw: String) -> String? {
+    public static func trimmedName(_ raw: String) -> String? {
         let name = raw.trimmingCharacters(in: .whitespacesAndNewlines)
         return name.isEmpty ? nil : name
     }
 
     /// Today in Stockholm, the day birth dates are validated against.
-    static func today(at instant: Date = .now) -> String {
+    public static func today(at instant: Date = .now) -> String {
         AppTimeZone.appDateString(at: instant)
     }
 
     /// `yyyy-MM-dd` strings sort as dates, so ranges and comparisons need no instant.
-    static func birthDateRange(today: String) -> ClosedRange<String> {
+    public static func birthDateRange(today: String) -> ClosedRange<String> {
         let year = Int(today.prefix(4)) ?? 0
         return String(format: "%04d-01-01", year - birthYearsBack)...today
     }
 
-    static func birthDateError(_ birthDate: String, today: String) -> FlowError? {
+    public static func birthDateError(_ birthDate: String, today: String) -> FlowError? {
         birthDate > today ? .birthDateFuture : nil
     }
 
-    static func dueDateError(_ dueDate: String?, birthDate: String) -> FlowError? {
+    public static func dueDateError(_ dueDate: String?, birthDate: String) -> FlowError? {
         guard let dueDate, let due = dayNumber(dueDate), let birth = dayNumber(birthDate) else { return nil }
         return abs(due - birth) > maxDueDateOffsetDays ? .dueDateRange : nil
     }
 
     /// The request for a valid form, `nil` while anything in it is invalid.
-    static func newBaby(name: String, birthDate: String, dueDate: String?, avatarColor: AvatarColor, today: String)
+    public static func newBaby(
+        name: String, birthDate: String, dueDate: String?, avatarColor: AvatarColor, today: String
+    )
         -> NewBaby?
     {
         guard let name = trimmedName(name),

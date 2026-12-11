@@ -1,10 +1,10 @@
 import Foundation
 
 /// Port of `backend/BabyTabs.Domain/Events/BreastRecommendation.cs`.
-nonisolated enum BreastRecommendation {
+public enum BreastRecommendation {
     /// Recommends which side to start on next based on the last completed breastfeeding session's
     /// closed segments: side with less total duration, or opposite of `segments[0].side` on a tie.
-    static func recommend(segments: [BreastSegment]?) -> BreastSide? {
+    public static func recommend(segments: [BreastSegment]?) -> BreastSide? {
         guard let segments, !segments.isEmpty else { return nil }
         let leftSeconds = totalClosedSeconds(segments, side: .left)
         let rightSeconds = totalClosedSeconds(segments, side: .right)

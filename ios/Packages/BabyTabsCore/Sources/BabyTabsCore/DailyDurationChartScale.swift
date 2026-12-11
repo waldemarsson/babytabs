@@ -2,16 +2,22 @@ import Foundation
 
 /// The breastfeeding and sleep bar charts' axes (PWA `lib/daily-duration-chart.ts`) in data space:
 /// one bar per day on a categorical x-axis, a zero-anchored y-axis and thinned date labels.
-nonisolated struct DailyDurationChartScale: Equatable, Sendable {
+public struct DailyDurationChartScale: Equatable, Sendable {
     /// How the y-axis picks its step: `minutes` 1/2/5 × 10ⁿ ("20 min"), `hours` whole hours
     /// ("4h"), half an hour for short naps.
-    enum YAxis: Sendable { case minutes, hours }
+    public enum YAxis: Sendable { case minutes, hours }
 
-    struct Bar: Equatable, Sendable, Identifiable {
-        let date: String
-        let totalMinutes: Int
-        let label: String
-        var id: String { date }
+    public struct Bar: Equatable, Sendable, Identifiable {
+        public let date: String
+        public let totalMinutes: Int
+        public let label: String
+        public var id: String { date }
+
+        public init(date: String, totalMinutes: Int, label: String) {
+            self.date = date
+            self.totalMinutes = totalMinutes
+            self.label = label
+        }
     }
 
     /// The y-axis top when every day is zero, so the axis stays legible.
@@ -22,13 +28,13 @@ nonisolated struct DailyDurationChartScale: Equatable, Sendable {
     /// `hours` steps in minutes, smallest first; past the last, whole multiples of it.
     private static let hourStepsMinutes: [Double] = [30, 60, 120, 180, 240, 360, 480, 720]
 
-    private(set) var bars: [Bar] = []
-    private(set) var yTicks: [Double] = []
+    public private(set) var bars: [Bar] = []
+    public private(set) var yTicks: [Double] = []
     /// The labelled bars, a subset of `bars`.
-    private(set) var xTicks: [Bar] = []
-    private(set) var yMax: Double = 0
+    public private(set) var xTicks: [Bar] = []
+    public private(set) var yMax: Double = 0
 
-    init(days: [DailyDuration], language: String, yAxis: YAxis = .minutes) {
+    public init(days: [DailyDuration], language: String, yAxis: YAxis = .minutes) {
         guard let maxTotal = days.map(\.totalMinutes).max() else { return }
 
         let target = maxTotal <= 0 ? Self.minYMaxMinutes : Double(maxTotal) * (1 + Self.paddingFraction)
