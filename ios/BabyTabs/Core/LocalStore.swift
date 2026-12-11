@@ -65,7 +65,7 @@ final class LocalStore {
     func saveLocalChanges() throws {
         let changed: [any PersistentModel] = context.insertedModelsArray + context.changedModelsArray
         try context.save()
-        if !changed.isEmpty { localChangeObservers.forEach { $0(changed) } }
+        if !changed.isEmpty { for observer in localChangeObservers { observer(changed) } }
     }
 
     // MARK: - Household & Babies
