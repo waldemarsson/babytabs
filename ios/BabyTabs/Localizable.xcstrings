@@ -1041,6 +1041,22 @@
         }
       }
     },
+    "BabyTabs couldn’t open the data stored on this iPhone. Nothing was deleted.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "BabyTabs couldn’t open the data stored on this iPhone. Nothing was deleted."
+          }
+        },
+        "sv": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "BabyTabs kunde inte öppna datan som sparats på den här iPhonen. Inget har tagits bort."
+          }
+        }
+      }
+    },
     "BabyTabs household": {
       "localizations": {
         "en": {
@@ -1473,6 +1489,22 @@
         }
       }
     },
+    "Check that your iPhone has free storage space, then try again. If this keeps happening, share the error code below.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Check that your iPhone has free storage space, then try again. If this keeps happening, share the error code below."
+          }
+        },
+        "sv": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kontrollera att det finns ledigt lagringsutrymme på din iPhone och försök igen. Om problemet kvarstår, dela felkoden nedan."
+          }
+        }
+      }
+    },
     "Check your email": {
       "localizations": {
         "en": {
@@ -1725,6 +1757,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "Kunde inte spara. Försök igen."
+          }
+        }
+      }
+    },
+    "Couldn’t open local storage": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Couldn’t open local storage"
+          }
+        },
+        "sv": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kunde inte öppna lokal lagring"
           }
         }
       }
@@ -2317,6 +2365,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "Ange koden som din partner delade med dig."
+          }
+        }
+      }
+    },
+    "Error details": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Error details"
+          }
+        },
+        "sv": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Felinformation"
           }
         }
       }
@@ -3053,6 +3117,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "Laddar…"
+          }
+        }
+      }
+    },
+    "Local storage is currently locked or unavailable. Unlock your iPhone and try again.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Local storage is currently locked or unavailable. Unlock your iPhone and try again."
+          }
+        },
+        "sv": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Lokal lagring är tillfälligt låst eller otillgänglig. Lås upp din iPhone och försök igen."
           }
         }
       }
@@ -4641,6 +4721,22 @@
         }
       }
     },
+    "Still couldn’t open local storage.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Still couldn’t open local storage."
+          }
+        },
+        "sv": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kunde fortfarande inte öppna lokal lagring."
+          }
+        }
+      }
+    },
     "Still learning – based on age": {
       "localizations": {
         "en": {
@@ -4973,6 +5069,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "Den här sömnen finns inte längre."
+          }
+        }
+      }
+    },
+    "This version of BabyTabs couldn’t read the existing local database. Update the app and try again.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This version of BabyTabs couldn’t read the existing local database. Update the app and try again."
+          }
+        },
+        "sv": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Den här versionen av BabyTabs kunde inte läsa den lokala databasen. Uppdatera appen och försök igen."
           }
         }
       }
@@ -5485,6 +5597,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "Små bebisar varierar mycket"
+          }
+        }
+      }
+    },
+    "Your iPhone appears to be out of storage space. Free up space in Settings, then try again.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Your iPhone appears to be out of storage space. Free up space in Settings, then try again."
+          }
+        },
+        "sv": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Lagringsutrymmet på din iPhone verkar vara fullt. Frigör utrymme i Inställningar och försök igen."
           }
         }
       }
