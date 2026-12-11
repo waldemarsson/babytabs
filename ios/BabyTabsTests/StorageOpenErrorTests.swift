@@ -18,6 +18,7 @@ struct StorageOpenErrorTests {
         (NSError(domain: NSCocoaErrorDomain, code: NSFileWriteNoPermissionError), .fileProtection),
         (NSError(domain: NSPOSIXErrorDomain, code: Int(EPERM)), .fileProtection),
         (NSError(domain: NSPOSIXErrorDomain, code: Int(EACCES)), .fileProtection),
+        (NSError(domain: "NSSQLiteErrorDomain", code: 3), .fileProtection),
         (NSError(domain: "NSSQLiteErrorDomain", code: 14), .fileProtection),
         (NSError(domain: "NSSQLiteErrorDomain", code: 23), .fileProtection),
         (NSError(domain: NSCocoaErrorDomain, code: 134_020), .migration),

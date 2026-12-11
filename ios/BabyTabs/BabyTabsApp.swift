@@ -18,14 +18,15 @@ struct BabyTabsApp: App {
         #if DEBUG
         if AppClock.isUITest { UIView.setAnimationsEnabled(false) }
         #endif
-        _bootstrap = State(initialValue: AppBootstrap(
-            openContainer: Self.openContainer(),
-            makeSession: { container, profile in
-                let store = LocalStore(container: container, profile: profile, now: AppClock.now)
-                let sync = CloudSyncManager.isDisabled ? nil : CloudSyncManager.make(store: store)
-                return AppSession(store: store, profile: profile, sync: sync)
-            }
-        ))
+        _bootstrap = State(
+            initialValue: AppBootstrap(
+                openContainer: Self.openContainer(),
+                makeSession: { container, profile in
+                    let store = LocalStore(container: container, profile: profile, now: AppClock.now)
+                    let sync = CloudSyncManager.isDisabled ? nil : CloudSyncManager.make(store: store)
+                    return AppSession(store: store, profile: profile, sync: sync)
+                }
+            ))
     }
 
     var body: some Scene {
@@ -62,7 +63,8 @@ struct BabyTabsApp: App {
             return {
                 guard failuresLeft > 0 else { return LocalModelContainer.open() }
                 failuresLeft -= 1
-                return .failure(StorageOpenError(category: .unknown, diagnosticCode: "com.narvallabs.babytabs.storage (1)"))
+                return .failure(
+                    StorageOpenError(category: .unknown, diagnosticCode: "com.narvallabs.babytabs.storage (1)"))
             }
         }
         #endif

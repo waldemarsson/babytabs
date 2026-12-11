@@ -50,7 +50,7 @@ nonisolated struct StorageOpenError: Error, Equatable, Sendable {
         if let sqlite = (ns.userInfo[sqliteDomain] as? NSNumber)?.intValue {
             append(Entry(domain: sqliteDomain, code: sqlite, category: category(sqliteDomain, sqlite)), to: &entries)
         }
-        let detailed = ns.userInfo["NSDetailedErrors"] as? [any Error] ?? []
+        let detailed = ns.userInfo[NSDetailedErrorsKey] as? [any Error] ?? []
         for child in ns.underlyingErrors + detailed {
             collect(child, depth: depth + 1, into: &entries)
         }
