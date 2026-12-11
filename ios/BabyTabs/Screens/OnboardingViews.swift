@@ -1,3 +1,4 @@
+import BabyTabsCore
 import SwiftUI
 
 /// Caregiver display name and language step; switching language changes the UI at once, and

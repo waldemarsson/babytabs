@@ -1,3 +1,4 @@
+import BabyTabsCore
 import Foundation
 
 /// A tile's preformatted status: the bold value and the muted line under it.

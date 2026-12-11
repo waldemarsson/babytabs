@@ -1,3 +1,4 @@
+import BabyTabsCore
 import SwiftUI
 
 // Settings: Account (local caregiver name + language), Household (iCloud sync and sharing,

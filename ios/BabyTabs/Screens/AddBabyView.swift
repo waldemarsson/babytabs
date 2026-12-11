@@ -1,3 +1,4 @@
+import BabyTabsCore
 import SwiftUI
 
 /// `routes/onboarding/baby` with the PWA's `BabyForm.svelte`. Dates are native pickers pinned to

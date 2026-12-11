@@ -1,0 +1,120 @@
+import Foundation
+
+public enum LocalEventType: String, Sendable {
+    case sleep
+    case bottle
+    case breast
+    case diaper
+    case weight
+    case vitamind
+
+    public static let timelineKinds: Set<String> = [
+        sleep.rawValue,
+        bottle.rawValue,
+        breast.rawValue,
+        diaper.rawValue,
+        vitamind.rawValue,
+    ]
+}
+
+public struct BottleFeedPayload: Codable, Sendable, Equatable {
+    public var amountMl: Int
+
+    public init(amountMl: Int) {
+        self.amountMl = amountMl
+    }
+}
+
+public struct BreastFeedPayload: Codable, Sendable, Equatable {
+    public var segments: [BreastSegment]
+    public var recommendedStartSide: BreastSide? = nil
+
+    public init(segments: [BreastSegment], recommendedStartSide: BreastSide? = nil) {
+        self.segments = segments
+        self.recommendedStartSide = recommendedStartSide
+    }
+}
+
+public struct DiaperPayload: Codable, Sendable, Equatable {
+    public var pee: Bool
+    public var poop: Bool
+    public var size: DiaperSize? = nil
+
+    public var diaperType: DiaperType {
+        switch (pee, poop) {
+        case (true, true): .both
+        case (true, false): .pee
+        case (false, true): .poop
+        case (false, false): .empty
+        }
+    }
+
+    /// Legacy non-empty diapers missing `size` default to `.small` (`EfEventService.cs:1609-1612`).
+    public var resolvedSize: DiaperSize? {
+        (!pee && !poop) ? nil : (size ?? .small)
+    }
+
+    public init(pee: Bool, poop: Bool, size: DiaperSize? = nil) {
+        self.pee = pee
+        self.poop = poop
+        self.size = size
+    }
+}
+
+public struct WeightPayload: Codable, Sendable, Equatable {
+    public var grams: Int
+
+    public init(grams: Int) {
+        self.grams = grams
+    }
+}
+
+public struct VitaminDPayload: Codable, Sendable, Equatable {
+    public static let dailyDrops = 5
+    public var drops: Int
+
+    public init(drops: Int) {
+        self.drops = drops
+    }
+}
+
+public enum LocalEventJSON {
+    private static func makeEncoder() -> JSONEncoder {
+        let encoder = JSONEncoder()
+        encoder.dateEncodingStrategy = .custom { date, encoder in
+            var container = encoder.singleValueContainer()
+            try container.encode(date.formatted(.iso8601.year().month().day().time(includingFractionalSeconds: true)))
+        }
+        return encoder
+    }
+
+    public static func makeDecoder() -> JSONDecoder {
+        let decoder = JSONDecoder()
+        decoder.dateDecodingStrategy = .custom { decoder in
+            let container = try decoder.singleValueContainer()
+            let string = try container.decode(String.self)
+            if let date = try? Date(
+                string, strategy: .iso8601.year().month().day().time(includingFractionalSeconds: true))
+            {
+                return date
+            }
+            if let date = try? Date(string, strategy: .iso8601) {
+                return date
+            }
+            throw DecodingError.dataCorruptedError(in: container, debugDescription: "Invalid ISO-8601 date: \(string)")
+        }
+        return decoder
+    }
+
+    public static func encode<T: Encodable>(_ value: T) -> String {
+        guard let data = try? makeEncoder().encode(value),
+            let string = String(data: data, encoding: .utf8)
+        else { return "{}" }
+        return string
+    }
+
+    public static func decode<T: Decodable>(_ type: T.Type, from json: String) -> T? {
+        guard let data = json.data(using: .utf8) else { return nil }
+        return try? makeDecoder().decode(type, from: data)
+    }
+}

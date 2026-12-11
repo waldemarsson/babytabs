@@ -32,9 +32,11 @@ is deleted. Before every commit and PR, check that none of the following is in i
 PR CI's `ios` job runs out of time when the UI suite grows (it took up to 29m48s of its 30 min
 before SWF-62), so each kind of check has one home:
 
-- **Unit tests** (`ios/BabyTabsTests/`, Swift Testing): copy, languages, formatting, rules, what a
-  switch turns on or off, edge cases. When the logic sits in a SwiftUI view body, move it into a
-  pure function in `Core/` (`TodayFormat`, `TodayRules`, …) with identical output and test that.
+- **Unit tests** (Swift Testing): copy, languages, formatting, rules, what a switch turns on or
+  off, edge cases. When the logic sits in a SwiftUI view body, move it into a pure function in
+  `Core/` (`TodayFormat`, `TodayRules`, …) with identical output and test that. Foundation-only
+  logic and its tests live in `ios/Packages/BabyTabsCore/` (`swift test`, macOS, seconds); what
+  needs the app bundle, the String Catalog, SwiftData or CloudKit stays in `ios/BabyTabsTests/`.
 - **Smoke UI tests** (`ios/BabyTabsUITests/`, plan `BabyTabsCI`): only what needs the real app:
   navigation and sheet wiring, accessibility identifiers, data surviving a relaunch, layout geometry
   (the timeline-height guard). Budget: **≤ 8 tests and ≤ 10 `launch()` calls in total**, no loop
@@ -50,21 +52,23 @@ before SWF-62), so each kind of check has one home:
   `rg 'XCTAssertFalse\([^)]*waitForExistence' ios/BabyTabsUITests` stays empty.
 
 Plan commands (unit, CI, one class, screenshots + export) are in
-[`README.md` § iOS app](./README.md#ios-app). Locally run `BabyTabsUnit` plus the smoke classes a
-change can reach:
+[`README.md` § iOS app](./README.md#ios-app). Locally run `swift test` in
+`ios/Packages/BabyTabsCore`, `BabyTabsUnit`, and the smoke classes a change can reach. A `Core/`
+file below that moved to the package (`ios/Packages/BabyTabsCore/Sources/BabyTabsCore/`) keeps its
+row; a `BabyTabsCore/Tests/`-only change needs no smoke class:
 
 | Changed file (`ios/BabyTabs/…`) | Smoke UI test classes |
 |---|---|
 | `Screens/OnboardingViews.swift`, `Core/OnboardingRules.swift`, `Screens/AddBabyView.swift` | `OnboardingAndSessionsUITests`, `SettingsAccountUITests`, `SettingsHouseholdUITests` |
 | `Screens/BreastfeedViews.swift`, `Core/Breastfeed*.swift`, `Core/BreastRecommendation.swift` | `OnboardingAndSessionsUITests` |
-| `Screens/LogViews.swift` (shares `SavedConfirmationView`, `SheetHeader`, `DiaperGlyph`), `Core/LogModels.swift` | `QuickLoggingUITests`, `OnboardingAndSessionsUITests`, `SleepPredictionUITests`, `ChartsAndDevelopmentUITests` |
-| `Screens/EditEventViews.swift`, `Screens/SegmentEditorView.swift`, `Core/EventEditModel.swift` | `QuickLoggingUITests` |
+| `Screens/LogViews.swift` (shares `SavedConfirmationView`, `SheetHeader`, `DiaperGlyph`), `Core/LogModels.swift`, `Core/LogRules.swift` | `QuickLoggingUITests`, `OnboardingAndSessionsUITests`, `SleepPredictionUITests`, `ChartsAndDevelopmentUITests` |
+| `Screens/EditEventViews.swift`, `Screens/SegmentEditorView.swift`, `Core/EventEditModel.swift`, `Core/EventEdit.swift` | `QuickLoggingUITests` |
 | `Screens/SleepPlanViews.swift`, `Core/SleepPredictionEngine.swift` | `SleepPredictionUITests`, `SettingsHouseholdUITests` |
 | `Screens/ChartsViews.swift`, `Core/ChartsModel*.swift`, `Core/*ChartScale.swift`, `Core/WeightRows.swift` | `ChartsAndDevelopmentUITests` |
 | `Screens/SettingsViews.swift`, `Screens/CloudSharingView.swift` | `SettingsAccountUITests`, `SettingsHouseholdUITests`, `ImportBackupUITests` |
 | `Screens/SettingsBabyViews.swift` | `SettingsAccountUITests` |
 | `Screens/DevelopmentView.swift`, `Core/Development*.swift`, `Core/LeapSchedule.swift` | `ChartsAndDevelopmentUITests`, `SleepPredictionUITests` |
-| `Screens/ImportBackupViews.swift`, `Core/BackupImporter.swift` | `ImportBackupUITests`, `OnboardingAndSessionsUITests` |
+| `Screens/ImportBackupViews.swift`, `Core/BackupImporter.swift`, `Core/BackupDocument.swift` | `ImportBackupUITests`, `OnboardingAndSessionsUITests` |
 
 - No UI test covers `LogWeightView` (in `ChartsViews.swift`), `SegmentEditorView.swift`,
   `CloudSharingView.swift`, the baby picker or the import from onboarding: run the classes in their
@@ -100,7 +104,7 @@ committing Swift, run `xcrun swift-format format -i -r ios/`. The `ios` CI job r
 - iOS SwiftUI accessibility: a `GridRow`'s modifiers land on every cell, and an `accessibilityIdentifier` on a container overrides its children's unless it is `.accessibilityElement(children: .contain)`; check identifiers in the XCUITest hierarchy dump.
 - iOS UI tests launch with `-babytabs-ui-test` (Debug only: no animations, no 1 Hz re-render of elapsed times, so the app goes idle) and `-babytabs-saved-delay 0.05` (the Saved confirmation returns to Today after 1 s otherwise); a test can pass a longer delay in `extraArguments` to read the confirmation.
 - iOS UI test screenshots (`shot()`) are skipped when `TEST_RUNNER_BABYTABS_SKIP_SCREENSHOTS=1`, as in CI; run locally without it to export them as evidence.
-- iOS `xcodebuild -only-testing` for a Swift Testing test needs the trailing `()` (`BabyTabsTests/SleepPredictionEngineTests/performance()`); without it 0 tests run and the command still succeeds. `-only-testing` doesn't prune `build-for-testing` either.
+- iOS `xcodebuild -only-testing` for a Swift Testing test needs the trailing `()` (`BabyTabsTests/StorePerformanceTests/syncUpload()`); without it 0 tests run and the command still succeeds. `-only-testing` doesn't prune `build-for-testing` either.
 - iOS CI picks its simulator with `ios/scripts/ci-resolve-simulator.sh` (newest iOS runtime the selected Xcode's SDK can run, `iPhone 17`) and its Xcode from the `ios` job's `XCODE_VERSION` (runner default with a warning when missing); run the resolver locally to see its pick, and pin with `IOS_SIMULATOR_RUNTIME` / `IOS_SIMULATOR_DEVICE`, which fail when they match nothing.
 - `shellcheck` and `actionlint` aren't installed on the factory Mac; run them with Docker (`koalaman/shellcheck:stable`, `rhysd/actionlint:latest -no-color`). actionlint flags `runs-on: xcode-27` as an unknown label; ignore that one with `-ignore 'label "xcode-27" is unknown'`.
 - iOS CI: keep it to one `xcode-27` job per PR; GitHub's hosted pool abandoned most jobs (not acquired within 15 min) when a PR asked for three at once.
@@ -118,5 +122,5 @@ committing Swift, run `xcrun swift-format format -i -r ios/`. The `ios` CI job r
 - SQLite: a `.backup` copy of a WAL-mode database can't be opened with `mode=ro` when it has no `-wal` sidecar ("unable to open database file"); `scripts/export-nas-sqlite.py` falls back to `immutable=1` only in that case.
 - iOS time-of-day UI tests and screenshots: start the app clock with `-babytabs-now <ISO8601>` (Debug only, `AppClock`) and seed with `-babytabs-seed-sleep-history <awake|asleep|pastWindow|evening|nightWaking|twoBabies>`; the simulator status bar still shows the real time.
 - iOS UI test screenshots of a running timer with minutes on it: launch with `-babytabs-now` set N minutes in the past, start or switch, then relaunch (`.keepStore`) without it; the clock offset is read once per launch (`BreastfeedDrawerScreenshots.testBreastfeedDrawerScreenshots`).
-- iOS `xcodebuild test` passes an environment variable to the tests only with the `TEST_RUNNER_` prefix (`TEST_RUNNER_BABYTABS_BACKTEST_JSON` arrives as `BABYTABS_BACKTEST_JSON`).
+- iOS `xcodebuild test` passes an environment variable to the tests only with the `TEST_RUNNER_` prefix (`TEST_RUNNER_BABYTABS_SKIP_SCREENSHOTS` arrives as `BABYTABS_SKIP_SCREENSHOTS`); `swift test` passes the shell's as is (`BABYTABS_BACKTEST_JSON`).
 - iOS SwiftData (main actor): fetch `StoredEvent` with a `#Predicate` (and `fetchLimit`/`sortBy` for one row), never a bare `FetchDescriptor` filtered in Swift; a sync batch reads its events once through `CloudRecordMapper.EventLookup`, since a fetch per record also matches the batch's unsaved changes (O(changed rows) each). `StorePerformanceTests` guards both on an import-sized store.

@@ -1,3 +1,4 @@
+import BabyTabsCore
 import SwiftUI
 
 // The breastfeed flow (PWA `BreastStartButtons.svelte`, `routes/log/feed/breastfeed/+page.svelte`).

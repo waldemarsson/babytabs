@@ -6,6 +6,10 @@
 	objectVersion = 77;
 	objects = {
 
+/* Begin PBXBuildFile section */
+		B7C0E1A1000000000000000A /* BabyTabsCore in Frameworks */ = {isa = PBXBuildFile; productRef = B7C0E1A1000000000000000C /* BabyTabsCore */; };
+/* End PBXBuildFile section */
+
 /* Begin PBXContainerItemProxy section */
 		C3C925EBB90DF908CB80205F /* PBXContainerItemProxy */ = {
 			isa = PBXContainerItemProxy;
@@ -83,6 +87,7 @@
 			isa = PBXFrameworksBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				B7C0E1A1000000000000000A /* BabyTabsCore in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -153,6 +158,7 @@
 			);
 			name = BabyTabs;
 			packageProductDependencies = (
+				B7C0E1A1000000000000000C /* BabyTabsCore */,
 			);
 			productName = BabyTabs;
 			productReference = 1C05EA58EE5D34280F6D10B6 /* BabyTabs.app */;
@@ -266,6 +272,9 @@
 			);
 			mainGroup = C5A73E415E0CFCE1148CFD24;
 			minimizedProjectReferenceProxies = 1;
+			packageReferences = (
+				B7C0E1A1000000000000000B /* XCLocalSwiftPackageReference "Packages/BabyTabsCore" */,
+			);
 			preferredProjectObjectVersion = 77;
 			productRefGroup = E47FE4BE933A6E247A14A72B /* Products */;
 			projectDirPath = "";
@@ -722,6 +731,20 @@
 			defaultConfigurationName = Release;
 		};
 /* End XCConfigurationList section */
+
+/* Begin XCLocalSwiftPackageReference section */
+		B7C0E1A1000000000000000B /* XCLocalSwiftPackageReference "Packages/BabyTabsCore" */ = {
+			isa = XCLocalSwiftPackageReference;
+			relativePath = Packages/BabyTabsCore;
+		};
+/* End XCLocalSwiftPackageReference section */
+
+/* Begin XCSwiftPackageProductDependency section */
+		B7C0E1A1000000000000000C /* BabyTabsCore */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = BabyTabsCore;
+		};
+/* End XCSwiftPackageProductDependency section */
 	};
 	rootObject = 9607B72107F5B15BFF9701AC /* Project object */;
 }

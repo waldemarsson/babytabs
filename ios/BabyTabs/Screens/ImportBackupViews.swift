@@ -1,3 +1,4 @@
+import BabyTabsCore
 import SwiftUI
 import UniformTypeIdentifiers
 

@@ -35,6 +35,15 @@ a dev-only setup; the production single-container image is `docker/Dockerfile` (
 
 ## iOS app
 
+The pure domain logic (models, rules, chart scales, leap and development schedules, the sleep
+prediction engine) is the local Swift package `ios/Packages/BabyTabsCore/`; SwiftData, CloudKit,
+the String Catalog formatters and the screens stay in the app. Its tests run on macOS in seconds,
+with no simulator; CI runs them first:
+
+```
+cd ios/Packages/BabyTabsCore && swift test   # CI: TZ=Pacific/Auckland, which the zone check needs
+```
+
 Three test plans (`ios/*.xctestplan`), picked with `-testPlan`:
 
 ```
@@ -74,15 +83,15 @@ the TestFlight QA checklist, and the one-time cutover of the NAS history (`scrip
 simulators run unsigned with sync off (`-babytabs-disable-sync`).
 
 Today's nap prediction is computed on the device from the last 60 days of sleep logs
-(`ios/BabyTabs/Core/SleepPredictionEngine.swift`; the model and its sources are in its doc
-comments). To measure its accuracy on real history without committing it, point the opt-in
+(`ios/Packages/BabyTabsCore/Sources/BabyTabsCore/SleepPredictionEngine.swift`; the model and its
+sources are in its doc comments). To measure its accuracy on real history without committing it, point the opt-in
 backtest at a backup — the NAS JSON export or a read-only copy of the SQLite database — and run
 only that suite; it prints walk-forward nap-start error per baby next to two simple baselines:
 
 ```
-TEST_RUNNER_BABYTABS_BACKTEST_JSON=/path/to/export.json xcodebuild test -project ios/BabyTabs.xcodeproj \
-  -scheme BabyTabs -destination 'platform=iOS Simulator,name=iPhone 17' \
-  -only-testing:BabyTabsTests/SleepPredictionBacktestTests   # or TEST_RUNNER_BABYTABS_BACKTEST_SQLITE=…
+cd ios/Packages/BabyTabsCore
+BABYTABS_BACKTEST_JSON=/path/to/export.json swift test --filter SleepPredictionBacktestTests
+# or BABYTABS_BACKTEST_SQLITE=…
 ```
 
 `ios/scripts/seed-today.sh` seeds a household with two caregivers and a busy yesterday and today,

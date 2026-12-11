@@ -1,3 +1,4 @@
+import BabyTabsCore
 import SwiftUI
 
 /// The PWA's `Button.svelte` variants and the pieces the screens share.

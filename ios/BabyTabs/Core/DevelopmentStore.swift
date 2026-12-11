@@ -1,13 +1,6 @@
+import BabyTabsCore
 import Foundation
 import Observation
-
-/// One caregiver mark against one leap.
-nonisolated struct LeapMarkRecord: Decodable, Sendable, Equatable {
-    let leapNumber: Int
-    let mark: LeapMark
-    let markedAt: Date
-    let markedByName: String?
-}
 
 /// The Development screen's state for one baby: its profile (due date) and caregiver leap marks.
 @Observable

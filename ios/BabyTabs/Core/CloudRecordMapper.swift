@@ -1,3 +1,4 @@
+import BabyTabsCore
 import CloudKit
 import Foundation
 import SwiftData

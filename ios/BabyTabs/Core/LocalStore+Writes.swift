@@ -1,26 +1,12 @@
+import BabyTabsCore
 import Foundation
 import SwiftData
-
-/// Partial-update payload matching `PATCH /api/v1/events/{id}` semantics.
-/// `nil` means "leave unchanged"; `notes: ""` clears notes.
-nonisolated struct EventEditPatch: Sendable, Equatable {
-    var startTime: Date? = nil
-    var endTime: Date? = nil
-    var notes: String? = nil
-    var pee: Bool? = nil
-    var poop: Bool? = nil
-    var diaperSize: DiaperSize? = nil
-    var amountMl: Int? = nil
-    var measuredOn: String? = nil
-    var grams: Int? = nil
-    var segments: [BreastSegment]? = nil
-}
 
 extension LocalStore {
     static let minWeightGrams = 200
     static let maxWeightGrams = 30_000
-    nonisolated static let minLeapNumber = 1
-    nonisolated static let maxLeapNumber = 10
+    nonisolated static let minLeapNumber = LeapSchedule.minLeapNumber
+    nonisolated static let maxLeapNumber = LeapSchedule.maxLeapNumber
 
     // MARK: - Household
 

@@ -1,4 +1,5 @@
 #if DEBUG
+import BabyTabsCore
 import Foundation
 import SwiftData
 
