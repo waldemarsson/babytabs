@@ -39,6 +39,12 @@ struct TodayView: View {
         _settings = State(initialValue: SettingsStore(session: session))
     }
 
+    /// Ultra-Dim when the per-iPhone setting says so at `now` (re-read every second and on
+    /// foreground); only Today and its sleep sheets read it (spec D1).
+    private var palette: Palette {
+        session.profile.nightMode.isActive(at: now) ? .ultraDim : .standard
+    }
+
     private var format: TodayFormat {
         TodayFormat(language: locale.language.languageCode?.identifier == "sv" ? "sv" : "en")
     }
@@ -56,7 +62,7 @@ struct TodayView: View {
                     } else if case .failed(let error) = store.content {
                         failure(error)
                     } else {
-                        ProgressView().tint(Theme.Colors.sage).frame(maxWidth: .infinity).padding(.top, 80)
+                        ProgressView().tint(palette.sage).frame(maxWidth: .infinity).padding(.top, 80)
                     }
                 }
                 .padding(.horizontal, 16)
@@ -67,31 +73,13 @@ struct TodayView: View {
                 await store.refresh()
                 await store.loadDevelopment()
             }
-            .background(Theme.Colors.bg)
+            .background(palette.bg)
             .toolbar(.hidden, for: .navigationBar)
             // The scroll content ends above the bar, so the last row is never under it.
             .safeAreaInset(edge: .bottom) { quickActions }
+            .environment(\.palette, palette)
             .navigationDestination(for: TodayDestination.self) { destination in
-                switch destination {
-                case .charts:
-                    if let baby = store.selectedBaby {
-                        ChartsView(store: store, format: format, baby: baby)
-                    }
-                case .development:
-                    if let baby = store.selectedBaby {
-                        DevelopmentView(
-                            session: session, babyId: baby.id, format: DevelopmentFormat(language: format.language)
-                        ) {
-                            path.append(.editBaby(baby.id))
-                        }
-                    }
-                case .settings: SettingsHomeView(session: session)
-                case .settingsAccount: AccountView(session: session)
-                case .settingsHousehold: SettingsHouseholdView(store: settings, format: format)
-                case .settingsBabies: SettingsBabiesView(store: settings, format: format)
-                case .addBaby: SettingsBabyFormView(session: session, babyId: nil)
-                case .editBaby(let id): SettingsBabyFormView(session: session, babyId: id)
-                }
+                destinationView(destination).environment(\.palette, .standard)
             }
         }
         .sheet(item: $sheet) { sheet in
@@ -106,6 +94,8 @@ struct TodayView: View {
                 }
             }
             .fittedSheet()
+            // Ultra-Dim reaches the two sleep sheets only (spec D1).
+            .environment(\.palette, sheet == .sleep || sheet == .pastSleep ? palette : .standard)
             .accessibilityElement(children: .contain)
             .accessibilityIdentifier(sheet == .sleep || sheet == .breastfeed ? "runningDrawer" : "logSheet")
         }
@@ -179,7 +169,10 @@ struct TodayView: View {
             }
         }
         .onChange(of: scenePhase) { _, phase in
-            if phase == .active { Task { await store.refreshIfStale() } }
+            if phase == .active {
+                now = AppClock.now()
+                Task { await store.refreshIfStale() }
+            }
         }
         // Another caregiver's changes arrived.
         .onChange(of: store.session.syncGeneration) {
@@ -187,6 +180,30 @@ struct TodayView: View {
                 await store.refresh()
                 await store.loadDevelopment()
             }
+        }
+    }
+
+    @ViewBuilder
+    private func destinationView(_ destination: TodayDestination) -> some View {
+        switch destination {
+        case .charts:
+            if let baby = store.selectedBaby {
+                ChartsView(store: store, format: format, baby: baby)
+            }
+        case .development:
+            if let baby = store.selectedBaby {
+                DevelopmentView(
+                    session: session, babyId: baby.id, format: DevelopmentFormat(language: format.language)
+                ) {
+                    path.append(.editBaby(baby.id))
+                }
+            }
+        case .settings: SettingsHomeView(session: session)
+        case .settingsAccount: AccountView(session: session)
+        case .settingsHousehold: SettingsHouseholdView(store: settings, format: format)
+        case .settingsBabies: SettingsBabiesView(store: settings, format: format)
+        case .addBaby: SettingsBabyFormView(session: session, babyId: nil)
+        case .editBaby(let id): SettingsBabyFormView(session: session, babyId: id)
         }
     }
 
@@ -239,20 +256,20 @@ struct TodayView: View {
             VStack(alignment: .leading, spacing: 0) {
                 Text(verbatim: format.greeting(now))
                     .font(.footnote)
-                    .foregroundStyle(Theme.Colors.textSecondary)
+                    .foregroundStyle(palette.textSecondary)
                 HStack(alignment: .firstTextBaseline, spacing: 6) {
                     babyName(baby)
                     Text(verbatim: format.babyAge(birthDate: baby.birthDate, now: now))
                         .font(.footnote)
-                        .foregroundStyle(Theme.Colors.textSecondary)
+                        .foregroundStyle(palette.textSecondary)
                         .accessibilityIdentifier("babyAge")
                 }
             }
             Spacer()
             GlassEffectContainer(spacing: 8) {
                 HStack(spacing: 8) {
-                    glassLink(.charts, symbol: "chart.bar.xaxis", label: "Trends", id: "trendsButton")
-                    glassLink(.settings, symbol: "person.crop.circle", label: "Account", id: "accountButton")
+                    headerLink(.charts, symbol: "chart.bar.xaxis", label: "Trends", id: "trendsButton")
+                    headerLink(.settings, symbol: "person.crop.circle", label: "Account", id: "accountButton")
                 }
             }
         }
@@ -262,7 +279,7 @@ struct TodayView: View {
     private func babyName(_ baby: Baby) -> some View {
         let name = Text(verbatim: baby.name)
             .font(.title2.weight(.bold))
-            .foregroundStyle(Theme.Colors.textPrimary)
+            .foregroundStyle(palette.textPrimary)
         if store.babies.count > 1 {
             Menu {
                 ForEach(store.babies, id: \.id) { option in
@@ -286,7 +303,7 @@ struct TodayView: View {
                     name.accessibilityIdentifier("homeBabyName")
                     Image(systemName: "chevron.down")
                         .font(Theme.Fonts.micro)
-                        .foregroundStyle(Theme.Colors.textSecondary)
+                        .foregroundStyle(palette.textSecondary)
                 }
             }
             .accessibilityLabel(Text(verbatim: baby.name))
@@ -297,17 +314,26 @@ struct TodayView: View {
         }
     }
 
-    private func glassLink(_ destination: TodayDestination, symbol: String, label: LocalizedStringKey, id: String)
+    /// A glass circle; a flat near-black one in Ultra-Dim.
+    @ViewBuilder
+    private func headerLink(_ destination: TodayDestination, symbol: String, label: LocalizedStringKey, id: String)
         -> some View
     {
-        NavigationLink(value: destination) {
+        let link = NavigationLink(value: destination) {
             Image(systemName: symbol)
                 .font(.body.weight(.semibold))
                 .frame(width: 24, height: 24)
         }
-        .buttonStyle(.glass)
-        .buttonBorderShape(.circle)
-        .tint(Theme.Colors.textPrimary)
+        Group {
+            if palette.isDim {
+                link.buttonStyle(.plain)
+                    .foregroundStyle(palette.textSecondary)
+                    .frame(width: 44, height: 44)
+                    .background(palette.surface, in: .circle)
+            } else {
+                link.buttonStyle(.glass).buttonBorderShape(.circle).tint(palette.textPrimary)
+            }
+        }
         .accessibilityLabel(Text(label))
         .accessibilityIdentifier(id)
     }
@@ -319,7 +345,7 @@ struct TodayView: View {
         switch store.content {
         case .loading:
             DaySwitcher(store: store, format: format, today: AppTimeZone.appDateString(at: now))
-            ProgressView().tint(Theme.Colors.sage).frame(maxWidth: .infinity).padding(.vertical, 32)
+            ProgressView().tint(palette.sage).frame(maxWidth: .infinity).padding(.vertical, 32)
         case .failed(let error):
             DaySwitcher(store: store, format: format, today: AppTimeZone.appDateString(at: now))
             failure(error)
@@ -350,22 +376,22 @@ struct TodayView: View {
             VStack(spacing: 4) {
                 Image(systemName: "moon.zzz")
                     .font(.system(size: 30))
-                    .foregroundStyle(EventKind.sleep.tint.opacity(0.5))
+                    .foregroundStyle(palette.tint(.sleep).opacity(0.5))
                     .padding(.bottom, 4)
                 Text("Nothing logged yet today")
                     .font(Theme.Fonts.cardTitle)
-                    .foregroundStyle(Theme.Colors.textPrimary)
+                    .foregroundStyle(palette.textPrimary)
             }
             .frame(maxWidth: .infinity)
             .padding(22)
-            .background(Theme.Colors.surfaceAlt, in: .rect(cornerRadius: 16))
+            .background(palette.surfaceAlt, in: .rect(cornerRadius: 16))
             .accessibilityElement(children: .combine)
             .accessibilityIdentifier("emptyCard")
         }
         if layout.showEmptyDayLine {
             Text(store.followsToday ? "Nothing logged yet today" : "Nothing logged this day")
                 .font(Theme.Fonts.secondary)
-                .foregroundStyle(Theme.Colors.textTertiary)
+                .foregroundStyle(palette.textTertiary)
                 .frame(maxWidth: .infinity)
                 .padding(.vertical, 12)
                 .accessibilityIdentifier("emptyDayLine")
@@ -396,6 +422,7 @@ struct TodayView: View {
 /// The timeline's header: the day on the left, `‹ ›` on the right; forward is disabled on today.
 private struct DaySwitcher: View {
     let store: TodayStore
+    @Environment(\.palette) private var palette
     let format: TodayFormat
     let today: String
 
@@ -403,7 +430,7 @@ private struct DaySwitcher: View {
         HStack(spacing: 4) {
             Text(verbatim: format.dayLabel(store.selectedDate, today: today))
                 .font(.headline)
-                .foregroundStyle(Theme.Colors.textPrimary)
+                .foregroundStyle(palette.textPrimary)
                 .accessibilityIdentifier("dayLabel")
             Spacer()
             Button {
@@ -428,7 +455,7 @@ private struct DaySwitcher: View {
     private func chevron(_ symbol: String, disabled: Bool) -> some View {
         Image(systemName: symbol)
             .font(.body.weight(.semibold))
-            .foregroundStyle(disabled ? Theme.Colors.textDisabled : Theme.Colors.textSecondary)
+            .foregroundStyle(disabled ? palette.textDisabled : palette.textSecondary)
             .frame(width: 36, height: 30)
             .contentShape(.rect)
     }
@@ -438,6 +465,7 @@ private struct DaySwitcher: View {
 /// leap qualifies, its timing; it truncates rather than wraps. Tapping opens Development.
 private struct DevelopmentLine: View {
     let content: DevelopmentCardContent
+    @Environment(\.palette) private var palette
     let format: DevelopmentFormat
 
     var body: some View {
@@ -445,11 +473,11 @@ private struct DevelopmentLine: View {
             HStack(spacing: 8) {
                 Image(systemName: "sparkles")
                     .font(.footnote)
-                    .foregroundStyle(Theme.Colors.sage)
+                    .foregroundStyle(palette.sage)
                 if let note = content.note {
                     Text(verbatim: "\(format.noteLabel(note.note)) · \(format.noteName(note.note))")
                         .font(.subheadline.weight(.semibold))
-                        .foregroundStyle(Theme.Colors.textPrimary)
+                        .foregroundStyle(palette.textPrimary)
                         .layoutPriority(1)
                 }
                 if let leap = content.leap {
@@ -458,18 +486,18 @@ private struct DevelopmentLine: View {
                             "\(content.note == nil ? "" : "· ")\(format.leapNumbered(leap.number)) · \(format.leapTiming(daysUntilStart: leap.daysUntilStart))"
                     )
                     .font(.subheadline)
-                    .foregroundStyle(Theme.Colors.textSecondary)
+                    .foregroundStyle(palette.textSecondary)
                 }
                 Spacer(minLength: 0)
                 Image(systemName: "chevron.right")
                     .font(.caption.weight(.semibold))
-                    .foregroundStyle(Theme.Colors.textTertiary)
+                    .foregroundStyle(palette.textTertiary)
                     .accessibilityHidden(true)
             }
             .lineLimit(1)
             .padding(.horizontal, 12)
             .padding(.vertical, 10)
-            .background(Theme.Colors.surfaceAlt, in: .rect(cornerRadius: 14))
+            .background(palette.surfaceAlt, in: .rect(cornerRadius: 14))
             .contentShape(.rect)
         }
         .buttonStyle(.plain)
@@ -484,6 +512,7 @@ private struct DevelopmentLine: View {
 /// (Swedish, large text). Tapping opens the Sleep plan.
 private struct SleepPredictionLine: View {
     let headline: String
+    @Environment(\.palette) private var palette
     let open: () -> Void
 
     var body: some View {
@@ -497,15 +526,15 @@ private struct SleepPredictionLine: View {
                 Spacer(minLength: 0)
                 Image(systemName: "chevron.right")
                     .font(.caption.weight(.semibold))
-                    .foregroundStyle(Theme.Colors.textTertiary)
+                    .foregroundStyle(palette.textTertiary)
                     .accessibilityHidden(true)
             }
-            .foregroundStyle(EventKind.sleep.tint)
+            .foregroundStyle(palette.tint(.sleep))
             .padding(.horizontal, 12)
             .padding(.vertical, 10)
-            .background(EventKind.sleep.tint.opacity(0.14), in: .rect(cornerRadius: 14))
-            .background(Theme.Colors.surfaceAlt, in: .rect(cornerRadius: 14))
-            .overlay(RoundedRectangle(cornerRadius: 14).strokeBorder(EventKind.sleep.tint.opacity(0.35), lineWidth: 1))
+            .background(palette.tint(.sleep).opacity(0.14), in: .rect(cornerRadius: 14))
+            .background(palette.surfaceAlt, in: .rect(cornerRadius: 14))
+            .overlay(RoundedRectangle(cornerRadius: 14).strokeBorder(palette.tint(.sleep).opacity(0.35), lineWidth: 1))
             .contentShape(.rect)
         }
         .buttonStyle(.plain)

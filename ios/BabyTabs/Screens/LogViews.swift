@@ -7,6 +7,7 @@ import SwiftUI
 /// PWA `SavedConfirmation.svelte`: back to Today (or where the caller says) after a second, or on
 /// the link.
 struct SavedConfirmationView: View {
+    @Environment(\.palette) private var palette
     let title: Text
     let subtitle: String
     let tint: Color
@@ -26,11 +27,11 @@ struct SavedConfirmationView: View {
             VStack(spacing: 4) {
                 title
                     .font(Theme.Fonts.screenTitle)
-                    .foregroundStyle(Theme.Colors.textPrimary)
+                    .foregroundStyle(palette.textPrimary)
                     .accessibilityIdentifier("savedTitle")
                 Text(verbatim: subtitle)
                     .font(Theme.Fonts.secondary)
-                    .foregroundStyle(Theme.Colors.textSecondary)
+                    .foregroundStyle(palette.textSecondary)
                     .accessibilityIdentifier("savedSubtitle")
             }
             Button(backLabel, action: backToToday)
@@ -62,6 +63,7 @@ struct SavedConfirmationView: View {
 
 /// A sheet's title row: the kind's icon in its tinted circle, the title and a subtitle.
 struct SheetHeader: View {
+    @Environment(\.palette) private var palette
     let image: Image
     let tint: Color
     let title: LocalizedStringKey
@@ -90,11 +92,11 @@ struct SheetHeader: View {
             VStack(alignment: .leading, spacing: 1) {
                 Text(title)
                     .font(Theme.Fonts.cardTitle)
-                    .foregroundStyle(Theme.Colors.textPrimary)
+                    .foregroundStyle(palette.textPrimary)
                     .accessibilityAddTraits(.isHeader)
                 subtitle?
                     .font(Theme.Fonts.secondary)
-                    .foregroundStyle(Theme.Colors.textSecondary)
+                    .foregroundStyle(palette.textSecondary)
                     .accessibilityIdentifier(subtitleId ?? "")
             }
             Spacer(minLength: 0)
@@ -111,6 +113,7 @@ extension View {
 }
 
 private struct FittedSheet: ViewModifier {
+    @Environment(\.palette) private var palette
     @State private var height: CGFloat = 320
 
     func body(content: Content) -> some View {
@@ -127,7 +130,7 @@ private struct FittedSheet: ViewModifier {
             .frame(maxHeight: .infinity, alignment: .top)
             .presentationDetents([.height(height)])
             .presentationDragIndicator(.visible)
-            .presentationBackground(Theme.Colors.bg)
+            .presentationBackground(palette.bg)
     }
 }
 
@@ -136,6 +139,7 @@ private struct FittedSheet: ViewModifier {
 /// The running sleep's drawer, from the bar, the filled Sleep card and the LIVE row: elapsed time,
 /// the start-time editor and Stop.
 struct RunningSleepView: View {
+    @Environment(\.palette) private var palette
     let store: TodayStore
     let format: TodayFormat
 
@@ -154,7 +158,7 @@ struct RunningSleepView: View {
         Group {
             switch model.phase {
             case .loading:
-                ProgressView().tint(EventKind.sleep.tint).frame(maxWidth: .infinity).padding(.vertical, 40)
+                ProgressView().tint(palette.tint(.sleep)).frame(maxWidth: .infinity).padding(.vertical, 40)
             case .running(_, let startedAt):
                 running(startedAt)
             case .saved(let saved):
@@ -163,7 +167,7 @@ struct RunningSleepView: View {
                         verbatim: format.savedSleepTitle(startedAt: saved.startedAt, endedAt: saved.endedAt)),
                     subtitle: format.savedSleep(
                         minutes: saved.minutes, startedAt: saved.startedAt, endedAt: saved.endedAt),
-                    tint: EventKind.sleep.tint,
+                    tint: palette.tint(.sleep),
                     backToToday: { dismiss() }
                 )
             case .gone:
@@ -184,7 +188,7 @@ struct RunningSleepView: View {
     private func running(_ startedAt: Date) -> some View {
         VStack(spacing: 14) {
             SheetHeader(
-                kind: .sleep,
+                image: EventKind.sleep.image, tint: palette.tint(.sleep),
                 title: "\(store.selectedBaby?.name ?? "") is sleeping",
                 subtitle: Text(verbatim: format.sleepingSubtitle(startedAt, now: now)),
                 subtitleId: "sleepStartedAgo"
@@ -192,16 +196,16 @@ struct RunningSleepView: View {
             Text(verbatim: format.elapsedSince(startedAt, now: now))
                 .font(.largeTitle.weight(.bold))
                 .monospacedDigit()
-                .foregroundStyle(EventKind.sleep.tint)
+                .foregroundStyle(palette.tint(.sleep))
                 .frame(maxWidth: .infinity)
                 .accessibilityHidden(true)
             if model.editingStart == nil {
                 VStack(spacing: 0) {
                     startRow(startedAt)
-                    Divider().overlay(Theme.Colors.divider)
+                    Divider().overlay(palette.divider)
                     noteRow
                 }
-                .background(Theme.Colors.surface, in: .rect(cornerRadius: 16))
+                .background(palette.surface, in: .rect(cornerRadius: 16))
             } else {
                 startEditor
             }
@@ -210,9 +214,9 @@ struct RunningSleepView: View {
                 Task { await model.stop() }
             } label: {
                 PendingLabel(
-                    title: "Stop sleep", pending: model.pending && model.editingStart == nil, tint: Theme.Colors.bg)
+                    title: "Stop sleep", pending: model.pending && model.editingStart == nil, tint: palette.bg)
             }
-            .buttonStyle(PrimaryButtonStyle(tint: EventKind.sleep.tint))
+            .buttonStyle(PrimaryButtonStyle(tint: palette.tint(.sleep)))
             .disabled(model.pending || model.editingStart != nil)
             .accessibilityIdentifier("stopSleepButton")
         }
@@ -237,11 +241,11 @@ struct RunningSleepView: View {
 
     private func startedLabel(_ startedAt: Date) -> some View {
         VStack(alignment: .leading, spacing: 1) {
-            Text("Started").font(Theme.Fonts.caption).foregroundStyle(Theme.Colors.textSecondary)
+            Text("Started").font(Theme.Fonts.caption).foregroundStyle(palette.textSecondary)
             Text(verbatim: TodayFormat.clockTime(startedAt))
                 .font(Theme.Fonts.secondary.weight(.semibold))
                 .monospacedDigit()
-                .foregroundStyle(Theme.Colors.textPrimary)
+                .foregroundStyle(palette.textPrimary)
                 .accessibilityIdentifier("sleepStartedAt")
         }
         .accessibilityElement(children: .combine)
@@ -257,10 +261,10 @@ struct RunningSleepView: View {
                     Text(verbatim: "-\(minutes)m")
                         .font(.footnote.weight(.semibold))
                         .monospacedDigit()
-                        .foregroundStyle(EventKind.sleep.tint)
+                        .foregroundStyle(palette.tint(.sleep))
                         .padding(.horizontal, 11)
                         .padding(.vertical, 7)
-                        .background(EventKind.sleep.tint.opacity(0.14), in: .capsule)
+                        .background(palette.tint(.sleep).opacity(0.14), in: .capsule)
                 }
                 .buttonStyle(.plain)
                 .disabled(model.pending)
@@ -272,7 +276,7 @@ struct RunningSleepView: View {
             } label: {
                 Image(systemName: "clock")
                     .font(.subheadline)
-                    .foregroundStyle(Theme.Colors.textSecondary)
+                    .foregroundStyle(palette.textSecondary)
                     .frame(width: 32, height: 30)
                     .contentShape(.rect)
             }
@@ -288,11 +292,11 @@ struct RunningSleepView: View {
         HStack(spacing: 10) {
             Image(systemName: "note.text")
                 .font(.subheadline)
-                .foregroundStyle(Theme.Colors.textSecondary)
+                .foregroundStyle(palette.textSecondary)
                 .frame(width: 22)
                 .accessibilityHidden(true)
             TextField(
-                text: $model.note, prompt: Text("Add a note").foregroundStyle(Theme.Colors.textTertiary),
+                text: $model.note, prompt: Text("Add a note").foregroundStyle(palette.textTertiary),
                 axis: .vertical
             ) {
                 Text("Note")
@@ -300,7 +304,7 @@ struct RunningSleepView: View {
             .lineLimit(1...3)
             .submitLabel(.done)
             .font(Theme.Fonts.secondary)
-            .foregroundStyle(Theme.Colors.textPrimary)
+            .foregroundStyle(palette.textPrimary)
             // A vertical field takes Return as a newline: treat it as submit.
             .onChange(of: model.note) { _, text in
                 guard text.contains("\n") else { return }
@@ -317,7 +321,7 @@ struct RunningSleepView: View {
         VStack(alignment: .leading, spacing: 6) {
             Text("Start time")
                 .font(Theme.Fonts.caption)
-                .foregroundStyle(Theme.Colors.textSecondary)
+                .foregroundStyle(palette.textSecondary)
             DatePicker(
                 "Start time",
                 selection: Binding(get: { model.editingStart ?? now }, set: { model.editingStart = $0 }),
@@ -342,7 +346,7 @@ struct RunningSleepView: View {
                 } label: {
                     Text("Save")
                 }
-                .buttonStyle(TextActionStyle(tint: EventKind.sleep.tint))
+                .buttonStyle(TextActionStyle(tint: palette.tint(.sleep)))
                 .disabled(model.pending)
                 .accessibilityIdentifier("saveStartButton")
             }
@@ -353,6 +357,7 @@ struct RunningSleepView: View {
 /// A sleep that already ended (SWF-68), from the Sleep button's long-press menu: the two times in
 /// Stockholm, a preview that names a nap or the night, an optional note and Save.
 struct PastSleepView: View {
+    @Environment(\.palette) private var palette
     let store: TodayStore
     let format: TodayFormat
 
@@ -370,7 +375,7 @@ struct PastSleepView: View {
             SavedConfirmationView(
                 title: Text(verbatim: format.savedSleepTitle(startedAt: saved.startedAt, endedAt: saved.endedAt)),
                 subtitle: format.savedSleep(minutes: saved.minutes, startedAt: saved.startedAt, endedAt: saved.endedAt),
-                tint: EventKind.sleep.tint,
+                tint: palette.tint(.sleep),
                 backToToday: { dismiss() }
             )
         } else {
@@ -382,7 +387,7 @@ struct PastSleepView: View {
         VStack(spacing: 14) {
             HStack {
                 SheetHeader(
-                    image: Image(systemName: "clock.arrow.circlepath"), tint: EventKind.sleep.tint,
+                    image: Image(systemName: "clock.arrow.circlepath"), tint: palette.tint(.sleep),
                     title: "Log past sleep", subtitle: Text(verbatim: store.selectedBaby?.name ?? ""))
                 Button("Cancel") { dismiss() }
                     .buttonStyle(TextActionStyle(muted: true))
@@ -390,25 +395,25 @@ struct PastSleepView: View {
             }
             VStack(spacing: 0) {
                 timeRow("Fell asleep", selection: $model.fellAsleep, id: "fellAsleepPicker")
-                Divider().overlay(Theme.Colors.divider)
+                Divider().overlay(palette.divider)
                 timeRow("Woke up", selection: $model.wokeUp, id: "wokeUpPicker")
             }
-            .background(Theme.Colors.surface, in: .rect(cornerRadius: 16))
+            .background(palette.surface, in: .rect(cornerRadius: 16))
             if let preview = format.pastSleepPreview(startedAt: model.fellAsleep, endedAt: model.wokeUp) {
                 Label {
                     Text(verbatim: preview).font(Theme.Fonts.secondary.weight(.semibold)).monospacedDigit()
                 } icon: {
                     Image(systemName: "moon.zzz.fill").font(.footnote)
                 }
-                .foregroundStyle(EventKind.sleep.tint)
+                .foregroundStyle(palette.tint(.sleep))
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .padding(.horizontal, 12)
                 .padding(.vertical, 10)
-                .background(EventKind.sleep.tint.opacity(0.12), in: .rect(cornerRadius: 14))
+                .background(palette.tint(.sleep).opacity(0.12), in: .rect(cornerRadius: 14))
                 .accessibilityElement(children: .combine)
                 .accessibilityIdentifier("pastSleepPreview")
             }
-            TextField(text: $model.note, prompt: Text("Add a note").foregroundStyle(Theme.Colors.textTertiary)) {
+            TextField(text: $model.note, prompt: Text("Add a note").foregroundStyle(palette.textTertiary)) {
                 Text("Note")
             }
             .disabled(model.pending)
@@ -418,9 +423,9 @@ struct PastSleepView: View {
             Button {
                 Task { await model.save() }
             } label: {
-                PendingLabel(title: "Save sleep", pending: model.pending, tint: Theme.Colors.bg)
+                PendingLabel(title: "Save sleep", pending: model.pending, tint: palette.bg)
             }
-            .buttonStyle(PrimaryButtonStyle(tint: EventKind.sleep.tint))
+            .buttonStyle(PrimaryButtonStyle(tint: palette.tint(.sleep)))
             .disabled(model.pending)
             .accessibilityIdentifier("savePastSleepButton")
         }
@@ -429,7 +434,7 @@ struct PastSleepView: View {
 
     private func timeRow(_ label: LocalizedStringKey, selection: Binding<Date>, id: String) -> some View {
         DatePicker(selection: selection, displayedComponents: [.date, .hourAndMinute]) {
-            Text(label).font(Theme.Fonts.secondary).foregroundStyle(Theme.Colors.textPrimary)
+            Text(label).font(Theme.Fonts.secondary).foregroundStyle(palette.textPrimary)
         }
         .datePickerStyle(.compact)
         // Clock times are Stockholm's everywhere in the app.

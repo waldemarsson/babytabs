@@ -18,6 +18,7 @@ struct SettingsHomeView: View {
                     .settingsBabies, title: "Babies",
                     value: session.household.map { Text("\($0.babies.count) babies") }, id: "settingsBabiesRow")
             }
+            NightModeSection(profile: session.profile)
         }
         .navigationTitle(Text("Settings"))
         // Again on every return, so counts follow what the sub-screens changed.
@@ -48,6 +49,95 @@ struct SettingsHomeView: View {
                     .accessibilityIdentifier("\(id)Value")
             }
         }
+        .accessibilityIdentifier(id)
+    }
+}
+
+/// Ultra-Dim Night Mode (SWF-68): on now, or on a Stockholm schedule. Stored on this iPhone.
+private struct NightModeSection: View {
+    let profile: LocalProfileStore
+
+    private static let stockholm: Calendar = {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = TimeZone(identifier: AppTimeZone.id)!
+        return calendar
+    }()
+
+    var body: some View {
+        let settings = profile.nightMode
+        Section {
+            Toggle(isOn: binding(\.manual)) {
+                HStack(spacing: 14) {
+                    icon("moon.haze")
+                    VStack(alignment: .leading, spacing: 1) {
+                        Text("Ultra-Dim Night Mode")
+                        Text("Black screen, warm amber text")
+                            .font(Theme.Fonts.meta)
+                            .foregroundStyle(Theme.Colors.textSecondary)
+                    }
+                }
+            }
+            .tint(UltraDim.amber)
+            .accessibilityIdentifier("nightModeToggle")
+            Toggle(isOn: binding(\.scheduled)) {
+                HStack(spacing: 14) {
+                    icon("clock")
+                    Text("On a schedule")
+                }
+            }
+            .tint(UltraDim.amber)
+            .accessibilityIdentifier("nightModeScheduleToggle")
+            if settings.scheduled {
+                timeRow("From", \.fromMinute, id: "nightModeFrom")
+                timeRow("To", \.toMinute, id: "nightModeTo")
+            }
+        } header: {
+            Text("Display")
+        } footer: {
+            Text("Dims Today and the sleep screens. Applies to this iPhone only. Times use Stockholm time.")
+        }
+    }
+
+    private func icon(_ symbol: String) -> some View {
+        Image(systemName: symbol)
+            .font(.system(size: 17, weight: .medium))
+            .foregroundStyle(UltraDim.amber)
+            .frame(width: 26)
+            .accessibilityHidden(true)
+    }
+
+    private func binding(_ key: WritableKeyPath<NightModeSettings, Bool>) -> Binding<Bool> {
+        Binding(
+            get: { profile.nightMode[keyPath: key] },
+            set: {
+                var settings = profile.nightMode
+                settings[keyPath: key] = $0
+                profile.setNightMode(settings)
+            })
+    }
+
+    private func timeRow(_ title: LocalizedStringKey, _ key: WritableKeyPath<NightModeSettings, Int>, id: String)
+        -> some View
+    {
+        let calendar = Self.stockholm
+        let today = AppClock.now()
+        return DatePicker(
+            selection: Binding(
+                get: {
+                    let minute = profile.nightMode[keyPath: key]
+                    return calendar.date(bySettingHour: minute / 60, minute: minute % 60, second: 0, of: today) ?? today
+                },
+                set: {
+                    let time = calendar.dateComponents([.hour, .minute], from: $0)
+                    var settings = profile.nightMode
+                    settings[keyPath: key] = (time.hour ?? 0) * 60 + (time.minute ?? 0)
+                    profile.setNightMode(settings)
+                }),
+            displayedComponents: .hourAndMinute
+        ) {
+            Text(title)
+        }
+        .environment(\.timeZone, TimeZone(identifier: AppTimeZone.id)!)
         .accessibilityIdentifier(id)
     }
 }
