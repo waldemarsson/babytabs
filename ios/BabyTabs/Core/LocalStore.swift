@@ -168,6 +168,18 @@ final class LocalStore {
         return try denseHistory(startDate: startDate, days: days.rawValue, rawMinutesByDate: rawMinutesByDate)
     }
 
+    /// Completed sleeps starting from a day before `startDate` (the one-day lookback) through
+    /// `endDate`, oldest first, for the Sleep tab's pattern and totals (SWF-70).
+    func sleepIntervals(babyId: UUID, startDate: String, endDate: String) throws -> [SleepInterval] {
+        _ = try requireBaby(id: babyId)
+        let (rangeStart, _) = try validDayRange(startDate, field: "startDate")
+        let (_, rangeEnd) = try validDayRange(endDate, field: "endDate")
+        let lookbackStart = rangeStart.addingTimeInterval(-Self.dayOverlapLookbackSeconds)
+        return try activeEvents(babyId: babyId, types: [.sleep], from: lookbackStart, to: rangeEnd)
+            .compactMap { event in event.endTime.map { SleepInterval(start: event.startTime, end: $0) } }
+            .sorted { $0.start < $1.start }
+    }
+
     /// Sleeps the nap prediction learns from: live sleeps overlapping the last `days` Stockholm days
     /// (plus a day of lookback), and the running sleep however long ago it started.
     func sleepIntervalsForPrediction(babyId: UUID, asOf: Date, days: Int = 60) throws -> [SleepInterval] {

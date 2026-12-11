@@ -387,9 +387,11 @@ final class AppSession {
         }
     }
 
-    func sleepHistory(babyId: UUID, endDate: String, days: HistoryDays) async throws(FlowError) -> [DailyDuration] {
+    func sleepIntervals(babyId: UUID, startDate: String, endDate: String) async throws(FlowError)
+        -> [SleepInterval]
+    {
         do {
-            return try store.sleepHistory(babyId: babyId, endDate: endDate, days: days)
+            return try store.sleepIntervals(babyId: babyId, startDate: startDate, endDate: endDate)
         } catch {
             throw FlowError.general(error)
         }

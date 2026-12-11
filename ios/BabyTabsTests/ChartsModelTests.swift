@@ -16,7 +16,7 @@ struct ChartsModelTests {
         let baby = try env.seedBaby(birthDate: "2026-06-01")
         let logged = try env.store.logWeight(babyId: baby.id, measuredOn: "2026-07-01", grams: 3800)
 
-        let charts = ChartsModel(session: env.session, babyId: baby.id, clock: { now })
+        let charts = ChartsModel(session: env.session, babyId: baby.id, birthDate: baby.birthDate, clock: { now })
         #expect(charts.tab == .weight)
         await charts.loadWeights()
         #expect(charts.weights == .loaded([logged]))
@@ -24,64 +24,112 @@ struct ChartsModelTests {
 
     @Test func missingBabyShowsWeightError() async throws {
         let env = try LocalTestEnv(now: { now })
-        let charts = ChartsModel(session: env.session, babyId: UUID(), clock: { now })
+        let charts = ChartsModel(session: env.session, babyId: UUID(), birthDate: "2026-06-01", clock: { now })
         await charts.loadWeights()
         #expect(charts.weights == .failed(.failed))
     }
 
-    @Test func historyDefaultsTo30DaysEndingOnStockholmToday() async throws {
-        let env = try LocalTestEnv(now: { now })
-        let baby = try env.seedBaby(birthDate: "2026-06-01")
-        let sleepStart = APIDate.parse("2026-07-30T10:00:00Z")!
-        let sleepEnd = sleepStart.addingTimeInterval(65 * 60)
+    private func insertSleep(_ env: LocalTestEnv, _ babyId: UUID, _ startISO: String, minutes: Double?) throws {
+        let start = APIDate.parse(startISO)!
+        let end = minutes.map { start.addingTimeInterval($0 * 60) }
         env.store.context.insert(
             StoredEvent(
-                babyId: baby.id, type: LocalEventType.sleep.rawValue,
-                startTime: sleepStart, endTime: sleepEnd, createdAt: sleepStart, updatedAt: sleepEnd, dataJSON: "{}"
-            ))
+                babyId: babyId, type: LocalEventType.sleep.rawValue, startTime: start, endTime: end,
+                createdAt: start, updatedAt: end ?? start, dataJSON: "{}"))
         try env.store.context.save()
+    }
 
-        let charts = ChartsModel(session: env.session, babyId: baby.id, clock: { now })
+    @Test func sleepIntervalsAreCompletedSleepsOverlappingTheRangeWithLookback() async throws {
+        let env = try LocalTestEnv(now: { now })
+        let baby = try env.seedBaby(birthDate: "2026-06-01")
+        // Starts the evening before the range and ends inside it: kept.
+        try insertSleep(env, baby.id, "2026-07-24T19:00:00Z", minutes: 600)
+        // Ends before the range: still fetched (lookback); the aggregation clips it away.
+        try insertSleep(env, baby.id, "2026-07-24T10:00:00Z", minutes: 60)
+        try insertSleep(env, baby.id, "2026-07-30T10:00:00Z", minutes: 65)
+        // Running: left out.
+        try insertSleep(env, baby.id, "2026-07-30T21:00:00Z", minutes: nil)
+
+        let intervals = try env.store.sleepIntervals(babyId: baby.id, startDate: "2026-07-25", endDate: "2026-07-31")
+        #expect(
+            intervals.map(\.start)
+                == ["2026-07-24T10:00:00Z", "2026-07-24T19:00:00Z", "2026-07-30T10:00:00Z"].map { APIDate.parse($0)! })
+        #expect(intervals.allSatisfy { $0.end != nil })
+    }
+
+    @Test func sleepTabLoadsPatternFor14AndTotalsFor30DaysEndingOnStockholmToday() async throws {
+        let env = try LocalTestEnv(now: { now })
+        let baby = try env.seedBaby(birthDate: "2026-06-01")
+        try insertSleep(env, baby.id, "2026-07-30T10:00:00Z", minutes: 65)
+
+        let charts = ChartsModel(session: env.session, babyId: baby.id, birthDate: baby.birthDate, clock: { now })
+        #expect(charts.patternRange == .fourteen)
         #expect(charts.range(.sleep) == .thirty)
         await charts.loadHistory(.sleep)
-        guard case .ready(let days) = charts.history(.sleep) else {
-            Issue.record("Expected ready sleep history")
+        guard case .ready(let pattern) = charts.sleepStats(.pattern),
+            case .ready(let totals) = charts.sleepStats(.totals)
+        else {
+            Issue.record("Expected both sleep charts ready")
             return
         }
-        #expect(days.count == 30)
-        #expect(days.last?.date == "2026-07-31")
-        #expect(days.first(where: { $0.date == "2026-07-30" })?.totalMinutes == 65)
+        #expect(pattern.days.count == 14)
+        #expect(totals.days.count == 30)
+        #expect(pattern.days.last?.date == "2026-07-31")
+        #expect(totals.days.first(where: { $0.date == "2026-07-30" })?.napMinutes == 65)
+        // Born 2026-06-01: 60 days old on 2026-07-31.
+        #expect(totals.typical == SleepPatternStats.TypicalRange(low: 14, high: 17))
+    }
+
+    @Test func totalsAverageUsesTheSixDaysBeforeTheRange() async throws {
+        let env = try LocalTestEnv(now: { now })
+        let baby = try env.seedBaby(birthDate: "2026-06-01")
+        try insertSleep(env, baby.id, "2026-07-20T10:00:00Z", minutes: 90)
+        try insertSleep(env, baby.id, "2026-07-30T10:00:00Z", minutes: 30)
+
+        let charts = ChartsModel(session: env.session, babyId: baby.id, birthDate: baby.birthDate, clock: { now })
+        await charts.selectRange(.seven, for: .sleep)
+        guard case .ready(let totals) = charts.sleepStats(.totals) else {
+            Issue.record("Expected ready totals")
+            return
+        }
+        #expect(totals.days.first?.date == "2026-07-25")
+        #expect(totals.days.first?.averageMinutes == 90)
+    }
+
+    @Test func selectingPatternRangeReloadsOnlyThePattern() async throws {
+        let env = try LocalTestEnv(now: { now })
+        let baby = try env.seedBaby(birthDate: "2026-06-01")
+        try insertSleep(env, baby.id, "2026-07-30T10:00:00Z", minutes: 30)
+
+        let charts = ChartsModel(session: env.session, babyId: baby.id, birthDate: baby.birthDate, clock: { now })
+        await charts.loadHistory(.sleep)
+        await charts.selectPatternRange(.seven)
+        #expect(charts.patternRange == .seven)
+        guard case .ready(let pattern) = charts.sleepStats(.pattern),
+            case .ready(let totals) = charts.sleepStats(.totals)
+        else {
+            Issue.record("Expected both sleep charts ready")
+            return
+        }
+        #expect(pattern.days.count == 7)
+        #expect(totals.days.count == 30)
+    }
+
+    @Test func aSleepRangeWithNothingLoggedIsEmpty() async throws {
+        let env = try LocalTestEnv(now: { now })
+        let baby = try env.seedBaby(birthDate: "2026-06-01")
+        let charts = ChartsModel(session: env.session, babyId: baby.id, birthDate: baby.birthDate, clock: { now })
+        await charts.loadHistory(.sleep)
+        #expect(charts.sleepStats(.pattern) == .empty)
+        #expect(charts.sleepStats(.totals) == .empty)
     }
 
     @Test func anAllZeroRangeIsEmpty() async throws {
         let env = try LocalTestEnv(now: { now })
         let baby = try env.seedBaby(birthDate: "2026-06-01")
-        let charts = ChartsModel(session: env.session, babyId: baby.id, clock: { now })
+        let charts = ChartsModel(session: env.session, babyId: baby.id, birthDate: baby.birthDate, clock: { now })
         await charts.loadHistory(.breastfeeding)
         #expect(charts.history(.breastfeeding) == .empty)
-    }
-
-    @Test func selectingRangeReloadsWithNewDayCount() async throws {
-        let env = try LocalTestEnv(now: { now })
-        let baby = try env.seedBaby(birthDate: "2026-06-01")
-        let sleepStart = APIDate.parse("2026-07-30T10:00:00Z")!
-        let sleepEnd = sleepStart.addingTimeInterval(30 * 60)
-        env.store.context.insert(
-            StoredEvent(
-                babyId: baby.id, type: LocalEventType.sleep.rawValue,
-                startTime: sleepStart, endTime: sleepEnd, createdAt: sleepStart, updatedAt: sleepEnd, dataJSON: "{}"
-            ))
-        try env.store.context.save()
-
-        let charts = ChartsModel(session: env.session, babyId: baby.id, clock: { now })
-        await charts.loadHistory(.sleep)
-        await charts.selectRange(.seven, for: .sleep)
-        #expect(charts.range(.sleep) == .seven)
-        guard case .ready(let days) = charts.history(.sleep) else {
-            Issue.record("Expected ready sleep history")
-            return
-        }
-        #expect(days.count == 7)
     }
 
     @Test func weightEditModelUpdatesAndDeletesWeightInLocalStore() async throws {

@@ -20,7 +20,7 @@ struct ChartsView: View {
         self.store = store
         self.format = format
         self.baby = baby
-        _model = State(initialValue: ChartsModel(session: store.session, babyId: baby.id))
+        _model = State(initialValue: ChartsModel(session: store.session, babyId: baby.id, birthDate: baby.birthDate))
     }
 
     var body: some View {
