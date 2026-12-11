@@ -8,8 +8,9 @@ final class LocalStore {
     let context: ModelContext
     let caregiverName: () -> String?
     let now: () -> Date
-    /// Called after every local write with the models it inserted or changed, so sync can push them.
-    var onLocalChange: (([any PersistentModel]) -> Void)?
+    /// Each is called after every local write with the models it inserted or changed: sync pushes
+    /// them, reminders reschedule.
+    private var localChangeObservers: [([any PersistentModel]) -> Void] = []
     private let defaults: UserDefaults?
     private var memorySelectedHouseholdId: UUID?
 
@@ -55,12 +56,16 @@ final class LocalStore {
         }
     }
 
-    /// Saves and reports what changed to `onLocalChange`. Remote changes save the context directly
+    func observeLocalChanges(_ observer: @escaping ([any PersistentModel]) -> Void) {
+        localChangeObservers.append(observer)
+    }
+
+    /// Saves and reports what changed to the local change observers. Remote changes save the context directly
     /// so they aren't echoed back to CloudKit.
     func saveLocalChanges() throws {
         let changed: [any PersistentModel] = context.insertedModelsArray + context.changedModelsArray
         try context.save()
-        if !changed.isEmpty { onLocalChange?(changed) }
+        if !changed.isEmpty { localChangeObservers.forEach { $0(changed) } }
     }
 
     // MARK: - Household & Babies

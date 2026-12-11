@@ -24,7 +24,8 @@ struct BabyTabsApp: App {
                 makeSession: { container, profile in
                     let store = LocalStore(container: container, profile: profile, now: AppClock.now)
                     let sync = CloudSyncManager.isDisabled ? nil : CloudSyncManager.make(store: store)
-                    return AppSession(store: store, profile: profile, sync: sync)
+                    return AppSession(
+                        store: store, profile: profile, sync: sync, notifications: SystemNotificationCenter())
                 }
             ))
     }
@@ -49,7 +50,7 @@ struct BabyTabsApp: App {
         }
         .onChange(of: scenePhase) { _, phase in
             // Recovery stays explicit: becoming active never retries the store.
-            if phase == .active, let sync = bootstrap.session?.sync { Task { await sync.resume() } }
+            if phase == .active, let session = bootstrap.session { Task { await session.becameActive() } }
         }
     }
 

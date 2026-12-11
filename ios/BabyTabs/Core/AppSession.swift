@@ -14,22 +14,37 @@ final class AppSession {
     @ObservationIgnored let profile: LocalProfileStore
     /// `nil` when sync is disabled (`-babytabs-disable-sync`, unit tests).
     let sync: CloudSyncManager?
+    /// `nil` without a notification center (most unit tests).
+    let reminders: ReminderScheduler?
 
     var language: LanguageSetting { profile.language }
     var caregiverName: String? { profile.name }
 
-    init(store: LocalStore, profile: LocalProfileStore, sync: CloudSyncManager? = nil) {
+    init(
+        store: LocalStore, profile: LocalProfileStore, sync: CloudSyncManager? = nil,
+        notifications: (any NotificationCenterClient)? = nil
+    ) {
         self.store = store
         self.profile = profile
         self.sync = sync
+        reminders = notifications.map { ReminderScheduler(center: $0, store: store, profile: profile) }
         sync?.onRemoteChange = { [weak self] in self?.remoteChanged() }
+        store.observeLocalChanges { [weak self] _ in self?.reminders?.setNeedsRefresh() }
+        profile.onReminderInputsChange = { [weak self] in self?.reminders?.setNeedsRefresh() }
     }
 
     /// Launch routing: checks local profile and SwiftData household with zero network calls; sync
     /// starts after, without blocking it.
     func start() async {
         refreshRoute()
+        reminders?.setNeedsRefresh()
         await sync?.start()
+    }
+
+    /// Back in the foreground: sync catches up and reminders follow the clock.
+    func becameActive() async {
+        reminders?.setNeedsRefresh()
+        await sync?.resume()
     }
 
     /// Whether the active household was shared by another caregiver (vs. owned by this user).
@@ -40,6 +55,7 @@ final class AppSession {
     private func remoteChanged() {
         refreshRoute()
         syncGeneration += 1
+        reminders?.setNeedsRefresh()
     }
 
     func refreshHousehold() {
@@ -57,6 +73,7 @@ final class AppSession {
     func saveProfile(name: String, language code: String) async throws(FlowError) {
         profile.setName(name)
         profile.language.setLanguage(code)
+        reminders?.setNeedsRefresh()
         do {
             if try store.household() == nil {
                 _ = try store.createHousehold()
@@ -70,6 +87,7 @@ final class AppSession {
     func updateAccount(name: String, language code: String) async throws(FlowError) {
         profile.setName(name)
         profile.language.setLanguage(code)
+        reminders?.setNeedsRefresh()
     }
 
     func addBaby(_ baby: NewBaby) async throws(FlowError) {
@@ -121,6 +139,7 @@ final class AppSession {
         do {
             let updated = try store.updatePreferences(preferences)
             household = updated
+            reminders?.setNeedsRefresh()
             return updated
         } catch {
             throw FlowError.general(error)
@@ -134,12 +153,14 @@ final class AppSession {
             throw FlowError.general(error)
         }
         refreshRoute()
+        reminders?.setNeedsRefresh()
     }
 
     /// Leaves a household another caregiver shared; their data is untouched.
     func leaveSharedHousehold() {
         sync?.leaveSharedHousehold()
         refreshRoute()
+        reminders?.setNeedsRefresh()
     }
 
     func baby(id: UUID) async throws(FlowError) -> Baby {
@@ -179,6 +200,7 @@ final class AppSession {
             throw FlowError.general(error)
         }
         refreshRoute()
+        reminders?.setNeedsRefresh()
     }
 
     // MARK: - Today

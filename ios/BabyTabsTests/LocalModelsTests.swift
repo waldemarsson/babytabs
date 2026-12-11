@@ -186,4 +186,23 @@ struct LocalModelsTests {
         store.setShowsNapPrediction(true)
         #expect(LocalProfileStore(defaults: defaults).showsNapPrediction)
     }
+
+    /// SWF-69 AC1: every reminder is off on a fresh install; the choices stay on this iPhone.
+    @Test func remindersAreOffByDefaultAndStoredOnThisDevice() {
+        let suite = "LocalProfileStoreTests.\(UUID().uuidString)"
+        let defaults = UserDefaults(suiteName: suite)!
+        defer { defaults.removePersistentDomain(forName: suite) }
+
+        let store = LocalProfileStore(defaults: defaults)
+        #expect(store.reminders == ReminderSettings())
+        #expect(!store.reminders.anyOn && store.reminders.napLeadMinutes == 20 && store.reminders.vitaminDMinute == 540)
+        var changes = 0
+        store.onReminderInputsChange = { changes += 1 }
+        let changed = ReminderSettings(
+            napHeadsUp: true, napLeadMinutes: 30, bedtime: true, vitaminD: true, vitaminDMinute: 8 * 60 + 15)
+        store.setReminders(changed)
+        store.setShowsNapPrediction(false)
+        #expect(changes == 2)
+        #expect(LocalProfileStore(defaults: defaults).reminders == changed)
+    }
 }

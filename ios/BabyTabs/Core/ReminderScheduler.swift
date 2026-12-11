@@ -1,0 +1,184 @@
+import BabyTabsCore
+import Foundation
+import Observation
+import UserNotifications
+
+/// The parts of `UNUserNotificationCenter` reminders use, so tests can fake it.
+protocol NotificationCenterClient: AnyObject {
+    func authorizationStatus() async -> UNAuthorizationStatus
+    func requestAuthorization() async -> Bool
+    func pendingRequests() async -> [UNNotificationRequest]
+    func deliveredIdentifiers() async -> [String]
+    func add(_ request: UNNotificationRequest) async throws
+    func removePending(_ identifiers: [String])
+    func removeDelivered(_ identifiers: [String])
+    func setCategories(_ categories: Set<UNNotificationCategory>)
+}
+
+/// Keeps this iPhone's pending reminders equal to what `ReminderPlanner` wants (SWF-69), after every
+/// local write, synced change, activation and settings change. Delivered reminders that a started
+/// sleep or a logged dose made moot are removed too.
+@Observable
+final class ReminderScheduler {
+    static let ledgerKey = "babytabs-reminder-ledger"
+    static let sleepCategory = "sleep-reminder"
+    static let vitaminDCategory = "vitamind-reminder"
+
+    private(set) var authorization: UNAuthorizationStatus = .notDetermined
+
+    @ObservationIgnored let center: any NotificationCenterClient
+    @ObservationIgnored private let store: LocalStore
+    @ObservationIgnored private let profile: LocalProfileStore
+    @ObservationIgnored private var refreshTask: Task<Void, Never>?
+    @ObservationIgnored private var refreshAgain = false
+
+    init(center: any NotificationCenterClient, store: LocalStore, profile: LocalProfileStore) {
+        self.center = center
+        self.store = store
+        self.profile = profile
+    }
+
+    var isDenied: Bool { authorization == .denied }
+
+    /// Coalesces a burst of changes (a sync batch, a write and its activation) into one refresh.
+    func setNeedsRefresh() {
+        guard refreshTask == nil else {
+            refreshAgain = true
+            return
+        }
+        refreshTask = Task { [weak self] in
+            guard let self else { return }
+            repeat {
+                refreshAgain = false
+                await refresh()
+            } while refreshAgain
+            refreshTask = nil
+        }
+    }
+
+    /// Waits until no refresh is running or queued.
+    func settle() async {
+        while let task = refreshTask { await task.value }
+    }
+
+    /// Asks iOS once, the first time a reminder is turned on; `false` when notifications are off.
+    func requestAuthorization() async -> Bool {
+        authorization = await center.authorizationStatus()
+        if authorization == .notDetermined {
+            _ = await center.requestAuthorization()
+            authorization = await center.authorizationStatus()
+        }
+        return Self.allows(authorization)
+    }
+
+    func updateAuthorization() async {
+        authorization = await center.authorizationStatus()
+    }
+
+    func refresh() async {
+        authorization = await center.authorizationStatus()
+        let babies = reminderBabies()
+        let now = store.now()
+        let pending = await center.pendingRequests().filter { ReminderPlanner.parse($0.identifier) != nil }
+        let settings = profile.reminders
+        let preferences = (try? store.household())?.preferences
+
+        var wanted: [PlannedReminder] = []
+        var keptSnoozes: Set<String> = []
+        if Self.allows(authorization), settings.anyOn {
+            keptSnoozes = Set(
+                pending.map(\.identifier).filter { id in
+                    guard let parsed = ReminderPlanner.parse(id), parsed.snooze else { return false }
+                    let on = parsed.kind == .vitaminD ? settings.vitaminD : settings.napHeadsUp || settings.bedtime
+                    return on && !ReminderPlanner.isMoot(id, babies: babies, now: now)
+                })
+            let plan = ReminderPlanner.plan(
+                settings: settings, preferences: preferences, showsNapPrediction: profile.showsNapPrediction,
+                babies: babies, ledger: ledger, now: now, reservedSlots: keptSnoozes.count)
+            wanted = plan.requests
+            ledger = plan.ledger
+        }
+
+        let wantedIds = Set(wanted.map(\.id))
+        let stale = pending.map(\.identifier).filter { !wantedIds.contains($0) && !keptSnoozes.contains($0) }
+        if !stale.isEmpty { center.removePending(stale) }
+        let content = ReminderContent(language: profile.language.code)
+        let byId = Dictionary(pending.map { ($0.identifier, $0) }, uniquingKeysWith: { first, _ in first })
+        for reminder in wanted {
+            let request = Self.request(reminder, content: content)
+            if let existing = byId[reminder.id], Self.same(existing, request) { continue }
+            try? await center.add(request)
+        }
+
+        let moot = await center.deliveredIdentifiers().filter { ReminderPlanner.isMoot($0, babies: babies, now: now) }
+        if !moot.isEmpty { center.removeDelivered(moot) }
+    }
+
+    // MARK: Inputs
+
+    /// Every baby, not just the one Today shows, with the same inputs Today's prediction uses.
+    private func reminderBabies() -> [ReminderBaby] {
+        guard let household = try? store.household() else { return [] }
+        let now = store.now()
+        let settings = profile.reminders
+        let sleepOn =
+            (settings.napHeadsUp || settings.bedtime) && TodayRules.tracks(household.preferences, .sleep)
+            && profile.showsNapPrediction
+        return household.babies.map { baby in
+            let sleeps = (try? store.sleepIntervalsForPrediction(babyId: baby.id, asOf: now)) ?? []
+            let prediction =
+                sleepOn
+                ? SleepPredictionEngine.predict(
+                    birthDate: baby.birthDate, dueDate: baby.dueDate, sleeps: sleeps, now: now) : nil
+            let dosed = (try? store.today(babyId: baby.id))?.vitaminD != nil
+            return ReminderBaby(
+                id: baby.id, name: baby.name, sleeps: sleeps, prediction: prediction, vitaminDLoggedToday: dosed)
+        }
+    }
+
+    private var ledger: [String: ReminderLedgerEntry] {
+        get {
+            profile.defaults.data(forKey: Self.ledgerKey)
+                .flatMap { try? JSONDecoder().decode([String: ReminderLedgerEntry].self, from: $0) } ?? [:]
+        }
+        set { profile.defaults.set(try? JSONEncoder().encode(newValue), forKey: Self.ledgerKey) }
+    }
+
+    // MARK: Requests
+
+    private static func allows(_ status: UNAuthorizationStatus) -> Bool {
+        status == .authorized || status == .provisional || status == .ephemeral
+    }
+
+    private static let stockholm: Calendar = {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = TimeZone(identifier: AppTimeZone.id)!
+        return calendar
+    }()
+
+    static func request(_ reminder: PlannedReminder, content builder: ReminderContent) -> UNNotificationRequest {
+        let content = UNMutableNotificationContent()
+        content.title = builder.title(reminder.kind)
+        content.body = builder.body(reminder)
+        content.sound = .default
+        content.interruptionLevel = .active
+        content.threadIdentifier = reminder.babyId.uuidString
+        content.categoryIdentifier = reminder.kind == .vitaminD ? vitaminDCategory : sleepCategory
+        content.userInfo = [
+            "babyId": reminder.babyId.uuidString, "kind": reminder.kind.rawValue,
+            "fireAt": reminder.fireDate.timeIntervalSince1970,
+        ]
+        let components = stockholm.dateComponents(
+            [.timeZone, .year, .month, .day, .hour, .minute, .second], from: reminder.fireDate)
+        let trigger = UNCalendarNotificationTrigger(dateMatching: components, repeats: false)
+        return UNNotificationRequest(identifier: reminder.id, content: content, trigger: trigger)
+    }
+
+    static func fireDate(_ request: UNNotificationRequest) -> Date? {
+        (request.content.userInfo["fireAt"] as? TimeInterval).map(Date.init(timeIntervalSince1970:))
+    }
+
+    private static func same(_ a: UNNotificationRequest, _ b: UNNotificationRequest) -> Bool {
+        fireDate(a) == fireDate(b) && a.content.title == b.content.title && a.content.body == b.content.body
+    }
+}
