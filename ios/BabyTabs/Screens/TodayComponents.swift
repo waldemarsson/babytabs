@@ -374,6 +374,8 @@ struct QuickActionBar: View {
     let vitaminDGiven: Bool
     let pending: TodayStore.TileAction?
     let action: (QuickActionKind) -> Void
+    /// The Sleep button's long-press menu (SWF-68), also offered as VoiceOver actions.
+    let sleepMenu: (SleepMenuItem) -> Void
 
     var body: some View {
         GlassEffectContainer {
@@ -428,8 +430,73 @@ struct QuickActionBar: View {
         }
         .buttonStyle(.plain)
         .disabled(busy || done)
+        .modifier(
+            SleepMenuModifier(items: kind == .sleep ? SleepMenuItem.items(running: running.sleep) : [], pick: sleepMenu)
+        )
         .accessibilityLabel(Text(name))
         .accessibilityValue(live ? Text("Running") : done ? Text("Given today") : Text(verbatim: ""))
         .accessibilityIdentifier("quickAction-\(id)")
+    }
+}
+
+/// The Sleep button's long-press choices: start now or backdated while idle, and a past sleep
+/// either way.
+enum SleepMenuItem: Hashable {
+    case startNow, startedTenMinutesAgo, logPastSleep
+
+    static func items(running: Bool) -> [SleepMenuItem] {
+        running ? [.logPastSleep] : [.startNow, .startedTenMinutesAgo, .logPastSleep]
+    }
+
+    var title: LocalizedStringKey {
+        switch self {
+        case .startNow: "Start sleep now"
+        case .startedTenMinutesAgo: "Started 10m ago"
+        case .logPastSleep: "Log past sleep"
+        }
+    }
+
+    var symbol: String {
+        switch self {
+        case .startNow: "moon.zzz"
+        case .startedTenMinutesAgo: "gobackward.10"
+        case .logPastSleep: "clock.arrow.circlepath"
+        }
+    }
+
+    var id: String {
+        switch self {
+        case .startNow: "sleepMenu-startNow"
+        case .startedTenMinutesAgo: "sleepMenu-started10m"
+        case .logPastSleep: "sleepMenu-logPast"
+        }
+    }
+}
+
+private struct SleepMenuModifier: ViewModifier {
+    let items: [SleepMenuItem]
+    let pick: (SleepMenuItem) -> Void
+
+    func body(content: Content) -> some View {
+        if items.isEmpty {
+            content
+        } else {
+            content
+                .contextMenu {
+                    ForEach(items, id: \.self) { item in
+                        Button {
+                            pick(item)
+                        } label: {
+                            Label(item.title, systemImage: item.symbol)
+                        }
+                        .accessibilityIdentifier(item.id)
+                    }
+                }
+                .accessibilityActions {
+                    ForEach(items, id: \.self) { item in
+                        Button(item.title) { pick(item) }
+                    }
+                }
+        }
     }
 }

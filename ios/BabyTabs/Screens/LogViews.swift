@@ -245,6 +245,96 @@ struct RunningSleepView: View {
     }
 }
 
+/// A sleep that already ended (SWF-68), from the Sleep button's long-press menu: the two times in
+/// Stockholm, a preview that names a nap or the night, an optional note and Save.
+struct PastSleepView: View {
+    let store: TodayStore
+    let format: TodayFormat
+
+    @State private var model: PastSleepModel
+    @Environment(\.dismiss) private var dismiss
+
+    init(store: TodayStore, format: TodayFormat) {
+        self.store = store
+        self.format = format
+        _model = State(initialValue: PastSleepModel(store: store, clock: AppClock.now))
+    }
+
+    var body: some View {
+        if let saved = model.saved {
+            SavedConfirmationView(
+                title: Text(verbatim: format.savedSleepTitle(startedAt: saved.startedAt, endedAt: saved.endedAt)),
+                subtitle: format.savedSleep(minutes: saved.minutes, startedAt: saved.startedAt, endedAt: saved.endedAt),
+                tint: EventKind.sleep.tint,
+                backToToday: { dismiss() }
+            )
+        } else {
+            form
+        }
+    }
+
+    private var form: some View {
+        VStack(spacing: 14) {
+            HStack {
+                SheetHeader(
+                    image: Image(systemName: "clock.arrow.circlepath"), tint: EventKind.sleep.tint,
+                    title: "Log past sleep", subtitle: Text(verbatim: store.selectedBaby?.name ?? ""))
+                Button("Cancel") { dismiss() }
+                    .buttonStyle(TextActionStyle(muted: true))
+                    .accessibilityIdentifier("cancelPastSleepButton")
+            }
+            VStack(spacing: 0) {
+                timeRow("Fell asleep", selection: $model.fellAsleep, id: "fellAsleepPicker")
+                Divider().overlay(Theme.Colors.divider)
+                timeRow("Woke up", selection: $model.wokeUp, id: "wokeUpPicker")
+            }
+            .background(Theme.Colors.surface, in: .rect(cornerRadius: 16))
+            if let preview = format.pastSleepPreview(startedAt: model.fellAsleep, endedAt: model.wokeUp) {
+                Label {
+                    Text(verbatim: preview).font(Theme.Fonts.secondary.weight(.semibold)).monospacedDigit()
+                } icon: {
+                    Image(systemName: "moon.zzz.fill").font(.footnote)
+                }
+                .foregroundStyle(EventKind.sleep.tint)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(.horizontal, 12)
+                .padding(.vertical, 10)
+                .background(EventKind.sleep.tint.opacity(0.12), in: .rect(cornerRadius: 14))
+                .accessibilityElement(children: .combine)
+                .accessibilityIdentifier("pastSleepPreview")
+            }
+            TextField(text: $model.note, prompt: Text("Add a note").foregroundStyle(Theme.Colors.textTertiary)) {
+                Text("Note")
+            }
+            .disabled(model.pending)
+            .fieldBackground()
+            .accessibilityIdentifier("pastSleepNoteField")
+            ErrorText(error: model.error)
+            Button {
+                Task { await model.save() }
+            } label: {
+                PendingLabel(title: "Save sleep", pending: model.pending, tint: Theme.Colors.bg)
+            }
+            .buttonStyle(PrimaryButtonStyle(tint: EventKind.sleep.tint))
+            .disabled(model.pending)
+            .accessibilityIdentifier("savePastSleepButton")
+        }
+    }
+
+    private func timeRow(_ label: LocalizedStringKey, selection: Binding<Date>, id: String) -> some View {
+        DatePicker(selection: selection, displayedComponents: [.date, .hourAndMinute]) {
+            Text(label).font(Theme.Fonts.secondary).foregroundStyle(Theme.Colors.textPrimary)
+        }
+        .datePickerStyle(.compact)
+        // Clock times are Stockholm's everywhere in the app.
+        .environment(\.timeZone, TimeZone(identifier: AppTimeZone.id)!)
+        .disabled(model.pending)
+        .padding(.horizontal, 12)
+        .padding(.vertical, 6)
+        .accessibilityIdentifier(id)
+    }
+}
+
 // MARK: Feed
 
 /// The feed sheet: the breastfeed start buttons (and, from the Feed card, a Bottle row), then the

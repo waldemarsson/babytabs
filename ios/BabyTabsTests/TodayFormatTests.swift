@@ -157,6 +157,20 @@ private let minute: TimeInterval = 60
         #expect(sv.savedSleepTitle(startedAt: nightStart, endedAt: d("2026-11-21T05:00:00Z")) == "Nattsömn loggad")
     }
 
+    @Test func pastSleepPreviewNamesNapOrNight() {
+        let napStart = d("2026-11-20T11:10:00Z")  // 12:10 Stockholm
+        let nightStart = d("2026-11-20T21:00:00Z")  // 22:00 Stockholm
+        #expect(
+            en.pastSleepPreview(startedAt: napStart, endedAt: napStart + 30 * minute) == "30 min · a nap, 12:10–12:40")
+        #expect(
+            en.pastSleepPreview(startedAt: nightStart, endedAt: d("2026-11-21T05:10:00Z"))
+                == "8h 10m · night sleep, 22:00–06:10")
+        #expect(
+            sv.pastSleepPreview(startedAt: napStart, endedAt: napStart + 30 * minute)
+                == "30 min · en tupplur, 12:10–12:40")
+        #expect(en.pastSleepPreview(startedAt: napStart, endedAt: napStart) == nil)
+    }
+
     @Test func napsAndFeeds() {
         #expect(en.naps(1) == "1 nap" && en.naps(3) == "3 naps")
         #expect(en.feeds(1) == "1 feed" && en.feeds(4) == "4 feeds")

@@ -569,6 +569,16 @@ nonisolated struct TodayFormat: Sendable {
         NightSleepRule.isNight(start: startedAt, end: endedAt) ? t("Night sleep logged") : t("Nap logged")
     }
 
+    /// The past-sleep sheet's preview: "30 min · a nap, 12:10–12:40"; nil until the end is after
+    /// the start.
+    func pastSleepPreview(startedAt: Date, endedAt: Date) -> String? {
+        guard endedAt > startedAt else { return nil }
+        let length = duration(endedAt.timeIntervalSince(startedAt))
+        let times = range(startedAt, endedAt)
+        return NightSleepRule.isNight(start: startedAt, end: endedAt)
+            ? t("\(length) · night sleep, \(times)") : t("\(length) · a nap, \(times)")
+    }
+
     func savedBottle(_ amountMl: Int) -> String { t("\(amountMl) ml · just now") }
 
     func savedDiaper(_ option: DiaperOption) -> String { t("\(diaperType(option.type, size: option.size)) · just now") }

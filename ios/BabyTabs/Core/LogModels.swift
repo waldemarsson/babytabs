@@ -110,6 +110,52 @@ final class RunningSleepModel {
     }
 }
 
+/// The Log past sleep sheet (SWF-68): a sleep that already ended, in one save.
+@Observable
+final class PastSleepModel {
+    var fellAsleep: Date
+    var wokeUp: Date
+    var note = ""
+    private(set) var pending = false
+    private(set) var error: FlowError?
+    private(set) var saved: RunningSleepModel.SavedSleep?
+
+    @ObservationIgnored private let store: TodayStore
+
+    /// Defaults to the last 30 minutes, on the minute: a nap logged just after it ended.
+    init(store: TodayStore, clock: @Sendable () -> Date = Date.init) {
+        self.store = store
+        let now = Self.onTheMinute(clock())
+        wokeUp = now
+        fellAsleep = now.addingTimeInterval(-30 * 60)
+    }
+
+    static func onTheMinute(_ date: Date) -> Date {
+        Date(timeIntervalSince1970: (date.timeIntervalSince1970 / 60).rounded(.down) * 60)
+    }
+
+    /// Saves for the baby Today shows; the store's rules (order, future, birth date, 24 h, overlap)
+    /// come back as the error to show.
+    func save() async {
+        guard !pending, saved == nil, let baby = store.selectedBaby else { return }
+        pending = true
+        error = nil
+        do throws(FlowError) {
+            let event = try await store.session.logCompletedSleep(
+                babyId: baby.id, startTime: Self.onTheMinute(fellAsleep), endTime: Self.onTheMinute(wokeUp),
+                notes: note)
+            store.clearTileError()
+            if case .sleep(let minutes, _) = event.detail, let end = event.endTime {
+                saved = RunningSleepModel.SavedSleep(minutes: minutes, startedAt: event.startTime, endedAt: end)
+            }
+        } catch {
+            self.error = error
+        }
+        pending = false
+        if saved != nil { await store.refresh() }
+    }
+}
+
 /// A log screen's one save: pending, the error to show, and what was saved for the confirmation.
 @Observable
 final class SaveModel<Saved: Equatable> {

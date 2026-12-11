@@ -10,7 +10,7 @@ enum TodayDestination: Hashable {
 
 /// The log sheets and running drawers Today presents over itself (SWF-25 D3).
 enum LogSheet: String, Identifiable {
-    case sleep, breastfeed, feed, bottle, diaper
+    case sleep, pastSleep, breastfeed, feed, bottle, diaper
     var id: String { rawValue }
 }
 
@@ -98,6 +98,7 @@ struct TodayView: View {
             Group {
                 switch sheet {
                 case .sleep: RunningSleepView(store: store, format: format)
+                case .pastSleep: PastSleepView(store: store, format: format)
                 case .breastfeed: FeedSheet(store: store, format: format, offersBottle: false)
                 case .feed: FeedSheet(store: store, format: format, offersBottle: true)
                 case .bottle: BottleView(store: store, format: format)
@@ -219,6 +220,12 @@ struct TodayView: View {
                 case .bottle: open(.bottle)
                 case .diaper: open(.diaper)
                 case .vitaminD: perform(store.logVitaminD)
+                }
+            } sleepMenu: { item in
+                switch item {
+                case .startNow: perform(store.toggleSleep)
+                case .startedTenMinutesAgo: perform { await store.startSleep(minutesAgo: 10) }
+                case .logPastSleep: open(.pastSleep)
                 }
             }
         }

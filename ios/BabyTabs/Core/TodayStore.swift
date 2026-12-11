@@ -115,6 +115,15 @@ final class TodayStore {
         }
     }
 
+    /// The Sleep button's `Started 10m ago`: a sleep that began `minutesAgo` before now.
+    func startSleep(minutesAgo: Int) async {
+        guard pendingTile == nil, let baby = selectedBaby else { return }
+        let start = clock().addingTimeInterval(-Double(minutesAgo) * 60)
+        await tileAction(.sleep) { session throws(FlowError) in
+            _ = try await session.startSleep(babyId: baby.id, startTime: start)
+        }
+    }
+
     /// The Vitamin D tile's one tap. A dose already logged elsewhere just refreshes to it.
     func logVitaminD() async {
         guard pendingTile == nil, let baby = selectedBaby else { return }

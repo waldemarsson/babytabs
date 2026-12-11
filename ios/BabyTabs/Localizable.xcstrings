@@ -161,6 +161,22 @@
         }
       }
     },
+    "%@ · a nap, %@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ · a nap, %2$@"
+          }
+        },
+        "sv": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ · en tupplur, %2$@"
+          }
+        }
+      }
+    },
     "%@ · just now": {
       "localizations": {
         "en": {
@@ -173,6 +189,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "%@ · nyss"
+          }
+        }
+      }
+    },
+    "%@ · night sleep, %@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ · night sleep, %2$@"
+          }
+        },
+        "sv": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ · nattsömn, %2$@"
           }
         }
       }
@@ -829,6 +861,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "Lägg till beräknat födelsedatum"
+          }
+        }
+      }
+    },
+    "Add a note": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Add a note"
+          }
+        },
+        "sv": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Lägg till en anteckning"
           }
         }
       }
@@ -2513,6 +2561,22 @@
         }
       }
     },
+    "Fell asleep": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Fell asleep"
+          }
+        },
+        "sv": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Somnade"
+          }
+        }
+      }
+    },
     "Finish": {
       "localizations": {
         "en": {
@@ -3245,6 +3309,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "Logga ut"
+          }
+        }
+      }
+    },
+    "Log past sleep": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Log past sleep"
+          }
+        },
+        "sv": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Logga tidigare sömn"
           }
         }
       }
@@ -4193,6 +4273,22 @@
         }
       }
     },
+    "Save sleep": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Save sleep"
+          }
+        },
+        "sv": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Spara sömn"
+          }
+        }
+      }
+    },
     "Segment %lld": {
       "localizations": {
         "en": {
@@ -4705,6 +4801,22 @@
         }
       }
     },
+    "Start sleep now": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Start sleep now"
+          }
+        },
+        "sv": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Starta sömn nu"
+          }
+        }
+      }
+    },
     "Start time": {
       "localizations": {
         "en": {
@@ -4765,6 +4877,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "Startade för %@ sedan"
+          }
+        }
+      }
+    },
+    "Started 10m ago": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Started 10m ago"
+          }
+        },
+        "sv": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Startade för 10 min sedan"
           }
         }
       }
@@ -5565,6 +5693,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "Fönstret är öppet"
+          }
+        }
+      }
+    },
+    "Woke up": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Woke up"
+          }
+        },
+        "sv": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Vaknade"
           }
         }
       }
