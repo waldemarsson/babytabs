@@ -150,13 +150,17 @@ public struct DailyTotals: Equatable, Sendable {
     public var napCount = 0
 
     public init(
-        sleepMinutes: Int = 0, sleepCount: Int = 0, breastfeedMinutes: Int = 0, bottleMl: Int = 0, feedCount: Int = 0
+        sleepMinutes: Int = 0, sleepCount: Int = 0, breastfeedMinutes: Int = 0, bottleMl: Int = 0, feedCount: Int = 0,
+        nightMinutes: Int = 0, napMinutes: Int = 0, napCount: Int = 0
     ) {
         self.sleepMinutes = sleepMinutes
         self.sleepCount = sleepCount
         self.breastfeedMinutes = breastfeedMinutes
         self.bottleMl = bottleMl
         self.feedCount = feedCount
+        self.nightMinutes = nightMinutes
+        self.napMinutes = napMinutes
+        self.napCount = napCount
     }
 }
 

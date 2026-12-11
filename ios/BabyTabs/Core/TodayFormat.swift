@@ -220,6 +220,15 @@ nonisolated struct TodayFormat: Sendable {
         count == 1 ? t("1 nap") : t("\(count) naps")
     }
 
+    /// The Sleep row's meta line: night sleep reads as night, never as a nap (`NightSleepRule`).
+    func sleepMeta(_ totals: DailyTotals) -> String {
+        guard totals.sleepCount > totals.napCount else { return naps(totals.napCount) }
+        guard totals.napCount > 0 else { return t("night") }
+        let night = duration(Double(totals.nightMinutes) * 60)
+        let napTime = duration(Double(totals.napMinutes) * 60)
+        return t("\(night) night · \(naps(totals.napCount)) \(napTime)")
+    }
+
     func feeds(_ count: Int) -> String {
         count == 1 ? t("1 feed") : t("\(count) feeds")
     }
@@ -447,7 +456,7 @@ nonisolated struct TodayFormat: Sendable {
                         ? sleepTile(runningSince: model.runningSleepStartedAt, awakeSince: model.awakeSince, now: now)
                         : nil,
                     total: totalKinds.contains(.sleep)
-                        ? TileStatus(value: sleepTotal(minutes: totals.sleepMinutes), meta: naps(totals.sleepCount))
+                        ? TileStatus(value: sleepTotal(minutes: totals.sleepMinutes), meta: sleepMeta(totals))
                         : nil,
                     icon: .sleep, running: running.sleep
                 )
@@ -553,6 +562,11 @@ nonisolated struct TodayFormat: Sendable {
     /// "1h 25m · 23:40–01:05": clock times only, even across midnight.
     func savedSleep(minutes: Int, startedAt: Date, endedAt: Date) -> String {
         t("\(duration(Double(minutes) * 60)) · \(range(startedAt, endedAt))")
+    }
+
+    /// The stop and past-sleep confirmation title, by `NightSleepRule`.
+    func savedSleepTitle(startedAt: Date, endedAt: Date) -> String {
+        NightSleepRule.isNight(start: startedAt, end: endedAt) ? t("Night sleep logged") : t("Nap logged")
     }
 
     func savedBottle(_ amountMl: Int) -> String { t("\(amountMl) ml · just now") }

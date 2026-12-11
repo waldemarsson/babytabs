@@ -7,7 +7,7 @@ import SwiftUI
 /// PWA `SavedConfirmation.svelte`: back to Today (or where the caller says) after a second, or on
 /// the link.
 struct SavedConfirmationView: View {
-    let title: LocalizedStringKey
+    let title: Text
     let subtitle: String
     let tint: Color
     var backLabel: LocalizedStringKey = "Back to Today"
@@ -21,7 +21,7 @@ struct SavedConfirmationView: View {
                 .frame(width: 60, height: 60)
                 .background(tint.opacity(0.18), in: .circle)
             VStack(spacing: 4) {
-                Text(title)
+                title
                     .font(Theme.Fonts.screenTitle)
                     .foregroundStyle(Theme.Colors.textPrimary)
                     .accessibilityIdentifier("savedTitle")
@@ -153,7 +153,8 @@ struct RunningSleepView: View {
                 running(startedAt)
             case .saved(let saved):
                 SavedConfirmationView(
-                    title: "Nap logged",
+                    title: Text(
+                        verbatim: format.savedSleepTitle(startedAt: saved.startedAt, endedAt: saved.endedAt)),
                     subtitle: format.savedSleep(
                         minutes: saved.minutes, startedAt: saved.startedAt, endedAt: saved.endedAt),
                     tint: EventKind.sleep.tint,
@@ -361,7 +362,7 @@ struct BottleView: View {
     var body: some View {
         if let saved = save.saved {
             SavedConfirmationView(
-                title: "Bottle logged", subtitle: format.savedBottle(saved), tint: EventKind.bottle.tint,
+                title: Text("Bottle logged"), subtitle: format.savedBottle(saved), tint: EventKind.bottle.tint,
                 backToToday: { dismiss() })
         } else {
             form
@@ -455,7 +456,7 @@ struct DiaperView: View {
     var body: some View {
         if let saved = save.saved {
             SavedConfirmationView(
-                title: "Diaper logged", subtitle: format.savedDiaper(saved), tint: EventKind.diaper.tint,
+                title: Text("Diaper logged"), subtitle: format.savedDiaper(saved), tint: EventKind.diaper.tint,
                 backToToday: { dismiss() })
         } else {
             form

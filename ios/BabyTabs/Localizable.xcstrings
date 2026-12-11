@@ -81,6 +81,22 @@
         }
       }
     },
+    "%@ night · %@ %@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ night · %2$@ %3$@"
+          }
+        },
+        "sv": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ natt · %2$@ %3$@"
+          }
+        }
+      }
+    },
     "%@ · %@": {
       "localizations": {
         "en": {
@@ -3517,6 +3533,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "Nästa tupplur"
+          }
+        }
+      }
+    },
+    "Night sleep logged": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Night sleep logged"
+          }
+        },
+        "sv": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nattsömn loggad"
           }
         }
       }
@@ -8397,6 +8429,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "På väg"
+          }
+        }
+      }
+    },
+    "night": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "night"
+          }
+        },
+        "sv": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "natt"
           }
         }
       }

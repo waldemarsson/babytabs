@@ -85,7 +85,7 @@ struct BreastfeedView: View {
                 running(session)
             case .saved(let saved):
                 SavedConfirmationView(
-                    title: "Feed logged",
+                    title: Text("Feed logged"),
                     subtitle: format.savedBreastfeed(
                         durationMinutes: saved.durationMinutes, leftMinutes: saved.leftMinutes,
                         rightMinutes: saved.rightMinutes),
