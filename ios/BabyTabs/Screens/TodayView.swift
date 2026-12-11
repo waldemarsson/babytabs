@@ -422,6 +422,7 @@ struct TodayView: View {
 /// The timeline's header: the day on the left, `‹ ›` on the right; forward is disabled on today.
 private struct DaySwitcher: View {
     let store: TodayStore
+    @State private var pickingDate = false
     @Environment(\.palette) private var palette
     let format: TodayFormat
     let today: String
@@ -432,6 +433,18 @@ private struct DaySwitcher: View {
                 .font(.headline)
                 .foregroundStyle(palette.textPrimary)
                 .accessibilityIdentifier("dayLabel")
+            Button {
+                pickingDate = true
+            } label: {
+                Image(systemName: "calendar")
+                    .font(.subheadline.weight(.semibold))
+                    .foregroundStyle(palette.textSecondary)
+                    .frame(width: 36, height: 30)
+                    .contentShape(.rect)
+            }
+            .accessibilityLabel(Text("Choose a day"))
+            .accessibilityIdentifier("calendarButton")
+            .popover(isPresented: $pickingDate) { calendar }
             Spacer()
             Button {
                 Task { await store.showPreviousDay() }
@@ -450,6 +463,29 @@ private struct DaySwitcher: View {
             .accessibilityIdentifier("nextDayButton")
         }
         .padding(.top, 2)
+    }
+
+    /// Birth date…today in Stockholm; a pick loads that day and closes the popover.
+    private var calendar: some View {
+        let zone = TimeZone(identifier: AppTimeZone.id)!
+        let start = store.selectedBaby.flatMap { try? AppTimeZone.dayRange($0.birthDate).0 } ?? .distantPast
+        let end = (try? AppTimeZone.dayRange(today).0) ?? Date()
+        let selection = Binding(
+            get: { (try? AppTimeZone.dayRange(store.selectedDate).0) ?? end },
+            set: { picked in
+                pickingDate = false
+                let day = AppTimeZone.appDateString(at: picked)
+                Task { await store.showDate(day) }
+            })
+        return DatePicker("Choose a day", selection: selection, in: start...end, displayedComponents: .date)
+            .datePickerStyle(.graphical)
+            .labelsHidden()
+            .environment(\.timeZone, zone)
+            .tint(palette.isDim ? UltraDim.amber : Theme.Colors.sage)
+            .padding(12)
+            .frame(width: 340)
+            .presentationCompactAdaptation(.popover)
+            .accessibilityIdentifier("dayCalendar")
     }
 
     private func chevron(_ symbol: String, disabled: Bool) -> some View {

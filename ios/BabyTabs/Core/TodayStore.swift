@@ -94,6 +94,17 @@ final class TodayStore {
         await load(household: .skip, quiet: false)
     }
 
+    /// The calendar's pick (`YYYY-MM-DD`), clamped to the baby's birth date…today; today follows
+    /// today again.
+    func showDate(_ date: String) async {
+        let today = AppTimeZone.appDateString(at: clock())
+        let birth = selectedBaby?.birthDate ?? date
+        let target = min(max(date, birth), today)
+        followsToday = target == today
+        selectedDate = target
+        await load(household: .skip, quiet: false)
+    }
+
     /// Back to today from a past day, so a log from the quick-action bar shows its row.
     func showToday() async {
         guard !followsToday else { return }

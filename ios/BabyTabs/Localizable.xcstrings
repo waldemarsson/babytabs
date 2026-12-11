@@ -1649,6 +1649,22 @@
         }
       }
     },
+    "Choose a day": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Choose a day"
+          }
+        },
+        "sv": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Välj en dag"
+          }
+        }
+      }
+    },
     "Choose baby": {
       "localizations": {
         "en": {
