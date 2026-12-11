@@ -11,9 +11,9 @@ enum ReminderAction {
     /// The notification body: Today with that baby selected.
     case open(babyId: UUID)
 
-    static let startSleepId = "start-sleep"
-    static let snoozeId = "snooze"
-    static let logVitaminDId = "log-vitamin-d"
+    nonisolated static let startSleepId = "start-sleep"
+    nonisolated static let snoozeId = "snooze"
+    nonisolated static let logVitaminDId = "log-vitamin-d"
 
     /// `nil` for a dismissal or a notification that isn't a reminder.
     init?(actionIdentifier: String, content: UNNotificationContent) {

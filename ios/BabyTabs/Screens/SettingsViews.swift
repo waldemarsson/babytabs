@@ -470,7 +470,8 @@ private struct TrackingSection: View {
             .disabled(store.savingPreferences || !preferences.trackVitaminD || !preferences.vitaminDWarningEnabled)
             .accessibilityIdentifier("vitaminDWarningHourPicker")
         } header: {
-            Text("Vitamin D reminder")
+            // Not "Vitamin D reminder": that is the notification on Settings home (SWF-69).
+            Text("Vitamin D on Today")
         } footer: {
             VStack(alignment: .leading, spacing: 6) {
                 if !preferences.trackVitaminD {

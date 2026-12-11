@@ -33,6 +33,38 @@
         }
       }
     },
+    "%@ bedtime is usually around %@–%@. Time to dim the lights.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ bedtime is usually around %2$@–%3$@. Time to dim the lights."
+          }
+        },
+        "sv": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ läggdags brukar vara runt %2$@–%3$@. Dags att dämpa ljuset."
+          }
+        }
+      }
+    },
+    "%@ daily vitamin D, when it suits you.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ daily vitamin D, when it suits you."
+          }
+        },
+        "sv": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ dagliga D-vitamin, när det passar."
+          }
+        }
+      }
+    },
     "%@ g": {
       "localizations": {
         "en": {
@@ -77,6 +109,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "%@ sover"
+          }
+        }
+      }
+    },
+    "%@ next nap window opens around %@.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ next nap window opens around %2$@."
+          }
+        },
+        "sv": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ nästa tupplursfönster öppnar runt %2$@."
           }
         }
       }
@@ -753,6 +801,22 @@
         }
       }
     },
+    "30 min before the bedtime window": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "30 min before the bedtime window"
+          }
+        },
+        "sv": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "30 min före läggdagsfönstret"
+          }
+        }
+      }
+    },
     "7 days": {
       "localizations": {
         "en": {
@@ -1341,6 +1405,54 @@
           "stringUnit": {
             "state": "translated",
             "value": "Läggdags"
+          }
+        }
+      }
+    },
+    "Bedtime is usually around %@–%@. Time to dim the lights.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bedtime is usually around %1$@–%2$@. Time to dim the lights."
+          }
+        },
+        "sv": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Läggdags brukar vara runt %1$@–%2$@. Dags att dämpa ljuset."
+          }
+        }
+      }
+    },
+    "Bedtime wind-down": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bedtime wind-down"
+          }
+        },
+        "sv": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nedvarvning inför läggdags"
+          }
+        }
+      }
+    },
+    "Before the nap window": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Before the nap window"
+          }
+        },
+        "sv": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Före tupplursfönstret"
           }
         }
       }
@@ -2785,6 +2897,22 @@
         }
       }
     },
+    "Gentle, local notifications from this iPhone.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Gentle, local notifications from this iPhone."
+          }
+        },
+        "sv": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Lugna, lokala notiser från den här iPhonen."
+          }
+        }
+      }
+    },
     "Given today": {
       "localizations": {
         "en": {
@@ -3409,6 +3537,22 @@
         }
       }
     },
+    "Log Vitamin D": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Log Vitamin D"
+          }
+        },
+        "sv": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Logga D-vitamin"
+          }
+        }
+      }
+    },
     "Log an amount in ml": {
       "localizations": {
         "en": {
@@ -3729,6 +3873,22 @@
         }
       }
     },
+    "Nap heads-up": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nap heads-up"
+          }
+        },
+        "sv": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Förvarning om tupplur"
+          }
+        }
+      }
+    },
     "Nap logged": {
       "localizations": {
         "en": {
@@ -3757,6 +3917,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "Tupplursprognos"
+          }
+        }
+      }
+    },
+    "Nap window soon": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nap window soon"
+          }
+        },
+        "sv": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Snart dags för tupplur"
           }
         }
       }
@@ -4129,6 +4305,22 @@
         }
       }
     },
+    "Notifications are off for BabyTabs.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Notifications are off for BabyTabs."
+          }
+        },
+        "sv": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Notiser är avstängda för BabyTabs."
+          }
+        }
+      }
+    },
     "OK": {
       "localizations": {
         "en": {
@@ -4221,6 +4413,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "Behövs bara om barnet kom tidigt eller sent. Används för att tajma utvecklingssprången."
+          }
+        }
+      }
+    },
+    "Open Settings": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Open Settings"
+          }
+        },
+        "sv": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Öppna Inställningar"
           }
         }
       }
@@ -4349,6 +4557,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "Importerade poster: %lld"
+          }
+        }
+      }
+    },
+    "Reminders": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Reminders"
+          }
+        },
+        "sv": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Påminnelser"
           }
         }
       }
@@ -5025,6 +5249,22 @@
         }
       }
     },
+    "Snooze 15m": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Snooze 15m"
+          }
+        },
+        "sv": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Snooza 15 min"
+          }
+        }
+      }
+    },
     "Something went wrong": {
       "localizations": {
         "en": {
@@ -5101,6 +5341,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "Starta höger"
+          }
+        }
+      }
+    },
+    "Start sleep": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Start sleep"
+          }
+        },
+        "sv": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Starta sömn"
           }
         }
       }
@@ -5617,6 +5873,22 @@
         }
       }
     },
+    "Time": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Time"
+          }
+        },
+        "sv": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tid"
+          }
+        }
+      }
+    },
     "To": {
       "localizations": {
         "en": {
@@ -5777,6 +6049,22 @@
         }
       }
     },
+    "Turn on Sleep tracking and Nap prediction to use sleep reminders.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Turn on Sleep tracking and Nap prediction to use sleep reminders."
+          }
+        },
+        "sv": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Slå på Sömn och Tupplursprognos för att använda sömnpåminnelser."
+          }
+        }
+      }
+    },
     "Turn vitamin D tracking on to use the reminder.": {
       "localizations": {
         "en": {
@@ -5885,6 +6173,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "D-vitamindoser"
+          }
+        }
+      }
+    },
+    "Vitamin D on Today": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Vitamin D on Today"
+          }
+        },
+        "sv": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "D-vitamin på Idag"
           }
         }
       }

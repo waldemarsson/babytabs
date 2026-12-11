@@ -69,6 +69,19 @@ public struct PlannedReminder: Sendable, Equatable {
     public let window: PredictedTimeWindow?
     /// More than one baby in the household: the bedtime copy names the baby.
     public let multipleBabies: Bool
+
+    public init(
+        id: String, kind: ReminderKind, babyId: UUID, babyName: String, fireDate: Date, window: PredictedTimeWindow?,
+        multipleBabies: Bool
+    ) {
+        self.id = id
+        self.kind = kind
+        self.babyId = babyId
+        self.babyName = babyName
+        self.fireDate = fireDate
+        self.window = window
+        self.multipleBabies = multipleBabies
+    }
 }
 
 /// What was last scheduled for a nap or bedtime id, so a reminder that already fired for this awake
