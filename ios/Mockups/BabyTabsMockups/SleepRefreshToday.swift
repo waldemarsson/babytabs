@@ -267,12 +267,15 @@ struct SRToday: View {
             .foregroundStyle(row.running && !pal.night ? SR.bg : pal.tint(row.kind))
             .frame(width: 24, height: 24)
             .background((row.running && !pal.night ? SR.bg : pal.tint(row.kind)).opacity(0.16), in: .circle)
-        let total = VStack(alignment: .trailing, spacing: 0) {
-            if let value = row.total {
-                Text(verbatim: value).font(.footnote.weight(.bold)).monospacedDigit().foregroundStyle(tint)
-            }
-            if let meta = row.totalMeta {
-                Text(verbatim: meta).font(.caption2).foregroundStyle(secondary)
+        // Right-aligned beside the status; left-aligned under it when the line doesn't fit (Swedish).
+        let total = { (alignment: HorizontalAlignment) in
+            VStack(alignment: alignment, spacing: 0) {
+                if let value = row.total {
+                    Text(verbatim: value).font(.footnote.weight(.bold)).monospacedDigit().foregroundStyle(tint)
+                }
+                if let meta = row.totalMeta {
+                    Text(verbatim: meta).font(.caption2).foregroundStyle(secondary)
+                }
             }
         }
         return HStack(spacing: 10) {
@@ -281,11 +284,11 @@ struct SRToday: View {
                 HStack(spacing: 8) {
                     status.lineLimit(1)
                     Spacer(minLength: 8)
-                    total.lineLimit(1).fixedSize()
+                    total(.trailing).lineLimit(1).fixedSize()
                 }
                 VStack(alignment: .leading, spacing: 1) {
                     status.lineLimit(1)
-                    total.multilineTextAlignment(.leading).lineLimit(2)
+                    total(.leading).lineLimit(2)
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
             }
