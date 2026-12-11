@@ -27,6 +27,19 @@ public struct SleepPatternStats: Equatable, Sendable {
         public var id: String { date }
         public var totalMinutes: Int { nightMinutes + napMinutes }
         public var isLogged: Bool { totalMinutes > 0 }
+
+        public init(
+            date: String, blocks: [Block] = [], nightMinutes: Int = 0, napMinutes: Int = 0, napCount: Int = 0,
+            sleepCount: Int = 0, averageMinutes: Double? = nil
+        ) {
+            self.date = date
+            self.blocks = blocks
+            self.nightMinutes = nightMinutes
+            self.napMinutes = napMinutes
+            self.napCount = napCount
+            self.sleepCount = sleepCount
+            self.averageMinutes = averageMinutes
+        }
     }
 
     public struct NightSummary: Equatable, Sendable {

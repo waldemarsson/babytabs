@@ -46,6 +46,8 @@ nonisolated enum Theme {
         // Direction D's per-kind colors: C′'s hues, desaturated to sit on the grey surfaces
         // (`ios/Mockups/BabyTabsMockups/DirectionD.swift`, `soft`).
         static let sleep = Color(hex: 0x8f94f0)
+        /// Night sleep on the Sleep charts: a deeper shade of `sleep`, so night and naps read apart.
+        static let sleepNight = Color(hex: 0x5c61c4)
         static let breastfeed = Color(hex: 0xf29e61)
         static let bottle = Color(hex: 0xebc46b)
         static let diaper = Color(hex: 0x61c4c2)

@@ -1,3 +1,4 @@
+import BabyTabsCore
 import Testing
 
 @testable import BabyTabs
@@ -40,5 +41,45 @@ private let sv = TodayFormat(language: "sv")
 
     @Test func savedWeightLine() {
         #expect(en.savedWeight(4100) == "4 100 g · just now")
+    }
+
+    // MARK: Sleep charts (SWF-70)
+
+    private let day = SleepPatternStats.Day(
+        date: "2026-12-05", nightMinutes: 590, napMinutes: 210, napCount: 3, sleepCount: 5)
+
+    @Test func patternDayDetailIsDateTotalAndSplit() {
+        #expect(en.patternDayDetail(day) == "Dec 5 · 13h 20m · 9h\u{00A0}50m night · 3 naps 3h\u{00A0}30m")
+        let svDate = ChartDate.short("2026-12-05", language: "sv")
+        #expect(
+            sv.patternDayDetail(day)
+                == "\(svDate) · 13 h 20 min · 9\u{00A0}h\u{00A0}50\u{00A0}min natt · 3 tupplurar 3\u{00A0}h\u{00A0}30\u{00A0}min"
+        )
+        #expect(en.patternDayDetail(SleepPatternStats.Day(date: "2026-12-05")) == "Dec 5 · nothing logged")
+        #expect(sv.patternDayDetail(SleepPatternStats.Day(date: "2026-12-05")) == "\(svDate) · inget loggat")
+    }
+
+    @Test func todaySoFarReusesTheSleepRowMeta() {
+        let today = SleepPatternStats.Day(
+            date: "2026-12-05", nightMinutes: 370, napMinutes: 60, napCount: 2, sleepCount: 3)
+        #expect(en.todaySoFar(today) == "Today so far: 6h\u{00A0}10m night · 2 naps 1h")
+        #expect(sv.todaySoFar(today) == "Hittills i dag: 6\u{00A0}h\u{00A0}10\u{00A0}min natt · 2 tupplurar 1\u{00A0}h")
+        #expect(en.todaySoFar(SleepPatternStats.Day(date: "2026-12-05")) == nil)
+    }
+
+    @Test func kpiCopy() {
+        let typical = SleepPatternStats.TypicalRange(low: 14, high: 17)
+        #expect(en.lastDays(14) == "Last 14 days")
+        #expect(sv.lastDays(14) == "Senaste 14 dagarna")
+        #expect(en.typicalHours(typical) == "typical 14–17h")
+        #expect(sv.typicalHours(typical) == "typiskt 14–17 h")
+        #expect(en.typicalLegend(typical) == "Typical 14–17h")
+        #expect(sv.typicalLegend(typical) == "Typiskt 14–17 h")
+        #expect(en.napsShare(minutes: 68, percent: 89) == "naps 1h 08m · 89%")
+        #expect(sv.napsShare(minutes: 68, percent: 89) == "tupplurar 1 h 08 min · 89\u{00A0}%")
+        #expect(en.wakingsPerNight(1) == "1.0")
+        #expect(sv.wakingsPerNight(1.26) == "1,3")
+        #expect(TodayFormat.clockMinute(19 * 60 + 30) == "19:30")
+        #expect(TodayFormat.clockMinute(5) == "00:05")
     }
 }

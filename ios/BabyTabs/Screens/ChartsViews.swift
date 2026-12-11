@@ -20,7 +20,9 @@ struct ChartsView: View {
         self.store = store
         self.format = format
         self.baby = baby
-        _model = State(initialValue: ChartsModel(session: store.session, babyId: baby.id, birthDate: baby.birthDate))
+        _model = State(
+            initialValue: ChartsModel(
+                session: store.session, babyId: baby.id, birthDate: baby.birthDate, clock: AppClock.now))
     }
 
     var body: some View {
@@ -38,14 +40,7 @@ struct ChartsView: View {
                         emptySubtitle: "Completed sessions in this range will show up here as a daily chart.",
                         yAxis: .minutes, yLabel: format.minutesTick
                     )
-                case .sleep:
-                    HistoryCard(
-                        model: model, tab: .sleep, format: format, title: "Sleep", tint: EventKind.sleep.tint,
-                        chartLabel: "Sleep per day", error: "Could not load the sleep history.",
-                        emptyTitle: "No sleep logged yet",
-                        emptySubtitle: "Completed sleeps in this range will show up here as a daily chart.",
-                        yAxis: .hours, yLabel: format.hourTick
-                    )
+                case .sleep: SleepTab(model: model, format: format)
                 }
             }
             .padding(.horizontal, 16)
@@ -265,54 +260,13 @@ private struct HistoryCard: View {
             Text(title)
                 .font(.headline)
                 .foregroundStyle(Theme.Colors.textPrimary)
-            Picker(
+            HistoryRangePicker(
                 selection: Binding(
-                    get: { model.range(tab) }, set: { days in Task { await model.selectRange(days, for: tab) } })
-            ) {
-                ForEach(HistoryDays.allCases, id: \.self) { days in
-                    Group {
-                        switch days {
-                        case .seven: Text("7 days")
-                        case .thirty: Text("30 days")
-                        case .ninety: Text("90 days")
-                        }
-                    }
-                    .tag(days)
-                    .accessibilityIdentifier("range-\(days.rawValue)")
-                }
-            } label: {
-                Text("Range")
-            }
-            .pickerStyle(.segmented)
+                    get: { model.range(tab) }, set: { days in Task { await model.selectRange(days, for: tab) } }))
             switch model.history(tab) {
-            case .loading:
-                HStack(spacing: 8) {
-                    ProgressView().tint(Theme.Colors.sage)
-                    Text("Loading…")
-                }
-                .font(Theme.Fonts.secondary)
-                .foregroundStyle(Theme.Colors.textSecondary)
-                .frame(maxWidth: .infinity)
-                .padding(.vertical, 24)
-            case .failed:
-                Text(error)
-                    .font(Theme.Fonts.caption)
-                    .foregroundStyle(Theme.Colors.danger)
-                    .accessibilityIdentifier("historyError")
-            case .empty:
-                VStack(spacing: 4) {
-                    Text(emptyTitle)
-                        .font(Theme.Fonts.cardTitle)
-                        .foregroundStyle(Theme.Colors.textPrimary)
-                    Text(emptySubtitle)
-                        .font(Theme.Fonts.secondary)
-                        .foregroundStyle(Theme.Colors.textSecondary)
-                }
-                .multilineTextAlignment(.center)
-                .frame(maxWidth: .infinity)
-                .padding(.vertical, 22)
-                .accessibilityElement(children: .combine)
-                .accessibilityIdentifier("historyEmpty")
+            case .loading: HistoryLoading()
+            case .failed: HistoryError(text: error)
+            case .empty: HistoryEmpty(title: emptyTitle, subtitle: emptySubtitle)
             case .ready(let days):
                 DailyDurationChart(
                     scale: DailyDurationChartScale(days: days, language: format.language, yAxis: yAxis), tint: tint,
@@ -385,6 +339,445 @@ private struct DailyDurationChart: View {
                 .accessibilityIdentifier("barDetail")
         }
         .onChange(of: scale) { selected = nil }
+    }
+}
+
+private struct HistoryRangePicker: View {
+    @Binding var selection: HistoryDays
+
+    var body: some View {
+        Picker(selection: $selection) {
+            ForEach(HistoryDays.allCases, id: \.self) { days in
+                Group {
+                    switch days {
+                    case .seven: Text("7 days")
+                    case .thirty: Text("30 days")
+                    case .ninety: Text("90 days")
+                    }
+                }
+                .tag(days)
+                .accessibilityIdentifier("range-\(days.rawValue)")
+            }
+        } label: {
+            Text("Range")
+        }
+        .pickerStyle(.segmented)
+    }
+}
+
+private struct HistoryLoading: View {
+    var body: some View {
+        HStack(spacing: 8) {
+            ProgressView().tint(Theme.Colors.sage)
+            Text("Loading…")
+        }
+        .font(Theme.Fonts.secondary)
+        .foregroundStyle(Theme.Colors.textSecondary)
+        .frame(maxWidth: .infinity)
+        .padding(.vertical, 24)
+    }
+}
+
+private struct HistoryError: View {
+    let text: LocalizedStringKey
+
+    var body: some View {
+        Text(text)
+            .font(Theme.Fonts.caption)
+            .foregroundStyle(Theme.Colors.danger)
+            .accessibilityIdentifier("historyError")
+    }
+}
+
+private struct HistoryEmpty: View {
+    let title: LocalizedStringKey
+    let subtitle: LocalizedStringKey
+
+    var body: some View {
+        VStack(spacing: 4) {
+            Text(title)
+                .font(Theme.Fonts.cardTitle)
+                .foregroundStyle(Theme.Colors.textPrimary)
+            Text(subtitle)
+                .font(Theme.Fonts.secondary)
+                .foregroundStyle(Theme.Colors.textSecondary)
+        }
+        .multilineTextAlignment(.center)
+        .frame(maxWidth: .infinity)
+        .padding(.vertical, 22)
+        .accessibilityElement(children: .combine)
+        .accessibilityIdentifier("historyEmpty")
+    }
+}
+
+// MARK: Sleep (SWF-70)
+
+/// The Sleep tab: when the baby sleeps (pattern), the range's averages (KPIs), and night vs naps
+/// per day (totals).
+private struct SleepTab: View {
+    let model: ChartsModel
+    let format: TodayFormat
+
+    var body: some View {
+        card("Sleep pattern") {
+            Picker(
+                selection: Binding(
+                    get: { model.patternRange }, set: { days in Task { await model.selectPatternRange(days) } })
+            ) {
+                ForEach(SleepPatternDays.allCases, id: \.self) { days in
+                    Group {
+                        switch days {
+                        case .seven: Text("7 days")
+                        case .fourteen: Text("14 days")
+                        case .thirty: Text("30 days")
+                        }
+                    }
+                    .tag(days)
+                    .accessibilityIdentifier("patternRange-\(days.rawValue)")
+                }
+            } label: {
+                Text("Range")
+            }
+            .pickerStyle(.segmented)
+            state(.pattern) { SleepPatternChart(stats: $0, format: format) }
+        }
+        if case .ready(let stats) = model.sleepStats(.pattern), let summary = stats.summary {
+            SleepKPIStrip(summary: summary, typical: stats.typical, days: model.patternRange.rawValue, format: format)
+        }
+        card("Night and naps per day") {
+            HistoryRangePicker(
+                selection: Binding(
+                    get: { model.range(.sleep) }, set: { days in Task { await model.selectRange(days, for: .sleep) } }))
+            state(.totals) { SleepTotalsChart(stats: $0, format: format) }
+        }
+    }
+
+    private func card<Content: View>(_ title: LocalizedStringKey, @ViewBuilder content: () -> Content) -> some View {
+        VStack(alignment: .leading, spacing: 12) {
+            Text(title)
+                .font(.headline)
+                .foregroundStyle(Theme.Colors.textPrimary)
+            content()
+        }
+        .padding(16)
+        .background(Theme.Colors.surface, in: .rect(cornerRadius: Theme.Radius.card))
+    }
+
+    @ViewBuilder
+    private func state<Content: View>(
+        _ chart: ChartsModel.SleepChart, @ViewBuilder ready: (SleepPatternStats) -> Content
+    ) -> some View {
+        switch model.sleepStats(chart) {
+        case .loading: HistoryLoading()
+        case .failed: HistoryError(text: "Could not load the sleep history.")
+        case .empty:
+            HistoryEmpty(
+                title: "No sleep logged yet",
+                subtitle: "Completed sleeps in this range will show up here as a daily chart.")
+        case .ready(let stats): ready(stats)
+        }
+    }
+}
+
+private struct LegendSwatch: View {
+    let color: Color
+    let label: Text
+    var line = false
+
+    var body: some View {
+        HStack(spacing: 4) {
+            if line {
+                Capsule().fill(color).frame(width: 14, height: 2)
+            } else {
+                RoundedRectangle(cornerRadius: 2).fill(color).frame(width: 12, height: 9)
+            }
+            label
+                .font(Theme.Fonts.caption)
+                .foregroundStyle(Theme.Colors.textSecondary)
+        }
+    }
+}
+
+/// Legend items in a row, or stacked when a row doesn't fit (Swedish, large text).
+private struct Legend<Content: View>: View {
+    @ViewBuilder let content: () -> Content
+
+    var body: some View {
+        ViewThatFits(in: .horizontal) {
+            HStack(spacing: 12) { content() }
+            VStack(alignment: .leading, spacing: 4) { content() }
+        }
+    }
+}
+
+/// One row per day, today at the bottom; every completed sleep at its time of day. A tap shows
+/// that day's split under the chart; a second tap on it, or a tap outside the rows, clears it.
+private struct SleepPatternChart: View {
+    let stats: SleepPatternStats
+    let format: TodayFormat
+
+    @State private var selected: String?
+
+    private struct Cell: Identifiable {
+        let id: Int
+        /// Rows count up from today at the bottom.
+        let row: Int
+        let block: SleepPatternStats.Block
+    }
+
+    var body: some View {
+        let days = stats.days
+        let cells = days.enumerated().flatMap { i, day in
+            day.blocks.enumerated().map { j, block in Cell(id: i * 1000 + j, row: days.count - 1 - i, block: block) }
+        }
+        let labelledRows = WeightChartScale.thinned(days.count, max: 8).map { days.count - 1 - $0 }
+        let selectedRow = days.firstIndex { $0.date == selected }.map { days.count - 1 - $0 }
+        VStack(alignment: .leading, spacing: 8) {
+            Chart {
+                if let selectedRow {
+                    RectangleMark(
+                        xStart: .value("Start", 0.0), xEnd: .value("End", 24.0),
+                        yStart: .value("Row", Double(selectedRow) - 0.5), yEnd: .value("Row", Double(selectedRow) + 0.5)
+                    )
+                    .foregroundStyle(Theme.Colors.surfaceAlt)
+                }
+                ForEach(cells) { cell in
+                    RectangleMark(
+                        xStart: .value("Start", cell.block.startHour), xEnd: .value("End", cell.block.endHour),
+                        yStart: .value("Row", Double(cell.row) - 0.36), yEnd: .value("Row", Double(cell.row) + 0.36)
+                    )
+                    .foregroundStyle(cell.block.isNight ? Theme.Colors.sleepNight : Theme.Colors.sleep)
+                    .clipShape(.rect(cornerRadius: 2))
+                }
+            }
+            .chartXScale(domain: 0...24)
+            .chartYScale(domain: -0.5...(Double(days.count) - 0.5))
+            .chartXAxis {
+                AxisMarks(values: [0, 6, 12, 18, 24]) { value in
+                    AxisGridLine(stroke: StrokeStyle(lineWidth: 1)).foregroundStyle(Theme.Colors.divider)
+                    AxisValueLabel {
+                        if let hour = value.as(Int.self) {
+                            Text(verbatim: String(format: "%02d", hour)).axisLabel()
+                        }
+                    }
+                }
+            }
+            .chartYAxis {
+                AxisMarks(position: .leading, values: labelledRows) { value in
+                    AxisValueLabel {
+                        if let row = value.as(Int.self), days.indices.contains(days.count - 1 - row) {
+                            Text(verbatim: ChartDate.short(days[days.count - 1 - row].date, language: format.language))
+                                .axisLabel().fixedSize()
+                        }
+                    }
+                }
+            }
+            .chartOverlay { proxy in
+                GeometryReader { geometry in
+                    Rectangle().fill(.clear).contentShape(.rect)
+                        .onTapGesture { location in
+                            guard let plot = proxy.plotFrame,
+                                let y = proxy.value(atY: location.y - geometry[plot].origin.y, as: Double.self)
+                            else { return }
+                            let index = days.count - 1 - Int(y.rounded())
+                            let date = days.indices.contains(index) ? days[index].date : nil
+                            selected = date == selected ? nil : date
+                        }
+                }
+            }
+            .frame(height: max(200, CGFloat(days.count) * 12 + 40))
+            .accessibilityLabel(Text("Sleep pattern by time of day"))
+            .accessibilityIdentifier("sleepPatternChart")
+            Legend {
+                LegendSwatch(color: Theme.Colors.sleepNight, label: Text("Night"))
+                LegendSwatch(color: Theme.Colors.sleep, label: Text("Naps"))
+            }
+            Text(verbatim: days.first { $0.date == selected }.map(format.patternDayDetail) ?? " ")
+                .font(Theme.Fonts.caption)
+                .foregroundStyle(Theme.Colors.textSecondary)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .accessibilityIdentifier("patternDetail")
+        }
+        .onChange(of: stats) { selected = nil }
+    }
+}
+
+/// "Last N days": six tiles over the range's completed, logged days.
+private struct SleepKPIStrip: View {
+    let summary: SleepPatternStats.Summary
+    let typical: SleepPatternStats.TypicalRange
+    let days: Int
+    let format: TodayFormat
+
+    @Environment(\.dynamicTypeSize) private var typeSize
+
+    private struct Tile {
+        let label: LocalizedStringKey
+        let value: String
+        let detail: Text
+    }
+
+    var body: some View {
+        let nights = summary.nights
+        let tiles = [
+            Tile(
+                label: "24h average", value: duration(summary.averageTotalMinutes),
+                detail: Text(verbatim: format.typicalHours(typical))),
+            Tile(
+                label: "Night", value: duration(summary.averageNightMinutes),
+                detail: Text(
+                    verbatim: format.napsShare(minutes: summary.averageNapMinutes, percent: summary.nightSharePercent))),
+            Tile(
+                label: "Wakings", value: nights.map { format.wakingsPerNight($0.wakingsPerNight) } ?? "—",
+                detail: Text("per night")),
+            Tile(
+                label: "Longest", value: nights.map { duration($0.longestStretchMinutes) } ?? "—",
+                detail: Text("overnight stretch")),
+            Tile(
+                label: "Bedtime", value: nights.map { TodayFormat.clockMinute($0.medianBedtimeMinute) } ?? "—",
+                detail: Text("median")),
+            Tile(
+                label: "Morning", value: nights.map { TodayFormat.clockMinute($0.medianWakeMinute) } ?? "—",
+                detail: Text("median wake")),
+        ]
+        // Three across; two at accessibility sizes, so values wrap instead of truncating.
+        let columns = typeSize.isAccessibilitySize ? 2 : 3
+        VStack(alignment: .leading, spacing: 8) {
+            Text(verbatim: format.lastDays(days))
+                .font(.footnote.weight(.semibold))
+                .foregroundStyle(Theme.Colors.textSecondary)
+            Grid(horizontalSpacing: 8, verticalSpacing: 8) {
+                ForEach(Array(stride(from: 0, to: tiles.count, by: columns)), id: \.self) { start in
+                    GridRow {
+                        ForEach(start..<min(start + columns, tiles.count), id: \.self) { tile(tiles[$0]) }
+                    }
+                }
+            }
+        }
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("sleepKpis")
+    }
+
+    private func duration(_ minutes: Int) -> String { format.duration(Double(minutes) * 60) }
+
+    private func tile(_ tile: Tile) -> some View {
+        VStack(alignment: .leading, spacing: 1) {
+            Text(tile.label)
+                .font(Theme.Fonts.caption)
+                .foregroundStyle(Theme.Colors.textSecondary)
+            Text(verbatim: tile.value)
+                .font(.subheadline.weight(.bold))
+                .monospacedDigit()
+                .foregroundStyle(Theme.Colors.sleep)
+            tile.detail
+                .font(.caption2)
+                .foregroundStyle(Theme.Colors.textTertiary)
+        }
+        .fixedSize(horizontal: false, vertical: true)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(.horizontal, 10)
+        .padding(.vertical, 8)
+        .frame(maxHeight: .infinity, alignment: .top)
+        .background(Theme.Colors.surfaceAlt, in: .rect(cornerRadius: 16))
+        .accessibilityElement(children: .combine)
+    }
+}
+
+/// Night and nap minutes stacked per day, the trailing 7-day average and the age-typical band.
+private struct SleepTotalsChart: View {
+    let stats: SleepPatternStats
+    let format: TodayFormat
+
+    @State private var selected: String?
+
+    var body: some View {
+        let days = stats.days
+        let low = Double(stats.typical.low * 60)
+        let high = Double(stats.typical.high * 60)
+        // The axis must also reach the band's top; only its ticks and labels are used.
+        let scale = DailyDurationChartScale(
+            days: days.map { DailyDuration(date: $0.date, totalMinutes: max($0.totalMinutes, Int(high))) },
+            language: format.language, yAxis: .hours)
+        let averages = days.compactMap { day in day.averageMinutes.map { (date: day.date, minutes: $0) } }
+        VStack(alignment: .leading, spacing: 8) {
+            Chart {
+                RectangleMark(yStart: .value("Typical low", low), yEnd: .value("Typical high", high))
+                    .foregroundStyle(Theme.Colors.sage.opacity(0.1))
+                ForEach(days) { day in
+                    BarMark(
+                        x: .value("Day", day.date), yStart: .value("Minutes", 0),
+                        yEnd: .value("Minutes", day.nightMinutes), width: .ratio(0.7)
+                    )
+                    .foregroundStyle(Theme.Colors.sleepNight)
+                    .accessibilityLabel(Text(verbatim: format.patternDayDetail(day)))
+                    BarMark(
+                        x: .value("Day", day.date), yStart: .value("Minutes", day.nightMinutes),
+                        yEnd: .value("Minutes", day.totalMinutes), width: .ratio(0.7)
+                    )
+                    .foregroundStyle(Theme.Colors.sleep)
+                    .accessibilityHidden(true)
+                }
+                ForEach(averages, id: \.date) { point in
+                    LineMark(x: .value("Day", point.date), y: .value("Average", point.minutes))
+                        .foregroundStyle(Theme.Colors.textPrimary.opacity(0.8))
+                        .lineStyle(StrokeStyle(lineWidth: 2))
+                        .interpolationMethod(.monotone)
+                        .accessibilityHidden(true)
+                }
+            }
+            .chartXScale(domain: days.map(\.date))
+            .chartYScale(domain: 0...scale.yMax)
+            .chartXAxis {
+                AxisMarks(values: scale.xTicks.map(\.date)) { value in
+                    AxisValueLabel(collisionResolution: .disabled) {
+                        if let date = value.as(String.self), let tick = scale.xTicks.first(where: { $0.date == date }) {
+                            Text(verbatim: tick.label).axisLabel().fixedSize()
+                        }
+                    }
+                }
+            }
+            .chartYAxis {
+                AxisMarks(position: .leading, values: scale.yTicks) { value in
+                    AxisGridLine(stroke: StrokeStyle(lineWidth: 1)).foregroundStyle(Theme.Colors.divider)
+                    AxisValueLabel {
+                        if let minutes = value.as(Double.self) {
+                            Text(verbatim: format.hourTick(minutes)).axisLabel()
+                        }
+                    }
+                }
+            }
+            .chartOverlay { proxy in
+                GeometryReader { geometry in
+                    Rectangle().fill(.clear).contentShape(.rect)
+                        .onTapGesture { location in
+                            guard let plot = proxy.plotFrame else { return }
+                            selected = proxy.value(atX: location.x - geometry[plot].origin.x, as: String.self)
+                        }
+                }
+            }
+            .frame(height: 200)
+            .accessibilityLabel(Text("Sleep per day"))
+            .accessibilityIdentifier("historyChart")
+            Text(verbatim: days.first { $0.date == selected }.map(format.patternDayDetail) ?? " ")
+                .font(Theme.Fonts.caption)
+                .foregroundStyle(Theme.Colors.textSecondary)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .accessibilityIdentifier("barDetail")
+            Legend {
+                LegendSwatch(color: Theme.Colors.sleepNight, label: Text("Night"))
+                LegendSwatch(color: Theme.Colors.sleep, label: Text("Naps"))
+                LegendSwatch(color: Theme.Colors.textPrimary.opacity(0.8), label: Text("7-day average"), line: true)
+                LegendSwatch(
+                    color: Theme.Colors.sage.opacity(0.25), label: Text(verbatim: format.typicalLegend(stats.typical)))
+            }
+            if let today = days.last.flatMap(format.todaySoFar) {
+                Text(verbatim: today)
+                    .font(Theme.Fonts.caption)
+                    .foregroundStyle(Theme.Colors.textSecondary)
+                    .accessibilityIdentifier("sleepTodaySoFar")
+            }
+        }
+        .onChange(of: stats) { selected = nil }
     }
 }
 

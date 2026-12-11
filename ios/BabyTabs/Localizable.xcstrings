@@ -113,6 +113,22 @@
         }
       }
     },
+    "%@ · %@ · %@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ · %2$@ · %3$@"
+          }
+        },
+        "sv": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ · %2$@ · %3$@"
+          }
+        }
+      }
+    },
     "%@ · %@ · %@%lld/%@%lld": {
       "localizations": {
         "en": {
@@ -205,6 +221,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "%1$@ · nattsömn, %2$@"
+          }
+        }
+      }
+    },
+    "%@ · nothing logged": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ · nothing logged"
+          }
+        },
+        "sv": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ · inget loggat"
           }
         }
       }
@@ -673,6 +705,38 @@
         }
       }
     },
+    "14 days": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "14 days"
+          }
+        },
+        "sv": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "14 dagar"
+          }
+        }
+      }
+    },
+    "24h average": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "24h average"
+          }
+        },
+        "sv": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Per dygn"
+          }
+        }
+      }
+    },
     "30 days": {
       "localizations": {
         "en": {
@@ -701,6 +765,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "7 dagar"
+          }
+        }
+      }
+    },
+    "7-day average": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "7-day average"
+          }
+        },
+        "sv": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "7-dagarssnitt"
           }
         }
       }
@@ -3121,6 +3201,22 @@
         }
       }
     },
+    "Last %lld days": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Last %lld days"
+          }
+        },
+        "sv": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Senaste %lld dagarna"
+          }
+        }
+      }
+    },
     "Later after a long nap": {
       "localizations": {
         "en": {
@@ -3473,6 +3569,22 @@
         }
       }
     },
+    "Longest": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Longest"
+          }
+        },
+        "sv": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Längsta"
+          }
+        }
+      }
+    },
     "Low": {
       "localizations": {
         "en": {
@@ -3549,6 +3661,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "Missad igår"
+          }
+        }
+      }
+    },
+    "Morning": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Morning"
+          }
+        },
+        "sv": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Morgon"
           }
         }
       }
@@ -3633,6 +3761,22 @@
         }
       }
     },
+    "Naps": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Naps"
+          }
+        },
+        "sv": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tupplurar"
+          }
+        }
+      }
+    },
     "New": {
       "localizations": {
         "en": {
@@ -3709,6 +3853,38 @@
           "stringUnit": {
             "state": "translated",
             "value": "Nästa tupplur"
+          }
+        }
+      }
+    },
+    "Night": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Night"
+          }
+        },
+        "sv": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Natt"
+          }
+        }
+      }
+    },
+    "Night and naps per day": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Night and naps per day"
+          }
+        },
+        "sv": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Natt och tupplurar per dygn"
           }
         }
       }
@@ -4721,6 +4897,38 @@
         }
       }
     },
+    "Sleep pattern": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sleep pattern"
+          }
+        },
+        "sv": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sömnmönster"
+          }
+        }
+      }
+    },
+    "Sleep pattern by time of day": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sleep pattern by time of day"
+          }
+        },
+        "sv": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sömnmönster per tid på dygnet"
+          }
+        }
+      }
+    },
     "Sleep per day": {
       "localizations": {
         "en": {
@@ -5425,6 +5633,38 @@
         }
       }
     },
+    "Today so far": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Today so far"
+          }
+        },
+        "sv": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hittills i dag"
+          }
+        }
+      }
+    },
+    "Today so far: %@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Today so far: %@"
+          }
+        },
+        "sv": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hittills i dag: %@"
+          }
+        }
+      }
+    },
     "Today, %@": {
       "localizations": {
         "en": {
@@ -5553,6 +5793,22 @@
         }
       }
     },
+    "Typical %lld–%lldh": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Typical %1$lld–%2$lldh"
+          }
+        },
+        "sv": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Typiskt %1$lld–%2$lld h"
+          }
+        }
+      }
+    },
     "Ultra-Dim Night Mode": {
       "localizations": {
         "en": {
@@ -5645,6 +5901,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "Påminnelse om D-vitamin"
+          }
+        }
+      }
+    },
+    "Wakings": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Wakings"
+          }
+        },
+        "sv": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Uppvak"
           }
         }
       }
@@ -8801,6 +9073,54 @@
         }
       }
     },
+    "median": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "median"
+          }
+        },
+        "sv": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "median"
+          }
+        }
+      }
+    },
+    "median wake": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "median wake"
+          }
+        },
+        "sv": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "median uppvaknande"
+          }
+        }
+      }
+    },
+    "naps %@ · %lld%%": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "naps %1$@ · %2$lld%%"
+          }
+        },
+        "sv": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "tupplurar %1$@ · %2$lld %%"
+          }
+        }
+      }
+    },
     "night": {
       "localizations": {
         "en": {
@@ -8817,6 +9137,38 @@
         }
       }
     },
+    "overnight stretch": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "overnight stretch"
+          }
+        },
+        "sv": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "sömn på natten"
+          }
+        }
+      }
+    },
+    "per night": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "per night"
+          }
+        },
+        "sv": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "per natt"
+          }
+        }
+      }
+    },
     "prev. day": {
       "localizations": {
         "en": {
@@ -8829,6 +9181,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "dagen innan"
+          }
+        }
+      }
+    },
+    "typical %lld–%lldh": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "typical %1$lld–%2$lldh"
+          }
+        },
+        "sv": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "typiskt %1$lld–%2$lld h"
           }
         }
       }
