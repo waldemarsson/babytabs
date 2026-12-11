@@ -5,6 +5,8 @@ import SwiftUI
 struct SleepPlanSheet: View {
     let prediction: SleepPrediction
     let format: TodayFormat
+    /// Today's sleep so far, from the Today screen; its night/nap split shows once there is any.
+    var todaySleep: DailyTotals?
     let done: () -> Void
 
     var body: some View {
@@ -20,6 +22,20 @@ struct SleepPlanSheet: View {
                 ForEach(format.sleepPlanLines(prediction), id: \.id) { row($0) }
             }
             .background(Theme.Colors.surfaceAlt, in: .rect(cornerRadius: 16))
+
+            if let split = format.sleepPlanTodaySplit(todaySleep) {
+                HStack(alignment: .firstTextBaseline) {
+                    Text("Today so far").font(Theme.Fonts.caption).foregroundStyle(Theme.Colors.textSecondary)
+                    Spacer()
+                    Text(verbatim: split)
+                        .font(Theme.Fonts.caption)
+                        .foregroundStyle(Theme.Colors.textPrimary)
+                        .multilineTextAlignment(.trailing)
+                }
+                .padding(.horizontal, 12)
+                .accessibilityElement(children: .combine)
+                .accessibilityIdentifier("sleepPlanTodaySplit")
+            }
 
             HStack(spacing: 0) {
                 stat("Confidence", format.confidence(prediction.confidence), id: "sleepPlanConfidence")

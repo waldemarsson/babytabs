@@ -8,8 +8,9 @@ enum LocalSeed {
     static let resetStoreArg = "-babytabs-reset-store"
     static let seedSampleArg = "-babytabs-seed-sample"
     static let seedEmptyBabyArg = "-babytabs-seed-empty-baby"
-    /// `-babytabs-seed-sleep-history <awake|asleep|pastWindow|evening|nightWaking|twoBabies>`: three weeks of regular
-    /// sleep plus today's logs for one nap-prediction state. Pair with `-babytabs-now`.
+    /// `-babytabs-seed-sleep-history <awake|asleep|pastWindow|evening|nightWaking|twoBabies|pattern>`:
+    /// three weeks of regular sleep (`pattern`: five irregular ones) plus today's logs for one
+    /// nap-prediction state. Pair with `-babytabs-now`.
     static let seedSleepHistoryArg = "-babytabs-seed-sleep-history"
 
     static func applyLaunchArguments(
@@ -89,19 +90,35 @@ enum LocalSeed {
                 ))
         }
         let naps = [(9 * 60, 10 * 60 + 15), (12 * 60 + 45, 14 * 60), (16 * 60 + 30, 17 * 60)]
-        for offset in stride(from: 21, through: 1, by: -1) {
+        // pattern (Sleep charts, SWF-70): five weeks, bedtimes that drift, nights split by one or two
+        // logged wakings, and nothing at all on the day 9 days back.
+        let pattern = scenario == "pattern"
+        for offset in stride(from: pattern ? 35 : 21, through: 1, by: -1) {
+            if pattern && offset == 9 { continue }
             guard let day = try? AppTimeZone.addDays(-offset, to: today),
                 let next = try? AppTimeZone.addDays(1, to: day),
-                let bed = at(day, 19 * 60 + 30),
+                let bed = at(day, 19 * 60 + 30 + (pattern ? offset * 17 % 50 - 25 : 0)),
                 // nightWaking: last night's sleep ended at 02:00 (run it with a clock after that).
-                let wake = at(next, offset == 1 && scenario == "nightWaking" ? 2 * 60 : 6 * 60 + 30)
+                let wake = at(
+                    next,
+                    offset == 1 && scenario == "nightWaking" ? 2 * 60 : 6 * 60 + 30 - (pattern ? offset % 4 * 10 : 0))
             else { continue }
             for nap in naps { sleep(day, nap.0, nap.1) }
-            store.context.insert(
-                StoredEvent(
-                    babyId: baby.id, type: LocalEventType.sleep.rawValue, startTime: bed, endTime: wake,
-                    createdAt: bed, updatedAt: wake, loggedByName: "Alex", dataJSON: "{}"
-                ))
+            if pattern && offset == 10 { continue }
+            var pieces = [(bed, wake)]
+            if pattern, offset % 2 == 0, let up = at(next, 40), let down = at(next, 60) {
+                pieces = [(bed, up), (down, wake)]
+                if offset % 3 == 0, let up2 = at(next, 3 * 60 + 30), let down2 = at(next, 3 * 60 + 50) {
+                    pieces = [(bed, up), (down, up2), (down2, wake)]
+                }
+            }
+            for (start, end) in pieces {
+                store.context.insert(
+                    StoredEvent(
+                        babyId: baby.id, type: LocalEventType.sleep.rawValue, startTime: start, endTime: end,
+                        createdAt: start, updatedAt: end, loggedByName: "Alex", dataJSON: "{}"
+                    ))
+            }
         }
         switch scenario {
         case "asleep": sleep(today, 9 * 60, nil)

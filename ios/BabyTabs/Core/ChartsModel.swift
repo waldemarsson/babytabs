@@ -22,16 +22,29 @@ final class ChartsModel {
         case failed
     }
 
+    /// The Sleep tab's two charts (SWF-70): the pattern raster and the daily totals.
+    enum SleepChart: Hashable { case pattern, totals }
+
+    enum SleepStats: Equatable {
+        case loading
+        case ready(SleepPatternStats)
+        /// Nothing logged in range.
+        case empty
+        case failed
+    }
+
     var tab = Tab.weight
     private(set) var weights = Weights.loading
 
     @ObservationIgnored let session: AppSession
     @ObservationIgnored let babyId: UUID
+    @ObservationIgnored private let birthDate: String
     @ObservationIgnored private let clock: @Sendable () -> Date
 
-    init(session: AppSession, babyId: UUID, clock: @escaping @Sendable () -> Date = Date.init) {
+    init(session: AppSession, babyId: UUID, birthDate: String, clock: @escaping @Sendable () -> Date = Date.init) {
         self.session = session
         self.babyId = babyId
+        self.birthDate = birthDate
         self.clock = clock
     }
 
@@ -39,6 +52,16 @@ final class ChartsModel {
     func range(_ tab: Tab) -> HistoryDays { ranges[tab] ?? .thirty }
 
     func history(_ tab: Tab) -> History { histories[tab] ?? .loading }
+
+    private(set) var patternRange = SleepPatternDays.fourteen
+
+    func sleepStats(_ chart: SleepChart) -> SleepStats { sleepStats[chart] ?? .loading }
+
+    func selectPatternRange(_ days: SleepPatternDays) async {
+        guard patternRange != days else { return }
+        patternRange = days
+        await loadSleep(.pattern)
+    }
 
     /// A reload keeps the list on screen until the answer arrives.
     func loadWeights() async {
@@ -51,18 +74,21 @@ final class ChartsModel {
 
     /// Only the latest request's answer is shown, so a slow earlier range can't replace a newer one.
     func loadHistory(_ tab: Tab) async {
-        guard tab != .weight else { return }
+        switch tab {
+        case .weight: return
+        case .sleep:
+            await loadSleep(.pattern)
+            await loadSleep(.totals)
+            return
+        case .breastfeeding: break
+        }
         let id = (requestIds[tab] ?? 0) + 1
         requestIds[tab] = id
         histories[tab] = .loading
         let endDate = AppTimeZone.appDateString(at: clock())
-        let days = range(tab)
         let result: History
         do throws(FlowError) {
-            let loaded =
-                tab == .sleep
-                ? try await session.sleepHistory(babyId: babyId, endDate: endDate, days: days)
-                : try await session.breastfeedingHistory(babyId: babyId, endDate: endDate, days: days)
+            let loaded = try await session.breastfeedingHistory(babyId: babyId, endDate: endDate, days: range(tab))
             result = loaded.allSatisfy { $0.totalMinutes == 0 } ? .empty : .ready(loaded)
         } catch {
             result = .failed
@@ -73,12 +99,36 @@ final class ChartsModel {
     func selectRange(_ days: HistoryDays, for tab: Tab) async {
         guard range(tab) != days else { return }
         ranges[tab] = days
-        await loadHistory(tab)
+        if tab == .sleep { await loadSleep(.totals) } else { await loadHistory(tab) }
+    }
+
+    /// Fetches 6 days before the range too, so its first days get a full 7-day average.
+    private func loadSleep(_ chart: SleepChart) async {
+        let id = (sleepRequestIds[chart] ?? 0) + 1
+        sleepRequestIds[chart] = id
+        sleepStats[chart] = .loading
+        let now = clock()
+        let endDate = AppTimeZone.appDateString(at: now)
+        let days = chart == .pattern ? patternRange.rawValue : range(.sleep).rawValue
+        let startDate = (try? AppTimeZone.addDays(-(days + 5), to: endDate)) ?? endDate
+        let result: SleepStats
+        do throws(FlowError) {
+            let sleeps = try await session.sleepIntervals(babyId: babyId, startDate: startDate, endDate: endDate)
+            let stats = SleepPatternStats(
+                sleeps: sleeps, endDate: endDate, days: days, now: now,
+                ageDays: max(0, LeapSchedule.daysBetween(birthDate, endDate) ?? 0))
+            result = stats.days.contains(where: \.isLogged) ? .ready(stats) : .empty
+        } catch {
+            result = .failed
+        }
+        if sleepRequestIds[chart] == id { sleepStats[chart] = result }
     }
 
     private var ranges: [Tab: HistoryDays] = [:]
     private var histories: [Tab: History] = [:]
+    private var sleepStats: [SleepChart: SleepStats] = [:]
     @ObservationIgnored private var requestIds: [Tab: Int] = [:]
+    @ObservationIgnored private var sleepRequestIds: [SleepChart: Int] = [:]
 }
 
 /// Edit and delete state for an existing weight entry.

@@ -104,8 +104,10 @@ struct TodayView: View {
         }
         .sheet(isPresented: $showingSleepPlan) {
             if let prediction = store.sleepPrediction {
-                SleepPlanSheet(prediction: prediction, format: format) { showingSleepPlan = false }
-                    .fittedSheet()
+                SleepPlanSheet(prediction: prediction, format: format, todaySleep: todaySleep) {
+                    showingSleepPlan = false
+                }
+                .fittedSheet()
             }
         }
         .deleteConfirmation(
@@ -352,6 +354,12 @@ struct TodayView: View {
         case .loaded(let model):
             loadedDay(model)
         }
+    }
+
+    /// Today's totals as the Sleep row computes them, for the Sleep plan's split line.
+    private var todaySleep: DailyTotals? {
+        guard store.followsToday, case .loaded(let model) = store.content else { return nil }
+        return TodayRules.buildDailyTotals(model.events, now: now, fetchedAt: model.fetchedAt)
     }
 
     @ViewBuilder

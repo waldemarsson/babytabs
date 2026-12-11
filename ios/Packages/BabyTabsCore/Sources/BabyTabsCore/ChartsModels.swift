@@ -37,6 +37,13 @@ public enum HistoryDays: Int, CaseIterable, Sendable {
     case ninety = 90
 }
 
+/// The Sleep pattern raster's range (SWF-70).
+public enum SleepPatternDays: Int, CaseIterable, Sendable {
+    case seven = 7
+    case fourteen = 14
+    case thirty = 30
+}
+
 /// Chart axis dates (PWA `formatAxisDate`/`formatShortDate`): a `yyyy-MM-dd` string read and
 /// formatted at UTC in the app language, so no device zone can shift the day.
 public enum ChartDate {

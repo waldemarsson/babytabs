@@ -556,6 +556,48 @@ nonisolated struct TodayFormat: Sendable {
     /// "Jul 1: 1h 05m", under a tapped bar.
     func barDetail(_ dateLabel: String, minutes: Int) -> String { t("\(dateLabel): \(duration(Double(minutes) * 60))") }
 
+    // MARK: Sleep charts (SWF-70)
+
+    /// "Dec 5 · 13h 20m · 9h 50m night · 3 naps 3h 30m", under a tapped pattern row.
+    func patternDayDetail(_ day: SleepPatternStats.Day) -> String {
+        let date = ChartDate.short(day.date, language: language)
+        guard day.isLogged else { return t("\(date) · nothing logged") }
+        return t("\(date) · \(duration(Double(day.totalMinutes) * 60)) · \(sleepMeta(Self.totals(day)))")
+    }
+
+    /// "Today so far: 6h 10m night · 2 naps 1h 0m"; nil before the first completed sleep.
+    func todaySoFar(_ day: SleepPatternStats.Day) -> String? {
+        day.isLogged ? t("Today so far: \(sleepMeta(Self.totals(day)))") : nil
+    }
+
+    private static func totals(_ day: SleepPatternStats.Day) -> DailyTotals {
+        DailyTotals(
+            sleepMinutes: day.totalMinutes, sleepCount: day.sleepCount, nightMinutes: day.nightMinutes,
+            napMinutes: day.napMinutes, napCount: day.napCount)
+    }
+
+    /// The Sleep plan's "Today so far" value: the Sleep row's meta, or nil before any sleep today.
+    func sleepPlanTodaySplit(_ totals: DailyTotals?) -> String? {
+        totals.flatMap { $0.sleepCount > 0 ? sleepMeta($0) : nil }
+    }
+
+    func lastDays(_ count: Int) -> String { t("Last \(count) days") }
+
+    func typicalHours(_ range: SleepPatternStats.TypicalRange) -> String { t("typical \(range.low)–\(range.high)h") }
+
+    func typicalLegend(_ range: SleepPatternStats.TypicalRange) -> String { t("Typical \(range.low)–\(range.high)h") }
+
+    func napsShare(minutes: Int, percent: Int) -> String {
+        t("naps \(duration(Double(minutes) * 60)) · \(percent)%")
+    }
+
+    func wakingsPerNight(_ value: Double) -> String {
+        value.formatted(.number.precision(.fractionLength(1)).locale(locale))
+    }
+
+    /// "19:30" from minutes after midnight.
+    static func clockMinute(_ minute: Int) -> String { String(format: "%02d:%02d", minute / 60 % 24, minute % 60) }
+
     func savedWeight(_ grams: Int) -> String { t("\(self.grams(grams)) · just now") }
 
     // MARK: Saved confirmations
