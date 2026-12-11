@@ -1,3 +1,4 @@
+import BabyTabsCore
 import SwiftUI
 
 /// The Development screen (PWA `routes/development/+page.svelte`): the selected baby's week notes

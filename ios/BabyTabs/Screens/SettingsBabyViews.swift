@@ -1,3 +1,4 @@
+import BabyTabsCore
 import SwiftUI
 
 /// The household's babies, each opening Edit baby, and "Add baby" (PWA

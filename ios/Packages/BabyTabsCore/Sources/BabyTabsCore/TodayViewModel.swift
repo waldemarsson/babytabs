@@ -144,6 +144,16 @@ public struct DailyTotals: Equatable, Sendable {
     public var bottleMl = 0
     /// Bottles and breastfeeds together.
     public var feedCount = 0
+
+    public init(
+        sleepMinutes: Int = 0, sleepCount: Int = 0, breastfeedMinutes: Int = 0, bottleMl: Int = 0, feedCount: Int = 0
+    ) {
+        self.sleepMinutes = sleepMinutes
+        self.sleepCount = sleepCount
+        self.breastfeedMinutes = breastfeedMinutes
+        self.bottleMl = bottleMl
+        self.feedCount = feedCount
+    }
 }
 
 /// Which of the Today screen's day blocks appear.

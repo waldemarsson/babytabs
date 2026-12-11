@@ -1,3 +1,4 @@
+import BabyTabsCore
 import Foundation
 
 /// The development copy in one UI language (PWA `leaps.*` and `development.*`), from the String

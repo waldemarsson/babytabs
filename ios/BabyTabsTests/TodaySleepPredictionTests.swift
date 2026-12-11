@@ -1,3 +1,4 @@
+import BabyTabsCore
 import Foundation
 import SwiftData
 import Synchronization

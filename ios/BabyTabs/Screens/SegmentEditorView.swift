@@ -1,3 +1,4 @@
+import BabyTabsCore
 import SwiftUI
 
 /// The breastfeed edit sheet's segment list (PWA `log/feed/breastfeed/[eventId]`): side, start and
