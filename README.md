@@ -84,7 +84,8 @@ simulators run unsigned with sync off (`-babytabs-disable-sync`).
 
 Today's nap prediction is computed on the device from the last 60 days of sleep logs
 (`ios/Packages/BabyTabsCore/Sources/BabyTabsCore/SleepPredictionEngine.swift`; the model and its
-sources are in its doc comments). To measure its accuracy on real history without committing it, point the opt-in
+sources are in its doc comments). Whether a sleep counts as night or a nap is decided in one place,
+`NightSleepRule.swift`, which the engine, Today's totals and the sleep confirmations share. To measure its accuracy on real history without committing it, point the opt-in
 backtest at a backup — the NAS JSON export or a read-only copy of the SQLite database — and run
 only that suite; it prints walk-forward nap-start error per baby next to two simple baselines:
 
