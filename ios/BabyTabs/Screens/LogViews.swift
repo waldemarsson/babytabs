@@ -13,6 +13,9 @@ struct SavedConfirmationView: View {
     var backLabel: LocalizedStringKey = "Back to Today"
     let backToToday: () -> Void
 
+    /// Flips on appear, for the save's success haptic.
+    @State private var shown = false
+
     var body: some View {
         VStack(spacing: 14) {
             Image(systemName: "checkmark")
@@ -38,6 +41,8 @@ struct SavedConfirmationView: View {
         .frame(maxWidth: .infinity)
         .padding(.vertical, 12)
         .navigationBarBackButtonHidden()
+        .onAppear { shown = true }
+        .sensoryFeedback(.success, trigger: shown)
         .task {
             // Leaving the screen cancels this, so "Back to Today" first never returns twice.
             try? await Task.sleep(for: Self.autoReturn)
@@ -136,6 +141,7 @@ struct RunningSleepView: View {
 
     @State private var model: RunningSleepModel
     @State private var now = Date()
+    @State private var chipTaps = 0
     @Environment(\.dismiss) private var dismiss
 
     init(store: TodayStore, format: TodayFormat) {
@@ -171,6 +177,8 @@ struct RunningSleepView: View {
                 now = Date()
             }
         }
+        .sensoryFeedback(.selection, trigger: chipTaps)
+        .sensoryFeedback(trigger: model.error) { _, error in error == nil ? nil : .error }
     }
 
     private func running(_ startedAt: Date) -> some View {
@@ -243,6 +251,7 @@ struct RunningSleepView: View {
         HStack(spacing: 8) {
             ForEach([5, 10, 15], id: \.self) { minutes in
                 Button {
+                    chipTaps += 1
                     Task { await model.backdate(minutes: minutes) }
                 } label: {
                     Text(verbatim: "-\(minutes)m")
@@ -415,6 +424,7 @@ struct PastSleepView: View {
             .disabled(model.pending)
             .accessibilityIdentifier("savePastSleepButton")
         }
+        .sensoryFeedback(trigger: model.error) { _, error in error == nil ? nil : .error }
     }
 
     private func timeRow(_ label: LocalizedStringKey, selection: Binding<Date>, id: String) -> some View {

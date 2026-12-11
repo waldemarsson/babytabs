@@ -165,6 +165,7 @@ struct TodayView: View {
                 }
             }
         }
+        .sensoryFeedback(trigger: store.sleepWrite) { _, write in write.failed ? .error : .success }
         .task { await store.start() }
         // The card's due date and marks, again whenever the baby or the tracking switch changes.
         .task(id: "\(store.selectedBabyId?.uuidString ?? "")-\(store.preferences?.trackDevelopment == true)") {
