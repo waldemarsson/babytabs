@@ -34,7 +34,7 @@ public enum BreastfeedAction: Sendable, Equatable {
 /// Live numbers on the running screen (PWA `log/feed/breastfeed/+page.svelte`): the banked minutes
 /// plus the open segment, which only the clock moves.
 public enum BreastfeedRules {
-    public struct Totals: Equatable {
+    public struct Totals: Equatable, Sendable {
         public var left: Int
         public var right: Int
         public var total: Int { left + right }

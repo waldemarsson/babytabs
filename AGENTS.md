@@ -61,14 +61,14 @@ row; a `BabyTabsCore/Tests/`-only change needs no smoke class:
 |---|---|
 | `Screens/OnboardingViews.swift`, `Core/OnboardingRules.swift`, `Screens/AddBabyView.swift` | `OnboardingAndSessionsUITests`, `SettingsAccountUITests`, `SettingsHouseholdUITests` |
 | `Screens/BreastfeedViews.swift`, `Core/Breastfeed*.swift`, `Core/BreastRecommendation.swift` | `OnboardingAndSessionsUITests` |
-| `Screens/LogViews.swift` (shares `SavedConfirmationView`, `SheetHeader`, `DiaperGlyph`), `Core/LogModels.swift` | `QuickLoggingUITests`, `OnboardingAndSessionsUITests`, `SleepPredictionUITests`, `ChartsAndDevelopmentUITests` |
-| `Screens/EditEventViews.swift`, `Screens/SegmentEditorView.swift`, `Core/EventEditModel.swift` | `QuickLoggingUITests` |
+| `Screens/LogViews.swift` (shares `SavedConfirmationView`, `SheetHeader`, `DiaperGlyph`), `Core/LogModels.swift`, `Core/LogRules.swift` | `QuickLoggingUITests`, `OnboardingAndSessionsUITests`, `SleepPredictionUITests`, `ChartsAndDevelopmentUITests` |
+| `Screens/EditEventViews.swift`, `Screens/SegmentEditorView.swift`, `Core/EventEditModel.swift`, `Core/EventEdit.swift` | `QuickLoggingUITests` |
 | `Screens/SleepPlanViews.swift`, `Core/SleepPredictionEngine.swift` | `SleepPredictionUITests`, `SettingsHouseholdUITests` |
 | `Screens/ChartsViews.swift`, `Core/ChartsModel*.swift`, `Core/*ChartScale.swift`, `Core/WeightRows.swift` | `ChartsAndDevelopmentUITests` |
 | `Screens/SettingsViews.swift`, `Screens/CloudSharingView.swift` | `SettingsAccountUITests`, `SettingsHouseholdUITests`, `ImportBackupUITests` |
 | `Screens/SettingsBabyViews.swift` | `SettingsAccountUITests` |
 | `Screens/DevelopmentView.swift`, `Core/Development*.swift`, `Core/LeapSchedule.swift` | `ChartsAndDevelopmentUITests`, `SleepPredictionUITests` |
-| `Screens/ImportBackupViews.swift`, `Core/BackupImporter.swift` | `ImportBackupUITests`, `OnboardingAndSessionsUITests` |
+| `Screens/ImportBackupViews.swift`, `Core/BackupImporter.swift`, `Core/BackupDocument.swift` | `ImportBackupUITests`, `OnboardingAndSessionsUITests` |
 
 - No UI test covers `LogWeightView` (in `ChartsViews.swift`), `SegmentEditorView.swift`,
   `CloudSharingView.swift`, the baby picker or the import from onboarding: run the classes in their
