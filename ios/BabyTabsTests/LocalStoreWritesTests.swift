@@ -124,6 +124,79 @@ struct LocalStoreWritesTests {
         #expect(second.endTime == nil)
     }
 
+    /// AC1: one finished sleep with its note, which survives a fetch.
+    @Test func logCompletedSleepInsertsOneFinishedSleepWithNotes() throws {
+        let (store, _) = try makeStore(now: instant("2026-07-15T12:00:00Z"))
+        _ = try store.createHousehold()
+        let baby = try store.addBaby(name: "Astrid", birthDate: "2026-06-01", avatarColor: .sage)
+
+        let saved = try store.logCompletedSleep(
+            babyId: baby.id, startTime: instant("2026-07-15T10:10:00Z"), endTime: instant("2026-07-15T10:40:00Z"),
+            notes: "In the pram")
+        #expect(saved.detail == .sleep(durationMinutes: 30, isActive: false))
+        let events = try store.events(babyId: baby.id, date: "2026-07-15")
+        #expect(events.count == 1)
+        #expect(events.first?.id == saved.id && events.first?.notes == "In the pram")
+        #expect(events.first?.endTime == instant("2026-07-15T10:40:00Z"))
+    }
+
+    /// AC2: each rule rejects with nothing written; touching end-to-start is allowed.
+    @Test func logCompletedSleepRejectsInvalidSleeps() throws {
+        let (store, _) = try makeStore(now: instant("2026-07-15T12:00:00Z"))
+        _ = try store.createHousehold()
+        let baby = try store.addBaby(name: "Astrid", birthDate: "2026-06-01", avatarColor: .sage)
+        let other = try store.addBaby(name: "Elsa", birthDate: "2026-06-01", avatarColor: .sage)
+        _ = try store.logCompletedSleep(
+            babyId: baby.id, startTime: instant("2026-07-15T08:00:00Z"), endTime: instant("2026-07-15T09:00:00Z"),
+            notes: nil)
+        let log = { (from: String, to: String) throws -> EventResponse in
+            try store.logCompletedSleep(
+                babyId: baby.id, startTime: instant(from), endTime: instant(to), notes: nil)
+        }
+        let cases: [(String, String, FlowError)] = [
+            ("2026-07-15T10:40:00Z", "2026-07-15T10:40:00Z", .endBeforeStart),
+            ("2026-07-15T10:40:00Z", "2026-07-15T10:10:00Z", .endBeforeStart),
+            ("2026-07-15T11:40:00Z", "2026-07-15T12:10:00Z", .endInFuture),
+            ("2026-05-31T20:00:00Z", "2026-05-31T21:00:00Z", .startBeforeBirth),
+            ("2026-07-14T06:00:00Z", "2026-07-15T06:01:00Z", .sleepTooLong),
+            ("2026-07-15T08:59:00Z", "2026-07-15T09:30:00Z", .sleepOverlaps),
+            ("2026-07-15T07:30:00Z", "2026-07-15T10:00:00Z", .sleepOverlaps),
+        ]
+        for (from, to, expected) in cases {
+            var mapped: FlowError?
+            do { _ = try log(from, to) } catch { mapped = FlowError.logCompletedSleep(error) }
+            #expect(mapped == expected, "\(from)–\(to)")
+        }
+        #expect(try store.events(babyId: baby.id, date: "2026-07-15").count == 1)
+        #expect(try store.events(babyId: baby.id, date: "2026-05-31").isEmpty)
+
+        // A running sleep blocks a past sleep that reaches into it.
+        _ = try store.startSleep(babyId: baby.id, startTime: instant("2026-07-15T11:30:00Z"))
+        var running: FlowError?
+        do { _ = try log("2026-07-15T11:00:00Z", "2026-07-15T11:45:00Z") } catch {
+            running = FlowError.logCompletedSleep(error)
+        }
+        #expect(running == .sleepOverlaps)
+
+        // Touching end-to-start, and another baby's overlapping sleep, are fine.
+        _ = try log("2026-07-15T09:00:00Z", "2026-07-15T09:30:00Z")
+        _ = try store.logCompletedSleep(
+            babyId: other.id, startTime: instant("2026-07-15T08:15:00Z"), endTime: instant("2026-07-15T08:45:00Z"),
+            notes: nil)
+    }
+
+    /// AC3: a backdated start, validated like the start editor.
+    @Test func startSleepAcceptsABackdatedStart() throws {
+        let (store, _) = try makeStore(now: instant("2026-07-15T12:00:00Z"))
+        _ = try store.createHousehold()
+        let baby = try store.addBaby(name: "Astrid", birthDate: "2026-06-01", avatarColor: .sage)
+        #expect(throws: LocalStoreError.self) {
+            try store.startSleep(babyId: baby.id, startTime: instant("2026-07-15T12:05:00Z"))
+        }
+        let started = try store.startSleep(babyId: baby.id, startTime: instant("2026-07-15T11:50:00Z"))
+        #expect(started.startTime == instant("2026-07-15T11:50:00Z") && started.endTime == nil)
+    }
+
     @Test func breastfeedStateMachineSwitchPauseResumeFinishShrinkAndLatestOnlyRule() throws {
         let (store, clock) = try makeStore(now: instant("2026-07-15T10:00:00Z"))
         _ = try store.createHousehold()

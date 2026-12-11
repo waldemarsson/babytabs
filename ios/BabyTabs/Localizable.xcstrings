@@ -737,6 +737,22 @@
         }
       }
     },
+    "A sleep can't be longer than 24 hours.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A sleep can't be longer than 24 hours."
+          }
+        },
+        "sv": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "En sömn kan inte vara längre än 24 timmar."
+          }
+        }
+      }
+    },
     "A sleep is already running.": {
       "localizations": {
         "en": {
@@ -5073,6 +5089,22 @@
         }
       }
     },
+    "This overlaps another sleep.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This overlaps another sleep."
+          }
+        },
+        "sv": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Det här överlappar en annan sömn."
+          }
+        }
+      }
+    },
     "This sleep has already been stopped.": {
       "localizations": {
         "en": {
@@ -5533,6 +5565,38 @@
           "stringUnit": {
             "state": "translated",
             "value": "Fönstret är öppet"
+          }
+        }
+      }
+    },
+    "Woke up can't be in the future.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Woke up can't be in the future."
+          }
+        },
+        "sv": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Vaknade kan inte vara i framtiden."
+          }
+        }
+      }
+    },
+    "Woke up must be after fell asleep.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Woke up must be after fell asleep."
+          }
+        },
+        "sv": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Vaknade måste vara efter somnade."
           }
         }
       }

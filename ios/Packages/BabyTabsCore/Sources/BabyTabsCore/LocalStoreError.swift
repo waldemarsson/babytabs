@@ -10,6 +10,7 @@ public enum LocalStoreError: Error, Equatable, Sendable {
         case householdAlreadyExists
         case activeSleepExists
         case sleepAlreadyStopped
+        case sleepOverlaps
         case activeBreastfeedExists
         case breastfeedAlreadyFinished
         case breastfeedNotPaused

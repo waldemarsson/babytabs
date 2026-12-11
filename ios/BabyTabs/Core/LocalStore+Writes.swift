@@ -134,8 +134,8 @@ extension LocalStore {
     // MARK: - Sleep
 
     @discardableResult
-    func startSleep(babyId: UUID) throws -> EventResponse {
-        _ = try requireBaby(id: babyId)
+    func startSleep(babyId: UUID, startTime: Date? = nil) throws -> EventResponse {
+        let baby = try requireBaby(id: babyId)
         let sleep = LocalEventType.sleep.rawValue
         let hasActiveSleep =
             try context.fetchCount(
@@ -147,16 +147,68 @@ extension LocalStore {
             throw LocalStoreError.conflict(.activeSleepExists)
         }
         let timestamp = now()
+        if let startTime {
+            // The same rules as editing a sleep's start.
+            if startTime > timestamp {
+                throw LocalStoreError.validation(field: "startTime", message: "startTime must not be in the future.")
+            }
+            try validateWithinBabysDays(field: "startTime", at: startTime, birthDate: baby.birthDate, now: timestamp)
+        }
         let event = StoredEvent(
             babyId: babyId,
             type: LocalEventType.sleep.rawValue,
-            startTime: timestamp,
+            startTime: startTime ?? timestamp,
             endTime: nil,
             createdAt: timestamp,
             updatedAt: timestamp,
             loggedByName: caregiverName(),
             dataJSON: "{}"
         )
+        context.insert(event)
+        try saveLocalChanges()
+        return mapEventResponse(event, now: now())
+    }
+
+    /// A sleep that already ended, logged in one step. Rejected when it is empty, ends in the
+    /// future, starts before the birth date, runs over 24 h, or overlaps another of the baby's sleeps
+    /// (running ones included); touching end-to-start is fine.
+    @discardableResult
+    func logCompletedSleep(babyId: UUID, startTime: Date, endTime: Date, notes: String?) throws -> EventResponse {
+        let baby = try requireBaby(id: babyId)
+        let timestamp = now()
+        guard endTime > startTime else {
+            throw LocalStoreError.validation(field: "endTime", message: "endTime must be after startTime.")
+        }
+        if endTime > timestamp {
+            throw LocalStoreError.validation(field: "endTime", message: "endTime must not be in the future.")
+        }
+        try validateWithinBabysDays(field: "startTime", at: startTime, birthDate: baby.birthDate, now: timestamp)
+        if endTime.timeIntervalSince(startTime) > 24 * 3600 {
+            throw LocalStoreError.validation(field: "duration", message: "A sleep can't be longer than 24 hours.")
+        }
+        let sleep = LocalEventType.sleep.rawValue
+        let open = Date.distantFuture
+        let overlapping = try context.fetchCount(
+            FetchDescriptor<StoredEvent>(
+                predicate: #Predicate {
+                    $0.babyId == babyId && $0.deletedAt == nil && $0.type == sleep && $0.startTime < endTime
+                        && ($0.endTime ?? open) > startTime
+                }))
+        if overlapping > 0 {
+            throw LocalStoreError.conflict(.sleepOverlaps)
+        }
+        let event = StoredEvent(
+            babyId: babyId,
+            type: LocalEventType.sleep.rawValue,
+            startTime: startTime,
+            endTime: endTime,
+            createdAt: timestamp,
+            updatedAt: timestamp,
+            loggedByName: caregiverName(),
+            dataJSON: "{}"
+        )
+        let trimmed = notes?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        event.notes = trimmed.isEmpty ? nil : trimmed
         context.insert(event)
         try saveLocalChanges()
         return mapEventResponse(event, now: now())

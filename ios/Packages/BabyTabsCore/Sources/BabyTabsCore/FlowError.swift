@@ -5,6 +5,8 @@ public enum FlowError: Error, Equatable {
     case birthDateFuture, dueDateRange
     case sleepAlreadyRunning, sleepAlreadyStopped, sleepGone
     case startInFuture, startBeforeBirth, amountTooSmall
+    /// A past sleep's own rules: ends after it starts, not in the future, at most 24 h, no overlap.
+    case endBeforeStart, endInFuture, sleepTooLong, sleepOverlaps
     /// Today's vitamin D dose was already logged: Today refreshes to the taken state, nothing shown.
     case doseAlreadyLogged
     /// A breastfeed start that finds a session already running opens it, nothing shown.
@@ -32,6 +34,9 @@ public enum FlowError: Error, Equatable {
 
     public static func startSleep(_ error: any Error) -> FlowError {
         if case .conflict(.activeSleepExists) = error as? LocalStoreError { return .sleepAlreadyRunning }
+        if case .validation(let field, _) = error as? LocalStoreError, field == "startTime" {
+            return editSleepStart(error)
+        }
         return general(error)
     }
 
@@ -48,6 +53,17 @@ public enum FlowError: Error, Equatable {
         case .validation(let field, let message) where field == "startTime":
             message.localizedCaseInsensitiveContains("future") ? .startInFuture : .startBeforeBirth
         case .notFound: .sleepGone
+        default: general(error)
+        }
+    }
+
+    public static func logCompletedSleep(_ error: any Error) -> FlowError {
+        switch error as? LocalStoreError {
+        case .validation(let field, let message) where field == "endTime":
+            message.localizedCaseInsensitiveContains("future") ? .endInFuture : .endBeforeStart
+        case .validation(let field, _) where field == "startTime": .startBeforeBirth
+        case .validation(let field, _) where field == "duration": .sleepTooLong
+        case .conflict(.sleepOverlaps): .sleepOverlaps
         default: general(error)
         }
     }
