@@ -18,6 +18,7 @@ struct SettingsHomeView: View {
                     .settingsBabies, title: "Babies",
                     value: session.household.map { Text("\($0.babies.count) babies") }, id: "settingsBabiesRow")
             }
+            RemindersSection(session: session)
             NightModeSection(profile: session.profile)
         }
         .navigationTitle(Text("Settings"))

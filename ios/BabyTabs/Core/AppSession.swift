@@ -92,6 +92,17 @@ final class AppSession {
         syncGeneration += 1
     }
 
+    /// Turning a reminder on asks iOS first, once; refused (now or earlier), nothing changes, so the
+    /// toggle stays off and Settings shows the denied row.
+    func updateReminders(_ settings: ReminderSettings) async {
+        let old = profile.reminders
+        let turnsOn =
+            (settings.napHeadsUp && !old.napHeadsUp) || (settings.bedtime && !old.bedtime)
+            || (settings.vitaminD && !old.vitaminD)
+        if turnsOn, let reminders, !(await reminders.requestAuthorization()) { return }
+        profile.setReminders(settings)
+    }
+
     /// The baby a tapped reminder asked Today to show, once.
     func takeOpenBabyRequest() -> UUID? {
         defer { openBabyRequest = nil }

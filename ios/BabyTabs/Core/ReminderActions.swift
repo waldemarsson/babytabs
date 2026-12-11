@@ -90,6 +90,13 @@ enum AppLaunch {
         }
         router.storeFailed = false
         if router.session !== session { router.session = session }
-        Task { await session.start() }
+        Task {
+            await session.start()
+            #if DEBUG
+            if ProcessInfo.processInfo.arguments.contains("-babytabs-reminder-demo") {
+                await session.reminders?.scheduleDemo()
+            }
+            #endif
+        }
     }
 }
