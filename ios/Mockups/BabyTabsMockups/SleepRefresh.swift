@@ -16,6 +16,11 @@ struct SleepRefresh: View {
         case "today-menu": SRToday(state: .menu)
         case "today-asleep": SRToday(state: .asleep)
         case "today-night": SRToday(state: .night)
+        case "sleep-running": SRRunningSleep()
+        case "sleep-past": SRPastSleep()
+        case "plan-strip": SRSleepPlan()
+        case "plan-ring": SRSleepPlan(layout: .ring)
+        case "plan-whatif": SRSleepPlan(layout: .whatIf)
         default: Text(verbatim: "Unknown mockup S-\(screen)")
         }
     }
