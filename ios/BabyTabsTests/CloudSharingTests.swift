@@ -2,6 +2,7 @@ import CloudKit
 import Foundation
 import SwiftData
 import Testing
+
 @testable import BabyTabs
 
 private func instant(_ iso: String) -> Date {
@@ -41,7 +42,8 @@ struct CloudSharingTests {
         #expect(try sam.store.household()?.id == owner.store.household()?.id)
         #expect(try sam.store.household()?.babies.map(\.name) == ["Shared Baby"])
         // The empty household is gone from the device and from iCloud.
-        #expect(try sam.store.context.fetch(FetchDescriptor<StoredHousehold>()).map(\.id) == [owner.activeHousehold().id])
+        #expect(
+            try sam.store.context.fetch(FetchDescriptor<StoredHousehold>()).map(\.id) == [owner.activeHousehold().id])
         await sam.sync()
         #expect(!cloud.hasZone("household-\(empty.id.uuidString.lowercased())"))
     }
@@ -64,7 +66,10 @@ struct CloudSharingTests {
         #expect(sam.manager.pendingShareSwitch == nil)
         #expect(try sam.store.household()?.id == sharedId)
         // The own household and its baby are still on the device.
-        #expect(try sam.store.context.fetch(FetchDescriptor<StoredBaby>()).contains { $0.id == ownBaby.id && $0.deletedAt == nil })
+        #expect(
+            try sam.store.context.fetch(FetchDescriptor<StoredBaby>()).contains {
+                $0.id == ownBaby.id && $0.deletedAt == nil
+            })
     }
 
     @Test func decliningTheSwitchStaysOnTheOwnHousehold() async throws {

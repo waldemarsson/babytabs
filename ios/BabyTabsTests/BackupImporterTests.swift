@@ -1,6 +1,7 @@
 import Foundation
 import SwiftData
 import Testing
+
 @testable import BabyTabs
 
 private func instant(_ iso: String) -> Date {
@@ -238,7 +239,9 @@ struct BackupImportSafetyTests {
     @Test func unknownBabyIsRejectedWithoutWriting() throws {
         let env = try LocalTestEnv(now: { exportedNow })
         let json = try #require(String(data: try fixtureData(), encoding: .utf8))
-            .replacingOccurrences(of: #""id": "6f1d2c3b-0000-4000-8000-0000000000b2""#, with: #""id": "6f1d2c3b-0000-4000-8000-0000000000ff""#)
+            .replacingOccurrences(
+                of: #""id": "6f1d2c3b-0000-4000-8000-0000000000b2""#,
+                with: #""id": "6f1d2c3b-0000-4000-8000-0000000000ff""#)
         let document = try BackupImporter.decode(Data(json.utf8))
         let importer = BackupImporter(store: env.store)
 
@@ -276,9 +279,12 @@ struct BackupImportSyncTests {
         cloud.share(zone: household.zoneName, with: "Sam")
         await caregiver.manager.handleAcceptedShare(zoneID: CloudRecordMapper.zoneID(for: household))
 
-        #expect(try caregiver.store.today(babyId: juniper, date: "2026-12-07") == owner.store.today(babyId: juniper, date: "2026-12-07"))
-        #expect(try caregiver.store.sleepHistory(babyId: juniper, endDate: "2026-12-07", days: .seven).map(\.totalMinutes)
-            == [525, 585, 585, 585, 585, 585, 465])
+        #expect(
+            try caregiver.store.today(babyId: juniper, date: "2026-12-07")
+                == owner.store.today(babyId: juniper, date: "2026-12-07"))
+        #expect(
+            try caregiver.store.sleepHistory(babyId: juniper, endDate: "2026-12-07", days: .seven).map(\.totalMinutes)
+                == [525, 585, 585, 585, 585, 585, 465])
         #expect(try caregiver.store.leapMarks(babyId: juniper).count == 2)
     }
 

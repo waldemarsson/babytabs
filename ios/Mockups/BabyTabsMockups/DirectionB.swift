@@ -27,7 +27,8 @@ struct GlassIconButton: View {
     let label: String
 
     var body: some View {
-        Button {} label: {
+        Button {
+        } label: {
             Image(systemName: symbol).font(.body.weight(.semibold)).frame(width: 24, height: 24)
         }
         .buttonStyle(.glass)
@@ -109,7 +110,8 @@ struct NativeToday: View {
     }
 
     private func tile(_ kind: Sample.Kind, _ label: String, _ value: String, _ meta: String) -> some View {
-        Button {} label: {
+        Button {
+        } label: {
             HStack(spacing: 8) {
                 Image(systemName: kind.symbol)
                     .font(.footnote)
@@ -219,13 +221,24 @@ struct NativeBreastfeed: View {
 
                 Spacer()
 
-                Button {} label: { Text("Pause").foregroundStyle(Current.sageOn).fontWeight(.semibold).frame(maxWidth: .infinity, minHeight: 36) }
-                    .buttonStyle(.borderedProminent)
+                Button {
+                } label: {
+                    Text("Pause").foregroundStyle(Current.sageOn).fontWeight(.semibold).frame(
+                        maxWidth: .infinity, minHeight: 36)
+                }
+                .buttonStyle(.borderedProminent)
                 HStack(spacing: 10) {
-                    Button {} label: { Text("Switch to \(Sample.feedOtherSide)").frame(maxWidth: .infinity, minHeight: 36) }
-                        .buttonStyle(.bordered)
-                    Button {} label: { Text("Finish").foregroundStyle(Current.sageOn).fontWeight(.semibold).frame(maxWidth: .infinity, minHeight: 36) }
-                        .buttonStyle(.borderedProminent)
+                    Button {
+                    } label: {
+                        Text("Switch to \(Sample.feedOtherSide)").frame(maxWidth: .infinity, minHeight: 36)
+                    }
+                    .buttonStyle(.bordered)
+                    Button {
+                    } label: {
+                        Text("Finish").foregroundStyle(Current.sageOn).fontWeight(.semibold).frame(
+                            maxWidth: .infinity, minHeight: 36)
+                    }
+                    .buttonStyle(.borderedProminent)
                 }
             }
             .buttonBorderShape(.capsule)

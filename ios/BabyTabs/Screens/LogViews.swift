@@ -113,7 +113,11 @@ private struct FittedSheet: ViewModifier {
             .padding(.top, 28)
             .padding(.bottom, 12)
             .fixedSize(horizontal: false, vertical: true)
-            .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { height = $0 }
+            .onGeometryChange(for: CGFloat.self) {
+                $0.size.height
+            } action: {
+                height = $0
+            }
             .frame(maxHeight: .infinity, alignment: .top)
             .presentationDetents([.height(height)])
             .presentationDragIndicator(.visible)
@@ -149,7 +153,8 @@ struct RunningSleepView: View {
             case .saved(let saved):
                 SavedConfirmationView(
                     title: "Nap logged",
-                    subtitle: format.savedSleep(minutes: saved.minutes, startedAt: saved.startedAt, endedAt: saved.endedAt),
+                    subtitle: format.savedSleep(
+                        minutes: saved.minutes, startedAt: saved.startedAt, endedAt: saved.endedAt),
                     tint: EventKind.sleep.tint,
                     backToToday: { dismiss() }
                 )
@@ -189,8 +194,11 @@ struct RunningSleepView: View {
                 startEditor
             }
             ErrorText(error: model.error)
-            Button { Task { await model.stop() } } label: {
-                PendingLabel(title: "Stop sleep", pending: model.pending && model.editingStart == nil, tint: Theme.Colors.bg)
+            Button {
+                Task { await model.stop() }
+            } label: {
+                PendingLabel(
+                    title: "Stop sleep", pending: model.pending && model.editingStart == nil, tint: Theme.Colors.bg)
             }
             .buttonStyle(PrimaryButtonStyle(tint: EventKind.sleep.tint))
             .disabled(model.pending || model.editingStart != nil)
@@ -222,10 +230,14 @@ struct RunningSleepView: View {
                     .buttonStyle(TextActionStyle(muted: true))
                     .disabled(model.pending)
                     .accessibilityIdentifier("cancelStartButton")
-                Button { Task { await model.saveStart() } } label: { Text("Save") }
-                    .buttonStyle(TextActionStyle(tint: EventKind.sleep.tint))
-                    .disabled(model.pending)
-                    .accessibilityIdentifier("saveStartButton")
+                Button {
+                    Task { await model.saveStart() }
+                } label: {
+                    Text("Save")
+                }
+                .buttonStyle(TextActionStyle(tint: EventKind.sleep.tint))
+                .disabled(model.pending)
+                .accessibilityIdentifier("saveStartButton")
             }
         }
     }
@@ -257,8 +269,9 @@ struct FeedSheet: View {
     var body: some View {
         switch step {
         case .start:
-            BreastStartView(store: store, format: format, offersBottle: offersBottle,
-                            openRunning: { step = .running }, openBottle: { step = .bottle })
+            BreastStartView(
+                store: store, format: format, offersBottle: offersBottle,
+                openRunning: { step = .running }, openBottle: { step = .bottle })
         case .running:
             BreastfeedView(store: store, format: format)
         case .bottle:
@@ -276,7 +289,10 @@ private struct BreastStartView: View {
 
     @State private var model: BreastStartModel
 
-    init(store: TodayStore, format: TodayFormat, offersBottle: Bool, openRunning: @escaping () -> Void, openBottle: @escaping () -> Void) {
+    init(
+        store: TodayStore, format: TodayFormat, offersBottle: Bool, openRunning: @escaping () -> Void,
+        openBottle: @escaping () -> Void
+    ) {
         self.store = store
         self.format = format
         self.offersBottle = offersBottle
@@ -343,7 +359,9 @@ struct BottleView: View {
 
     var body: some View {
         if let saved = save.saved {
-            SavedConfirmationView(title: "Bottle logged", subtitle: format.savedBottle(saved), tint: EventKind.bottle.tint, backToToday: { dismiss() })
+            SavedConfirmationView(
+                title: "Bottle logged", subtitle: format.savedBottle(saved), tint: EventKind.bottle.tint,
+                backToToday: { dismiss() })
         } else {
             form
         }
@@ -367,7 +385,9 @@ struct BottleView: View {
                             .foregroundStyle(selected ? Theme.Colors.bg : Theme.Colors.textPrimary)
                             .frame(maxWidth: .infinity)
                             .padding(.vertical, 18)
-                            .background(selected ? EventKind.bottle.tint : Theme.Colors.surface, in: .rect(cornerRadius: 16))
+                            .background(
+                                selected ? EventKind.bottle.tint : Theme.Colors.surface, in: .rect(cornerRadius: 16)
+                            )
                             .contentShape(.rect)
                     }
                     .buttonStyle(.plain)
@@ -377,16 +397,18 @@ struct BottleView: View {
                 }
             }
             if customOpen {
-                TextField(text: $customText, prompt: Text("Amount (ml)").foregroundStyle(Theme.Colors.textTertiary)) { Text("Amount (ml)") }
-                    .keyboardType(.numberPad)
-                    .focused($customFocused)
-                    .disabled(save.pending)
-                    .onChange(of: customText) { _, text in
-                        let clean = BottleRules.sanitize(text)
-                        if clean != text { customText = clean }
-                    }
-                    .fieldBackground()
-                    .accessibilityIdentifier("customAmountField")
+                TextField(text: $customText, prompt: Text("Amount (ml)").foregroundStyle(Theme.Colors.textTertiary)) {
+                    Text("Amount (ml)")
+                }
+                .keyboardType(.numberPad)
+                .focused($customFocused)
+                .disabled(save.pending)
+                .onChange(of: customText) { _, text in
+                    let clean = BottleRules.sanitize(text)
+                    if clean != text { customText = clean }
+                }
+                .fieldBackground()
+                .accessibilityIdentifier("customAmountField")
             } else {
                 Button("Custom amount") {
                     customOpen = true
@@ -406,10 +428,12 @@ struct BottleView: View {
                         return amount
                     }
                 }
-            } label: { PendingLabel(title: "Save", pending: save.pending, tint: Theme.Colors.bg) }
-                .buttonStyle(PrimaryButtonStyle(tint: EventKind.bottle.tint))
-                .disabled(amount == nil || save.pending)
-                .accessibilityIdentifier("saveButton")
+            } label: {
+                PendingLabel(title: "Save", pending: save.pending, tint: Theme.Colors.bg)
+            }
+            .buttonStyle(PrimaryButtonStyle(tint: EventKind.bottle.tint))
+            .disabled(amount == nil || save.pending)
+            .accessibilityIdentifier("saveButton")
         }
     }
 }
@@ -429,7 +453,9 @@ struct DiaperView: View {
 
     var body: some View {
         if let saved = save.saved {
-            SavedConfirmationView(title: "Diaper logged", subtitle: format.savedDiaper(saved), tint: EventKind.diaper.tint, backToToday: { dismiss() })
+            SavedConfirmationView(
+                title: "Diaper logged", subtitle: format.savedDiaper(saved), tint: EventKind.diaper.tint,
+                backToToday: { dismiss() })
         } else {
             form
         }
@@ -438,12 +464,19 @@ struct DiaperView: View {
     private var form: some View {
         VStack(spacing: 14) {
             SheetHeader(kind: .diaper, title: "Log diaper", subtitle: Text("\(store.selectedBaby?.name ?? "") · now"))
-            LazyVGrid(columns: [GridItem(.flexible(), spacing: 8), GridItem(.flexible(), spacing: 8), GridItem(.flexible())], spacing: 8) {
+            LazyVGrid(
+                columns: [GridItem(.flexible(), spacing: 8), GridItem(.flexible(), spacing: 8), GridItem(.flexible())],
+                spacing: 8
+            ) {
                 ForEach(DiaperOption.all, id: \.self) { option in
-                    Button { log(option) } label: { tile(option) }
-                        .buttonStyle(.plain)
-                        .disabled(save.pending)
-                        .accessibilityIdentifier("diaper-\(option.type.rawValue)-\(option.size?.rawValue ?? "none")")
+                    Button {
+                        log(option)
+                    } label: {
+                        tile(option)
+                    }
+                    .buttonStyle(.plain)
+                    .disabled(save.pending)
+                    .accessibilityIdentifier("diaper-\(option.type.rawValue)-\(option.size?.rawValue ?? "none")")
                 }
             }
             ErrorText(error: save.error)

@@ -1,12 +1,15 @@
 import Foundation
 import Testing
+
 @testable import BabyTabs
 
 private let today = "2026-11-20"
 private let birth = "2026-06-01"
 private typealias F = SleepFixture
 
-private func predict(_ sleeps: [SleepInterval], at now: Date, birthDate: String = birth, dueDate: String? = nil) -> SleepPrediction {
+private func predict(_ sleeps: [SleepInterval], at now: Date, birthDate: String = birth, dueDate: String? = nil)
+    -> SleepPrediction
+{
     SleepPredictionEngine.predict(birthDate: birthDate, dueDate: dueDate, sleeps: sleeps, now: now)
 }
 
@@ -15,7 +18,9 @@ private func minutes(_ from: Date, _ to: Date) -> Double { to.timeIntervalSince(
 private func assertSane(_ p: SleepPrediction) {
     for nap in [p.nextNap].compactMap({ $0 }) + p.remainingNaps {
         #expect(nap.windowStart <= nap.pointEstimate && nap.pointEstimate <= nap.windowEnd)
-        #expect(nap.durationMinMinutes > 0 && nap.durationMinMinutes <= nap.durationMedianMinutes && nap.durationMedianMinutes <= nap.durationMaxMinutes)
+        #expect(
+            nap.durationMinMinutes > 0 && nap.durationMinMinutes <= nap.durationMedianMinutes
+                && nap.durationMedianMinutes <= nap.durationMaxMinutes)
         #expect(nap.pointEstimate.timeIntervalSinceReferenceDate.isFinite)
     }
     for w in [p.expectedWake, p.projectedBedtime].compactMap({ $0 }) {
@@ -70,7 +75,9 @@ private func assertSane(_ p: SleepPrediction) {
         let born = try! AppTimeZone.addDays(-100, to: today)
         let due = try! AppTimeZone.addDays(-30, to: today)
         #expect(!predict(sleeps, at: now, birthDate: born).adjustmentReasons.contains(.youngInfantLowConfidence))
-        #expect(predict(sleeps, at: now, birthDate: born, dueDate: due).adjustmentReasons.contains(.youngInfantLowConfidence))
+        #expect(
+            predict(sleeps, at: now, birthDate: born, dueDate: due).adjustmentReasons.contains(
+                .youngInfantLowConfidence))
         #expect(SleepAgePrior.forAge(days: 30).wakeWindowHours < SleepAgePrior.forAge(days: 365).wakeWindowHours)
     }
 
@@ -84,7 +91,9 @@ private func assertSane(_ p: SleepPrediction) {
         let short = predict(history + [F.sleep(today, "09:00", "09:25")], at: now)
         let long = predict(history + [F.sleep(today, "09:00", "10:50")], at: now)
 
-        let t = try #require(typical.nextNap), s = try #require(short.nextNap), l = try #require(long.nextNap)
+        let t = try #require(typical.nextNap)
+        let s = try #require(short.nextNap)
+        let l = try #require(long.nextNap)
         let wakeAfterTypical = minutes(F.at(today, "10:15"), t.pointEstimate)
         let wakeAfterShort = minutes(F.at(today, "09:25"), s.pointEstimate)
         let wakeAfterLong = minutes(F.at(today, "10:50"), l.pointEstimate)
@@ -109,7 +118,9 @@ private func assertSane(_ p: SleepPrediction) {
     @Test("a late disruption moves bedtime earlier instead of scheduling an evening catnap")
     func bedtimeGuardrail() throws {
         let history = F.regularDays(before: today, count: 21)
-        let day = [F.sleep(today, "09:00", "10:15"), F.sleep(today, "12:45", "14:00"), F.sleep(today, "16:30", "16:50")]
+        let day = [
+            F.sleep(today, "09:00", "10:15"), F.sleep(today, "12:45", "14:00"), F.sleep(today, "16:30", "16:50"),
+        ]
         let p = predict(history + day, at: F.at(today, "17:00"))
         #expect(p.state == .awake)
         #expect(p.nextNap == nil)
@@ -123,7 +134,10 @@ private func assertSane(_ p: SleepPrediction) {
     func nightWaking() {
         let history = F.regularDays(before: today, count: 14)
         let next = try! AppTimeZone.addDays(1, to: today)
-        let day = F.typicalNaps.map { F.sleep(today, $0.0, $0.1) } + [SleepInterval(start: F.at(today, "19:30"), end: F.at(next, "02:00"))]
+        let day =
+            F.typicalNaps.map { F.sleep(today, $0.0, $0.1) } + [
+                SleepInterval(start: F.at(today, "19:30"), end: F.at(next, "02:00"))
+            ]
         let p = predict(history + day, at: F.at(next, "02:20"))
         #expect(p.state == .awake)
         #expect(p.adjustmentReasons.first == .nightWaking)
@@ -179,13 +193,14 @@ private func assertSane(_ p: SleepPrediction) {
         let history = F.regularDays(before: today, count: 14)
         let now = F.at(today, "11:00")
         let clean = predict(history + [F.sleep(today, "09:00", "10:15")], at: now)
-        let messy = predict(history + [
-            F.sleep(today, "08:30", "08:33"),     // tap
-            F.sleep(today, "09:00", "09:40"),
-            F.sleep(today, "09:30", "09:50"),     // overlapping edit
-            F.sleep(today, "10:00", "10:15"),     // 10 min resettle
-            F.sleep(today, "10:40", "10:41"),     // tap
-        ], at: now)
+        let messy = predict(
+            history + [
+                F.sleep(today, "08:30", "08:33"),  // tap
+                F.sleep(today, "09:00", "09:40"),
+                F.sleep(today, "09:30", "09:50"),  // overlapping edit
+                F.sleep(today, "10:00", "10:15"),  // 10 min resettle
+                F.sleep(today, "10:40", "10:41"),  // tap
+            ], at: now)
         #expect(messy.nextNap?.pointEstimate == clean.nextNap?.pointEstimate)
         #expect(!messy.adjustmentReasons.contains(.shortPreviousNap))
 
@@ -196,14 +211,18 @@ private func assertSane(_ p: SleepPrediction) {
         assertSane(future)
     }
 
-    @Test("23 h and 25 h Stockholm days keep clock times and elapsed durations straight", arguments: ["2026-03-30", "2026-10-26"])
+    @Test(
+        "23 h and 25 h Stockholm days keep clock times and elapsed durations straight",
+        arguments: ["2026-03-30", "2026-10-26"])
     func dst(day: String) throws {
         // The day after the switch (spring 2026-03-29, autumn 2026-10-25): the history spans it.
         let sleeps = F.regularDays(before: day, count: 14)
         let p = predict(sleeps, at: F.at(day, "07:00"), birthDate: "2025-11-01")
         let next = try #require(p.nextNap)
         #expect(abs(minutes(F.at(day, "09:00"), next.pointEstimate)) <= 20)
-        #expect(abs(minutes(F.at(day, "19:30"), p.projectedBedtime!.pointEstimate)) <= 20, "\(p.projectedBedtime!.pointEstimate)")
+        #expect(
+            abs(minutes(F.at(day, "19:30"), p.projectedBedtime!.pointEstimate)) <= 20,
+            "\(p.projectedBedtime!.pointEstimate)")
         assertSane(p)
     }
 
@@ -215,18 +234,21 @@ private func assertSane(_ p: SleepPrediction) {
         #expect(p.projectedBedtime != nil)
     }
 
-    @Test("a night that wasn't logged, or days with no logs, don't leak stale mornings into the fit", arguments: [1, 3])
+    @Test(
+        "a night that wasn't logged, or days with no logs, don't leak stale mornings into the fit", arguments: [1, 3])
     func missedNights(gapDays: Int) throws {
         let history = F.regularDays(before: today, count: 21)
         let baseline = predict(history, at: F.at(today, "07:00"))
         // Nothing logged from noon 10 days ago until the morning `gapDays` later: the naps after the
         // gap follow a morning wake that is `gapDays` days old.
         let gapDay = try AppTimeZone.addDays(-10, to: today)
-        let cut = F.at(gapDay, "12:00"), resume = F.at(try AppTimeZone.addDays(gapDays, to: gapDay), "06:30")
+        let cut = F.at(gapDay, "12:00")
+        let resume = F.at(try AppTimeZone.addDays(gapDays, to: gapDay), "06:30")
         let gapped = history.filter { $0.start < cut || $0.start >= resume }
         #expect(gapped.count < history.count)
         let p = predict(gapped, at: F.at(today, "07:00"))
-        let mae = try #require(p.rollingMaeMinutes), base = try #require(baseline.rollingMaeMinutes)
+        let mae = try #require(p.rollingMaeMinutes)
+        let base = try #require(baseline.rollingMaeMinutes)
         #expect(mae <= base + 3, "MAE \(mae) vs \(base)")
         #expect(abs(minutes(baseline.nextNap!.pointEstimate, p.nextNap!.pointEstimate)) <= 10)
     }
@@ -284,7 +306,8 @@ private func assertSane(_ p: SleepPrediction) {
     func backToSleep() throws {
         let history = F.regularDays(before: today, count: 14)
         let next = try AppTimeZone.addDays(1, to: today)
-        let day = F.typicalNaps.map { F.sleep(today, $0.0, $0.1) }
+        let day =
+            F.typicalNaps.map { F.sleep(today, $0.0, $0.1) }
             + [SleepInterval(start: F.at(today, "19:30"), end: F.at(next, "02:00")), F.sleep(next, "02:30", nil)]
         let p = predict(history + day, at: F.at(next, "03:00"))
         #expect(p.state == .nightSleep)
@@ -293,7 +316,8 @@ private func assertSane(_ p: SleepPrediction) {
     // MARK: SWF-59 · no past windows
 
     private func shownEnds(_ p: SleepPrediction) -> [Date] {
-        ([p.nextNap].compactMap { $0 } + p.remainingNaps).map(\.windowEnd) + [p.projectedBedtime].compactMap { $0?.windowEnd }
+        ([p.nextNap].compactMap { $0 } + p.remainingNaps).map(\.windowEnd)
+            + [p.projectedBedtime].compactMap { $0?.windowEnd }
     }
 
     @Test("no sleep since a morning nap: at 21:40 the line says so instead of a past nap")
@@ -360,16 +384,24 @@ private func assertSane(_ p: SleepPrediction) {
 
     // MARK: AC6
 
-    @Test("walk-forward MAE beats the static age prior and matches slot EWMA", arguments: [
-        ("steady", SyntheticBaby.Profile(seed: 11, firstWake: (125, 135))),
-        ("transition", SyntheticBaby.Profile(seed: 23, firstWake: (110, 170), wakeGrowthPerNap: 30)),
-        ("disrupted", SyntheticBaby.Profile(seed: 37, firstWake: (120, 140), singleCycleShare: 0.5, disruptedDayShare: 0.3)),
-    ])
+    @Test(
+        "walk-forward MAE beats the static age prior and matches slot EWMA",
+        arguments: [
+            ("steady", SyntheticBaby.Profile(seed: 11, firstWake: (125, 135))),
+            ("transition", SyntheticBaby.Profile(seed: 23, firstWake: (110, 170), wakeGrowthPerNap: 30)),
+            (
+                "disrupted",
+                SyntheticBaby.Profile(seed: 37, firstWake: (120, 140), singleCycleShare: 0.5, disruptedDayShare: 0.3)
+            ),
+        ])
     func walkForward(name: String, profile: SyntheticBaby.Profile) {
         let sleeps = SyntheticBaby.generate(profile, lastDay: today)
-        let r = NapBacktest.run(sleeps: sleeps, birthDate: birth, dueDate: nil, evaluateLastDays: 30, now: F.at(today, "00:00"))
-        print(String(format: "MAE %@ n=%d · two-process %.1f · slot-EWMA %.1f · static prior %.1f min",
-                     name, r.count, r.engine, r.slotEWMA, r.staticPrior))
+        let r = NapBacktest.run(
+            sleeps: sleeps, birthDate: birth, dueDate: nil, evaluateLastDays: 30, now: F.at(today, "00:00"))
+        print(
+            String(
+                format: "MAE %@ n=%d · two-process %.1f · slot-EWMA %.1f · static prior %.1f min",
+                name, r.count, r.engine, r.slotEWMA, r.staticPrior))
         #expect(r.count >= 60)
         #expect(r.engine < r.staticPrior)
         if name != "steady" { #expect(r.engine <= r.slotEWMA + 1) }

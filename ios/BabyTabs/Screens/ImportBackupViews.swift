@@ -31,7 +31,8 @@ struct ImportBackupButton: View {
             } else if failed {
                 message("Something went wrong", color: Theme.Colors.danger, id: "importBackupError")
             } else if let importedRecords {
-                message("Records imported: \(importedRecords)", color: Theme.Colors.textSecondary, id: "importBackupDone")
+                message(
+                    "Records imported: \(importedRecords)", color: Theme.Colors.textSecondary, id: "importBackupDone")
             }
         }
         .fileImporter(isPresented: $picking, allowedContentTypes: [.json]) { result in
@@ -118,7 +119,8 @@ struct ImportBackupButton: View {
     static func message(for error: BackupImportError) -> LocalizedStringKey {
         switch error {
         case .unreadable: "This file isn’t a BabyTabs backup."
-        case .unsupportedVersion(let version): "This backup uses format \(version), which this version of BabyTabs can’t read. Update the app and try again."
+        case .unsupportedVersion(let version):
+            "This backup uses format \(version), which this version of BabyTabs can’t read. Update the app and try again."
         case .invalid(let field): "The backup has an invalid value at \(field). Nothing was imported."
         }
     }
@@ -136,14 +138,20 @@ private struct ImportPreviewSheet: View {
         NavigationStack {
             GroupedList {
                 Section {
-                    row("Babies", preview.babyNames.formatted(.list(type: .and).locale(locale)), id: "importPreviewBabies")
+                    row(
+                        "Babies", preview.babyNames.formatted(.list(type: .and).locale(locale)),
+                        id: "importPreviewBabies")
                     if let first = preview.firstEvent, let last = preview.lastEvent {
-                        row("Dates", "\(AppTimeZone.appDateString(at: first)) – \(AppTimeZone.appDateString(at: last))", id: "importPreviewDates")
+                        row(
+                            "Dates", "\(AppTimeZone.appDateString(at: first)) – \(AppTimeZone.appDateString(at: last))",
+                            id: "importPreviewDates")
                     }
                 } footer: {
                     if !preview.existingBabyNames.isEmpty {
-                        Text("This household already has \(preview.existingBabyNames.formatted(.list(type: .and).locale(locale))). Only records that aren’t here yet are added.")
-                            .accessibilityIdentifier("importPreviewExisting")
+                        Text(
+                            "This household already has \(preview.existingBabyNames.formatted(.list(type: .and).locale(locale))). Only records that aren’t here yet are added."
+                        )
+                        .accessibilityIdentifier("importPreviewExisting")
                     }
                 }
                 Section {

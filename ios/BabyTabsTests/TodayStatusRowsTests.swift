@@ -1,5 +1,6 @@
 import Foundation
 import Testing
+
 @testable import BabyTabs
 
 // Today's status block (SWF-57): one read-only row per kind, the old card's "now" on the left and
@@ -8,7 +9,7 @@ import Testing
 private func d(_ iso: String) -> Date { APIDate.parse(iso)! }
 private let en = TodayFormat(language: "en")
 private let sv = TodayFormat(language: "sv")
-private let now = d("2026-07-31T12:00:00Z") // 14:00 Stockholm
+private let now = d("2026-07-31T12:00:00Z")  // 14:00 Stockholm
 private let allPrefs = HouseholdPreferences(
     trackSleep: true, trackFeed: true, trackDiaper: true, trackVitaminD: true, trackDevelopment: true,
     vitaminDWarningEnabled: true, vitaminDWarningHour: 12
@@ -16,7 +17,8 @@ private let allPrefs = HouseholdPreferences(
 private let nothingRunning = RunningSessions(sleep: false, feed: false)
 
 private func event(_ id: String, _ at: String, _ detail: EventDetail, endedAt: String? = nil) -> TimelineEvent {
-    TimelineEvent(id: id, at: d(at), endedAt: endedAt.map(d) ?? d(at), detail: detail, loggedByInitial: "A", dayMinutes: nil)
+    TimelineEvent(
+        id: id, at: d(at), endedAt: endedAt.map(d) ?? d(at), detail: detail, loggedByInitial: "A", dayMinutes: nil)
 }
 
 private func model(_ change: (inout TodayViewModel) -> Void = { _ in }) -> TodayViewModel {
@@ -28,12 +30,15 @@ private func model(_ change: (inout TodayViewModel) -> Void = { _ in }) -> Today
 /// A morning with a nap, a breastfeed, a bottle and two diapers.
 private let busyDay = model {
     $0.awakeSince = d("2026-07-31T10:40:00Z")
-    $0.lastFeed = LastFeed(detail: .breastfeed(durationMinutes: 20, leftMinutes: 12, rightMinutes: 8), at: d("2026-07-31T11:12:00Z"))
+    $0.lastFeed = LastFeed(
+        detail: .breastfeed(durationMinutes: 20, leftMinutes: 12, rightMinutes: 8), at: d("2026-07-31T11:12:00Z"))
     $0.lastDiaper = DiaperSummary(diaperType: .poop, size: .large, at: d("2026-07-31T10:00:00Z"))
     $0.diaperCounts = DiaperCounts(total: 2, pee: 1, poop: 1, empty: 0)
     $0.vitaminD = VitaminDSummary(eventId: "v1", at: d("2026-07-31T06:30:00Z"), loggedByName: "Ada")
     $0.events = [
-        event("f1", "2026-07-31T11:12:00Z", .breastfeed(durationMinutes: 20, leftMinutes: 12, rightMinutes: 8), endedAt: "2026-07-31T11:32:00Z"),
+        event(
+            "f1", "2026-07-31T11:12:00Z", .breastfeed(durationMinutes: 20, leftMinutes: 12, rightMinutes: 8),
+            endedAt: "2026-07-31T11:32:00Z"),
         event("s1", "2026-07-31T09:30:00Z", .sleep(durationMinutes: 70), endedAt: "2026-07-31T10:40:00Z"),
         event("b1", "2026-07-31T07:00:00Z", .bottle(amountMl: 120)),
         event("p1", "2026-07-31T10:00:00Z", .diaper(.poop, size: .large)),
@@ -43,17 +48,30 @@ private let busyDay = model {
 }
 
 @Suite struct StatusRowsTests {
-    private func rows(_ m: TodayViewModel, _ preferences: HouseholdPreferences? = allPrefs, isToday: Bool = true, format: TodayFormat = en, late: Bool = false, missed: Bool = false) -> [StatusRow] {
-        format.statusRows(m, preferences: preferences, isToday: isToday, now: now, vitaminDLate: late, missedVitaminDYesterday: missed)
+    private func rows(
+        _ m: TodayViewModel, _ preferences: HouseholdPreferences? = allPrefs, isToday: Bool = true,
+        format: TodayFormat = en, late: Bool = false, missed: Bool = false
+    ) -> [StatusRow] {
+        format.statusRows(
+            m, preferences: preferences, isToday: isToday, now: now, vitaminDLate: late, missedVitaminDYesterday: missed
+        )
     }
 
     @Test func oneRowPerKindWithStatusAndTotal() {
-        #expect(rows(busyDay) == [
-            StatusRow(kind: .sleep, status: TileStatus(value: "Awake", meta: "1h 20m ago"), total: TileStatus(value: "1h 10m", meta: "1 nap"), icon: .sleep),
-            StatusRow(kind: .feed, status: TileStatus(value: "L12/R8", meta: "48 min ago"), total: TileStatus(value: "20 min · 120 ml", meta: "2 feeds"), icon: .breastfeed),
-            StatusRow(kind: .diaper, status: TileStatus(value: "Large Poop", meta: "2h ago"), total: TileStatus(value: "2", meta: "1 pee · 1 poop"), icon: .diaper),
-            StatusRow(kind: .vitaminD, status: TileStatus(value: "Ada", meta: "08:30"), total: nil, icon: .vitaminD),
-        ])
+        #expect(
+            rows(busyDay) == [
+                StatusRow(
+                    kind: .sleep, status: TileStatus(value: "Awake", meta: "1h 20m ago"),
+                    total: TileStatus(value: "1h 10m", meta: "1 nap"), icon: .sleep),
+                StatusRow(
+                    kind: .feed, status: TileStatus(value: "L12/R8", meta: "48 min ago"),
+                    total: TileStatus(value: "20 min · 120 ml", meta: "2 feeds"), icon: .breastfeed),
+                StatusRow(
+                    kind: .diaper, status: TileStatus(value: "Large Poop", meta: "2h ago"),
+                    total: TileStatus(value: "2", meta: "1 pee · 1 poop"), icon: .diaper),
+                StatusRow(
+                    kind: .vitaminD, status: TileStatus(value: "Ada", meta: "08:30"), total: nil, icon: .vitaminD),
+            ])
     }
 
     @Test func swedish() {
@@ -63,18 +81,23 @@ private let busyDay = model {
     }
 
     @Test func nothingLoggedShowsNotYetWithoutTotals() {
-        #expect(rows(model()) == [
-            StatusRow(kind: .sleep, status: TileStatus(value: "Not yet"), icon: .sleep),
-            StatusRow(kind: .feed, status: TileStatus(value: "Not yet"), icon: .bottle),
-            StatusRow(kind: .diaper, status: TileStatus(value: "Not yet"), icon: .diaper),
-            StatusRow(kind: .vitaminD, status: TileStatus(value: "Not given"), icon: .vitaminD),
-        ])
+        #expect(
+            rows(model()) == [
+                StatusRow(kind: .sleep, status: TileStatus(value: "Not yet"), icon: .sleep),
+                StatusRow(kind: .feed, status: TileStatus(value: "Not yet"), icon: .bottle),
+                StatusRow(kind: .diaper, status: TileStatus(value: "Not yet"), icon: .diaper),
+                StatusRow(kind: .vitaminD, status: TileStatus(value: "Not given"), icon: .vitaminD),
+            ])
     }
 
     @Test func aRunningSleepFillsItsRowAndItsTotalTicks() {
         let asleep = model {
             $0.runningSleepStartedAt = d("2026-07-31T11:30:00Z")
-            $0.events = [TimelineEvent(id: "s1", at: d("2026-07-31T11:30:00Z"), endedAt: nil, detail: .sleep(durationMinutes: 20), loggedByInitial: "A", dayMinutes: 20)]
+            $0.events = [
+                TimelineEvent(
+                    id: "s1", at: d("2026-07-31T11:30:00Z"), endedAt: nil, detail: .sleep(durationMinutes: 20),
+                    loggedByInitial: "A", dayMinutes: 20)
+            ]
             $0.fetchedAt = d("2026-07-31T11:50:00Z")
         }
         let sleep = rows(asleep)[0]
@@ -84,9 +107,17 @@ private let busyDay = model {
     }
 
     @Test func aRunningBreastfeedFillsItsRow() {
-        let feeding = model { $0.activeBreastfeed = ActiveBreastfeed(currentSide: .left, currentSideStartedAt: d("2026-07-31T11:48:00Z"), isPaused: false) }
-        #expect(rows(feeding)[1] == StatusRow(kind: .feed, status: TileStatus(value: "Left", meta: "12 min"), icon: .breastfeed, running: true))
-        let paused = model { $0.activeBreastfeed = ActiveBreastfeed(currentSide: .right, currentSideStartedAt: nil, isPaused: true) }
+        let feeding = model {
+            $0.activeBreastfeed = ActiveBreastfeed(
+                currentSide: .left, currentSideStartedAt: d("2026-07-31T11:48:00Z"), isPaused: false)
+        }
+        #expect(
+            rows(feeding)[1]
+                == StatusRow(
+                    kind: .feed, status: TileStatus(value: "Left", meta: "12 min"), icon: .breastfeed, running: true))
+        let paused = model {
+            $0.activeBreastfeed = ActiveBreastfeed(currentSide: .right, currentSideStartedAt: nil, isPaused: true)
+        }
         #expect(rows(paused)[1].status == TileStatus(value: "Right", meta: "Paused"))
     }
 
@@ -98,7 +129,11 @@ private let busyDay = model {
 
     @Test func lateVitaminDWarnsAndNotesYesterday() {
         let row = rows(model(), late: true, missed: true)[3]
-        #expect(row == StatusRow(kind: .vitaminD, status: TileStatus(value: "Not given", meta: "Missed yesterday"), icon: .vitaminD, warning: true))
+        #expect(
+            row
+                == StatusRow(
+                    kind: .vitaminD, status: TileStatus(value: "Not given", meta: "Missed yesterday"), icon: .vitaminD,
+                    warning: true))
         // A dose given clears the warning, however late.
         #expect(!rows(busyDay, late: true)[3].warning)
     }
@@ -115,18 +150,23 @@ private let busyDay = model {
         noSleep.trackSleep = false
         let asleep = model {
             $0.runningSleepStartedAt = d("2026-07-31T11:30:00Z")
-            $0.events = [TimelineEvent(id: "s1", at: d("2026-07-31T11:30:00Z"), endedAt: nil, detail: .sleep(durationMinutes: 30), loggedByInitial: "A", dayMinutes: 30)]
+            $0.events = [
+                TimelineEvent(
+                    id: "s1", at: d("2026-07-31T11:30:00Z"), endedAt: nil, detail: .sleep(durationMinutes: 30),
+                    loggedByInitial: "A", dayMinutes: 30)
+            ]
         }
         let sleep = rows(asleep, noSleep)[0]
         #expect(sleep.kind == .sleep && sleep.running && sleep.total == nil)
     }
 
     @Test func aPastDayShowsOnlyTotals() {
-        #expect(rows(busyDay, isToday: false) == [
-            StatusRow(kind: .sleep, total: TileStatus(value: "1h 10m", meta: "1 nap"), icon: .sleep),
-            StatusRow(kind: .feed, total: TileStatus(value: "20 min · 120 ml", meta: "2 feeds"), icon: .breastfeed),
-            StatusRow(kind: .diaper, total: TileStatus(value: "2", meta: "1 pee · 1 poop"), icon: .diaper),
-        ])
+        #expect(
+            rows(busyDay, isToday: false) == [
+                StatusRow(kind: .sleep, total: TileStatus(value: "1h 10m", meta: "1 nap"), icon: .sleep),
+                StatusRow(kind: .feed, total: TileStatus(value: "20 min · 120 ml", meta: "2 feeds"), icon: .breastfeed),
+                StatusRow(kind: .diaper, total: TileStatus(value: "2", meta: "1 pee · 1 poop"), icon: .diaper),
+            ])
         // VoiceOver names the kind once: the past day's text is the name, so the icon is silent.
         #expect(rows(busyDay, isToday: false).allSatisfy { !$0.speaksKindName })
         #expect(rows(busyDay).allSatisfy { $0.speaksKindName })
@@ -143,44 +183,72 @@ private let busyDay = model {
         #expect(TodayRules.quickActionMark(.breastfeed, running: both, vitaminDGiven: false) == .running)
         #expect(TodayRules.quickActionMark(.bottle, running: both, vitaminDGiven: false) == QuickActionMark.none)
         #expect(TodayRules.quickActionMark(.diaper, running: both, vitaminDGiven: false) == QuickActionMark.none)
-        #expect(TodayRules.quickActionMark(.sleep, running: nothingRunning, vitaminDGiven: true) == QuickActionMark.none)
-        #expect(TodayRules.quickActionMark(.breastfeed, running: .init(sleep: true, feed: false), vitaminDGiven: false) == QuickActionMark.none)
+        #expect(
+            TodayRules.quickActionMark(.sleep, running: nothingRunning, vitaminDGiven: true) == QuickActionMark.none)
+        #expect(
+            TodayRules.quickActionMark(.breastfeed, running: .init(sleep: true, feed: false), vitaminDGiven: false)
+                == QuickActionMark.none)
     }
 
     @Test func vitaminDIsMarkedGivenTodayOnceLogged() {
         #expect(TodayRules.quickActionMark(.vitaminD, running: nothingRunning, vitaminDGiven: true) == .givenToday)
-        #expect(TodayRules.quickActionMark(.vitaminD, running: .init(sleep: true, feed: true), vitaminDGiven: false) == QuickActionMark.none)
+        #expect(
+            TodayRules.quickActionMark(.vitaminD, running: .init(sleep: true, feed: true), vitaminDGiven: false)
+                == QuickActionMark.none)
     }
 }
 
 @Suite struct StatusRowKindsTests {
     @Test func todayFollowsTheTileRule() {
-        #expect(TodayRules.statusRowKinds(allPrefs, running: nothingRunning, totalKinds: [], isToday: true) == [.sleep, .feed, .diaper, .vitaminD])
+        #expect(
+            TodayRules.statusRowKinds(allPrefs, running: nothingRunning, totalKinds: [], isToday: true) == [
+                .sleep, .feed, .diaper, .vitaminD,
+            ])
         var noSleep = allPrefs
         noSleep.trackSleep = false
-        #expect(TodayRules.statusRowKinds(noSleep, running: nothingRunning, totalKinds: [.sleep], isToday: true) == [.feed, .diaper, .vitaminD])
-        #expect(TodayRules.statusRowKinds(noSleep, running: .init(sleep: true, feed: false), totalKinds: [], isToday: true) == [.sleep, .feed, .diaper, .vitaminD])
+        #expect(
+            TodayRules.statusRowKinds(noSleep, running: nothingRunning, totalKinds: [.sleep], isToday: true) == [
+                .feed, .diaper, .vitaminD,
+            ])
+        #expect(
+            TodayRules.statusRowKinds(noSleep, running: .init(sleep: true, feed: false), totalKinds: [], isToday: true)
+                == [.sleep, .feed, .diaper, .vitaminD])
     }
 
     @Test func nothingTrackedDropsTheBlock() {
-        let none = HouseholdPreferences(trackSleep: false, trackFeed: false, trackDiaper: false, trackVitaminD: false, trackDevelopment: false, vitaminDWarningEnabled: false, vitaminDWarningHour: 12)
+        let none = HouseholdPreferences(
+            trackSleep: false, trackFeed: false, trackDiaper: false, trackVitaminD: false, trackDevelopment: false,
+            vitaminDWarningEnabled: false, vitaminDWarningHour: 12)
         #expect(TodayRules.statusRowKinds(none, running: nothingRunning, totalKinds: [], isToday: true).isEmpty)
     }
 
     @Test func aPastDayKeepsTheKindsWithATotal() {
-        #expect(TodayRules.statusRowKinds(allPrefs, running: .init(sleep: true, feed: true), totalKinds: [.feed, .diapers], isToday: false) == [.feed, .diaper])
+        #expect(
+            TodayRules.statusRowKinds(
+                allPrefs, running: .init(sleep: true, feed: true), totalKinds: [.feed, .diapers], isToday: false) == [
+                    .feed, .diaper,
+                ])
     }
 }
 
 @Suite struct NapHeadlineTests {
-    private func prediction(_ state: SleepPredictionState, nap: PredictedNap? = nil, wake: PredictedTimeWindow? = nil, bedtime: PredictedTimeWindow? = nil) -> SleepPrediction {
-        SleepPrediction(state: state, confidence: .medium, sampleDays: 10, rollingMaeMinutes: nil, adjustmentReasons: [], nextNap: nap,
-                        expectedWake: wake, remainingNaps: [], projectedBedtime: bedtime, generatedAt: now)
+    private func prediction(
+        _ state: SleepPredictionState, nap: PredictedNap? = nil, wake: PredictedTimeWindow? = nil,
+        bedtime: PredictedTimeWindow? = nil
+    ) -> SleepPrediction {
+        SleepPrediction(
+            state: state, confidence: .medium, sampleDays: 10, rollingMaeMinutes: nil, adjustmentReasons: [],
+            nextNap: nap,
+            expectedWake: wake, remainingNaps: [], projectedBedtime: bedtime, generatedAt: now)
     }
 
-    private let nap = PredictedNap(windowStart: d("2026-07-31T12:35:00Z"), pointEstimate: d("2026-07-31T12:50:00Z"), windowEnd: d("2026-07-31T13:05:00Z"),
-                                   durationMinMinutes: 30, durationMedianMinutes: 40, durationMaxMinutes: 45)
-    private let window = PredictedTimeWindow(windowStart: d("2026-07-31T08:15:00Z"), pointEstimate: d("2026-07-31T08:15:00Z"), windowEnd: d("2026-07-31T08:15:00Z"))
+    private let nap = PredictedNap(
+        windowStart: d("2026-07-31T12:35:00Z"), pointEstimate: d("2026-07-31T12:50:00Z"),
+        windowEnd: d("2026-07-31T13:05:00Z"),
+        durationMinMinutes: 30, durationMedianMinutes: 40, durationMaxMinutes: 45)
+    private let window = PredictedTimeWindow(
+        windowStart: d("2026-07-31T08:15:00Z"), pointEstimate: d("2026-07-31T08:15:00Z"),
+        windowEnd: d("2026-07-31T08:15:00Z"))
 
     @Test func nextNapIsTheWindowAndStatus() {
         #expect(en.napHeadline(prediction(.awake, nap: nap), now: now) == "Next nap 14:35–15:05 · In 35 min")

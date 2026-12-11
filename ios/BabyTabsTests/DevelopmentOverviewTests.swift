@@ -1,5 +1,6 @@
 import Foundation
 import Testing
+
 @testable import BabyTabs
 
 // The Development screen's sections (PWA `routes/development/+page.svelte`) and the Today card's
@@ -77,8 +78,11 @@ private func ids(_ rows: [DevelopmentRow]) -> [String] { rows.map(\.id) }
 }
 
 @Suite struct DevelopmentCardContentTests {
-    private func card(_ days: Int, marks: [Int: LeapMark] = [:], dueDate: String? = nil, track: Bool = true) -> DevelopmentCardContent? {
-        DevelopmentCardContent(birthDate: origin, dueDate: dueDate, marks: marks, today: day(days), trackDevelopment: track)
+    private func card(_ days: Int, marks: [Int: LeapMark] = [:], dueDate: String? = nil, track: Bool = true)
+        -> DevelopmentCardContent?
+    {
+        DevelopmentCardContent(
+            birthDate: origin, dueDate: dueDate, marks: marks, today: day(days), trackDevelopment: track)
     }
 
     @Test func showsTheWeekNoteAndTheOngoingLeap() {
@@ -125,7 +129,8 @@ private func ids(_ rows: [DevelopmentRow]) -> [String] { rows.map(\.id) }
     }
 
     @Test func labelsComeFromTheEntry() {
-        let week = DevelopmentNotes.all[9], month = DevelopmentNotes.all[41]
+        let week = DevelopmentNotes.all[9]
+        let month = DevelopmentNotes.all[41]
         #expect(en.noteLabel(week) == "Week 9")
         #expect(sv.noteLabel(month) == "Månad 14")
         #expect(en.noteName(week) == "Colour arrives")
@@ -135,7 +140,8 @@ private func ids(_ rows: [DevelopmentRow]) -> [String] { rows.map(\.id) }
 
     @Test func rangesUseTheBirthDateFormat() {
         let open = LeapState(number: 9, status: .upcoming, startsOn: "2027-03-25", endsOn: nil, daysUntilStart: 1)
-        let bounded = LeapState(number: 1, status: .ongoing, startsOn: "2026-07-29", endsOn: "2026-08-02", daysUntilStart: 0)
+        let bounded = LeapState(
+            number: 1, status: .ongoing, startsOn: "2026-07-29", endsOn: "2026-08-02", daysUntilStart: 0)
         #expect(en.range(open) == "From Mar 25, 2027")
         #expect(en.range(bounded) == "Jul 29, 2026 – Aug 2, 2026")
     }

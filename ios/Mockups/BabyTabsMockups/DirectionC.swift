@@ -7,8 +7,8 @@ import SwiftUI
 
 enum JournalMode: Hashable { case day, trends }
 
-private extension Sample.Kind {
-    var color: Color {
+extension Sample.Kind {
+    fileprivate var color: Color {
         switch self {
         case .sleep: .indigo
         case .breastfeed: .orange
@@ -125,7 +125,8 @@ struct JournalHome: View {
 
     private func total(_ kind: Sample.Kind, _ value: String, _ label: String) -> some View {
         VStack(spacing: 0) {
-            Text(value).font(.subheadline.weight(.bold)).monospacedDigit().foregroundStyle(kind.color).lineLimit(1).minimumScaleFactor(0.8)
+            Text(value).font(.subheadline.weight(.bold)).monospacedDigit().foregroundStyle(kind.color).lineLimit(1)
+                .minimumScaleFactor(0.8)
             Text(label).font(.caption2).foregroundStyle(.secondary).lineLimit(1)
         }
         .frame(maxWidth: .infinity)
@@ -161,7 +162,8 @@ struct JournalHome: View {
     /// A rail of category dots, time left, who right.
     private func entry(_ event: Sample.Event, live: Bool = false) -> some View {
         HStack(spacing: 10) {
-            Text(event.time).font(.footnote.weight(.medium)).monospacedDigit().foregroundStyle(.secondary).frame(width: 40, alignment: .trailing)
+            Text(event.time).font(.footnote.weight(.medium)).monospacedDigit().foregroundStyle(.secondary).frame(
+                width: 40, alignment: .trailing)
             ZStack {
                 Rectangle().fill(Color(white: 0.2)).frame(width: 2)
                 Image(systemName: event.kind.symbol)
@@ -180,7 +182,8 @@ struct JournalHome: View {
                     }
                 }
                 if let end = event.end {
-                    Text("until \(end)\(event.note.map { " · \($0)" } ?? "")").font(.caption2).foregroundStyle(.secondary)
+                    Text("until \(end)\(event.note.map { " · \($0)" } ?? "")").font(.caption2).foregroundStyle(
+                        .secondary)
                 }
             }
             .lineLimit(1)
@@ -206,8 +209,12 @@ struct JournalFeed: View {
                 ZStack {
                     Circle().stroke(tint.opacity(0.2), lineWidth: 14)
                     // Right 8 of 18 minutes, then Left 10: the ring split by side.
-                    Circle().trim(from: 0, to: 8 / 18.0).stroke(tint.opacity(0.5), style: StrokeStyle(lineWidth: 14, lineCap: .butt)).rotationEffect(.degrees(-90))
-                    Circle().trim(from: 8.2 / 18.0, to: 1).stroke(tint, style: StrokeStyle(lineWidth: 14, lineCap: .round)).rotationEffect(.degrees(-90))
+                    Circle().trim(from: 0, to: 8 / 18.0).stroke(
+                        tint.opacity(0.5), style: StrokeStyle(lineWidth: 14, lineCap: .butt)
+                    ).rotationEffect(.degrees(-90))
+                    Circle().trim(from: 8.2 / 18.0, to: 1).stroke(
+                        tint, style: StrokeStyle(lineWidth: 14, lineCap: .round)
+                    ).rotationEffect(.degrees(-90))
                     VStack(spacing: 0) {
                         Text(Sample.feedTimer).font(.system(.title, weight: .bold)).monospacedDigit()
                         Text("\(Sample.feedSide) side").font(.caption.weight(.semibold)).foregroundStyle(tint)
@@ -234,12 +241,21 @@ struct JournalFeed: View {
                 .font(.subheadline)
             }
             HStack(spacing: 10) {
-                Button {} label: { Label("Pause", systemImage: "pause.fill").frame(maxWidth: .infinity, minHeight: 30) }
-                    .buttonStyle(.bordered)
-                Button {} label: { Label("Right", systemImage: "arrow.left.arrow.right").frame(maxWidth: .infinity, minHeight: 30) }
-                    .buttonStyle(.bordered)
-                Button {} label: { Label("Finish", systemImage: "stop.fill").frame(maxWidth: .infinity, minHeight: 30) }
-                    .buttonStyle(.borderedProminent)
+                Button {
+                } label: {
+                    Label("Pause", systemImage: "pause.fill").frame(maxWidth: .infinity, minHeight: 30)
+                }
+                .buttonStyle(.bordered)
+                Button {
+                } label: {
+                    Label("Right", systemImage: "arrow.left.arrow.right").frame(maxWidth: .infinity, minHeight: 30)
+                }
+                .buttonStyle(.bordered)
+                Button {
+                } label: {
+                    Label("Finish", systemImage: "stop.fill").frame(maxWidth: .infinity, minHeight: 30)
+                }
+                .buttonStyle(.borderedProminent)
             }
             .controlSize(.large)
             .tint(tint)
@@ -261,7 +277,8 @@ private struct JournalTrends: View {
             }
             VStack(alignment: .leading, spacing: 2) {
                 Text("SLEEP · DAILY AVERAGE").font(.footnote.weight(.semibold)).foregroundStyle(.secondary)
-                Text(Sample.sleepAverage).font(.system(.largeTitle, weight: .bold)).monospacedDigit().foregroundStyle(.indigo)
+                Text(Sample.sleepAverage).font(.system(.largeTitle, weight: .bold)).monospacedDigit().foregroundStyle(
+                    .indigo)
                 Text(Sample.sleepRange).font(.subheadline).foregroundStyle(.secondary)
             }
             VStack(spacing: 14) {

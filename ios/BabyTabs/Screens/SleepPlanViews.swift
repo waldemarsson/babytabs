@@ -32,9 +32,11 @@ struct SleepPlanSheet: View {
                 Text("How this works").font(Theme.Fonts.caption).foregroundStyle(Theme.Colors.textSecondary)
                 Text(verbatim: format.sleepReason(prediction.adjustmentReasons))
                     .font(Theme.Fonts.row).foregroundStyle(Theme.Colors.textPrimary)
-                Text("Calculated on this phone from the sleeps you log: a sleep-pressure model (the two-process model of sleep) fitted to the last 60 days, starting from published infant sleep norms for this age. Times are typical windows, not rules.")
-                    .font(Theme.Fonts.meta).foregroundStyle(Theme.Colors.textTertiary)
-                    .fixedSize(horizontal: false, vertical: true)
+                Text(
+                    "Calculated on this phone from the sleeps you log: a sleep-pressure model (the two-process model of sleep) fitted to the last 60 days, starting from published infant sleep norms for this age. Times are typical windows, not rules."
+                )
+                .font(Theme.Fonts.meta).foregroundStyle(Theme.Colors.textTertiary)
+                .fixedSize(horizontal: false, vertical: true)
             }
         }
         .accessibilityElement(children: .contain)
@@ -54,7 +56,8 @@ struct SleepPlanSheet: View {
                 }
             }
             Spacer()
-            Text(verbatim: line.value).font(Theme.Fonts.tileValue).monospacedDigit().foregroundStyle(Theme.Colors.textPrimary)
+            Text(verbatim: line.value).font(Theme.Fonts.tileValue).monospacedDigit().foregroundStyle(
+                Theme.Colors.textPrimary)
         }
         .padding(.horizontal, 12)
         .padding(.vertical, 10)

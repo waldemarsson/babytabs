@@ -1,6 +1,7 @@
 import Foundation
 import SwiftData
 import Testing
+
 @testable import BabyTabs
 
 @MainActor
@@ -102,7 +103,8 @@ struct LocalModelsTests {
     }
 
     @Test func onDiskContainerReloadsPersistedRecordsAcrossInstances() throws {
-        let dir = FileManager.default.temporaryDirectory.appendingPathComponent("babytabs-store-\(UUID().uuidString)", isDirectory: true)
+        let dir = FileManager.default.temporaryDirectory.appendingPathComponent(
+            "babytabs-store-\(UUID().uuidString)", isDirectory: true)
         try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
         defer { try? FileManager.default.removeItem(at: dir) }
 
@@ -114,7 +116,10 @@ struct LocalModelsTests {
             let writer = try LocalModelContainer.make(url: storeURL)
             let context = ModelContext(writer)
             context.insert(StoredHousehold(id: householdId, zoneName: "zone-1"))
-            context.insert(StoredBaby(id: babyId, householdId: householdId, name: "Sigrid", birthDate: "2026-05-01", avatarColor: "peach"))
+            context.insert(
+                StoredBaby(
+                    id: babyId, householdId: householdId, name: "Sigrid", birthDate: "2026-05-01", avatarColor: "peach")
+            )
             try context.save()
         }
 

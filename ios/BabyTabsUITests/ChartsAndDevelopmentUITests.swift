@@ -26,8 +26,10 @@ final class ChartsAndDevelopmentUITests: LocalUITestCase {
         save.tap()
         expectation(for: NSPredicate(format: "exists == false"), evaluatedWith: gramsField)
         waitForExpectations(timeout: 10)
+        // 30 s: on the CI runner one query of the Charts screen took ~9 s, so a 10 s wait could
+        // time out while the row already read 5 350 g (PR #99's first CI run, screen recording).
         expectation(for: NSPredicate(format: "label CONTAINS %@", "5 350 g"), evaluatedWith: weightRows.firstMatch)
-        waitForExpectations(timeout: 10)
+        waitForExpectations(timeout: 30)
 
         // Delete it behind a confirmation.
         weightRows.firstMatch.tap()
@@ -40,9 +42,11 @@ final class ChartsAndDevelopmentUITests: LocalUITestCase {
 
         // Sleep and Breastfeeding tabs.
         app.segmentedControls["chartsTabs"].buttons.element(boundBy: 1).tap()
-        XCTAssertTrue(app.descendants(matching: .any)["historyChart"].waitForExistence(timeout: 10), "R7: no sleep chart")
+        XCTAssertTrue(
+            app.descendants(matching: .any)["historyChart"].waitForExistence(timeout: 10), "R7: no sleep chart")
         app.segmentedControls["chartsTabs"].buttons.element(boundBy: 2).tap()
-        XCTAssertTrue(app.descendants(matching: .any)["historyChart"].waitForExistence(timeout: 10), "R7: no breastfeeding chart")
+        XCTAssertTrue(
+            app.descendants(matching: .any)["historyChart"].waitForExistence(timeout: 10), "R7: no breastfeeding chart")
         goBack(app)
 
         // R10: Development → leap 2's action moves its status on.

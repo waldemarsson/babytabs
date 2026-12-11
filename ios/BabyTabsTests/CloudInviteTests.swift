@@ -1,6 +1,7 @@
 import CloudKit
 import Foundation
 import Testing
+
 @testable import BabyTabs
 
 /// Records the private database calls an invite makes, in order.
@@ -53,7 +54,9 @@ struct CloudInviteTests {
     /// `cloudkit.share` missing from the Production schema: the save fails per record.
     private func productionSchemaError(for zoneID: CKRecordZone.ID) -> CKError {
         let shareID = CKRecord.ID(recordName: CKRecordNameZoneWideShare, zoneID: zoneID)
-        let cause = CKError(.invalidArguments, userInfo: [NSLocalizedDescriptionKey: "Cannot create new type cloudkit.share in production schema"])
+        let cause = CKError(
+            .invalidArguments,
+            userInfo: [NSLocalizedDescriptionKey: "Cannot create new type cloudkit.share in production schema"])
         return CKError(.partialFailure, userInfo: [CKPartialErrorsByItemIDKey: [shareID: cause]])
     }
 
@@ -62,7 +65,8 @@ struct CloudInviteTests {
 
         let share = try await manager.inviteShare(title: "Our household")
 
-        #expect(database.calls == ["saveZone \(zoneID.zoneName)", "fetchShare \(CKRecordNameZoneWideShare)", "saveShare"])
+        #expect(
+            database.calls == ["saveZone \(zoneID.zoneName)", "fetchShare \(CKRecordNameZoneWideShare)", "saveShare"])
         #expect(share.recordID.zoneID == zoneID)
         #expect(share[CKShare.SystemFieldKey.title] as? String == "Our household")
         #expect(share.publicPermission == .none)
@@ -115,7 +119,10 @@ struct CloudInviteTests {
     }
 
     @Test func diagnosticsDescribePlainErrors() {
-        let line = CloudSyncManager.diagnostics(for: CKError(.networkFailure, userInfo: [NSLocalizedDescriptionKey: "The Internet connection appears to be offline."]))
+        let line = CloudSyncManager.diagnostics(
+            for: CKError(
+                .networkFailure, userInfo: [NSLocalizedDescriptionKey: "The Internet connection appears to be offline."]
+            ))
         #expect(line.contains("CKError \(CKError.Code.networkFailure.rawValue)"))
         #expect(line.contains("The Internet connection appears to be offline."))
 

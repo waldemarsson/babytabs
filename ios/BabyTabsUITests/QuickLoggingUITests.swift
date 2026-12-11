@@ -31,7 +31,8 @@ final class QuickLoggingUITests: LocalUITestCase {
         let peeSmall = app.buttons["diaper-pee-small"]
         XCTAssertTrue(peeSmall.waitForExistence(timeout: 10), "R4: no diaper sheet")
         peeSmall.tap()
-        expectation(for: NSPredicate(format: "exists == false"), evaluatedWith: app.descendants(matching: .any)["logSheet"])
+        expectation(
+            for: NSPredicate(format: "exists == false"), evaluatedWith: app.descendants(matching: .any)["logSheet"])
         waitForExpectations(timeout: 10)
         expectation(for: NSPredicate(format: "count == 2"), evaluatedWith: rows)
         waitForExpectations(timeout: 10)

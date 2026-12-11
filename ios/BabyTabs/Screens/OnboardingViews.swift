@@ -12,9 +12,12 @@ struct NameView: View {
 
     var body: some View {
         GroupedList {
-            ScreenHeader(title: "What should we call you?", subtitle: Text("This appears next to things you log, so your partner knows who did what."))
-                .padding(.top, 12)
-                .clearRow()
+            ScreenHeader(
+                title: "What should we call you?",
+                subtitle: Text("This appears next to things you log, so your partner knows who did what.")
+            )
+            .padding(.top, 12)
+            .clearRow()
             Section("First name") {
                 TextField("First name", text: $name)
                     .textContentType(.givenName)

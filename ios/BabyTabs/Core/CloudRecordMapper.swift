@@ -81,7 +81,9 @@ enum CloudRecordMapper {
     // MARK: Local → CKRecord
 
     static func record(for household: StoredHousehold) -> CKRecord {
-        let record = baseRecord(CloudSchema.RecordType.household, name: recordName(household: household.id), zoneID: zoneID(for: household), systemFields: household.ckSystemFields)
+        let record = baseRecord(
+            CloudSchema.RecordType.household, name: recordName(household: household.id), zoneID: zoneID(for: household),
+            systemFields: household.ckSystemFields)
         record[F.createdAt] = household.createdAt
         record[F.updatedAt] = household.updatedAt
         record[F.deletedAt] = household.deletedAt
@@ -96,7 +98,9 @@ enum CloudRecordMapper {
     }
 
     static func record(for baby: StoredBaby, zoneID: CKRecordZone.ID) -> CKRecord {
-        let record = baseRecord(CloudSchema.RecordType.baby, name: recordName(baby: baby.id), zoneID: zoneID, systemFields: baby.ckSystemFields)
+        let record = baseRecord(
+            CloudSchema.RecordType.baby, name: recordName(baby: baby.id), zoneID: zoneID,
+            systemFields: baby.ckSystemFields)
         record[F.householdId] = baby.householdId.uuidString.lowercased()
         record[F.name] = baby.name
         record[F.birthDate] = baby.birthDate
@@ -109,7 +113,9 @@ enum CloudRecordMapper {
     }
 
     static func record(for event: StoredEvent, zoneID: CKRecordZone.ID) -> CKRecord {
-        let record = baseRecord(CloudSchema.RecordType.event, name: recordName(for: event), zoneID: zoneID, systemFields: event.ckSystemFields)
+        let record = baseRecord(
+            CloudSchema.RecordType.event, name: recordName(for: event), zoneID: zoneID,
+            systemFields: event.ckSystemFields)
         record[F.eventId] = event.id.uuidString.lowercased()
         record[F.babyId] = event.babyId.uuidString.lowercased()
         record[F.type] = event.type
@@ -126,7 +132,9 @@ enum CloudRecordMapper {
     }
 
     static func record(for mark: StoredLeapMark, zoneID: CKRecordZone.ID) -> CKRecord {
-        let record = baseRecord(CloudSchema.RecordType.leapMark, name: recordName(leapMarkBaby: mark.babyId, leapNumber: mark.leapNumber), zoneID: zoneID, systemFields: mark.ckSystemFields)
+        let record = baseRecord(
+            CloudSchema.RecordType.leapMark, name: recordName(leapMarkBaby: mark.babyId, leapNumber: mark.leapNumber),
+            zoneID: zoneID, systemFields: mark.ckSystemFields)
         record[F.babyId] = mark.babyId.uuidString.lowercased()
         record[F.leapNumber] = mark.leapNumber
         record[F.mark] = mark.mark
@@ -148,7 +156,9 @@ enum CloudRecordMapper {
 
     /// The record restored from its archived system fields (so the server sees the last change tag
     /// this device knew), or a fresh one when there are none or they don't decode.
-    private static func baseRecord(_ type: String, name: String, zoneID: CKRecordZone.ID, systemFields: Data?) -> CKRecord {
+    private static func baseRecord(_ type: String, name: String, zoneID: CKRecordZone.ID, systemFields: Data?)
+        -> CKRecord
+    {
         let id = CKRecord.ID(recordName: name, zoneID: zoneID)
         if let systemFields, let coder = try? NSKeyedUnarchiver(forReadingFrom: systemFields) {
             coder.requiresSecureCoding = true
@@ -165,7 +175,9 @@ enum CloudRecordMapper {
     /// Upserts the record into `context` (without saving) and archives its system fields.
     /// Records that are malformed are skipped rather than failing the whole batch. A sync batch
     /// passes its `events` lookup so finding each event doesn't cost a query.
-    static func apply(_ record: CKRecord, scope: CloudScope, to context: ModelContext, events: EventLookup? = nil) throws {
+    static func apply(_ record: CKRecord, scope: CloudScope, to context: ModelContext, events: EventLookup? = nil)
+        throws
+    {
         switch record.recordType {
         case CloudSchema.RecordType.household: try applyHousehold(record, scope: scope, context: context)
         case CloudSchema.RecordType.baby: try applyBaby(record, context: context)
@@ -177,7 +189,8 @@ enum CloudRecordMapper {
 
     private static func applyHousehold(_ record: CKRecord, scope: CloudScope, context: ModelContext) throws {
         guard let id = uuid(fromRecordName: record.recordID.recordName, prefix: "household-") else { return }
-        let stored = try context.fetch(FetchDescriptor<StoredHousehold>()).first { $0.id == id }
+        let stored =
+            try context.fetch(FetchDescriptor<StoredHousehold>()).first { $0.id == id }
             ?? insert(StoredHousehold(id: id), into: context)
         let zone = record.recordID.zoneID
         stored.zoneScope = scope.rawValue
@@ -198,12 +211,16 @@ enum CloudRecordMapper {
 
     private static func applyBaby(_ record: CKRecord, context: ModelContext) throws {
         guard let id = uuid(fromRecordName: record.recordID.recordName, prefix: "baby-"),
-              let householdId = uuid(record[F.householdId]),
-              let name = record[F.name] as? String,
-              let birthDate = record[F.birthDate] as? String
+            let householdId = uuid(record[F.householdId]),
+            let name = record[F.name] as? String,
+            let birthDate = record[F.birthDate] as? String
         else { return }
-        let stored = try context.fetch(FetchDescriptor<StoredBaby>()).first { $0.id == id }
-            ?? insert(StoredBaby(id: id, householdId: householdId, name: name, birthDate: birthDate, avatarColor: AvatarColor.sage.rawValue), into: context)
+        let stored =
+            try context.fetch(FetchDescriptor<StoredBaby>()).first { $0.id == id }
+            ?? insert(
+                StoredBaby(
+                    id: id, householdId: householdId, name: name, birthDate: birthDate,
+                    avatarColor: AvatarColor.sage.rawValue), into: context)
         stored.householdId = householdId
         stored.name = name
         stored.birthDate = birthDate
@@ -217,13 +234,18 @@ enum CloudRecordMapper {
 
     private static func applyEvent(_ record: CKRecord, context: ModelContext, events: EventLookup?) throws {
         guard let eventId = uuid(record[F.eventId]),
-              let babyId = uuid(record[F.babyId]),
-              let type = record[F.type] as? String,
-              let startTime = record[F.startTime] as? Date
+            let babyId = uuid(record[F.babyId]),
+            let type = record[F.type] as? String,
+            let startTime = record[F.startTime] as? Date
         else { return }
         let name = record.recordID.recordName
-        let existing = if let events { events[name] } else { try existingEvent(recordName: name, eventId: eventId, context: context) }
-        let stored = existing ?? insert(StoredEvent(id: eventId, babyId: babyId, type: type, startTime: startTime), into: context)
+        let existing =
+            if let events { events[name] } else {
+                try existingEvent(recordName: name, eventId: eventId, context: context)
+            }
+        let stored =
+            existing
+            ?? insert(StoredEvent(id: eventId, babyId: babyId, type: type, startTime: startTime), into: context)
         events?[name] = stored
         // Vitamin D rows converge on the winning dose's id, so every device shows the same event.
         stored.id = eventId
@@ -243,10 +265,13 @@ enum CloudRecordMapper {
 
     private static func applyLeapMark(_ record: CKRecord, context: ModelContext) throws {
         guard let babyId = uuid(record[F.babyId]),
-              let leapNumber = record[F.leapNumber] as? Int,
-              let mark = record[F.mark] as? String
+            let leapNumber = record[F.leapNumber] as? Int,
+            let mark = record[F.mark] as? String
         else { return }
-        let stored = try context.fetch(FetchDescriptor<StoredLeapMark>()).first { $0.babyId == babyId && $0.leapNumber == leapNumber }
+        let stored =
+            try context.fetch(FetchDescriptor<StoredLeapMark>()).first {
+                $0.babyId == babyId && $0.leapNumber == leapNumber
+            }
             ?? insert(StoredLeapMark(babyId: babyId, leapNumber: leapNumber, mark: mark), into: context)
         stored.mark = mark
         stored.markedAt = record[F.markedAt] as? Date ?? stored.markedAt
@@ -266,9 +291,11 @@ enum CloudRecordMapper {
             // which a predicate can't compute, so narrow to the baby's doses and match in Swift.
             let vitamind = LocalEventType.vitamind.rawValue
             guard let babyId = vitaminDBabyId(recordName: recordName) else { return nil }
-            return try context.fetch(FetchDescriptor<StoredEvent>(predicate: #Predicate { $0.babyId == babyId && $0.type == vitamind }))
-                .filter { Self.recordName(for: $0) == recordName }
-                .max(by: ranksBelow)
+            return try context.fetch(
+                FetchDescriptor<StoredEvent>(predicate: #Predicate { $0.babyId == babyId && $0.type == vitamind })
+            )
+            .filter { Self.recordName(for: $0) == recordName }
+            .max(by: ranksBelow)
         }
         guard let id = eventId ?? uuid(fromRecordName: recordName, prefix: "event-") else { return nil }
         var descriptor = FetchDescriptor<StoredEvent>(predicate: #Predicate { $0.id == id })
@@ -300,7 +327,9 @@ enum CloudRecordMapper {
         init(recordNames: [String], context: ModelContext) throws {
             let ids = recordNames.compactMap { uuid(fromRecordName: $0, prefix: "event-") }
             if !ids.isEmpty {
-                for event in try context.fetch(FetchDescriptor<StoredEvent>(predicate: #Predicate { ids.contains($0.id) })) {
+                for event in try context.fetch(
+                    FetchDescriptor<StoredEvent>(predicate: #Predicate { ids.contains($0.id) }))
+                {
                     let name = "event-\(event.id.uuidString.lowercased())"
                     if events[name] == nil { events[name] = event }
                 }
@@ -309,7 +338,9 @@ enum CloudRecordMapper {
             if !babyIds.isEmpty {
                 let vitamind = LocalEventType.vitamind.rawValue
                 let names = Set(recordNames)
-                let doses = try context.fetch(FetchDescriptor<StoredEvent>(predicate: #Predicate { babyIds.contains($0.babyId) && $0.type == vitamind }))
+                let doses = try context.fetch(
+                    FetchDescriptor<StoredEvent>(
+                        predicate: #Predicate { babyIds.contains($0.babyId) && $0.type == vitamind }))
                 for dose in doses {
                     let name = recordName(for: dose)
                     guard names.contains(name) else { continue }

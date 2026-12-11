@@ -65,7 +65,9 @@ private struct StatusListRow: View {
     let row: StatusRow
 
     private var tint: Color { row.warning ? Theme.Colors.warning : row.icon.tint }
-    private var primary: Color { row.running ? Theme.Colors.bg : row.warning ? Theme.Colors.warning : Theme.Colors.textPrimary }
+    private var primary: Color {
+        row.running ? Theme.Colors.bg : row.warning ? Theme.Colors.warning : Theme.Colors.textPrimary
+    }
     private var secondary: Color { row.running ? Theme.Colors.bg.opacity(0.7) : Theme.Colors.textSecondary }
 
     var body: some View {
@@ -137,9 +139,13 @@ private struct StatusListRow: View {
         if let status = row.status {
             HStack(spacing: 4) {
                 if row.warning {
-                    Image(systemName: "exclamationmark.triangle.fill").font(.caption2).foregroundStyle(Theme.Colors.warning)
+                    Image(systemName: "exclamationmark.triangle.fill").font(.caption2).foregroundStyle(
+                        Theme.Colors.warning)
                 }
-                Text(line(status.value, font: Theme.Fonts.tileValue, color: primary, meta: status.meta, metaColor: secondary))
+                Text(
+                    line(
+                        status.value, font: Theme.Fonts.tileValue, color: primary, meta: status.meta,
+                        metaColor: secondary))
             }
         } else {
             Text(kindName).font(Theme.Fonts.tileValue).foregroundStyle(primary)
@@ -159,8 +165,12 @@ private struct StatusListRow: View {
     }
 
     private func inlineTotal(_ total: TileStatus) -> some View {
-        Text(line(total.value, font: .footnote.weight(.bold), color: row.running ? Theme.Colors.bg : totalTint, meta: total.meta, metaColor: secondary))
-            .monospacedDigit()
+        Text(
+            line(
+                total.value, font: .footnote.weight(.bold), color: row.running ? Theme.Colors.bg : totalTint,
+                meta: total.meta, metaColor: secondary)
+        )
+        .monospacedDigit()
     }
 
     /// The whole day's feeds, whatever the method, in the breastfeed color, as the summary had.
@@ -239,7 +249,8 @@ struct TimelineList: View {
         let running = (kind == .sleep || kind == .breastfeed) && event.endedAt == nil
         let content = line(
             time: TodayFormat.clockTime(event.at), kind: kind,
-            description: format.eventDescription(event.detail, dayMinutes: TodayRules.partialDayMinutes(event, date: date)),
+            description: format.eventDescription(
+                event.detail, dayMinutes: TodayRules.partialDayMinutes(event, date: date)),
             subline: subline(at: event.at, endedAt: kind == .sleep || kind == .breastfeed ? event.endedAt : nil),
             live: running, initial: event.loggedByInitial
         )
@@ -254,10 +265,14 @@ struct TimelineList: View {
                 .contextMenu { deleteButton(event) }
                 .accessibilityIdentifier("timelineRow")
         } else {
-            Button { openEvent(event.id) } label: { content }
-                .buttonStyle(.plain)
-                .contextMenu { deleteButton(event) }
-                .accessibilityIdentifier("timelineRow")
+            Button {
+                openEvent(event.id)
+            } label: {
+                content
+            }
+            .buttonStyle(.plain)
+            .contextMenu { deleteButton(event) }
+            .accessibilityIdentifier("timelineRow")
         }
     }
 
@@ -281,7 +296,9 @@ struct TimelineList: View {
         .accessibilityIdentifier("sleepGroup")
     }
 
-    private func line(time: String, kind: EventKind, description: String, subline: String?, live: Bool, initial: String?) -> some View {
+    private func line(
+        time: String, kind: EventKind, description: String, subline: String?, live: Bool, initial: String?
+    ) -> some View {
         HStack(spacing: Self.spacing) {
             Text(verbatim: time)
                 .font(.footnote.weight(.medium))
@@ -370,16 +387,20 @@ struct QuickActionBar: View {
     }
 
     private func button(_ kind: QuickActionKind) -> some View {
-        let (eventKind, name, id, busy): (EventKind, LocalizedStringKey, String, Bool) = switch kind {
-        case .sleep: (.sleep, "Sleep", "sleep", pending == .sleep)
-        case .breastfeed: (.breastfeed, "Breastfeed", "breastfeed", false)
-        case .bottle: (.bottle, "Bottle", "bottle", false)
-        case .diaper: (.diaper, "Diaper", "diaper", false)
-        case .vitaminD: (.vitaminD, "Vitamin D", "vitaminD", pending == .vitaminD)
-        }
+        let (eventKind, name, id, busy): (EventKind, LocalizedStringKey, String, Bool) =
+            switch kind {
+            case .sleep: (.sleep, "Sleep", "sleep", pending == .sleep)
+            case .breastfeed: (.breastfeed, "Breastfeed", "breastfeed", false)
+            case .bottle: (.bottle, "Bottle", "bottle", false)
+            case .diaper: (.diaper, "Diaper", "diaper", false)
+            case .vitaminD: (.vitaminD, "Vitamin D", "vitaminD", pending == .vitaminD)
+            }
         let mark = TodayRules.quickActionMark(kind, running: running, vitaminDGiven: vitaminDGiven)
-        let live = mark == .running, done = mark == .givenToday
-        return Button { action(kind) } label: {
+        let live = mark == .running
+        let done = mark == .givenToday
+        return Button {
+            action(kind)
+        } label: {
             Group {
                 if busy {
                     ProgressView().tint(eventKind.tint)

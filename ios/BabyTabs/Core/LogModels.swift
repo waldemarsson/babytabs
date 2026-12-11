@@ -73,7 +73,9 @@ final class RunningSleepModel {
 
     func load() async {
         await store.refresh()
-        if case .loaded(let model) = store.content, let id = model.runningSleepId, let start = model.runningSleepStartedAt {
+        if case .loaded(let model) = store.content, let id = model.runningSleepId,
+            let start = model.runningSleepStartedAt
+        {
             phase = .running(id: id, startedAt: start)
         } else {
             phase = .gone

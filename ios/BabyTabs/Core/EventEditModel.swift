@@ -54,7 +54,8 @@ nonisolated struct EventDraft: Equatable, Sendable {
     init?(_ event: EventResponse) {
         switch event.detail {
         case .bottle(let amountMl):
-            fields = BottleRules.presets.contains(amountMl)
+            fields =
+                BottleRules.presets.contains(amountMl)
                 ? .bottle(preset: amountMl, customOpen: false, customText: "")
                 : .bottle(preset: nil, customOpen: true, customText: String(amountMl))
         case .diaper(let type, let size):
@@ -86,7 +87,9 @@ nonisolated struct EventDraft: Equatable, Sendable {
         if note != (original.notes ?? "") { edit.notes = note }
         switch (fields, initialFields) {
         case (.bottle(let preset, let customOpen, let customText), _):
-            guard let amount = BottleRules.amount(preset: preset, customOpen: customOpen, customText: customText) else { return nil }
+            guard let amount = BottleRules.amount(preset: preset, customOpen: customOpen, customText: customText) else {
+                return nil
+            }
             if case .bottle(let originalAmount) = original.detail, amount != originalAmount { edit.amountMl = amount }
         case (.diaper(let option), .diaper(let initial)):
             // Pee, poop and size go together: a partial pair can't express a type change (A3).

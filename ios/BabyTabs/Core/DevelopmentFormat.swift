@@ -88,8 +88,10 @@ nonisolated struct DevelopmentFormat: Sendable {
 
     private func date(_ value: String) -> String {
         guard let m = value.wholeMatch(of: /([0-9]{4})-([0-9]{2})-([0-9]{2})/),
-              let day = Self.utc.date(from: DateComponents(year: Int(m.1), month: Int(m.2), day: Int(m.3)))
+            let day = Self.utc.date(from: DateComponents(year: Int(m.1), month: Int(m.2), day: Int(m.3)))
         else { return value }
-        return day.formatted(Date.FormatStyle(locale: locale, calendar: Self.utc, timeZone: Self.utc.timeZone).month(.abbreviated).day().year())
+        return day.formatted(
+            Date.FormatStyle(locale: locale, calendar: Self.utc, timeZone: Self.utc.timeZone).month(.abbreviated).day()
+                .year())
     }
 }

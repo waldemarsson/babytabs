@@ -47,7 +47,8 @@ extension LocalStore {
     @discardableResult
     func updatePreferences(_ preferences: HouseholdPreferences) throws -> Household {
         guard (0...23).contains(preferences.vitaminDWarningHour) else {
-            throw LocalStoreError.validation(field: "vitaminDWarningHour", message: "vitaminDWarningHour must be between 0 and 23.")
+            throw LocalStoreError.validation(
+                field: "vitaminDWarningHour", message: "vitaminDWarningHour must be between 0 and 23.")
         }
         guard let stored = try activeHousehold() else {
             throw LocalStoreError.notFound("Household was not found.")
@@ -74,11 +75,13 @@ extension LocalStore {
             baby.updatedAt = timestamp
         }
         if !babyIds.isEmpty {
-            for event in try context.fetch(FetchDescriptor<StoredEvent>()) where babyIds.contains(event.babyId) && event.deletedAt == nil {
+            for event in try context.fetch(FetchDescriptor<StoredEvent>())
+            where babyIds.contains(event.babyId) && event.deletedAt == nil {
                 event.deletedAt = timestamp
                 event.updatedAt = timestamp
             }
-            for mark in try context.fetch(FetchDescriptor<StoredLeapMark>()) where babyIds.contains(mark.babyId) && mark.deletedAt == nil {
+            for mark in try context.fetch(FetchDescriptor<StoredLeapMark>())
+            where babyIds.contains(mark.babyId) && mark.deletedAt == nil {
                 mark.deletedAt = timestamp
                 mark.updatedAt = timestamp
             }
@@ -110,7 +113,9 @@ extension LocalStore {
     }
 
     @discardableResult
-    func updateBaby(id: UUID, name: String, birthDate: String, dueDate: String?, avatarColor: AvatarColor) throws -> Baby {
+    func updateBaby(id: UUID, name: String, birthDate: String, dueDate: String?, avatarColor: AvatarColor) throws
+        -> Baby
+    {
         let trimmed = try validateBabyFields(name: name, birthDate: birthDate, dueDate: dueDate)
         let stored = try requireBaby(id: id)
         stored.name = trimmed
@@ -132,7 +137,8 @@ extension LocalStore {
             event.deletedAt = timestamp
             event.updatedAt = timestamp
         }
-        for mark in try context.fetch(FetchDescriptor<StoredLeapMark>()) where mark.babyId == id && mark.deletedAt == nil {
+        for mark in try context.fetch(FetchDescriptor<StoredLeapMark>())
+        where mark.babyId == id && mark.deletedAt == nil {
             mark.deletedAt = timestamp
             mark.updatedAt = timestamp
         }
@@ -145,9 +151,12 @@ extension LocalStore {
     func startSleep(babyId: UUID) throws -> EventResponse {
         _ = try requireBaby(id: babyId)
         let sleep = LocalEventType.sleep.rawValue
-        let hasActiveSleep = try context.fetchCount(FetchDescriptor<StoredEvent>(predicate: #Predicate {
-            $0.babyId == babyId && $0.deletedAt == nil && $0.type == sleep && $0.endTime == nil
-        })) > 0
+        let hasActiveSleep =
+            try context.fetchCount(
+                FetchDescriptor<StoredEvent>(
+                    predicate: #Predicate {
+                        $0.babyId == babyId && $0.deletedAt == nil && $0.type == sleep && $0.endTime == nil
+                    })) > 0
         if hasActiveSleep {
             throw LocalStoreError.conflict(.activeSleepExists)
         }
@@ -195,7 +204,8 @@ extension LocalStore {
         }
 
         let timestamp = now()
-        let recommended = BreastRecommendation.recommend(segments: try lastCompletedBreastData(babyId: babyId)?.segments)
+        let recommended = BreastRecommendation.recommend(
+            segments: try lastCompletedBreastData(babyId: babyId)?.segments)
         let payload = BreastFeedPayload(
             segments: [BreastSegment(side: side, startedAt: timestamp, endedAt: nil)],
             recommendedStartSide: recommended
@@ -239,7 +249,8 @@ extension LocalStore {
     func pauseBreast(eventId: UUID) throws -> BreastSession {
         let (event, payload) = try requireActiveBreastEvent(id: eventId)
         guard let openIndex = payload.segments.lastIndex(where: { $0.endedAt == nil }) else {
-            throw LocalStoreError.conflict(payload.segments.isEmpty ? .breastfeedInvalidState : .breastfeedAlreadyPaused)
+            throw LocalStoreError.conflict(
+                payload.segments.isEmpty ? .breastfeedInvalidState : .breastfeedAlreadyPaused)
         }
         let timestamp = now()
         var segments = payload.segments
@@ -325,7 +336,9 @@ extension LocalStore {
     }
 
     @discardableResult
-    func logDiaper(babyId: UUID, pee: Bool, poop: Bool, size: DiaperSize?, changedAt: Date? = nil, notes: String? = nil) throws -> EventResponse {
+    func logDiaper(babyId: UUID, pee: Bool, poop: Bool, size: DiaperSize?, changedAt: Date? = nil, notes: String? = nil)
+        throws -> EventResponse
+    {
         try validateDiaperData(pee: pee, poop: poop, size: size)
         let baby = try requireBaby(id: babyId)
         let currentNow = now()
@@ -358,10 +371,13 @@ extension LocalStore {
 
         let vitamind = LocalEventType.vitamind.rawValue
         let loggedDate: String? = appDate
-        let alreadyLogged = try context.fetchCount(FetchDescriptor<StoredEvent>(predicate: #Predicate {
-            $0.babyId == babyId && $0.deletedAt == nil && $0.type == vitamind
-                && (($0.startTime >= dayStart && $0.startTime < dayEnd) || $0.eventDate == loggedDate)
-        })) > 0
+        let alreadyLogged =
+            try context.fetchCount(
+                FetchDescriptor<StoredEvent>(
+                    predicate: #Predicate {
+                        $0.babyId == babyId && $0.deletedAt == nil && $0.type == vitamind
+                            && (($0.startTime >= dayStart && $0.startTime < dayEnd) || $0.eventDate == loggedDate)
+                    })) > 0
         if alreadyLogged {
             throw LocalStoreError.conflict(.vitaminDAlreadyLogged)
         }
@@ -408,7 +424,8 @@ extension LocalStore {
     }
 
     @discardableResult
-    func editWeight(eventId: UUID, measuredOn: String? = nil, grams: Int? = nil, notes: String? = nil) throws -> Weight {
+    func editWeight(eventId: UUID, measuredOn: String? = nil, grams: Int? = nil, notes: String? = nil) throws -> Weight
+    {
         let event = try requireEvent(id: eventId)
         guard event.type == LocalEventType.weight.rawValue else {
             throw LocalStoreError.notFound("Weight event '\(eventId.uuidString.lowercased())' was not found.")
@@ -453,7 +470,8 @@ extension LocalStore {
             throw LocalStoreError.notFound("Event '\(eventId.uuidString.lowercased())' was not found.")
         }
         if let illegalField = Self.findIllegalField(for: eventType, patch: patch) {
-            throw LocalStoreError.validation(field: illegalField, message: "\(illegalField) is not editable for \(event.type) events.")
+            throw LocalStoreError.validation(
+                field: illegalField, message: "\(illegalField) is not editable for \(event.type) events.")
         }
 
         let currentNow = now()
@@ -468,10 +486,14 @@ extension LocalStore {
         case .breast:
             if let segments = patch.segments {
                 guard event.endTime != nil else {
-                    throw LocalStoreError.validation(field: "segments", message: "Active breastfeed sessions must be finished before their segments can be edited.")
+                    throw LocalStoreError.validation(
+                        field: "segments",
+                        message: "Active breastfeed sessions must be finished before their segments can be edited.")
                 }
                 try Self.validateSegments(segments, birthDate: baby.birthDate, now: currentNow)
-                let current = LocalEventJSON.decode(BreastFeedPayload.self, from: event.dataJSON) ?? BreastFeedPayload(segments: [])
+                let current =
+                    LocalEventJSON.decode(BreastFeedPayload.self, from: event.dataJSON)
+                    ?? BreastFeedPayload(segments: [])
                 let updated = BreastFeedPayload(segments: segments, recommendedStartSide: current.recommendedStartSide)
                 event.dataJSON = LocalEventJSON.encode(updated)
                 event.startTime = segments[0].startedAt
@@ -479,25 +501,33 @@ extension LocalStore {
             }
         case .diaper:
             if patch.pee != nil || patch.poop != nil || patch.diaperSize != nil {
-                let current = LocalEventJSON.decode(DiaperPayload.self, from: event.dataJSON) ?? DiaperPayload(pee: false, poop: false)
+                let current =
+                    LocalEventJSON.decode(DiaperPayload.self, from: event.dataJSON)
+                    ?? DiaperPayload(pee: false, poop: false)
                 let updatedPee = patch.pee ?? current.pee
                 let updatedPoop = patch.poop ?? current.poop
                 if !updatedPee && !updatedPoop && patch.diaperSize != nil {
-                    throw LocalStoreError.validation(field: "size", message: "size must be omitted for an empty diaper.")
+                    throw LocalStoreError.validation(
+                        field: "size", message: "size must be omitted for an empty diaper.")
                 }
-                let updatedSize: DiaperSize? = (!updatedPee && !updatedPoop) ? nil : (patch.diaperSize ?? current.resolvedSize)
+                let updatedSize: DiaperSize? =
+                    (!updatedPee && !updatedPoop) ? nil : (patch.diaperSize ?? current.resolvedSize)
                 try validateDiaperData(pee: updatedPee, poop: updatedPoop, size: updatedSize)
-                event.dataJSON = LocalEventJSON.encode(DiaperPayload(pee: updatedPee, poop: updatedPoop, size: updatedSize))
+                event.dataJSON = LocalEventJSON.encode(
+                    DiaperPayload(pee: updatedPee, poop: updatedPoop, size: updatedSize))
             }
         case .sleep:
             if event.endTime == nil && patch.endTime != nil {
-                throw LocalStoreError.validation(field: "endTime", message: "Active sleep sessions must be stopped via stop sleep.")
+                throw LocalStoreError.validation(
+                    field: "endTime", message: "Active sleep sessions must be stopped via stop sleep.")
             }
             if let newStart = patch.startTime {
                 if newStart > currentNow {
-                    throw LocalStoreError.validation(field: "startTime", message: "startTime must not be in the future.")
+                    throw LocalStoreError.validation(
+                        field: "startTime", message: "startTime must not be in the future.")
                 }
-                try validateWithinBabysDays(field: "startTime", at: newStart, birthDate: baby.birthDate, now: currentNow)
+                try validateWithinBabysDays(
+                    field: "startTime", at: newStart, birthDate: baby.birthDate, now: currentNow)
             }
             if let newEnd = patch.endTime {
                 try validateWithinBabysDays(field: "endTime", at: newEnd, birthDate: baby.birthDate, now: currentNow)
@@ -505,7 +535,8 @@ extension LocalStore {
             let effectiveStart = patch.startTime ?? event.startTime
             let effectiveEnd = patch.endTime ?? event.endTime
             if let effectiveEnd, effectiveEnd < effectiveStart {
-                throw LocalStoreError.validation(field: "endTime", message: "endTime must be greater than or equal to startTime.")
+                throw LocalStoreError.validation(
+                    field: "endTime", message: "endTime must be greater than or equal to startTime.")
             }
             if let newStart = patch.startTime { event.startTime = newStart }
             if let newEnd = patch.endTime { event.endTime = newEnd }
@@ -543,7 +574,9 @@ extension LocalStore {
     @discardableResult
     func setLeapMark(babyId: UUID, leapNumber: Int, mark: LeapMark) throws -> LeapMarkRecord {
         guard (Self.minLeapNumber...Self.maxLeapNumber).contains(leapNumber) else {
-            throw LocalStoreError.validation(field: "leapNumber", message: "Leap number must be between \(Self.minLeapNumber) and \(Self.maxLeapNumber).")
+            throw LocalStoreError.validation(
+                field: "leapNumber",
+                message: "Leap number must be between \(Self.minLeapNumber) and \(Self.maxLeapNumber).")
         }
         _ = try requireBaby(id: babyId)
         let timestamp = now()
@@ -575,11 +608,14 @@ extension LocalStore {
     @discardableResult
     func clearLeapMark(babyId: UUID, leapNumber: Int) throws -> Bool {
         guard (Self.minLeapNumber...Self.maxLeapNumber).contains(leapNumber) else {
-            throw LocalStoreError.validation(field: "leapNumber", message: "Leap number must be between \(Self.minLeapNumber) and \(Self.maxLeapNumber).")
+            throw LocalStoreError.validation(
+                field: "leapNumber",
+                message: "Leap number must be between \(Self.minLeapNumber) and \(Self.maxLeapNumber).")
         }
         _ = try requireBaby(id: babyId)
-        guard let existing = try context.fetch(FetchDescriptor<StoredLeapMark>())
-            .first(where: { $0.babyId == babyId && $0.leapNumber == leapNumber && $0.deletedAt == nil })
+        guard
+            let existing = try context.fetch(FetchDescriptor<StoredLeapMark>())
+                .first(where: { $0.babyId == babyId && $0.leapNumber == leapNumber && $0.deletedAt == nil })
         else {
             return false
         }
@@ -628,7 +664,7 @@ extension LocalStore {
         if let dueDate {
             _ = try validDayRange(dueDate, field: "dueDate")
             guard let offset = LeapSchedule.daysBetween(birthDate, dueDate),
-                  abs(offset) <= OnboardingRules.maxDueDateOffsetDays
+                abs(offset) <= OnboardingRules.maxDueDateOffsetDays
             else {
                 throw LocalStoreError.validation(
                     field: "dueDate",
@@ -653,7 +689,8 @@ extension LocalStore {
 
     private func validateWeightGrams(_ grams: Int) throws {
         guard (Self.minWeightGrams...Self.maxWeightGrams).contains(grams) else {
-            throw LocalStoreError.validation(field: "grams", message: "grams must be between \(Self.minWeightGrams) and \(Self.maxWeightGrams).")
+            throw LocalStoreError.validation(
+                field: "grams", message: "grams must be between \(Self.minWeightGrams) and \(Self.maxWeightGrams).")
         }
     }
 
@@ -661,10 +698,12 @@ extension LocalStore {
         _ = try validDayRange(measuredOn, field: "measuredOn")
         let today = AppTimeZone.appDateString(at: now)
         guard measuredOn >= birthDate && measuredOn <= today else {
-            throw LocalStoreError.validation(field: "measuredOn", message: "measuredOn must be between the baby's birth date and today.")
+            throw LocalStoreError.validation(
+                field: "measuredOn", message: "measuredOn must be between the baby's birth date and today.")
         }
         guard let utcMidnight = ChartDate.date(measuredOn) else {
-            throw LocalStoreError.validation(field: "measuredOn", message: "measuredOn must be a valid YYYY-MM-DD date.")
+            throw LocalStoreError.validation(
+                field: "measuredOn", message: "measuredOn must be a valid YYYY-MM-DD date.")
         }
         return utcMidnight
     }
@@ -673,28 +712,34 @@ extension LocalStore {
         let day = AppTimeZone.appDateString(at: at)
         let today = AppTimeZone.appDateString(at: now)
         if day < birthDate || day > today {
-            throw LocalStoreError.validation(field: field, message: "\(field) must fall between the baby's birth date and today.")
+            throw LocalStoreError.validation(
+                field: field, message: "\(field) must fall between the baby's birth date and today.")
         }
     }
 
     private static func validateSegments(_ segments: [BreastSegment], birthDate: String, now: Date) throws {
         if segments.isEmpty {
-            throw LocalStoreError.validation(field: "segments", message: "segments must contain at least one segment. Delete the event instead.")
+            throw LocalStoreError.validation(
+                field: "segments", message: "segments must contain at least one segment. Delete the event instead.")
         }
         if segments.count > BreastfeedSegments.maxSegments {
-            throw LocalStoreError.validation(field: "segments", message: "segments must contain at most \(BreastfeedSegments.maxSegments) segments.")
+            throw LocalStoreError.validation(
+                field: "segments", message: "segments must contain at most \(BreastfeedSegments.maxSegments) segments.")
         }
         for (i, segment) in segments.enumerated() {
             guard let endedAt = segment.endedAt else {
                 throw LocalStoreError.validation(field: "segments", message: "segments[\(i)].endedAt is required.")
             }
             if endedAt < segment.startedAt {
-                throw LocalStoreError.validation(field: "segments", message: "segments[\(i)].endedAt must be greater than or equal to segments[\(i)].startedAt.")
+                throw LocalStoreError.validation(
+                    field: "segments",
+                    message: "segments[\(i)].endedAt must be greater than or equal to segments[\(i)].startedAt.")
             }
         }
         for i in segments.indices.dropFirst() {
             if let prevEnd = segments[i - 1].endedAt, segments[i].startedAt < prevEnd {
-                throw LocalStoreError.validation(field: "segments", message: "segments[\(i)] must start at or after segments[\(i - 1)] ends.")
+                throw LocalStoreError.validation(
+                    field: "segments", message: "segments[\(i)] must start at or after segments[\(i - 1)] ends.")
             }
         }
         let today = AppTimeZone.appDateString(at: now)
@@ -702,7 +747,8 @@ extension LocalStore {
             for at in [segment.startedAt, segment.endedAt!] {
                 let day = AppTimeZone.appDateString(at: at)
                 if day < birthDate || day > today {
-                    throw LocalStoreError.validation(field: "segments", message: "segments[\(i)] must fall between the baby's birth date and today.")
+                    throw LocalStoreError.validation(
+                        field: "segments", message: "segments[\(i)] must fall between the baby's birth date and today.")
                 }
             }
         }

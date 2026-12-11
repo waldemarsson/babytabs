@@ -24,7 +24,8 @@ final class CKSyncEngineTransport: CloudSyncTransport, CKSyncEngineDelegate {
     /// Created on first use, so nothing touches CloudKit until there is an account.
     private var engine: CKSyncEngine {
         if let cachedEngine { return cachedEngine }
-        let configuration = CKSyncEngine.Configuration(database: database, stateSerialization: loadState(), delegate: self)
+        let configuration = CKSyncEngine.Configuration(
+            database: database, stateSerialization: loadState(), delegate: self)
         let engine = CKSyncEngine(configuration)
         cachedEngine = engine
         return engine
@@ -63,7 +64,7 @@ final class CKSyncEngineTransport: CloudSyncTransport, CKSyncEngineDelegate {
     nonisolated static func retriesZoneSave(after error: CKError) -> Bool {
         switch error.code {
         case .networkFailure, .networkUnavailable, .serviceUnavailable, .requestRateLimited,
-             .zoneBusy, .notAuthenticated, .accountTemporarilyUnavailable, .quotaExceeded:
+            .zoneBusy, .notAuthenticated, .accountTemporarilyUnavailable, .quotaExceeded:
             true
         default:
             false
@@ -97,14 +98,17 @@ final class CKSyncEngineTransport: CloudSyncTransport, CKSyncEngineDelegate {
         case .sentDatabaseChanges(let sent):
             for failure in sent.failedZoneSaves {
                 let retry = Self.retriesZoneSave(after: failure.error)
-                Self.log.error("Zone save failed, \(retry ? "retrying" : "dropped", privacy: .public): \(CloudSyncManager.diagnostics(for: failure.error), privacy: .public)")
+                Self.log.error(
+                    "Zone save failed, \(retry ? "retrying" : "dropped", privacy: .public): \(CloudSyncManager.diagnostics(for: failure.error), privacy: .public)"
+                )
                 if retry { syncEngine.state.add(pendingDatabaseChanges: [.saveZone(failure.zone)]) }
             }
         case .didFetchRecordZoneChanges(let fetched):
             // A shared zone this caregiver lost access to can fail the fetch instead of arriving
             // as a database deletion.
             if scope == .shared, let error = fetched.error,
-               [.zoneNotFound, .userDeletedZone, .permissionFailure].contains(error.code) {
+                [.zoneNotFound, .userDeletedZone, .permissionFailure].contains(error.code)
+            {
                 delegate?.didDeleteZone(fetched.zoneID, scope: scope)
             }
         case .willFetchChanges, .willFetchRecordZoneChanges, .didFetchChanges, .willSendChanges, .didSendChanges:
@@ -114,7 +118,9 @@ final class CKSyncEngineTransport: CloudSyncTransport, CKSyncEngineDelegate {
         }
     }
 
-    func nextRecordZoneChangeBatch(_ context: CKSyncEngine.SendChangesContext, syncEngine: CKSyncEngine) async -> CKSyncEngine.RecordZoneChangeBatch? {
+    func nextRecordZoneChangeBatch(_ context: CKSyncEngine.SendChangesContext, syncEngine: CKSyncEngine) async
+        -> CKSyncEngine.RecordZoneChangeBatch?
+    {
         let pending = syncEngine.state.pendingRecordZoneChanges.filter { context.options.scope.contains($0) }
         return await CKSyncEngine.RecordZoneChangeBatch(pendingChanges: pending) { [weak self] id in
             await self?.record(for: id, syncEngine: syncEngine)
@@ -141,7 +147,8 @@ final class CKSyncEngineTransport: CloudSyncTransport, CKSyncEngineDelegate {
 
     private func saveState(_ state: CKSyncEngine.State.Serialization) {
         do {
-            try FileManager.default.createDirectory(at: stateURL.deletingLastPathComponent(), withIntermediateDirectories: true)
+            try FileManager.default.createDirectory(
+                at: stateURL.deletingLastPathComponent(), withIntermediateDirectories: true)
             try JSONEncoder().encode(state).write(to: stateURL, options: .atomic)
         } catch {
             Self.log.error("Saving sync state failed: \(error.localizedDescription, privacy: .public)")

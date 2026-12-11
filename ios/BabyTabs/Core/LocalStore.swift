@@ -46,7 +46,10 @@ final class LocalStore {
             return defaults.string(forKey: Self.selectedHouseholdKey).flatMap(UUID.init(uuidString:))
         }
         set {
-            guard let defaults else { memorySelectedHouseholdId = newValue; return }
+            guard let defaults else {
+                memorySelectedHouseholdId = newValue
+                return
+            }
             defaults.set(newValue?.uuidString, forKey: Self.selectedHouseholdKey)
         }
     }
@@ -125,13 +128,16 @@ final class LocalStore {
         let lookbackStart = dayStart.addingTimeInterval(-Self.dayOverlapLookbackSeconds)
         let currentNow = now()
 
-        let matching = try activeEvents(babyId: babyId, types: LocalEventType.timelineKinds.compactMap(LocalEventType.init(rawValue:)), from: lookbackStart, to: dayEnd)
-            .filter { ev in
-                if ev.startTime >= dayStart { return true }
-                return (ev.type == LocalEventType.sleep.rawValue || ev.type == LocalEventType.breast.rawValue)
-                    && (ev.endTime == nil || ev.endTime! > dayStart)
-            }
-            .sorted { $0.startTime > $1.startTime }
+        let matching = try activeEvents(
+            babyId: babyId, types: LocalEventType.timelineKinds.compactMap(LocalEventType.init(rawValue:)),
+            from: lookbackStart, to: dayEnd
+        )
+        .filter { ev in
+            if ev.startTime >= dayStart { return true }
+            return (ev.type == LocalEventType.sleep.rawValue || ev.type == LocalEventType.breast.rawValue)
+                && (ev.endTime == nil || ev.endTime! > dayStart)
+        }
+        .sorted { $0.startTime > $1.startTime }
 
         return try matching.map { ev in
             var response = mapEventResponse(ev, now: currentNow)
@@ -170,10 +176,14 @@ final class LocalStore {
         let lookbackStart = windowStart.addingTimeInterval(-Self.dayOverlapLookbackSeconds)
         let sleep = LocalEventType.sleep.rawValue
         let unended = Date.distantFuture
-        let candidates = try context.fetch(FetchDescriptor<StoredEvent>(predicate: #Predicate {
-            $0.babyId == babyId && $0.deletedAt == nil && $0.type == sleep && ($0.endTime ?? unended) > lookbackStart
-        }))
-        return candidates
+        let candidates = try context.fetch(
+            FetchDescriptor<StoredEvent>(
+                predicate: #Predicate {
+                    $0.babyId == babyId && $0.deletedAt == nil && $0.type == sleep
+                        && ($0.endTime ?? unended) > lookbackStart
+                }))
+        return
+            candidates
             .filter { event in
                 guard let end = event.endTime else { return true }
                 return end > lookbackStart && event.startTime <= asOf
@@ -220,7 +230,8 @@ final class LocalStore {
     func leapMarks(babyId: UUID) throws -> [LeapMarkRecord] {
         _ = try requireBaby(id: babyId)
         let all = try context.fetch(FetchDescriptor<StoredLeapMark>())
-        return all
+        return
+            all
             .filter { $0.babyId == babyId && $0.deletedAt == nil }
             .sorted { $0.leapNumber < $1.leapNumber }
             .compactMap(mapLeapMark)
@@ -253,15 +264,21 @@ final class LocalStore {
     // froze the UI, quadratically so in sync.
 
     func activeEvents(babyId: UUID) throws -> [StoredEvent] {
-        try context.fetch(FetchDescriptor<StoredEvent>(predicate: #Predicate { $0.babyId == babyId && $0.deletedAt == nil }))
+        try context.fetch(
+            FetchDescriptor<StoredEvent>(predicate: #Predicate { $0.babyId == babyId && $0.deletedAt == nil }))
     }
 
     /// Live events of `types` starting in `[from, to)`.
-    func activeEvents(babyId: UUID, types: [LocalEventType], from: Date = .distantPast, to: Date = .distantFuture) throws -> [StoredEvent] {
+    func activeEvents(babyId: UUID, types: [LocalEventType], from: Date = .distantPast, to: Date = .distantFuture)
+        throws -> [StoredEvent]
+    {
         let types = types.map(\.rawValue)
-        return try context.fetch(FetchDescriptor<StoredEvent>(predicate: #Predicate {
-            $0.babyId == babyId && $0.deletedAt == nil && types.contains($0.type) && $0.startTime >= from && $0.startTime < to
-        }))
+        return try context.fetch(
+            FetchDescriptor<StoredEvent>(
+                predicate: #Predicate {
+                    $0.babyId == babyId && $0.deletedAt == nil && types.contains($0.type) && $0.startTime >= from
+                        && $0.startTime < to
+                }))
     }
 
     /// The live event of `types` with the latest start, running or not.
@@ -278,7 +295,9 @@ final class LocalStore {
     func lastCompletedBreastData(babyId: UUID) throws -> BreastFeedPayload? {
         let breast = LocalEventType.breast.rawValue
         var descriptor = FetchDescriptor<StoredEvent>(
-            predicate: #Predicate { $0.babyId == babyId && $0.deletedAt == nil && $0.type == breast && $0.endTime != nil },
+            predicate: #Predicate {
+                $0.babyId == babyId && $0.deletedAt == nil && $0.type == breast && $0.endTime != nil
+            },
             sortBy: [SortDescriptor(\.startTime, order: .reverse)]
         )
         descriptor.fetchLimit = Self.breastRecommendationCandidates
@@ -286,7 +305,8 @@ final class LocalStore {
 
         for candidate in candidates {
             if let payload = LocalEventJSON.decode(BreastFeedPayload.self, from: candidate.dataJSON),
-               !payload.segments.isEmpty {
+                !payload.segments.isEmpty
+            {
                 return payload
             }
         }
@@ -301,7 +321,9 @@ final class LocalStore {
         }
     }
 
-    private func historyBounds(endDate: String, days: HistoryDays) throws -> (startDate: String, rangeStart: Date, rangeEnd: Date) {
+    private func historyBounds(endDate: String, days: HistoryDays) throws -> (
+        startDate: String, rangeStart: Date, rangeEnd: Date
+    ) {
         let (_, rangeEnd) = try validDayRange(endDate, field: "endDate")
         let startDate: String
         do {
@@ -313,7 +335,9 @@ final class LocalStore {
         return (startDate, rangeStart, rangeEnd)
     }
 
-    private func denseHistory(startDate: String, days: Int, rawMinutesByDate: [String: Double]) throws -> [DailyDuration] {
+    private func denseHistory(startDate: String, days: Int, rawMinutesByDate: [String: Double]) throws
+        -> [DailyDuration]
+    {
         var result: [DailyDuration] = []
         result.reserveCapacity(days)
         var current = startDate
@@ -408,15 +432,21 @@ final class LocalStore {
     }
 
     func mapDiaperSummary(_ event: StoredEvent) -> DiaperSummary {
-        let payload = LocalEventJSON.decode(DiaperPayload.self, from: event.dataJSON) ?? DiaperPayload(pee: false, poop: false)
+        let payload =
+            LocalEventJSON.decode(DiaperPayload.self, from: event.dataJSON) ?? DiaperPayload(pee: false, poop: false)
         return DiaperSummary(diaperType: payload.diaperType, size: payload.resolvedSize, at: event.startTime)
     }
 
     private func computeDiaperCounts(_ events: [StoredEvent]) -> DiaperCounts {
-        var total = 0, pee = 0, poop = 0, empty = 0
+        var total = 0
+        var pee = 0
+        var poop = 0
+        var empty = 0
         for event in events {
             total += 1
-            let payload = LocalEventJSON.decode(DiaperPayload.self, from: event.dataJSON) ?? DiaperPayload(pee: false, poop: false)
+            let payload =
+                LocalEventJSON.decode(DiaperPayload.self, from: event.dataJSON)
+                ?? DiaperPayload(pee: false, poop: false)
             if payload.pee { pee += 1 }
             if payload.poop { poop += 1 }
             if !payload.pee && !payload.poop { empty += 1 }
@@ -437,13 +467,17 @@ final class LocalStore {
             let payload = LocalEventJSON.decode(BottleFeedPayload.self, from: event.dataJSON)
             detail = .bottle(amountMl: payload?.amountMl ?? 0)
         case .breast:
-            let payload = LocalEventJSON.decode(BreastFeedPayload.self, from: event.dataJSON) ?? BreastFeedPayload(segments: [])
+            let payload =
+                LocalEventJSON.decode(BreastFeedPayload.self, from: event.dataJSON) ?? BreastFeedPayload(segments: [])
             let left = Self.segmentMinutesIncludingOpen(payload.segments, side: .left, now: now)
             let right = Self.segmentMinutesIncludingOpen(payload.segments, side: .right, now: now)
-            detail = .breastfeed(durationMinutes: left + right, leftMinutes: left, rightMinutes: right, isActive: event.endTime == nil)
+            detail = .breastfeed(
+                durationMinutes: left + right, leftMinutes: left, rightMinutes: right, isActive: event.endTime == nil)
             segments = payload.segments
         case .diaper:
-            let payload = LocalEventJSON.decode(DiaperPayload.self, from: event.dataJSON) ?? DiaperPayload(pee: false, poop: false)
+            let payload =
+                LocalEventJSON.decode(DiaperPayload.self, from: event.dataJSON)
+                ?? DiaperPayload(pee: false, poop: false)
             detail = .diaper(payload.diaperType, size: payload.resolvedSize)
         case .vitamind:
             let payload = LocalEventJSON.decode(VitaminDPayload.self, from: event.dataJSON)
@@ -467,7 +501,8 @@ final class LocalStore {
     func mapWeight(_ event: StoredEvent) -> Weight {
         let payload = LocalEventJSON.decode(WeightPayload.self, from: event.dataJSON)
         let components = ChartDate.utc.dateComponents([.year, .month, .day], from: event.startTime)
-        let measuredOn = String(format: "%04d-%02d-%02d", components.year ?? 0, components.month ?? 0, components.day ?? 0)
+        let measuredOn = String(
+            format: "%04d-%02d-%02d", components.year ?? 0, components.month ?? 0, components.day ?? 0)
         return Weight(
             id: event.id.uuidString.lowercased(),
             measuredOn: measuredOn,
@@ -510,7 +545,8 @@ final class LocalStore {
     }
 
     static func closedSegmentMinutes(_ segments: [BreastSegment], side: BreastSide) -> Int {
-        let seconds = segments
+        let seconds =
+            segments
             .filter { $0.side == side }
             .compactMap { seg in seg.endedAt.map { $0.timeIntervalSince(seg.startedAt) } }
             .reduce(0, +)
@@ -518,7 +554,8 @@ final class LocalStore {
     }
 
     static func segmentMinutesIncludingOpen(_ segments: [BreastSegment], side: BreastSide, now: Date) -> Int {
-        let seconds = segments
+        let seconds =
+            segments
             .filter { $0.side == side }
             .reduce(0.0) { $0 + ($1.endedAt ?? now).timeIntervalSince($1.startedAt) }
         return roundMinutes(seconds)

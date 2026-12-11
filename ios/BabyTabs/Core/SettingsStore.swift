@@ -1,7 +1,7 @@
 import CloudKit
 import Foundation
-import Observation
 import OSLog
+import Observation
 
 /// The Settings household screen's state: iCloud sync and sharing, tracking preferences, and
 /// deleting or leaving the household. The Babies list reads its household here too.
@@ -25,8 +25,10 @@ final class SettingsStore {
     @ObservationIgnored let session: AppSession
 
     /// iCloud can't move a household to another owner, so deleting it cuts every caregiver off.
-    static let ownerDeleteWarning: LocalizedStringResource = "Delete this household? This removes all babies for everyone and cannot be undone. iCloud can’t pass the household to another caregiver, so everyone you shared it with loses access immediately."
-    static let leaveWarning: LocalizedStringResource = "Leave this shared household? It disappears from this iPhone. The babies and everything logged stay with the other caregivers."
+    static let ownerDeleteWarning: LocalizedStringResource =
+        "Delete this household? This removes all babies for everyone and cannot be undone. iCloud can’t pass the household to another caregiver, so everyone you shared it with loses access immediately."
+    static let leaveWarning: LocalizedStringResource =
+        "Leave this shared household? It disappears from this iPhone. The babies and everything logged stay with the other caregivers."
 
     var syncStatus: CloudSyncManager.Status? { session.sync?.status }
     /// Shared with this user by another caregiver, so they can leave it but not delete it.
@@ -56,7 +58,8 @@ final class SettingsStore {
         do {
             invite = try await sync.shareForInvite(title: title)
         } catch {
-            CloudSyncManager.shareLog.error("Invite failed: \(CloudSyncManager.diagnostics(for: error), privacy: .public)")
+            CloudSyncManager.shareLog.error(
+                "Invite failed: \(CloudSyncManager.diagnostics(for: error), privacy: .public)")
             inviteFailed = true
         }
         preparingInvite = false

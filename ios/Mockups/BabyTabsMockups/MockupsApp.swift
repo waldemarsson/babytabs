@@ -43,7 +43,12 @@ private struct MockupPicker: View {
     var body: some View {
         NavigationStack {
             List {
-                ForEach([("A", "A′ · System, compact"), ("B", "B′ · Current, made native"), ("C", "C′ · Timeline-first"), ("D", "D · B′ × C′")], id: \.0) { direction, name in
+                ForEach(
+                    [
+                        ("A", "A′ · System, compact"), ("B", "B′ · Current, made native"), ("C", "C′ · Timeline-first"),
+                        ("D", "D · B′ × C′"),
+                    ], id: \.0
+                ) { direction, name in
                     Section(name) {
                         ForEach(["today", "breastfeed", "charts"], id: \.self) { screen in
                             NavigationLink(screen.capitalized) {

@@ -6,7 +6,8 @@ import XCTest
 /// it. It queries by accessibility identifiers only, so it runs on the old and the new layout.
 final class ScreenCaptureTests: E2ETestCase {
     func testCaptureScreens() async throws {
-        let languages = (ProcessInfo.processInfo.environment["CAPTURE_LANGUAGES"] ?? "en").split(separator: ",").map(String.init)
+        let languages = (ProcessInfo.processInfo.environment["CAPTURE_LANGUAGES"] ?? "en").split(separator: ",").map(
+            String.init)
         let stamp = Int(Date().timeIntervalSince1970)
         let email = "capture-ann-\(stamp)@example.com"
 
@@ -21,13 +22,25 @@ final class ScreenCaptureTests: E2ETestCase {
         let now = Date()
         let sleep = try await ann.startSleep(babyId: baby)
         try await ann.stopSleep(eventId: sleep)
-        try await ann.editEvent(sleep, ["startTime": iso(now.addingTimeInterval(-180 * 60)), "endTime": iso(now.addingTimeInterval(-120 * 60))])
+        try await ann.editEvent(
+            sleep,
+            ["startTime": iso(now.addingTimeInterval(-180 * 60)), "endTime": iso(now.addingTimeInterval(-120 * 60))])
         let feed = try await ann.startBreastfeed(babyId: baby, side: "left")
         try await ann.finishBreastfeed(eventId: feed)
-        try await ann.editEvent(feed, ["segments": [
-            ["side": "left", "startedAt": iso(now.addingTimeInterval(-100 * 60)), "endedAt": iso(now.addingTimeInterval(-85 * 60))],
-            ["side": "right", "startedAt": iso(now.addingTimeInterval(-85 * 60)), "endedAt": iso(now.addingTimeInterval(-70 * 60))],
-        ]])
+        try await ann.editEvent(
+            feed,
+            [
+                "segments": [
+                    [
+                        "side": "left", "startedAt": iso(now.addingTimeInterval(-100 * 60)),
+                        "endedAt": iso(now.addingTimeInterval(-85 * 60)),
+                    ],
+                    [
+                        "side": "right", "startedAt": iso(now.addingTimeInterval(-85 * 60)),
+                        "endedAt": iso(now.addingTimeInterval(-70 * 60)),
+                    ],
+                ]
+            ])
         _ = try await ann.logDiaper(babyId: baby, pee: true, poop: false, size: "small")
         try await ann.logBottle(babyId: baby, amountMl: 120)
 
@@ -48,7 +61,7 @@ final class ScreenCaptureTests: E2ETestCase {
 
         // Sign-in and onboarding, a new account per language.
         for language in languages {
-            try await Task.sleep(for: .seconds(60)) // request-code: five a minute per IP
+            try await Task.sleep(for: .seconds(60))  // request-code: five a minute per IP
             app = launch(locale: language)
             captureOnboarding(app, language, email: "capture-new-\(language)-\(stamp)@example.com")
             app.terminate()
@@ -96,10 +109,10 @@ final class ScreenCaptureTests: E2ETestCase {
         for index in 0..<min(rows.count, 4) {
             rows.element(boundBy: index).tap()
             XCTAssertTrue(app.buttons["editSaveButton"].waitForExistence(timeout: 10), "no edit sheet")
-            let kind = if app.buttons["preset-120"].exists { "bottle" }
-                else if app.buttons["diaper-pee-small"].exists { "diaper" }
-                else if app.datePickers["editStartPicker"].exists { "sleep" }
-                else { "breastfeed" }
+            let kind =
+                if app.buttons["preset-120"].exists { "bottle" } else if app.buttons["diaper-pee-small"].exists {
+                    "diaper"
+                } else if app.datePickers["editStartPicker"].exists { "sleep" } else { "breastfeed" }
             capture(app, "edit-\(kind)", language)
             app.buttons["editCancelButton"].tap()
             XCTAssertTrue(app.buttons["editSaveButton"].waitForNonExistence(timeout: 10))

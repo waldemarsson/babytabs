@@ -1,5 +1,6 @@
 import Foundation
 import Testing
+
 @testable import BabyTabs
 
 // Ports frontend/src/lib/weight-chart.test.ts, one test per `it`. The PWA asserts pixel positions;
@@ -93,7 +94,8 @@ private func scale(_ weights: [Weight], _ language: String = "en") -> WeightChar
 
     @Test func insetsTheFirstAndLastPoint() {
         let s = scale([weight("2026-07-01", 3800), weight("2026-07-15", 4600)])
-        let first = s.xFraction(s.points[0].date), last = s.xFraction(s.points[1].date)
+        let first = s.xFraction(s.points[0].date)
+        let last = s.xFraction(s.points[1].date)
         #expect(first > 0)
         #expect(last < 1)
         #expect(abs(first - (1 - last)) < 1e-9)

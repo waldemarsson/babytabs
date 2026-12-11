@@ -233,7 +233,8 @@ final class TodayStore {
             let date = selectedDate
             let (today, events) = try await session.loadDay(babyId: baby.id, date: date)
             guard mine == generation else { return }
-            let viewModel = TodayRules.buildTodayViewModel(today: today, events: events, fetchedAt: fetchedAt, date: date)
+            let viewModel = TodayRules.buildTodayViewModel(
+                today: today, events: events, fetchedAt: fetchedAt, date: date)
             if followsToday, let yesterday = try? AppTimeZone.previousDateString(date) {
                 let yesterdayRaw = (try? await session.loadEvents(babyId: baby.id, date: yesterday)) ?? []
                 let yesterdayTimeline = yesterdayRaw.map(TodayRules.timelineEvent)
@@ -262,7 +263,7 @@ final class TodayStore {
     /// a due-date edit and synced changes all move it. A read failure just hides the card.
     private func predictSleep(baby: Baby, at now: Date) async -> SleepPrediction? {
         guard followsToday, TodayRules.tracks(preferences, .sleep), session.profile.showsNapPrediction,
-              let sleeps = try? await session.sleepIntervalsForPrediction(babyId: baby.id, asOf: now)
+            let sleeps = try? await session.sleepIntervalsForPrediction(babyId: baby.id, asOf: now)
         else { return nil }
         return SleepPredictionEngine.predict(birthDate: baby.birthDate, dueDate: baby.dueDate, sleeps: sleeps, now: now)
     }
