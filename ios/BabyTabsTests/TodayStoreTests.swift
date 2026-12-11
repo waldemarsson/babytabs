@@ -57,6 +57,24 @@ struct TodayStoreTests {
         #expect(store.followsToday)
     }
 
+    /// AC10: the calendar jumps to any day from birth to today; today follows today again.
+    @Test func showDateJumpsClampsAndFollowsToday() async throws {
+        let env = try LocalTestEnv(now: { baseNow })
+        _ = try env.seedBaby(birthDate: "2026-06-01")
+        let store = TodayStore(session: env.session, defaults: env.defaults, clock: { baseNow })
+        await store.start()
+
+        await store.showDate("2026-07-20")
+        #expect(store.selectedDate == "2026-07-20" && !store.followsToday)
+        await store.showDate("2026-05-01")
+        #expect(store.selectedDate == "2026-06-01" && !store.followsToday)
+        await store.showDate("2026-08-15")
+        #expect(store.selectedDate == "2026-07-30" && store.followsToday)
+        await store.showDate("2026-07-20")
+        await store.showDate("2026-07-30")
+        #expect(store.selectedDate == "2026-07-30" && store.followsToday)
+    }
+
     @Test func toggleSleepStartsAndStopsLocally() async throws {
         let env = try LocalTestEnv(now: { baseNow })
         _ = try env.seedBaby(birthDate: "2026-06-01")

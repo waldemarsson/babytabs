@@ -68,24 +68,71 @@ final class OnboardingAndSessionsUITests: LocalUITestCase {
         XCTAssertTrue(runningSleep.waitForExistence(timeout: 10), "R2: running sleep lost on relaunch")
         XCTAssertTrue(relaunched.buttons["runningBreastfeedRow"].exists, "R2: running breastfeed lost on relaunch")
 
-        runningSleep.tap()
+        // AC5: the running Sleep status row opens the sleep sheet.
+        let sleepStatus = relaunched.descendants(matching: .any)["status-sleep"]
+        sleepStatus.tap()
         let stop = relaunched.buttons["stopSleepButton"]
-        XCTAssertTrue(stop.waitForExistence(timeout: 10), "R2: no sleep drawer")
+        XCTAssertTrue(stop.waitForExistence(timeout: 10), "AC5: running Sleep row did not open the sheet")
+        // AC4: -5m then -10m move the start back 15 min; a note typed while running is kept. Checked on
+        // the start's clock time: the elapsed text depends on how slow the runner is.
+        let startedAt = relaunched.descendants(matching: .any)["sleepStartedAt"]
+        XCTAssertTrue(startedAt.waitForExistence(timeout: 10), "AC4: no start time on the sleep sheet")
+        let start = clockMinutes(startedAt.label)
+        relaunched.buttons["backdate-5"].tap()
+        expectation(
+            for: NSPredicate(format: "label CONTAINS %@", clockTime(start - 5)), evaluatedWith: startedAt)
+        waitForExpectations(timeout: 10)
+        relaunched.buttons["backdate-10"].tap()
+        expectation(
+            for: NSPredicate(format: "label CONTAINS %@", clockTime(start - 15)), evaluatedWith: startedAt)
+        waitForExpectations(timeout: 10)
+        type("Pram", into: relaunched.textFields["runningSleepNoteField"])
         stop.tap()
         let relaunchedSleep = relaunched.buttons["quickAction-sleep"]
         expectation(for: NSPredicate(format: "value == %@", ""), evaluatedWith: relaunchedSleep)
         waitForExpectations(timeout: 10)
         XCTAssertTrue(
             relaunched.buttons["timelineRow"].waitForExistence(timeout: 10), "R2: stopped sleep not in the timeline")
+        // AC5: idle, the Sleep row opens nothing (checked once the breastfeed drawer below is up).
+        sleepStatus.tap()
 
         relaunched.buttons["runningBreastfeedRow"].tap()
         let finish = relaunched.buttons["finishButton"]
         XCTAssertTrue(finish.waitForExistence(timeout: 10), "R2: no breastfeed drawer after relaunch")
+        XCTAssertFalse(stop.exists, "AC5: the idle Sleep row opened the sleep sheet")
         finish.tap()
         expectation(
             for: NSPredicate(format: "count == 2"),
             evaluatedWith: relaunched.buttons.matching(identifier: "timelineRow"))
         waitForExpectations(timeout: 10)
         XCTAssertEqual(relaunched.buttons["quickAction-breastfeed"].value as? String ?? "", "")
+
+        // AC3: long-press Sleep → Started 10m ago starts a sleep ten minutes back.
+        relaunchedSleep.press(forDuration: 1.0)
+        let started10 = relaunched.buttons["sleepMenu-started10m"]
+        XCTAssertTrue(started10.waitForExistence(timeout: 10), "AC3: no Sleep menu on long-press")
+        started10.tap()
+        expectation(for: NSPredicate(format: "value == %@", "Running"), evaluatedWith: relaunchedSleep)
+        waitForExpectations(timeout: 10)
+        sleepStatus.tap()
+        // Opened seconds after the start, so 10 min, or 11 if a minute turned over in between.
+        expectation(
+            for: NSPredicate(format: "label CONTAINS %@ OR label CONTAINS %@", "10 min", "11 min"),
+            evaluatedWith: relaunched.staticTexts["sleepStartedAgo"])
+        waitForExpectations(timeout: 10)
+    }
+
+    /// Minutes after midnight of the `HH:MM` in a label ("Started, 08:55").
+    private func clockMinutes(_ label: String) -> Int {
+        guard let match = label.firstMatch(of: /(\d{2}):(\d{2})/), let h = Int(match.1), let m = Int(match.2) else {
+            XCTFail("AC4: no HH:MM in \"\(label)\"")
+            return 0
+        }
+        return h * 60 + m
+    }
+
+    private func clockTime(_ minutes: Int) -> String {
+        let wrapped = (minutes % 1440 + 1440) % 1440
+        return String(format: "%02d:%02d", wrapped / 60, wrapped % 60)
     }
 }

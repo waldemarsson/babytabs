@@ -134,6 +134,43 @@ private let minute: TimeInterval = 60
         #expect(sv.feedTotal(DailyTotals(breastfeedMinutes: 65, bottleMl: 180)) == "1 h 05 min · 180 ml")
     }
 
+    /// AC6: night sleep reads as night; naps keep the nap count.
+    @Test func sleepMetaSplitsNightFromNaps() {
+        let mixed = DailyTotals(sleepMinutes: 430, sleepCount: 3, nightMinutes: 370, napMinutes: 60, napCount: 2)
+        let nightOnly = DailyTotals(sleepMinutes: 370, sleepCount: 1, nightMinutes: 370)
+        let napsOnly = DailyTotals(sleepMinutes: 60, sleepCount: 2, napMinutes: 60, napCount: 2)
+        #expect(en.sleepMeta(mixed) == "6h\u{00A0}10m night · 2 naps 1h")
+        #expect(en.sleepMeta(nightOnly) == "night")
+        #expect(en.sleepMeta(napsOnly) == "2 naps")
+        #expect(sv.sleepMeta(mixed) == "6\u{00A0}h\u{00A0}10\u{00A0}min natt · 2 tupplurar 1\u{00A0}h")
+        #expect(sv.sleepMeta(nightOnly) == "natt")
+        #expect(sv.sleepMeta(napsOnly) == "2 tupplurar")
+    }
+
+    /// AC7: the confirmation title follows the night rule.
+    @Test func savedSleepTitleFollowsTheNightRule() {
+        let napStart = d("2026-11-20T12:00:00Z")  // 13:00 Stockholm
+        let nightStart = d("2026-11-20T20:30:00Z")  // 21:30 Stockholm
+        #expect(en.savedSleepTitle(startedAt: napStart, endedAt: napStart + 40 * minute) == "Nap logged")
+        #expect(en.savedSleepTitle(startedAt: nightStart, endedAt: d("2026-11-21T05:00:00Z")) == "Night sleep logged")
+        #expect(sv.savedSleepTitle(startedAt: napStart, endedAt: napStart + 40 * minute) == "Tupplur loggad")
+        #expect(sv.savedSleepTitle(startedAt: nightStart, endedAt: d("2026-11-21T05:00:00Z")) == "Nattsömn loggad")
+    }
+
+    @Test func pastSleepPreviewNamesNapOrNight() {
+        let napStart = d("2026-11-20T11:10:00Z")  // 12:10 Stockholm
+        let nightStart = d("2026-11-20T21:00:00Z")  // 22:00 Stockholm
+        #expect(
+            en.pastSleepPreview(startedAt: napStart, endedAt: napStart + 30 * minute) == "30 min · a nap, 12:10–12:40")
+        #expect(
+            en.pastSleepPreview(startedAt: nightStart, endedAt: d("2026-11-21T05:10:00Z"))
+                == "8h 10m · night sleep, 22:00–06:10")
+        #expect(
+            sv.pastSleepPreview(startedAt: napStart, endedAt: napStart + 30 * minute)
+                == "30 min · en tupplur, 12:10–12:40")
+        #expect(en.pastSleepPreview(startedAt: napStart, endedAt: napStart) == nil)
+    }
+
     @Test func napsAndFeeds() {
         #expect(en.naps(1) == "1 nap" && en.naps(3) == "3 naps")
         #expect(en.feeds(1) == "1 feed" && en.feeds(4) == "4 feeds")

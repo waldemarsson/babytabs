@@ -24,6 +24,13 @@ final class TodayStore {
     private(set) var content = Content.loading
     /// The tile whose one-tap action is running.
     private(set) var pendingTile: TileAction?
+    /// Each finished sleep start or stop from Today, for its haptic: success, or the failure.
+    private(set) var sleepWrite = SleepWrite(count: 0, failed: false)
+
+    struct SleepWrite: Equatable {
+        var count: Int
+        var failed: Bool
+    }
     /// The last tile action's failure, shown under the grid.
     private(set) var tileError: FlowError?
     /// Yesterday had logged events without a Vitamin D dose, and today's dose is still untaken.
@@ -87,6 +94,17 @@ final class TodayStore {
         await load(household: .skip, quiet: false)
     }
 
+    /// The calendar's pick (`YYYY-MM-DD`), clamped to the baby's birth date…today; today follows
+    /// today again.
+    func showDate(_ date: String) async {
+        let today = AppTimeZone.appDateString(at: clock())
+        let birth = selectedBaby?.birthDate ?? date
+        let target = min(max(date, birth), today)
+        followsToday = target == today
+        selectedDate = target
+        await load(household: .skip, quiet: false)
+    }
+
     /// Back to today from a past day, so a log from the quick-action bar shows its row.
     func showToday() async {
         guard !followsToday else { return }
@@ -112,6 +130,15 @@ final class TodayStore {
             } else {
                 _ = try await session.startSleep(babyId: baby.id)
             }
+        }
+    }
+
+    /// The Sleep button's `Started 10m ago`: a sleep that began `minutesAgo` before now.
+    func startSleep(minutesAgo: Int) async {
+        guard pendingTile == nil, let baby = selectedBaby else { return }
+        let start = clock().addingTimeInterval(-Double(minutesAgo) * 60)
+        await tileAction(.sleep) { session throws(FlowError) in
+            _ = try await session.startSleep(babyId: baby.id, startTime: start)
         }
     }
 
@@ -162,11 +189,14 @@ final class TodayStore {
     private func tileAction(_ action: TileAction, _ write: (AppSession) async throws(FlowError) -> Void) async {
         pendingTile = action
         tileError = nil
+        var failed = false
         do throws(FlowError) {
             try await write(session)
         } catch {
             tileError = error.message == nil ? nil : error
+            failed = true
         }
+        if action == .sleep { sleepWrite = SleepWrite(count: sleepWrite.count + 1, failed: failed) }
         await refresh()
         pendingTile = nil
     }

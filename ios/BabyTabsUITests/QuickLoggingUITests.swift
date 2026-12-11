@@ -1,10 +1,13 @@
 import XCTest
 
-/// R4: bottle, diaper and vitamin D from the quick-action bar, and editing and deleting a timeline entry.
+/// R4: bottle, diaper and vitamin D from the quick-action bar, editing and deleting a timeline entry,
+/// and a past sleep from the Sleep button's long-press menu (SWF-68 AC1).
 @MainActor
 final class QuickLoggingUITests: LocalUITestCase {
     func testBottleDiaperVitaminDAndEventEditDelete() {
-        let app = launch(locale: "en", mode: .seedEmptyBaby)
+        // A fixed midday clock, so the past sleep's default half hour stays inside one day.
+        let app = launch(
+            locale: "en", mode: .seedEmptyBaby, extraArguments: ["-babytabs-now", "2026-11-20T12:40:00+01:00"])
         waitForHome(app, baby: "Freja")
         let rows = app.buttons.matching(identifier: "timelineRow")
 
@@ -54,5 +57,26 @@ final class QuickLoggingUITests: LocalUITestCase {
         expectation(for: NSPredicate(format: "label CONTAINS %@", "Alex"), evaluatedWith: vitaminDRow)
         expectation(for: NSPredicate(format: "value == %@", "Given today"), evaluatedWith: vitaminD)
         waitForExpectations(timeout: 10)
+
+        // AC1: long-press Sleep → Log past sleep, with a note; the default last half hour saves.
+        app.buttons["quickAction-sleep"].press(forDuration: 1.0)
+        let logPast = app.buttons["sleepMenu-logPast"]
+        XCTAssertTrue(logPast.waitForExistence(timeout: 10), "AC1: no Sleep menu on long-press")
+        logPast.tap()
+        let savePast = app.buttons["savePastSleepButton"]
+        XCTAssertTrue(savePast.waitForExistence(timeout: 10), "AC1: no Log past sleep sheet")
+        XCTAssertTrue(
+            app.descendants(matching: .any)["pastSleepPreview"].label.contains("30 min"), "AC1: no 30 min preview")
+        type("In the pram", into: app.textFields["pastSleepNoteField"])
+        savePast.tap()
+        let sleepRow = app.descendants(matching: .any)["status-sleep"]
+        expectation(for: NSPredicate(format: "label CONTAINS %@", "30 min"), evaluatedWith: sleepRow)
+        expectation(for: NSPredicate(format: "count == 2"), evaluatedWith: rows)
+        waitForExpectations(timeout: 10)
+        // The bottle, logged at the clock's now, sorts above the sleep that ended then.
+        rows.element(boundBy: 1).tap()
+        let note = app.textFields["noteField"]
+        XCTAssertTrue(note.waitForExistence(timeout: 10), "AC1: no edit sheet for the past sleep")
+        XCTAssertEqual(note.value as? String, "In the pram", "AC1: past sleep lost its note")
     }
 }

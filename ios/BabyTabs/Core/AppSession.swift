@@ -203,11 +203,21 @@ final class AppSession {
 
     // MARK: - Sleep, Bottle, Diaper, Vitamin D
 
-    func startSleep(babyId: UUID) async throws(FlowError) -> EventResponse {
+    func startSleep(babyId: UUID, startTime: Date? = nil) async throws(FlowError) -> EventResponse {
         do {
-            return try store.startSleep(babyId: babyId)
+            return try store.startSleep(babyId: babyId, startTime: startTime)
         } catch {
             throw FlowError.startSleep(error)
+        }
+    }
+
+    func logCompletedSleep(babyId: UUID, startTime: Date, endTime: Date, notes: String?) async throws(FlowError)
+        -> EventResponse
+    {
+        do {
+            return try store.logCompletedSleep(babyId: babyId, startTime: startTime, endTime: endTime, notes: notes)
+        } catch {
+            throw FlowError.logCompletedSleep(error)
         }
     }
 
@@ -225,6 +235,16 @@ final class AppSession {
         do {
             return try store.editEvent(eventId: uuid, patch: EventEditPatch(startTime: startTime))
         } catch {
+            throw FlowError.editSleepStart(error)
+        }
+    }
+
+    func editSleepNote(eventId: String, notes: String) async throws(FlowError) -> EventResponse {
+        guard let uuid = UUID(uuidString: eventId) else { throw .sleepGone }
+        do {
+            return try store.editEvent(eventId: uuid, patch: EventEditPatch(notes: notes))
+        } catch {
+            // Same failures as a start edit: gone, or a general error.
             throw FlowError.editSleepStart(error)
         }
     }

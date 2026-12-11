@@ -49,8 +49,57 @@ final class RunningSleepModel {
             let start = model.runningSleepStartedAt
         {
             phase = .running(id: id, startedAt: start)
+            savedNote = store.event(id: id)?.notes ?? ""
+            note = savedNote
         } else {
             phase = .gone
+        }
+    }
+
+    /// The running sleep's note, editable while it runs; saved on submit and before Stop.
+    var note = ""
+    @ObservationIgnored private var savedNote = ""
+
+    /// A backdate chip: moves the current start back from where it is now and saves at once (spec
+    /// D4). Ignored while a save is pending or the wheel editor is open.
+    func backdate(minutes: Int) async {
+        guard case .running(let id, let start) = phase, !pending, editingStart == nil else { return }
+        await writeStart(id: id, start.addingTimeInterval(-Double(minutes) * 60))
+    }
+
+    /// Writes a changed note; empty or whitespace clears it.
+    func saveNote() async {
+        guard case .running(let id, _) = phase, !pending else { return }
+        await writeNote(id: id)
+    }
+
+    private func writeNote(id: String) async {
+        let trimmed = note.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard trimmed != savedNote else { return }
+        pending = true
+        error = nil
+        do throws(FlowError) {
+            _ = try await store.session.editSleepNote(eventId: id, notes: trimmed)
+            savedNote = trimmed
+        } catch {
+            self.error = error
+        }
+        pending = false
+    }
+
+    private func writeStart(id: String, _ start: Date) async {
+        pending = true
+        error = nil
+        do throws(FlowError) {
+            let updated = try await store.session.editSleepStart(eventId: id, startTime: start)
+            phase = .running(id: id, startedAt: updated.startTime)
+            editingStart = nil
+            store.clearTileError()
+            pending = false
+            await store.refresh()
+        } catch {
+            self.error = error
+            pending = false
         }
     }
 
@@ -75,23 +124,14 @@ final class RunningSleepModel {
             error = .startInFuture
             return
         }
-        pending = true
-        error = nil
-        do throws(FlowError) {
-            let updated = try await store.session.editSleepStart(eventId: id, startTime: start)
-            phase = .running(id: id, startedAt: updated.startTime)
-            editingStart = nil
-            store.clearTileError()
-            pending = false
-            await store.refresh()
-        } catch {
-            self.error = error
-            pending = false
-        }
+        await writeStart(id: id, start)
     }
 
     func stop() async {
         guard case .running(let id, _) = phase, !pending, editingStart == nil else { return }
+        error = nil
+        await writeNote(id: id)
+        guard error == nil else { return }
         pending = true
         error = nil
         do throws(FlowError) {
@@ -107,6 +147,52 @@ final class RunningSleepModel {
         }
         pending = false
         await store.refresh()
+    }
+}
+
+/// The Log past sleep sheet (SWF-68): a sleep that already ended, in one save.
+@Observable
+final class PastSleepModel {
+    var fellAsleep: Date
+    var wokeUp: Date
+    var note = ""
+    private(set) var pending = false
+    private(set) var error: FlowError?
+    private(set) var saved: RunningSleepModel.SavedSleep?
+
+    @ObservationIgnored private let store: TodayStore
+
+    /// Defaults to the last 30 minutes, on the minute: a nap logged just after it ended.
+    init(store: TodayStore, clock: @Sendable () -> Date = Date.init) {
+        self.store = store
+        let now = Self.onTheMinute(clock())
+        wokeUp = now
+        fellAsleep = now.addingTimeInterval(-30 * 60)
+    }
+
+    static func onTheMinute(_ date: Date) -> Date {
+        Date(timeIntervalSince1970: (date.timeIntervalSince1970 / 60).rounded(.down) * 60)
+    }
+
+    /// Saves for the baby Today shows; the store's rules (order, future, birth date, 24 h, overlap)
+    /// come back as the error to show.
+    func save() async {
+        guard !pending, saved == nil, let baby = store.selectedBaby else { return }
+        pending = true
+        error = nil
+        do throws(FlowError) {
+            let event = try await store.session.logCompletedSleep(
+                babyId: baby.id, startTime: Self.onTheMinute(fellAsleep), endTime: Self.onTheMinute(wokeUp),
+                notes: note)
+            store.clearTileError()
+            if case .sleep(let minutes, _) = event.detail, let end = event.endTime {
+                saved = RunningSleepModel.SavedSleep(minutes: minutes, startedAt: event.startTime, endedAt: end)
+            }
+        } catch {
+            self.error = error
+        }
+        pending = false
+        if saved != nil { await store.refresh() }
     }
 }
 

@@ -408,7 +408,7 @@ struct LogWeightView: View {
         Group {
             if let saved = save.saved {
                 SavedConfirmationView(
-                    title: "Weight logged", subtitle: format.savedWeight(saved), tint: Theme.Colors.sage,
+                    title: Text("Weight logged"), subtitle: format.savedWeight(saved), tint: Theme.Colors.sage,
                     backLabel: "Back to Charts", backToToday: { dismiss() })
             } else {
                 form

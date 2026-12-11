@@ -43,16 +43,19 @@ extension EventKind {
 /// and the nap prediction in its own line above (SWF-59).
 struct StatusList: View {
     let rows: [StatusRow]
+    @Environment(\.palette) private var palette
+    /// The running Sleep row opens its sheet (SWF-68); every other row stays read-only.
+    var openRunningSleep: () -> Void = {}
 
     var body: some View {
         if !rows.isEmpty {
             VStack(spacing: 0) {
                 ForEach(Array(rows.enumerated()), id: \.offset) { index, row in
-                    if index > 0 { Theme.Colors.divider.frame(height: 1) }
-                    StatusListRow(row: row)
+                    if index > 0 { palette.divider.frame(height: 1) }
+                    StatusListRow(row: row, open: row.kind == .sleep && row.running ? openRunningSleep : nil)
                 }
             }
-            .background(Theme.Colors.surfaceAlt)
+            .background(palette.surfaceAlt)
             .clipShape(.rect(cornerRadius: 16))
             .accessibilityElement(children: .contain)
             .accessibilityIdentifier("statusList")
@@ -64,16 +67,43 @@ struct StatusList: View {
 /// row with its kind's color; a late vitamin D dose turns it amber.
 private struct StatusListRow: View {
     let row: StatusRow
+    @Environment(\.palette) private var palette
+    /// Only the running Sleep row has one; the others keep their empty tap.
+    let open: (() -> Void)?
 
-    private var tint: Color { row.warning ? Theme.Colors.warning : row.icon.tint }
+    private var tint: Color { row.warning ? palette.warning : palette.tint(row.icon) }
     private var primary: Color {
-        row.running ? Theme.Colors.bg : row.warning ? Theme.Colors.warning : Theme.Colors.textPrimary
+        row.running ? palette.onFill : row.warning ? palette.warning : palette.textPrimary
     }
-    private var secondary: Color { row.running ? Theme.Colors.bg.opacity(0.7) : Theme.Colors.textSecondary }
+    private var secondary: Color { row.running ? palette.onFill.opacity(0.7) : palette.textSecondary }
 
     var body: some View {
         // One line when it fits; else the total stacks on the right, and finally drops under the
         // status (Swedish, large text), so neither is ever clipped.
+        HStack(spacing: 6) {
+            layouts
+            if open != nil {
+                Image(systemName: "chevron.right")
+                    .font(.caption.weight(.semibold))
+                    .foregroundStyle(secondary)
+                    .accessibilityHidden(true)
+            }
+        }
+        // Read-only, yet it takes its own taps: otherwise the prediction line's touch area
+        // reaches down into the first row and a tap on the status opens the Sleep plan.
+        .contentShape(.rect)
+        .onTapGesture { open?() }
+        .accessibilityElement(children: .combine)
+        .accessibilityAddTraits(open != nil ? .isButton : [])
+        .accessibilityIdentifier("status-\(row.kind)")
+        .accessibilityHint(row.warning ? Text("Still not given this afternoon.") : Text(verbatim: ""))
+        .padding(.horizontal, 12)
+        .padding(.vertical, 6)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(row.running ? palette.runningFill(row.icon) : row.warning ? palette.warningBg : .clear)
+    }
+
+    private var layouts: some View {
         ViewThatFits(in: .horizontal) {
             HStack(spacing: 10) {
                 icon
@@ -96,17 +126,6 @@ private struct StatusListRow: View {
                 Spacer(minLength: 0)
             }
         }
-        // Read-only, yet it takes its own taps: otherwise the prediction line's touch area
-        // reaches down into the first row and a tap on the status opens the Sleep plan.
-        .contentShape(.rect)
-        .onTapGesture {}
-        .accessibilityElement(children: .combine)
-        .accessibilityIdentifier("status-\(row.kind)")
-        .accessibilityHint(row.warning ? Text("Still not given this afternoon.") : Text(verbatim: ""))
-        .padding(.horizontal, 12)
-        .padding(.vertical, 6)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .background(row.running ? row.icon.tint : row.warning ? Theme.Colors.warningBg : .clear)
     }
 
     private var icon: some View {
@@ -118,9 +137,9 @@ private struct StatusListRow: View {
             }
         }
         .font(.system(size: 12, weight: .semibold))
-        .foregroundStyle(row.running ? Theme.Colors.bg : tint)
+        .foregroundStyle(row.running ? palette.onFill : tint)
         .frame(width: 24, height: 24)
-        .background(row.running ? Theme.Colors.bg.opacity(0.15) : tint.opacity(0.16), in: .circle)
+        .background(row.running ? palette.onFill.opacity(0.15) : tint.opacity(0.16), in: .circle)
         .accessibilityLabel(Text(kindName))
         .accessibilityHidden(!row.speaksKindName)
     }
@@ -141,7 +160,7 @@ private struct StatusListRow: View {
             HStack(spacing: 4) {
                 if row.warning {
                     Image(systemName: "exclamationmark.triangle.fill").font(.caption2).foregroundStyle(
-                        Theme.Colors.warning)
+                        palette.warning)
                 }
                 Text(
                     line(
@@ -158,7 +177,7 @@ private struct StatusListRow: View {
             Text(verbatim: total.value)
                 .font(.footnote.weight(.bold))
                 .monospacedDigit()
-                .foregroundStyle(row.running ? Theme.Colors.bg : totalTint)
+                .foregroundStyle(row.running ? palette.onFill : totalTint)
             if let meta = total.meta {
                 Text(verbatim: meta).font(.caption2).foregroundStyle(secondary)
             }
@@ -168,14 +187,14 @@ private struct StatusListRow: View {
     private func inlineTotal(_ total: TileStatus) -> some View {
         Text(
             line(
-                total.value, font: .footnote.weight(.bold), color: row.running ? Theme.Colors.bg : totalTint,
+                total.value, font: .footnote.weight(.bold), color: row.running ? palette.onFill : totalTint,
                 meta: total.meta, metaColor: secondary)
         )
         .monospacedDigit()
     }
 
     /// The whole day's feeds, whatever the method, in the breastfeed color, as the summary had.
-    private var totalTint: Color { row.kind == .feed ? EventKind.breastfeed.tint : row.icon.tint }
+    private var totalTint: Color { row.kind == .feed ? palette.tint(.breastfeed) : palette.tint(row.icon) }
 
     private func line(_ value: String, font: Font, color: Color, meta: String?, metaColor: Color) -> AttributedString {
         var text = AttributedString(value)
@@ -198,6 +217,7 @@ private struct StatusListRow: View {
 /// midnight say so on their second line.
 struct TimelineList: View {
     let events: [TimelineEvent]
+    @Environment(\.palette) private var palette
     /// The Stockholm date the list was fetched for.
     let date: String
     let isToday: Bool
@@ -233,7 +253,7 @@ struct TimelineList: View {
         // The rail, from the first dot to the last.
         .background(alignment: .leading) {
             Rectangle()
-                .fill(Color.white.opacity(0.12))
+                .fill((palette.isDim ? UltraDim.amber : .white).opacity(0.12))
                 .frame(width: 2)
                 .padding(.vertical, Self.rowHeight / 2)
                 .padding(.leading, timeWidth + Self.spacing + Self.dotSize / 2 - 1)
@@ -304,31 +324,31 @@ struct TimelineList: View {
             Text(verbatim: time)
                 .font(.footnote.weight(.medium))
                 .monospacedDigit()
-                .foregroundStyle(Theme.Colors.textSecondary)
+                .foregroundStyle(palette.textSecondary)
                 .frame(width: timeWidth, alignment: .trailing)
             kind.image
                 .font(.system(size: 11, weight: .semibold))
-                .foregroundStyle(Theme.Colors.bg)
+                .foregroundStyle(palette.bg)
                 .frame(width: Self.dotSize, height: Self.dotSize)
-                .background(kind.tint, in: .circle)
+                .background(palette.tint(kind), in: .circle)
             VStack(alignment: .leading, spacing: 0) {
                 HStack(spacing: 6) {
                     Text(verbatim: description)
                         .font(.subheadline.weight(.semibold))
-                        .foregroundStyle(Theme.Colors.textPrimary)
+                        .foregroundStyle(palette.textPrimary)
                     if live {
                         Text("LIVE")
                             .font(.caption2.weight(.heavy))
-                            .foregroundStyle(Theme.Colors.bg)
+                            .foregroundStyle(palette.bg)
                             .padding(.horizontal, 5)
                             .padding(.vertical, 1)
-                            .background(kind.tint, in: .capsule)
+                            .background(palette.tint(kind), in: .capsule)
                     }
                 }
                 if let subline {
                     Text(verbatim: subline)
                         .font(.caption2)
-                        .foregroundStyle(Theme.Colors.textSecondary)
+                        .foregroundStyle(palette.textSecondary)
                 }
             }
             .lineLimit(1)
@@ -337,8 +357,8 @@ struct TimelineList: View {
                 if let initial {
                     Text(verbatim: initial)
                         .font(.caption2.weight(.bold))
-                        .foregroundStyle(Theme.Colors.textSecondary)
-                        .background(Circle().fill(Theme.Colors.surfaceAlt).frame(width: 20, height: 20))
+                        .foregroundStyle(palette.textSecondary)
+                        .background(Circle().fill(palette.surfaceAlt).frame(width: 20, height: 20))
                 }
             }
             .frame(width: 20)
@@ -370,18 +390,27 @@ struct TimelineList: View {
 /// the others (and a running sleep) open their sheet. A running kind's glyph sits on a tinted circle.
 struct QuickActionBar: View {
     let kinds: [QuickActionKind]
+    @Environment(\.palette) private var palette
     let running: RunningSessions
     let vitaminDGiven: Bool
     let pending: TodayStore.TileAction?
     let action: (QuickActionKind) -> Void
+    /// The Sleep button's long-press menu (SWF-68), also offered as VoiceOver actions.
+    let sleepMenu: (SleepMenuItem) -> Void
 
     var body: some View {
-        GlassEffectContainer {
-            HStack(spacing: 0) {
-                ForEach(kinds, id: \.self) { button($0) }
+        let bar = HStack(spacing: 0) {
+            ForEach(kinds, id: \.self) { button($0) }
+        }
+        .padding(.horizontal, 8)
+        Group {
+            // Ultra-Dim: a flat near-black capsule, no glass at night.
+            if palette.isDim {
+                bar.background(palette.surface, in: .capsule)
+                    .overlay(Capsule().strokeBorder(UltraDim.amber.opacity(0.12)))
+            } else {
+                GlassEffectContainer { bar.glassEffect(.regular.interactive(), in: .capsule) }
             }
-            .padding(.horizontal, 8)
-            .glassEffect(.regular.interactive(), in: .capsule)
         }
         .padding(.horizontal, kinds.count > 3 ? 36 : 72)
         .padding(.bottom, 4)
@@ -404,14 +433,14 @@ struct QuickActionBar: View {
         } label: {
             Group {
                 if busy {
-                    ProgressView().tint(eventKind.tint)
+                    ProgressView().tint(palette.tint(eventKind))
                 } else {
                     // A running kind sits on a solid circle in its tint, like the timeline's dots.
                     eventKind.image
                         .font(.system(size: 18, weight: .semibold))
-                        .foregroundStyle(live ? Theme.Colors.bg : eventKind.tint.opacity(done ? 0.4 : 1))
+                        .foregroundStyle(live ? palette.bg : palette.tint(eventKind).opacity(done ? 0.4 : 1))
                         .frame(width: 36, height: 36)
-                        .background(live ? eventKind.tint : .clear, in: .circle)
+                        .background(live ? palette.tint(eventKind) : .clear, in: .circle)
                 }
             }
             .frame(maxWidth: .infinity, minHeight: 48)
@@ -419,7 +448,7 @@ struct QuickActionBar: View {
                 if done {
                     Image(systemName: "checkmark.circle.fill")
                         .font(.system(size: 10))
-                        .foregroundStyle(eventKind.tint)
+                        .foregroundStyle(palette.tint(eventKind))
                         .padding(.top, 8)
                         .padding(.trailing, 10)
                 }
@@ -428,8 +457,73 @@ struct QuickActionBar: View {
         }
         .buttonStyle(.plain)
         .disabled(busy || done)
+        .modifier(
+            SleepMenuModifier(items: kind == .sleep ? SleepMenuItem.items(running: running.sleep) : [], pick: sleepMenu)
+        )
         .accessibilityLabel(Text(name))
         .accessibilityValue(live ? Text("Running") : done ? Text("Given today") : Text(verbatim: ""))
         .accessibilityIdentifier("quickAction-\(id)")
+    }
+}
+
+/// The Sleep button's long-press choices: start now or backdated while idle, and a past sleep
+/// either way.
+enum SleepMenuItem: Hashable {
+    case startNow, startedTenMinutesAgo, logPastSleep
+
+    static func items(running: Bool) -> [SleepMenuItem] {
+        running ? [.logPastSleep] : [.startNow, .startedTenMinutesAgo, .logPastSleep]
+    }
+
+    var title: LocalizedStringKey {
+        switch self {
+        case .startNow: "Start sleep now"
+        case .startedTenMinutesAgo: "Started 10m ago"
+        case .logPastSleep: "Log past sleep"
+        }
+    }
+
+    var symbol: String {
+        switch self {
+        case .startNow: "moon.zzz"
+        case .startedTenMinutesAgo: "gobackward.10"
+        case .logPastSleep: "clock.arrow.circlepath"
+        }
+    }
+
+    var id: String {
+        switch self {
+        case .startNow: "sleepMenu-startNow"
+        case .startedTenMinutesAgo: "sleepMenu-started10m"
+        case .logPastSleep: "sleepMenu-logPast"
+        }
+    }
+}
+
+private struct SleepMenuModifier: ViewModifier {
+    let items: [SleepMenuItem]
+    let pick: (SleepMenuItem) -> Void
+
+    func body(content: Content) -> some View {
+        if items.isEmpty {
+            content
+        } else {
+            content
+                .contextMenu {
+                    ForEach(items, id: \.self) { item in
+                        Button {
+                            pick(item)
+                        } label: {
+                            Label(item.title, systemImage: item.symbol)
+                        }
+                        .accessibilityIdentifier(item.id)
+                    }
+                }
+                .accessibilityActions {
+                    ForEach(items, id: \.self) { item in
+                        Button(item.title) { pick(item) }
+                    }
+                }
+        }
     }
 }

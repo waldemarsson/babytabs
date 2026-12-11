@@ -407,17 +407,11 @@ public enum SleepPredictionEngine {
             self.now = now
             nightPiece = Array(repeating: false, count: blocks.count)
 
-            // A block is part of a night when it overlaps 22:00–05:00 local.
             var keyOf: [Int: Double] = [:]
             for (i, b) in blocks.enumerated() {
-                for offset in [-1.0, 0] {
-                    let ten = SleepPredictionEngine.clock(22 * 60 + offset * 1440, dayOf: b.start)
-                    let five = SleepPredictionEngine.clock(29 * 60 + offset * 1440, dayOf: b.start)
-                    if b.start < five && b.end > ten {
-                        nightPiece[i] = true
-                        keyOf[i] = ten
-                        break
-                    }
+                if let onset = NightSleepRule.nightOnset(start: b.start, end: b.end) {
+                    nightPiece[i] = true
+                    keyOf[i] = onset
                 }
             }
             for i in blocks.indices where nightPiece[i] {

@@ -144,15 +144,23 @@ public struct DailyTotals: Equatable, Sendable {
     public var bottleMl = 0
     /// Bottles and breastfeeds together.
     public var feedCount = 0
+    /// `sleepMinutes` split by `NightSleepRule`; `napCount` counts only the naps.
+    public var nightMinutes = 0
+    public var napMinutes = 0
+    public var napCount = 0
 
     public init(
-        sleepMinutes: Int = 0, sleepCount: Int = 0, breastfeedMinutes: Int = 0, bottleMl: Int = 0, feedCount: Int = 0
+        sleepMinutes: Int = 0, sleepCount: Int = 0, breastfeedMinutes: Int = 0, bottleMl: Int = 0, feedCount: Int = 0,
+        nightMinutes: Int = 0, napMinutes: Int = 0, napCount: Int = 0
     ) {
         self.sleepMinutes = sleepMinutes
         self.sleepCount = sleepCount
         self.breastfeedMinutes = breastfeedMinutes
         self.bottleMl = bottleMl
         self.feedCount = feedCount
+        self.nightMinutes = nightMinutes
+        self.napMinutes = napMinutes
+        self.napCount = napCount
     }
 }
 
@@ -265,10 +273,17 @@ public enum TodayRules {
         for event in events {
             switch event.detail {
             case .sleep(let durationMinutes):
-                totals.sleepMinutes +=
+                let minutes =
                     (event.dayMinutes ?? durationMinutes)
                     + (event.endedAt == nil ? elapsedMinutes(since: fetchedAt, now: now) : 0)
+                totals.sleepMinutes += minutes
                 totals.sleepCount += 1
+                if NightSleepRule.isNight(start: event.at, end: event.endedAt ?? now) {
+                    totals.nightMinutes += minutes
+                } else {
+                    totals.napMinutes += minutes
+                    totals.napCount += 1
+                }
             case .breastfeed(let durationMinutes, _, _):
                 totals.breastfeedMinutes += event.dayMinutes ?? durationMinutes
                 totals.feedCount += 1

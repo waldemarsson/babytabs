@@ -220,6 +220,16 @@ nonisolated struct TodayFormat: Sendable {
         count == 1 ? t("1 nap") : t("\(count) naps")
     }
 
+    /// The Sleep row's meta line: night sleep reads as night, never as a nap (`NightSleepRule`).
+    func sleepMeta(_ totals: DailyTotals) -> String {
+        guard totals.sleepCount > totals.napCount else { return naps(totals.napCount) }
+        guard totals.napCount > 0 else { return t("night") }
+        // No-break spaces keep "1 h 15 min" whole when the line wraps (Swedish, large text).
+        let night = duration(Double(totals.nightMinutes) * 60).replacingOccurrences(of: " ", with: "\u{00A0}")
+        let napTime = duration(Double(totals.napMinutes) * 60).replacingOccurrences(of: " ", with: "\u{00A0}")
+        return t("\(night) night · \(naps(totals.napCount)) \(napTime)")
+    }
+
     func feeds(_ count: Int) -> String {
         count == 1 ? t("1 feed") : t("\(count) feeds")
     }
@@ -447,7 +457,7 @@ nonisolated struct TodayFormat: Sendable {
                         ? sleepTile(runningSince: model.runningSleepStartedAt, awakeSince: model.awakeSince, now: now)
                         : nil,
                     total: totalKinds.contains(.sleep)
-                        ? TileStatus(value: sleepTotal(minutes: totals.sleepMinutes), meta: naps(totals.sleepCount))
+                        ? TileStatus(value: sleepTotal(minutes: totals.sleepMinutes), meta: sleepMeta(totals))
                         : nil,
                     icon: .sleep, running: running.sleep
                 )
@@ -553,6 +563,21 @@ nonisolated struct TodayFormat: Sendable {
     /// "1h 25m · 23:40–01:05": clock times only, even across midnight.
     func savedSleep(minutes: Int, startedAt: Date, endedAt: Date) -> String {
         t("\(duration(Double(minutes) * 60)) · \(range(startedAt, endedAt))")
+    }
+
+    /// The stop and past-sleep confirmation title, by `NightSleepRule`.
+    func savedSleepTitle(startedAt: Date, endedAt: Date) -> String {
+        NightSleepRule.isNight(start: startedAt, end: endedAt) ? t("Night sleep logged") : t("Nap logged")
+    }
+
+    /// The past-sleep sheet's preview: "30 min · a nap, 12:10–12:40"; nil until the end is after
+    /// the start.
+    func pastSleepPreview(startedAt: Date, endedAt: Date) -> String? {
+        guard endedAt > startedAt else { return nil }
+        let length = duration(endedAt.timeIntervalSince(startedAt))
+        let times = range(startedAt, endedAt)
+        return NightSleepRule.isNight(start: startedAt, end: endedAt)
+            ? t("\(length) · night sleep, \(times)") : t("\(length) · a nap, \(times)")
     }
 
     func savedBottle(_ amountMl: Int) -> String { t("\(amountMl) ml · just now") }

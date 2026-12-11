@@ -45,6 +45,93 @@ struct LogActionsTests {
         #expect(saved.startedAt == earlier)
     }
 
+    @Test func pastSleepDefaultsToTheLastHalfHourOnTheMinute() async throws {
+        let env = try LocalTestEnv(now: { baseNow })
+        _ = try env.seedBaby(birthDate: "2026-06-01")
+        let todayStore = TodayStore(session: env.session, defaults: env.defaults, clock: { baseNow })
+        let model = PastSleepModel(store: todayStore, clock: { baseNow.addingTimeInterval(42) })
+        #expect(model.wokeUp == baseNow)
+        #expect(model.fellAsleep == baseNow.addingTimeInterval(-30 * 60))
+    }
+
+    /// AC1/AC2: a valid past sleep saves with its note and shows in Today; an invalid one shows its
+    /// error and writes nothing.
+    @Test func pastSleepSavesOrShowsTheRuleItBroke() async throws {
+        let env = try LocalTestEnv(now: { baseNow })
+        let baby = try env.seedBaby(birthDate: "2026-06-01")
+        let todayStore = TodayStore(session: env.session, defaults: env.defaults, clock: { baseNow })
+        await todayStore.start()
+
+        let bad = PastSleepModel(store: todayStore, clock: { baseNow })
+        bad.wokeUp = baseNow.addingTimeInterval(10 * 60)
+        await bad.save()
+        #expect(bad.error == .endInFuture && bad.saved == nil)
+        #expect(todayStore.dayEvents.isEmpty)
+
+        let model = PastSleepModel(store: todayStore, clock: { baseNow })
+        model.note = "  In the pram "
+        await model.save()
+        #expect(model.error == nil)
+        #expect(
+            model.saved
+                == .init(minutes: 30, startedAt: baseNow.addingTimeInterval(-30 * 60), endedAt: baseNow))
+        #expect(todayStore.dayEvents.count == 1)
+        #expect(todayStore.dayEvents.first?.notes == "In the pram")
+        _ = baby
+    }
+
+    /// AC3: `Started 10m ago` starts a running sleep ten minutes back.
+    @Test func startSleepMinutesAgoBackdatesTheStart() async throws {
+        let env = try LocalTestEnv(now: { baseNow })
+        _ = try env.seedBaby(birthDate: "2026-06-01")
+        let todayStore = TodayStore(session: env.session, defaults: env.defaults, clock: { baseNow })
+        await todayStore.start()
+        await todayStore.startSleep(minutesAgo: 10)
+        guard case .loaded(let model) = todayStore.content else {
+            Issue.record("Today did not load")
+            return
+        }
+        #expect(model.runningSleepStartedAt == baseNow.addingTimeInterval(-10 * 60))
+    }
+
+    /// AC4: -5m then -10m moves the start back 15 min and persists it; a note typed while running
+    /// is on the event after Stop.
+    @Test func runningSleepChipsBackdateAndTheNoteSurvivesStop() async throws {
+        let env = try LocalTestEnv(now: { baseNow })
+        let baby = try env.seedBaby(birthDate: "2026-06-01")
+        let started = try env.store.startSleep(babyId: baby.id)
+        let todayStore = TodayStore(session: env.session, defaults: env.defaults, clock: { baseNow })
+        await todayStore.start()
+        let model = RunningSleepModel(store: todayStore, clock: { baseNow })
+        await model.load()
+
+        await model.backdate(minutes: 5)
+        await model.backdate(minutes: 10)
+        let earlier = baseNow.addingTimeInterval(-15 * 60)
+        #expect(model.phase == .running(id: started.id, startedAt: earlier))
+        #expect(todayStore.event(id: started.id)?.startTime == earlier)
+
+        model.note = "Fell asleep in the pram"
+        await model.stop()
+        #expect(model.phase == .saved(.init(minutes: 15, startedAt: earlier, endedAt: baseNow)))
+        #expect(todayStore.event(id: started.id)?.notes == "Fell asleep in the pram")
+    }
+
+    /// A chip that would cross the birth date shows the error and keeps the start.
+    @Test func runningSleepChipStopsAtTheBirthDate() async throws {
+        let birthMorning = APIDate.parse("2026-06-01T00:05:00+02:00")!
+        let env = try LocalTestEnv(now: { birthMorning })
+        let baby = try env.seedBaby(birthDate: "2026-06-01")
+        let started = try env.store.startSleep(babyId: baby.id)
+        let todayStore = TodayStore(session: env.session, defaults: env.defaults, clock: { birthMorning })
+        await todayStore.start()
+        let model = RunningSleepModel(store: todayStore, clock: { birthMorning })
+        await model.load()
+        await model.backdate(minutes: 10)
+        #expect(model.error == .startBeforeBirth)
+        #expect(model.phase == .running(id: started.id, startedAt: birthMorning))
+    }
+
     @Test func runningSleepReturnsGoneWhenNoSleepActive() async throws {
         let env = try LocalTestEnv(now: { baseNow })
         _ = try env.seedBaby(birthDate: "2026-06-01")

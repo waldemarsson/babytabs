@@ -4,6 +4,7 @@ import SwiftUI
 /// The PWA's `Button.svelte` variants and the pieces the screens share.
 
 struct PrimaryButtonStyle: ButtonStyle {
+    @Environment(\.palette) private var palette
     /// Sage by default; the log sheets use their kind's color, with the dark background as text.
     var tint: Color?
     @Environment(\.isEnabled) private var isEnabled
@@ -11,7 +12,7 @@ struct PrimaryButtonStyle: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
             .font(Theme.Fonts.button)
-            .foregroundStyle(tint == nil ? Theme.Colors.sageTextOn : Theme.Colors.bg)
+            .foregroundStyle(tint == nil ? Theme.Colors.sageTextOn : palette.bg)
             .frame(maxWidth: .infinity)
             .padding(.vertical, 16)
             .background(tint ?? Theme.Colors.sage, in: .capsule)
@@ -21,6 +22,7 @@ struct PrimaryButtonStyle: ButtonStyle {
 
 /// `text` (sage) and `text-muted` (tertiary) link-style actions.
 struct TextActionStyle: ButtonStyle {
+    @Environment(\.palette) private var palette
     var muted = false
     var tint = Theme.Colors.sage
     @Environment(\.isEnabled) private var isEnabled
@@ -28,7 +30,7 @@ struct TextActionStyle: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
             .font(muted ? Theme.Fonts.secondary : Theme.Fonts.secondary.weight(.semibold))
-            .foregroundStyle(muted ? Theme.Colors.textTertiary : tint)
+            .foregroundStyle(muted ? palette.textTertiary : tint)
             .multilineTextAlignment(.center)
             .padding(.vertical, 6)
             .contentShape(.rect)
@@ -89,12 +91,13 @@ struct GroupedList<Content: View>: View {
 struct ErrorText: View {
     let error: FlowError?
     var centered = false
+    @Environment(\.palette) private var palette
 
     var body: some View {
         if let message = error?.message {
             Text(message)
                 .font(Theme.Fonts.secondary)
-                .foregroundStyle(Theme.Colors.danger)
+                .foregroundStyle(palette.danger)
                 .multilineTextAlignment(centered ? .center : .leading)
                 .frame(maxWidth: .infinity, alignment: centered ? .center : .leading)
                 .accessibilityIdentifier("errorMessage")
@@ -114,11 +117,7 @@ extension View {
 
     /// A text field on its own `surface` field, in the log sheets.
     func fieldBackground() -> some View {
-        font(Theme.Fonts.body)
-            .foregroundStyle(Theme.Colors.textPrimary)
-            .padding(.horizontal, 16)
-            .padding(.vertical, 14)
-            .background(Theme.Colors.surface, in: .rect(cornerRadius: Theme.Radius.field))
+        modifier(FieldBackground())
     }
 
     /// The onboarding screens' frame: dark background, the handoff's horizontal padding.
@@ -128,5 +127,18 @@ extension View {
             .padding(.bottom, 32)
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
             .background(Theme.Colors.bg)
+    }
+}
+
+private struct FieldBackground: ViewModifier {
+    @Environment(\.palette) private var palette
+
+    func body(content: Content) -> some View {
+        content
+            .font(Theme.Fonts.body)
+            .foregroundStyle(palette.textPrimary)
+            .padding(.horizontal, 16)
+            .padding(.vertical, 14)
+            .background(palette.surface, in: .rect(cornerRadius: Theme.Radius.field))
     }
 }

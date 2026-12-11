@@ -159,6 +159,19 @@ struct LocalModelsTests {
         #expect(LocalProfileStore(defaults: defaults).name == nil)
     }
 
+    /// AC9: Ultra-Dim is off with a 22:00–06:00 schedule by default and kept on this iPhone.
+    @Test func nightModeIsOffByDefaultAndStoredOnThisDevice() {
+        let suite = "LocalProfileStoreTests.\(UUID().uuidString)"
+        let defaults = UserDefaults(suiteName: suite)!
+        defer { defaults.removePersistentDomain(forName: suite) }
+
+        let store = LocalProfileStore(defaults: defaults)
+        #expect(store.nightMode == NightModeSettings(manual: false, scheduled: false, fromMinute: 1320, toMinute: 360))
+        let changed = NightModeSettings(manual: true, scheduled: true, fromMinute: 21 * 60, toMinute: 7 * 60)
+        store.setNightMode(changed)
+        #expect(LocalProfileStore(defaults: defaults).nightMode == changed)
+    }
+
     @Test func napPredictionIsOnByDefaultAndStoredOnThisDevice() {
         let suite = "LocalProfileStoreTests.\(UUID().uuidString)"
         let defaults = UserDefaults(suiteName: suite)!
