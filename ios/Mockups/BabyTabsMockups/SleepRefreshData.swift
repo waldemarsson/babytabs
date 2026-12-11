@@ -150,13 +150,13 @@ enum SRHistory {
     static let nights: [Night] = (0..<(count - 1)).compactMap { i in
         if i == emptyDay || i == emptyDay - 1 { return nil }
         if i == today - 1 { return Night(day: i, bedtime: SRDay.nightStart, wake: SRDay.nightEnd, wakings: []) }
-        let bed = 21 * 60 + 35 + Int(noise(i, 1) * 45)
-        let wake = 5 * 60 + 50 + Int(noise(i, 2) * 50)
+        let bed = 19 * 60 + 30 + Int(noise(i, 1) * 45)
+        let wake = 5 * 60 + 50 + Int(noise(i, 2) * 45)
         var wakings = [(start: 60 + Int(noise(i, 3) * 70), end: 0)]
-        wakings[0].end = wakings[0].start + 15 + Int(noise(i, 4) * 15)
+        wakings[0].end = wakings[0].start + 10 + Int(noise(i, 4) * 12)
         if noise(i, 5) > 0.45 {
             let start = 3 * 60 + 10 + Int(noise(i, 6) * 60)
-            wakings.append((start, start + 12 + Int(noise(i, 7) * 15)))
+            wakings.append((start, start + 10 + Int(noise(i, 7) * 12)))
         }
         return Night(day: i, bedtime: bed, wake: wake, wakings: wakings)
     }
@@ -174,10 +174,10 @@ enum SRHistory {
             }
             blocks.append(SleepBlock(start: start, end: morning.wake, night: true))
         }
-        let napStarts = [8 * 60 + 20, 11 * 60 + 30, 14 * 60 + 40, 17 * 60 + 20]
+        let napStarts = [8 * 60 + 20, 11 * 60 + 30, 14 * 60 + 30, 17 * 60 + 5]
         for (n, base) in napStarts.enumerated() {
             let start = base + Int(noise(i, 10 + n) * 40) - 20
-            let length = n == 3 ? 25 + Int(noise(i, 20 + n) * 15) : 30 + Int(noise(i, 20 + n) * 50)
+            let length = n == 3 ? 30 + Int(noise(i, 20 + n) * 20) : 55 + Int(noise(i, 20 + n) * 60)
             blocks.append(SleepBlock(start: start, end: start + length))
         }
         if let evening = nights.first(where: { $0.day == i }) {

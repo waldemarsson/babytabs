@@ -21,6 +21,8 @@ struct SleepRefresh: View {
         case "plan-strip": SRSleepPlan()
         case "plan-ring": SRSleepPlan(layout: .ring)
         case "plan-whatif": SRSleepPlan(layout: .whatIf)
+        case "charts-pattern": SRCharts()
+        case "charts-totals": SRCharts(scrolled: true)
         default: Text(verbatim: "Unknown mockup S-\(screen)")
         }
     }
