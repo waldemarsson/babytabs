@@ -8,4 +8,6 @@ nonisolated struct ReminderContent: Sendable {
     func title(_ kind: ReminderKind) -> String { kind.rawValue }
 
     func body(_ reminder: PlannedReminder) -> String { reminder.babyName }
+
+    func action(_ id: String) -> String { id }
 }

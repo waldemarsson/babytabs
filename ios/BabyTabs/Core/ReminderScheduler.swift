@@ -31,6 +31,7 @@ final class ReminderScheduler {
     @ObservationIgnored private let profile: LocalProfileStore
     @ObservationIgnored private var refreshTask: Task<Void, Never>?
     @ObservationIgnored private var refreshAgain = false
+    @ObservationIgnored private var registeredLanguage: String?
 
     init(center: any NotificationCenterClient, store: LocalStore, profile: LocalProfileStore) {
         self.center = center
@@ -75,7 +76,21 @@ final class ReminderScheduler {
         authorization = await center.authorizationStatus()
     }
 
+    /// One copy of a delivered reminder in 15 minutes; refreshes drop it once moot.
+    func snooze(_ content: UNNotificationContent) async {
+        guard let raw = content.userInfo["kind"] as? String, let kind = ReminderKind(rawValue: raw),
+            let babyId = (content.userInfo["babyId"] as? String).flatMap(UUID.init(uuidString:)),
+            let copy = content.mutableCopy() as? UNMutableNotificationContent
+        else { return }
+        let fire = store.now().addingTimeInterval(Double(ReminderPlanner.snoozeMinutes) * 60)
+        copy.userInfo["fireAt"] = fire.timeIntervalSince1970
+        let request = UNNotificationRequest(
+            identifier: ReminderPlanner.snoozeId(kind, babyId: babyId), content: copy, trigger: Self.trigger(fire))
+        try? await center.add(request)
+    }
+
     func refresh() async {
+        registerCategories()
         authorization = await center.authorizationStatus()
         let babies = reminderBabies()
         let now = store.now()
@@ -168,10 +183,32 @@ final class ReminderScheduler {
             "babyId": reminder.babyId.uuidString, "kind": reminder.kind.rawValue,
             "fireAt": reminder.fireDate.timeIntervalSince1970,
         ]
+        return UNNotificationRequest(identifier: reminder.id, content: content, trigger: trigger(reminder.fireDate))
+    }
+
+    private static func trigger(_ date: Date) -> UNCalendarNotificationTrigger {
         let components = stockholm.dateComponents(
-            [.timeZone, .year, .month, .day, .hour, .minute, .second], from: reminder.fireDate)
-        let trigger = UNCalendarNotificationTrigger(dateMatching: components, repeats: false)
-        return UNNotificationRequest(identifier: reminder.id, content: content, trigger: trigger)
+            [.timeZone, .year, .month, .day, .hour, .minute, .second], from: date)
+        return UNCalendarNotificationTrigger(dateMatching: components, repeats: false)
+    }
+
+    /// The lock-screen buttons, in the app's language: re-registered when it changes. They run in
+    /// the background without unlocking, so they also work from a paired Watch.
+    private func registerCategories() {
+        let language = profile.language.code
+        guard language != registeredLanguage else { return }
+        registeredLanguage = language
+        let content = ReminderContent(language: language)
+        let action = { (id: String) in UNNotificationAction(identifier: id, title: content.action(id), options: []) }
+        center.setCategories([
+            UNNotificationCategory(
+                identifier: Self.sleepCategory,
+                actions: [action(ReminderAction.startSleepId), action(ReminderAction.snoozeId)],
+                intentIdentifiers: []),
+            UNNotificationCategory(
+                identifier: Self.vitaminDCategory, actions: [action(ReminderAction.logVitaminDId)],
+                intentIdentifiers: []),
+        ])
     }
 
     static func fireDate(_ request: UNNotificationRequest) -> Date? {

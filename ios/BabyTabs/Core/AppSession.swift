@@ -7,8 +7,12 @@ import Observation
 final class AppSession {
     private(set) var screen = Screen.launching
     private(set) var household: Household?
-    /// Bumped whenever synced changes land, so the visible screen reloads.
+    /// Bumped whenever synced changes land or a reminder button logged something, so the visible
+    /// screen reloads.
     private(set) var syncGeneration = 0
+    /// Set by a tapped reminder; Today selects that baby (`takeOpenBabyRequest`).
+    private(set) var openBabyRequest: UUID?
+    @ObservationIgnored private var started = false
 
     @ObservationIgnored let store: LocalStore
     @ObservationIgnored let profile: LocalProfileStore
@@ -35,9 +39,12 @@ final class AppSession {
 
     /// Launch routing: checks local profile and SwiftData household with zero network calls; sync
     /// starts after, without blocking it.
+    /// Idempotent: launch calls it without a window (a silent push), and `RootView` again.
     func start() async {
         refreshRoute()
         reminders?.setNeedsRefresh()
+        guard !started else { return }
+        started = true
         await sync?.start()
     }
 
@@ -66,6 +73,29 @@ final class AppSession {
         let loaded = try? store.household()
         household = loaded
         screen = OnboardingRules.route(caregiverName: profile.name, household: loaded)
+    }
+
+    // MARK: - Reminders
+
+    /// A reminder's button or body. A conflict (a sleep already running, today's dose logged) or a
+    /// baby deleted since is a silent no-op.
+    func handleReminder(_ action: ReminderAction) async {
+        switch action {
+        case .startSleep(let babyId): _ = try? await startSleep(babyId: babyId)
+        case .logVitaminD(let babyId): _ = try? await logVitaminD(babyId: babyId)
+        case .snooze(let content): await reminders?.snooze(content)
+        case .open(let babyId):
+            profile.defaults.set(babyId.uuidString, forKey: TodayStore.selectedBabyKey)
+            openBabyRequest = babyId
+        }
+        // Today reloads to show what the button logged.
+        syncGeneration += 1
+    }
+
+    /// The baby a tapped reminder asked Today to show, once.
+    func takeOpenBabyRequest() -> UUID? {
+        defer { openBabyRequest = nil }
+        return openBabyRequest
     }
 
     // MARK: - Profile & Onboarding

@@ -7,6 +7,7 @@ import CloudKit
 import SwiftData
 import SwiftUI
 import UIKit
+import UserNotifications
 
 @main
 struct BabyTabsApp: App {
@@ -18,16 +19,17 @@ struct BabyTabsApp: App {
         #if DEBUG
         if AppClock.isUITest { UIView.setAnimationsEnabled(false) }
         #endif
-        _bootstrap = State(
-            initialValue: AppBootstrap(
-                openContainer: Self.openContainer(),
-                makeSession: { container, profile in
-                    let store = LocalStore(container: container, profile: profile, now: AppClock.now)
-                    let sync = CloudSyncManager.isDisabled ? nil : CloudSyncManager.make(store: store)
-                    return AppSession(
-                        store: store, profile: profile, sync: sync, notifications: SystemNotificationCenter())
-                }
-            ))
+        let bootstrap = AppBootstrap(
+            openContainer: Self.openContainer(),
+            makeSession: { container, profile in
+                let store = LocalStore(container: container, profile: profile, now: AppClock.now)
+                let sync = CloudSyncManager.isDisabled ? nil : CloudSyncManager.make(store: store)
+                return AppSession(
+                    store: store, profile: profile, sync: sync, notifications: SystemNotificationCenter())
+            }
+        )
+        _bootstrap = State(initialValue: bootstrap)
+        AppLaunch.bootstrap = bootstrap
     }
 
     var body: some Scene {
@@ -37,6 +39,8 @@ struct BabyTabsApp: App {
                 case .ready(let session):
                     RootView(session: session, language: bootstrap.profile.language)
                         .onAppear {
+                            // After a storage retry, launch's start ran while the store was failed.
+                            AppLaunch.start(bootstrap)
                             guard let sync = session.sync else { return }
                             ShareAcceptance.handler = { metadata in Task { await sync.acceptShare(metadata) } }
                         }
@@ -93,6 +97,10 @@ final class AppDelegate: NSObject, UIApplicationDelegate {
         _ application: UIApplication,
         didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]? = nil
     ) -> Bool {
+        // Before returning, so a reminder tap that launched the app reaches it (Apple's requirement).
+        UNUserNotificationCenter.current().delegate = AppLaunch.router
+        // A silent push launches the app without a scene: sync and reminders start here, not in a view.
+        AppLaunch.start(AppLaunch.bootstrap)
         // CKSyncEngine's database subscriptions wake the app with silent pushes.
         if !CloudSyncManager.isDisabled { application.registerForRemoteNotifications() }
         return true

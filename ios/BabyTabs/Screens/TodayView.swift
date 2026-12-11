@@ -176,6 +176,14 @@ struct TodayView: View {
                 Task { await store.refreshIfStale() }
             }
         }
+        // A tapped reminder: Today for its baby.
+        .onChange(of: store.session.openBabyRequest, initial: true) {
+            guard let id = store.session.takeOpenBabyRequest() else { return }
+            path = []
+            sheet = nil
+            showingSleepPlan = false
+            Task { await store.selectBaby(id) }
+        }
         // Another caregiver's changes arrived.
         .onChange(of: store.session.syncGeneration) {
             Task {
