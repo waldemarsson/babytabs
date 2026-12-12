@@ -150,6 +150,8 @@ final class ReminderScheduler {
     /// leave them alone.
     func scheduleDemo(_ kind: ReminderKind) async {
         guard await requestAuthorization(), let baby = (try? store.household())?.babies.first else { return }
+        // The launch refresh skips the center with every reminder off, so the buttons come from here.
+        registerCategories()
         let content = ReminderContent(language: profile.language.code)
         let window = PredictedTimeWindow(
             windowStart: store.now().addingTimeInterval(20 * 60),
