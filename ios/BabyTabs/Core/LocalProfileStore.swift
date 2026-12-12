@@ -4,7 +4,7 @@ import Observation
 
 /// Local caregiver profile backed by `UserDefaults`, storing display name alongside UI language and
 /// whether Today shows the nap prediction (SWF-59), Ultra-Dim Night Mode (SWF-68) and the reminders
-/// (SWF-69): per iPhone, never synced.
+/// (SWF-69), and each baby's Sleep plan nap count and target bedtime (SWF-72): per iPhone, never synced.
 @Observable
 final class LocalProfileStore {
     static let nameStorageKey = "babytabs-caregiver-name"
@@ -95,6 +95,31 @@ final class LocalProfileStore {
         } else {
             defaults.removeObject(forKey: Self.nameStorageKey)
         }
+    }
+
+    static func planNapsKey(_ babyId: UUID) -> String { "babytabs-plan-naps-\(babyId.uuidString)" }
+    static func planBedtimeKey(_ babyId: UUID) -> String { "babytabs-plan-bedtime-\(babyId.uuidString)" }
+
+    /// The baby's preferred nap count and target bedtime on this iPhone (SWF-72); anything absent,
+    /// out of range or not a number reads as Auto.
+    func planOverrides(for babyId: UUID) -> SleepPlanOverrides {
+        let naps = defaults.object(forKey: Self.planNapsKey(babyId)) as? Int
+        let bedtime = defaults.object(forKey: Self.planBedtimeKey(babyId)) as? Int
+        return SleepPlanOverrides(
+            napCount: naps.flatMap { SleepPlanOverrides.napCounts.contains($0) ? $0 : nil },
+            bedtimeMinute: bedtime.flatMap {
+                SleepPlanOverrides.bedtimeRange.contains($0) && $0 % SleepPlanOverrides.bedtimeStep == 0 ? $0 : nil
+            })
+    }
+
+    /// Stores the baby's plan preference on this iPhone; Auto removes the key. Reminders follow it.
+    func setPlanOverrides(_ overrides: SleepPlanOverrides, for babyId: UUID) {
+        for (key, value) in [
+            (Self.planNapsKey(babyId), overrides.napCount), (Self.planBedtimeKey(babyId), overrides.bedtimeMinute),
+        ] {
+            if let value { defaults.set(value, forKey: key) } else { defaults.removeObject(forKey: key) }
+        }
+        onReminderInputsChange()
     }
 
     private static func normalizedName(_ raw: String?) -> String? {
