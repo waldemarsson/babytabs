@@ -41,6 +41,10 @@ final class TodayStore {
     /// The selected baby's nap prediction; only on today, while sleep is tracked and the prediction
     /// is switched on on this iPhone.
     private(set) var sleepPrediction: SleepPrediction?
+    /// The selected baby's nap count and target bedtime on this iPhone (SWF-72).
+    private(set) var planOverrides = SleepPlanOverrides.auto
+    /// The sleeps `sleepPrediction` was built from, for the Sleep plan's strip and previews.
+    private(set) var predictionSleeps: [SleepInterval] = []
 
     /// The selected day's events as served, for the edit sheets (notes, segments).
     private(set) var dayEvents: [EventResponse] = []
@@ -90,7 +94,33 @@ final class TodayStore {
         let mine = generation
         let prediction = await predictSleep(baby: baby, at: now)
         guard mine == generation else { return }
-        sleepPrediction = prediction
+        apply(prediction)
+    }
+
+    /// Stores the preference for the selected baby and re-runs only the prediction.
+    func setPlanOverrides(_ overrides: SleepPlanOverrides) async {
+        guard let baby = selectedBaby else { return }
+        session.profile.setPlanOverrides(overrides, for: baby.id)
+        let mine = generation
+        let prediction = await predictSleep(baby: baby, at: clock())
+        guard mine == generation else { return }
+        apply(prediction)
+    }
+
+    /// Compare: the plan with `overrides` instead, from the same logs; changes nothing.
+    func previewPlan(_ overrides: SleepPlanOverrides) -> SleepPrediction? {
+        guard sleepPrediction != nil, let baby = selectedBaby else { return nil }
+        return SleepPredictionEngine.predict(
+            birthDate: baby.birthDate, dueDate: baby.dueDate, sleeps: predictionSleeps, now: clock(),
+            overrides: overrides)
+    }
+
+    /// What-if: the rest of today if the running nap ended `offsetMinutes` from now; logs nothing.
+    func whatIf(offsetMinutes: Int) -> SleepWhatIf? {
+        guard let current = sleepPrediction, let baby = selectedBaby else { return nil }
+        return SleepWhatIf.preview(
+            birthDate: baby.birthDate, dueDate: baby.dueDate, sleeps: predictionSleeps, current: current,
+            now: clock(), offsetMinutes: offsetMinutes, overrides: planOverrides)
     }
 
     func showPreviousDay() async {
@@ -294,8 +324,9 @@ final class TodayStore {
             } else {
                 missedVitaminDYesterday = false
             }
-            sleepPrediction = await predictSleep(baby: baby, at: fetchedAt)
+            let prediction = await predictSleep(baby: baby, at: fetchedAt)
             guard mine == generation else { return }
+            apply(prediction)
             content = .loaded(viewModel)
             dayEvents = events
             lastFetchedAt = fetchedAt
@@ -308,11 +339,27 @@ final class TodayStore {
 
     /// Recomputed on every load, so starting, stopping, editing or deleting a sleep, switching baby,
     /// a due-date edit and synced changes all move it. A read failure just hides the card.
-    private func predictSleep(baby: Baby, at now: Date) async -> SleepPrediction? {
+    private func predictSleep(baby: Baby, at now: Date) async -> Prediction? {
         guard followsToday, TodayRules.tracks(preferences, .sleep), session.profile.showsNapPrediction,
             let sleeps = try? await session.sleepIntervalsForPrediction(babyId: baby.id, asOf: now)
         else { return nil }
-        return SleepPredictionEngine.predict(birthDate: baby.birthDate, dueDate: baby.dueDate, sleeps: sleeps, now: now)
+        let overrides = session.profile.planOverrides(for: baby.id)
+        return Prediction(
+            result: SleepPredictionEngine.predict(
+                birthDate: baby.birthDate, dueDate: baby.dueDate, sleeps: sleeps, now: now, overrides: overrides),
+            sleeps: sleeps, overrides: overrides)
+    }
+
+    struct Prediction {
+        let result: SleepPrediction
+        let sleeps: [SleepInterval]
+        let overrides: SleepPlanOverrides
+    }
+
+    private func apply(_ prediction: Prediction?) {
+        sleepPrediction = prediction?.result
+        predictionSleeps = prediction?.sleeps ?? []
+        planOverrides = prediction?.overrides ?? .auto
     }
 
     private func readHousehold() async throws(FlowError) {

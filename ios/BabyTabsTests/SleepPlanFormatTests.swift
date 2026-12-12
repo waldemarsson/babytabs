@@ -160,3 +160,78 @@ private let nap = PredictedNap(
         #expect(en.sleepReason([.bedtimeGuardrail, .shortPreviousNap]) == "Earlier bedtime instead of a late nap")
     }
 }
+
+/// SWF-72: the visual day, Compare, What-if and controls copy.
+@Suite struct SleepPlanDayFormatTests {
+    @Test("the day strip reads as one sentence for VoiceOver")
+    func dayStripLabel() {
+        let awake = SleepPrediction(
+            state: .awake, confidence: .high, sampleDays: 14, adjustmentReasons: [], nextNap: nap, remainingNaps: [],
+            projectedBedtime: PredictedTimeWindow(
+                windowStart: at("19:15"), pointEstimate: at("19:30"), windowEnd: at("19:45")),
+            generatedAt: at("10:00"))
+        let totals = DailyTotals(sleepMinutes: 430, sleepCount: 2)
+        #expect(
+            en.sleepPlanDayLabel(awake, todaySleep: totals)
+                == "Asleep 7h 10m so far today. Next nap 12:45. Bedtime 19:30.")
+        #expect(
+            sv.sleepPlanDayLabel(awake, todaySleep: totals)
+                == "Sovit 7 h 10 min hittills i dag. Nästa tupplur 12:45. Läggdags 19:30.")
+        var asleep = awake
+        asleep.state = .asleep
+        asleep.nextNap = nil
+        asleep.expectedWake = PredictedTimeWindow(
+            windowStart: at("12:30"), pointEstimate: at("12:40"), windowEnd: at("13:00"))
+        #expect(en.sleepPlanDayLabel(asleep, todaySleep: nil) == "Expected wake 12:40. Bedtime 19:30.")
+    }
+
+    @Test("Compare titles and one-line summaries")
+    func compare() {
+        #expect(en.comparePlanTitle(.auto, planned: 3) == "Auto (3)")
+        #expect(en.comparePlanTitle(.init(napCount: 2), planned: 2) == "2 naps")
+        #expect(en.comparePlanTitle(.init(napCount: 1), planned: 1) == "1 nap")
+        #expect(sv.comparePlanTitle(.init(napCount: 2), planned: 2) == "2 tupplurar")
+        let awake = SleepPlanSummary(next: at("12:45"), nextIsWake: false, moreNaps: 2, bedtime: at("19:30"))
+        #expect(en.comparePlanSummary(awake) == "next nap ~12:45 · 2 more naps · bed 19:30")
+        #expect(sv.comparePlanSummary(awake) == "nästa tupplur ~12:45 · 2 tupplurar till · läggdags 19:30")
+        let asleep = SleepPlanSummary(next: at("15:00"), nextIsWake: true, moreNaps: 1, bedtime: at("19:45"))
+        #expect(en.comparePlanSummary(asleep) == "wake ~15:00 · 1 more nap · bed 19:45")
+        let none = SleepPlanSummary(next: at("15:00"), nextIsWake: true, moreNaps: 0, bedtime: at("19:45"))
+        #expect(en.comparePlanSummary(none) == "wake ~15:00 · no more naps · bed 19:45")
+    }
+
+    @Test("What-if rows: wake and nap length, next nap or none, bedtime shift")
+    func whatIf() {
+        let bed = PredictedTimeWindow(windowStart: at("19:15"), pointEstimate: at("19:30"), windowEnd: at("19:45"))
+        let preview = SleepWhatIf(
+            wakes: at("10:15"), napMinutes: 75, nextNap: nap, bedtime: bed, bedtimeShiftMinutes: 0)
+        let lines = en.whatIfLines(preview)
+        #expect(lines.map(\.id) == ["sleepPlanWhatIfWake", "sleepPlanWhatIfNap", "sleepPlanWhatIfBedtime"])
+        #expect(lines[0].title == "Wakes" && lines[0].value == "10:15" && lines[0].detail == "1h 15m nap")
+        #expect(lines[1].title == "Next nap" && lines[1].value == "12:30–13:00")
+        #expect(lines[2].value == "19:15–19:45" && lines[2].detail == "unchanged")
+        let later = SleepWhatIf(wakes: at("10:15"), napMinutes: 75, nextNap: nil, bedtime: bed, bedtimeShiftMinutes: 20)
+        #expect(en.whatIfLines(later)[1].title == "No more naps today")
+        #expect(en.whatIfLines(later)[2].detail == "20 min later")
+        let earlier = SleepWhatIf(
+            wakes: at("10:15"), napMinutes: 75, nextNap: nil, bedtime: bed, bedtimeShiftMinutes: -15)
+        #expect(sv.whatIfLines(earlier)[2].detail == "15 min tidigare")
+        #expect(sv.whatIfLines(earlier)[0].title == "Vaknar")
+    }
+
+    @Test("controls copy: the adjusted note and the bedtime value")
+    func controls() {
+        #expect(
+            en.napCountAdjustedNote(wanted: 1, shown: 3)
+                == "1 nap doesn't fit today's wake windows, so the plan shows 3.")
+        #expect(
+            en.napCountAdjustedNote(wanted: 4, shown: 3)
+                == "4 naps don't fit today's wake windows, so the plan shows 3.")
+        #expect(
+            sv.napCountAdjustedNote(wanted: 4, shown: 3)
+                == "4 tupplurar ryms inte i dagens vakenfönster, så planen visar 3.")
+        #expect(en.bedtimeTargetValue(nil, auto: at("19:45")) == "Auto · 19:45")
+        #expect(en.bedtimeTargetValue(nil, auto: nil) == "Auto")
+        #expect(en.bedtimeTargetValue(19 * 60 + 15, auto: at("19:45")) == "19:15")
+    }
+}

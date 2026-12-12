@@ -84,6 +84,14 @@ public struct SleepPrediction: Sendable, Equatable {
     /// different answer (a window passing its grace, a later window ending, the 22:00 or 05:30
     /// night switch, the 24 h staleness). Today re-runs the engine once `now` passes it.
     public var recomputeAt: Date? = nil
+    /// Naps for today's day: logged since the morning wake (a running nap included) plus the
+    /// predicted ones; `nil` at night and with insufficient data.
+    public var plannedNapsToday: Int? = nil
+    /// A preferred nap count didn't fit today's wake-window bounds, so the plan shows the nearest
+    /// count that does (`plannedNapsToday`).
+    public var napCountAdjusted = false
+    /// Where the current stretch began: the last wake while awake, the sleep's start while asleep.
+    public var stretchStart: Date? = nil
 
     public init(
         state: SleepPredictionState, confidence: SleepPredictionConfidence, sampleDays: Int,
@@ -104,6 +112,25 @@ public struct SleepPrediction: Sendable, Equatable {
         self.generatedAt = generatedAt
         self.noSleepSince = noSleepSince
         self.recomputeAt = recomputeAt
+    }
+}
+
+/// A parent's steer for today's plan on this device (SWF-72); `.auto` is the engine's own plan.
+public struct SleepPlanOverrides: Sendable, Equatable, Hashable {
+    /// Total daytime naps for today's day, 1…4, counting naps already logged.
+    public var napCount: Int?
+    /// Target bedtime as minutes after local midnight in the prediction's zone.
+    public var bedtimeMinute: Int?
+
+    public static let auto = SleepPlanOverrides()
+    public static let napCounts = 1...4
+    /// 18:00–21:30: later collides with the 22:00 automatic night rule (D4).
+    public static let bedtimeRange = (18 * 60)...(21 * 60 + 30)
+    public static let bedtimeStep = 15
+
+    public init(napCount: Int? = nil, bedtimeMinute: Int? = nil) {
+        self.napCount = napCount
+        self.bedtimeMinute = bedtimeMinute
     }
 }
 
@@ -188,7 +215,8 @@ public enum SleepPredictionEngine {
 
     /// `zone` sets the clock the circadian windows, the night rule and the age's "today" use.
     public static func predict(
-        birthDate: String, dueDate: String?, sleeps: [SleepInterval], now: Date, zone: TimeZone = AppTimeZone.current
+        birthDate: String, dueDate: String?, sleeps: [SleepInterval], now: Date, zone: TimeZone = AppTimeZone.current,
+        overrides: SleepPlanOverrides = .auto
     ) -> SleepPrediction {
         let today = AppTimeZone.appDateString(at: now, in: zone)
         let ageDays = max(
@@ -215,12 +243,16 @@ public enum SleepPredictionEngine {
         var baseReasons: [SleepAdjustmentReason] = []
         if history.sampleDays < 7 { baseReasons.append(.learningBaseline) }
         if ageDays < youngInfantDays { baseReasons.append(.youngInfantLowConfidence) }
-        let planner = Planner(history: history, model: model, prior: prior, confidence: confidence)
+        let planner = Planner(
+            history: history, model: model, prior: prior, confidence: confidence, bedtimeMinute: overrides.bedtimeMinute
+        )
 
         var result = empty
         if let activeStart = active {
             // The state just before this sleep: where pressure stood and what the day still held.
             let before = planner.context(awakeFrom: blocks.last, until: activeStart)
+            // The night/nap call uses the automatic nap count: an extra nap past a fixed count is
+            // still a nap, not the night.
             let planBefore = planner.plan(from: before)
             let startMinute = minuteOfDay(activeStart, in: zone)
             let tenPm = clock(22 * 60, dayOf: activeStart, in: zone)
@@ -234,6 +266,7 @@ public enum SleepPredictionEngine {
             let sAtStart = before.pressure(at: activeStart, model: model)
             // An unmarked nap still running at 22:00 turns night sleep then.
             if !isNight && activeKind == nil { result.recomputeAt = date(tenPm) }
+            result.stretchStart = date(activeStart)
             if isNight {
                 result.state = .nightSleep
                 result.expectedWake = planner.morningWake(after: max(activeStart, nowH - 0.01), now: nowH)
@@ -243,8 +276,11 @@ public enum SleepPredictionEngine {
                 result.expectedWake = wake.window
                 let sAtWake = sAtStart * exp(-(wake.point - activeStart) / model.tauS(daysAgo: 0))
                 let after = Context(wakeStart: wake.point, pressureAtWake: sAtWake, morningWake: before.morningWake)
-                let plan = planner.plan(from: after)
+                let done = planner.napsDone(since: before.morningWake, before: activeStart) + 1
+                let plan = planner.plan(from: after, napCount: overrides.napCount, done: done)
                 result.remainingNaps = plan.naps
+                result.plannedNapsToday = done + plan.naps.count
+                result.napCountAdjusted = plan.adjusted
                 result.projectedBedtime = plan.bedtime.window
                 if plan.guardrail { baseReasons.append(.bedtimeGuardrail) }
             }
@@ -255,6 +291,7 @@ public enum SleepPredictionEngine {
         // Awake.
         let last = blocks[blocks.count - 1]
         let nowMinute = minuteOfDay(nowH, in: zone)
+        result.stretchStart = date(last.end)
         // A sleep marked night that ended this evening has already begun the night.
         let markedEvening =
             last.kind == .night && minuteOfDay(last.end, in: zone) >= 720 && nowMinute >= 720 && nowH - last.end < 12
@@ -267,8 +304,11 @@ public enum SleepPredictionEngine {
             return result
         }
         let context = planner.context(awakeFrom: last, until: nowH)
-        let plan = planner.plan(from: context)
+        let done = planner.napsDone(since: context.morningWake, before: nowH)
+        let plan = planner.plan(from: context, napCount: overrides.napCount, done: done)
         result.state = .awake
+        result.plannedNapsToday = done + plan.naps.count
+        result.napCountAdjusted = plan.adjusted
         result.nextNap = plan.naps.first
         result.remainingNaps = Array(plan.naps.dropFirst())
         result.projectedBedtime = plan.bedtime.window
@@ -747,6 +787,8 @@ public enum SleepPredictionEngine {
         var naps: [PredictedNap]
         var bedtime: (pointEstimate: Double, window: PredictedTimeWindow)
         var guardrail: Bool
+        /// A fixed nap count didn't fit and the plan holds the nearest count that does.
+        var adjusted = false
     }
 
     struct Planner {
@@ -754,6 +796,8 @@ public enum SleepPredictionEngine {
         let model: Model
         let prior: SleepAgePrior
         let confidence: SleepPredictionConfidence
+        /// The parent's target bedtime, minutes after local midnight; `nil` = the learned one.
+        var bedtimeMinute: Int? = nil
 
         var startHalfWidth: Double {
             let half = min(30, max(10, model.residualHalfWidth))
@@ -827,13 +871,112 @@ public enum SleepPredictionEngine {
                 windowStart: date(max(now, point - half)), pointEstimate: date(point), windowEnd: date(point + half))
         }
 
+        /// Completed daytime naps that started in the day beginning at `morningWake`, before `time`.
+        func napsDone(since morningWake: Double, before time: Double) -> Int {
+            history.blocks.indices.filter {
+                !history.isNightPiece($0) && history.blocks[$0].start >= morningWake && history.blocks[$0].start < time
+            }.count
+        }
+
+        private var lastWake: Double { (history.lastWakeWindow ?? prior.wakeWindowHours * 1.25 * 60) / 60 }
+        private var bedHalf: Double { min(30, max(10, history.bedtimeSpread)) / 60 }
+
+        /// Bedtime's target and the clamp around it for the day that began at `morningWake`.
+        private func bedtimeBounds(_ morningWake: Double) -> (earliest: Double, target: Double, latest: Double) {
+            let learned = (history.bedtimeAfterNoon ?? (7 * 60 - prior.nightHours * 60 + 1440 - 720)) + 720
+            let target = clock(bedtimeMinute.map(Double.init) ?? learned, dayOf: morningWake, in: history.zone)
+            return (target - 1, target, target + 0.5)
+        }
+
+        private func bedtime(at point: Double) -> (pointEstimate: Double, window: PredictedTimeWindow) {
+            (
+                point,
+                PredictedTimeWindow(
+                    windowStart: date(point - bedHalf), pointEstimate: date(point), windowEnd: date(point + bedHalf))
+            )
+        }
+
+        /// The plan with `napCount` total naps today (`done` of them already logged), or the
+        /// automatic plan when `napCount` is `nil`. N that doesn't fit the wake-window bounds plans
+        /// the nearest count that does (fewer first on a tie); `done ≥ N` is bedtime only (D2).
+        func plan(from context: Context, napCount: Int?, done: Int) -> Plan {
+            guard let napCount else { return plan(from: context) }
+            let wanted = max(0, napCount - done)
+            if wanted == 0 {
+                let (earliest, _, latest) = bedtimeBounds(context.morningWake)
+                return Plan(
+                    naps: [], bedtime: bedtime(at: min(latest, max(earliest, context.wakeStart + lastWake))),
+                    guardrail: false)
+            }
+            for distance in 0...maxNaps {
+                for count in Set([wanted - distance, wanted + distance]).sorted() where (0...maxNaps).contains(count) {
+                    if var plan = fixedPlan(from: context, naps: count) {
+                        plan.adjusted = count != wanted
+                        return plan
+                    }
+                }
+            }
+            var plan = plan(from: context)
+            plan.adjusted = true
+            return plan
+        }
+
+        /// Exactly `count` naps before bedtime: the model's own wake windows and nap lengths, all
+        /// windows stretched by one factor so bedtime lands as near its target as the clamp
+        /// allows and the first nap isn't before now. `nil` when no factor keeps every window
+        /// within 0.67×–1.5× the age prior (D3).
+        private func fixedPlan(from context: Context, naps count: Int) -> Plan? {
+            var windows: [Double] = []
+            var lengths: [(p25: Double, median: Double, p75: Double)] = []
+            var t = context.wakeStart
+            var s = context.pressureAtWake
+            for _ in 0..<count {
+                let w = model.wakeWindow(from: t, pressure: s, morningWake: context.morningWake)
+                let d = durations(startAt: t + w, precedingWake: w, survivedPast: 0)
+                windows.append(w)
+                lengths.append(d)
+                s = (1 - (1 - s) * exp(-w / model.tauW(daysAgo: 0))) * exp(-(d.median / 60) / model.tauS(daysAgo: 0))
+                t += w + d.median / 60
+            }
+            windows.append(lastWake)
+            let (earliest, target, latest) = bedtimeBounds(context.morningWake)
+            let awake = windows.reduce(0, +)
+            let fixed = context.wakeStart + lengths.reduce(0) { $0 + $1.median / 60 }
+            var lo = (earliest - fixed) / awake
+            var hi = (latest - fixed) / awake
+            for w in windows {
+                lo = max(lo, Self.minWakeFactor * prior.wakeWindowHours / w)
+                hi = min(hi, Self.maxWakeFactor * prior.wakeWindowHours / w)
+            }
+            // The naps still ahead: the first one never lands before now (a shorter-window plan
+            // picked mid-afternoon would otherwise start overdue).
+            if count > 0 { lo = max(lo, (history.now - context.wakeStart) / windows[0]) }
+            guard lo <= hi else { return nil }
+            let k = min(hi, max(lo, (target - fixed) / awake))
+            var naps: [PredictedNap] = []
+            t = context.wakeStart
+            let half = startHalfWidth / 60
+            for (w, d) in zip(windows, lengths) {
+                let crossing = t + k * w
+                naps.append(
+                    PredictedNap(
+                        windowStart: date(crossing - half), pointEstimate: date(crossing),
+                        windowEnd: date(crossing + half),
+                        durationMinMinutes: Int(d.p25.rounded()), durationMedianMinutes: Int(d.median.rounded()),
+                        durationMaxMinutes: Int(d.p75.rounded())
+                    ))
+                t = crossing + d.median / 60
+            }
+            return Plan(naps: naps, bedtime: bedtime(at: t + k * windows[count]), guardrail: false)
+        }
+
+        /// Wake-window bounds under a fixed nap count, as multiples of the age prior's mean wake
+        /// window (D3: no published bound; keeps an override from planning e.g. a 6 h window at 9 weeks).
+        static let minWakeFactor = 0.67
+        static let maxWakeFactor = 1.5
+
         func plan(from context: Context) -> Plan {
-            let bedtimeMinute = (history.bedtimeAfterNoon ?? (7 * 60 - prior.nightHours * 60 + 1440 - 720)) + 720
-            let target = clock(bedtimeMinute, dayOf: context.morningWake, in: history.zone)
-            let earliest = target - 1
-            let latest = target + 0.5
-            let lastWake = (history.lastWakeWindow ?? prior.wakeWindowHours * 1.25 * 60) / 60
-            let bedHalf = min(30, max(10, history.bedtimeSpread)) / 60
+            let (earliest, target, latest) = bedtimeBounds(context.morningWake)
 
             var naps: [PredictedNap] = []
             var t = context.wakeStart

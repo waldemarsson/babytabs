@@ -701,6 +701,93 @@ nonisolated struct TodayFormat: Sendable {
         return lines
     }
 
+    // MARK: Sleep plan day and controls (SWF-72)
+
+    /// The day strip as one VoiceOver sentence: "Asleep 7h 10m so far today. Next nap 14:45. Bedtime 19:30."
+    func sleepPlanDayLabel(_ prediction: SleepPrediction, todaySleep: DailyTotals?) -> String {
+        var parts: [String] = []
+        if let minutes = todaySleep?.sleepMinutes, minutes > 0 {
+            parts.append(t("Asleep \(duration(Double(minutes) * 60)) so far today."))
+        }
+        if prediction.state == .asleep || prediction.state == .nightSleep, let wake = prediction.expectedWake {
+            parts.append(t("Expected wake \(Self.clockTime(wake.pointEstimate))."))
+        } else if let nap = prediction.nextNap {
+            parts.append(t("Next nap \(Self.clockTime(nap.pointEstimate))."))
+        }
+        if let bed = prediction.projectedBedtime {
+            parts.append(t("Bedtime \(Self.clockTime(bed.pointEstimate))."))
+        }
+        return parts.joined(separator: " ")
+    }
+
+    /// A Compare row's title: "Auto (3)" or "2 naps".
+    func comparePlanTitle(_ overrides: SleepPlanOverrides, planned: Int?) -> String {
+        guard let count = overrides.napCount else { return planned.map { t("Auto (\($0))") } ?? t("Auto") }
+        return count == 1 ? t("1 nap") : t("\(count) naps")
+    }
+
+    /// "next nap ~14:45 · 2 more naps · bed 19:30".
+    func comparePlanSummary(_ summary: SleepPlanSummary) -> String {
+        var parts: [String] = []
+        if let next = summary.next {
+            let time = Self.clockTime(next)
+            parts.append(summary.nextIsWake ? t("wake ~\(time)") : t("next nap ~\(time)"))
+        }
+        let more: String =
+            switch summary.moreNaps {
+            case 0: t("no more naps")
+            case 1: t("1 more nap")
+            default: t("\(summary.moreNaps) more naps")
+            }
+        parts.append(more)
+        if let bed = summary.bedtime { parts.append(t("bed \(Self.clockTime(bed))")) }
+        return parts.joined(separator: " · ")
+    }
+
+    /// What-if's rows: when the nap would end, the next nap (or none) and bedtime's shift.
+    func whatIfLines(_ preview: SleepWhatIf) -> [SleepPlanLine] {
+        var lines = [
+            SleepPlanLine(
+                id: "sleepPlanWhatIfWake", title: t("Wakes"), value: Self.clockTime(preview.wakes),
+                detail: t("\(duration(Double(preview.napMinutes) * 60)) nap"), symbol: "sun.horizon")
+        ]
+        if let nap = preview.nextNap {
+            lines.append(
+                SleepPlanLine(
+                    id: "sleepPlanWhatIfNap", title: t("Next nap"), value: timeWindow(nap.windowStart, nap.windowEnd),
+                    detail: t("Length \(napLength(nap))"), symbol: "moon.zzz"))
+        } else {
+            lines.append(SleepPlanLine(id: "sleepPlanWhatIfNap", title: t("No more naps today"), symbol: "moon.zzz"))
+        }
+        if let bed = preview.bedtime {
+            let shift = preview.bedtimeShiftMinutes
+            let detail: String? =
+                switch shift {
+                case nil: nil
+                case 0: t("unchanged")
+                case let minutes? where minutes > 0: t("\(minutes) min later")
+                case let minutes?: t("\(-minutes) min earlier")
+                }
+            lines.append(
+                SleepPlanLine(
+                    id: "sleepPlanWhatIfBedtime", title: t("Bedtime"),
+                    value: timeWindow(bed.windowStart, bed.windowEnd),
+                    detail: detail, symbol: "bed.double"))
+        }
+        return lines
+    }
+
+    func napCountAdjustedNote(wanted: Int, shown: Int) -> String {
+        wanted == 1
+            ? t("1 nap doesn't fit today's wake windows, so the plan shows \(shown).")
+            : t("\(wanted) naps don't fit today's wake windows, so the plan shows \(shown).")
+    }
+
+    /// The Target bedtime menu's value: the chosen time, or "Auto · 19:45" with today's bedtime.
+    func bedtimeTargetValue(_ minute: Int?, auto: Date?) -> String {
+        minute.map(Self.clockMinute) ?? auto.map { t("Auto · \(Self.clockTime($0))") } ?? t("Auto")
+    }
+
     /// The next nap or bedtime is well past and nothing was logged (SWF-59 D3): a fact, not a time.
     func noSleepSince(_ wake: Date) -> String { t("No sleep logged since \(Self.clockTime(wake))") }
 

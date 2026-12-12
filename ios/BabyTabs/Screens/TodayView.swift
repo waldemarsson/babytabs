@@ -104,13 +104,21 @@ struct TodayView: View {
         }
         .sheet(isPresented: $showingSleepPlan) {
             if let prediction = store.sleepPrediction {
-                SleepPlanSheet(
-                    prediction: prediction, format: format, todaySleep: todaySleep,
-                    leapNote: SleepPlanLeapNote(store.developmentCard(today: AppTimeZone.appDateString(at: now)))
-                ) {
-                    showingSleepPlan = false
+                ScrollView {
+                    SleepPlanSheet(
+                        prediction: prediction, format: format, store: store, now: now, todaySleep: todaySleep,
+                        leapNote: SleepPlanLeapNote(store.developmentCard(today: AppTimeZone.appDateString(at: now)))
+                    ) {
+                        showingSleepPlan = false
+                    }
+                    .padding(.horizontal, 20)
+                    .padding(.top, 28)
+                    .padding(.bottom, 12)
                 }
-                .fittedSheet()
+                // Taller than the screen with the day card and controls (SWF-72): it scrolls.
+                .presentationDetents([.large])
+                .presentationDragIndicator(.visible)
+                .presentationBackground(Theme.Colors.bg)
             }
         }
         .deleteConfirmation(
@@ -380,7 +388,9 @@ struct TodayView: View {
         let layout = TodayRules.toTodayScreenLayout(model, isToday: store.followsToday)
         let isToday = store.followsToday
         if isToday, let headline = store.sleepPrediction.flatMap({ format.napHeadline($0, now: now) }) {
-            SleepPredictionLine(headline: headline) { showingSleepPlan = true }
+            SleepPredictionLine(
+                headline: headline, progress: SleepStretchProgress.fraction(store.sleepPrediction, now: now)
+            ) { showingSleepPlan = true }
         }
         StatusList(
             rows: format.statusRows(
@@ -569,6 +579,8 @@ private struct DevelopmentLine: View {
 /// (Swedish, large text). Tapping opens the Sleep plan.
 private struct SleepPredictionLine: View {
     let headline: String
+    /// How far the current stretch is toward its target (SWF-72 D8); nil hides the accent.
+    let progress: Double?
     @Environment(\.palette) private var palette
     let open: () -> Void
 
@@ -589,6 +601,22 @@ private struct SleepPredictionLine: View {
             .foregroundStyle(palette.tint(.sleep))
             .padding(.horizontal, 12)
             .padding(.vertical, 10)
+            .overlay(alignment: .bottomLeading) {
+                if let progress {
+                    // A slim wake-window accent; the same colour when full, never a warning.
+                    GeometryReader { proxy in
+                        Capsule().fill(palette.tint(.sleep).opacity(0.2))
+                            .overlay(alignment: .leading) {
+                                Capsule().fill(palette.tint(.sleep).opacity(palette.isDim ? 0.6 : 0.9))
+                                    .frame(width: proxy.size.width * progress)
+                            }
+                    }
+                    .frame(height: 3)
+                    .padding(.horizontal, 12)
+                    .padding(.bottom, 4)
+                    .accessibilityHidden(true)
+                }
+            }
             .background(palette.tint(.sleep).opacity(0.14), in: .rect(cornerRadius: 14))
             .background(palette.surfaceAlt, in: .rect(cornerRadius: 14))
             .overlay(RoundedRectangle(cornerRadius: 14).strokeBorder(palette.tint(.sleep).opacity(0.35), lineWidth: 1))
