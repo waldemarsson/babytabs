@@ -382,6 +382,86 @@ private func assertSane(_ p: SleepPrediction) {
         }
     }
 
+    // MARK: SWF-71 · live staleness
+
+    /// What Today shows from a prediction; it must not change before `recomputeAt`.
+    private func shown(_ p: SleepPrediction) -> String {
+        "\(p.state) \(String(describing: p.noSleepSince)) \(p.nextNap != nil) \(p.remainingNaps.count) "
+            + "\(p.projectedBedtime != nil) \(p.adjustmentReasons.contains(.nightWaking))"
+    }
+
+    @Test("awake: recompute when the next nap passes its grace; the notice shows right after")
+    func recomputeAtNextNapGrace() throws {
+        let sleeps = F.regularDays(before: today, count: 14) + [F.sleep(today, "09:00", "10:15")]
+        let p = predict(sleeps, at: F.at(today, "10:20"))
+        let nap = try #require(p.nextNap)
+        let at = try #require(p.recomputeAt)
+        #expect(at == nap.windowEnd.addingTimeInterval(SleepPredictionEngine.pastWindowGrace))
+        let after = predict(sleeps, at: at.addingTimeInterval(1))
+        #expect(after.noSleepSince == F.at(today, "10:15"))
+        #expect(try #require(after.recomputeAt) > at)
+    }
+
+    @Test("awake, no naps left: recompute when bedtime passes its grace")
+    func recomputeAtBedtimeGrace() throws {
+        let sleeps = F.regularDays(before: today, count: 14) + F.typicalNaps.map { F.sleep(today, $0.0, $0.1) }
+        let p = predict(sleeps, at: F.at(today, "19:40"))
+        #expect(p.nextNap == nil)
+        let bed = try #require(p.projectedBedtime)
+        let at = try #require(p.recomputeAt)
+        #expect(at == bed.windowEnd.addingTimeInterval(SleepPredictionEngine.pastWindowGrace))
+        let after = predict(sleeps, at: at.addingTimeInterval(1))
+        #expect(after.noSleepSince == F.at(today, "17:00"))
+        #expect(after.projectedBedtime == nil)
+    }
+
+    @Test("under the notice: recompute when the next still-ahead window ends")
+    func recomputeUnderNotice() throws {
+        let sleeps = F.regularDays(before: today, count: 14) + [F.sleep(today, "09:00", "10:15")]
+        let now = F.at(today, "15:00")
+        let p = predict(sleeps, at: now)
+        try #require(p.noSleepSince != nil)
+        let ends = (p.remainingNaps.map(\.windowEnd) + [p.projectedBedtime?.windowEnd].compactMap { $0 })
+        #expect(p.recomputeAt == ends.min())
+    }
+
+    @Test("a running nap before 22:00 recomputes at 22:00, when it turns night sleep")
+    func recomputeRunningNapAtTen() throws {
+        let naps = [("12:00", "13:00"), ("16:00", "17:00"), ("20:00", "21:00")]
+        let history = F.regularDays(before: today, count: 14, naps: naps, bedtime: "25:30", wake: "10:00")
+        let day = [F.sleep(today, "12:00", "13:00"), F.sleep(today, "16:00", "17:00"), F.sleep(today, "20:00", nil)]
+        let p = predict(history + day, at: F.at(today, "20:30"))
+        #expect(p.state == .asleep)
+        #expect(p.recomputeAt == F.at(today, "22:00"))
+        #expect(predict(history + day, at: F.at(today, "22:00")).state == .nightSleep)
+    }
+
+    @Test("a night waking recomputes at 05:30, when it stops being one")
+    func recomputeNightWakingAtHalfFive() throws {
+        let history = F.regularDays(before: today, count: 14)
+        let next = try AppTimeZone.addDays(1, to: today)
+        let day =
+            F.typicalNaps.map { F.sleep(today, $0.0, $0.1) } + [
+                SleepInterval(start: F.at(today, "19:30"), end: F.at(next, "02:00"))
+            ]
+        let p = predict(history + day, at: F.at(next, "02:20"))
+        #expect(p.adjustmentReasons.first == .nightWaking)
+        #expect(p.recomputeAt == F.at(next, "05:30"))
+    }
+
+    @Test("awake all day: what Today shows never changes before recomputeAt")
+    func nothingChangesBeforeRecomputeAt() throws {
+        let sleeps = F.regularDays(before: today, count: 14) + [F.sleep(today, "09:00", "10:15")]
+        for minutes in stride(from: 10 * 60 + 20, through: 23 * 60 + 50, by: 10) {
+            let now = F.at(today, String(format: "%02d:%02d", minutes / 60, minutes % 60))
+            let p = predict(sleeps, at: now)
+            let at = try #require(p.recomputeAt, "\(minutes)")
+            #expect(at >= now, "\(minutes)")
+            #expect(shown(predict(sleeps, at: at.addingTimeInterval(-1))) == shown(p), "\(minutes)")
+            #expect(shown(predict(sleeps, at: at.addingTimeInterval(1))) != shown(p), "\(minutes)")
+        }
+    }
+
     // MARK: AC6
 
     @Test(

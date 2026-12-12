@@ -164,10 +164,12 @@ struct TodayView: View {
             await store.loadDevelopment()
         }
         .task {
-            // Elapsed times come from server timestamps; this only re-renders them.
+            // Elapsed times come from server timestamps; this re-renders them and moves the
+            // prediction on when its window passes (SWF-71).
             while !AppClock.isUITest, !Task.isCancelled {
                 try? await Task.sleep(for: .seconds(1))
                 now = AppClock.now()
+                await store.recomputePredictionIfDue()
             }
         }
         .onChange(of: scenePhase) { _, phase in

@@ -65,6 +65,44 @@ struct TodaySleepPredictionTests {
         #expect(store.sleepPrediction?.adjustmentReasons.contains(.longPreviousNap) == false)
     }
 
+    @Test("with Today open, the prediction re-runs once when its window passes, not on every tick (SWF-71 AC1, AC2)")
+    func recomputesAtTheBoundaryOnly() async throws {
+        let now = Mutex(SleepFixture.at(today, "10:20"))
+        let (env, baby) = try seeded(now: now.withLock { $0 })
+        let nap = SleepFixture.sleep(today, "09:00", "10:15")
+        env.store.context.insert(
+            StoredEvent(
+                babyId: baby.id, type: "sleep", startTime: nap.start, endTime: nap.end,
+                createdAt: nap.start, updatedAt: nap.start, loggedByName: "Alex", dataJSON: "{}"))
+        try env.store.context.save()
+        let clock: @Sendable () -> Date = { now.withLock { $0 } }
+        let session = AppSession(
+            store: LocalStore(container: env.container, profile: env.profile, now: clock), profile: env.profile)
+        let store = TodayStore(session: session, defaults: env.defaults, clock: clock)
+        await store.start()
+        let first = try #require(store.sleepPrediction)
+        #expect(first.nextNap != nil && first.noSleepSince == nil)
+        let due = try #require(first.recomputeAt)
+
+        // Ticks before the boundary don't run the engine (generatedAt stays the load's).
+        for offset in [-600.0, -60, 0] {
+            now.withLock { $0 = due.addingTimeInterval(offset) }
+            await store.recomputePredictionIfDue()
+            #expect(store.sleepPrediction?.generatedAt == first.generatedAt, "\(offset)")
+        }
+        // The first tick past it switches the line to the notice, without a refresh.
+        let past = due.addingTimeInterval(1)
+        now.withLock { $0 = past }
+        await store.recomputePredictionIfDue()
+        let second = try #require(store.sleepPrediction)
+        #expect(second.generatedAt == past)
+        #expect(second.noSleepSince == SleepFixture.at(today, "10:15") && second.nextNap == nil)
+        // The next tick, before the following boundary, doesn't run it again.
+        now.withLock { $0 = past.addingTimeInterval(1) }
+        await store.recomputePredictionIfDue()
+        #expect(store.sleepPrediction?.generatedAt == past)
+    }
+
     @Test("prediction switched off on this iPhone: the engine isn't run; on again, it's back without relaunch")
     func switchedOff() async throws {
         let now = SleepFixture.at(today, "07:00")

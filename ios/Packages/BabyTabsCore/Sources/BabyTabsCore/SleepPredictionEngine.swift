@@ -77,12 +77,17 @@ public struct SleepPrediction: Sendable, Equatable {
     /// Awake with nothing left to predict: the next nap's (or bedtime's) window ended more than
     /// `pastWindowGrace` ago and no sleep was logged since this wake (SWF-59).
     public var noSleepSince: Date? = nil
+    /// The earliest moment after `generatedAt` at which predicting again with no new logs gives a
+    /// different answer (a window passing its grace, a later window ending, the 22:00 or 05:30
+    /// night switch, the 24 h staleness). Today re-runs the engine once `now` passes it.
+    public var recomputeAt: Date? = nil
 
     public init(
         state: SleepPredictionState, confidence: SleepPredictionConfidence, sampleDays: Int,
         rollingMaeMinutes: Int? = nil, adjustmentReasons: [SleepAdjustmentReason], nextNap: PredictedNap? = nil,
         expectedWake: PredictedTimeWindow? = nil, remainingNaps: [PredictedNap],
-        projectedBedtime: PredictedTimeWindow? = nil, generatedAt: Date, noSleepSince: Date? = nil
+        projectedBedtime: PredictedTimeWindow? = nil, generatedAt: Date, noSleepSince: Date? = nil,
+        recomputeAt: Date? = nil
     ) {
         self.state = state
         self.confidence = confidence
@@ -95,6 +100,7 @@ public struct SleepPrediction: Sendable, Equatable {
         self.projectedBedtime = projectedBedtime
         self.generatedAt = generatedAt
         self.noSleepSince = noSleepSince
+        self.recomputeAt = recomputeAt
     }
 }
 
@@ -219,6 +225,8 @@ public enum SleepPredictionEngine {
                 || activeStart >= planBefore.bedtime.pointEstimate - 1.5
                 || nowH >= tenPm
             let sAtStart = before.pressure(at: activeStart, model: model)
+            // A nap still running at 22:00 turns night sleep then.
+            if !isNight { result.recomputeAt = date(tenPm) }
             if isNight {
                 result.state = .nightSleep
                 result.expectedWake = planner.morningWake(after: max(activeStart, nowH - 0.01), now: nowH)
@@ -244,6 +252,8 @@ public enum SleepPredictionEngine {
             result.state = .awake
             result.adjustmentReasons = [.nightWaking] + baseReasons
             result.expectedWake = planner.morningWake(after: nowH, now: nowH)
+            let halfFive = clock(330, dayOf: nowH)
+            result.recomputeAt = date(halfFive >= nowH ? halfFive : clock(330 + 1440, dayOf: nowH))
             return result
         }
         let context = planner.context(awakeFrom: last, until: nowH)
@@ -254,13 +264,22 @@ public enum SleepPredictionEngine {
         result.projectedBedtime = plan.bedtime.window
         // The plan chains forward from the last wake and never looks at now: once the next nap
         // (or bedtime) is well past and nothing was logged, say so and keep only what's ahead.
-        if (plan.naps.first?.windowEnd ?? plan.bedtime.window.windowEnd).addingTimeInterval(pastWindowGrace) < now {
+        let firstGraceEnd = (plan.naps.first?.windowEnd ?? plan.bedtime.window.windowEnd).addingTimeInterval(
+            pastWindowGrace)
+        // Times at which the answer below changes on its own (staleness, the night-waking switch).
+        var boundaries = [date(last.end + staleAfter / 3600)]
+        if history.isNightPiece(blocks.count - 1) { boundaries.append(date(clock(22 * 60, dayOf: nowH))) }
+        if firstGraceEnd < now {
             result.noSleepSince = date(last.end)
             result.nextNap = nil
             // Under the notice, only what's still ahead (D3): no grace for the later items.
             result.remainingNaps = plan.naps.dropFirst().filter { $0.windowEnd >= now }
             result.projectedBedtime = plan.bedtime.window.windowEnd >= now ? plan.bedtime.window : nil
+            boundaries += result.remainingNaps.map(\.windowEnd) + [result.projectedBedtime?.windowEnd].compactMap { $0 }
+        } else {
+            boundaries.append(firstGraceEnd)
         }
+        result.recomputeAt = boundaries.filter { $0 >= now }.min()
 
         var reasons = baseReasons
         if plan.guardrail { reasons.append(.bedtimeGuardrail) }
