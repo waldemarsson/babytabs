@@ -4,7 +4,7 @@
 #
 #   ios/Mockups/scripts/capture-today-sleep.sh <output-dir> [en|sv]
 #
-# Writes T-<variant>-<state>.png for the five variants × two states and today-sleep.png (variants as
+# Writes T-<variant>-<state>.png for the seven variants × two states and today-sleep.png (variants as
 # rows, states as columns) to <output-dir>. Swedish by default. Creates its own simulator and
 # deletes it on exit. Needs Xcode 27 with an iOS 27 runtime.
 set -euo pipefail
@@ -32,7 +32,7 @@ for state in asleep awake; do
   [ "$state" = asleep ] && time=21:47
   xcrun simctl status_bar "$udid" override --time "$time" --batteryState charged --batteryLevel 100 \
     --cellularBars 4 --wifiBars 3 --dataNetwork wifi
-  for variant in current polish split card strip; do
+  for variant in current polish split card cardstart cardleft strip; do
     xcrun simctl terminate "$udid" "$bundle" >/dev/null 2>&1 || true
     xcrun simctl launch "$udid" "$bundle" -direction T -screen "$variant-$state" -lang "$lang" >/dev/null
     # No ready signal from a launch: give the glass time to settle.
@@ -43,5 +43,5 @@ for state in asleep awake; do
 done
 
 swift "$here/scripts/sheet.swift" "$out" "$out/today-sleep.png" \
-  "Now=T-current,A · Small=T-polish,B · Medium=T-split,C · Sleep card=T-card,D · 24 h strip=T-strip" \
+  "Now=T-current,A · Small=T-polish,B · Medium=T-split,C · Sleep card=T-card,C1 · Window start=T-cardstart,C2 · Time left=T-cardleft,D · 24 h strip=T-strip" \
   "Asleep 21:47=asleep,Awake 16:05=awake"

@@ -13,6 +13,10 @@ enum TSVariant: String, CaseIterable {
     case split
     /// C · Bigger: prediction and Sleep row merge into one Sleep card with a timed track and three stats.
     case card
+    /// C1: C with the window's start time marked above the track, where the shaded window begins.
+    case cardstart
+    /// C2: C with the time left until the window in the label under the track, asleep too.
+    case cardleft
     /// D · Bigger: one Sleep card with today's 24-hour strip (logged, running, predicted) and three stats.
     case strip
 }
@@ -81,8 +85,8 @@ struct TodaySleep: View {
                 case .split:
                     predictionLine(edge: .fill)
                     statusList(sleep: AnyView(splitSleepRow))
-                case .card:
-                    sleepCard
+                case .card, .cardstart, .cardleft:
+                    sleepCard(startTick: variant == .cardstart, timeLeft: variant == .cardleft)
                     statusList(sleep: nil)
                 case .strip:
                     stripCard
@@ -426,9 +430,12 @@ struct TodaySleep: View {
 
     /// C: prediction line and Sleep row in one card. The stretch so far is big; the track runs from
     /// its start to the end of the window, with the window shaded; three stats close it.
-    private var sleepCard: some View {
+    private func sleepCard(startTick: Bool, timeLeft: Bool) -> some View {
         let s = TSDay.stretch(state)
         let span = Double(s.windowEnd - s.start)
+        let wake = tr("Wake \(windowText)", "Vaknar \(windowText)")
+        let until = dur(s.windowStart - TSDay.now(state))
+        let left = tr(" · In \(until)", " · Om \(until)")
         return VStack(alignment: .leading, spacing: 12) {
             HStack(alignment: .firstTextBaseline, spacing: 8) {
                 Image(systemName: asleep ? "moon.fill" : "sun.max.fill").font(.subheadline)
@@ -442,6 +449,15 @@ struct TodaySleep: View {
                 chevron
             }
             VStack(spacing: 5) {
+                if startTick {
+                    GeometryReader { proxy in
+                        let x = proxy.size.width * Double(s.windowStart - s.start) / span
+                        Text(verbatim: hm(s.windowStart)).font(.caption.weight(.semibold)).monospacedDigit()
+                            .foregroundStyle(SR.sleep).fixedSize()
+                            .position(x: min(max(x, 20), proxy.size.width - 20), y: 7)
+                    }
+                    .frame(height: 14)
+                }
                 GeometryReader { proxy in
                     let w = proxy.size.width
                     let x = { (minute: Int) in w * Double(minute - s.start) / span }
@@ -451,6 +467,10 @@ struct TodaySleep: View {
                         Capsule().fill(SR.sleep.opacity(0.35)).frame(width: w - x(s.windowStart))
                             .offset(x: x(s.windowStart))
                         Capsule().fill(SR.sleep).frame(width: max(8, now))
+                        if startTick {
+                            Rectangle().fill(SR.textPrimary.opacity(0.7)).frame(width: 2, height: 18)
+                                .offset(x: x(s.windowStart) - 1)
+                        }
                         Circle().fill(SR.textPrimary).frame(width: 12, height: 12)
                             .overlay(Circle().strokeBorder(SR.sleep, lineWidth: 2))
                             .offset(x: max(0, now - 6))
@@ -460,7 +480,7 @@ struct TodaySleep: View {
                 HStack {
                     Text(verbatim: hm(s.start))
                     Spacer()
-                    Text(verbatim: asleep ? tr("Wake \(windowText)", "Vaknar \(windowText)") : headline)
+                    Text(verbatim: asleep ? wake + (timeLeft ? left : "") : headline)
                         .foregroundStyle(SR.sleep)
                 }
                 .font(.caption.weight(.medium))
