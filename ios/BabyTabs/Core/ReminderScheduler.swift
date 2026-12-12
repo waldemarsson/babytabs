@@ -92,15 +92,19 @@ final class ReminderScheduler {
     func refresh() async {
         registerCategories()
         authorization = await center.authorizationStatus()
-        let babies = reminderBabies()
         let now = store.now()
         let pending = await center.pendingRequests().filter { ReminderPlanner.parse($0.identifier) != nil }
+        let delivered = await center.deliveredIdentifiers().filter { ReminderPlanner.parse($0) != nil }
         let settings = profile.reminders
+        let active = Self.allows(authorization) && settings.anyOn
+        // Every baby's sleep log and today's dose, read only when something can use them: this runs
+        // after every write, and with reminders off (the default) there is nothing to plan.
+        let babies = active || !delivered.isEmpty ? reminderBabies() : []
         let preferences = (try? store.household())?.preferences
 
         var wanted: [PlannedReminder] = []
         var keptSnoozes: Set<String> = []
-        if Self.allows(authorization), settings.anyOn {
+        if active {
             keptSnoozes = Set(
                 pending.map(\.identifier).filter { id in
                     guard let parsed = ReminderPlanner.parse(id), parsed.snooze else { return false }
@@ -125,7 +129,7 @@ final class ReminderScheduler {
             try? await center.add(request)
         }
 
-        let moot = await center.deliveredIdentifiers().filter { ReminderPlanner.isMoot($0, babies: babies, now: now) }
+        let moot = delivered.filter { ReminderPlanner.isMoot($0, babies: babies, now: now) }
         if !moot.isEmpty { center.removeDelivered(moot) }
     }
 
