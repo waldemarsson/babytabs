@@ -98,16 +98,19 @@ import Testing
     /// A marked night outside 22:00–05:00 joins the night that opens on its evening.
     @Test func aMarkedNightJoinsItsEveningsNight() {
         let h = SleepPredictionEngine.hours
+        let z = AppTimeZone.defaultZone
         let ten = h(F.at(day, "22:00"))
         #expect(
-            NightSleepRule.nightOnset(start: h(F.at(day, "20:00")), end: h(F.at(day, "21:30")), kind: .night) == ten)
+            NightSleepRule.nightOnset(start: h(F.at(day, "20:00")), end: h(F.at(day, "21:30")), kind: .night, zone: z)
+                == ten)
         // Parent knows best: a 14:00 nap marked night joins that evening's night.
         #expect(
-            NightSleepRule.nightOnset(start: h(F.at(day, "14:00")), end: h(F.at(day, "15:00")), kind: .night) == ten)
+            NightSleepRule.nightOnset(start: h(F.at(day, "14:00")), end: h(F.at(day, "15:00")), kind: .night, zone: z)
+                == ten)
         // Started before noon: the previous evening's night.
         let previousTen = h(F.at(try! AppTimeZone.addDays(-1, to: day), "22:00"))
         #expect(
-            NightSleepRule.nightOnset(start: h(F.at(day, "06:00")), end: h(F.at(day, "07:00")), kind: .night)
+            NightSleepRule.nightOnset(start: h(F.at(day, "06:00")), end: h(F.at(day, "07:00")), kind: .night, zone: z)
                 == previousTen)
     }
 }

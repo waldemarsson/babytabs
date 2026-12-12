@@ -187,6 +187,23 @@ struct LocalModelsTests {
         #expect(LocalProfileStore(defaults: defaults).showsNapPrediction)
     }
 
+    /// SWF-71 AC7: "Follow device timezone" is off by default and stored on this iPhone.
+    @Test func followDeviceTimeZoneIsOffByDefaultAndStoredOnThisDevice() {
+        let suite = "LocalProfileStoreTests.\(UUID().uuidString)"
+        let defaults = UserDefaults(suiteName: suite)!
+        defer { defaults.removePersistentDomain(forName: suite) }
+
+        let store = LocalProfileStore(defaults: defaults)
+        #expect(!store.followsDeviceTimeZone)
+        var changes = 0
+        store.onTimeZoneChange = { changes += 1 }
+        store.setFollowsDeviceTimeZone(true)
+        #expect(store.followsDeviceTimeZone && changes == 1)
+        #expect(LocalProfileStore(defaults: defaults).followsDeviceTimeZone)
+        store.setFollowsDeviceTimeZone(false)
+        #expect(!LocalProfileStore(defaults: defaults).followsDeviceTimeZone && changes == 2)
+    }
+
     /// SWF-69 AC1: every reminder is off on a fresh install; the choices stay on this iPhone.
     @Test func remindersAreOffByDefaultAndStoredOnThisDevice() {
         let suite = "LocalProfileStoreTests.\(UUID().uuidString)"

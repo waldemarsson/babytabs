@@ -2353,34 +2353,34 @@
         }
       }
     },
-    "Dims Today and the sleep screens. Applies to this iPhone only. Times use Stockholm time.": {
+    "Dims Today and the sleep screens. Applies to this iPhone only.": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Dims Today and the sleep screens. Applies to this iPhone only. Times use Stockholm time."
+            "value": "Dims Today and the sleep screens. Applies to this iPhone only."
           }
         },
         "sv": {
           "stringUnit": {
             "state": "translated",
-            "value": "Dämpar startsidan och sömnskärmarna. Gäller bara den här iPhonen. Tiderna är i Stockholmstid."
+            "value": "Dämpar startsidan och sömnskärmarna. Gäller bara den här iPhonen."
           }
         }
       }
     },
-    "Display": {
+    "Display & time": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Display"
+            "value": "Display & time"
           }
         },
         "sv": {
           "stringUnit": {
             "state": "translated",
-            "value": "Skärm"
+            "value": "Visning och tid"
           }
         }
       }
@@ -2877,6 +2877,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "Förnamn"
+          }
+        }
+      }
+    },
+    "Follow device timezone": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Follow device timezone"
+          }
+        },
+        "sv": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Följ enhetens tidszon"
           }
         }
       }
@@ -5965,6 +5981,38 @@
           "stringUnit": {
             "state": "translated",
             "value": "Tid"
+          }
+        }
+      }
+    },
+    "Times use Stockholm time.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Times use Stockholm time."
+          }
+        },
+        "sv": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tiderna är i Stockholmstid."
+          }
+        }
+      }
+    },
+    "Times use this iPhone's time zone (%@).": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Times use this iPhone's time zone (%@)."
+          }
+        },
+        "sv": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tiderna följer den här iPhonens tidszon (%@)."
           }
         }
       }

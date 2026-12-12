@@ -364,7 +364,7 @@ private func assertSane(_ p: SleepPrediction) {
                 F.sleep(today, "21:00", nil),
             ]
         let blocks = SleepPredictionEngine.preprocess(
-            history + day, now: SleepPredictionEngine.hours(F.at(next, "01:00")))
+            history + day, now: SleepPredictionEngine.hours(F.at(next, "01:00")), zone: AppTimeZone.defaultZone)
         #expect(blocks.active == SleepPredictionEngine.hours(F.at(today, "21:00")))
         #expect(blocks.blocks.last?.kind == .nap)
     }

@@ -4,17 +4,19 @@ import Foundation
 
 /// Builds Stockholm-local sleep logs for prediction tests.
 nonisolated enum SleepFixture {
-    /// `day` (`YYYY-MM-DD`) at Stockholm clock `hhmm`; `"25:30"` is 01:30 the next day.
-    static func at(_ day: String, _ hhmm: String) -> Date {
+    /// `day` (`YYYY-MM-DD`) at clock `hhmm` in `zone` (Stockholm); `"25:30"` is 01:30 the next day.
+    static func at(_ day: String, _ hhmm: String, in zone: TimeZone = AppTimeZone.defaultZone) -> Date {
         let parts = hhmm.split(separator: ":").compactMap { Int($0) }
         let minutes = Double(parts[0] * 60 + parts[1])
-        let (start, _) = try! AppTimeZone.dayRange(day)
+        let (start, _) = try! AppTimeZone.dayRange(day, in: zone)
         return SleepPredictionEngine.date(
-            SleepPredictionEngine.clock(minutes, dayOf: SleepPredictionEngine.hours(start) + 1))
+            SleepPredictionEngine.clock(minutes, dayOf: SleepPredictionEngine.hours(start) + 1, in: zone))
     }
 
-    static func sleep(_ day: String, _ from: String, _ to: String?) -> SleepInterval {
-        SleepInterval(start: at(day, from), end: to.map { at(day, $0) })
+    static func sleep(_ day: String, _ from: String, _ to: String?, in zone: TimeZone = AppTimeZone.defaultZone)
+        -> SleepInterval
+    {
+        SleepInterval(start: at(day, from, in: zone), end: to.map { at(day, $0, in: zone) })
     }
 
     static let typicalNaps = [("09:00", "10:15"), ("12:45", "14:00"), ("16:30", "17:00")]
@@ -23,14 +25,14 @@ nonisolated enum SleepFixture {
     /// The night into `today` is included (ending 06:30 on `today`).
     static func regularDays(
         before today: String, count: Int, naps: [(String, String)] = typicalNaps,
-        bedtime: String = "19:30", wake: String = "06:30"
+        bedtime: String = "19:30", wake: String = "06:30", in zone: TimeZone = AppTimeZone.defaultZone
     ) -> [SleepInterval] {
         var out: [SleepInterval] = []
         for offset in stride(from: count, through: 1, by: -1) {
             let day = try! AppTimeZone.addDays(-offset, to: today)
             let next = try! AppTimeZone.addDays(1, to: day)
-            out += naps.map { sleep(day, $0.0, $0.1) }
-            out.append(SleepInterval(start: at(day, bedtime), end: at(next, wake)))
+            out += naps.map { sleep(day, $0.0, $0.1, in: zone) }
+            out.append(SleepInterval(start: at(day, bedtime, in: zone), end: at(next, wake, in: zone)))
         }
         return out
     }
@@ -137,12 +139,13 @@ nonisolated enum NapBacktest {
     {
         let sorted = sleeps.filter { $0.end != nil }.sorted { $0.start < $1.start }
         let nowH = SleepPredictionEngine.hours(now)
-        let (blocks, _, _) = SleepPredictionEngine.preprocess(sorted, now: nowH)
+        let (blocks, _, _) = SleepPredictionEngine.preprocess(sorted, now: nowH, zone: AppTimeZone.defaultZone)
         let today = AppTimeZone.appDateString(at: now)
         let age = max(
             0, LeapSchedule.daysBetween(LeapSchedule.origin(birthDate: birthDate, dueDate: dueDate), today) ?? 0)
         let prior = SleepAgePrior.forAge(days: age)
-        let history = SleepPredictionEngine.History(blocks: blocks, now: nowH, prior: prior)
+        let history = SleepPredictionEngine.History(
+            blocks: blocks, now: nowH, prior: prior, zone: AppTimeZone.defaultZone)
         let cutoff = nowH - Double(evaluateLastDays) * 24
 
         var engineErr = 0.0

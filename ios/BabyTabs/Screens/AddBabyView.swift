@@ -165,8 +165,8 @@ struct BabyFormFields: View {
             in: Self.instant(range.lowerBound)...Self.instant(range.upperBound),
             displayedComponents: .date
         )
-        .environment(\.timeZone, Self.stockholm.timeZone)
-        .environment(\.calendar, Self.stockholm)
+        .environment(\.timeZone, Self.appCalendar.timeZone)
+        .environment(\.calendar, Self.appCalendar)
     }
 
     private func fieldError(_ message: LocalizedStringKey) -> some View {
@@ -175,11 +175,13 @@ struct BabyFormFields: View {
             .accessibilityIdentifier("fieldError")
     }
 
-    private static let stockholm: Calendar = {
+    /// Gregorian in the app's zone (Stockholm, or the device's with "Follow device timezone"), read
+    /// fresh so a switch applies without relaunch.
+    private static var appCalendar: Calendar {
         var calendar = Calendar(identifier: .gregorian)
-        calendar.timeZone = TimeZone(identifier: AppTimeZone.id)!
+        calendar.timeZone = AppTimeZone.current
         return calendar
-    }()
+    }
 
     /// Stockholm midnight of a `yyyy-MM-dd` day; every caller passes a valid one.
     private static func instant(_ date: String) -> Date {

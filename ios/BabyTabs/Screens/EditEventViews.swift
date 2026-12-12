@@ -242,7 +242,7 @@ struct TimeField: View {
             selection: Binding(get: { value }, set: { change(EventDraft.minute($0)) }),
             displayedComponents: [.date, .hourAndMinute]
         )
-        .environment(\.timeZone, TimeZone(identifier: AppTimeZone.id)!)
+        .environment(\.timeZone, AppTimeZone.current)
         .accessibilityIdentifier(identifier)
     }
 }

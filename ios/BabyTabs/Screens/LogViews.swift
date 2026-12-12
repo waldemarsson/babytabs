@@ -344,7 +344,7 @@ struct RunningSleepView: View {
             .labelsHidden()
             .frame(maxWidth: .infinity)
             // Clock times are Stockholm's everywhere in the app.
-            .environment(\.timeZone, TimeZone(identifier: AppTimeZone.id)!)
+            .environment(\.timeZone, AppTimeZone.current)
             .disabled(model.pending)
             .accessibilityIdentifier("startTimePicker")
             HStack(spacing: 16) {
@@ -451,7 +451,7 @@ struct PastSleepView: View {
         .datePickerStyle(.compact)
         // Clock times are Stockholm's, on a 24-hour clock, everywhere in the app.
         .environment(\.locale, Locale(identifier: format.language == "sv" ? "sv_SE" : "en_GB"))
-        .environment(\.timeZone, TimeZone(identifier: AppTimeZone.id)!)
+        .environment(\.timeZone, AppTimeZone.current)
         .disabled(model.pending)
         .padding(.horizontal, 12)
         .padding(.vertical, 6)

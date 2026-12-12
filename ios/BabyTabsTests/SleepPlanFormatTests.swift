@@ -31,6 +31,16 @@ private let nap = PredictedNap(
         #expect(sv.sleepPlanLeapNote(.startsIn(leap: 5, days: 1)) == "Språng 5 börjar i morgon." + svTail)
     }
 
+    @Test("the Display & time footer names the zone times use (SWF-71 AC7)")
+    func timeZoneFooter() {
+        let tokyo = TimeZone(identifier: "Asia/Tokyo")!
+        #expect(en.timeZoneFooter(followsDevice: false, device: tokyo) == "Times use Stockholm time.")
+        #expect(en.timeZoneFooter(followsDevice: true, device: tokyo) == "Times use this iPhone's time zone (Tokyo).")
+        #expect(sv.timeZoneFooter(followsDevice: false, device: tokyo) == "Tiderna är i Stockholmstid.")
+        #expect(
+            sv.timeZoneFooter(followsDevice: true, device: tokyo) == "Tiderna följer den här iPhonens tidszon (Tokyo).")
+    }
+
     @Test("nap length is the P25–P75 range")
     func length() {
         #expect(en.napLength(nap) == "45 min–1h 25m")

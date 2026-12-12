@@ -488,7 +488,7 @@ private struct DaySwitcher: View {
 
     /// Birth date…today in Stockholm; a pick loads that day and closes the popover.
     private var calendar: some View {
-        let zone = TimeZone(identifier: AppTimeZone.id)!
+        let zone = AppTimeZone.current
         let start = store.selectedBaby.flatMap { try? AppTimeZone.dayRange($0.birthDate).0 } ?? .distantPast
         let end = (try? AppTimeZone.dayRange(today).0) ?? Date()
         let selection = Binding(

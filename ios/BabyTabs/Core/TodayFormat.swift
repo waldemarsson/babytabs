@@ -73,15 +73,17 @@ nonisolated struct TodayFormat: Sendable {
         t("\(elapsedSince(at, now: now)) ago")
     }
 
-    private static let stockholm: Calendar = {
+    /// Gregorian in the app's zone (Stockholm, or the device's with "Follow device timezone"), read
+    /// fresh so a switch applies without relaunch.
+    private static var appCalendar: Calendar {
         var calendar = Calendar(identifier: .gregorian)
-        calendar.timeZone = TimeZone(identifier: AppTimeZone.id)!
+        calendar.timeZone = AppTimeZone.current
         return calendar
-    }()
+    }
 
     /// A 24-hour Stockholm clock time, "00:05" at midnight; the same in both languages.
     static func clockTime(_ at: Date) -> String {
-        let time = stockholm.dateComponents([.hour, .minute], from: at)
+        let time = appCalendar.dateComponents([.hour, .minute], from: at)
         return String(format: "%02d:%02d", time.hour!, time.minute!)
     }
 
@@ -374,7 +376,7 @@ nonisolated struct TodayFormat: Sendable {
     /// A member's "Joined Jul 29, 2026", on the Stockholm calendar like every other day in the app.
     func joined(_ at: Date) -> String {
         let date = at.formatted(
-            Date.FormatStyle(locale: locale, calendar: Self.stockholm, timeZone: Self.stockholm.timeZone).month(
+            Date.FormatStyle(locale: locale, calendar: Self.appCalendar, timeZone: Self.appCalendar.timeZone).month(
                 .abbreviated
             ).day().year())
         return t("Joined \(date)")
@@ -577,6 +579,13 @@ nonisolated struct TodayFormat: Sendable {
     }
 
     /// The Sleep plan's "Today so far" value: the Sleep row's meta, or nil before any sleep today.
+    /// Settings › Display & time: which zone times use (SWF-71 AC7, D6).
+    func timeZoneFooter(followsDevice: Bool, device: TimeZone) -> String {
+        followsDevice
+            ? t("Times use this iPhone's time zone (\(AppTimeZone.displayName(device))).")
+            : t("Times use Stockholm time.")
+    }
+
     /// The Sleep plan's leap note (SWF-71 AC6, D5).
     func sleepPlanLeapNote(_ note: SleepPlanLeapNote) -> String {
         switch note {

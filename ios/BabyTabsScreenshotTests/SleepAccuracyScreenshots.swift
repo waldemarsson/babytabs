@@ -4,9 +4,11 @@ import XCTest
 /// sleep (naps 09:00, 12:45, 16:30; night 19:30–06:30).
 @MainActor
 final class SleepAccuracyScreenshots: LocalUITestCase {
-    private func launch(_ scenario: String, at time: String, locale: String) -> XCUIApplication {
+    private func launch(_ scenario: String, at time: String, locale: String, followsDevice: Bool = false)
+        -> XCUIApplication
+    {
         let app = launch(
-            locale: locale, mode: .keepStore,
+            locale: locale, mode: .keepStore, followsDeviceTimeZone: followsDevice,
             extraArguments: [
                 "-babytabs-now", "2026-11-20T\(time):00+01:00", "-babytabs-seed-sleep-history", scenario,
             ])
@@ -56,6 +58,20 @@ final class SleepAccuracyScreenshots: LocalUITestCase {
             let note = app.descendants(matching: .any)["sleepPlanLeapNote"]
             XCTAssertTrue(note.waitForExistence(timeout: 10))
             shot(app, "ac6-sleep-plan-leap-\(locale)")
+            app.terminate()
+        }
+    }
+
+    /// AC7: Settings › Display & time with "Follow device timezone" off and on (the test plans run
+    /// in Pacific/Auckland).
+    func testFollowDeviceTimeZoneSetting() {
+        for (on, locale) in [(false, "en"), (true, "en"), (true, "sv")] {
+            let app = launch("awake", at: "10:30", locale: locale, followsDevice: on)
+            openSettings(app)
+            let toggle = app.switches["followDeviceTimeZoneToggle"]
+            scrollTo(app.staticTexts["timeZoneFooter"], in: app)
+            XCTAssertEqual(toggle.value as? String, on ? "1" : "0")
+            shot(app, "ac7-settings-\(on ? "on" : "off")-\(locale)")
             app.terminate()
         }
     }

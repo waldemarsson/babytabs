@@ -200,11 +200,13 @@ final class ReminderScheduler {
         status == .authorized || status == .provisional || status == .ephemeral
     }
 
-    private static let stockholm: Calendar = {
+    /// Gregorian in the app's zone (Stockholm, or the device's with "Follow device timezone"), read
+    /// fresh so a switch applies without relaunch.
+    private static var appCalendar: Calendar {
         var calendar = Calendar(identifier: .gregorian)
-        calendar.timeZone = TimeZone(identifier: AppTimeZone.id)!
+        calendar.timeZone = AppTimeZone.current
         return calendar
-    }()
+    }
 
     static func request(_ reminder: PlannedReminder, content builder: ReminderContent) -> UNNotificationRequest {
         let content = UNMutableNotificationContent()
@@ -222,7 +224,7 @@ final class ReminderScheduler {
     }
 
     private static func trigger(_ date: Date) -> UNCalendarNotificationTrigger {
-        let components = stockholm.dateComponents(
+        let components = appCalendar.dateComponents(
             [.timeZone, .year, .month, .day, .hour, .minute, .second], from: date)
         return UNCalendarNotificationTrigger(dateMatching: components, repeats: false)
     }

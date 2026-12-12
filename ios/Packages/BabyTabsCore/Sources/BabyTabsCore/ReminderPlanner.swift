@@ -113,7 +113,8 @@ public enum ReminderPlanner {
 
     public static func plan(
         settings: ReminderSettings, preferences: HouseholdPreferences?, showsNapPrediction: Bool,
-        babies: [ReminderBaby], ledger: [String: ReminderLedgerEntry], now: Date, reservedSlots: Int = 0
+        babies: [ReminderBaby], ledger: [String: ReminderLedgerEntry], now: Date, reservedSlots: Int = 0,
+        zone: TimeZone = AppTimeZone.current
     ) -> ReminderPlan {
         let ids = Set(babies.map(\.id))
         var ledger = ledger.filter { ReminderPlanner.parse($0.key).map { ids.contains($0.babyId) } ?? false }
@@ -150,16 +151,16 @@ public enum ReminderPlanner {
                 }
                 if settings.bedtime, let bedtime = prediction.projectedBedtime {
                     once(
-                        .bedtime, key: AppTimeZone.appDateString(at: bedtime.windowStart), window: bedtime,
+                        .bedtime, key: AppTimeZone.appDateString(at: bedtime.windowStart, in: zone), window: bedtime,
                         leadMinutes: bedtimeLeadMinutes)
                 }
             }
 
             if settings.vitaminD, TodayRules.tracks(preferences, .vitaminD) {
-                let today = AppTimeZone.appDateString(at: now)
+                let today = AppTimeZone.appDateString(at: now, in: zone)
                 for offset in 0..<vitaminDDays {
                     guard let date = try? AppTimeZone.addDays(offset, to: today),
-                        let fire = stockholmTime(date: date, minute: settings.vitaminDMinute), fire > now,
+                        let fire = wallTime(date: date, minute: settings.vitaminDMinute, zone: zone), fire > now,
                         !(offset == 0 && baby.vitaminDLoggedToday)
                     else { continue }
                     doseRequests.append(request(.vitaminD, fire, window: nil, date: date))
@@ -174,24 +175,21 @@ public enum ReminderPlanner {
 
     /// A delivered or snoozed reminder that no longer applies: its baby is gone, its sleep started,
     /// or today's dose was logged.
-    public static func isMoot(_ id: String, babies: [ReminderBaby], now: Date) -> Bool {
+    public static func isMoot(
+        _ id: String, babies: [ReminderBaby], now: Date, zone: TimeZone = AppTimeZone.current
+    ) -> Bool {
         guard let parsed = parse(id) else { return false }
         guard let baby = babies.first(where: { $0.id == parsed.babyId }) else { return true }
         if parsed.kind.isSleep { return baby.sleepRunning }
-        let today = AppTimeZone.appDateString(at: now)
+        let today = AppTimeZone.appDateString(at: now, in: zone)
         return baby.vitaminDLoggedToday && (parsed.snooze || parsed.date == today)
     }
 
-    private static let stockholm: Calendar = {
-        var calendar = Calendar(identifier: .gregorian)
-        calendar.timeZone = TimeZone(identifier: AppTimeZone.id)!
-        return calendar
-    }()
-
-    /// Wall-clock `minute` of a Stockholm `date`, so 09:00 stays 09:00 across DST.
-    private static func stockholmTime(date: String, minute: Int) -> Date? {
-        guard let start = try? AppTimeZone.dayRange(date).start else { return nil }
-        return stockholm.date(bySettingHour: minute / 60, minute: minute % 60, second: 0, of: start)
+    /// Wall-clock `minute` of `date` in `zone`, so 09:00 stays 09:00 across DST.
+    private static func wallTime(date: String, minute: Int, zone: TimeZone) -> Date? {
+        guard let start = try? AppTimeZone.dayRange(date, in: zone).start else { return nil }
+        return AppTimeZone.calendar(in: zone).date(
+            bySettingHour: minute / 60, minute: minute % 60, second: 0, of: start)
     }
 
     // MARK: Ids

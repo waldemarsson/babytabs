@@ -38,9 +38,9 @@ final class RunningSleepModel {
     /// The editor offers today and earlier. A later time today stays pickable so the future-start
     /// message can show, as the PWA's typed input allows.
     static func latestPickableStart(now: Date) -> Date {
-        var stockholm = Calendar(identifier: .gregorian)
-        stockholm.timeZone = TimeZone(identifier: AppTimeZone.id)!
-        let tomorrow = stockholm.date(byAdding: .day, value: 1, to: stockholm.startOfDay(for: now))!
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = AppTimeZone.current
+        let tomorrow = calendar.date(byAdding: .day, value: 1, to: calendar.startOfDay(for: now))!
         return tomorrow.addingTimeInterval(-1)
     }
 

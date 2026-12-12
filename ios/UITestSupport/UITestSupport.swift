@@ -23,11 +23,17 @@ class LocalUITestCase: XCTestCase {
         locale: String? = "en",
         mode: LaunchMode = .seedEmptyBaby,
         sync: Bool = false,
+        followsDeviceTimeZone: Bool? = false,
         extraArguments: [String] = []
     ) -> XCUIApplication {
         let app = XCUIApplication()
         if let locale {
             app.launchArguments += ["-babytabs-locale", locale]
+        }
+        // The switch persists on the simulator; pinned off so one test's choice never moves another's
+        // days (SWF-71). `nil` reads the stored value, to check it survives a relaunch.
+        if let followsDeviceTimeZone {
+            app.launchArguments += ["-babytabs-follow-device-timezone", followsDeviceTimeZone ? "YES" : "NO"]
         }
         // Debug-only: no animations or 1 Hz re-renders, and a short Saved confirmation.
         app.launchArguments += ["-babytabs-ui-test", "-babytabs-saved-delay", "0.05"]

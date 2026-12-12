@@ -7,11 +7,13 @@ import UIKit
 struct RemindersSection: View {
     let session: AppSession
 
-    private static let stockholm: Calendar = {
+    /// Gregorian in the app's zone (Stockholm, or the device's with "Follow device timezone"), read
+    /// fresh so a switch applies without relaunch.
+    private static var appCalendar: Calendar {
         var calendar = Calendar(identifier: .gregorian)
-        calendar.timeZone = TimeZone(identifier: AppTimeZone.id)!
+        calendar.timeZone = AppTimeZone.current
         return calendar
-    }()
+    }
 
     var body: some View {
         let settings = session.profile.reminders
@@ -108,7 +110,7 @@ struct RemindersSection: View {
     }
 
     private var timeRow: some View {
-        let calendar = Self.stockholm
+        let calendar = Self.appCalendar
         let today = AppClock.now()
         return DatePicker(
             selection: Binding(
@@ -128,7 +130,7 @@ struct RemindersSection: View {
                 .font(Theme.Fonts.meta)
                 .foregroundStyle(Theme.Colors.textSecondary)
         }
-        .environment(\.timeZone, TimeZone(identifier: AppTimeZone.id)!)
+        .environment(\.timeZone, AppTimeZone.current)
         .environment(\.locale, Locale(identifier: session.profile.language.code == "sv" ? "sv_SE" : "en_GB"))
         .accessibilityIdentifier("reminderVitaminDTime")
     }

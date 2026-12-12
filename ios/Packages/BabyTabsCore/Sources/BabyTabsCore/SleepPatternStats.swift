@@ -78,9 +78,12 @@ public struct SleepPatternStats: Equatable, Sendable {
     /// `sleeps` should cover the range plus 6 days before it (for the average) and a day of
     /// lookback. A running sleep is neither drawn nor counted, but keeps its night out of the KPIs;
     /// night vs nap is `NightSleepRule`'s call.
-    public init(sleeps: [SleepInterval], endDate: String, days dayCount: Int, now: Date, ageDays: Int) {
+    public init(
+        sleeps: [SleepInterval], endDate: String, days dayCount: Int, now: Date, ageDays: Int,
+        zone: TimeZone = AppTimeZone.current
+    ) {
         typical = Self.typicalRange(ageDays: ageDays)
-        let today = AppTimeZone.appDateString(at: now)
+        let today = AppTimeZone.appDateString(at: now, in: zone)
         let averageWindow = 7
         let dates = (0..<(dayCount + averageWindow - 1)).compactMap {
             try? AppTimeZone.addDays($0 - (dayCount + averageWindow - 2), to: endDate)
@@ -94,13 +97,15 @@ public struct SleepPatternStats: Equatable, Sendable {
             s.end.flatMap { $0 > s.start ? (start: s.start, end: $0, kind: s.kind) : nil }
         }
         for sleep in completed {
-            let night = NightSleepRule.isNight(start: sleep.start, end: sleep.end, kind: sleep.kind)
-            for (date, seconds) in AppTimeZone.splitByDay(start: sleep.start, end: sleep.end) {
-                guard let i = index[date], let (dayStart, dayEnd) = try? AppTimeZone.dayRange(date) else { continue }
+            let night = NightSleepRule.isNight(start: sleep.start, end: sleep.end, kind: sleep.kind, zone: zone)
+            for (date, seconds) in AppTimeZone.splitByDay(start: sleep.start, end: sleep.end, in: zone) {
+                guard let i = index[date], let (dayStart, dayEnd) = try? AppTimeZone.dayRange(date, in: zone) else {
+                    continue
+                }
                 if night { nightSeconds[i] += seconds } else { napSeconds[i] += seconds }
                 // Wall-clock position: on a fall-back day a block can end "before" it starts.
-                let startHour = sleep.start <= dayStart ? 0 : Self.wallHour(sleep.start)
-                let endHour = sleep.end >= dayEnd ? 24 : max(startHour, Self.wallHour(sleep.end))
+                let startHour = sleep.start <= dayStart ? 0 : Self.wallHour(sleep.start, zone)
+                let endHour = sleep.end >= dayEnd ? 24 : max(startHour, Self.wallHour(sleep.end, zone))
                 all[i].blocks.append(Block(startHour: startHour, endHour: endHour, isNight: night))
                 all[i].sleepCount += 1
                 if !night { all[i].napCount += 1 }
@@ -125,8 +130,8 @@ public struct SleepPatternStats: Equatable, Sendable {
         guard !counted.isEmpty else { return }
         let completedDates = Set(self.days.map(\.date).filter { $0 < today })
         let running = sleeps.filter { $0.end == nil }
-        let nights = Self.nights(completed, running: running, now: now).filter {
-            completedDates.contains(AppTimeZone.appDateString(at: $0.last!.end))
+        let nights = Self.nights(completed, running: running, now: now, zone: zone).filter {
+            completedDates.contains(AppTimeZone.appDateString(at: $0.last!.end, in: zone))
         }
         let total = counted.reduce(0) { $0 + $1.totalMinutes }
         let night = counted.reduce(0) { $0 + $1.nightMinutes }
@@ -148,10 +153,10 @@ public struct SleepPatternStats: Equatable, Sendable {
                     // Bedtimes before noon belong to the evening before, so 00:15 sorts after 23:30.
                     medianBedtimeMinute: Self.median(
                         nights.map { pieces in
-                            let minute = Self.wallMinute(pieces[0].start)
+                            let minute = Self.wallMinute(pieces[0].start, zone)
                             return minute < 720 ? minute + 1440 : minute
                         }) % 1440,
-                    medianWakeMinute: Self.median(nights.map { Self.wallMinute($0.last!.end) })
+                    medianWakeMinute: Self.median(nights.map { Self.wallMinute($0.last!.end, zone) })
                 )
         )
     }
@@ -170,14 +175,14 @@ public struct SleepPatternStats: Equatable, Sendable {
     /// oldest first. A night still going on at `now` is left out: one whose pieces end after `now`,
     /// or whose onset a running sleep (`running` starts) shares.
     private static func nights(
-        _ sleeps: [(start: Date, end: Date, kind: SleepKind?)], running: [SleepInterval], now: Date
+        _ sleeps: [(start: Date, end: Date, kind: SleepKind?)], running: [SleepInterval], now: Date, zone: TimeZone
     ) -> [[(start: Date, end: Date)]] {
         var nights: [(onset: Double, pieces: [(start: Date, end: Date)])] = []
         for sleep in sleeps.sorted(by: { $0.start < $1.start }) {
             guard
                 let onset = NightSleepRule.nightOnset(
                     start: SleepPredictionEngine.hours(sleep.start), end: SleepPredictionEngine.hours(sleep.end),
-                    kind: sleep.kind)
+                    kind: sleep.kind, zone: zone)
             else { continue }
             if nights.last?.onset == onset {
                 nights[nights.count - 1].pieces.append((sleep.start, sleep.end))
@@ -189,18 +194,18 @@ public struct SleepPatternStats: Equatable, Sendable {
             running.compactMap {
                 NightSleepRule.nightOnset(
                     start: SleepPredictionEngine.hours($0.start), end: SleepPredictionEngine.hours(max($0.start, now)),
-                    kind: $0.kind)
+                    kind: $0.kind, zone: zone)
             })
         return nights.filter { !runningOnsets.contains($0.onset) }.map(\.pieces)
             .filter { $0.allSatisfy { $0.end <= now } }
     }
 
-    private static func wallMinute(_ date: Date) -> Int {
-        Int(SleepPredictionEngine.minuteOfDay(SleepPredictionEngine.hours(date)).rounded()) % 1440
+    private static func wallMinute(_ date: Date, _ zone: TimeZone) -> Int {
+        Int(SleepPredictionEngine.minuteOfDay(SleepPredictionEngine.hours(date), in: zone).rounded()) % 1440
     }
 
-    private static func wallHour(_ date: Date) -> Double {
-        SleepPredictionEngine.minuteOfDay(SleepPredictionEngine.hours(date)) / 60
+    private static func wallHour(_ date: Date, _ zone: TimeZone) -> Double {
+        SleepPredictionEngine.minuteOfDay(SleepPredictionEngine.hours(date), in: zone) / 60
     }
 
     private static func mean(_ sum: Int, _ count: Int) -> Int {

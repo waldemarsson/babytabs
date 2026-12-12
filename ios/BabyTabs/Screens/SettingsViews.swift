@@ -54,15 +54,19 @@ struct SettingsHomeView: View {
     }
 }
 
-/// Ultra-Dim Night Mode (SWF-68): on now, or on a Stockholm schedule. Stored on this iPhone.
+/// Ultra-Dim Night Mode (SWF-68): on now, or on a schedule; and which zone times use (SWF-71).
+/// Stored on this iPhone.
 private struct NightModeSection: View {
     let profile: LocalProfileStore
+    @Environment(\.locale) private var locale
 
-    private static let stockholm: Calendar = {
+    /// Gregorian in the app's zone (Stockholm, or the device's with "Follow device timezone"), read
+    /// fresh so a switch applies without relaunch.
+    private static var appCalendar: Calendar {
         var calendar = Calendar(identifier: .gregorian)
-        calendar.timeZone = TimeZone(identifier: AppTimeZone.id)!
+        calendar.timeZone = AppTimeZone.current
         return calendar
-    }()
+    }
 
     var body: some View {
         let settings = profile.nightMode
@@ -92,10 +96,33 @@ private struct NightModeSection: View {
                 timeRow("From", \.fromMinute, id: "nightModeFrom")
                 timeRow("To", \.toMinute, id: "nightModeTo")
             }
+            Toggle(
+                isOn: Binding(
+                    get: { profile.followsDeviceTimeZone }, set: { profile.setFollowsDeviceTimeZone($0) })
+            ) {
+                HStack(spacing: 14) {
+                    Image(systemName: "globe")
+                        .font(.system(size: 17, weight: .medium))
+                        .foregroundStyle(Theme.Colors.sage)
+                        .frame(width: 26)
+                        .accessibilityHidden(true)
+                    Text("Follow device timezone")
+                }
+            }
+            .tint(Theme.Colors.sage)
+            .accessibilityIdentifier("followDeviceTimeZoneToggle")
         } header: {
-            Text("Display")
+            Text("Display & time")
         } footer: {
-            Text("Dims Today and the sleep screens. Applies to this iPhone only. Times use Stockholm time.")
+            VStack(alignment: .leading, spacing: 4) {
+                Text("Dims Today and the sleep screens. Applies to this iPhone only.")
+                Text(
+                    verbatim: TodayFormat(language: locale.language.languageCode?.identifier == "sv" ? "sv" : "en")
+                        .timeZoneFooter(
+                            followsDevice: profile.followsDeviceTimeZone, device: .current)
+                )
+                .accessibilityIdentifier("timeZoneFooter")
+            }
         }
     }
 
@@ -120,7 +147,7 @@ private struct NightModeSection: View {
     private func timeRow(_ title: LocalizedStringKey, _ key: WritableKeyPath<NightModeSettings, Int>, id: String)
         -> some View
     {
-        let calendar = Self.stockholm
+        let calendar = Self.appCalendar
         let today = AppClock.now()
         return DatePicker(
             selection: Binding(
@@ -138,7 +165,7 @@ private struct NightModeSection: View {
         ) {
             Text(title)
         }
-        .environment(\.timeZone, TimeZone(identifier: AppTimeZone.id)!)
+        .environment(\.timeZone, AppTimeZone.current)
         .environment(\.locale, Locale(identifier: profile.language.code == "sv" ? "sv_SE" : "en_GB"))
         .accessibilityIdentifier(id)
     }

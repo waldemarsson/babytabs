@@ -795,7 +795,7 @@ struct LogWeightView: View {
     @FocusState private var gramsFocused: Bool
     @Environment(\.dismiss) private var dismiss
 
-    private static let stockholm = TimeZone(identifier: AppTimeZone.id)!
+    private static var appZone: TimeZone { AppTimeZone.current }
 
     var body: some View {
         Group {
@@ -830,7 +830,7 @@ struct LogWeightView: View {
             .accessibilityIdentifier("gramsField")
             // The date is a Stockholm calendar day, like everywhere in the app.
             DatePicker("Date", selection: $date, in: pickableDates, displayedComponents: .date)
-                .environment(\.timeZone, Self.stockholm)
+                .environment(\.timeZone, Self.appZone)
                 .disabled(save.pending)
                 .accessibilityIdentifier("weightDatePicker")
                 .fieldBackground()
@@ -873,7 +873,7 @@ struct EditWeightView: View {
     @State private var confirmingDelete = false
     @Environment(\.dismiss) private var dismiss
 
-    private static let stockholm = TimeZone(identifier: AppTimeZone.id)!
+    private static var appZone: TimeZone { AppTimeZone.current }
 
     init(session: AppSession, format: TodayFormat, baby: Baby, weight: Weight) {
         self.format = format
@@ -898,7 +898,7 @@ struct EditWeightView: View {
             .fieldBackground()
             .accessibilityIdentifier("gramsField")
             DatePicker("Date", selection: $model.date, in: pickableDates, displayedComponents: .date)
-                .environment(\.timeZone, Self.stockholm)
+                .environment(\.timeZone, Self.appZone)
                 .disabled(model.pending != nil)
                 .accessibilityIdentifier("weightDatePicker")
                 .fieldBackground()
