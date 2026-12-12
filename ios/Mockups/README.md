@@ -93,3 +93,22 @@ ios/Mockups/scripts/capture-sleep.sh <output-dir>
 System surfaces (notifications, Live Activity, Dynamic Island, Watch, widgets) are SwiftUI views
 at their system sizes, not extensions. `sheet.swift --tiles <per-row> <label=file,…>` lays out
 the overview sheets; the rows × columns form `capture.sh` uses is unchanged.
+
+## Today sleep (SWF-77)
+
+Direction `T`: the prediction line and the Sleep row at the top of Today, redrawn four ways next to
+the shipping layout, in two states: asleep at 21:47 (a bedtime sleep from 21:02, five naps done) and
+awake at 16:05 (three naps done). One synthetic day, `TSDay` in `TodaySleep.swift`.
+
+| Variant | `-screen <variant>-asleep\|awake` | Change |
+|---|---|---|
+| Now | `current` | The shipping layout |
+| A · Small | `polish` | Accent becomes the card's flush bottom edge; Sleep row always two lines: total right as Feed, night and naps split by glyph |
+| B · Medium | `split` | The prediction card fills as it progresses (with %); the Sleep row adds a night / naps / rest-of-24 h bar and a legend |
+| C · Sleep card | `card` | Prediction and Sleep row merge: big elapsed time, a track from the stretch start to the end of the window (window shaded), three stats |
+| D · 24 h strip | `strip` | One card with today's 24-hour strip (night, naps, running, predicted dashed, now line) and the same three stats |
+
+```bash
+# T-<variant>-<state>.png and today-sleep.png (variants × states); Swedish unless `en` is passed
+ios/Mockups/scripts/capture-today-sleep.sh <output-dir> [en|sv]
+```

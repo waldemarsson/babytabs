@@ -2,7 +2,8 @@ import SwiftUI
 
 /// Launch with `-direction A|B|C|D -screen today|breastfeed|charts` (UserDefaults argument domain) to
 /// open one mockup full screen, as `scripts/capture.sh` does, or `-direction S -screen <key> [-lang sv]`
-/// for the Sleep Refresh set (`scripts/capture-sleep.sh`); without them a picker lists them all.
+/// for the Sleep Refresh set (`scripts/capture-sleep.sh`), or `-direction T -screen <variant>-<state>` for
+/// Today sleep (`scripts/capture-today-sleep.sh`); without them a picker lists them all.
 @main
 struct MockupsApp: App {
     var body: some Scene {
@@ -36,6 +37,8 @@ struct Mockup: View {
         case ("D", "breastfeed"): HybridToday(feedRunning: true)
         case ("D", "charts"): NativeCharts(tint: Sample.Kind.sleep.soft)
         case ("S", _): SleepRefresh(screen: screen)
+        case ("T", _):
+            if let mockup = TodaySleep(screen: screen) { mockup } else { Text(verbatim: "Unknown mockup T-\(screen)") }
         default: Text(verbatim: "Unknown mockup \(direction)-\(screen)")
         }
     }
@@ -63,6 +66,13 @@ private struct MockupPicker: View {
                     ForEach(SleepRefresh.screens, id: \.self) { screen in
                         NavigationLink(screen) {
                             Mockup(direction: "S", screen: screen).toolbar(.hidden, for: .navigationBar)
+                        }
+                    }
+                }
+                Section("T · Today sleep") {
+                    ForEach(TodaySleep.screens, id: \.self) { screen in
+                        NavigationLink(screen) {
+                            Mockup(direction: "T", screen: screen).toolbar(.hidden, for: .navigationBar)
                         }
                     }
                 }
