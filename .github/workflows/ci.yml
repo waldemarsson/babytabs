@@ -183,6 +183,9 @@ jobs:
       # Serial: with parallel clones, the UI test's app launch competes with the other clones on
       # the runner and times out ("Timed out while launching application via Xcode").
       # Screenshots the tests attach for review are skipped; failure screenshots are kept.
+      # A failed test runs once more: the hosted simulator sometimes fails to launch or terminate
+      # the app ("Failed to get background assertion", "Failed to terminate"); a real failure
+      # fails both times.
       - name: Run tests
         env:
           TEST_PLAN: ${{ needs.ios-changes.outputs.ios_ui == 'true' && 'BabyTabsCI' || 'BabyTabsUnit' }}
@@ -194,6 +197,8 @@ jobs:
           -testPlan "$TEST_PLAN"
           -destination "platform=iOS Simulator,id=$UDID"
           -parallel-testing-enabled NO
+          -retry-tests-on-failure
+          -test-iterations 2
           -resultBundlePath ios-tests/tests.xcresult
 
       # Holds the test bundle if it was written; a build failure writes none and uploads nothing.
