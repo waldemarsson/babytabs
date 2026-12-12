@@ -17,6 +17,8 @@ enum TSVariant: String, CaseIterable {
     case cardstart
     /// C2: C with the time left until the window in the label under the track, asleep too.
     case cardleft
+    /// C2 with one section of the track pressed: what has passed, the wait, or the window.
+    case tapdone, tapwait, tapwindow
     /// D · Bigger: one Sleep card with today's 24-hour strip (logged, running, predicted) and three stats.
     case strip
 }
@@ -87,6 +89,12 @@ struct TodaySleep: View {
                     statusList(sleep: AnyView(splitSleepRow))
                 case .card, .cardstart, .cardleft:
                     sleepCard(startTick: variant == .cardstart, timeLeft: variant == .cardleft)
+                case .tapdone:
+                    sleepCard(startTick: false, timeLeft: true, pressed: .done)
+                case .tapwait:
+                    sleepCard(startTick: false, timeLeft: true, pressed: .wait)
+                case .tapwindow:
+                    sleepCard(startTick: false, timeLeft: true, pressed: .window)
                     statusList(sleep: nil)
                 case .strip:
                     stripCard
@@ -430,7 +438,37 @@ struct TodaySleep: View {
 
     /// C: prediction line and Sleep row in one card. The stretch so far is big; the track runs from
     /// its start to the end of the window, with the window shaded; three stats close it.
-    private func sleepCard(startTick: Bool, timeLeft: Bool) -> some View {
+    enum TrackPart { case done, wait, window }
+
+    /// What a press on a section of the track shows: its length and its clock range.
+    private func callout(_ part: TrackPart) -> (title: String, range: String) {
+        let s = TSDay.stretch(state)
+        let now = TSDay.now(state)
+        switch part {
+        case .done:
+            return (
+                asleep
+                    ? tr("Slept \(dur(now - s.start))", "Sovit \(dur(now - s.start))")
+                    : tr("Awake \(dur(now - s.start))", "Vaken \(dur(now - s.start))"),
+                "\(hm(s.start))–\(hm(now))"
+            )
+        case .wait:
+            return (
+                tr("\(dur(s.windowStart - now)) to the window", "\(dur(s.windowStart - now)) till fönstret"),
+                "\(hm(now))–\(hm(s.windowStart))"
+            )
+        case .window:
+            let length = dur(s.windowEnd - s.windowStart)
+            return (
+                asleep
+                    ? tr("Wake window · \(length)", "Uppvakningsfönster · \(length)")
+                    : tr("Nap window · \(length)", "Tupplursfönster · \(length)"),
+                windowText
+            )
+        }
+    }
+
+    private func sleepCard(startTick: Bool, timeLeft: Bool, pressed: TrackPart? = nil) -> some View {
         let s = TSDay.stretch(state)
         let span = Double(s.windowEnd - s.start)
         let wake = tr("Wake \(windowText)", "Vaknar \(windowText)")
@@ -474,6 +512,28 @@ struct TodaySleep: View {
                         Circle().fill(SR.textPrimary).frame(width: 12, height: 12)
                             .overlay(Circle().strokeBorder(SR.sleep, lineWidth: 2))
                             .offset(x: max(0, now - 6))
+                        if let pressed {
+                            let range =
+                                switch pressed {
+                                case .done: (0.0, now)
+                                case .wait: (now, x(s.windowStart))
+                                case .window: (x(s.windowStart), w)
+                                }
+                            let text = callout(pressed)
+                            Capsule().strokeBorder(SR.textPrimary, lineWidth: 2)
+                                .frame(width: max(12, range.1 - range.0) + 6, height: 18)
+                                .offset(x: range.0 - 3)
+                            VStack(spacing: 0) {
+                                Text(verbatim: text.title).font(.caption.weight(.bold))
+                                Text(verbatim: text.range).font(.caption2).monospacedDigit()
+                            }
+                            .foregroundStyle(SR.bg)
+                            .padding(.horizontal, 10)
+                            .padding(.vertical, 5)
+                            .background(SR.textPrimary, in: .rect(cornerRadius: 10))
+                            .fixedSize()
+                            .position(x: min(max((range.0 + range.1) / 2, 85), w - 85), y: -22)
+                        }
                     }
                 }
                 .frame(height: 12)

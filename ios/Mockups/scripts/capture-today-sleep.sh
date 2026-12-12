@@ -4,7 +4,7 @@
 #
 #   ios/Mockups/scripts/capture-today-sleep.sh <output-dir> [en|sv]
 #
-# Writes T-<variant>-<state>.png for the seven variants × two states and today-sleep.png (variants as
+# Writes T-<variant>-<state>.png for the ten variants × two states and today-sleep.png (variants as
 # rows, states as columns) to <output-dir>. Swedish by default. Creates its own simulator and
 # deletes it on exit. Needs Xcode 27 with an iOS 27 runtime.
 set -euo pipefail
@@ -32,7 +32,7 @@ for state in asleep awake; do
   [ "$state" = asleep ] && time=21:47
   xcrun simctl status_bar "$udid" override --time "$time" --batteryState charged --batteryLevel 100 \
     --cellularBars 4 --wifiBars 3 --dataNetwork wifi
-  for variant in current polish split card cardstart cardleft strip; do
+  for variant in current polish split card cardstart cardleft tapdone tapwait tapwindow strip; do
     xcrun simctl terminate "$udid" "$bundle" >/dev/null 2>&1 || true
     xcrun simctl launch "$udid" "$bundle" -direction T -screen "$variant-$state" -lang "$lang" >/dev/null
     # No ready signal from a launch: give the glass time to settle.
