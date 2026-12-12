@@ -15,6 +15,8 @@ final class FakeNotificationCenter: NotificationCenterClient {
     private(set) var pending: [UNNotificationRequest] = []
     var delivered: [String] = []
     private(set) var categories: Set<UNNotificationCategory> = []
+    /// Every call into the center, so tests can check a default install leaves it alone.
+    private(set) var calls = 0
 
     init(status: UNAuthorizationStatus = .authorized, grantsOnRequest: Bool = true) {
         self.status = status
@@ -31,7 +33,10 @@ final class FakeNotificationCenter: NotificationCenterClient {
         delivered.append(id)
     }
 
-    func authorizationStatus() async -> UNAuthorizationStatus { status }
+    func authorizationStatus() async -> UNAuthorizationStatus {
+        calls += 1
+        return status
+    }
 
     func requestAuthorization() async -> Bool {
         authorizationRequests += 1
@@ -39,17 +44,29 @@ final class FakeNotificationCenter: NotificationCenterClient {
         return grantsOnRequest
     }
 
-    func pendingRequests() async -> [UNNotificationRequest] { pending }
-    func deliveredIdentifiers() async -> [String] { delivered }
+    func pendingRequests() async -> [UNNotificationRequest] {
+        calls += 1
+        return pending
+    }
+    func deliveredIdentifiers() async -> [String] {
+        calls += 1
+        return delivered
+    }
 
     func add(_ request: UNNotificationRequest) async throws {
         pending.removeAll { $0.identifier == request.identifier }
         pending.append(request)
     }
 
-    func removePending(_ identifiers: [String]) { pending.removeAll { identifiers.contains($0.identifier) } }
+    func removePending(_ identifiers: [String]) {
+        calls += 1
+        pending.removeAll { identifiers.contains($0.identifier) }
+    }
     func removeDelivered(_ identifiers: [String]) { delivered.removeAll { identifiers.contains($0) } }
-    func setCategories(_ categories: Set<UNNotificationCategory>) { self.categories = categories }
+    func setCategories(_ categories: Set<UNNotificationCategory>) {
+        calls += 1
+        self.categories = categories
+    }
 }
 
 /// A session with reminders on a fake center, a movable clock and two weeks of regular sleep.

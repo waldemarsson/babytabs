@@ -90,6 +90,9 @@ final class AppSession {
         }
         // Today reloads to show what the button logged.
         syncGeneration += 1
+        // A button runs in the background: finish the reminder refresh its write started before
+        // iOS can suspend the app (review L1).
+        await reminders?.settle()
     }
 
     /// Turning a reminder on asks iOS first, once; refused (now or earlier), nothing changes, so the

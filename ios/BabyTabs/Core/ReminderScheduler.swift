@@ -21,6 +21,9 @@ protocol NotificationCenterClient: AnyObject {
 @Observable
 final class ReminderScheduler {
     static let ledgerKey = "babytabs-reminder-ledger"
+    /// This iPhone has had a reminder on (or a snooze) since the last cleanup; until then a refresh
+    /// leaves the notification center alone.
+    static let usedKey = "babytabs-reminder-used"
     static let sleepCategory = "sleep-reminder"
     static let vitaminDCategory = "vitamind-reminder"
 
@@ -87,9 +90,15 @@ final class ReminderScheduler {
         let request = UNNotificationRequest(
             identifier: ReminderPlanner.snoozeId(kind, babyId: babyId), content: copy, trigger: Self.trigger(fire))
         try? await center.add(request)
+        profile.defaults.set(true, forKey: Self.usedKey)
     }
 
     func refresh() async {
+        // A default install (every reminder off, never used) makes no notification-center calls:
+        // refresh runs after every save (review M1).
+        let used = profile.defaults.bool(forKey: Self.usedKey)
+        guard profile.reminders.anyOn || used else { return }
+        if profile.reminders.anyOn, !used { profile.defaults.set(true, forKey: Self.usedKey) }
         registerCategories()
         authorization = await center.authorizationStatus()
         let now = store.now()
@@ -131,6 +140,8 @@ final class ReminderScheduler {
 
         let moot = delivered.filter { ReminderPlanner.isMoot($0, babies: babies, now: now) }
         if !moot.isEmpty { center.removeDelivered(moot) }
+        // Everything is off and its requests are gone: later saves can skip the center again.
+        if !settings.anyOn { profile.defaults.set(false, forKey: Self.usedKey) }
     }
 
     #if DEBUG

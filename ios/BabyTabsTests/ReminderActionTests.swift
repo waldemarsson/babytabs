@@ -161,6 +161,10 @@ struct ReminderActionTests {
         for _ in 0..<20 where session.screen == .launching { await Task.yield() }
         await session.reminders?.settle()
         #expect(session.screen != .launching)
+        // Every reminder off: launch leaves the notification center alone (review M1).
+        #expect(center.calls == 0)
+        session.profile.setReminders(ReminderSettings(napHeadsUp: true))
+        await session.reminders?.settle()
         #expect(center.categories.map(\.identifier).sorted() == ["sleep-reminder", "vitamind-reminder"])
     }
 

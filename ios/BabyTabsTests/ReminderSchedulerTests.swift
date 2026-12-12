@@ -119,4 +119,23 @@ struct ReminderSchedulerTests {
         await t.reminders.settle()
         #expect(t.center.pending.map { ObjectIdentifier($0) } == before)
     }
+
+    /// Review M1: with every reminder off (a default install, every UI test) saves never reach the
+    /// notification center; turning the last one off cleans up once, then stops.
+    @Test func aDefaultInstallNeverTouchesTheNotificationCenter() async throws {
+        let t = try ReminderTestEnv()
+        t.session.reminders?.setNeedsRefresh()
+        _ = try await t.session.startSleep(babyId: t.baby.id)
+        await t.reminders.settle()
+        #expect(t.center.calls == 0)
+
+        await t.enable(ReminderSettings(vitaminD: true))
+        #expect(!t.center.pendingIds.isEmpty)
+        await t.enable(ReminderSettings())
+        #expect(t.center.pendingIds.isEmpty)
+        let afterCleanup = t.center.calls
+        _ = try await t.session.logVitaminD(babyId: t.baby.id)
+        await t.reminders.settle()
+        #expect(t.center.calls == afterCleanup)
+    }
 }
