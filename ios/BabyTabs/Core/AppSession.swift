@@ -7,8 +7,8 @@ import Observation
 final class AppSession {
     private(set) var screen = Screen.launching
     private(set) var household: Household?
-    /// Bumped whenever synced changes land or a reminder button logged something, so the visible
-    /// screen reloads.
+    /// Bumped whenever synced changes land, a reminder button logged something or the app's time
+    /// zone changed, so the visible screen reloads.
     private(set) var syncGeneration = 0
     /// Set by a tapped reminder; Today selects that baby (`takeOpenBabyRequest`).
     private(set) var openBabyRequest: UUID?
@@ -35,6 +35,27 @@ final class AppSession {
         sync?.onRemoteChange = { [weak self] in self?.remoteChanged() }
         store.observeLocalChanges { [weak self] _ in self?.reminders?.setNeedsRefresh() }
         profile.onReminderInputsChange = { [weak self] in self?.reminders?.setNeedsRefresh() }
+        AppTimeZone.followsDevice = profile.followsDeviceTimeZone
+        profile.onTimeZoneChange = { [weak self] in self?.timeZoneChanged() }
+        // Travelling with the switch on: the device's zone moved, so days and reminders move too.
+        timeZoneObserver = NotificationCenter.default.addObserver(
+            forName: .NSSystemTimeZoneDidChange, object: nil, queue: .main
+        ) { [weak self] _ in
+            Task { @MainActor in
+                guard let self, self.profile.followsDeviceTimeZone else { return }
+                NSTimeZone.resetSystemTimeZone()
+                self.timeZoneChanged()
+            }
+        }
+    }
+
+    @ObservationIgnored private var timeZoneObserver: (any NSObjectProtocol)?
+
+    /// The "Follow device timezone" switch flipped, or the device's zone changed while it is on.
+    private func timeZoneChanged() {
+        AppTimeZone.followsDevice = profile.followsDeviceTimeZone
+        syncGeneration += 1
+        reminders?.setNeedsRefresh()
     }
 
     /// Launch routing: checks local profile and SwiftData household with zero network calls; sync

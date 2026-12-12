@@ -79,7 +79,7 @@ struct SegmentEditor: View {
                 label, selection: Binding(get: { value }, set: { set(EventDraft.minute($0)) }),
                 displayedComponents: [.date, .hourAndMinute]
             )
-            .environment(\.timeZone, TimeZone(identifier: AppTimeZone.id)!)
+            .environment(\.timeZone, AppTimeZone.current)
             .accessibilityIdentifier(identifier)
         } else {
             HStack {

@@ -1,7 +1,7 @@
 import XCTest
 
 /// R5/R6: the nap prediction line above the status list, the Sleep plan it opens, and the line
-/// following a sleep started and stopped from the quick-action bar.
+/// following a sleep started, marked night (SWF-71) and stopped from the quick-action bar.
 @MainActor
 final class SleepPredictionUITests: LocalUITestCase {
     func testLineOpensTheSleepPlanAndFollowsASleep() {
@@ -29,6 +29,14 @@ final class SleepPredictionUITests: LocalUITestCase {
         app.buttons["runningSleepRow"].tap()
         let stop = app.buttons["stopSleepButton"]
         XCTAssertTrue(stop.waitForExistence(timeout: 10), "R6: no sleep drawer")
+        // SWF-71: the Night sleep switch shows the nap, and a flip saves at once and moves the line.
+        let night = app.switches["nightSleepToggle"]
+        XCTAssertTrue(night.waitForExistence(timeout: 10), "N1: no Night sleep switch")
+        XCTAssertEqual(night.value as? String, "0", "N1: a 10:30 sleep isn't shown as a nap")
+        night.switches.firstMatch.tap()
+        expectation(for: NSPredicate(format: "value == '1'"), evaluatedWith: night)
+        waitForExpectations(timeout: 10)
+        predictionLine(app, contains: "Morning wake")
         stop.tap()
         predictionLine(app, contains: "Next nap")
     }

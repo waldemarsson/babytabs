@@ -61,6 +61,25 @@ public struct DiaperPayload: Codable, Sendable, Equatable {
     }
 }
 
+/// A parent's explicit night/nap call on a sleep; `nil` leaves it to `NightSleepRule` (SWF-71).
+public enum SleepKind: String, Codable, Sendable {
+    case nap, night
+}
+
+/// A sleep's `dataJSON`: `{}` until a parent marks it night or nap. An unknown `kind` (a newer
+/// client) or garbage decodes to `nil` through `LocalEventJSON.decode`, so the rule decides.
+public struct SleepPayload: Codable, Sendable, Equatable {
+    public var kind: SleepKind?
+
+    public init(kind: SleepKind? = nil) {
+        self.kind = kind
+    }
+
+    public static func kind(fromJSON json: String) -> SleepKind? {
+        LocalEventJSON.decode(SleepPayload.self, from: json)?.kind
+    }
+}
+
 public struct WeightPayload: Codable, Sendable, Equatable {
     public var grams: Int
 

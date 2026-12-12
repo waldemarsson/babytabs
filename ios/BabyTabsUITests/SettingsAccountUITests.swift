@@ -1,7 +1,8 @@
 import XCTest
 
 /// R8: Settings › Account (no email or log out; name and language survive a relaunch) and Babies
-/// add and remove, and Settings home's Reminders section (SWF-69).
+/// add and remove, Settings home's Reminders section (SWF-69) and "Follow device timezone", which
+/// survives the relaunch too (SWF-71).
 @MainActor
 final class SettingsAccountUITests: LocalUITestCase {
     func testNameAndLanguageSurviveRelaunchAndBabiesAddRemove() {
@@ -27,9 +28,20 @@ final class SettingsAccountUITests: LocalUITestCase {
         XCTAssertTrue(app.segmentedControls["reminderNapLeadPicker"].exists, "R8 reminders: no nap lead picker")
         XCTAssertTrue(app.datePickers["reminderVitaminDTime"].exists, "R8 reminders: no vitamin D time row")
 
-        // Relaunch without the -babytabs-locale override: Swedish and the new name persist.
+        // SWF-71: off by default with the Stockholm footer; on, the footer names this iPhone's zone.
+        let zoneToggle = app.switches["followDeviceTimeZoneToggle"]
+        scrollTo(zoneToggle, in: app)
+        XCTAssertEqual(zoneToggle.value as? String, "0", "T1: timezone switch missing or on")
+        let footer = app.staticTexts["timeZoneFooter"]
+        XCTAssertTrue(footer.label.contains("Stockholm"), "T1: \(footer.label)")
+        zoneToggle.switches.firstMatch.tap()
+        expectation(for: NSPredicate(format: "value == '1'"), evaluatedWith: zoneToggle)
+        waitForExpectations(timeout: 10)
+        XCTAssertTrue(footer.label.contains("iPhone"), "T1: footer didn't follow: \(footer.label)")
+
+        // Relaunch without the -babytabs-locale override: Swedish, the new name and the switch persist.
         app.terminate()
-        let relaunched = launch(locale: nil, mode: .keepStore)
+        let relaunched = launch(locale: nil, mode: .keepStore, followsDeviceTimeZone: nil)
         waitForHome(relaunched, baby: "Freja")
         openSettings(relaunched)
         XCTAssertEqual(relaunched.staticTexts["settingsIdentityName"].label, "Sam", "R8: name lost on relaunch")
@@ -51,5 +63,11 @@ final class SettingsAccountUITests: LocalUITestCase {
         relaunched.alerts.buttons["confirmRemoveBabyButton"].firstMatch.tap()
         XCTAssertTrue(relaunched.buttons["babyCard-Freja"].waitForExistence(timeout: 10))
         XCTAssertFalse(miloRow.exists, "R8: Milo not removed")
+
+        goBack(relaunched)
+        let relaunchedZone = relaunched.switches["followDeviceTimeZoneToggle"]
+        scrollTo(relaunchedZone, in: relaunched)
+        XCTAssertEqual(relaunchedZone.value as? String, "1", "T1: timezone switch lost on relaunch")
+        XCTAssertTrue(relaunched.staticTexts["timeZoneFooter"].label.contains("tidszon"), "T1: footer not following")
     }
 }

@@ -578,6 +578,7 @@ extension LocalStore {
             }
             if let newStart = patch.startTime { event.startTime = newStart }
             if let newEnd = patch.endTime { event.endTime = newEnd }
+            if let kind = patch.sleepKind { event.dataJSON = LocalEventJSON.encode(SleepPayload(kind: kind)) }
         case .weight:
             let current = LocalEventJSON.decode(WeightPayload.self, from: event.dataJSON) ?? WeightPayload(grams: 0)
             try validateWeightGrams(patch.grams ?? current.grams)
@@ -793,6 +794,7 @@ extension LocalStore {
     }
 
     private static func findIllegalField(for type: LocalEventType, patch: EventEditPatch) -> String? {
+        if type != .sleep, patch.sleepKind != nil { return "sleepKind" }
         switch type {
         case .diaper:
             if patch.startTime != nil { return "startTime" }

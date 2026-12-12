@@ -17,6 +17,7 @@ final class RunningSleepModel {
         var minutes: Int
         var startedAt: Date
         var endedAt: Date
+        var kind: SleepKind? = nil
     }
 
     private(set) var phase = Phase.loading
@@ -37,9 +38,9 @@ final class RunningSleepModel {
     /// The editor offers today and earlier. A later time today stays pickable so the future-start
     /// message can show, as the PWA's typed input allows.
     static func latestPickableStart(now: Date) -> Date {
-        var stockholm = Calendar(identifier: .gregorian)
-        stockholm.timeZone = TimeZone(identifier: AppTimeZone.id)!
-        let tomorrow = stockholm.date(byAdding: .day, value: 1, to: stockholm.startOfDay(for: now))!
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = AppTimeZone.current
+        let tomorrow = calendar.date(byAdding: .day, value: 1, to: calendar.startOfDay(for: now))!
         return tomorrow.addingTimeInterval(-1)
     }
 
@@ -51,9 +52,36 @@ final class RunningSleepModel {
             phase = .running(id: id, startedAt: start)
             savedNote = store.event(id: id)?.notes ?? ""
             note = savedNote
+            kind = store.event(id: id)?.sleepKind
         } else {
             phase = .gone
         }
+    }
+
+    /// The parent's night/nap call on the running sleep; `nil` = automatic (SWF-71).
+    private(set) var kind: SleepKind?
+
+    /// The Night sleep switch: the effective call, as Today's line shows it.
+    func isNight(now: Date) -> Bool {
+        guard case .running(_, let start) = phase else { return false }
+        let predicted = store.sleepPrediction?.state
+        return NightSleepRule.effectiveKind(start: start, end: max(start, now), kind: kind, predicted: predicted)
+            == .night
+    }
+
+    /// Flipping the switch saves an explicit call at once (D1); Today's prediction and totals follow.
+    func setNight(_ isNight: Bool) async {
+        guard case .running(let id, _) = phase, !pending else { return }
+        pending = true
+        error = nil
+        do throws(FlowError) {
+            let updated = try await store.session.editEvent(eventId: id, EventEdit(sleepKind: isNight ? .night : .nap))
+            kind = updated.sleepKind
+        } catch {
+            self.error = error
+        }
+        pending = false
+        await store.refresh()
     }
 
     /// The running sleep's note, editable while it runs; saved on submit and before Stop.
@@ -138,7 +166,8 @@ final class RunningSleepModel {
             let stopped = try await store.session.stopSleep(eventId: id)
             store.clearTileError()
             if case .sleep(let minutes, _) = stopped.detail, let end = stopped.endTime {
-                phase = .saved(SavedSleep(minutes: minutes, startedAt: stopped.startTime, endedAt: end))
+                phase = .saved(
+                    SavedSleep(minutes: minutes, startedAt: stopped.startTime, endedAt: end, kind: stopped.sleepKind))
             } else {
                 phase = .gone
             }

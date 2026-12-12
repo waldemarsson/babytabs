@@ -113,3 +113,25 @@ private func ids(_ rows: [DevelopmentRow]) -> [String] { rows.map(\.id) }
         #expect(card(64)?.leap?.number == 2)
     }
 }
+
+/// SWF-71 AC6: the Sleep plan's leap note.
+@Suite struct SleepPlanLeapNoteTests {
+    private func note(_ days: Int, marks: [Int: LeapMark] = [:], tracking: Bool = true) -> SleepPlanLeapNote? {
+        SleepPlanLeapNote(
+            DevelopmentCardContent(
+                birthDate: origin, dueDate: nil, marks: marks, today: day(days), trackDevelopment: tracking))
+    }
+
+    @Test func anOngoingLeapIsUnderWay() { #expect(note(130) == .underWay(leap: 4)) }
+    @Test func aLeapWithinTwoWeeksStartsInDays() { #expect(note(170) == .startsIn(leap: 5, days: 12)) }
+    @Test func aLeapFurtherOutHasNoNote() { #expect(note(160) == nil) }
+    @Test func aPastLeapHasNoNote() { #expect(note(155) == nil) }
+    @Test func aLeapMarkedCompletedHasNoNote() { #expect(note(130, marks: [4: .completed]) == nil) }
+    @Test func aLeapMarkedInProgressIsUnderWay() { #expect(note(155, marks: [4: .inProgress]) == .underWay(leap: 4)) }
+    @Test func trackingOffHasNoNote() { #expect(note(130, tracking: false) == nil) }
+    @Test func aDueDateCountsFromIt() {
+        let card = DevelopmentCardContent(
+            birthDate: day(-14), dueDate: origin, marks: [:], today: day(130), trackDevelopment: true)
+        #expect(SleepPlanLeapNote(card) == .underWay(leap: 4))
+    }
+}

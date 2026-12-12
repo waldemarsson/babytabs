@@ -77,7 +77,7 @@ enum LocalSeed {
         func at(_ day: String, _ minutes: Int) -> Date? {
             guard let (start, _) = try? AppTimeZone.dayRange(day) else { return nil }
             var calendar = Calendar(identifier: .gregorian)
-            calendar.timeZone = TimeZone(identifier: AppTimeZone.id)!
+            calendar.timeZone = AppTimeZone.current
             return calendar.date(bySettingHour: minutes / 60, minute: minutes % 60, second: 0, of: start)
         }
         func sleep(_ day: String, _ from: Int, _ to: Int?) {

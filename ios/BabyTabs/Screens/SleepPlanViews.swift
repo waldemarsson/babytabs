@@ -7,6 +7,8 @@ struct SleepPlanSheet: View {
     let format: TodayFormat
     /// Today's sleep so far, from the Today screen; its night/nap split shows once there is any.
     var todaySleep: DailyTotals?
+    /// A leap under way or close, while development is tracked (SWF-71).
+    var leapNote: SleepPlanLeapNote?
     let done: () -> Void
 
     var body: some View {
@@ -35,6 +37,24 @@ struct SleepPlanSheet: View {
                 .padding(.horizontal, 12)
                 .accessibilityElement(children: .combine)
                 .accessibilityIdentifier("sleepPlanTodaySplit")
+            }
+
+            if let leapNote {
+                HStack(alignment: .top, spacing: 10) {
+                    Image(systemName: "sparkles")
+                        .font(.footnote)
+                        .foregroundStyle(Theme.Colors.sage)
+                        .accessibilityHidden(true)
+                    Text(verbatim: format.sleepPlanLeapNote(leapNote))
+                        .font(Theme.Fonts.meta)
+                        .foregroundStyle(Theme.Colors.textSecondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                .padding(12)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .background(Theme.Colors.sage.opacity(0.1), in: .rect(cornerRadius: 14))
+                .accessibilityElement(children: .combine)
+                .accessibilityIdentifier("sleepPlanLeapNote")
             }
 
             HStack(spacing: 0) {

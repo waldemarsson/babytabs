@@ -81,6 +81,32 @@ struct EventEditTests {
         #expect(model.error != nil)
     }
 
+    /// SWF-71 AC4: Edit sleep's Night toggle saves the call; Today's totals follow.
+    @Test func editSleepMarksItNight() async throws {
+        let env = try LocalTestEnv(now: { baseNow })
+        let baby = try env.seedBaby(birthDate: "2026-06-01")
+        // 06:00–07:00 Stockholm: a nap by the rule.
+        let created = try env.store.logCompletedSleep(
+            babyId: baby.id, startTime: APIDate.parse("2026-07-30T04:00:00Z")!,
+            endTime: APIDate.parse("2026-07-30T05:00:00Z")!, notes: nil)
+        let todayStore = TodayStore(session: env.session, defaults: env.defaults, clock: { baseNow })
+        await todayStore.start()
+        guard case .loaded(let before) = todayStore.content else { throw CancellationError() }
+        #expect(TodayRules.buildDailyTotals(before.events, now: baseNow, fetchedAt: baseNow).napCount == 1)
+
+        var draft = try #require(EventDraft(created))
+        #expect(draft.sleepKind == nil && !draft.canSave)
+        draft.sleepKind = .night
+        #expect(draft.edit == EventEdit(sleepKind: .night))
+        let model = EventEditModel(store: todayStore, draft: draft)
+        await model.save()
+        #expect(model.error == nil)
+        #expect(todayStore.event(id: created.id)?.sleepKind == .night)
+        guard case .loaded(let after) = todayStore.content else { throw CancellationError() }
+        let totals = TodayRules.buildDailyTotals(after.events, now: baseNow, fetchedAt: baseNow)
+        #expect(totals.napCount == 0 && totals.nightMinutes == 60)
+    }
+
     @Test func vitaminDAndActiveSessionsHaveNoEditDraft() {
         let vitD = EventResponse(id: "1", startTime: baseNow, endTime: baseNow, detail: .vitaminD(drops: 5))
         let activeSleep = EventResponse(

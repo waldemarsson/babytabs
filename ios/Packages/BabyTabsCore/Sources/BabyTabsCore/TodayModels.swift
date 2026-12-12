@@ -163,6 +163,8 @@ public struct EventResponse: Decodable, Sendable, Equatable {
     public var notes: String? = nil
     /// A breastfeed's segments, oldest first, read from its `detail`; `nil` for the other kinds.
     public var segments: [BreastSegment]? = nil
+    /// A sleep's explicit night/nap call from its `dataJSON` (SWF-71); `nil` = automatic.
+    public var sleepKind: SleepKind? = nil
 
     /// Discriminated by `kind`; breastfeed `segments` are lifted to `EventResponse.segments`.
     public enum Detail: Decodable, Sendable, Equatable {
@@ -207,7 +209,7 @@ public struct EventResponse: Decodable, Sendable, Equatable {
 
     public init(
         id: String, startTime: Date, endTime: Date? = nil, detail: Detail, loggedByName: String? = nil,
-        dayMinutes: Int? = nil, notes: String? = nil, segments: [BreastSegment]? = nil
+        dayMinutes: Int? = nil, notes: String? = nil, segments: [BreastSegment]? = nil, sleepKind: SleepKind? = nil
     ) {
         self.id = id
         self.startTime = startTime
@@ -217,6 +219,7 @@ public struct EventResponse: Decodable, Sendable, Equatable {
         self.dayMinutes = dayMinutes
         self.notes = notes
         self.segments = segments
+        self.sleepKind = sleepKind
     }
 }
 

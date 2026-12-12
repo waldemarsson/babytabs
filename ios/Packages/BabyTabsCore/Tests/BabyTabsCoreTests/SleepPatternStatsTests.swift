@@ -41,6 +41,21 @@ import Testing
         #expect(day(s, "2026-12-05").napMinutes == 0)
     }
 
+    /// SWF-71 AC5: a 20:00–21:30 sleep marked night is night in the charts; unmarked, a nap.
+    @Test func aMarkedEveningNightCountsAsNight() {
+        let marked = SleepInterval(
+            start: F.at("2026-12-03", "20:00"), end: F.at("2026-12-03", "21:30"), kind: .night)
+        let s = stats([marked, F.sleep("2026-12-03", "22:00", "30:00")])
+        #expect(day(s, "2026-12-03").nightMinutes == 90 + 120)
+        #expect(day(s, "2026-12-03").napCount == 0)
+        #expect(day(s, "2026-12-03").blocks.first == Block(startHour: 20, endHour: 21.5, isNight: true))
+        // One night of two pieces: the marked sleep opens it, at 20:00.
+        #expect(s.summary?.nights?.count == 1)
+        #expect(s.summary?.nights?.medianBedtimeMinute == 20 * 60)
+        let unmarked = stats([F.sleep("2026-12-03", "20:00", "21:30")])
+        #expect(day(unmarked, "2026-12-03").napMinutes == 90 && day(unmarked, "2026-12-03").nightMinutes == 0)
+    }
+
     @Test func runningSleepIsNeitherDrawnNorCounted() {
         let s = stats([F.sleep("2026-12-05", "13:00", nil)])
         #expect(day(s, "2026-12-05").blocks.isEmpty)

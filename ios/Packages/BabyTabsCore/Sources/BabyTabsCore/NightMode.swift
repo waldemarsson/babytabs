@@ -21,10 +21,10 @@ public struct NightModeSettings: Equatable, Sendable {
     }
 
     /// Whether the dim palette shows at `now`.
-    public func isActive(at now: Date) -> Bool {
+    public func isActive(at now: Date, zone: TimeZone = AppTimeZone.current) -> Bool {
         if manual { return true }
         guard scheduled, fromMinute != toMinute else { return false }
-        let minute = Int(SleepPredictionEngine.minuteOfDay(SleepPredictionEngine.hours(now)))
+        let minute = Int(SleepPredictionEngine.minuteOfDay(SleepPredictionEngine.hours(now), in: zone))
         return fromMinute < toMinute
             ? minute >= fromMinute && minute < toMinute
             : minute >= fromMinute || minute < toMinute

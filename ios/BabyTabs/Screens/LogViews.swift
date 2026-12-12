@@ -164,7 +164,8 @@ struct RunningSleepView: View {
             case .saved(let saved):
                 SavedConfirmationView(
                     title: Text(
-                        verbatim: format.savedSleepTitle(startedAt: saved.startedAt, endedAt: saved.endedAt)),
+                        verbatim: format.savedSleepTitle(
+                            startedAt: saved.startedAt, endedAt: saved.endedAt, kind: saved.kind)),
                     subtitle: format.savedSleep(
                         minutes: saved.minutes, startedAt: saved.startedAt, endedAt: saved.endedAt),
                     tint: palette.tint(.sleep),
@@ -206,6 +207,14 @@ struct RunningSleepView: View {
                     startRow(startedAt)
                     Divider().overlay(palette.divider)
                     noteRow
+                    Divider().overlay(palette.divider)
+                    NightSleepToggle(
+                        isOn: Binding(
+                            get: { model.isNight(now: now) }, set: { on in Task { await model.setNight(on) } })
+                    )
+                    .disabled(model.pending)
+                    .padding(.horizontal, 12)
+                    .padding(.vertical, 8)
                 }
                 .background(palette.surface, in: .rect(cornerRadius: 16))
             } else {
@@ -335,7 +344,7 @@ struct RunningSleepView: View {
             .labelsHidden()
             .frame(maxWidth: .infinity)
             // Clock times are Stockholm's everywhere in the app.
-            .environment(\.timeZone, TimeZone(identifier: AppTimeZone.id)!)
+            .environment(\.timeZone, AppTimeZone.current)
             .disabled(model.pending)
             .accessibilityIdentifier("startTimePicker")
             HStack(spacing: 16) {
@@ -442,7 +451,7 @@ struct PastSleepView: View {
         .datePickerStyle(.compact)
         // Clock times are Stockholm's, on a 24-hour clock, everywhere in the app.
         .environment(\.locale, Locale(identifier: format.language == "sv" ? "sv_SE" : "en_GB"))
-        .environment(\.timeZone, TimeZone(identifier: AppTimeZone.id)!)
+        .environment(\.timeZone, AppTimeZone.current)
         .disabled(model.pending)
         .padding(.horizontal, 12)
         .padding(.vertical, 6)
@@ -751,5 +760,34 @@ struct DiaperGlyph: View {
             }
         case .empty: Circle().strokeBorder(Theme.Colors.textDisabled, lineWidth: 2).padding(3)
         }
+    }
+}
+
+/// "Night sleep": a parent's night/nap call on a sleep (SWF-71), on the running-sleep drawer and on
+/// Edit sleep. Reads `\.palette`, so it dims with Ultra-Dim Night Mode.
+struct NightSleepToggle: View {
+    @Environment(\.palette) private var palette
+    @Binding var isOn: Bool
+
+    var body: some View {
+        Toggle(isOn: $isOn) {
+            HStack(spacing: 10) {
+                Image(systemName: "moon.stars")
+                    .font(.subheadline)
+                    .foregroundStyle(palette.tint(.sleep))
+                    .frame(width: 22)
+                    .accessibilityHidden(true)
+                VStack(alignment: .leading, spacing: 1) {
+                    Text("Night sleep")
+                        .font(Theme.Fonts.secondary.weight(.semibold))
+                        .foregroundStyle(palette.textPrimary)
+                    Text("Counts toward the night, not a nap")
+                        .font(Theme.Fonts.caption)
+                        .foregroundStyle(palette.textSecondary)
+                }
+            }
+        }
+        .tint(palette.tint(.sleep))
+        .accessibilityIdentifier("nightSleepToggle")
     }
 }

@@ -72,7 +72,8 @@ The UI tests (`ios/BabyTabsUITests/`, `ios/BabyTabsScreenshotTests/`, sharing
 `-parallel-testing-enabled NO` runs them serially on the destination simulator, as CI does; with
 parallel clones a UI test's app launch can time out. When several simulators share a name, use
 `id=<UDID>` (from `xcrun simctl list devices`) instead of `name=…`. Every plan sets
-`TZ=Pacific/Auckland`, so a test that reads the device zone instead of `Europe/Stockholm` fails.
+`TZ=Pacific/Auckland`, so a test that reads the device zone instead of `AppTimeZone.current`
+(`Europe/Stockholm` unless *Follow device timezone* is on) fails.
 Run the screenshot plan without `TEST_RUNNER_BABYTABS_SKIP_SCREENSHOTS=1` in the shell, or it
 captures nothing. CI's `ios` job runs `BabyTabsUnit` when a pull request touches `ios/` or
 `ci.yml`, and `BabyTabsCI` when it touches files the smoke UI tests can see (gates in

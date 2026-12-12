@@ -78,6 +78,21 @@ final class TodayStore {
         await refresh()
     }
 
+    /// Today's 1 Hz tick: once the clock passes the moment the prediction's answer changes on its
+    /// own (`recomputeAt`), re-runs only the prediction, once per boundary (SWF-71).
+    func recomputePredictionIfDue() async {
+        let now = clock()
+        guard let due = sleepPrediction?.recomputeAt, now > due, due != lastRecomputeBoundary,
+            let baby = selectedBaby
+        else { return }
+        // Only once per boundary: a re-run that lands on the same boundary must not loop.
+        lastRecomputeBoundary = due
+        let mine = generation
+        let prediction = await predictSleep(baby: baby, at: now)
+        guard mine == generation else { return }
+        sleepPrediction = prediction
+    }
+
     func showPreviousDay() async {
         guard let previous = try? AppTimeZone.previousDateString(selectedDate) else { return }
         followsToday = false
@@ -245,6 +260,7 @@ final class TodayStore {
     @ObservationIgnored private var startedBreastSession: BreastSession?
     @ObservationIgnored private var generation = 0
     @ObservationIgnored private var lastFetchedAt: Date?
+    @ObservationIgnored private var lastRecomputeBoundary: Date?
 
     /// Only the newest call applies its result: a day or baby switch made while an older request is
     /// in flight wins, so two days' data never mix.

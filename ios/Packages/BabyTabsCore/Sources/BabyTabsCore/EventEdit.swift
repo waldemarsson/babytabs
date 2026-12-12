@@ -13,11 +13,13 @@ public struct EventEditPatch: Sendable, Equatable {
     public var measuredOn: String? = nil
     public var grams: Int? = nil
     public var segments: [BreastSegment]? = nil
+    /// A sleep's explicit night/nap call (SWF-71); stored in its `dataJSON`.
+    public var sleepKind: SleepKind? = nil
 
     public init(
         startTime: Date? = nil, endTime: Date? = nil, notes: String? = nil, pee: Bool? = nil, poop: Bool? = nil,
         diaperSize: DiaperSize? = nil, amountMl: Int? = nil, measuredOn: String? = nil, grams: Int? = nil,
-        segments: [BreastSegment]? = nil
+        segments: [BreastSegment]? = nil, sleepKind: SleepKind? = nil
     ) {
         self.startTime = startTime
         self.endTime = endTime
@@ -29,6 +31,7 @@ public struct EventEditPatch: Sendable, Equatable {
         self.measuredOn = measuredOn
         self.grams = grams
         self.segments = segments
+        self.sleepKind = sleepKind
     }
 }
 
@@ -44,6 +47,8 @@ public struct EventEdit: Encodable, Equatable, Sendable {
     public var amountMl: Int?
     /// Replaces a completed breastfeed's segments wholesale.
     public var segments: [BreastSegment]?
+    /// Marks a sleep night or nap (SWF-71).
+    public var sleepKind: SleepKind?
 
     public var isEmpty: Bool { self == EventEdit() }
 
@@ -56,13 +61,14 @@ public struct EventEdit: Encodable, Equatable, Sendable {
             poop: poop,
             diaperSize: size,
             amountMl: amountMl,
-            segments: segments
+            segments: segments,
+            sleepKind: sleepKind
         )
     }
 
     public init(
         startTime: Date? = nil, endTime: Date? = nil, notes: String? = nil, pee: Bool? = nil, poop: Bool? = nil,
-        size: DiaperSize? = nil, amountMl: Int? = nil, segments: [BreastSegment]? = nil
+        size: DiaperSize? = nil, amountMl: Int? = nil, segments: [BreastSegment]? = nil, sleepKind: SleepKind? = nil
     ) {
         self.startTime = startTime
         self.endTime = endTime
@@ -72,6 +78,7 @@ public struct EventEdit: Encodable, Equatable, Sendable {
         self.size = size
         self.amountMl = amountMl
         self.segments = segments
+        self.sleepKind = sleepKind
     }
 }
 
@@ -93,6 +100,8 @@ public struct EventDraft: Equatable, Identifiable, Sendable {
     private let initialFields: Fields
     public var fields: Fields
     public var note: String
+    /// A sleep's night/nap call; starts as stored (`nil` = automatic).
+    public var sleepKind: SleepKind?
 
     public var id: String { original.id }
 
@@ -118,6 +127,7 @@ public struct EventDraft: Equatable, Identifiable, Sendable {
         original = event
         initialFields = fields
         note = event.notes ?? ""
+        sleepKind = event.sleepKind
     }
 
     /// The breastfeed rule the rows break; `nil` for the other kinds.
@@ -149,6 +159,7 @@ public struct EventDraft: Equatable, Identifiable, Sendable {
         case (.sleep(let start, let end), .sleep(let initialStart, let initialEnd)):
             if start != initialStart { edit.startTime = start }
             if end != initialEnd { edit.endTime = end }
+            if sleepKind != original.sleepKind { edit.sleepKind = sleepKind }
         case (.breastfeed(let rows), .breastfeed(let initialRows)):
             guard BreastfeedSegments.validate(rows) == nil else { return nil }
             // The list is replaced wholesale, and only when it changed.

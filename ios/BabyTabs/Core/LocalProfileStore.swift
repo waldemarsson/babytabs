@@ -18,11 +18,16 @@ final class LocalProfileStore {
     static let reminderBedtimeKey = "babytabs-reminder-bedtime"
     static let reminderVitaminDKey = "babytabs-reminder-vitamind"
     static let reminderVitaminDMinuteKey = "babytabs-reminder-vitamind-minute"
+    static let followDeviceTimeZoneKey = "babytabs-follow-device-timezone"
 
     private(set) var name: String?
     private(set) var showsNapPrediction: Bool
     private(set) var nightMode: NightModeSettings
     private(set) var reminders: ReminderSettings
+    /// "Follow device timezone" (SWF-71): days and clock times in this iPhone's zone, not Stockholm.
+    private(set) var followsDeviceTimeZone: Bool
+    /// The time-zone switch changed: the app zone, Today and reminders follow.
+    @ObservationIgnored var onTimeZoneChange: () -> Void = {}
     /// A reminder setting or the nap prediction switch changed: reminders reschedule.
     @ObservationIgnored var onReminderInputsChange: () -> Void = {}
     let language: LanguageSetting
@@ -33,6 +38,7 @@ final class LocalProfileStore {
         self.language = LanguageSetting(defaults: defaults)
         self.name = Self.normalizedName(defaults.string(forKey: Self.nameStorageKey))
         self.showsNapPrediction = defaults.object(forKey: Self.napPredictionStorageKey) as? Bool ?? true
+        self.followsDeviceTimeZone = defaults.bool(forKey: Self.followDeviceTimeZoneKey)
         self.nightMode = NightModeSettings(
             manual: defaults.bool(forKey: Self.nightModeStorageKey),
             scheduled: defaults.bool(forKey: Self.nightModeScheduleStorageKey),
@@ -67,6 +73,12 @@ final class LocalProfileStore {
         defaults.set(settings.scheduled, forKey: Self.nightModeScheduleStorageKey)
         defaults.set(settings.fromMinute, forKey: Self.nightModeFromStorageKey)
         defaults.set(settings.toMinute, forKey: Self.nightModeToStorageKey)
+    }
+
+    func setFollowsDeviceTimeZone(_ follows: Bool) {
+        followsDeviceTimeZone = follows
+        defaults.set(follows, forKey: Self.followDeviceTimeZoneKey)
+        onTimeZoneChange()
     }
 
     func setShowsNapPrediction(_ shows: Bool) {
