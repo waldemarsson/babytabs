@@ -158,6 +158,10 @@ private let fourNapDays = [("08:15", "09:00"), ("10:45", "11:45"), ("13:30", "14
                 }.filter { $0.end! <= now }
                 let p = predict(history + todays, at: now, birthDate: born, .init(napCount: n))
                 guard p.state == .awake, !naps(p).isEmpty else { continue }
+                // No count fits at all: the engine's own plan, flagged adjusted.
+                if p.napCountAdjusted, naps(p) == naps(predict(history + todays, at: now, birthDate: born)) {
+                    continue
+                }
                 let lastWake = todays.last?.end ?? F.at(today, "06:30")
                 for w in wakeWindows(p, from: lastWake) {
                     #expect(
@@ -165,6 +169,20 @@ private let fourNapDays = [("08:15", "09:00"), ("10:45", "11:45"), ("13:30", "14
                         "N \(n) at \(time), born \(born): \(w) h vs prior \(prior) h")
                 }
             }
+        }
+    }
+
+    @Test("N above auto mid-afternoon never plans a nap before now (review M1)", arguments: ["13:00", "13:30"])
+    func neverInThePast(time: String) throws {
+        let sleeps = F.regularDays(before: today, count: 21) + [F.sleep(today, "09:00", "10:15")]
+        let now = F.at(today, time)
+        let p = predict(sleeps, at: now, .init(napCount: 4))
+        #expect(p.noSleepSince == nil)
+        let next = try #require(p.nextNap)
+        #expect(next.pointEstimate >= now, "\(next.pointEstimate)")
+        let prior = SleepAgePrior.forAge(days: ageDays(birth)).wakeWindowHours
+        for w in wakeWindows(p, from: F.at(today, "10:15")) {
+            #expect(w >= 0.67 * prior - 1.0 / 60 && w <= 1.5 * prior + 1.0 / 60, "\(w) h vs prior \(prior) h")
         }
     }
 

@@ -923,7 +923,8 @@ public enum SleepPredictionEngine {
 
         /// Exactly `count` naps before bedtime: the model's own wake windows and nap lengths, all
         /// windows stretched by one factor so bedtime lands as near its target as the clamp
-        /// allows. `nil` when no factor keeps every window within 0.67×–1.5× the age prior (D3).
+        /// allows and the first nap isn't before now. `nil` when no factor keeps every window
+        /// within 0.67×–1.5× the age prior (D3).
         private func fixedPlan(from context: Context, naps count: Int) -> Plan? {
             var windows: [Double] = []
             var lengths: [(p25: Double, median: Double, p75: Double)] = []
@@ -947,6 +948,9 @@ public enum SleepPredictionEngine {
                 lo = max(lo, Self.minWakeFactor * prior.wakeWindowHours / w)
                 hi = min(hi, Self.maxWakeFactor * prior.wakeWindowHours / w)
             }
+            // The naps still ahead: the first one never lands before now (a shorter-window plan
+            // picked mid-afternoon would otherwise start overdue).
+            if count > 0 { lo = max(lo, (history.now - context.wakeStart) / windows[0]) }
             guard lo <= hi else { return nil }
             let k = min(hi, max(lo, (target - fixed) / awake))
             var naps: [PredictedNap] = []
