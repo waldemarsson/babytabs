@@ -2081,6 +2081,22 @@
         }
       }
     },
+    "Counts toward the night, not a nap": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Counts toward the night, not a nap"
+          }
+        },
+        "sv": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Räknas till natten, inte som tupplur"
+          }
+        }
+      }
+    },
     "Create a new household": {
       "localizations": {
         "en": {
@@ -4061,6 +4077,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "Natt och tupplurar per dygn"
+          }
+        }
+      }
+    },
+    "Night sleep": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Night sleep"
+          }
+        },
+        "sv": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nattsömn"
           }
         }
       }

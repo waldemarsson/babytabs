@@ -112,6 +112,13 @@ struct EditEventSheet: View {
                 TimeField(label: "End time", value: end, identifier: "editEndPicker") {
                     model.draft.fields = .sleep(start: start, end: $0)
                 }
+                NightSleepToggle(
+                    isOn: Binding(
+                        get: {
+                            NightSleepRule.effectiveKind(start: start, end: end, kind: model.draft.sleepKind) == .night
+                        },
+                        set: { model.draft.sleepKind = $0 ? .night : .nap }
+                    ))
             }
         case .breastfeed(let rows):
             SegmentEditor(rows: rows, error: model.draft.segmentError, format: format) {

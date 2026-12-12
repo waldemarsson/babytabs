@@ -136,3 +136,35 @@ import Testing
         #expect(TodayRules.timelineEvent(response).sleepKind == .night)
     }
 }
+
+/// SWF-71 AC4: what the Night sleep switch shows.
+@Suite struct EffectiveSleepKindTests {
+    private typealias F = SleepFixture
+    private let day = "2026-11-20"
+
+    @Test func theParentsCallWins() {
+        #expect(
+            NightSleepRule.effectiveKind(
+                start: F.at(day, "13:00"), end: F.at(day, "14:00"), kind: .night, predicted: .asleep) == .night)
+        #expect(
+            NightSleepRule.effectiveKind(
+                start: F.at(day, "22:30"), end: F.at(day, "23:00"), kind: .nap, predicted: .nightSleep) == .nap)
+    }
+
+    @Test func aRunningSleepFollowsThePrediction() {
+        #expect(
+            NightSleepRule.effectiveKind(
+                start: F.at(day, "19:30"), end: F.at(day, "19:45"), kind: nil, predicted: .nightSleep) == .night)
+        #expect(
+            NightSleepRule.effectiveKind(
+                start: F.at(day, "22:30"), end: F.at(day, "22:45"), kind: nil, predicted: .asleep) == .nap)
+    }
+
+    @Test func otherwiseTheRuleDecides() {
+        #expect(NightSleepRule.effectiveKind(start: F.at(day, "21:00"), end: F.at(day, "23:00"), kind: nil) == .night)
+        #expect(NightSleepRule.effectiveKind(start: F.at(day, "13:00"), end: F.at(day, "14:00"), kind: nil) == .nap)
+        #expect(
+            NightSleepRule.effectiveKind(
+                start: F.at(day, "21:00"), end: F.at(day, "23:00"), kind: nil, predicted: .insufficientData) == .night)
+    }
+}

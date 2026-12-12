@@ -9,6 +9,19 @@ public enum NightSleepRule {
         nightOnset(start: SleepPredictionEngine.hours(start), end: SleepPredictionEngine.hours(end), kind: kind) != nil
     }
 
+    /// What the Night sleep switch shows (SWF-71): the parent's call, else for a running sleep the
+    /// prediction's (`predicted`, what Today's line says), else the rule on `start`…`end`.
+    public static func effectiveKind(
+        start: Date, end: Date, kind: SleepKind?, predicted: SleepPredictionState? = nil
+    ) -> SleepKind {
+        if let kind { return kind }
+        switch predicted {
+        case .nightSleep: return .night
+        case .asleep: return .nap
+        default: return isNight(start: start, end: end) ? .night : .nap
+        }
+    }
+
     /// The 22:00 (engine hours) opening the night the sleep overlaps, or nil for a nap. The engine
     /// groups a night's pieces by it. A sleep marked night outside 22:00–05:00 joins the night that
     /// opens on the evening it started in (before noon: the evening before); one marked nap never

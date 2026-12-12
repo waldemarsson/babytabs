@@ -52,9 +52,36 @@ final class RunningSleepModel {
             phase = .running(id: id, startedAt: start)
             savedNote = store.event(id: id)?.notes ?? ""
             note = savedNote
+            kind = store.event(id: id)?.sleepKind
         } else {
             phase = .gone
         }
+    }
+
+    /// The parent's night/nap call on the running sleep; `nil` = automatic (SWF-71).
+    private(set) var kind: SleepKind?
+
+    /// The Night sleep switch: the effective call, as Today's line shows it.
+    func isNight(now: Date) -> Bool {
+        guard case .running(_, let start) = phase else { return false }
+        let predicted = store.sleepPrediction?.state
+        return NightSleepRule.effectiveKind(start: start, end: max(start, now), kind: kind, predicted: predicted)
+            == .night
+    }
+
+    /// Flipping the switch saves an explicit call at once (D1); Today's prediction and totals follow.
+    func setNight(_ isNight: Bool) async {
+        guard case .running(let id, _) = phase, !pending else { return }
+        pending = true
+        error = nil
+        do throws(FlowError) {
+            let updated = try await store.session.editEvent(eventId: id, EventEdit(sleepKind: isNight ? .night : .nap))
+            kind = updated.sleepKind
+        } catch {
+            self.error = error
+        }
+        pending = false
+        await store.refresh()
     }
 
     /// The running sleep's note, editable while it runs; saved on submit and before Stop.
