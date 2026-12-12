@@ -467,14 +467,15 @@ private func assertSane(_ p: SleepPrediction) {
     @Test(
         "walk-forward MAE beats the static age prior and matches slot EWMA",
         arguments: [
-            ("steady", SyntheticBaby.Profile(seed: 11, firstWake: (125, 135))),
-            ("transition", SyntheticBaby.Profile(seed: 23, firstWake: (110, 170), wakeGrowthPerNap: 30)),
+            ("steady", SyntheticBaby.Profile(seed: 11, firstWake: (125, 135)), 14.5),
+            ("transition", SyntheticBaby.Profile(seed: 23, firstWake: (110, 170), wakeGrowthPerNap: 30), 15.5),
             (
                 "disrupted",
-                SyntheticBaby.Profile(seed: 37, firstWake: (120, 140), singleCycleShare: 0.5, disruptedDayShare: 0.3)
+                SyntheticBaby.Profile(seed: 37, firstWake: (120, 140), singleCycleShare: 0.5, disruptedDayShare: 0.3),
+                23.6
             ),
         ])
-    func walkForward(name: String, profile: SyntheticBaby.Profile) {
+    func walkForward(name: String, profile: SyntheticBaby.Profile, ceiling: Double) {
         let sleeps = SyntheticBaby.generate(profile, lastDay: today)
         let r = NapBacktest.run(
             sleeps: sleeps, birthDate: birth, dueDate: nil, evaluateLastDays: 30, now: F.at(today, "00:00"))
@@ -485,5 +486,7 @@ private func assertSane(_ p: SleepPrediction) {
         #expect(r.count >= 60)
         #expect(r.engine < r.staticPrior)
         if name != "steady" { #expect(r.engine <= r.slotEWMA + 1) }
+        // SWF-71: the infant decay ratio's gain (adult 4.2/18.2: 14.8, 16.4, 23.7 min) stays.
+        #expect(r.engine <= ceiling, "\(name) MAE \(r.engine)")
     }
 }

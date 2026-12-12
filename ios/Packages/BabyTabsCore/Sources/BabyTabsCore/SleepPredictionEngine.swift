@@ -162,8 +162,9 @@ public struct SleepAgePrior: Sendable, Equatable {
 /// 1984; infants: Jenni & LeBourgeois 2006) fitted to this baby's own logs.
 ///
 /// Sleep pressure S rises toward 1 while awake (time constant τw) and decays toward 0 while asleep
-/// (τs = τw · 4.2/18.2, the adult rise/decay ratio of Daan et al. 1984). The baby is predicted to
-/// fall asleep when S reaches a circadian threshold that climbs through the day. Because S is
+/// (τs = τw / 6, faster than the adult 4.2/18.2 of Daan et al. 1984; see `Model.decayRatio`).
+/// The baby is predicted to fall asleep when S reaches a circadian threshold that climbs through
+/// the day. Because S is
 /// integrated over the sleeps actually logged, a short nap leaves more pressure and brings the next
 /// nap forward, and a long one pushes it back. τw, the threshold and its slope, and a drift term
 /// for growing wake windows are fitted by robust weighted least squares (14-day half-life) with
@@ -541,7 +542,11 @@ public enum SleepPredictionEngine {
     // MARK: Model
 
     struct Model {
-        static let decayRatio = 4.2 / 18.2
+        /// τs/τw. The adult ratio 4.2/18.2 (Daan et al. 1984) left too much pressure after naps: on the
+        /// walk-forward backtest, ratios 0.15–0.18 beat it on every profile and 1/6 sits mid-plateau
+        /// (SWF-71: MAE steady 14.8 → 14.1, transition 16.4 → 14.9, disrupted 23.7 → 23.4, JSON
+        /// fixture 16.3 → 15.2 min). Infants discharge sleep pressure fast (Jenni & LeBourgeois 2006).
+        static let decayRatio = 1.0 / 6
 
         var logTauW: Double
         var h0: Double
