@@ -19,6 +19,18 @@ private let nap = PredictedNap(
         #expect(en.timeWindow(at("10:15"), at("10:15")) == "10:15")
     }
 
+    @Test("the leap note names the leap, under way or days away (SWF-71 AC6)")
+    func leapNote() {
+        let tail = " Naps are often shorter for a while; the plan follows what you log."
+        #expect(en.sleepPlanLeapNote(.underWay(leap: 4)) == "Leap 4 is under way." + tail)
+        #expect(en.sleepPlanLeapNote(.startsIn(leap: 5, days: 12)) == "Leap 5 starts in about 12 days." + tail)
+        #expect(en.sleepPlanLeapNote(.startsIn(leap: 5, days: 1)) == "Leap 5 starts tomorrow." + tail)
+        let svTail = " Tupplurarna blir ofta kortare ett tag; planen följer det du loggar."
+        #expect(sv.sleepPlanLeapNote(.underWay(leap: 4)) == "Språng 4 pågår." + svTail)
+        #expect(sv.sleepPlanLeapNote(.startsIn(leap: 5, days: 12)) == "Språng 5 börjar om cirka 12 dagar." + svTail)
+        #expect(sv.sleepPlanLeapNote(.startsIn(leap: 5, days: 1)) == "Språng 5 börjar i morgon." + svTail)
+    }
+
     @Test("nap length is the P25–P75 range")
     func length() {
         #expect(en.napLength(nap) == "45 min–1h 25m")

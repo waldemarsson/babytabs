@@ -577,6 +577,20 @@ nonisolated struct TodayFormat: Sendable {
     }
 
     /// The Sleep plan's "Today so far" value: the Sleep row's meta, or nil before any sleep today.
+    /// The Sleep plan's leap note (SWF-71 AC6, D5).
+    func sleepPlanLeapNote(_ note: SleepPlanLeapNote) -> String {
+        switch note {
+        case .underWay(let leap):
+            t("Leap \(leap) is under way. Naps are often shorter for a while; the plan follows what you log.")
+        case .startsIn(let leap, 1):
+            t("Leap \(leap) starts tomorrow. Naps are often shorter for a while; the plan follows what you log.")
+        case .startsIn(let leap, let days):
+            t(
+                "Leap \(leap) starts in about \(days) days. Naps are often shorter for a while; the plan follows what you log."
+            )
+        }
+    }
+
     func sleepPlanTodaySplit(_ totals: DailyTotals?) -> String? {
         totals.flatMap { $0.sleepCount > 0 ? sleepMeta($0) : nil }
     }

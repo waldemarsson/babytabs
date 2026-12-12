@@ -3409,6 +3409,54 @@
         }
       }
     },
+    "Leap %lld is under way. Naps are often shorter for a while; the plan follows what you log.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Leap %lld is under way. Naps are often shorter for a while; the plan follows what you log."
+          }
+        },
+        "sv": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Språng %lld pågår. Tupplurarna blir ofta kortare ett tag; planen följer det du loggar."
+          }
+        }
+      }
+    },
+    "Leap %lld starts in about %lld days. Naps are often shorter for a while; the plan follows what you log.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Leap %1$lld starts in about %2$lld days. Naps are often shorter for a while; the plan follows what you log."
+          }
+        },
+        "sv": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Språng %1$lld börjar om cirka %2$lld dagar. Tupplurarna blir ofta kortare ett tag; planen följer det du loggar."
+          }
+        }
+      }
+    },
+    "Leap %lld starts tomorrow. Naps are often shorter for a while; the plan follows what you log.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Leap %lld starts tomorrow. Naps are often shorter for a while; the plan follows what you log."
+          }
+        },
+        "sv": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Språng %lld börjar i morgon. Tupplurarna blir ofta kortare ett tag; planen följer det du loggar."
+          }
+        }
+      }
+    },
     "Leap marks": {
       "localizations": {
         "en": {

@@ -75,3 +75,19 @@ public struct DevelopmentCardContent: Equatable, Sendable {
         if note == nil, leap == nil { return nil }
     }
 }
+
+/// The Sleep plan's calm note about a developmental leap (SWF-71): the leap Today's development card
+/// shows, when it is under way or starts within the lookahead. `nil` with tracking off (no card).
+public enum SleepPlanLeapNote: Equatable, Sendable {
+    case underWay(leap: Int)
+    case startsIn(leap: Int, days: Int)
+
+    public init?(_ card: DevelopmentCardContent?) {
+        guard let leap = card?.leap else { return nil }
+        switch leap.status {
+        case .ongoing, .inProgress: self = .underWay(leap: leap.number)
+        case .upcoming: self = .startsIn(leap: leap.number, days: leap.daysUntilStart)
+        case .past, .completed: return nil
+        }
+    }
+}

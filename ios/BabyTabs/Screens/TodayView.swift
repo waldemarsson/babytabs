@@ -104,7 +104,10 @@ struct TodayView: View {
         }
         .sheet(isPresented: $showingSleepPlan) {
             if let prediction = store.sleepPrediction {
-                SleepPlanSheet(prediction: prediction, format: format, todaySleep: todaySleep) {
+                SleepPlanSheet(
+                    prediction: prediction, format: format, todaySleep: todaySleep,
+                    leapNote: SleepPlanLeapNote(store.developmentCard(today: AppTimeZone.appDateString(at: now)))
+                ) {
                     showingSleepPlan = false
                 }
                 .fittedSheet()

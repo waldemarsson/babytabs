@@ -47,4 +47,16 @@ final class SleepAccuracyScreenshots: LocalUITestCase {
             app.terminate()
         }
     }
+
+    /// AC6: the Sleep plan's leap note (the seeded baby is near leap 5). English and Swedish.
+    func testSleepPlanLeapNote() {
+        for locale in ["en", "sv"] {
+            let app = launch("awake", at: "10:30", locale: locale)
+            predictionLine(app, contains: locale == "en" ? "Next nap" : "Nästa").tap()
+            let note = app.descendants(matching: .any)["sleepPlanLeapNote"]
+            XCTAssertTrue(note.waitForExistence(timeout: 10))
+            shot(app, "ac6-sleep-plan-leap-\(locale)")
+            app.terminate()
+        }
+    }
 }
