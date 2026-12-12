@@ -124,6 +124,39 @@ struct LocalStoreWritesTests {
         #expect(second.endTime == nil)
     }
 
+    /// SWF-71 AC4: the night/nap call lives in the sleep's dataJSON, is read back everywhere, survives
+    /// Stop and edits that don't touch it, and is rejected on other kinds.
+    @Test func sleepKindIsStoredInDataJSONAndKeptOnStop() throws {
+        let (store, clock) = try makeStore(now: instant("2026-07-15T17:00:00Z"))
+        _ = try store.createHousehold()
+        let baby = try store.addBaby(name: "Astrid", birthDate: "2026-06-01", avatarColor: .sage)
+        let started = try store.startSleep(babyId: baby.id)
+        #expect(started.sleepKind == nil)
+        let id = try #require(UUID(uuidString: started.id))
+
+        let marked = try store.editEvent(eventId: id, patch: EventEditPatch(sleepKind: .night))
+        #expect(marked.sleepKind == .night)
+        #expect(try store.sleepIntervalsForPrediction(babyId: baby.id, asOf: clock.now).last?.kind == .night)
+
+        clock.now = instant("2026-07-15T19:00:00Z")
+        let stopped = try store.stopSleep(eventId: id)
+        #expect(stopped.sleepKind == .night)
+        _ = try store.editEvent(eventId: id, patch: EventEditPatch(notes: "Early night"))
+        #expect(try store.events(babyId: baby.id, date: "2026-07-15").first?.sleepKind == .night)
+        #expect(
+            try store.sleepIntervals(babyId: baby.id, startDate: "2026-07-15", endDate: "2026-07-15").last?.kind
+                == .night)
+
+        _ = try store.editEvent(eventId: id, patch: EventEditPatch(sleepKind: .nap))
+        #expect(try store.events(babyId: baby.id, date: "2026-07-15").first?.sleepKind == .nap)
+
+        let bottle = try store.logBottle(babyId: baby.id, amountMl: 60, notes: nil)
+        #expect(throws: LocalStoreError.self) {
+            try store.editEvent(
+                eventId: try #require(UUID(uuidString: bottle.id)), patch: EventEditPatch(sleepKind: .nap))
+        }
+    }
+
     /// AC1: one finished sleep with its note, which survives a fetch.
     @Test func logCompletedSleepInsertsOneFinishedSleepWithNotes() throws {
         let (store, _) = try makeStore(now: instant("2026-07-15T12:00:00Z"))

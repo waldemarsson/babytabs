@@ -90,9 +90,11 @@ public struct SleepPatternStats: Equatable, Sendable {
         var nightSeconds = [Double](repeating: 0, count: all.count)
         var napSeconds = [Double](repeating: 0, count: all.count)
 
-        let completed = sleeps.compactMap { s in s.end.flatMap { $0 > s.start ? (start: s.start, end: $0) : nil } }
+        let completed = sleeps.compactMap { s in
+            s.end.flatMap { $0 > s.start ? (start: s.start, end: $0, kind: s.kind) : nil }
+        }
         for sleep in completed {
-            let night = NightSleepRule.isNight(start: sleep.start, end: sleep.end)
+            let night = NightSleepRule.isNight(start: sleep.start, end: sleep.end, kind: sleep.kind)
             for (date, seconds) in AppTimeZone.splitByDay(start: sleep.start, end: sleep.end) {
                 guard let i = index[date], let (dayStart, dayEnd) = try? AppTimeZone.dayRange(date) else { continue }
                 if night { nightSeconds[i] += seconds } else { napSeconds[i] += seconds }
@@ -122,7 +124,7 @@ public struct SleepPatternStats: Equatable, Sendable {
         let counted = self.days.filter { $0.date < today && $0.isLogged }
         guard !counted.isEmpty else { return }
         let completedDates = Set(self.days.map(\.date).filter { $0 < today })
-        let running = sleeps.filter { $0.end == nil }.map(\.start)
+        let running = sleeps.filter { $0.end == nil }
         let nights = Self.nights(completed, running: running, now: now).filter {
             completedDates.contains(AppTimeZone.appDateString(at: $0.last!.end))
         }
@@ -167,25 +169,27 @@ public struct SleepPatternStats: Equatable, Sendable {
     /// Completed night pieces grouped by the 22:00 that opens their night (as the engine does),
     /// oldest first. A night still going on at `now` is left out: one whose pieces end after `now`,
     /// or whose onset a running sleep (`running` starts) shares.
-    private static func nights(_ sleeps: [(start: Date, end: Date)], running: [Date], now: Date)
-        -> [[(start: Date, end: Date)]]
-    {
+    private static func nights(
+        _ sleeps: [(start: Date, end: Date, kind: SleepKind?)], running: [SleepInterval], now: Date
+    ) -> [[(start: Date, end: Date)]] {
         var nights: [(onset: Double, pieces: [(start: Date, end: Date)])] = []
         for sleep in sleeps.sorted(by: { $0.start < $1.start }) {
             guard
                 let onset = NightSleepRule.nightOnset(
-                    start: SleepPredictionEngine.hours(sleep.start), end: SleepPredictionEngine.hours(sleep.end))
+                    start: SleepPredictionEngine.hours(sleep.start), end: SleepPredictionEngine.hours(sleep.end),
+                    kind: sleep.kind)
             else { continue }
             if nights.last?.onset == onset {
-                nights[nights.count - 1].pieces.append(sleep)
+                nights[nights.count - 1].pieces.append((sleep.start, sleep.end))
             } else {
-                nights.append((onset, [sleep]))
+                nights.append((onset, [(sleep.start, sleep.end)]))
             }
         }
         let runningOnsets = Set(
             running.compactMap {
                 NightSleepRule.nightOnset(
-                    start: SleepPredictionEngine.hours($0), end: SleepPredictionEngine.hours(max($0, now)))
+                    start: SleepPredictionEngine.hours($0.start), end: SleepPredictionEngine.hours(max($0.start, now)),
+                    kind: $0.kind)
             })
         return nights.filter { !runningOnsets.contains($0.onset) }.map(\.pieces)
             .filter { $0.allSatisfy { $0.end <= now } }

@@ -607,9 +607,9 @@ nonisolated struct TodayFormat: Sendable {
         t("\(duration(Double(minutes) * 60)) · \(range(startedAt, endedAt))")
     }
 
-    /// The stop and past-sleep confirmation title, by `NightSleepRule`.
-    func savedSleepTitle(startedAt: Date, endedAt: Date) -> String {
-        NightSleepRule.isNight(start: startedAt, end: endedAt) ? t("Night sleep logged") : t("Nap logged")
+    /// The stop and past-sleep confirmation title, by `NightSleepRule` and the parent's call.
+    func savedSleepTitle(startedAt: Date, endedAt: Date, kind: SleepKind? = nil) -> String {
+        NightSleepRule.isNight(start: startedAt, end: endedAt, kind: kind) ? t("Night sleep logged") : t("Nap logged")
     }
 
     /// The past-sleep sheet's preview: "30 min · a nap, 12:10–12:40"; nil until the end is after

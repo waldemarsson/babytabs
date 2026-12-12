@@ -137,7 +137,7 @@ nonisolated enum NapBacktest {
     {
         let sorted = sleeps.filter { $0.end != nil }.sorted { $0.start < $1.start }
         let nowH = SleepPredictionEngine.hours(now)
-        let (blocks, _) = SleepPredictionEngine.preprocess(sorted, now: nowH)
+        let (blocks, _, _) = SleepPredictionEngine.preprocess(sorted, now: nowH)
         let today = AppTimeZone.appDateString(at: now)
         let age = max(
             0, LeapSchedule.daysBetween(LeapSchedule.origin(birthDate: birthDate, dueDate: dueDate), today) ?? 0)

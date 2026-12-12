@@ -17,6 +17,7 @@ final class RunningSleepModel {
         var minutes: Int
         var startedAt: Date
         var endedAt: Date
+        var kind: SleepKind? = nil
     }
 
     private(set) var phase = Phase.loading
@@ -138,7 +139,8 @@ final class RunningSleepModel {
             let stopped = try await store.session.stopSleep(eventId: id)
             store.clearTileError()
             if case .sleep(let minutes, _) = stopped.detail, let end = stopped.endTime {
-                phase = .saved(SavedSleep(minutes: minutes, startedAt: stopped.startTime, endedAt: end))
+                phase = .saved(
+                    SavedSleep(minutes: minutes, startedAt: stopped.startTime, endedAt: end, kind: stopped.sleepKind))
             } else {
                 phase = .gone
             }

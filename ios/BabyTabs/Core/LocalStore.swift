@@ -182,7 +182,7 @@ final class LocalStore {
         let (_, rangeEnd) = try validDayRange(endDate, field: "endDate")
         let lookbackStart = rangeStart.addingTimeInterval(-Self.dayOverlapLookbackSeconds)
         return try activeEvents(babyId: babyId, types: [.sleep], from: lookbackStart, to: rangeEnd)
-            .map { SleepInterval(start: $0.startTime, end: $0.endTime) }
+            .map { SleepInterval(start: $0.startTime, end: $0.endTime, kind: SleepPayload.kind(fromJSON: $0.dataJSON)) }
             .sorted { $0.start < $1.start }
     }
 
@@ -208,7 +208,7 @@ final class LocalStore {
                 return end > lookbackStart && event.startTime <= asOf
             }
             .sorted { $0.startTime < $1.startTime }
-            .map { SleepInterval(start: $0.startTime, end: $0.endTime) }
+            .map { SleepInterval(start: $0.startTime, end: $0.endTime, kind: SleepPayload.kind(fromJSON: $0.dataJSON)) }
     }
 
     func breastfeedingHistory(babyId: UUID, endDate: String, days: HistoryDays) throws -> [DailyDuration] {
@@ -513,7 +513,8 @@ final class LocalStore {
             loggedByName: event.loggedByName,
             dayMinutes: nil,
             notes: event.notes,
-            segments: segments
+            segments: segments,
+            sleepKind: event.type == LocalEventType.sleep.rawValue ? SleepPayload.kind(fromJSON: event.dataJSON) : nil
         )
     }
 

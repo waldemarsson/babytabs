@@ -164,7 +164,8 @@ struct RunningSleepView: View {
             case .saved(let saved):
                 SavedConfirmationView(
                     title: Text(
-                        verbatim: format.savedSleepTitle(startedAt: saved.startedAt, endedAt: saved.endedAt)),
+                        verbatim: format.savedSleepTitle(
+                            startedAt: saved.startedAt, endedAt: saved.endedAt, kind: saved.kind)),
                     subtitle: format.savedSleep(
                         minutes: saved.minutes, startedAt: saved.startedAt, endedAt: saved.endedAt),
                     tint: palette.tint(.sleep),

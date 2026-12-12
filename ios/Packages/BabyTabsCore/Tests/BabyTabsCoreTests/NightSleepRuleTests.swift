@@ -60,3 +60,79 @@ import Testing
         #expect(after.nightMinutes == 70 && after.napCount == 0 && after.napMinutes == 0)
     }
 }
+
+/// SWF-71: a parent's explicit night/nap call on a sleep.
+@Suite struct SleepKindOverrideTests {
+    private typealias F = SleepFixture
+    private let day = "2026-11-20"
+
+    @Test(arguments: [
+        ("{}", nil), ("{\"kind\":\"night\"}", SleepKind.night), ("{\"kind\":\"nap\"}", .nap),
+        ("{\"kind\":\"siesta\"}", nil), ("not json", nil), ("", nil), ("{\"kind\":null}", nil),
+    ])
+    func payloadDecodes(json: String, expected: SleepKind?) {
+        #expect(SleepPayload.kind(fromJSON: json) == expected)
+    }
+
+    @Test func payloadRoundTrips() {
+        for kind in [SleepKind.nap, .night] {
+            #expect(SleepPayload.kind(fromJSON: LocalEventJSON.encode(SleepPayload(kind: kind))) == kind)
+        }
+    }
+
+    @Test func anEveningSleepMarkedNightIsNight() {
+        #expect(!NightSleepRule.isNight(start: F.at(day, "20:00"), end: F.at(day, "21:30")))
+        #expect(NightSleepRule.isNight(start: F.at(day, "20:00"), end: F.at(day, "21:30"), kind: .night))
+    }
+
+    @Test func aLateCatnapMarkedNapIsANap() {
+        #expect(NightSleepRule.isNight(start: F.at(day, "22:30"), end: F.at(day, "23:00")))
+        #expect(!NightSleepRule.isNight(start: F.at(day, "22:30"), end: F.at(day, "23:00"), kind: .nap))
+    }
+
+    @Test func unmarkedOrMatchingKindClassifiesAsBefore() {
+        #expect(NightSleepRule.isNight(start: F.at(day, "23:00"), end: F.at(day, "23:30"), kind: .night))
+        #expect(!NightSleepRule.isNight(start: F.at(day, "13:00"), end: F.at(day, "13:40"), kind: .nap))
+    }
+
+    /// A marked night outside 22:00–05:00 joins the night that opens on its evening.
+    @Test func aMarkedNightJoinsItsEveningsNight() {
+        let h = SleepPredictionEngine.hours
+        let ten = h(F.at(day, "22:00"))
+        #expect(
+            NightSleepRule.nightOnset(start: h(F.at(day, "20:00")), end: h(F.at(day, "21:30")), kind: .night) == ten)
+        // Parent knows best: a 14:00 nap marked night joins that evening's night.
+        #expect(
+            NightSleepRule.nightOnset(start: h(F.at(day, "14:00")), end: h(F.at(day, "15:00")), kind: .night) == ten)
+        // Started before noon: the previous evening's night.
+        let previousTen = h(F.at(try! AppTimeZone.addDays(-1, to: day), "22:00"))
+        #expect(
+            NightSleepRule.nightOnset(start: h(F.at(day, "06:00")), end: h(F.at(day, "07:00")), kind: .night)
+                == previousTen)
+    }
+}
+
+@Suite struct SleepKindTotalsTests {
+    private typealias F = SleepFixture
+
+    @Test("Today totals honour a marked night (AC5)")
+    func totalsHonourKind() {
+        let marked = TimelineEvent(
+            id: "n", at: F.at("2026-11-20", "20:00"), endedAt: F.at("2026-11-20", "21:30"),
+            detail: .sleep(durationMinutes: 90), loggedByInitial: "A", sleepKind: .night)
+        let now = F.at("2026-11-20", "21:45")
+        let t = TodayRules.buildDailyTotals([marked], now: now, fetchedAt: now)
+        #expect(t.nightMinutes == 90 && t.napMinutes == 0 && t.napCount == 0)
+        var unmarked = marked
+        unmarked.sleepKind = nil
+        let u = TodayRules.buildDailyTotals([unmarked], now: now, fetchedAt: now)
+        #expect(u.nightMinutes == 0 && u.napMinutes == 90 && u.napCount == 1)
+    }
+
+    @Test func timelineEventKeepsTheKind() {
+        let response = EventResponse(
+            id: "s", startTime: F.at("2026-11-20", "20:00"), endTime: F.at("2026-11-20", "21:30"),
+            detail: .sleep(durationMinutes: 90, isActive: false), sleepKind: .night)
+        #expect(TodayRules.timelineEvent(response).sleepKind == .night)
+    }
+}

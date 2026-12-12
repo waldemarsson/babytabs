@@ -157,6 +157,16 @@ private let minute: TimeInterval = 60
         #expect(sv.savedSleepTitle(startedAt: nightStart, endedAt: d("2026-11-21T05:00:00Z")) == "Nattsömn loggad")
     }
 
+    /// SWF-71 AC4: a parent's night/nap call names the confirmation.
+    @Test func savedSleepTitleFollowsTheParentsCall() {
+        let napStart = d("2026-11-20T12:00:00Z")  // 13:00 Stockholm
+        #expect(
+            en.savedSleepTitle(startedAt: napStart, endedAt: napStart + 40 * minute, kind: .night)
+                == "Night sleep logged")
+        let late = d("2026-11-20T21:30:00Z")  // 22:30 Stockholm
+        #expect(en.savedSleepTitle(startedAt: late, endedAt: late + 30 * minute, kind: .nap) == "Nap logged")
+    }
+
     @Test func pastSleepPreviewNamesNapOrNight() {
         let napStart = d("2026-11-20T11:10:00Z")  // 12:10 Stockholm
         let nightStart = d("2026-11-20T21:00:00Z")  // 22:00 Stockholm

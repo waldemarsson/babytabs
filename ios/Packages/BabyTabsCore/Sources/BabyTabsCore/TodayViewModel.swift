@@ -37,9 +37,13 @@ public struct TimelineEvent: Equatable, Sendable, Identifiable {
     public var loggedByInitial: String
     /// Minutes inside the list's day (see `EventResponse.dayMinutes`).
     public var dayMinutes: Int?
+    /// A sleep's explicit night/nap call (see `EventResponse.sleepKind`).
+    public var sleepKind: SleepKind?
 
     public init(
-        id: String, at: Date, endedAt: Date? = nil, detail: EventDetail, loggedByInitial: String, dayMinutes: Int? = nil
+        id: String, at: Date, endedAt: Date? = nil, detail: EventDetail, loggedByInitial: String,
+        dayMinutes: Int? = nil,
+        sleepKind: SleepKind? = nil
     ) {
         self.id = id
         self.at = at
@@ -47,6 +51,7 @@ public struct TimelineEvent: Equatable, Sendable, Identifiable {
         self.detail = detail
         self.loggedByInitial = loggedByInitial
         self.dayMinutes = dayMinutes
+        self.sleepKind = sleepKind
     }
 }
 
@@ -278,7 +283,7 @@ public enum TodayRules {
                     + (event.endedAt == nil ? elapsedMinutes(since: fetchedAt, now: now) : 0)
                 totals.sleepMinutes += minutes
                 totals.sleepCount += 1
-                if NightSleepRule.isNight(start: event.at, end: event.endedAt ?? now) {
+                if NightSleepRule.isNight(start: event.at, end: event.endedAt ?? now, kind: event.sleepKind) {
                     totals.nightMinutes += minutes
                 } else {
                     totals.napMinutes += minutes
@@ -522,7 +527,8 @@ public enum TodayRules {
             endedAt: running ? nil : event.endTime,
             detail: detail,
             loggedByInitial: event.loggedByName?.first.map { String($0).uppercased() } ?? "?",
-            dayMinutes: event.dayMinutes
+            dayMinutes: event.dayMinutes,
+            sleepKind: event.sleepKind
         )
     }
 }
