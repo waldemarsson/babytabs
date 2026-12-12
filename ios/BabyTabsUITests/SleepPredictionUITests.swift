@@ -1,7 +1,8 @@
 import XCTest
 
 /// R5/R6: the nap prediction line above the status list, the Sleep plan it opens, and the line
-/// following a sleep started, marked night (SWF-71) and stopped from the quick-action bar.
+/// following a sleep started, marked night (SWF-71) and stopped from the quick-action bar; the plan's
+/// day strip and nap count (SWF-72).
 @MainActor
 final class SleepPredictionUITests: LocalUITestCase {
     func testLineOpensTheSleepPlanAndFollowsASleep() {
@@ -20,7 +21,25 @@ final class SleepPredictionUITests: LocalUITestCase {
         for id in ["sleepPlanNap-0", "sleepPlanNap-1", "sleepPlanBedtime"] {
             XCTAssertTrue(app.descendants(matching: .any)[id].exists, "R6: Sleep plan has no \(id)")
         }
-        app.buttons["sleepPlanDone"].tap()
+        // SWF-72: the day strip, and a nap count that survives closing and reopening the plan.
+        XCTAssertTrue(app.descendants(matching: .any)["sleepPlanDayStrip"].exists, "P1: no day strip")
+        var naps = app.segmentedControls["sleepPlanNapCount"]
+        scrollTo(naps, in: app)
+        naps.buttons["3"].tap()
+        XCTAssertTrue(naps.buttons["3"].isSelected, "P1: 3 naps not selected")
+        let done = app.buttons["sleepPlanDone"]
+        scrollTo(done, in: app)
+        done.tap()
+        expectation(for: NSPredicate(format: "exists == false"), evaluatedWith: sheet)
+        waitForExpectations(timeout: 10)
+        line.tap()
+        XCTAssertTrue(sheet.waitForExistence(timeout: 10), "P1: Sleep plan didn't reopen")
+        XCTAssertTrue(app.descendants(matching: .any)["sleepPlanDayStrip"].exists, "P1: no day strip on reopen")
+        naps = app.segmentedControls["sleepPlanNapCount"]
+        scrollTo(naps, in: app)
+        XCTAssertTrue(naps.buttons["3"].isSelected, "P1: 3 naps not kept")
+        scrollTo(done, in: app)
+        done.tap()
         expectation(for: NSPredicate(format: "exists == false"), evaluatedWith: sheet)
         waitForExpectations(timeout: 10)
 

@@ -102,6 +102,13 @@ public struct SleepPlanSummary: Sendable, Equatable {
     public let nextIsWake: Bool
     public let moreNaps: Int
     public let bedtime: Date?
+
+    public init(next: Date?, nextIsWake: Bool, moreNaps: Int, bedtime: Date?) {
+        self.next = next
+        self.nextIsWake = nextIsWake
+        self.moreNaps = moreNaps
+        self.bedtime = bedtime
+    }
 }
 
 /// Compare (SWF-72 D6): one alternative to the effective plan, previewed without changing it.
@@ -141,6 +148,16 @@ public struct SleepWhatIf: Sendable, Equatable {
     public let bedtimeShiftMinutes: Int?
 
     public static let offsets = [0, 15, 30]
+
+    public init(
+        wakes: Date, napMinutes: Int, nextNap: PredictedNap?, bedtime: PredictedTimeWindow?, bedtimeShiftMinutes: Int?
+    ) {
+        self.wakes = wakes
+        self.napMinutes = napMinutes
+        self.nextNap = nextNap
+        self.bedtime = bedtime
+        self.bedtimeShiftMinutes = bedtimeShiftMinutes
+    }
 
     /// `nil` unless `current` is a running nap. Never touches the logs: it predicts again on a copy
     /// with the running sleep ended.
