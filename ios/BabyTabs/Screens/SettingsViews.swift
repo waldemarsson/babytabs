@@ -18,6 +18,7 @@ struct SettingsHomeView: View {
                     .settingsBabies, title: "Babies",
                     value: session.household.map { Text("\($0.babies.count) babies") }, id: "settingsBabiesRow")
             }
+            RemindersSection(session: session)
             NightModeSection(profile: session.profile)
         }
         .navigationTitle(Text("Settings"))
@@ -470,7 +471,8 @@ private struct TrackingSection: View {
             .disabled(store.savingPreferences || !preferences.trackVitaminD || !preferences.vitaminDWarningEnabled)
             .accessibilityIdentifier("vitaminDWarningHourPicker")
         } header: {
-            Text("Vitamin D reminder")
+            // Not "Vitamin D reminder": that is the notification on Settings home (SWF-69).
+            Text("Vitamin D on Today")
         } footer: {
             VStack(alignment: .leading, spacing: 6) {
                 if !preferences.trackVitaminD {

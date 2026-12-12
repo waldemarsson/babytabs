@@ -7,29 +7,51 @@ import Observation
 final class AppSession {
     private(set) var screen = Screen.launching
     private(set) var household: Household?
-    /// Bumped whenever synced changes land, so the visible screen reloads.
+    /// Bumped whenever synced changes land or a reminder button logged something, so the visible
+    /// screen reloads.
     private(set) var syncGeneration = 0
+    /// Set by a tapped reminder; Today selects that baby (`takeOpenBabyRequest`).
+    private(set) var openBabyRequest: UUID?
+    @ObservationIgnored private var started = false
 
     @ObservationIgnored let store: LocalStore
     @ObservationIgnored let profile: LocalProfileStore
     /// `nil` when sync is disabled (`-babytabs-disable-sync`, unit tests).
     let sync: CloudSyncManager?
+    /// `nil` without a notification center (most unit tests).
+    let reminders: ReminderScheduler?
 
     var language: LanguageSetting { profile.language }
     var caregiverName: String? { profile.name }
 
-    init(store: LocalStore, profile: LocalProfileStore, sync: CloudSyncManager? = nil) {
+    init(
+        store: LocalStore, profile: LocalProfileStore, sync: CloudSyncManager? = nil,
+        notifications: (any NotificationCenterClient)? = nil
+    ) {
         self.store = store
         self.profile = profile
         self.sync = sync
+        reminders = notifications.map { ReminderScheduler(center: $0, store: store, profile: profile) }
         sync?.onRemoteChange = { [weak self] in self?.remoteChanged() }
+        store.observeLocalChanges { [weak self] _ in self?.reminders?.setNeedsRefresh() }
+        profile.onReminderInputsChange = { [weak self] in self?.reminders?.setNeedsRefresh() }
     }
 
     /// Launch routing: checks local profile and SwiftData household with zero network calls; sync
     /// starts after, without blocking it.
+    /// Idempotent: launch calls it without a window (a silent push), and `RootView` again.
     func start() async {
         refreshRoute()
+        reminders?.setNeedsRefresh()
+        guard !started else { return }
+        started = true
         await sync?.start()
+    }
+
+    /// Back in the foreground: sync catches up and reminders follow the clock.
+    func becameActive() async {
+        reminders?.setNeedsRefresh()
+        await sync?.resume()
     }
 
     /// Whether the active household was shared by another caregiver (vs. owned by this user).
@@ -40,6 +62,7 @@ final class AppSession {
     private func remoteChanged() {
         refreshRoute()
         syncGeneration += 1
+        reminders?.setNeedsRefresh()
     }
 
     func refreshHousehold() {
@@ -52,11 +75,49 @@ final class AppSession {
         screen = OnboardingRules.route(caregiverName: profile.name, household: loaded)
     }
 
+    // MARK: - Reminders
+
+    /// A reminder's button or body. A conflict (a sleep already running, today's dose logged) or a
+    /// baby deleted since is a silent no-op.
+    func handleReminder(_ action: ReminderAction) async {
+        switch action {
+        case .startSleep(let babyId): _ = try? await startSleep(babyId: babyId)
+        case .logVitaminD(let babyId): _ = try? await logVitaminD(babyId: babyId)
+        case .snooze(let content): await reminders?.snooze(content)
+        case .open(let babyId):
+            profile.defaults.set(babyId.uuidString, forKey: TodayStore.selectedBabyKey)
+            openBabyRequest = babyId
+        }
+        // Today reloads to show what the button logged.
+        syncGeneration += 1
+        // A button runs in the background: finish the reminder refresh its write started before
+        // iOS can suspend the app (review L1).
+        await reminders?.settle()
+    }
+
+    /// Turning a reminder on asks iOS first, once; refused (now or earlier), nothing changes, so the
+    /// toggle stays off and Settings shows the denied row.
+    func updateReminders(_ settings: ReminderSettings) async {
+        let old = profile.reminders
+        let turnsOn =
+            (settings.napHeadsUp && !old.napHeadsUp) || (settings.bedtime && !old.bedtime)
+            || (settings.vitaminD && !old.vitaminD)
+        if turnsOn, let reminders, !(await reminders.requestAuthorization()) { return }
+        profile.setReminders(settings)
+    }
+
+    /// The baby a tapped reminder asked Today to show, once.
+    func takeOpenBabyRequest() -> UUID? {
+        defer { openBabyRequest = nil }
+        return openBabyRequest
+    }
+
     // MARK: - Profile & Onboarding
 
     func saveProfile(name: String, language code: String) async throws(FlowError) {
         profile.setName(name)
         profile.language.setLanguage(code)
+        reminders?.setNeedsRefresh()
         do {
             if try store.household() == nil {
                 _ = try store.createHousehold()
@@ -70,6 +131,7 @@ final class AppSession {
     func updateAccount(name: String, language code: String) async throws(FlowError) {
         profile.setName(name)
         profile.language.setLanguage(code)
+        reminders?.setNeedsRefresh()
     }
 
     func addBaby(_ baby: NewBaby) async throws(FlowError) {
@@ -121,6 +183,7 @@ final class AppSession {
         do {
             let updated = try store.updatePreferences(preferences)
             household = updated
+            reminders?.setNeedsRefresh()
             return updated
         } catch {
             throw FlowError.general(error)
@@ -134,12 +197,14 @@ final class AppSession {
             throw FlowError.general(error)
         }
         refreshRoute()
+        reminders?.setNeedsRefresh()
     }
 
     /// Leaves a household another caregiver shared; their data is untouched.
     func leaveSharedHousehold() {
         sync?.leaveSharedHousehold()
         refreshRoute()
+        reminders?.setNeedsRefresh()
     }
 
     func baby(id: UUID) async throws(FlowError) -> Baby {
@@ -179,6 +244,7 @@ final class AppSession {
             throw FlowError.general(error)
         }
         refreshRoute()
+        reminders?.setNeedsRefresh()
     }
 
     // MARK: - Today

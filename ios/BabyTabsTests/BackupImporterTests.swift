@@ -110,7 +110,7 @@ struct BackupImportRoundTripTests {
     @Test func importAddsEverythingToTheSyncQueue() throws {
         let env = try LocalTestEnv(now: { exportedNow })
         var queued: [any PersistentModel] = []
-        env.store.onLocalChange = { queued += $0 }
+        env.store.observeLocalChanges { queued += $0 }
         try BackupImporter(store: env.store).importBackup(try BackupImporter.decode(try fixtureData()))
         // 1 household + 2 babies + 55 events + 2 leap marks, in one save.
         #expect(queued.count == 60)
@@ -153,7 +153,7 @@ struct BackupImportSafetyTests {
         #expect(again.existingRecords == 59)
 
         var queued = 0
-        env.store.onLocalChange = { queued += $0.count }
+        env.store.observeLocalChanges { queued += $0.count }
         try importer.importBackup(document)
 
         #expect(queued == 0)

@@ -22,7 +22,8 @@ final class ChartsAndDevelopmentUITests: LocalUITestCase {
         // A tap fired while the number pad is still sliding in can miss Save under CI lag.
         let save = app.buttons["saveWeightButton"]
         expectation(for: NSPredicate(format: "isEnabled == true AND hittable == true"), evaluatedWith: save)
-        waitForExpectations(timeout: 10)
+        // 30 s like the row check below: a slow runner timed out here at 10 s (run 48904441883).
+        waitForExpectations(timeout: 30)
         save.tap()
         expectation(for: NSPredicate(format: "exists == false"), evaluatedWith: gramsField)
         waitForExpectations(timeout: 10)

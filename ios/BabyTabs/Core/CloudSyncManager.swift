@@ -70,7 +70,7 @@ final class CloudSyncManager: CloudSyncTransportDelegate {
     private var isActive: Bool { status == .available || status == .quotaExceeded }
 
     func start() async {
-        store.onLocalChange = { [weak self] models in self?.enqueue(models) }
+        store.observeLocalChanges { [weak self] models in self?.enqueue(models) }
         await refreshAccountStatus()
     }
 

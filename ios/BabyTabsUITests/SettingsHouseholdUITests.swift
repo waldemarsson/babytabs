@@ -59,7 +59,9 @@ final class SettingsHouseholdUITests: LocalUITestCase {
         XCTAssertTrue(control.exists, "R9: no \(toggle)")
         let knob = control.switches.firstMatch
         expectation(for: NSPredicate(format: "isEnabled == true AND hittable == true"), evaluatedWith: knob)
-        waitForExpectations(timeout: 10)
+        // CI runners took 5–7 s per query here, so 10 s timed out after one check (runs 48785690921,
+        // 48891655855).
+        waitForExpectations(timeout: 30)
         knob.tap()
         // CI runners sometimes drop a tap on a switch (it stays on for good): tap once more. Saving
         // is synchronous, so a tap that landed has flipped it well within the short wait.
