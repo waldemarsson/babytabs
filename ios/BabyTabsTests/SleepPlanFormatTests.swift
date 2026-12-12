@@ -176,7 +176,7 @@ private let nap = PredictedNap(
                 == "Asleep 7h 10m so far today. Next nap 12:45. Bedtime 19:30.")
         #expect(
             sv.sleepPlanDayLabel(awake, todaySleep: totals)
-                == "Sovit 7h 10m hittills i dag. Nästa tupplur 12:45. Läggdags 19:30.")
+                == "Sovit 7 h 10 min hittills i dag. Nästa tupplur 12:45. Läggdags 19:30.")
         var asleep = awake
         asleep.state = .asleep
         asleep.nextNap = nil
