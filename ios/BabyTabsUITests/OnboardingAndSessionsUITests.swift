@@ -109,7 +109,8 @@ final class OnboardingAndSessionsUITests: LocalUITestCase {
         started10.tap()
         expectation(for: NSPredicate(format: "value == %@", "Running"), evaluatedWith: relaunchedSleep)
         waitForExpectations(timeout: 10)
-        relaunched.buttons["runningSleepRow"].tap()
+        // The running bar button opens the sheet (the timeline may have grouped the new sleep).
+        relaunchedSleep.tap()
         // Opened seconds after the start, so 10 min, or 11 if a minute turned over in between.
         expectation(
             for: NSPredicate(format: "label CONTAINS %@ OR label CONTAINS %@", "10 min", "11 min"),
