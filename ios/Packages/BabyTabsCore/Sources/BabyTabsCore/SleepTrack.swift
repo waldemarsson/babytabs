@@ -1,0 +1,127 @@
+import Foundation
+
+/// What the Sleep card's track runs toward (SWF-78).
+public enum SleepTrackTarget: Sendable, Equatable {
+    case wake, nap, bedtime
+}
+
+/// A pressable section of the track: the stretch so far, the wait before the window, the window.
+public enum SleepTrackSection: Sendable, Equatable, CaseIterable {
+    case done, wait, window
+}
+
+public enum SleepTrackPhase: Sendable, Equatable {
+    case beforeWindow, windowOpen, pastWindow
+}
+
+/// The Sleep card's timeline (SWF-78): the current stretch from its start to the end of the
+/// predicted window. Positions are fractions of that span, clamped to 0…1.
+public struct SleepTrack: Sendable, Equatable {
+    public let start: Date
+    public let now: Date
+    public let windowStart: Date
+    public let windowEnd: Date
+    public let target: SleepTrackTarget
+    /// A sleep runs: the passed section reads "Slept", not "Awake".
+    public let asleep: Bool
+
+    public init(start: Date, now: Date, windowStart: Date, windowEnd: Date, target: SleepTrackTarget, asleep: Bool) {
+        self.start = start
+        self.now = now
+        self.windowStart = windowStart
+        self.windowEnd = windowEnd
+        self.target = target
+        self.asleep = asleep
+    }
+
+    /// `nil` (no track) without a usable prediction: none, insufficient data, `noSleepSince`, or
+    /// no window to aim at. The engine's `stretchStart` wins so the track matches its prediction.
+    public static func make(_ prediction: SleepPrediction?, runningSince: Date?, awakeSince: Date?, now: Date)
+        -> SleepTrack?
+    {
+        guard let prediction, prediction.state != .insufficientData, prediction.noSleepSince == nil,
+            let start = prediction.stretchStart ?? runningSince ?? awakeSince
+        else { return nil }
+        let target: (SleepTrackTarget, Date, Date)?
+        switch prediction.state {
+        case .asleep, .nightSleep:
+            target = prediction.expectedWake.map { (.wake, $0.windowStart, $0.windowEnd) }
+        case .awake:
+            if let nap = prediction.nextNap {
+                target = (.nap, nap.windowStart, nap.windowEnd)
+            } else if let bed = prediction.projectedBedtime {
+                target = (.bedtime, bed.windowStart, bed.windowEnd)
+            } else {
+                target = prediction.expectedWake.map { (.wake, $0.windowStart, $0.windowEnd) }
+            }
+        case .insufficientData:
+            target = nil
+        }
+        guard let (kind, from, to) = target else { return nil }
+        return SleepTrack(
+            start: start, now: now, windowStart: from, windowEnd: to, target: kind,
+            asleep: prediction.state != .awake)
+    }
+
+    /// Where `date` falls between the start and the window's end; a span that isn't positive is full.
+    public func fraction(_ date: Date) -> Double {
+        let span = windowEnd.timeIntervalSince(start)
+        guard span > 0 else { return 1 }
+        return min(1, max(0, date.timeIntervalSince(start) / span))
+    }
+
+    public var nowFraction: Double { fraction(now) }
+    public var windowStartFraction: Double { fraction(windowStart) }
+
+    public var phase: SleepTrackPhase {
+        now < windowStart ? .beforeWindow : now <= windowEnd ? .windowOpen : .pastWindow
+    }
+
+    public var activeSections: [SleepTrackSection] {
+        SleepTrackSection.allCases.filter { section in
+            switch section {
+            case .done: true
+            case .wait: now < windowStart
+            case .window: windowEnd > windowStart
+            }
+        }
+    }
+
+    /// The span a pressed section outlines; the window keeps its whole range once open or passed.
+    public func outline(_ section: SleepTrackSection) -> ClosedRange<Double> {
+        switch section {
+        case .done: 0...nowFraction
+        case .wait: nowFraction...max(nowFraction, windowStartFraction)
+        case .window: windowStartFraction...1
+        }
+    }
+
+    /// The section under a finger at `x` on a track `width` points wide. Each active section gets at
+    /// least `minimumBand` points (less when the track can't fit them all), taken from the wider
+    /// ones, so a few minutes of a long night stays pressable.
+    public func section(atX x: Double, width: Double, minimumBand: Double = 36) -> SleepTrackSection? {
+        let sections = activeSections
+        guard width > 0 else { return sections.first }
+        // Hit-test edges: inside or past the window, the passed part ends where the window begins.
+        let bounds: [Double] = sections.map { section in
+            switch section {
+            case .done: phase == .pastWindow ? windowStartFraction : nowFraction
+            case .wait: windowStartFraction
+            case .window: 1
+            }
+        }
+        var widths = zip(bounds, [0] + bounds.dropLast()).map { max(0, $0 - $1) * width }
+        let band = min(minimumBand, width / Double(sections.count))
+        let deficit = widths.reduce(0) { $0 + max(0, band - $1) }
+        let excess = widths.reduce(0) { $0 + max(0, $1 - band) }
+        if deficit > 0, excess > 0 {
+            widths = widths.map { $0 < band ? band : band + ($0 - band) * (1 - deficit / excess) }
+        }
+        var edge = 0.0
+        for (section, w) in zip(sections, widths) {
+            edge += w
+            if x < edge { return section }
+        }
+        return sections.last
+    }
+}

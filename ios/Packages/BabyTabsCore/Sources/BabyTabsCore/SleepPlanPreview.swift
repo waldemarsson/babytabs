@@ -74,28 +74,6 @@ public enum SleepDayMap {
     }
 }
 
-/// How far the current stretch is toward its next target, for Today's progress accent.
-public enum SleepStretchProgress {
-    /// Target: the next nap (awake), bedtime (awake, no naps left), the expected wake (asleep,
-    /// night). `nil` with nothing to aim at or under `noSleepSince` (D8). Clamped to 0…1.
-    public static func fraction(_ prediction: SleepPrediction?, now: Date) -> Double? {
-        guard let prediction, prediction.noSleepSince == nil, let start = prediction.stretchStart else { return nil }
-        let target: Date?
-        switch prediction.state {
-        case .awake:
-            target = prediction.nextNap?.pointEstimate ?? prediction.projectedBedtime?.pointEstimate
-        case .asleep, .nightSleep:
-            target = prediction.expectedWake?.pointEstimate
-        case .insufficientData:
-            target = nil
-        }
-        guard let target else { return nil }
-        let span = target.timeIntervalSince(start)
-        guard span > 0 else { return 1 }
-        return min(1, max(0, now.timeIntervalSince(start) / span))
-    }
-}
-
 /// One plan's headline for Compare: the next nap (awake) or wake (asleep), naps still ahead, bedtime.
 public struct SleepPlanSummary: Sendable, Equatable {
     public let next: Date?

@@ -38,7 +38,7 @@ private let nothingRunning = RunningSessions(sleep: false, feed: false)
     @Test func todayFollowsTheTileRule() {
         #expect(
             TodayRules.statusRowKinds(allPrefs, running: nothingRunning, totalKinds: [], isToday: true) == [
-                .sleep, .feed, .diaper, .vitaminD,
+                .feed, .diaper, .vitaminD,
             ])
         var noSleep = allPrefs
         noSleep.trackSleep = false
@@ -48,7 +48,7 @@ private let nothingRunning = RunningSessions(sleep: false, feed: false)
             ])
         #expect(
             TodayRules.statusRowKinds(noSleep, running: .init(sleep: true, feed: false), totalKinds: [], isToday: true)
-                == [.sleep, .feed, .diaper, .vitaminD])
+                == [.feed, .diaper, .vitaminD])
     }
 
     @Test func nothingTrackedDropsTheBlock() {
@@ -64,5 +64,46 @@ private let nothingRunning = RunningSessions(sleep: false, feed: false)
                 allPrefs, running: .init(sleep: true, feed: true), totalKinds: [.feed, .diapers], isToday: false) == [
                     .feed, .diaper,
                 ])
+    }
+}
+
+// SWF-78: Today's Sleep card replaces the Sleep row and the prediction line.
+@Suite struct SleepCardRulesTests {
+    private let running = RunningSessions(sleep: true, feed: false)
+
+    @Test func shownOnTodayWhenTrackedOrRunning() {
+        var noSleep = allPrefs
+        noSleep.trackSleep = false
+        #expect(TodayRules.showsSleepCard(allPrefs, running: nothingRunning, isToday: true))
+        #expect(!TodayRules.showsSleepCard(noSleep, running: nothingRunning, isToday: true))
+        #expect(TodayRules.showsSleepCard(noSleep, running: running, isToday: true))
+        #expect(!TodayRules.showsSleepCard(allPrefs, running: running, isToday: false))
+    }
+
+    @Test func aPastDayKeepsItsSleepTotalsRow() {
+        #expect(
+            TodayRules.statusRowKinds(allPrefs, running: nothingRunning, totalKinds: [.sleep, .feed], isToday: false)
+                == [.sleep, .feed])
+    }
+
+    private func prediction(_ state: SleepPredictionState, noSleepSince: Date? = nil) -> SleepPrediction {
+        SleepPrediction(
+            state: state, confidence: .medium, sampleDays: 10, adjustmentReasons: [], remainingNaps: [],
+            generatedAt: Date(timeIntervalSince1970: 0), noSleepSince: noSleepSince)
+    }
+
+    @Test func tapOpensTheSleepPlanWheneverThereIsAPrediction() {
+        #expect(TodayRules.sleepCardAction(prediction(.asleep), asleep: true) == .openSleepPlan)
+        #expect(TodayRules.sleepCardAction(prediction(.nightSleep), asleep: true) == .openSleepPlan)
+        #expect(TodayRules.sleepCardAction(prediction(.awake), asleep: false) == .openSleepPlan)
+        let stale = prediction(.awake, noSleepSince: Date(timeIntervalSince1970: 0))
+        #expect(TodayRules.sleepCardAction(stale, asleep: false) == .openSleepPlan)
+    }
+
+    @Test func withoutAPredictionARunningSleepOpensItsSheetElseNothing() {
+        #expect(TodayRules.sleepCardAction(nil, asleep: true) == .openRunningSleep)
+        #expect(TodayRules.sleepCardAction(prediction(.insufficientData), asleep: true) == .openRunningSleep)
+        #expect(TodayRules.sleepCardAction(nil, asleep: false) == SleepCardAction.none)
+        #expect(TodayRules.sleepCardAction(prediction(.insufficientData), asleep: false) == SleepCardAction.none)
     }
 }
