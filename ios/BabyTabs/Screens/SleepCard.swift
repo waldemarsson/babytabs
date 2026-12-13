@@ -193,45 +193,49 @@ private struct SleepTrackView: View {
     private func x(_ fraction: Double) -> CGFloat { width * fraction }
 
     private var bar: some View {
-        ZStack(alignment: .leading) {
-            Capsule().fill(palette.textPrimary.opacity(0.08))
-            if track.windowEnd > track.windowStart {
-                Capsule().fill(tint.opacity(0.35))
-                    .frame(width: width - x(track.windowStartFraction))
-                    .offset(x: x(track.windowStartFraction))
+        Capsule().fill(palette.textPrimary.opacity(0.08))
+            .frame(height: 12)
+            .frame(maxWidth: .infinity)
+            .onGeometryChange(for: CGFloat.self) {
+                $0.size.width
+            } action: {
+                width = $0
             }
-            Capsule().fill(tint).frame(width: max(8, x(track.nowFraction)))
-            Circle().fill(palette.textPrimary)
-                .overlay(Circle().strokeBorder(tint, lineWidth: 2))
-                .frame(width: 12, height: 12)
-                .offset(x: min(max(x(track.nowFraction), 6), max(6, width - 6)) - 6)
-            if let shown {
-                let span = track.outline(shown)
-                let from = x(span.lowerBound)
-                Capsule().strokeBorder(palette.textPrimary, lineWidth: 2)
-                    .frame(width: max(12, x(span.upperBound) - from) + 6, height: 18)
-                    .offset(x: from - 3)
+            // Drawn over the base, so the outline (6 pt wider than the track when it wraps all of it)
+            // can't widen the measured track and feed back into its own width.
+            .overlay(alignment: .leading) {
+                ZStack(alignment: .leading) {
+                    if track.windowEnd > track.windowStart {
+                        Capsule().fill(tint.opacity(0.35))
+                            .frame(width: width - x(track.windowStartFraction))
+                            .offset(x: x(track.windowStartFraction))
+                    }
+                    Capsule().fill(tint).frame(width: max(8, x(track.nowFraction)))
+                    Circle().fill(palette.textPrimary)
+                        .overlay(Circle().strokeBorder(tint, lineWidth: 2))
+                        .frame(width: 12, height: 12)
+                        .offset(x: min(max(x(track.nowFraction), 6), max(6, width - 6)) - 6)
+                    if let shown {
+                        let span = track.outline(shown)
+                        let from = x(span.lowerBound)
+                        Capsule().strokeBorder(palette.textPrimary, lineWidth: 2)
+                            .frame(width: max(12, x(span.upperBound) - from) + 6, height: 18)
+                            .offset(x: from - 3)
+                    }
+                }
             }
-        }
-        .frame(height: 12)
-        .frame(maxWidth: .infinity)
-        .onGeometryChange(for: CGFloat.self) {
-            $0.size.width
-        } action: {
-            width = $0
-        }
-        // A 44 pt touch target around the 12 pt track, without changing the layout.
-        .padding(.vertical, 16)
-        .contentShape(.rect)
-        .gesture(
-            TrackPress { location in
-                pressed = location.flatMap { track.section(atX: $0, width: width) }
-            }
-        )
-        .padding(.vertical, -16)
-        .accessibilityElement()
-        .accessibilityLabel(Text(verbatim: format.sleepTrackSummary(track)))
-        .accessibilityIdentifier("sleepTrack")
+            // A 44 pt touch target around the 12 pt track, without changing the layout.
+            .padding(.vertical, 16)
+            .contentShape(.rect)
+            .gesture(
+                TrackPress { location in
+                    pressed = location.flatMap { track.section(atX: $0, width: width) }
+                }
+            )
+            .padding(.vertical, -16)
+            .accessibilityElement()
+            .accessibilityLabel(Text(verbatim: format.sleepTrackSummary(track)))
+            .accessibilityIdentifier("sleepTrack")
     }
 
     private func bubble(_ section: SleepTrackSection) -> some View {
@@ -253,10 +257,11 @@ private struct SleepTrackView: View {
             let center = min(max(middle, d.width / 2), max(d.width / 2, trackWidth - d.width / 2))
             return d.width / 2 - center
         }
-        // Proposing the track's width wraps a long bubble (Swedish, large text) instead of widening it.
-        .frame(width: trackWidth, alignment: .leading)
+        // Proposing the track's width wraps a long bubble (Swedish, large text) instead of widening
+        // it; a zero-height frame at the track's top grows it upward, whatever its height.
         .fixedSize(horizontal: false, vertical: true)
-        .alignmentGuide(.top) { $0.height + 8 }
+        .frame(width: trackWidth, height: 0, alignment: .bottomLeading)
+        .offset(y: -8)
         .allowsHitTesting(false)
         .accessibilityElement(children: .combine)
         .accessibilityIdentifier("sleepTrackCallout")
