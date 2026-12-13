@@ -1,7 +1,7 @@
 import XCTest
 
 /// SWF-72 evidence: the Sleep plan's 24-hour strip, nap-count controls, Compare and What-if, and
-/// Today's progress accent, in English and Swedish. Seeded sleep (naps 09:00, 12:45, 16:30; night
+/// Today's Sleep card track, in English and Swedish. Seeded sleep (naps 09:00, 12:45, 16:30; night
 /// 19:30–06:30).
 @MainActor
 final class SleepPlanDayScreenshots: LocalUITestCase {
@@ -16,9 +16,7 @@ final class SleepPlanDayScreenshots: LocalUITestCase {
     }
 
     private func openPlan(_ app: XCUIApplication) {
-        let line = app.buttons["sleepPredictionLine"]
-        XCTAssertTrue(line.waitForExistence(timeout: 10), "no prediction line")
-        line.tap()
+        sleepCard(app).tap()
         XCTAssertTrue(
             app.descendants(matching: .any)["sleepPlanDayStrip"].waitForExistence(timeout: 10), "no day strip")
     }

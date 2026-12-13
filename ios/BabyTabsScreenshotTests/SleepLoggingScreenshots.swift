@@ -17,12 +17,12 @@ final class SleepLoggingScreenshots: LocalUITestCase {
         return app
     }
 
-    /// AC6: the Sleep row reads the night as night, in English and Swedish; then the menu (AC1/AC3).
+    /// AC6: the Sleep card reads the night as night, in English and Swedish; then the menu (AC1/AC3).
     func testTodayNightAndNapsAndSleepMenu() {
         let en = launch("awake", at: "14:00")
-        let sleep = en.descendants(matching: .any)["status-sleep"]
+        let sleep = en.descendants(matching: .any)["sleepStatNight"]
         XCTAssertTrue(sleep.waitForExistence(timeout: 10))
-        XCTAssertTrue(sleep.label.contains("night ·"), sleep.label)
+        XCTAssertTrue(sleep.label.contains("Night"), sleep.label)
         shot(en, "ac6-today-en")
         en.buttons["quickAction-sleep"].press(forDuration: 1.0)
         XCTAssertTrue(en.buttons["sleepMenu-logPast"].waitForExistence(timeout: 10))
@@ -33,9 +33,9 @@ final class SleepLoggingScreenshots: LocalUITestCase {
         en.terminate()
 
         let sv = launch("awake", at: "14:00", locale: "sv")
-        let svSleep = sv.descendants(matching: .any)["status-sleep"]
+        let svSleep = sv.descendants(matching: .any)["sleepStatNight"]
         XCTAssertTrue(svSleep.waitForExistence(timeout: 10))
-        XCTAssertTrue(svSleep.label.contains("natt ·"), svSleep.label)
+        XCTAssertTrue(svSleep.label.contains("Natt"), svSleep.label)
         shot(sv, "ac6-today-sv")
     }
 
@@ -43,7 +43,7 @@ final class SleepLoggingScreenshots: LocalUITestCase {
     /// that overlaps it, the stop confirmation, and the sheet at a large text size.
     func testRunningNapSheets() {
         let app = launch("asleep", at: "09:20", extra: ["-babytabs-saved-delay", "8"])
-        let sleep = app.descendants(matching: .any)["status-sleep"]
+        let sleep = app.buttons["runningSleepRow"]
         XCTAssertTrue(sleep.waitForExistence(timeout: 10))
         shot(app, "ac5-running-row")
 
@@ -70,7 +70,7 @@ final class SleepLoggingScreenshots: LocalUITestCase {
 
         let large = launch(
             "asleep", at: "09:20", extra: ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryXXXL"])
-        large.descendants(matching: .any)["status-sleep"].tap()
+        large.buttons["runningSleepRow"].tap()
         XCTAssertTrue(large.buttons["stopSleepButton"].waitForExistence(timeout: 10))
         shot(large, "ac4-running-sheet-xxxlarge")
     }
@@ -85,7 +85,7 @@ final class SleepLoggingScreenshots: LocalUITestCase {
         expectation(for: NSPredicate(format: "value == %@", "Running"), evaluatedWith: sleep)
         waitForExpectations(timeout: 10)
         shot(app, "ac9-today-ultradim-0300")
-        app.descendants(matching: .any)["status-sleep"].tap()
+        app.buttons["runningSleepRow"].tap()
         XCTAssertTrue(app.buttons["stopSleepButton"].waitForExistence(timeout: 10))
         shot(app, "ac9-running-sheet-ultradim")
         dismissSheet(app)
