@@ -68,11 +68,10 @@ final class OnboardingAndSessionsUITests: LocalUITestCase {
         XCTAssertTrue(runningSleep.waitForExistence(timeout: 10), "R2: running sleep lost on relaunch")
         XCTAssertTrue(relaunched.buttons["runningBreastfeedRow"].exists, "R2: running breastfeed lost on relaunch")
 
-        // AC5: the running Sleep status row opens the sleep sheet.
-        let sleepStatus = relaunched.descendants(matching: .any)["status-sleep"]
-        sleepStatus.tap()
+        // The running timeline row opens the sleep sheet (the Sleep card opens the Sleep plan, SWF-78).
+        runningSleep.tap()
         let stop = relaunched.buttons["stopSleepButton"]
-        XCTAssertTrue(stop.waitForExistence(timeout: 10), "AC5: running Sleep row did not open the sheet")
+        XCTAssertTrue(stop.waitForExistence(timeout: 10), "AC5: running sleep row did not open the sheet")
         // AC4: -5m then -10m move the start back 15 min; a note typed while running is kept. Checked on
         // the start's clock time: the elapsed text depends on how slow the runner is.
         let startedAt = relaunched.descendants(matching: .any)["sleepStartedAt"]
@@ -93,13 +92,9 @@ final class OnboardingAndSessionsUITests: LocalUITestCase {
         waitForExpectations(timeout: 10)
         XCTAssertTrue(
             relaunched.buttons["timelineRow"].waitForExistence(timeout: 10), "R2: stopped sleep not in the timeline")
-        // AC5: idle, the Sleep row opens nothing (checked once the breastfeed drawer below is up).
-        sleepStatus.tap()
-
         relaunched.buttons["runningBreastfeedRow"].tap()
         let finish = relaunched.buttons["finishButton"]
         XCTAssertTrue(finish.waitForExistence(timeout: 10), "R2: no breastfeed drawer after relaunch")
-        XCTAssertFalse(stop.exists, "AC5: the idle Sleep row opened the sleep sheet")
         finish.tap()
         expectation(
             for: NSPredicate(format: "count == 2"),
@@ -114,7 +109,7 @@ final class OnboardingAndSessionsUITests: LocalUITestCase {
         started10.tap()
         expectation(for: NSPredicate(format: "value == %@", "Running"), evaluatedWith: relaunchedSleep)
         waitForExpectations(timeout: 10)
-        sleepStatus.tap()
+        relaunched.buttons["runningSleepRow"].tap()
         // Opened seconds after the start, so 10 min, or 11 if a minute turned over in between.
         expectation(
             for: NSPredicate(format: "label CONTAINS %@ OR label CONTAINS %@", "10 min", "11 min"),
