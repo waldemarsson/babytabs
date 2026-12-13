@@ -306,19 +306,6 @@ private let minute: TimeInterval = 60
 @Suite struct TileStatusTests {
     private let now = d("2026-07-30T14:00:00Z")
 
-    @Test func sleepTile() {
-        #expect(
-            en.sleepTile(runningSince: d("2026-07-30T12:36:00Z"), awakeSince: nil, now: now)
-                == TileStatus(value: "Asleep", meta: "1h 24m"))
-        #expect(
-            en.sleepTile(runningSince: nil, awakeSince: d("2026-07-30T13:05:00Z"), now: now)
-                == TileStatus(value: "Awake", meta: "55 min ago"))
-        #expect(en.sleepTile(runningSince: nil, awakeSince: nil, now: now) == TileStatus(value: "Not yet"))
-        #expect(
-            sv.sleepTile(runningSince: nil, awakeSince: d("2026-07-30T13:05:00Z"), now: now)
-                == TileStatus(value: "Vaken", meta: "55 min sedan"))
-    }
-
     @Test func feedTile() {
         let running = ActiveBreastfeed(
             currentSide: .left, currentSideStartedAt: d("2026-07-30T13:48:00Z"), isPaused: false)

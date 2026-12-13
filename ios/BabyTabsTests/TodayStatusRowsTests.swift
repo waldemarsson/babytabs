@@ -62,9 +62,6 @@ private let busyDay = model {
         #expect(
             rows(busyDay) == [
                 StatusRow(
-                    kind: .sleep, status: TileStatus(value: "Awake", meta: "1h 20m ago"),
-                    total: TileStatus(value: "1h 10m", meta: "1 nap"), icon: .sleep),
-                StatusRow(
                     kind: .feed, status: TileStatus(value: "L12/R8", meta: "48 min ago"),
                     total: TileStatus(value: "20 min · 120 ml", meta: "2 feeds"), icon: .breastfeed),
                 StatusRow(
@@ -76,7 +73,7 @@ private let busyDay = model {
     }
 
     @Test func swedish() {
-        let feed = rows(busyDay, format: sv)[1]
+        let feed = rows(busyDay, format: sv)[0]
         #expect(feed.status == TileStatus(value: "V12/H8", meta: "48 min sedan"))
         #expect(feed.total == TileStatus(value: "20 min · 120 ml", meta: "2 matningar"))
     }
@@ -84,27 +81,10 @@ private let busyDay = model {
     @Test func nothingLoggedShowsNotYetWithoutTotals() {
         #expect(
             rows(model()) == [
-                StatusRow(kind: .sleep, status: TileStatus(value: "Not yet"), icon: .sleep),
                 StatusRow(kind: .feed, status: TileStatus(value: "Not yet"), icon: .bottle),
                 StatusRow(kind: .diaper, status: TileStatus(value: "Not yet"), icon: .diaper),
                 StatusRow(kind: .vitaminD, status: TileStatus(value: "Not given"), icon: .vitaminD),
             ])
-    }
-
-    @Test func aRunningSleepFillsItsRowAndItsTotalTicks() {
-        let asleep = model {
-            $0.runningSleepStartedAt = d("2026-07-31T11:30:00Z")
-            $0.events = [
-                TimelineEvent(
-                    id: "s1", at: d("2026-07-31T11:30:00Z"), endedAt: nil, detail: .sleep(durationMinutes: 20),
-                    loggedByInitial: "A", dayMinutes: 20)
-            ]
-            $0.fetchedAt = d("2026-07-31T11:50:00Z")
-        }
-        let sleep = rows(asleep)[0]
-        #expect(sleep.status == TileStatus(value: "Asleep", meta: "30 min"))
-        #expect(sleep.total == TileStatus(value: "30 min", meta: "1 nap"))
-        #expect(sleep.running)
     }
 
     @Test func aRunningBreastfeedFillsItsRow() {
@@ -113,52 +93,43 @@ private let busyDay = model {
                 currentSide: .left, currentSideStartedAt: d("2026-07-31T11:48:00Z"), isPaused: false)
         }
         #expect(
-            rows(feeding)[1]
+            rows(feeding)[0]
                 == StatusRow(
                     kind: .feed, status: TileStatus(value: "Left", meta: "12 min"), icon: .breastfeed, running: true))
         let paused = model {
             $0.activeBreastfeed = ActiveBreastfeed(currentSide: .right, currentSideStartedAt: nil, isPaused: true)
         }
-        #expect(rows(paused)[1].status == TileStatus(value: "Right", meta: "Paused"))
+        #expect(rows(paused)[0].status == TileStatus(value: "Right", meta: "Paused"))
     }
 
     @Test func aBottleLastShowsTheBottleIcon() {
         let bottle = model { $0.lastFeed = LastFeed(detail: .bottle(amountMl: 90), at: d("2026-07-31T11:00:00Z")) }
-        #expect(rows(bottle)[1].icon == .bottle)
-        #expect(rows(bottle)[1].status == TileStatus(value: "Bottle", meta: "1h ago"))
+        #expect(rows(bottle)[0].icon == .bottle)
+        #expect(rows(bottle)[0].status == TileStatus(value: "Bottle", meta: "1h ago"))
     }
 
     @Test func lateVitaminDWarnsAndNotesYesterday() {
-        let row = rows(model(), late: true, missed: true)[3]
+        let row = rows(model(), late: true, missed: true)[2]
         #expect(
             row
                 == StatusRow(
                     kind: .vitaminD, status: TileStatus(value: "Not given", meta: "Missed yesterday"), icon: .vitaminD,
                     warning: true))
         // A dose given clears the warning, however late.
-        #expect(!rows(busyDay, late: true)[3].warning)
+        #expect(!rows(busyDay, late: true)[2].warning)
     }
 
     @Test func untrackedKindsHaveNoRowAndNoTotal() {
         var noFeed = allPrefs
         noFeed.trackFeed = false
         noFeed.trackVitaminD = false
-        #expect(rows(busyDay, noFeed).map(\.kind) == [.sleep, .diaper])
+        #expect(rows(busyDay, noFeed).map(\.kind) == [.diaper])
     }
 
-    @Test func aRunningSessionKeepsItsRowWithoutATotal() {
-        var noSleep = allPrefs
-        noSleep.trackSleep = false
-        let asleep = model {
-            $0.runningSleepStartedAt = d("2026-07-31T11:30:00Z")
-            $0.events = [
-                TimelineEvent(
-                    id: "s1", at: d("2026-07-31T11:30:00Z"), endedAt: nil, detail: .sleep(durationMinutes: 30),
-                    loggedByInitial: "A", dayMinutes: 30)
-            ]
-        }
-        let sleep = rows(asleep, noSleep)[0]
-        #expect(sleep.kind == .sleep && sleep.running && sleep.total == nil)
+    @Test func todayHasNoSleepRowTheCardHasIt() {
+        let asleep = model { $0.runningSleepStartedAt = d("2026-07-31T11:30:00Z") }
+        #expect(!rows(asleep).contains { $0.kind == .sleep })
+        #expect(!rows(busyDay).contains { $0.kind == .sleep })
     }
 
     @Test func aPastDayShowsOnlyTotals() {
@@ -176,45 +147,139 @@ private let busyDay = model {
     }
 }
 
-@Suite struct NapHeadlineTests {
-    private func prediction(
-        _ state: SleepPredictionState, nap: PredictedNap? = nil, wake: PredictedTimeWindow? = nil,
-        bedtime: PredictedTimeWindow? = nil
-    ) -> SleepPrediction {
-        SleepPrediction(
-            state: state, confidence: .medium, sampleDays: 10, rollingMaeMinutes: nil, adjustmentReasons: [],
-            nextNap: nap,
-            expectedWake: wake, remainingNaps: [], projectedBedtime: bedtime, generatedAt: now)
+// SWF-78: the Sleep card's copy.
+@Suite struct SleepCardFormatTests {
+    private func at(_ hhmm: String, day: String = "2026-07-31") -> Date {
+        let p = hhmm.split(separator: ":").compactMap { Int($0) }
+        var c = Calendar(identifier: .gregorian)
+        c.timeZone = AppTimeZone.current
+        let base = try! AppTimeZone.dayRange(day, in: AppTimeZone.current).start
+        return c.date(byAdding: .minute, value: p[0] * 60 + p[1], to: base)!
     }
 
-    private let nap = PredictedNap(
-        windowStart: d("2026-07-31T12:35:00Z"), pointEstimate: d("2026-07-31T12:50:00Z"),
-        windowEnd: d("2026-07-31T13:05:00Z"),
-        durationMinMinutes: 30, durationMedianMinutes: 40, durationMaxMinutes: 45)
-    private let window = PredictedTimeWindow(
-        windowStart: d("2026-07-31T08:15:00Z"), pointEstimate: d("2026-07-31T08:15:00Z"),
-        windowEnd: d("2026-07-31T08:15:00Z"))
-
-    @Test func nextNapIsTheWindowAndStatus() {
-        #expect(en.napHeadline(prediction(.awake, nap: nap), now: now) == "Next nap 14:35–15:05 · In 35 min")
-        #expect(sv.napHeadline(prediction(.awake, nap: nap), now: now) == "Nästa tupplur 14:35–15:05 · Om 35 min")
+    private func track(
+        _ target: SleepTrackTarget, asleep: Bool, start: String, now: String, from: String, to: String
+    ) -> SleepTrack {
+        SleepTrack(
+            start: at(start), now: at(now), windowStart: at(from), windowEnd: at(to), target: target,
+            asleep: asleep)
     }
 
-    @Test func otherStatesShowTheirHeadline() {
-        #expect(en.napHeadline(prediction(.asleep, wake: window), now: now) == "Expected wake 10:15")
-        #expect(en.napHeadline(prediction(.nightSleep, wake: window), now: now) == "Morning wake 10:15")
-        #expect(en.napHeadline(prediction(.awake, bedtime: window), now: now) == "Bedtime 10:15")
+    @Test func headerAsleepAwakeAndNotYet() {
+        #expect(
+            en.sleepCardHeader(runningSince: at("13:15"), awakeSince: nil, now: at("14:00"))
+                == SleepCardHeader(symbol: "moon.fill", status: "Asleep", elapsed: "45 min", since: "since 13:15"))
+        #expect(
+            sv.sleepCardHeader(runningSince: nil, awakeSince: at("12:45"), now: at("14:00"))
+                == SleepCardHeader(symbol: "sun.max.fill", status: "Vaken", elapsed: "1 h 15 min", since: "sedan 12:45")
+        )
+        #expect(
+            en.sleepCardHeader(runningSince: nil, awakeSince: nil, now: at("14:00"))
+                == SleepCardHeader(symbol: "moon.zzz", status: "Not yet", elapsed: nil, since: nil))
     }
 
-    @Test func aWellPastWindowSaysNoSleepWasLoggedInsteadOfATime() {
-        var stale = prediction(.awake, bedtime: window)
-        stale.noSleepSince = d("2026-07-31T08:15:00Z")
-        #expect(en.napHeadline(stale, now: now) == "No sleep logged since 10:15")
-        #expect(sv.napHeadline(stale, now: now) == "Ingen sömn loggad sedan 10:15")
+    @Test func underTrackShowsTheWindowAndTimeLeft() {
+        // Across midnight: fell asleep 21:02 the day before the morning window.
+        let morning = SleepTrack(
+            start: at("21:02", day: "2026-07-30"), now: at("21:47", day: "2026-07-30"), windowStart: at("07:10"),
+            windowEnd: at("08:10"), target: .wake, asleep: true)
+        #expect(en.sleepTrackLabel(morning) == "Wake 07:10–08:10 · In 9h 23m")
+        #expect(sv.sleepTrackLabel(morning) == "Vaknar 07:10–08:10 · Om 9 h 23 min")
+        let nap = track(.nap, asleep: false, start: "14:50", now: "16:05", from: "16:55", to: "17:25")
+        #expect(en.sleepTrackLabel(nap) == "Next nap 16:55–17:25 · In 50 min")
+        #expect(sv.sleepTrackLabel(nap) == "Nästa tupplur 16:55–17:25 · Om 50 min")
+        let bed = track(.bedtime, asleep: false, start: "17:00", now: "18:00", from: "19:00", to: "19:30")
+        #expect(en.sleepTrackLabel(bed) == "Bedtime 19:00–19:30 · In 1h")
+        #expect(sv.sleepTrackLabel(bed) == "Läggdags 19:00–19:30 · Om 1 h")
+        let napAsleep = track(.wake, asleep: true, start: "13:00", now: "13:40", from: "14:10", to: "14:40")
+        #expect(en.sleepTrackLabel(napAsleep) == "Wake 14:10–14:40 · In 30 min")
     }
 
-    @Test func insufficientDataHasNoLine() {
-        #expect(en.napHeadline(prediction(.insufficientData, nap: nap), now: now) == nil)
-        #expect(en.napHeadline(prediction(.asleep), now: now) == nil)
+    @Test func underTrackInsideAndPastTheWindow() {
+        let open = track(.nap, asleep: false, start: "14:50", now: "17:00", from: "16:55", to: "17:25")
+        #expect(en.sleepTrackLabel(open) == "Next nap 16:55–17:25 · Window open")
+        #expect(sv.sleepTrackLabel(open) == "Nästa tupplur 16:55–17:25 · Fönstret är öppet")
+        let past = track(.wake, asleep: true, start: "13:00", now: "15:00", from: "14:10", to: "14:40")
+        #expect(en.sleepTrackLabel(past) == "Wake 14:10–14:40 · Past typical window")
+        #expect(sv.sleepTrackLabel(past) == "Vaknar 14:10–14:40 · Efter det vanliga fönstret")
+        let point = track(.bedtime, asleep: false, start: "17:00", now: "18:00", from: "19:00", to: "19:00")
+        #expect(en.sleepTrackLabel(point) == "Bedtime 19:00 · In 1h")
+    }
+
+    @Test func calloutsNameEachSection() {
+        let night = SleepTrack(
+            start: at("21:02", day: "2026-07-30"), now: at("21:47", day: "2026-07-30"), windowStart: at("07:10"),
+            windowEnd: at("08:10"), target: .wake, asleep: true)
+        #expect(en.sleepTrackCallout(night, .done) == SleepCallout(title: "Slept 45 min", range: "21:02–21:47"))
+        #expect(sv.sleepTrackCallout(night, .done) == SleepCallout(title: "Sovit 45 min", range: "21:02–21:47"))
+        #expect(
+            en.sleepTrackCallout(night, .wait) == SleepCallout(title: "9h 23m to the window", range: "21:47–07:10"))
+        #expect(
+            sv.sleepTrackCallout(night, .wait) == SleepCallout(title: "9 h 23 min till fönstret", range: "21:47–07:10"))
+        #expect(en.sleepTrackCallout(night, .window) == SleepCallout(title: "Wake window · 1h", range: "07:10–08:10"))
+        #expect(
+            sv.sleepTrackCallout(night, .window)
+                == SleepCallout(title: "Uppvakningsfönster · 1 h", range: "07:10–08:10"))
+
+        let nap = track(.nap, asleep: false, start: "14:50", now: "16:05", from: "16:55", to: "17:25")
+        #expect(en.sleepTrackCallout(nap, .done) == SleepCallout(title: "Awake 1h 15m", range: "14:50–16:05"))
+        #expect(sv.sleepTrackCallout(nap, .done) == SleepCallout(title: "Vaken 1 h 15 min", range: "14:50–16:05"))
+        #expect(en.sleepTrackCallout(nap, .window) == SleepCallout(title: "Nap window · 30 min", range: "16:55–17:25"))
+        #expect(
+            sv.sleepTrackCallout(nap, .window) == SleepCallout(title: "Tupplursfönster · 30 min", range: "16:55–17:25"))
+
+        let bed = track(.bedtime, asleep: false, start: "17:00", now: "18:00", from: "19:00", to: "19:30")
+        #expect(
+            en.sleepTrackCallout(bed, .window) == SleepCallout(title: "Bedtime window · 30 min", range: "19:00–19:30"))
+        #expect(
+            sv.sleepTrackCallout(bed, .window) == SleepCallout(title: "Läggdagsfönster · 30 min", range: "19:00–19:30"))
+    }
+
+    @Test func voiceOverReadsEveryActiveSection() {
+        let open = track(.nap, asleep: false, start: "14:50", now: "17:00", from: "16:55", to: "17:25")
+        #expect(
+            en.sleepTrackSummary(open) == "Awake 2h 10m, 14:50–17:00. Nap window · 30 min, 16:55–17:25")
+    }
+
+    @Test func statsShowTodayNightAndNaps() {
+        var totals = DailyTotals()
+        totals.sleepMinutes = 600
+        totals.nightMinutes = 510
+        totals.napMinutes = 90
+        totals.sleepCount = 3
+        totals.napCount = 2
+        #expect(
+            en.sleepStats(totals) == [
+                SleepStat(label: "Today", value: "10h"), SleepStat(label: "Night", value: "8h 30m"),
+                SleepStat(label: "2 naps", value: "1h 30m"),
+            ])
+        #expect(
+            sv.sleepStats(totals) == [
+                SleepStat(label: "Idag", value: "10 h"), SleepStat(label: "Natt", value: "8 h 30 min"),
+                SleepStat(label: "2 tupplurar", value: "1 h 30 min"),
+            ])
+        var nightOnly = DailyTotals()
+        nightOnly.sleepMinutes = 400
+        nightOnly.nightMinutes = 400
+        nightOnly.sleepCount = 1
+        #expect(en.sleepStats(nightOnly).map(\.value) == ["6h 40m", "6h 40m", "—"])
+        #expect(sv.sleepStats(nightOnly)[2] == SleepStat(label: "0 tupplurar", value: "—"))
+    }
+
+    @Test func aRunningSleepTicksInTheStatsAndNoTotalsHideThem() {
+        let asleep = model {
+            $0.runningSleepStartedAt = d("2026-07-31T11:30:00Z")
+            $0.events = [
+                TimelineEvent(
+                    id: "s1", at: d("2026-07-31T11:30:00Z"), endedAt: nil, detail: .sleep(durationMinutes: 20),
+                    loggedByInitial: "A", dayMinutes: 20)
+            ]
+            $0.fetchedAt = d("2026-07-31T11:50:00Z")
+        }
+        #expect(en.sleepCardStats(asleep, preferences: allPrefs, now: now)?.first?.value == "30 min")
+        var noSleep = allPrefs
+        noSleep.trackSleep = false
+        #expect(en.sleepCardStats(asleep, preferences: noSleep, now: now) == nil)
+        #expect(en.sleepCardStats(model(), preferences: allPrefs, now: now) == nil)
     }
 }

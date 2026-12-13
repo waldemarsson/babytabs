@@ -26,6 +26,26 @@ nonisolated struct StatusRow: Equatable, Sendable {
     var speaksKindName: Bool { status != nil }
 }
 
+/// The Sleep card's top line (SWF-78): icon, "Asleep"/"Awake", the bold elapsed time, "since 21:02".
+nonisolated struct SleepCardHeader: Equatable, Sendable {
+    var symbol: String
+    var status: String
+    var elapsed: String?
+    var since: String?
+}
+
+/// What a pressed section of the Sleep card's track says: its length, and its clock range.
+nonisolated struct SleepCallout: Equatable, Sendable {
+    var title: String
+    var range: String
+}
+
+/// One of the Sleep card's three columns: the value over its label.
+nonisolated struct SleepStat: Equatable, Sendable {
+    var label: String
+    var value: String
+}
+
 /// One line of the Sleep plan sheet.
 nonisolated struct SleepPlanLine: Equatable, Sendable {
     var id: String
@@ -399,13 +419,6 @@ nonisolated struct TodayFormat: Sendable {
 
     // MARK: Tiles
 
-    /// Running sleep: "Asleep" + elapsed; else "Awake" + time since; else the placeholder.
-    func sleepTile(runningSince: Date?, awakeSince: Date?, now: Date) -> TileStatus {
-        if let runningSince { return TileStatus(value: t("Asleep"), meta: elapsedSince(runningSince, now: now)) }
-        if let awakeSince { return TileStatus(value: t("Awake"), meta: relativeTime(awakeSince, now: now)) }
-        return TileStatus(value: t("Not yet"))
-    }
-
     /// A running breastfeed's side wins over the last finished feed.
     func feedTile(active: ActiveBreastfeed?, lastFeed: LastFeed?, now: Date) -> TileStatus {
         if let active {
@@ -453,15 +466,13 @@ nonisolated struct TodayFormat: Sendable {
             kind in
             switch kind {
             case .sleep:
+                // A past day's totals only: today's sleep is on the Sleep card (SWF-78).
                 return StatusRow(
                     kind: kind,
-                    status: isToday
-                        ? sleepTile(runningSince: model.runningSleepStartedAt, awakeSince: model.awakeSince, now: now)
-                        : nil,
                     total: totalKinds.contains(.sleep)
                         ? TileStatus(value: sleepTotal(minutes: totals.sleepMinutes), meta: sleepMeta(totals))
                         : nil,
-                    icon: .sleep, running: running.sleep
+                    icon: .sleep
                 )
             case .feed:
                 // A past day's feeds are the whole day's, in the breastfeed color as the summary had.
@@ -494,35 +505,81 @@ nonisolated struct TodayFormat: Sendable {
         }
     }
 
-    /// Today's prediction line (SWF-59): the headline ("Next nap 15:05–15:35 · In 35 min");
-    /// nil when there is nothing to show.
-    func napHeadline(_ prediction: SleepPrediction, now: Date) -> String? {
-        let parts: [String]
-        switch prediction.state {
-        case .insufficientData:
-            return nil
-        case .asleep:
-            guard let wake = prediction.expectedWake else { return nil }
-            parts = [t("Expected wake"), timeWindow(wake.windowStart, wake.windowEnd)]
-        case .nightSleep:
-            guard let wake = prediction.expectedWake else { return nil }
-            parts = [t("Morning wake"), timeWindow(wake.windowStart, wake.windowEnd)]
-        case .awake:
-            if let since = prediction.noSleepSince {
-                return noSleepSince(since)
-            } else if let nap = prediction.nextNap {
-                // The nap's length is on the Sleep plan sheet, one tap away (SWF-57 A7).
-                return
-                    "\(t("Next nap")) \(timeWindow(nap.windowStart, nap.windowEnd)) · \(napWindowStatus(nap, now: now))"
-            } else if let bed = prediction.projectedBedtime {
-                parts = [t("Bedtime"), timeWindow(bed.windowStart, bed.windowEnd)]
-            } else if let wake = prediction.expectedWake {
-                parts = [t("Morning wake"), timeWindow(wake.windowStart, wake.windowEnd)]
-            } else {
-                return nil
+    // MARK: Sleep card
+
+    /// Running sleep: "Asleep" and its length; else "Awake" and the time since; else "Not yet".
+    func sleepCardHeader(runningSince: Date?, awakeSince: Date?, now: Date) -> SleepCardHeader {
+        if let runningSince { return header("moon.fill", t("Asleep"), since: runningSince, now: now) }
+        if let awakeSince { return header("sun.max.fill", t("Awake"), since: awakeSince, now: now) }
+        return SleepCardHeader(symbol: "moon.zzz", status: t("Not yet"))
+    }
+
+    private func header(_ symbol: String, _ status: String, since: Date, now: Date) -> SleepCardHeader {
+        SleepCardHeader(
+            symbol: symbol, status: status, elapsed: elapsedSince(since, now: now),
+            since: t("since \(Self.clockTime(since))"))
+    }
+
+    /// Under the track, right: "Wake 07:10–08:10 · In 9h 23m".
+    func sleepTrackLabel(_ track: SleepTrack) -> String {
+        let target =
+            switch track.target {
+            case .wake: t("Wake")
+            case .nap: t("Next nap")
+            case .bedtime: t("Bedtime")
             }
+        return
+            "\(target) \(timeWindow(track.windowStart, track.windowEnd)) · \(windowStatus(track.windowStart, track.windowEnd, now: track.now))"
+    }
+
+    /// The bubble over a pressed section: "Slept 45 min" over "21:02–21:47".
+    func sleepTrackCallout(_ track: SleepTrack, _ section: SleepTrackSection) -> SleepCallout {
+        switch section {
+        case .done:
+            let length = elapsedSince(track.start, now: track.now)
+            return SleepCallout(
+                title: track.asleep ? t("Slept \(length)") : t("Awake \(length)"),
+                range: "\(Self.clockTime(track.start))–\(Self.clockTime(track.now))")
+        case .wait:
+            return SleepCallout(
+                title: t("\(duration(track.windowStart.timeIntervalSince(track.now))) to the window"),
+                range: "\(Self.clockTime(track.now))–\(Self.clockTime(track.windowStart))")
+        case .window:
+            let length = duration(track.windowEnd.timeIntervalSince(track.windowStart))
+            let title =
+                switch track.target {
+                case .wake: t("Wake window · \(length)")
+                case .nap: t("Nap window · \(length)")
+                case .bedtime: t("Bedtime window · \(length)")
+                }
+            return SleepCallout(title: title, range: timeWindow(track.windowStart, track.windowEnd))
         }
-        return parts.joined(separator: " ")
+    }
+
+    /// VoiceOver's reading of the track: every active section's bubble, in order.
+    func sleepTrackSummary(_ track: SleepTrack) -> String {
+        track.activeSections.map { section in
+            let callout = sleepTrackCallout(track, section)
+            return "\(callout.title), \(callout.range)"
+        }
+        .joined(separator: ". ")
+    }
+
+    /// Today · Night · N naps; a zero reads "—".
+    func sleepStats(_ totals: DailyTotals) -> [SleepStat] {
+        [
+            SleepStat(label: t("Today"), value: sleepTotal(minutes: totals.sleepMinutes)),
+            SleepStat(label: t("Night"), value: sleepTotal(minutes: totals.nightMinutes)),
+            SleepStat(label: naps(totals.napCount), value: sleepTotal(minutes: totals.napMinutes)),
+        ]
+    }
+
+    /// The card's stats, as the summary rule has them: Sleep tracked and something slept today.
+    /// A running sleep ticks in them (`buildDailyTotals`).
+    func sleepCardStats(_ model: TodayViewModel, preferences: HouseholdPreferences?, now: Date) -> [SleepStat]? {
+        let totals = TodayRules.buildDailyTotals(model.events, now: now, fetchedAt: model.fetchedAt)
+        let kinds = TodayRules.summaryRowKinds(totals, diaperCounts: model.diaperCounts, preferences: preferences)
+        return kinds.contains(.sleep) ? sleepStats(totals) : nil
     }
 
     // MARK: Charts
@@ -792,9 +849,9 @@ nonisolated struct TodayFormat: Sendable {
     func noSleepSince(_ wake: Date) -> String { t("No sleep logged since \(Self.clockTime(wake))") }
 
     /// Calm on purpose (spec D2): never "overdue", only where the window stands.
-    func napWindowStatus(_ nap: PredictedNap, now: Date) -> String {
-        if now < nap.windowStart { return t("In \(duration(nap.windowStart.timeIntervalSince(now)))") }
-        return now <= nap.windowEnd ? t("Window open") : t("Past typical window")
+    func windowStatus(_ start: Date, _ end: Date, now: Date) -> String {
+        if now < start { return t("In \(duration(start.timeIntervalSince(now)))") }
+        return now <= end ? t("Window open") : t("Past typical window")
     }
 
     /// One line on why the plan looks the way it does: the most specific reason present.
