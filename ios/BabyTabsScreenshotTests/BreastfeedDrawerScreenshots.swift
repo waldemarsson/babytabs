@@ -1,7 +1,7 @@
 import XCTest
 
-/// The running drawer in each language with minutes on both sides: Left started 13 min ago,
-/// switched to Right 4 min ago (app clock moved back per launch), then running, paused, saved.
+/// The running drawer in each language with minutes on both sides: Left started 13 min ago, switched to Right 4 min
+/// ago via `-babytabs-now`, then relaunched (`.keepStore`) without it since `AppClock` reads its offset once per launch.
 @MainActor
 final class BreastfeedDrawerScreenshots: LocalUITestCase {
     func testBreastfeedDrawerScreenshots() {

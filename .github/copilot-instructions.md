@@ -8,4 +8,5 @@ details, personal or work email addresses, real family data, database backups or
 internal URLs and machine-specific paths in anything you commit or suggest.
 
 `AGENTS.md` is the single source of truth shared with Claude Code (root `CLAUDE.md`) and other
-agents. Path-specific conventions live in `.github/instructions/*.instructions.md`.
+agents. Path-specific conventions live in `ios/AGENTS.md` and
+`.github/instructions/*.instructions.md`.
