@@ -116,9 +116,12 @@ final class NoisePlayer {
     /// Fades out over 400 ms, then halts the engine and releases the audio session.
     func stop() {
         let wasPlaying = isPlaying
+        // Read before `end()` drops the timer: a stop at or during the timer's fade keeps its faded level
+        // instead of swelling back to full while the stop ramp runs (review H1).
+        let stopping = parameters(playing: false)
         end()
         guard wasPlaying else { return }
-        backend.update(parameters(playing: false))
+        backend.update(stopping)
         haltGeneration += 1
         let generation = haltGeneration
         haltTask = Task { [weak self, wait] in

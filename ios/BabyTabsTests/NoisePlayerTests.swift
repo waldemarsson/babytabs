@@ -158,8 +158,21 @@ final class NoisePlayerTests {
         #expect(player.isPlaying)
         advance(30)
         #expect(player.status == .stopped)
+        #expect(backend.current?.fade == 0, "H1: the stop ramp swells the faded sound back up")
+        #expect(backend.current?.playing == false)
         await settleHalt()
         #expect(backend.calls.last == .stop)
+    }
+
+    @Test func stopDuringTheTimerFadeHoldsTheFadedLevel() {
+        player.setTimer(.fifteen)
+        player.play()
+        advance(14 * 60 + 45)
+        let faded = backend.current?.fade ?? 1
+        #expect(faded < 0.2)
+        player.stop()
+        #expect(backend.current?.playing == false)
+        #expect((backend.current?.fade ?? 1) <= faded, "H1: a manual stop mid-fade swells back up")
     }
 
     @Test func offPlaysUntilStopped() {
