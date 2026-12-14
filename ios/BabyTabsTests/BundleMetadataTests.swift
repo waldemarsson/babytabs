@@ -23,6 +23,12 @@ struct BundleMetadataTests {
         #expect(Bundle.main.object(forInfoDictionaryKey: "ITSAppUsesNonExemptEncryption") as? Bool == false)
     }
 
+    /// Sleep sounds keep playing with the screen locked (SWF-74); sync still wakes on pushes.
+    @Test func backgroundModesIncludeAudio() {
+        let modes = Bundle.main.object(forInfoDictionaryKey: "UIBackgroundModes") as? [String]
+        #expect(Set(modes ?? []) == ["audio", "remote-notification"])
+    }
+
     @Test func appIconIsCompiled() {
         let icons = Bundle.main.object(forInfoDictionaryKey: "CFBundleIcons") as? [String: Any]
         let primary = icons?["CFBundlePrimaryIcon"] as? [String: Any]

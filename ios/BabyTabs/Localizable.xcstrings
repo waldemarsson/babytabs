@@ -1921,6 +1921,22 @@
         }
       }
     },
+    "Brown noise": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Brown noise"
+          }
+        },
+        "sv": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Brunt brus"
+          }
+        }
+      }
+    },
     "Calculated on this phone from the sleeps you log: a sleep-pressure model (the two-process model of sleep) fitted to the last 60 days, starting from published infant sleep norms for this age. Times are typical windows, not rules.": {
       "localizations": {
         "en": {
@@ -4961,6 +4977,22 @@
         }
       }
     },
+    "Pink noise": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pink noise"
+          }
+        },
+        "sv": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Rosa brus"
+          }
+        }
+      }
+    },
     "Predicted": {
       "localizations": {
         "en": {
@@ -7069,6 +7101,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "Vad vi spårar"
+          }
+        }
+      }
+    },
+    "White noise": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "White noise"
+          }
+        },
+        "sv": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Vitt brus"
           }
         }
       }

@@ -50,6 +50,7 @@ enum LocalSeed {
         defaults.removeObject(forKey: LanguageSetting.storageKey)
         defaults.removeObject(forKey: LocalProfileStore.napPredictionStorageKey)
         defaults.removeObject(forKey: TodayStore.selectedBabyKey)
+        for key in LocalProfileStore.noiseKeys { defaults.removeObject(forKey: key) }
     }
 
     private static func seedEmptyBaby(container: ModelContainer, defaults: UserDefaults, now: Date) {
