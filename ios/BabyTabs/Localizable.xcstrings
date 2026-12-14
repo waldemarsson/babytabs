@@ -4369,6 +4369,22 @@
         }
       }
     },
+    "Nap %lld": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nap %lld"
+          }
+        },
+        "sv": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tupplur %lld"
+          }
+        }
+      }
+    },
     "Nap heads-up": {
       "localizations": {
         "en": {

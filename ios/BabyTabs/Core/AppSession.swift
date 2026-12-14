@@ -1,5 +1,6 @@
 import BabyTabsCore
 import Foundation
+import OSLog
 import Observation
 
 /// Local root state machine backed by `LocalStore` and `LocalProfileStore`.
@@ -22,22 +23,26 @@ final class AppSession {
     let reminders: ReminderScheduler?
     /// The built-in sleep sounds (SWF-74); silent unless the app hands it a real audio backend.
     let noise: NoisePlayer
+    /// `nil` without an ActivityKit client (most unit tests).
+    let liveActivities: SleepLiveActivityController?
 
     var language: LanguageSetting { profile.language }
     var caregiverName: String? { profile.name }
 
     init(
         store: LocalStore, profile: LocalProfileStore, sync: CloudSyncManager? = nil,
-        notifications: (any NotificationCenterClient)? = nil, noise: NoisePlayer? = nil
+        notifications: (any NotificationCenterClient)? = nil, noise: NoisePlayer? = nil,
+        liveActivity: (any SleepLiveActivityClient)? = nil
     ) {
         self.store = store
         self.profile = profile
         self.sync = sync
         self.noise = noise ?? NoisePlayer(backend: SilentNoiseAudioBackend(), profile: profile)
         reminders = notifications.map { ReminderScheduler(center: $0, store: store, profile: profile) }
+        liveActivities = liveActivity.map { SleepLiveActivityController(client: $0, store: store, profile: profile) }
         sync?.onRemoteChange = { [weak self] in self?.remoteChanged() }
-        store.observeLocalChanges { [weak self] _ in self?.reminders?.setNeedsRefresh() }
-        profile.onReminderInputsChange = { [weak self] in self?.reminders?.setNeedsRefresh() }
+        store.observeLocalChanges { [weak self] _ in self?.inputsChanged() }
+        profile.onReminderInputsChange = { [weak self] in self?.inputsChanged() }
         AppTimeZone.followsDevice = profile.followsDeviceTimeZone
         profile.onTimeZoneChange = { [weak self] in self?.timeZoneChanged() }
         // Travelling with the switch on: the device's zone moved, so days and reminders move too.
@@ -54,11 +59,18 @@ final class AppSession {
 
     @ObservationIgnored private var timeZoneObserver: (any NSObjectProtocol)?
 
+    /// Reminders and the sleep Live Activities follow every write, synced change, activation and
+    /// settings change.
+    private func inputsChanged() {
+        reminders?.setNeedsRefresh()
+        liveActivities?.setNeedsRefresh()
+    }
+
     /// The "Follow device timezone" switch flipped, or the device's zone changed while it is on.
     private func timeZoneChanged() {
         AppTimeZone.followsDevice = profile.followsDeviceTimeZone
         syncGeneration += 1
-        reminders?.setNeedsRefresh()
+        inputsChanged()
     }
 
     /// Launch routing: checks local profile and SwiftData household with zero network calls; sync
@@ -66,7 +78,7 @@ final class AppSession {
     /// Idempotent: launch calls it without a window (a silent push), and `RootView` again.
     func start() async {
         refreshRoute()
-        reminders?.setNeedsRefresh()
+        inputsChanged()
         guard !started else { return }
         started = true
         await sync?.start()
@@ -74,7 +86,7 @@ final class AppSession {
 
     /// Back in the foreground: sync catches up and reminders follow the clock.
     func becameActive() async {
-        reminders?.setNeedsRefresh()
+        inputsChanged()
         await sync?.resume()
     }
 
@@ -86,7 +98,7 @@ final class AppSession {
     private func remoteChanged() {
         refreshRoute()
         syncGeneration += 1
-        reminders?.setNeedsRefresh()
+        inputsChanged()
     }
 
     func refreshHousehold() {
@@ -108,9 +120,7 @@ final class AppSession {
         case .startSleep(let babyId): _ = try? await startSleep(babyId: babyId)
         case .logVitaminD(let babyId): _ = try? await logVitaminD(babyId: babyId)
         case .snooze(let content): await reminders?.snooze(content)
-        case .open(let babyId):
-            profile.defaults.set(babyId.uuidString, forKey: TodayStore.selectedBabyKey)
-            openBabyRequest = babyId
+        case .open(let babyId): openBaby(babyId)
         }
         // Today reloads to show what the button logged.
         syncGeneration += 1
@@ -130,6 +140,32 @@ final class AppSession {
         profile.setReminders(settings)
     }
 
+    /// A tapped reminder or Live Activity (`babytabs://sleep/<baby id>`): Today selects that baby.
+    func openBaby(_ babyId: UUID) {
+        profile.defaults.set(babyId.uuidString, forKey: TodayStore.selectedBabyKey)
+        openBabyRequest = babyId
+    }
+
+    // MARK: - Live Activities
+
+    /// The Live Activity's Stop sleep button (SWF-73). A sleep already stopped or deleted (another
+    /// caregiver got there first) still ends its activity. It may run in the background, so the
+    /// reminder and activity refreshes and the upload finish before it returns.
+    func stopSleepFromLiveActivity(eventId: String) async {
+        do {
+            _ = try await stopSleep(eventId: eventId)
+        } catch .sleepGone, .sleepAlreadyStopped {
+        } catch {
+            SleepLiveActivityController.log.error("Stop sleep failed: \(String(describing: error))")
+            return
+        }
+        if let id = UUID(uuidString: eventId) { await liveActivities?.end(eventId: id) }
+        syncGeneration += 1
+        await liveActivities?.settle()
+        await reminders?.settle()
+        await sync?.syncNow()
+    }
+
     /// The baby a tapped reminder asked Today to show, once.
     func takeOpenBabyRequest() -> UUID? {
         defer { openBabyRequest = nil }
@@ -141,7 +177,7 @@ final class AppSession {
     func saveProfile(name: String, language code: String) async throws(FlowError) {
         profile.setName(name)
         profile.language.setLanguage(code)
-        reminders?.setNeedsRefresh()
+        inputsChanged()
         do {
             if try store.household() == nil {
                 _ = try store.createHousehold()
@@ -155,7 +191,7 @@ final class AppSession {
     func updateAccount(name: String, language code: String) async throws(FlowError) {
         profile.setName(name)
         profile.language.setLanguage(code)
-        reminders?.setNeedsRefresh()
+        inputsChanged()
     }
 
     func addBaby(_ baby: NewBaby) async throws(FlowError) {
@@ -207,7 +243,7 @@ final class AppSession {
         do {
             let updated = try store.updatePreferences(preferences)
             household = updated
-            reminders?.setNeedsRefresh()
+            inputsChanged()
             return updated
         } catch {
             throw FlowError.general(error)
@@ -222,7 +258,7 @@ final class AppSession {
         }
         noise.stop()
         refreshRoute()
-        reminders?.setNeedsRefresh()
+        inputsChanged()
     }
 
     /// Leaves a household another caregiver shared; their data is untouched.
@@ -230,7 +266,7 @@ final class AppSession {
         noise.stop()
         sync?.leaveSharedHousehold()
         refreshRoute()
-        reminders?.setNeedsRefresh()
+        inputsChanged()
     }
 
     func baby(id: UUID) async throws(FlowError) -> Baby {
@@ -270,7 +306,7 @@ final class AppSession {
             throw FlowError.general(error)
         }
         refreshRoute()
-        reminders?.setNeedsRefresh()
+        inputsChanged()
     }
 
     // MARK: - Today
