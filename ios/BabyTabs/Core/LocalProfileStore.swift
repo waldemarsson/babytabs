@@ -4,7 +4,8 @@ import Observation
 
 /// Local caregiver profile backed by `UserDefaults`, storing display name alongside UI language and
 /// whether Today shows the nap prediction (SWF-59), Ultra-Dim Night Mode (SWF-68) and the reminders
-/// (SWF-69), and each baby's Sleep plan nap count and target bedtime (SWF-72): per iPhone, never synced.
+/// (SWF-69), each baby's Sleep plan nap count and target bedtime (SWF-72) and the sleep sound player (SWF-74):
+/// per iPhone, never synced.
 @Observable
 final class LocalProfileStore {
     static let nameStorageKey = "babytabs-caregiver-name"
@@ -19,6 +20,11 @@ final class LocalProfileStore {
     static let reminderVitaminDKey = "babytabs-reminder-vitamind"
     static let reminderVitaminDMinuteKey = "babytabs-reminder-vitamind-minute"
     static let followDeviceTimeZoneKey = "babytabs-follow-device-timezone"
+    static let noiseTypeKey = "babytabs-noise-type"
+    static let noiseTimerKey = "babytabs-noise-timer"
+    static let noiseVolumeKey = "babytabs-noise-volume"
+    static let noiseStopWithSleepKey = "babytabs-noise-stop-with-sleep"
+    static let noiseKeys = [noiseTypeKey, noiseTimerKey, noiseVolumeKey, noiseStopWithSleepKey]
 
     private(set) var name: String?
     private(set) var showsNapPrediction: Bool
@@ -26,6 +32,8 @@ final class LocalProfileStore {
     private(set) var reminders: ReminderSettings
     /// "Follow device timezone" (SWF-71): days and clock times in this iPhone's zone, not Stockholm.
     private(set) var followsDeviceTimeZone: Bool
+    /// The sleep sound player's last sound, timer, volume and stop-with-sleep switch (SWF-74).
+    private(set) var noise: NoiseSettings
     /// The time-zone switch changed: the app zone, Today and reminders follow.
     @ObservationIgnored var onTimeZoneChange: () -> Void = {}
     /// A reminder setting or the nap prediction switch changed: reminders reschedule.
@@ -45,6 +53,11 @@ final class LocalProfileStore {
             fromMinute: defaults.object(forKey: Self.nightModeFromStorageKey) as? Int ?? NightModeSettings.defaultFrom,
             toMinute: defaults.object(forKey: Self.nightModeToStorageKey) as? Int ?? NightModeSettings.defaultTo
         )
+        self.noise = NoiseSettings(
+            storedType: defaults.string(forKey: Self.noiseTypeKey),
+            timerMinutes: defaults.object(forKey: Self.noiseTimerKey) as? Int,
+            volume: defaults.object(forKey: Self.noiseVolumeKey) as? Double,
+            stopWithSleep: defaults.object(forKey: Self.noiseStopWithSleepKey) as? Bool)
         let lead = defaults.object(forKey: Self.reminderNapLeadKey) as? Int
         self.reminders = ReminderSettings(
             napHeadsUp: defaults.bool(forKey: Self.reminderNapKey),
@@ -65,6 +78,14 @@ final class LocalProfileStore {
         defaults.set(settings.vitaminD, forKey: Self.reminderVitaminDKey)
         defaults.set(settings.vitaminDMinute, forKey: Self.reminderVitaminDMinuteKey)
         onReminderInputsChange()
+    }
+
+    func setNoise(_ settings: NoiseSettings) {
+        noise = settings
+        defaults.set(settings.type.rawValue, forKey: Self.noiseTypeKey)
+        defaults.set(settings.timer.rawValue, forKey: Self.noiseTimerKey)
+        defaults.set(settings.volume, forKey: Self.noiseVolumeKey)
+        defaults.set(settings.stopWithSleep, forKey: Self.noiseStopWithSleepKey)
     }
 
     func setNightMode(_ settings: NightModeSettings) {

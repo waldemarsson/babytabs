@@ -905,4 +905,48 @@ nonisolated struct TodayFormat: Sendable {
         case .quotaExceeded: t("iCloud storage is full. Everything is saved on this iPhone.")
         }
     }
+
+    // MARK: Sounds (SWF-74)
+
+    func soundName(_ type: NoiseType) -> String {
+        switch type {
+        case .white: t("White")
+        case .pink: t("Pink")
+        case .brown: t("Brown")
+        }
+    }
+
+    func noiseTitle(_ type: NoiseType) -> String {
+        switch type {
+        case .white: t("White noise")
+        case .pink: t("Pink noise")
+        case .brown: t("Brown noise")
+        }
+    }
+
+    func timerLabel(_ option: NoiseTimerOption) -> String {
+        guard let minutes = option.minutes else { return t("Off") }
+        return t("\(minutes) min")
+    }
+
+    /// The Sounds sheet's subtitle: "Playing · stops at 21:42", "Playing", "Paused" or "Not playing".
+    func soundsSubtitle(playing: Bool, paused: Bool, endDate: Date?) -> String {
+        if playing {
+            guard let endDate else { return t("Playing") }
+            return t("Playing · stops at \(Self.clockTime(endDate))")
+        }
+        return paused ? t("Paused") : t("Not playing")
+    }
+
+    /// The sound and what it's doing: "Brown noise · 42 min left", "… · fading out", "… · plays until
+    /// stopped", or the sound and its timer while stopped ("Brown noise · 30 min").
+    func soundStatus(_ type: NoiseType, playing: Bool, timer: NoiseTimerOption, remaining: Int?) -> String {
+        let title = noiseTitle(type)
+        guard playing else { return t("\(title) · \(timerLabel(timer))") }
+        guard let remaining else { return t("\(title) · plays until stopped") }
+        if remaining <= Int(NoiseTimer.fadeDuration) { return t("\(title) · fading out") }
+        // Rounded up, so "1 min left" shows until the fade starts.
+        let minutes = (remaining + 59) / 60
+        return t("\(title) · \(duration(TimeInterval(minutes * 60))) left")
+    }
 }

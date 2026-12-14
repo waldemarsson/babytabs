@@ -137,20 +137,23 @@ private struct FittedSheet: ViewModifier {
 // MARK: Sleep
 
 /// The running sleep's drawer, from the bar, the filled Sleep card and the LIVE row: elapsed time,
-/// the start-time editor and Stop.
+/// the start-time editor, Sounds (SWF-74) and Stop.
 struct RunningSleepView: View {
     @Environment(\.palette) private var palette
     let store: TodayStore
     let format: TodayFormat
+    /// Swaps this drawer for the Sounds sheet: one sheet at a time.
+    let openSounds: () -> Void
 
     @State private var model: RunningSleepModel
     @State private var now = AppClock.now()
     @State private var chipTaps = 0
     @Environment(\.dismiss) private var dismiss
 
-    init(store: TodayStore, format: TodayFormat) {
+    init(store: TodayStore, format: TodayFormat, openSounds: @escaping () -> Void) {
         self.store = store
         self.format = format
+        self.openSounds = openSounds
         _model = State(initialValue: RunningSleepModel(store: store))
     }
 
@@ -221,6 +224,9 @@ struct RunningSleepView: View {
                 startEditor
             }
             ErrorText(error: model.error)
+            if model.editingStart == nil {
+                SoundsRow(player: store.session.noise, format: format, open: openSounds)
+            }
             Button {
                 Task { await model.stop() }
             } label: {

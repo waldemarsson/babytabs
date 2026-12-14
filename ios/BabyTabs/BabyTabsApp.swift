@@ -24,8 +24,15 @@ struct BabyTabsApp: App {
             makeSession: { container, profile in
                 let store = LocalStore(container: container, profile: profile, now: AppClock.now)
                 let sync = CloudSyncManager.isDisabled ? nil : CloudSyncManager.make(store: store)
+                // UI tests stay silent and skip the timer tick, so runners without audio hardware go idle.
+                let noise =
+                    AppClock.isUITest
+                    ? NoisePlayer(
+                        backend: SilentNoiseAudioBackend(), profile: profile, now: AppClock.now, tickInterval: nil)
+                    : NoisePlayer(backend: AVAudioNoiseBackend(), profile: profile, now: AppClock.now)
                 return AppSession(
-                    store: store, profile: profile, sync: sync, notifications: SystemNotificationCenter())
+                    store: store, profile: profile, sync: sync, notifications: SystemNotificationCenter(),
+                    noise: noise)
             }
         )
         _bootstrap = State(initialValue: bootstrap)

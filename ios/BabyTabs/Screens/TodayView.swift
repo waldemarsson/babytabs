@@ -10,8 +10,16 @@ enum TodayDestination: Hashable {
 
 /// The log sheets and running drawers Today presents over itself (SWF-25 D3).
 enum LogSheet: String, Identifiable {
-    case sleep, pastSleep, breastfeed, feed, bottle, diaper
+    case sleep, pastSleep, breastfeed, feed, bottle, diaper, sounds
     var id: String { rawValue }
+
+    var accessibilityId: String {
+        switch self {
+        case .sleep, .breastfeed: "runningDrawer"
+        case .sounds: "soundsSheet"
+        default: "logSheet"
+        }
+    }
 }
 
 /// The hub in direction D (SWF-24/25): header, development line, the Sleep card (SWF-78), the
@@ -85,19 +93,20 @@ struct TodayView: View {
         .sheet(item: $sheet) { sheet in
             Group {
                 switch sheet {
-                case .sleep: RunningSleepView(store: store, format: format)
+                case .sleep: RunningSleepView(store: store, format: format) { self.sheet = .sounds }
                 case .pastSleep: PastSleepView(store: store, format: format)
                 case .breastfeed: FeedSheet(store: store, format: format, offersBottle: false)
                 case .feed: FeedSheet(store: store, format: format, offersBottle: true)
                 case .bottle: BottleView(store: store, format: format)
                 case .diaper: DiaperView(store: store, format: format)
+                case .sounds: SoundsSheet(player: session.noise, format: format)
                 }
             }
             .fittedSheet()
-            // Ultra-Dim reaches the two sleep sheets only (spec D1).
-            .environment(\.palette, sheet == .sleep || sheet == .pastSleep ? palette : .standard)
+            // Ultra-Dim reaches the two sleep sheets and Sounds only (spec D1, SWF-74).
+            .environment(\.palette, [.sleep, .pastSleep, .sounds].contains(sheet) ? palette : .standard)
             .accessibilityElement(children: .contain)
-            .accessibilityIdentifier(sheet == .sleep || sheet == .breastfeed ? "runningDrawer" : "logSheet")
+            .accessibilityIdentifier(sheet.accessibilityId)
         }
         .sheet(item: $editing) { draft in
             EditEventSheet(store: store, draft: draft, format: format)
@@ -291,6 +300,7 @@ struct TodayView: View {
             Spacer()
             GlassEffectContainer(spacing: 8) {
                 HStack(spacing: 8) {
+                    soundsButton
                     headerLink(.charts, symbol: "chart.bar.xaxis", label: "Trends", id: "trendsButton")
                     headerLink(.settings, symbol: "person.crop.circle", label: "Account", id: "accountButton")
                 }
@@ -335,6 +345,37 @@ struct TodayView: View {
         } else {
             name.accessibilityIdentifier("homeBabyName")
         }
+    }
+
+    /// Opens Sounds (SWF-74); a solid sleep-tint circle while a sound plays.
+    @ViewBuilder
+    private var soundsButton: some View {
+        let playing = session.noise.isPlaying
+        let button = Button {
+            sheet = .sounds
+        } label: {
+            Image(systemName: "waveform")
+                .font(.body.weight(.semibold))
+                .frame(width: 24, height: 24)
+        }
+        Group {
+            if playing {
+                button.buttonStyle(.plain)
+                    .foregroundStyle(palette.bg)
+                    .frame(width: 44, height: 44)
+                    .background(palette.tint(.sleep), in: .circle)
+            } else if palette.isDim {
+                button.buttonStyle(.plain)
+                    .foregroundStyle(palette.textSecondary)
+                    .frame(width: 44, height: 44)
+                    .background(palette.surface, in: .circle)
+            } else {
+                button.buttonStyle(.glass).buttonBorderShape(.circle).tint(palette.textPrimary)
+            }
+        }
+        .accessibilityLabel(Text("Sounds"))
+        .accessibilityValue(Text(playing ? "Playing" : "Not playing"))
+        .accessibilityIdentifier("soundsButton")
     }
 
     /// A glass circle; a flat near-black one in Ultra-Dim.

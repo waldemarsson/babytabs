@@ -20,17 +20,20 @@ final class AppSession {
     let sync: CloudSyncManager?
     /// `nil` without a notification center (most unit tests).
     let reminders: ReminderScheduler?
+    /// The built-in sleep sounds (SWF-74); silent unless the app hands it a real audio backend.
+    let noise: NoisePlayer
 
     var language: LanguageSetting { profile.language }
     var caregiverName: String? { profile.name }
 
     init(
         store: LocalStore, profile: LocalProfileStore, sync: CloudSyncManager? = nil,
-        notifications: (any NotificationCenterClient)? = nil
+        notifications: (any NotificationCenterClient)? = nil, noise: NoisePlayer? = nil
     ) {
         self.store = store
         self.profile = profile
         self.sync = sync
+        self.noise = noise ?? NoisePlayer(backend: SilentNoiseAudioBackend(), profile: profile)
         reminders = notifications.map { ReminderScheduler(center: $0, store: store, profile: profile) }
         sync?.onRemoteChange = { [weak self] in self?.remoteChanged() }
         store.observeLocalChanges { [weak self] _ in self?.reminders?.setNeedsRefresh() }
@@ -217,12 +220,14 @@ final class AppSession {
         } catch {
             throw FlowError.general(error)
         }
+        noise.stop()
         refreshRoute()
         reminders?.setNeedsRefresh()
     }
 
     /// Leaves a household another caregiver shared; their data is untouched.
     func leaveSharedHousehold() {
+        noise.stop()
         sync?.leaveSharedHousehold()
         refreshRoute()
         reminders?.setNeedsRefresh()
@@ -310,11 +315,15 @@ final class AppSession {
 
     func stopSleep(eventId: String) async throws(FlowError) -> EventResponse {
         guard let uuid = UUID(uuidString: eventId) else { throw .sleepGone }
+        let stopped: EventResponse
         do {
-            return try store.stopSleep(eventId: uuid)
+            stopped = try store.stopSleep(eventId: uuid)
         } catch {
             throw FlowError.stopSleep(error)
         }
+        // Only a stop on this iPhone: another caregiver's synced edit never cuts the sound.
+        noise.sleepStopped()
+        return stopped
     }
 
     func editSleepStart(eventId: String, startTime: Date) async throws(FlowError) -> EventResponse {
