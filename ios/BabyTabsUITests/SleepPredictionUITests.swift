@@ -2,7 +2,8 @@ import XCTest
 
 /// R5/R6: the Sleep card above the status list (SWF-78), the Sleep plan it opens (a press on its track
 /// doesn't), and its window following a sleep started, marked night (SWF-71) and stopped from the
-/// quick-action bar; the plan's day strip and nap count (SWF-72).
+/// quick-action bar; the plan's day strip and nap count (SWF-72); the sleep drawer's Sounds row, the Sounds
+/// sheet, Today's Sounds button and stop-with-sleep (SWF-74).
 @MainActor
 final class SleepPredictionUITests: LocalUITestCase {
     func testLineOpensTheSleepPlanAndFollowsASleep() {
@@ -63,7 +64,42 @@ final class SleepPredictionUITests: LocalUITestCase {
         waitForExpectations(timeout: 10)
         expectation(for: NSPredicate(format: "label != %@", napWake), evaluatedWith: wake)
         waitForExpectations(timeout: 10)
+
+        // SWF-74: the Sounds row above Stop plays in place and opens the Sounds sheet.
+        let soundsRow = app.buttons["soundsRow"]
+        XCTAssertTrue(soundsRow.waitForExistence(timeout: 10), "S1: no Sounds row in the sleep drawer")
+        XCTAssertLessThanOrEqual(soundsRow.frame.maxY, stop.frame.minY, "S1: Sounds row isn't above Stop sleep")
+        let rowPlay = app.buttons["soundsRowPlayButton"]
+        rowPlay.tap()
+        expectation(for: NSPredicate(format: "value == 'Playing'"), evaluatedWith: rowPlay)
+        waitForExpectations(timeout: 10)
+        soundsRow.tap()
+        let sounds = app.descendants(matching: .any)["soundsSheet"]
+        XCTAssertTrue(sounds.waitForExistence(timeout: 10), "S2: the row didn't open Sounds")
+        for id in [
+            "sound-white", "sound-pink", "sound-brown", "soundTimer", "soundVolume", "stopWithSleepToggle",
+            "soundPlayButton", "soundRoutePicker", "soundSafetyNote",
+        ] {
+            XCTAssertTrue(app.descendants(matching: .any)[id].exists, "S2: Sounds has no \(id)")
+        }
+        XCTAssertTrue(app.buttons["sound-brown"].isSelected, "S2: Brown isn't the default")
+        app.buttons["sound-pink"].tap()
+        XCTAssertTrue(app.buttons["sound-pink"].isSelected, "S2: Pink not selected")
+        app.segmentedControls["soundTimer"].buttons["Off"].tap()
+        let status = app.staticTexts["soundPlayStatus"]
+        expectation(for: NSPredicate(format: "label == 'Pink noise · plays until stopped'"), evaluatedWith: status)
+        waitForExpectations(timeout: 10)
+        dismissSheet(app)
+        let soundsButton = app.buttons["soundsButton"]
+        XCTAssertTrue(soundsButton.waitForExistence(timeout: 10), "S3: no Sounds button on Today")
+        XCTAssertEqual(soundsButton.value as? String, "Playing", "S3: Today's Sounds button doesn't show playing")
+
+        // Stopping the sleep stops the sound ("Stop sound when sleep stops" is on by default).
+        app.buttons["runningSleepRow"].tap()
+        XCTAssertTrue(stop.waitForExistence(timeout: 10), "S4: no sleep drawer")
         stop.tap()
         sleepWindowLabel(app, contains: "Next nap")
+        expectation(for: NSPredicate(format: "value == 'Not playing'"), evaluatedWith: soundsButton)
+        waitForExpectations(timeout: 10)
     }
 }

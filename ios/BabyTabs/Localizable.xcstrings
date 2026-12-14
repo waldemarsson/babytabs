@@ -193,6 +193,22 @@
         }
       }
     },
+    "%@ · %@ left": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ · %2$@ left"
+          }
+        },
+        "sv": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ · %2$@ kvar"
+          }
+        }
+      }
+    },
     "%@ · %@ · %@": {
       "localizations": {
         "en": {
@@ -273,6 +289,22 @@
         }
       }
     },
+    "%@ · fading out": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ · fading out"
+          }
+        },
+        "sv": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ · tonar ut"
+          }
+        }
+      }
+    },
     "%@ · just now": {
       "localizations": {
         "en": {
@@ -333,6 +365,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "%@ · nu"
+          }
+        }
+      }
+    },
+    "%@ · plays until stopped": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ · plays until stopped"
+          }
+        },
+        "sv": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ · spelar tills du stoppar"
           }
         }
       }
@@ -1921,6 +1969,22 @@
         }
       }
     },
+    "Brown": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Brown"
+          }
+        },
+        "sv": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Brunt"
+          }
+        }
+      }
+    },
     "Brown noise": {
       "localizations": {
         "en": {
@@ -3233,6 +3297,22 @@
         }
       }
     },
+    "Generated on this iPhone, fades out over the last minute.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Generated on this iPhone, fades out over the last minute."
+          }
+        },
+        "sv": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Skapas på den här iPhonen och tonar ut under sista minuten."
+          }
+        }
+      }
+    },
     "Gentle, local notifications from this iPhone.": {
       "localizations": {
         "en": {
@@ -3565,6 +3645,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "Behåll mitt"
+          }
+        }
+      }
+    },
+    "Keep volume moderate (under 50 dB) and place your iPhone away from the crib.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Keep volume moderate (under 50 dB) and place your iPhone away from the crib."
+          }
+        },
+        "sv": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Håll ljudnivån låg (under 50 dB) och placera telefonen en bit från sängen."
           }
         }
       }
@@ -4689,6 +4785,22 @@
         }
       }
     },
+    "Not playing": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Not playing"
+          }
+        },
+        "sv": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Spelar inte"
+          }
+        }
+      }
+    },
     "Not yet": {
       "localizations": {
         "en": {
@@ -4813,6 +4925,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "OK"
+          }
+        }
+      }
+    },
+    "Off": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Off"
+          }
+        },
+        "sv": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Av"
           }
         }
       }
@@ -4945,6 +5073,22 @@
         }
       }
     },
+    "Pause sound": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pause sound"
+          }
+        },
+        "sv": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pausa ljudet"
+          }
+        }
+      }
+    },
     "Paused": {
       "localizations": {
         "en": {
@@ -4977,6 +5121,22 @@
         }
       }
     },
+    "Pink": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pink"
+          }
+        },
+        "sv": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Rosa"
+          }
+        }
+      }
+    },
     "Pink noise": {
       "localizations": {
         "en": {
@@ -4989,6 +5149,54 @@
           "stringUnit": {
             "state": "translated",
             "value": "Rosa brus"
+          }
+        }
+      }
+    },
+    "Play sound": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Play sound"
+          }
+        },
+        "sv": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Spela ljudet"
+          }
+        }
+      }
+    },
+    "Playing": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Playing"
+          }
+        },
+        "sv": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Spelar"
+          }
+        }
+      }
+    },
+    "Playing · stops at %@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Playing · stops at %@"
+          }
+        },
+        "sv": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Spelar · slutar %@"
           }
         }
       }
@@ -5841,6 +6049,38 @@
         }
       }
     },
+    "Sound output": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sound output"
+          }
+        },
+        "sv": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ljudutgång"
+          }
+        }
+      }
+    },
+    "Sounds": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sounds"
+          }
+        },
+        "sv": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ljud"
+          }
+        }
+      }
+    },
     "Start": {
       "localizations": {
         "en": {
@@ -6097,6 +6337,22 @@
         }
       }
     },
+    "Stop sound when sleep stops": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Stop sound when sleep stops"
+          }
+        },
+        "sv": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Stoppa ljudet när sömnen stoppas"
+          }
+        }
+      }
+    },
     "Suggested start: %@": {
       "localizations": {
         "en": {
@@ -6273,6 +6529,22 @@
         }
       }
     },
+    "The sound couldn't start. Check that no other app is using audio, then try again.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The sound couldn't start. Check that no other app is using audio, then try again."
+          }
+        },
+        "sv": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ljudet kunde inte starta. Kontrollera att ingen annan app använder ljud och försök igen."
+          }
+        }
+      }
+    },
     "The start time can't be in the future.": {
       "localizations": {
         "en": {
@@ -6445,6 +6717,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "Tid"
+          }
+        }
+      }
+    },
+    "Timer": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Timer"
+          }
+        },
+        "sv": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Timer"
           }
         }
       }
@@ -6833,6 +7121,22 @@
         }
       }
     },
+    "Volume": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Volume"
+          }
+        },
+        "sv": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Volym"
+          }
+        }
+      }
+    },
     "Wake": {
       "localizations": {
         "en": {
@@ -7101,6 +7405,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "Vad vi spårar"
+          }
+        }
+      }
+    },
+    "White": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "White"
+          }
+        },
+        "sv": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Vitt"
           }
         }
       }
