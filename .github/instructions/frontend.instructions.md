@@ -40,3 +40,7 @@ Treat it as a hard requirement, not a suggestion.
 The repository may be public: also follow
 [`AGENTS.md` § Public repository hygiene](../../AGENTS.md#public-repository-hygiene) (no secrets,
 personal domains or email addresses, real family data or database backups in code, tests or docs).
+
+## Gotchas
+
+- Screenshotting the frontend with stubbed API responses (Playwright `page.route`): create the context with `serviceWorkers: 'block'` — the app registers its service worker in dev too, and its fetches bypass `page.route`, so the stubs never fire and the app redirects to `/login`.

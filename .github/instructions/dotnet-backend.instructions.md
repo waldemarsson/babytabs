@@ -31,3 +31,8 @@ Read the file(s) whose topic your change touches. When a change spans several to
 This applies to new files, edits to existing files, and code review/feedback on backend changes. Treat it as a hard requirement, not a suggestion.
 
 The repository may be public: also follow [`AGENTS.md` § Public repository hygiene](../../AGENTS.md#public-repository-hygiene) (no secrets, personal domains or email addresses, real family data or database backups in code, tests or docs).
+
+## Gotchas
+
+- `docker compose -p <name> run -d …` containers survive `docker compose -p <name> down`; remove them with `docker rm -f <id>` first.
+- The dev backend serves the PWA from `backend/BabyTabs.Api/wwwroot` only if it existed when the backend started: run `npm run build` in `frontend/` first, or restart the backend container after building (`GET /` answers 500 otherwise).

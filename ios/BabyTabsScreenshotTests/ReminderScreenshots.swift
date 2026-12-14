@@ -44,7 +44,8 @@ final class ReminderScreenshots: LocalUITestCase {
         shot(denied, "ac2-settings-en-denied")
     }
 
-    /// Real notifications: each banner pulled down to show its buttons.
+    /// Real notifications: the simulator's Notification Center won't open a long-pressed notification, so each launch
+    /// fires one live banner (`-babytabs-reminder-demo`, 12 s out), taps *Allow*, and pulls the banner down.
     func testDeliveredNotifications() {
         let springboard = XCUIApplication(bundleIdentifier: "com.apple.springboard")
         func label(_ text: String) -> XCUIElement {
