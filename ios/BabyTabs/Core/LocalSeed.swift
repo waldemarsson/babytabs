@@ -8,9 +8,10 @@ enum LocalSeed {
     static let resetStoreArg = "-babytabs-reset-store"
     static let seedSampleArg = "-babytabs-seed-sample"
     static let seedEmptyBabyArg = "-babytabs-seed-empty-baby"
-    /// `-babytabs-seed-sleep-history <awake|asleep|pastWindow|evening|nightWaking|twoBabies|pattern>`:
+    /// `-babytabs-seed-sleep-history <awake|asleep|asleepRecent|pastWindow|evening|nightWaking|twoBabies|pattern>`:
     /// three weeks of regular sleep (`pattern`: five irregular ones) plus today's logs for one
-    /// nap-prediction state. Pair with `-babytabs-now`.
+    /// nap-prediction state. Pair with `-babytabs-now`; `asleepRecent` (a sleep started 18 minutes
+    /// before now) runs on the real clock, which the Live Activity's timers use (SWF-73).
     static let seedSleepHistoryArg = "-babytabs-seed-sleep-history"
 
     static func applyLaunchArguments(
@@ -123,6 +124,12 @@ enum LocalSeed {
         }
         switch scenario {
         case "asleep": sleep(today, 9 * 60, nil)
+        case "asleepRecent":
+            let start = now.addingTimeInterval(-18 * 60)
+            store.context.insert(
+                StoredEvent(
+                    babyId: baby.id, type: LocalEventType.sleep.rawValue, startTime: start, endTime: nil,
+                    createdAt: start, updatedAt: start, loggedByName: "Alex", dataJSON: "{}"))
         case "nightWaking": break
         case "twoBabies":
             // A second baby with no sleep logged, added earlier so Freja stays the default (newest).

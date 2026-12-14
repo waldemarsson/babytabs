@@ -78,8 +78,14 @@ final class NotificationRouter: NSObject, UNUserNotificationCenterDelegate {
 /// sync and the reminders still have to run (SWF-69).
 enum AppLaunch {
     static let router = NotificationRouter()
-    /// Set by `BabyTabsApp.init`, which runs before `didFinishLaunching`.
+    /// Set by `BabyTabsApp.init`, which runs before `didFinishLaunching`, or by `didFinishLaunching`
+    /// itself on a background launch without it.
     static var bootstrap: AppBootstrap?
+
+    /// The Live Activity's Stop sleep button; with the store failed to open there is nothing to stop.
+    static func stopSleep(eventId: String) async {
+        await bootstrap?.session?.stopSleepFromLiveActivity(eventId: eventId)
+    }
 
     /// Idempotent: `didFinishLaunching` calls it, and so does the window after a storage retry.
     static func start(_ bootstrap: AppBootstrap?, router: NotificationRouter = router) {

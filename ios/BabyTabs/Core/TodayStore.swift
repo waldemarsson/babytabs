@@ -57,9 +57,10 @@ final class TodayStore {
     @ObservationIgnored private let defaults: UserDefaults
     @ObservationIgnored private let clock: @Sendable () -> Date
 
-    init(session: AppSession, defaults: UserDefaults = .standard, clock: @escaping @Sendable () -> Date = Date.init) {
+    /// `defaults` is the session profile's (the App Group suite) unless a test passes its own.
+    init(session: AppSession, defaults: UserDefaults? = nil, clock: @escaping @Sendable () -> Date = Date.init) {
         self.session = session
-        self.defaults = defaults
+        self.defaults = defaults ?? session.profile.defaults
         self.clock = clock
         selectedDate = AppTimeZone.appDateString(at: clock())
     }

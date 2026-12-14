@@ -24,6 +24,7 @@ class LocalUITestCase: XCTestCase {
         mode: LaunchMode = .seedEmptyBaby,
         sync: Bool = false,
         followsDeviceTimeZone: Bool? = false,
+        liveActivity: Bool = false,
         extraArguments: [String] = []
     ) -> XCUIApplication {
         let app = XCUIApplication()
@@ -39,6 +40,8 @@ class LocalUITestCase: XCTestCase {
         app.launchArguments += ["-babytabs-ui-test", "-babytabs-saved-delay", "0.05"]
         // Off unless a test checks it: test simulators have no iCloud account.
         if !sync { app.launchArguments.append("-babytabs-disable-sync") }
+        // Off unless a capture shows it, so running sleeps never pile Live Activities onto the Lock Screen.
+        if !liveActivity { app.launchArguments.append("-babytabs-disable-live-activity") }
         switch mode {
         case .reset:
             app.launchArguments.append("-babytabs-reset-store")

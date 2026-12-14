@@ -75,6 +75,8 @@ final class AppBootstrap {
     static func applyDebugSeed(container: ModelContainer, defaults: UserDefaults) {
         #if DEBUG
         LocalSeed.applyLaunchArguments(container: container, defaults: defaults, now: AppClock.now())
+        // A seed wipes the language and switches: launch arguments win again afterwards.
+        SharedStorage.applyLaunchArguments(to: defaults)
         #endif
     }
 }

@@ -410,6 +410,33 @@ nonisolated struct TodayFormat: Sendable {
 
     func sleepingSubtitle(_ start: Date, now: Date) -> String { t("Started \(elapsedSince(start, now: now)) ago") }
 
+    // MARK: Live Activity
+
+    /// A running sleep's Live Activity copy (SWF-73), in the app's language rather than the device's.
+    func liveActivityState(_ sleep: SleepLiveActivityDesired) -> SleepActivityAttributes.ContentState {
+        let kindLabel: String
+        let subtitleKind: String
+        switch sleep.kind {
+        case .night:
+            kindLabel = t("Night")
+            subtitleKind = t("Night sleep")
+        case .nap(let ordinal):
+            kindLabel = t("Nap")
+            subtitleKind = t("Nap \(ordinal)")
+        }
+        let wake = sleep.expectedWake
+        return SleepActivityAttributes.ContentState(
+            babyName: sleep.babyName, startedAt: sleep.startedAt, expectedWakeStart: wake?.windowStart,
+            expectedWakePoint: wake?.pointEstimate, expectedWakeEnd: wake?.windowEnd,
+            multipleBabies: sleep.multipleBabies, headerTitle: sleepingTitle(sleep.babyName),
+            subtitle: "\(subtitleKind) · \(t("since \(Self.clockTime(sleep.startedAt))"))",
+            expandedLeadingLabel: "\(sleep.babyName) · \(kindLabel)", startClockLabel: Self.clockTime(sleep.startedAt),
+            wakeWindowLabel: wake.map { "\(t("Wake")) \(timeWindow($0.windowStart, $0.windowEnd))" },
+            watchTitle: sleep.multipleBabies ? sleep.babyName : t("Asleep"),
+            watchWakeLabel: wake.map { t("wake ~\(Self.clockTime($0.pointEstimate))") },
+            stopButtonTitle: t("Stop sleep"))
+    }
+
     func feedingTitle(_ babyName: String) -> String { t("\(babyName) is feeding") }
 
     /// "Left · 12 min", or "Left · Paused".

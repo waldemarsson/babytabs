@@ -3,6 +3,7 @@
 //  BabyTabs
 //
 
+import BabyTabsCore
 import CloudKit
 import SwiftData
 import SwiftUI
@@ -19,7 +20,16 @@ struct BabyTabsApp: App {
         #if DEBUG
         if AppClock.isUITest { UIView.setAnimationsEnabled(false) }
         #endif
-        let bootstrap = AppBootstrap(
+        let bootstrap = AppLaunch.bootstrap ?? Self.makeBootstrap()
+        _bootstrap = State(initialValue: bootstrap)
+        AppLaunch.bootstrap = bootstrap
+    }
+
+    /// Shared with `AppDelegate`, which builds it first when iOS launches the app in the background
+    /// for the Live Activity's Stop sleep button before any scene exists.
+    static func makeBootstrap() -> AppBootstrap {
+        AppBootstrap(
+            defaults: SharedStorage.sharedDefaults(),
             openContainer: Self.openContainer(),
             makeSession: { container, profile in
                 let store = LocalStore(container: container, profile: profile, now: AppClock.now)
@@ -32,11 +42,19 @@ struct BabyTabsApp: App {
                     : NoisePlayer(backend: AVAudioNoiseBackend(), profile: profile, now: AppClock.now)
                 return AppSession(
                     store: store, profile: profile, sync: sync, notifications: SystemNotificationCenter(),
-                    noise: noise)
+                    noise: noise, liveActivity: liveActivityClient())
             }
         )
-        _bootstrap = State(initialValue: bootstrap)
-        AppLaunch.bootstrap = bootstrap
+    }
+
+    private static func liveActivityClient() -> any SleepLiveActivityClient {
+        #if DEBUG
+        // Smoke UI tests: no Live Activities piling up on the simulator's Lock Screen.
+        if ProcessInfo.processInfo.arguments.contains("-babytabs-disable-live-activity") {
+            return NoOpSleepLiveActivityClient()
+        }
+        #endif
+        return ActivityKitSleepClient()
     }
 
     var body: some Scene {
@@ -50,6 +68,9 @@ struct BabyTabsApp: App {
                             AppLaunch.start(bootstrap)
                             guard let sync = session.sync else { return }
                             ShareAcceptance.handler = { metadata in Task { await sync.acceptShare(metadata) } }
+                        }
+                        .onOpenURL { url in
+                            if let babyId = SleepLiveActivityDeepLink.babyId(from: url) { session.openBaby(babyId) }
                         }
                 case .failed(let failure):
                     StorageRecoveryView(failure: failure, retryCount: bootstrap.retryCount, onRetry: bootstrap.retry)
@@ -73,14 +94,19 @@ struct BabyTabsApp: App {
         if let index = arguments.firstIndex(of: "-babytabs-simulate-store-error") {
             var failuresLeft = arguments.indices.contains(index + 1) && arguments[index + 1] == "always" ? Int.max : 1
             return {
-                guard failuresLeft > 0 else { return LocalModelContainer.open() }
+                guard failuresLeft > 0 else { return openSharedStore() }
                 failuresLeft -= 1
                 return .failure(
                     StorageOpenError(category: .unknown, diagnosticCode: "com.narvallabs.babytabs.storage (1)"))
             }
         }
         #endif
-        return { LocalModelContainer.open() }
+        return { openSharedStore() }
+    }
+
+    /// The App Group store (SWF-73), migrated from the app's own sandbox on first launch.
+    private static func openSharedStore() -> Result<ModelContainer, StorageOpenError> {
+        SharedStorage.openStore(groupContainer: AppGroup.containerURL, legacyDirectory: .applicationSupportDirectory)
     }
 }
 
@@ -106,6 +132,8 @@ final class AppDelegate: NSObject, UIApplicationDelegate {
     ) -> Bool {
         // Before returning, so a reminder tap that launched the app reaches it (Apple's requirement).
         UNUserNotificationCenter.current().delegate = AppLaunch.router
+        if AppLaunch.bootstrap == nil { AppLaunch.bootstrap = BabyTabsApp.makeBootstrap() }
+        StopSleepLiveActivityIntent.handler = { eventId in await AppLaunch.stopSleep(eventId: eventId) }
         // A silent push launches the app without a scene: sync and reminders start here, not in a view.
         AppLaunch.start(AppLaunch.bootstrap)
         // CKSyncEngine's database subscriptions wake the app with silent pushes.
