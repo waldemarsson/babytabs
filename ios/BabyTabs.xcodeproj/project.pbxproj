@@ -80,6 +80,11 @@
 			path = UITestSupport;
 			sourceTree = "<group>";
 		};
+		D73A00000000000000000001 /* LiveActivityShared */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			path = LiveActivityShared;
+			sourceTree = "<group>";
+		};
 /* End PBXFileSystemSynchronizedRootGroup section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -123,6 +128,7 @@
 				7D551DA2D77B2B9297722CF9 /* BabyTabsUITests */,
 				A1B2C3D4E5F60718293A4B03 /* BabyTabsScreenshotTests */,
 				A1B2C3D4E5F60718293A4B04 /* UITestSupport */,
+				D73A00000000000000000001 /* LiveActivityShared */,
 				E47FE4BE933A6E247A14A72B /* Products */,
 			);
 			sourceTree = "<group>";
@@ -155,6 +161,7 @@
 			);
 			fileSystemSynchronizedGroups = (
 				0B52A95372F60E2BE4246B0A /* BabyTabs */,
+				D73A00000000000000000001 /* LiveActivityShared */,
 			);
 			name = BabyTabs;
 			packageProductDependencies = (

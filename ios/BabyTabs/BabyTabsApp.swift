@@ -20,6 +20,7 @@ struct BabyTabsApp: App {
         if AppClock.isUITest { UIView.setAnimationsEnabled(false) }
         #endif
         let bootstrap = AppBootstrap(
+            defaults: SharedStorage.sharedDefaults(),
             openContainer: Self.openContainer(),
             makeSession: { container, profile in
                 let store = LocalStore(container: container, profile: profile, now: AppClock.now)
@@ -73,14 +74,19 @@ struct BabyTabsApp: App {
         if let index = arguments.firstIndex(of: "-babytabs-simulate-store-error") {
             var failuresLeft = arguments.indices.contains(index + 1) && arguments[index + 1] == "always" ? Int.max : 1
             return {
-                guard failuresLeft > 0 else { return LocalModelContainer.open() }
+                guard failuresLeft > 0 else { return openSharedStore() }
                 failuresLeft -= 1
                 return .failure(
                     StorageOpenError(category: .unknown, diagnosticCode: "com.narvallabs.babytabs.storage (1)"))
             }
         }
         #endif
-        return { LocalModelContainer.open() }
+        return { openSharedStore() }
+    }
+
+    /// The App Group store (SWF-73), migrated from the app's own sandbox on first launch.
+    private static func openSharedStore() -> Result<ModelContainer, StorageOpenError> {
+        SharedStorage.openStore(groupContainer: AppGroup.containerURL, legacyDirectory: .applicationSupportDirectory)
     }
 }
 

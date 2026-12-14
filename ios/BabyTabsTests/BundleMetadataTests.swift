@@ -16,7 +16,7 @@ struct BundleMetadataTests {
         let apiTypes = try #require(manifest["NSPrivacyAccessedAPITypes"] as? [[String: Any]])
         #expect(apiTypes.count == 1)
         #expect(apiTypes.first?["NSPrivacyAccessedAPIType"] as? String == "NSPrivacyAccessedAPICategoryUserDefaults")
-        #expect(apiTypes.first?["NSPrivacyAccessedAPITypeReasons"] as? [String] == ["CA92.1"])
+        #expect(apiTypes.first?["NSPrivacyAccessedAPITypeReasons"] as? [String] == ["CA92.1", "1C8F.1"])
     }
 
     @Test func declaresNoNonExemptEncryption() {
