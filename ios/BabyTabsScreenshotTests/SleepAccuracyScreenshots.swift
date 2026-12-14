@@ -29,7 +29,7 @@ final class SleepAccuracyScreenshots: LocalUITestCase {
             let app = launch("awake", at: "14:10", locale: locale)
             app.buttons["quickAction-sleep"].press(forDuration: 1.0)
             app.buttons["sleepMenu-started10m"].tap()
-            app.descendants(matching: .any)["status-sleep"].tap()
+            app.buttons["runningSleepRow"].tap()
             let night = app.switches["nightSleepToggle"]
             XCTAssertTrue(night.waitForExistence(timeout: 10))
             XCTAssertEqual(night.value as? String, "0")
@@ -54,7 +54,8 @@ final class SleepAccuracyScreenshots: LocalUITestCase {
     func testSleepPlanLeapNote() {
         for locale in ["en", "sv"] {
             let app = launch("awake", at: "10:30", locale: locale)
-            predictionLine(app, contains: locale == "en" ? "Next nap" : "Nästa").tap()
+            sleepWindowLabel(app, contains: locale == "en" ? "Next nap" : "Nästa")
+            sleepCard(app).tap()
             let note = app.descendants(matching: .any)["sleepPlanLeapNote"]
             XCTAssertTrue(note.waitForExistence(timeout: 10))
             shot(app, "ac6-sleep-plan-leap-\(locale)")

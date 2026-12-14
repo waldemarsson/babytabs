@@ -55,7 +55,7 @@ final class SleepChartsScreenshots: LocalUITestCase {
     /// AC7: today's night/nap split in the Sleep plan.
     func testSleepPlanSplit() {
         let app = launch(sleep: "pattern", at: "14:00")
-        app.buttons["sleepPredictionLine"].tap()
+        sleepCard(app).tap()
         XCTAssertTrue(
             app.descendants(matching: .any)["sleepPlanTodaySplit"].waitForExistence(timeout: 10), "no split line")
         shot(app, "sleep-plan-split-en")

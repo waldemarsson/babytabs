@@ -102,49 +102,6 @@ private let history = F.regularDays(before: today, count: 21)
     }
 }
 
-@Suite struct SleepStretchProgressTests {
-    @Test("awake: from the last wake toward the next nap")
-    func awake() {
-        let sleeps = history + [F.sleep(today, "09:00", "10:15")]
-        let now = F.at(today, "11:00")
-        let p = predict(sleeps, at: now)
-        let next = p.nextNap!.pointEstimate
-        let expected = now.timeIntervalSince(F.at(today, "10:15")) / next.timeIntervalSince(F.at(today, "10:15"))
-        #expect(abs(SleepStretchProgress.fraction(p, now: now)! - expected) < 1e-9)
-    }
-
-    @Test("awake with no naps left: toward bedtime")
-    func bedtimeOnly() {
-        let sleeps = history + [F.sleep(today, "09:00", "10:15"), F.sleep(today, "12:45", "14:00")]
-        let now = F.at(today, "15:00")
-        let p = predict(sleeps, at: now, .init(napCount: 2))
-        let bed = p.projectedBedtime!.pointEstimate
-        let expected = now.timeIntervalSince(F.at(today, "14:00")) / bed.timeIntervalSince(F.at(today, "14:00"))
-        #expect(abs(SleepStretchProgress.fraction(p, now: now)! - expected) < 1e-9)
-    }
-
-    @Test("asleep and night: toward the expected wake; past it clamps at 1")
-    func asleepAndNight() {
-        let napping = history + [F.sleep(today, "09:00", nil)]
-        let p = predict(napping, at: F.at(today, "09:20"))
-        let f = SleepStretchProgress.fraction(p, now: F.at(today, "09:20"))!
-        #expect(f > 0 && f < 1)
-        #expect(SleepStretchProgress.fraction(p, now: F.at(today, "13:00")) == 1)
-        let night = predict(history + [F.sleep(today, "19:30", nil)], at: F.at(today, "21:00"))
-        #expect(night.state == .nightSleep)
-        let n = SleepStretchProgress.fraction(night, now: F.at(today, "21:00"))!
-        #expect(n > 0 && n < 0.3)
-    }
-
-    @Test("hidden for noSleepSince, insufficient data and no prediction")
-    func hidden() {
-        let p = predict(history + [F.sleep(today, "09:00", "10:15")], at: F.at(today, "17:45"))
-        #expect(SleepStretchProgress.fraction(p, now: F.at(today, "17:45")) == nil)
-        #expect(SleepStretchProgress.fraction(predict([], at: F.at(today, "10:00")), now: F.at(today, "10:00")) == nil)
-        #expect(SleepStretchProgress.fraction(nil, now: F.at(today, "10:00")) == nil)
-    }
-}
-
 @Suite struct SleepPlanCompareTests {
     @Test("auto with A naps compares A − 1; a fixed count compares auto, keeping the bedtime hint")
     func alternatives() {

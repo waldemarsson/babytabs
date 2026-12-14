@@ -69,7 +69,7 @@ final class QuickLoggingUITests: LocalUITestCase {
             app.descendants(matching: .any)["pastSleepPreview"].label.contains("30 min"), "AC1: no 30 min preview")
         type("In the pram", into: app.textFields["pastSleepNoteField"])
         savePast.tap()
-        let sleepRow = app.descendants(matching: .any)["status-sleep"]
+        let sleepRow = app.descendants(matching: .any)["sleepStatToday"]
         expectation(for: NSPredicate(format: "label CONTAINS %@", "30 min"), evaluatedWith: sleepRow)
         expectation(for: NSPredicate(format: "count == 2"), evaluatedWith: rows)
         waitForExpectations(timeout: 10)

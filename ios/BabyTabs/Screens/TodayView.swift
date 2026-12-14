@@ -14,7 +14,7 @@ enum LogSheet: String, Identifiable {
     var id: String { rawValue }
 }
 
-/// The hub in direction D (SWF-24/25): header, development line, nap prediction line (SWF-59), the
+/// The hub in direction D (SWF-24/25): header, development line, the Sleep card (SWF-78), the
 /// read-only status list (SWF-57)
 /// and rail timeline, and the quick-action bar pinned to the bottom. A past day's status list shows
 /// only its totals, and the bar logs for today from anywhere.
@@ -387,10 +387,9 @@ struct TodayView: View {
     private func loadedDay(_ model: TodayViewModel) -> some View {
         let layout = TodayRules.toTodayScreenLayout(model, isToday: store.followsToday)
         let isToday = store.followsToday
-        if isToday, let headline = store.sleepPrediction.flatMap({ format.napHeadline($0, now: now) }) {
-            SleepPredictionLine(
-                headline: headline, progress: SleepStretchProgress.fraction(store.sleepPrediction, now: now)
-            ) { showingSleepPlan = true }
+        let running = RunningSessions(sleep: model.runningSleepStartedAt != nil, feed: model.activeBreastfeed != nil)
+        if TodayRules.showsSleepCard(store.preferences, running: running, isToday: isToday) {
+            sleepCard(model)
         }
         StatusList(
             rows: format.statusRows(
@@ -398,8 +397,7 @@ struct TodayView: View {
                 vitaminDLate: TodayRules.isVitaminDLate(
                     model.vitaminD, now: now, loaded: true, preferences: store.preferences),
                 missedVitaminDYesterday: store.missedVitaminDYesterday, vitaminDPending: store.pendingTile == .vitaminD
-            ),
-            openRunningSleep: { open(.sleep) }
+            )
         )
         if isToday { ErrorText(error: store.tileError) }
         DaySwitcher(store: store, format: format, today: AppTimeZone.appDateString(at: now))
@@ -437,6 +435,29 @@ struct TodayView: View {
                 deleteEvent: { confirmingDelete = $0 }
             )
         }
+    }
+
+    /// Today's sleep in one card (SWF-78): it replaced the prediction line and the Sleep row.
+    private func sleepCard(_ model: TodayViewModel) -> some View {
+        let asleep = model.runningSleepStartedAt != nil
+        let action = TodayRules.sleepCardAction(store.sleepPrediction, asleep: asleep)
+        return SleepCard(
+            header: format.sleepCardHeader(
+                runningSince: model.runningSleepStartedAt, awakeSince: model.awakeSince, now: now),
+            track: SleepTrack.make(
+                store.sleepPrediction, runningSince: model.runningSleepStartedAt, awakeSince: model.awakeSince,
+                now: now),
+            stats: format.sleepCardStats(model, preferences: store.preferences, now: now),
+            asleep: asleep, action: action, format: format
+        ) {
+            switch action {
+            case .openSleepPlan: showingSleepPlan = true
+            case .openRunningSleep: open(.sleep)
+            case .none: break
+            }
+        }
+        // A press doesn't outlive the baby it was on.
+        .id(store.selectedBabyId)
     }
 
     private func failure(_ error: FlowError) -> some View {
@@ -571,60 +592,5 @@ private struct DevelopmentLine: View {
         .accessibilityElement(children: .combine)
         .accessibilityHint(Text(verbatim: format.t("development.blockAria")))
         .accessibilityIdentifier("developmentCard")
-    }
-}
-
-/// The nap prediction on its own line (SWF-59 mockup 2), shaped like `DevelopmentLine` but tinted
-/// in the sleep color so the two don't read as one list. It wraps rather than cut the time window
-/// (Swedish, large text). Tapping opens the Sleep plan.
-private struct SleepPredictionLine: View {
-    let headline: String
-    /// How far the current stretch is toward its target (SWF-72 D8); nil hides the accent.
-    let progress: Double?
-    @Environment(\.palette) private var palette
-    let open: () -> Void
-
-    var body: some View {
-        Button(action: open) {
-            HStack(spacing: 8) {
-                Image(systemName: "moon.zzz.fill")
-                    .font(.footnote)
-                Text(verbatim: headline)
-                    .font(.subheadline.weight(.semibold))
-                    .fixedSize(horizontal: false, vertical: true)
-                Spacer(minLength: 0)
-                Image(systemName: "chevron.right")
-                    .font(.caption.weight(.semibold))
-                    .foregroundStyle(palette.textTertiary)
-                    .accessibilityHidden(true)
-            }
-            .foregroundStyle(palette.tint(.sleep))
-            .padding(.horizontal, 12)
-            .padding(.vertical, 10)
-            .overlay(alignment: .bottomLeading) {
-                if let progress {
-                    // A slim wake-window accent; the same colour when full, never a warning.
-                    GeometryReader { proxy in
-                        Capsule().fill(palette.tint(.sleep).opacity(0.2))
-                            .overlay(alignment: .leading) {
-                                Capsule().fill(palette.tint(.sleep).opacity(palette.isDim ? 0.6 : 0.9))
-                                    .frame(width: proxy.size.width * progress)
-                            }
-                    }
-                    .frame(height: 3)
-                    .padding(.horizontal, 12)
-                    .padding(.bottom, 4)
-                    .accessibilityHidden(true)
-                }
-            }
-            .background(palette.tint(.sleep).opacity(0.14), in: .rect(cornerRadius: 14))
-            .background(palette.surfaceAlt, in: .rect(cornerRadius: 14))
-            .overlay(RoundedRectangle(cornerRadius: 14).strokeBorder(palette.tint(.sleep).opacity(0.35), lineWidth: 1))
-            .contentShape(.rect)
-        }
-        .buttonStyle(.plain)
-        .accessibilityElement(children: .combine)
-        .accessibilityHint(Text("Show sleep plan"))
-        .accessibilityIdentifier("sleepPredictionLine")
     }
 }

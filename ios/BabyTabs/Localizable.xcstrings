@@ -161,6 +161,22 @@
         }
       }
     },
+    "%@ to the window": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ to the window"
+          }
+        },
+        "sv": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ till fönstret"
+          }
+        }
+      }
+    },
     "%@ · %@": {
       "localizations": {
         "en": {
@@ -1425,6 +1441,22 @@
         }
       }
     },
+    "Awake %@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Awake %@"
+          }
+        },
+        "sv": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Vaken %@"
+          }
+        }
+      }
+    },
     "Babies": {
       "localizations": {
         "en": {
@@ -1645,6 +1677,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "Nedvarvning inför läggdags"
+          }
+        }
+      }
+    },
+    "Bedtime window · %@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bedtime window · %@"
+          }
+        },
+        "sv": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Läggdagsfönster · %@"
           }
         }
       }
@@ -4273,6 +4321,22 @@
         }
       }
     },
+    "Nap window · %@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nap window · %@"
+          }
+        },
+        "sv": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tupplursfönster · %@"
+          }
+        }
+      }
+    },
     "Naps": {
       "localizations": {
         "en": {
@@ -5409,6 +5473,22 @@
         }
       }
     },
+    "Show running sleep": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Show running sleep"
+          }
+        },
+        "sv": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Visa pågående sömn"
+          }
+        }
+      }
+    },
     "Show sleep plan": {
       "localizations": {
         "en": {
@@ -5613,6 +5693,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "Sömnpass"
+          }
+        }
+      }
+    },
+    "Slept %@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Slept %@"
+          }
+        },
+        "sv": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sovit %@"
           }
         }
       }
@@ -6369,6 +6465,22 @@
         }
       }
     },
+    "Today": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Today"
+          }
+        },
+        "sv": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Idag"
+          }
+        }
+      }
+    },
     "Today so far": {
       "localizations": {
         "en": {
@@ -6685,6 +6797,38 @@
           "stringUnit": {
             "state": "translated",
             "value": "Påminnelse om D-vitamin"
+          }
+        }
+      }
+    },
+    "Wake": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Wake"
+          }
+        },
+        "sv": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Vaknar"
+          }
+        }
+      }
+    },
+    "Wake window · %@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Wake window · %@"
+          }
+        },
+        "sv": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Uppvakningsfönster · %@"
           }
         }
       }
@@ -10061,6 +10205,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "dagen innan"
+          }
+        }
+      }
+    },
+    "since %@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "since %@"
+          }
+        },
+        "sv": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "sedan %@"
           }
         }
       }

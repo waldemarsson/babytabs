@@ -68,14 +68,21 @@ class LocalUITestCase: XCTestCase {
         return app
     }
 
-    /// Today's nap prediction line, once its label contains `text`.
+    /// Today's Sleep card (SWF-78); tapping it opens the Sleep plan (or the running sleep).
+    func sleepCard(_ app: XCUIApplication) -> XCUIElement {
+        let card = app.descendants(matching: .any)["sleepCard"]
+        XCTAssertTrue(card.waitForExistence(timeout: 10), "no Sleep card")
+        return card
+    }
+
+    /// The Sleep card's window label under the track, once it contains `text`.
     @discardableResult
-    func predictionLine(_ app: XCUIApplication, contains text: String) -> XCUIElement {
-        let line = app.buttons["sleepPredictionLine"]
-        XCTAssertTrue(line.waitForExistence(timeout: 10), "no nap prediction line")
-        expectation(for: NSPredicate(format: "label CONTAINS %@", text), evaluatedWith: line)
+    func sleepWindowLabel(_ app: XCUIApplication, contains text: String) -> XCUIElement {
+        let label = app.descendants(matching: .any)["sleepTrackWindowLabel"]
+        XCTAssertTrue(label.waitForExistence(timeout: 10), "no Sleep card window label")
+        expectation(for: NSPredicate(format: "label CONTAINS %@", text), evaluatedWith: label)
         waitForExpectations(timeout: 10)
-        return line
+        return label
     }
 
     /// CI skips these (`TEST_RUNNER_BABYTABS_SKIP_SCREENSHOTS=1`): nobody reads them there, and they

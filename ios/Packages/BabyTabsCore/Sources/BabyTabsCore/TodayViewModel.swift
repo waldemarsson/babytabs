@@ -209,6 +209,11 @@ public enum QuickActionMark: Sendable {
     case none, running, givenToday
 }
 
+/// Where tapping Today's Sleep card goes (SWF-78).
+public enum SleepCardAction: Sendable {
+    case openSleepPlan, openRunningSleep, none
+}
+
 public enum SummaryRowKind: Sendable {
     case sleep, feed, diapers
 }
@@ -358,11 +363,12 @@ public enum TodayRules {
         return kinds
     }
 
-    /// The status block's rows: on today the tiles' rule; on a past day only the kinds with a total.
+    /// The status block's rows: on today the tiles' rule without Sleep (the Sleep card has it, SWF-78);
+    /// on a past day only the kinds with a total.
     public static func statusRowKinds(
         _ preferences: HouseholdPreferences?, running: RunningSessions, totalKinds: [SummaryRowKind], isToday: Bool
     ) -> [TrackedKind] {
-        guard !isToday else { return enabledTileKinds(preferences, running: running) }
+        guard !isToday else { return enabledTileKinds(preferences, running: running).filter { $0 != .sleep } }
         return TrackedKind.allCases.filter { kind in
             switch kind {
             case .sleep: totalKinds.contains(.sleep)
@@ -371,6 +377,20 @@ public enum TodayRules {
             case .vitaminD: false
             }
         }
+    }
+
+    /// Today's Sleep card: when Sleep is tracked or a sleep runs (the tiles' rule); never on a past day.
+    public static func showsSleepCard(_ preferences: HouseholdPreferences?, running: RunningSessions, isToday: Bool)
+        -> Bool
+    {
+        isToday && (tracks(preferences, .sleep) || running.sleep)
+    }
+
+    /// What tapping the Sleep card opens: the Sleep plan whenever there is a prediction to show
+    /// (stale included), the running sleep without one, else nothing.
+    public static func sleepCardAction(_ prediction: SleepPrediction?, asleep: Bool) -> SleepCardAction {
+        if let prediction, prediction.state != .insufficientData { return .openSleepPlan }
+        return asleep ? .openRunningSleep : .none
     }
 
     /// Today's dose untaken at or after the household's Stockholm warning hour. `loaded` keeps a

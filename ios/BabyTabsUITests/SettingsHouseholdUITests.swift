@@ -6,7 +6,7 @@ import XCTest
 final class SettingsHouseholdUITests: LocalUITestCase {
     func testSyncTrackingNapPredictionAndDeleteHousehold() {
         let app = launch(sleep: "awake", at: "10:30")
-        predictionLine(app, contains: "Next nap")
+        sleepWindowLabel(app, contains: "Next nap")
 
         openSettings(app)
         app.buttons["settingsHouseholdRow"].tap()
@@ -24,14 +24,15 @@ final class SettingsHouseholdUITests: LocalUITestCase {
         goBack(app)
         goBack(app)
 
-        // Today: only the sleep row is left, and no prediction line.
-        XCTAssertTrue(app.descendants(matching: .any)["status-sleep"].waitForExistence(timeout: 10), "R9: no sleep row")
+        // Today: only the Sleep card is left, without its track.
+        _ = sleepCard(app)
         expectation(
             for: NSPredicate(format: "exists == false"), evaluatedWith: app.descendants(matching: .any)["status-feed"])
         waitForExpectations(timeout: 10)
         XCTAssertFalse(app.descendants(matching: .any)["status-diaper"].exists, "R9: diaper row still shown")
         XCTAssertFalse(app.descendants(matching: .any)["status-vitaminD"].exists, "R9: vitamin D row still shown")
-        XCTAssertFalse(app.buttons["sleepPredictionLine"].exists, "R9: prediction line still shown")
+        XCTAssertFalse(app.descendants(matching: .any)["sleepTrack"].exists, "R9: track shown without a prediction")
+        XCTAssertTrue(app.descendants(matching: .any)["sleepCardStats"].exists, "R9: Sleep card lost its stats")
 
         // Not tracking sleep disables the nap prediction switch (SWF-59: disabled, not hidden).
         openSettings(app)

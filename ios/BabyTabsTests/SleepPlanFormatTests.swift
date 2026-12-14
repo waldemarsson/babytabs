@@ -59,8 +59,8 @@ private let nap = PredictedNap(
             ("13:20", "Past typical window", "Efter det vanliga fönstret"),
         ])
     func status(now: String, english: String, swedish: String) {
-        #expect(en.napWindowStatus(nap, now: at(now)) == english)
-        #expect(sv.napWindowStatus(nap, now: at(now)) == swedish)
+        #expect(en.windowStatus(nap.windowStart, nap.windowEnd, now: at(now)) == english)
+        #expect(sv.windowStatus(nap.windowStart, nap.windowEnd, now: at(now)) == swedish)
     }
 
     @Test("the most specific reason wins")
