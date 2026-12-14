@@ -131,7 +131,7 @@ jobs:
           changed=$(git diff --name-only "$BASE_SHA...$HEAD_SHA")
           gate() { grep -qE "$1" <<< "$changed" && echo true || echo false; }
           echo "ios_unit=$(gate '^(ios/|\.swift-format$|\.github/workflows/ci\.yml$)')" >> "$GITHUB_OUTPUT"
-          echo "ios_ui=$(gate '^(ios/(BabyTabs|BabyTabsUITests|UITestSupport|BabyTabs\.xcodeproj|BabyTabsTests/Fixtures|scripts)/|ios/Packages/BabyTabsCore/(Package\.swift$|Sources/)|ios/[^/]+\.xctestplan$|\.github/workflows/ci\.yml$)')" >> "$GITHUB_OUTPUT"
+          echo "ios_ui=$(gate '^(ios/(BabyTabs|BabyTabsUITests|UITestSupport|BabyTabsWidgets|LiveActivityShared|BabyTabs\.xcodeproj|BabyTabsTests/Fixtures|scripts)/|ios/Packages/BabyTabsCore/(Package\.swift$|Sources/)|ios/[^/]+\.xctestplan$|\.github/workflows/ci\.yml$)')" >> "$GITHUB_OUTPUT"
 
   # One macOS job: GitHub's hosted xcode-27 pool abandoned most jobs when a PR asked for three at
   # once (not acquired within 15 min), so unit and UI tests share a runner and a simulator.

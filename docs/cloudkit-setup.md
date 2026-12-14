@@ -8,8 +8,9 @@ household's record zone. There is no BabyTabs server.
 |---|---|
 | Bundle ID | `com.narvallabs.babytabs` |
 | iCloud container | `iCloud.com.narvallabs.babytabs` (`CloudSyncManager.containerIdentifier`) |
-| Entitlements | `ios/BabyTabs/BabyTabs.entitlements`: CloudKit, the container, `aps-environment` |
-| Info.plist | `ios/BabyTabs/Info.plist` (one file for Debug and Release): `CKSharingSupported` (invite links open the app), `UIBackgroundModes` → `remote-notification` (silent sync pushes), `ITSAppUsesNonExemptEncryption` = `NO` (TestFlight skips the export compliance question) |
+| Entitlements | `ios/BabyTabs/BabyTabs.entitlements`: CloudKit, the container, `aps-environment`, App Group `group.com.narvallabs.babytabs` |
+| Widget extension | `BabyTabsWidgets` (`com.narvallabs.babytabs.widgets`, embedded in `BabyTabs.app/PlugIns/`): the sleep Live Activity; `ios/BabyTabsWidgets/BabyTabsWidgets.entitlements` has the same App Group |
+| Info.plist | `ios/BabyTabs/Info.plist` (one file for Debug and Release): `CKSharingSupported` (invite links open the app), `UIBackgroundModes` → `remote-notification` (silent sync pushes), `ITSAppUsesNonExemptEncryption` = `NO` (TestFlight skips the export compliance question), `NSSupportsLiveActivities`, URL scheme `babytabs` (a tapped Live Activity opens `babytabs://sleep/<baby id>`) |
 | Privacy manifest | `ios/BabyTabs/PrivacyInfo.xcprivacy`: no tracking, no collected data, `UserDefaults` with reason `CA92.1` |
 | Signing | `DEVELOPMENT_TEAM` is `""` in git; Xcode Cloud sets it from `APPLE_TEAM_ID` (`ios/ci_scripts/ci_post_clone.sh`) |
 
@@ -91,6 +92,16 @@ reads zone changes, so no query indexes are needed.
    every save with "record type not found", and without `cloudkit.share` every invite fails (see
    Troubleshooting).
 5. After any release that adds a field or record type, repeat steps 3 and 4.
+6. **App Group and widget extension** (once, before the first signed build with SWF-73). In
+   [Certificates, Identifiers & Profiles](https://developer.apple.com/account/resources/identifiers/list):
+   - Identifiers → **+** → App Groups → register `group.com.narvallabs.babytabs`.
+   - Identifiers → `com.narvallabs.babytabs` → tick **App Groups** → Configure → select the group.
+   - Identifiers → **+** → App IDs → App → register `com.narvallabs.babytabs.widgets` with **App
+     Groups** → the same group.
+
+   Local automatic signing does this on the first signed build if your team can; Xcode Cloud
+   needs it registered first or the archive fails to sign the extension. The store and settings
+   move into the group on first launch (`SharedStorage`), so the group must stay the same.
 
 ## Xcode Cloud: TestFlight builds
 
@@ -125,7 +136,7 @@ To check the script locally without touching your checkout, run it against a cop
 tmp=$(mktemp -d) && mkdir -p "$tmp/ios/BabyTabs.xcodeproj"
 cp ios/BabyTabs.xcodeproj/project.pbxproj "$tmp/ios/BabyTabs.xcodeproj/"
 CI_PRIMARY_REPOSITORY_PATH="$tmp" APPLE_TEAM_ID=ABCDE12345 ios/ci_scripts/ci_post_clone.sh
-grep -c 'DEVELOPMENT_TEAM = ABCDE12345;' "$tmp/ios/BabyTabs.xcodeproj/project.pbxproj"   # 8
+grep -c 'DEVELOPMENT_TEAM = ABCDE12345;' "$tmp/ios/BabyTabs.xcodeproj/project.pbxproj"   # 10
 ```
 
 ## TestFlight: two-iPhone QA checklist

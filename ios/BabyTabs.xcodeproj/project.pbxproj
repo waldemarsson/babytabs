@@ -8,6 +8,8 @@
 
 /* Begin PBXBuildFile section */
 		B7C0E1A1000000000000000A /* BabyTabsCore in Frameworks */ = {isa = PBXBuildFile; productRef = B7C0E1A1000000000000000C /* BabyTabsCore */; };
+		D73A00000000000000000010 /* BabyTabsCore in Frameworks */ = {isa = PBXBuildFile; productRef = D73A00000000000000000011 /* BabyTabsCore */; };
+		D73A0000000000000000000D /* BabyTabsWidgets.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = D73A00000000000000000002 /* BabyTabsWidgets.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -32,13 +34,35 @@
 			remoteGlobalIDString = 7933C4EE8BA6D0E56EDD9FFB;
 			remoteInfo = BabyTabs;
 		};
+		D73A0000000000000000000E /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 9607B72107F5B15BFF9701AC /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = D73A00000000000000000005;
+			remoteInfo = BabyTabsWidgets;
+		};
 /* End PBXContainerItemProxy section */
+
+/* Begin PBXCopyFilesBuildPhase section */
+		D73A0000000000000000000C /* Embed Foundation Extensions */ = {
+			isa = PBXCopyFilesBuildPhase;
+			buildActionMask = 2147483647;
+			dstPath = "";
+			dstSubfolderSpec = 13;
+			files = (
+				D73A0000000000000000000D /* BabyTabsWidgets.appex in Embed Foundation Extensions */,
+			);
+			name = "Embed Foundation Extensions";
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXCopyFilesBuildPhase section */
 
 /* Begin PBXFileReference section */
 		1C05EA58EE5D34280F6D10B6 /* BabyTabs.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = BabyTabs.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		F1A59DA2040418A159F554C7 /* BabyTabsTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = BabyTabsTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 		C8C1F9908297378E6217B64C /* BabyTabsUITests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = BabyTabsUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 		A1B2C3D4E5F60718293A4B02 /* BabyTabsScreenshotTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = BabyTabsScreenshotTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
+		D73A00000000000000000002 /* BabyTabsWidgets.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = BabyTabsWidgets.appex; sourceTree = BUILT_PRODUCTS_DIR; };
 /* End PBXFileReference section */
 
 /* Begin PBXFileSystemSynchronizedBuildFileExceptionSet section */
@@ -48,6 +72,13 @@
 				Info.plist,
 			);
 			target = 7933C4EE8BA6D0E56EDD9FFB /* BabyTabs */;
+		};
+		D73A00000000000000000004 /* Exceptions for "BabyTabsWidgets" folder in "BabyTabsWidgets" target */ = {
+			isa = PBXFileSystemSynchronizedBuildFileExceptionSet;
+			membershipExceptions = (
+				Info.plist,
+			);
+			target = D73A00000000000000000005 /* BabyTabsWidgets */;
 		};
 /* End PBXFileSystemSynchronizedBuildFileExceptionSet section */
 
@@ -78,6 +109,14 @@
 		A1B2C3D4E5F60718293A4B04 /* UITestSupport */ = {
 			isa = PBXFileSystemSynchronizedRootGroup;
 			path = UITestSupport;
+			sourceTree = "<group>";
+		};
+		D73A00000000000000000003 /* BabyTabsWidgets */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			exceptions = (
+				D73A00000000000000000004 /* Exceptions for "BabyTabsWidgets" folder in "BabyTabsWidgets" target */,
+			);
+			path = BabyTabsWidgets;
 			sourceTree = "<group>";
 		};
 		D73A00000000000000000001 /* LiveActivityShared */ = {
@@ -117,6 +156,14 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		D73A00000000000000000007 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				D73A00000000000000000010 /* BabyTabsCore in Frameworks */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXFrameworksBuildPhase section */
 
 /* Begin PBXGroup section */
@@ -129,6 +176,7 @@
 				A1B2C3D4E5F60718293A4B03 /* BabyTabsScreenshotTests */,
 				A1B2C3D4E5F60718293A4B04 /* UITestSupport */,
 				D73A00000000000000000001 /* LiveActivityShared */,
+				D73A00000000000000000003 /* BabyTabsWidgets */,
 				E47FE4BE933A6E247A14A72B /* Products */,
 			);
 			sourceTree = "<group>";
@@ -140,6 +188,7 @@
 				F1A59DA2040418A159F554C7 /* BabyTabsTests.xctest */,
 				C8C1F9908297378E6217B64C /* BabyTabsUITests.xctest */,
 				A1B2C3D4E5F60718293A4B02 /* BabyTabsScreenshotTests.xctest */,
+				D73A00000000000000000002 /* BabyTabsWidgets.appex */,
 			);
 			name = Products;
 			sourceTree = "<group>";
@@ -154,10 +203,12 @@
 				8ABE193590D1EBD2D26709CB /* Sources */,
 				AB7A6650912E48FF2CB9D0D5 /* Frameworks */,
 				CFCF57F6496B513A9D7622DD /* Resources */,
+				D73A0000000000000000000C /* Embed Foundation Extensions */,
 			);
 			buildRules = (
 			);
 			dependencies = (
+				D73A0000000000000000000F /* PBXTargetDependency */,
 			);
 			fileSystemSynchronizedGroups = (
 				0B52A95372F60E2BE4246B0A /* BabyTabs */,
@@ -242,6 +293,30 @@
 			productReference = A1B2C3D4E5F60718293A4B02 /* BabyTabsScreenshotTests.xctest */;
 			productType = "com.apple.product-type.bundle.ui-testing";
 		};
+		D73A00000000000000000005 /* BabyTabsWidgets */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = D73A00000000000000000009 /* Build configuration list for PBXNativeTarget "BabyTabsWidgets" */;
+			buildPhases = (
+				D73A00000000000000000006 /* Sources */,
+				D73A00000000000000000007 /* Frameworks */,
+				D73A00000000000000000008 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			fileSystemSynchronizedGroups = (
+				D73A00000000000000000003 /* BabyTabsWidgets */,
+				D73A00000000000000000001 /* LiveActivityShared */,
+			);
+			name = BabyTabsWidgets;
+			packageProductDependencies = (
+				D73A00000000000000000011 /* BabyTabsCore */,
+			);
+			productName = BabyTabsWidgets;
+			productReference = D73A00000000000000000002 /* BabyTabsWidgets.appex */;
+			productType = "com.apple.product-type.app-extension";
+		};
 /* End PBXNativeTarget section */
 
 /* Begin PBXProject section */
@@ -267,6 +342,9 @@
 						CreatedOnToolsVersion = 27.2;
 						TestTargetID = 7933C4EE8BA6D0E56EDD9FFB;
 					};
+					D73A00000000000000000005 = {
+						CreatedOnToolsVersion = 27.2;
+					};
 				};
 			};
 			buildConfigurationList = E997665762A6036E5576F801 /* Build configuration list for PBXProject "BabyTabs" */;
@@ -291,6 +369,7 @@
 				5D2E0A8694D45B5E591350CC /* BabyTabsTests */,
 				C6DCFE4EA6DFB0784EE8F837 /* BabyTabsUITests */,
 				A1B2C3D4E5F60718293A4B06 /* BabyTabsScreenshotTests */,
+				D73A00000000000000000005 /* BabyTabsWidgets */,
 			);
 		};
 /* End PBXProject section */
@@ -318,6 +397,13 @@
 			runOnlyForDeploymentPostprocessing = 0;
 		};
 		A1B2C3D4E5F60718293A4B07 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		D73A00000000000000000008 /* Resources */ = {
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
@@ -355,6 +441,13 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		D73A00000000000000000006 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXSourcesBuildPhase section */
 
 /* Begin PBXTargetDependency section */
@@ -372,6 +465,11 @@
 			isa = PBXTargetDependency;
 			target = 7933C4EE8BA6D0E56EDD9FFB /* BabyTabs */;
 			targetProxy = A1B2C3D4E5F60718293A4B01 /* PBXContainerItemProxy */;
+		};
+		D73A0000000000000000000F /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = D73A00000000000000000005 /* BabyTabsWidgets */;
+			targetProxy = D73A0000000000000000000E /* PBXContainerItemProxy */;
 		};
 /* End PBXTargetDependency section */
 
@@ -689,6 +787,68 @@
 			};
 			name = Release;
 		};
+		D73A0000000000000000000A /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				APPLICATION_EXTENSION_API_ONLY = YES;
+				CODE_SIGN_ENTITLEMENTS = BabyTabsWidgets/BabyTabsWidgets.entitlements;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = "";
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = BabyTabsWidgets/Info.plist;
+				INFOPLIST_KEY_CFBundleDisplayName = BabyTabs;
+				IPHONEOS_DEPLOYMENT_TARGET = 27.0;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.narvallabs.babytabs.widgets;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SKIP_INSTALL = YES;
+				STRING_CATALOG_GENERATE_SYMBOLS = NO;
+				SWIFT_APPROACHABLE_CONCURRENCY = YES;
+				SWIFT_DEFAULT_ACTOR_ISOLATION = MainActor;
+				SWIFT_EMIT_LOC_STRINGS = NO;
+				SWIFT_UPCOMING_FEATURE_MEMBER_IMPORT_VISIBILITY = YES;
+				SWIFT_VERSION = 6.0;
+				TARGETED_DEVICE_FAMILY = 1;
+			};
+			name = Debug;
+		};
+		D73A0000000000000000000B /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				APPLICATION_EXTENSION_API_ONLY = YES;
+				CODE_SIGN_ENTITLEMENTS = BabyTabsWidgets/BabyTabsWidgets.entitlements;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = "";
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = BabyTabsWidgets/Info.plist;
+				INFOPLIST_KEY_CFBundleDisplayName = BabyTabs;
+				IPHONEOS_DEPLOYMENT_TARGET = 27.0;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.narvallabs.babytabs.widgets;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SKIP_INSTALL = YES;
+				STRING_CATALOG_GENERATE_SYMBOLS = NO;
+				SWIFT_APPROACHABLE_CONCURRENCY = YES;
+				SWIFT_DEFAULT_ACTOR_ISOLATION = MainActor;
+				SWIFT_EMIT_LOC_STRINGS = NO;
+				SWIFT_UPCOMING_FEATURE_MEMBER_IMPORT_VISIBILITY = YES;
+				SWIFT_VERSION = 6.0;
+				TARGETED_DEVICE_FAMILY = 1;
+			};
+			name = Release;
+		};
 /* End XCBuildConfiguration section */
 
 /* Begin XCConfigurationList section */
@@ -737,6 +897,15 @@
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Release;
 		};
+		D73A00000000000000000009 /* Build configuration list for PBXNativeTarget "BabyTabsWidgets" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				D73A0000000000000000000A /* Debug */,
+				D73A0000000000000000000B /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
 /* End XCConfigurationList section */
 
 /* Begin XCLocalSwiftPackageReference section */
@@ -748,6 +917,10 @@
 
 /* Begin XCSwiftPackageProductDependency section */
 		B7C0E1A1000000000000000C /* BabyTabsCore */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = BabyTabsCore;
+		};
+		D73A00000000000000000011 /* BabyTabsCore */ = {
 			isa = XCSwiftPackageProductDependency;
 			productName = BabyTabsCore;
 		};
