@@ -16,26 +16,26 @@ struct SleepLiveActivityWidget: Widget {
                 .widgetURL(context.deepLink)
         } dynamicIsland: { context in
             DynamicIsland {
-                DynamicIslandExpandedRegion(.leading) {
-                    Label {
-                        Text(context.state.expandedLeadingLabel).lineLimit(1)
-                    } icon: {
-                        SleepIcon()
-                    }
-                    .font(.subheadline.weight(.semibold))
-                    .padding(.leading, 4)
-                }
-                DynamicIslandExpandedRegion(.trailing) {
-                    ElapsedTimer(startedAt: context.state.startedAt)
-                        .font(.title3.weight(.bold))
-                        .padding(.trailing, 4)
-                }
+                // One row under the sensor housing rather than leading/trailing regions: those split the
+                // width in half and cut "Elsa · Night" short next to the timer.
                 DynamicIslandExpandedRegion(.bottom) {
                     VStack(spacing: 10) {
+                        HStack {
+                            Label {
+                                Text(context.state.expandedLeadingLabel).lineLimit(1)
+                            } icon: {
+                                SleepIcon()
+                            }
+                            .font(.subheadline.weight(.semibold))
+                            Spacer(minLength: 8)
+                            ElapsedTimer(startedAt: context.state.startedAt)
+                                .font(.title3.weight(.bold))
+                                .frame(maxWidth: 100, alignment: .trailing)
+                        }
                         WakeProgress(state: context.state)
                         StopSleepButton(context: context)
                     }
-                    .padding(.top, 4)
+                    .padding(.horizontal, 4)
                 }
             } compactLeading: {
                 SleepIcon()
