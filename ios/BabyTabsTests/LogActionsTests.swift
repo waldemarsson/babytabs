@@ -117,6 +117,35 @@ struct LogActionsTests {
         #expect(todayStore.event(id: started.id)?.notes == "Fell asleep in the pram")
     }
 
+    /// F9: closing the sheet (`onDisappear`) saves an edited note without stopping the sleep;
+    /// whitespace clears it.
+    @Test func runningSleepSavesTheNoteOnDismiss() async throws {
+        let env = try LocalTestEnv(now: { baseNow })
+        let baby = try env.seedBaby(birthDate: "2026-06-01")
+        let started = try env.store.startSleep(babyId: baby.id)
+        let todayStore = TodayStore(session: env.session, defaults: env.defaults, clock: { baseNow })
+        await todayStore.start()
+        func reopened() async -> RunningSleepModel {
+            let model = RunningSleepModel(store: todayStore, clock: { baseNow })
+            await model.load()
+            return model
+        }
+        let model = await reopened()
+
+        model.note = "  Rocked to sleep \n"
+        await model.saveNote()
+        #expect(model.error == nil)
+        #expect(model.phase == .running(id: started.id, startedAt: baseNow), "still running")
+        let again = await reopened()
+        #expect(again.phase == .running(id: started.id, startedAt: baseNow))
+        #expect(again.note == "Rocked to sleep")
+
+        again.note = "   "
+        await again.saveNote()
+        #expect(again.error == nil)
+        #expect(await reopened().note == "")
+    }
+
     /// A chip that would cross the birth date shows the error and keeps the start.
     @Test func runningSleepChipStopsAtTheBirthDate() async throws {
         let birthMorning = APIDate.parse("2026-06-01T00:05:00+02:00")!

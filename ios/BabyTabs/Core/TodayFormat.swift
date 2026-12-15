@@ -602,9 +602,12 @@ nonisolated struct TodayFormat: Sendable {
     }
 
     /// The card's stats, as the summary rule has them: Sleep tracked and something slept today.
-    /// A running sleep ticks in them (`buildDailyTotals`).
-    func sleepCardStats(_ model: TodayViewModel, preferences: HouseholdPreferences?, now: Date) -> [SleepStat]? {
-        let totals = TodayRules.buildDailyTotals(model.events, now: now, fetchedAt: model.fetchedAt)
+    /// A running sleep ticks in them (`buildDailyTotals`) and counts as `predicted` has it.
+    func sleepCardStats(
+        _ model: TodayViewModel, preferences: HouseholdPreferences?, now: Date, predicted: SleepPredictionState? = nil
+    ) -> [SleepStat]? {
+        let totals = TodayRules.buildDailyTotals(
+            model.events, now: now, fetchedAt: model.fetchedAt, predicted: predicted)
         let kinds = TodayRules.summaryRowKinds(totals, diaperCounts: model.diaperCounts, preferences: preferences)
         return kinds.contains(.sleep) ? sleepStats(totals) : nil
     }
@@ -859,6 +862,15 @@ nonisolated struct TodayFormat: Sendable {
                     detail: detail, symbol: "bed.double"))
         }
         return lines
+    }
+
+    /// The note under the nap-count picker: only when a picked count didn't fit, and not under the
+    /// "No sleep logged" notice, which already says the plan is off (SWF-85 Q4).
+    func napCountAdjustedNote(_ prediction: SleepPrediction, wanted: Int?) -> String? {
+        guard prediction.napCountAdjusted, prediction.noSleepSince == nil, let wanted,
+            let shown = prediction.plannedNapsToday
+        else { return nil }
+        return napCountAdjustedNote(wanted: wanted, shown: shown)
     }
 
     func napCountAdjustedNote(wanted: Int, shown: Int) -> String {

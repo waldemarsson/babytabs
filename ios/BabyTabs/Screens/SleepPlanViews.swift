@@ -238,8 +238,8 @@ struct SleepPlanSheet: View {
             }
             .pickerStyle(.segmented)
             .accessibilityIdentifier("sleepPlanNapCount")
-            if prediction.napCountAdjusted, let wanted = overrides.napCount, let shown = prediction.plannedNapsToday {
-                Text(verbatim: format.napCountAdjustedNote(wanted: wanted, shown: shown))
+            if let note = format.napCountAdjustedNote(prediction, wanted: overrides.napCount) {
+                Text(verbatim: note)
                     .font(Theme.Fonts.meta).foregroundStyle(palette.textSecondary)
                     .fixedSize(horizontal: false, vertical: true)
                     .accessibilityIdentifier("sleepPlanNapCountAdjusted")

@@ -406,6 +406,63 @@ struct SleepLiveActivityIntentTests {
         #expect(t.client.activeActivities().isEmpty)
     }
 
+    /// F1: the Stop button cold-launches the app. The stop and the dismissal don't wait for iCloud,
+    /// and the sleep (uploaded when it started) uploads its end once the account check resolves.
+    @Test func aColdLaunchStopUploadsOnceTheAccountCheckResolves() async throws {
+        let cloud = InMemoryCloud()
+        let env = try LocalTestEnv()
+        let transports: [CloudScope: any CloudSyncTransport] = [
+            .private: InMemoryCloudTransport(cloud: cloud, peer: "Alex", scope: .private),
+            .shared: InMemoryCloudTransport(cloud: cloud, peer: "Alex", scope: .shared),
+        ]
+        let baby = try env.seedBaby()
+        let sleep: EventResponse
+        do {
+            // The previous launch uploaded the running sleep, then the app was terminated.
+            let earlier = CloudSyncManager(store: env.store, transports: transports, accountStatus: { .available })
+            await earlier.start()
+            sleep = try env.store.startSleep(babyId: baby.id, startTime: nil)
+            await earlier.syncNow()
+        }
+        let id = try #require(UUID(uuidString: sleep.id))
+        let stored = { try #require(try env.store.context.fetch(FetchDescriptor<StoredEvent>()).first { $0.id == id }) }
+        #expect(try stored().ckSystemFields != nil, "uploaded before the stop")
+        let zone = try #require(try env.store.activeHousehold()).zoneName
+        let record = "event-\(sleep.id.lowercased())"
+        #expect(cloud.value("endTime", record: record, zone: zone) == nil)
+
+        final class AccountCheck {
+            var calls = 0
+            var pending: CheckedContinuation<CKAccountStatus, Never>?
+        }
+        let check = AccountCheck()
+        let sync = CloudSyncManager(
+            store: env.store, transports: transports,
+            accountStatus: {
+                check.calls += 1
+                return await withCheckedContinuation { check.pending = $0 }
+            })
+        let client = FakeSleepLiveActivityClient()
+        let session = AppSession(store: env.store, profile: env.profile, sync: sync, liveActivity: client)
+        session.liveActivities?.setNeedsRefresh()
+        await session.liveActivities?.settle()
+        #expect(client.activeActivities().count == 1)
+
+        let launch = Task { await session.start() }
+        let stop = Task { await session.stopSleepFromLiveActivity(eventId: sleep.id) }
+        for _ in 0..<100 where check.pending == nil || !client.activeActivities().isEmpty { await Task.yield() }
+        #expect(check.pending != nil, "the account check is still running")
+        #expect(try stored().endTime != nil, "stopped locally without waiting for iCloud")
+        #expect(client.activeActivities().isEmpty, "dismissed without waiting for iCloud")
+        #expect(cloud.value("endTime", record: record, zone: zone) == nil)
+
+        check.pending?.resume(returning: .available)
+        await launch.value
+        await stop.value
+        #expect(check.calls == 1, "one shared start-up")
+        #expect(cloud.value("endTime", record: record, zone: zone) as? Date == (try stored().endTime))
+    }
+
     @Test func theIntentRunsTheAppsHandler() async throws {
         let saved = StopSleepLiveActivityIntent.handler
         defer { StopSleepLiveActivityIntent.handler = saved }

@@ -230,6 +230,21 @@ private let nap = PredictedNap(
         #expect(
             sv.napCountAdjustedNote(wanted: 4, shown: 3)
                 == "4 tupplurar ryms inte i dagens vakenfönster, så planen visar 3.")
+        var adjusted = SleepPrediction(
+            state: .awake, confidence: .high, sampleDays: 21, adjustmentReasons: [], remainingNaps: [],
+            generatedAt: at("15:00"))
+        adjusted.plannedNapsToday = 3
+        adjusted.napCountAdjusted = true
+        #expect(
+            en.napCountAdjustedNote(adjusted, wanted: 4)
+                == "4 naps don't fit today's wake windows, so the plan shows 3.")
+        #expect(en.napCountAdjustedNote(adjusted, wanted: nil) == nil)
+        // SWF-85 Q4: the "No sleep logged" notice already says the plan is off.
+        adjusted.noSleepSince = at("10:15")
+        #expect(en.napCountAdjustedNote(adjusted, wanted: 4) == nil)
+        adjusted.noSleepSince = nil
+        adjusted.napCountAdjusted = false
+        #expect(en.napCountAdjustedNote(adjusted, wanted: 4) == nil)
         #expect(en.bedtimeTargetValue(nil, auto: at("19:45")) == "Auto · 19:45")
         #expect(en.bedtimeTargetValue(nil, auto: nil) == "Auto")
         #expect(en.bedtimeTargetValue(19 * 60 + 15, auto: at("19:45")) == "19:15")

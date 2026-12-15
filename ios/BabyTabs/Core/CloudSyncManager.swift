@@ -172,6 +172,15 @@ final class CloudSyncManager: CloudSyncTransportDelegate {
         for (scope, ids) in saves { transports[scope]?.enqueue(saves: ids) }
     }
 
+    /// One event written while sync wasn't active yet: `enqueue` dropped it then, and
+    /// `enqueueUnsynced` skips events already uploaded once (a running sleep stopped on a cold launch).
+    func enqueue(eventId: UUID) {
+        var descriptor = FetchDescriptor<StoredEvent>(predicate: #Predicate { $0.id == eventId })
+        descriptor.fetchLimit = 1
+        guard let event = try? store.context.fetch(descriptor).first else { return }
+        enqueue([event])
+    }
+
     /// Everything never uploaded (data from before sync, or written while signed out).
     private func enqueueUnsynced() {
         let context = store.context

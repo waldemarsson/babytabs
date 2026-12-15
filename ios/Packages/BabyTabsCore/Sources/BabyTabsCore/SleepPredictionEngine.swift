@@ -295,12 +295,18 @@ public enum SleepPredictionEngine {
         // A sleep marked night that ended this evening has already begun the night.
         let markedEvening =
             last.kind == .night && minuteOfDay(last.end, in: zone) >= 720 && nowMinute >= 720 && nowH - last.end < 12
-        if (nowMinute >= 22 * 60 || nowMinute < 330 || markedEvening) && history.isNightPiece(blocks.count - 1) {
+        // A night piece that ended 12 h or more ago was the morning, not a waking: the day since
+        // went unlogged, which the notice below says (SWF-85 F6).
+        let nightWakingEnds = last.end + 12
+        if (nowMinute >= 22 * 60 || nowMinute < 330 || markedEvening) && history.isNightPiece(blocks.count - 1)
+            && nowH < nightWakingEnds
+        {
             result.state = .awake
             result.adjustmentReasons = [.nightWaking] + baseReasons
             result.expectedWake = planner.morningWake(after: nowH, now: nowH)
             let halfFive = clock(330, dayOf: nowH, in: zone)
-            result.recomputeAt = date(halfFive >= nowH ? halfFive : clock(330 + 1440, dayOf: nowH, in: zone))
+            result.recomputeAt = date(
+                min(halfFive >= nowH ? halfFive : clock(330 + 1440, dayOf: nowH, in: zone), nightWakingEnds))
             return result
         }
         let context = planner.context(awakeFrom: last, until: nowH)
@@ -318,7 +324,8 @@ public enum SleepPredictionEngine {
             pastWindowGrace)
         // Times at which the answer below changes on its own (staleness, the night-waking switch).
         var boundaries = [date(last.end + staleAfter / 3600)]
-        if history.isNightPiece(blocks.count - 1) { boundaries.append(date(clock(22 * 60, dayOf: nowH, in: zone))) }
+        let tenPm = clock(22 * 60, dayOf: nowH, in: zone)
+        if history.isNightPiece(blocks.count - 1) && tenPm < nightWakingEnds { boundaries.append(date(tenPm)) }
         if firstGraceEnd < now {
             result.noSleepSince = date(last.end)
             result.nextNap = nil
@@ -899,8 +906,10 @@ public enum SleepPredictionEngine {
         /// The plan with `napCount` total naps today (`done` of them already logged), or the
         /// automatic plan when `napCount` is `nil`. N that doesn't fit the wake-window bounds plans
         /// the nearest count that does (fewer first on a tie); `done ≥ N` is bedtime only (D2).
+        /// N equal to the automatic plan's count is the automatic plan, as Auto shows it (SWF-85 Q3).
         func plan(from context: Context, napCount: Int?, done: Int) -> Plan {
-            guard let napCount else { return plan(from: context) }
+            let auto = plan(from: context)
+            guard let napCount, napCount != done + auto.naps.count else { return auto }
             let wanted = max(0, napCount - done)
             if wanted == 0 {
                 let (earliest, _, latest) = bedtimeBounds(context.morningWake)
@@ -916,7 +925,7 @@ public enum SleepPredictionEngine {
                     }
                 }
             }
-            var plan = plan(from: context)
+            var plan = auto
             plan.adjusted = true
             return plan
         }

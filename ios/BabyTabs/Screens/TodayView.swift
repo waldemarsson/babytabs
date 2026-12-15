@@ -421,7 +421,8 @@ struct TodayView: View {
     /// Today's totals as the Sleep row computes them, for the Sleep plan's split line.
     private var todaySleep: DailyTotals? {
         guard store.followsToday, case .loaded(let model) = store.content else { return nil }
-        return TodayRules.buildDailyTotals(model.events, now: now, fetchedAt: model.fetchedAt)
+        return TodayRules.buildDailyTotals(
+            model.events, now: now, fetchedAt: model.fetchedAt, predicted: store.sleepPrediction?.state)
     }
 
     @ViewBuilder
@@ -488,7 +489,8 @@ struct TodayView: View {
             track: SleepTrack.make(
                 store.sleepPrediction, runningSince: model.runningSleepStartedAt, awakeSince: model.awakeSince,
                 now: now),
-            stats: format.sleepCardStats(model, preferences: store.preferences, now: now),
+            stats: format.sleepCardStats(
+                model, preferences: store.preferences, now: now, predicted: store.sleepPrediction?.state),
             asleep: asleep, action: action, format: format
         ) {
             switch action {
