@@ -59,6 +59,22 @@ import Testing
         let after = TodayRules.buildDailyTotals(events, now: F.at("2026-11-20", "22:10"), fetchedAt: fetched)
         #expect(after.nightMinutes == 70 && after.napCount == 0 && after.napMinutes == 0)
     }
+
+    /// SWF-85 F2: a running sleep without a kind counts where the Night switch and the Live Activity
+    /// put it, the prediction's call; a parent's kind still wins, and completed sleeps ignore it.
+    @Test func aRunningSleepFollowsThePrediction() {
+        let now = F.at("2026-11-20", "21:47")
+        let nap = sleep(F.at("2026-11-20", "14:00"), F.at("2026-11-20", "14:30"))
+        let evening = sleep(F.at("2026-11-20", "19:40"), nil, dayMinutes: 127)
+        let t = TodayRules.buildDailyTotals([nap, evening], now: now, fetchedAt: now, predicted: .nightSleep)
+        #expect(t.nightMinutes == 127 && t.napMinutes == 30 && t.napCount == 1)
+        var marked = evening
+        marked.sleepKind = .nap
+        let m = TodayRules.buildDailyTotals([nap, marked], now: now, fetchedAt: now, predicted: .nightSleep)
+        #expect(m.nightMinutes == 0 && m.napCount == 2)
+        let unpredicted = TodayRules.buildDailyTotals([nap, evening], now: now, fetchedAt: now)
+        #expect(unpredicted.nightMinutes == 0 && unpredicted.napCount == 2)
+    }
 }
 
 /// SWF-71: a parent's explicit night/nap call on a sleep.

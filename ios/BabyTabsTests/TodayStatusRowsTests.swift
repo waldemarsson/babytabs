@@ -281,5 +281,8 @@ private let busyDay = model {
         noSleep.trackSleep = false
         #expect(en.sleepCardStats(asleep, preferences: noSleep, now: now) == nil)
         #expect(en.sleepCardStats(model(), preferences: allPrefs, now: now) == nil)
+        // SWF-85 F2: predicted night sleep moves the running sleep from Naps to Night.
+        let night = en.sleepCardStats(asleep, preferences: allPrefs, now: now, predicted: .nightSleep)
+        #expect(night?.map(\.value) == ["30 min", "30 min", "—"])
     }
 }

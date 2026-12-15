@@ -602,9 +602,12 @@ nonisolated struct TodayFormat: Sendable {
     }
 
     /// The card's stats, as the summary rule has them: Sleep tracked and something slept today.
-    /// A running sleep ticks in them (`buildDailyTotals`).
-    func sleepCardStats(_ model: TodayViewModel, preferences: HouseholdPreferences?, now: Date) -> [SleepStat]? {
-        let totals = TodayRules.buildDailyTotals(model.events, now: now, fetchedAt: model.fetchedAt)
+    /// A running sleep ticks in them (`buildDailyTotals`) and counts as `predicted` has it.
+    func sleepCardStats(
+        _ model: TodayViewModel, preferences: HouseholdPreferences?, now: Date, predicted: SleepPredictionState? = nil
+    ) -> [SleepStat]? {
+        let totals = TodayRules.buildDailyTotals(
+            model.events, now: now, fetchedAt: model.fetchedAt, predicted: predicted)
         let kinds = TodayRules.summaryRowKinds(totals, diaperCounts: model.diaperCounts, preferences: preferences)
         return kinds.contains(.sleep) ? sleepStats(totals) : nil
     }
