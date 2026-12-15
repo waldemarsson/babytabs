@@ -135,11 +135,12 @@ jobs:
 
   # One macOS job: GitHub's hosted xcode-27 pool abandoned most jobs when a PR asked for three at
   # once (not acquired within 15 min), so unit and UI tests share a runner and a simulator.
+  # Normal green runs take ~21–24 min; 45 min leaves headroom for a slow runner plus a UI test retry.
   ios:
     needs: ios-changes
     if: needs.ios-changes.outputs.ios_unit == 'true'
     runs-on: xcode-27
-    timeout-minutes: 30
+    timeout-minutes: 45
     env:
       XCODE_VERSION: "27.2"
     concurrency:
