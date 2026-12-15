@@ -96,6 +96,17 @@ public struct SleepTrack: Sendable, Equatable {
         }
     }
 
+    /// Where a pressed section's 18 pt outline sits on a track `width` points wide: at least 12 pt
+    /// plus a 3 pt halo each side, kept inside the track's halo `-3...width + 3` so a narrow window
+    /// at the right edge doesn't poke past the capsule. `nil` before the track has a width.
+    public func outlineFrame(_ section: SleepTrackSection, width: Double) -> (x: Double, width: Double)? {
+        guard width > 0 else { return nil }
+        let span = outline(section)
+        let from = width * span.lowerBound
+        let outlineWidth = min(max(12, width * span.upperBound - from) + 6, width + 6)
+        return (min(max(from - 3, -3), width - outlineWidth + 3), outlineWidth)
+    }
+
     /// The section under a finger at `x` on a track `width` points wide. Each active section gets at
     /// least `minimumBand` points (less when the track can't fit them all), taken from the wider
     /// ones, so a few minutes of a long night stays pressable.

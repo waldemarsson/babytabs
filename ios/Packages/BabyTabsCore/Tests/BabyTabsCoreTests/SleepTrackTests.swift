@@ -160,6 +160,46 @@ private func track(now: String, start: String = "00:00", windowStart: String = "
         #expect(t.outline(.done) == 0...1)
     }
 
+    @Test("outline frame: a window narrower than 12 pt at the right edge stays inside the track")
+    func outlineNarrowRightEdge() throws {
+        // 2 min of a 10 h track on 300 pt: a 1 pt window ending at the right edge.
+        let t = track(now: "09:58", windowStart: "09:58")
+        let f = try #require(t.outlineFrame(.window, width: 300))
+        #expect(f.width == 18)
+        #expect(f.x == 285)
+        #expect(f.x + f.width == 303)
+    }
+
+    @Test("outline frame: a narrow section at the left edge starts at the halo")
+    func outlineNarrowLeftEdge() throws {
+        let f = try #require(track(now: "00:01").outlineFrame(.done, width: 300))
+        #expect(f.x == -3)
+        #expect(f.width == 18)
+    }
+
+    @Test("outline frame: a mid-track section keeps its 3 pt halo")
+    func outlineMiddle() throws {
+        let f = try #require(track(now: "02:00").outlineFrame(.wait, width: 300))
+        #expect(abs(f.x - 57) < 1e-9)
+        #expect(abs(f.width - 186) < 1e-9)
+    }
+
+    @Test("outline frame: a full-span section wraps the whole track")
+    func outlineFullSpan() throws {
+        let f = try #require(track(now: "11:00").outlineFrame(.done, width: 300))
+        #expect(f.x == -3)
+        #expect(f.width == 306)
+    }
+
+    @Test("outline frame: a track narrower than 12 pt is wrapped, a zero-width track has none")
+    func outlineNarrowTrack() throws {
+        let t = track(now: "09:58", windowStart: "09:58")
+        let f = try #require(t.outlineFrame(.window, width: 8))
+        #expect(f.x == -3)
+        #expect(f.width == 14)
+        #expect(t.outlineFrame(.window, width: 0) == nil)
+    }
+
     @Test("a window starting before the stretch clamps to the left edge")
     func windowBeforeStart() {
         let t = track(now: "02:00", start: "01:00", windowStart: "00:30", windowEnd: "05:00")
