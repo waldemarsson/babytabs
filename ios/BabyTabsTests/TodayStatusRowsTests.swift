@@ -183,16 +183,16 @@ private let busyDay = model {
         let morning = SleepTrack(
             start: at("21:02", day: "2026-07-30"), now: at("21:47", day: "2026-07-30"), windowStart: at("07:10"),
             windowEnd: at("08:10"), target: .wake, asleep: true)
-        #expect(en.sleepTrackLabel(morning) == "Wake 07:10–08:10 · In 9h 23m")
-        #expect(sv.sleepTrackLabel(morning) == "Vaknar 07:10–08:10 · Om 9 h 23 min")
+        #expect(en.sleepTrackLabel(morning) == "Wake 07:10–08:10 · In\u{00A0}9h\u{00A0}23m")
+        #expect(sv.sleepTrackLabel(morning) == "Vaknar 07:10–08:10 · Om\u{00A0}9\u{00A0}h\u{00A0}23\u{00A0}min")
         let nap = track(.nap, asleep: false, start: "14:50", now: "16:05", from: "16:55", to: "17:25")
-        #expect(en.sleepTrackLabel(nap) == "Next nap 16:55–17:25 · In 50 min")
-        #expect(sv.sleepTrackLabel(nap) == "Nästa tupplur 16:55–17:25 · Om 50 min")
+        #expect(en.sleepTrackLabel(nap) == "Next nap 16:55–17:25 · In\u{00A0}50\u{00A0}min")
+        #expect(sv.sleepTrackLabel(nap) == "Nästa tupplur 16:55–17:25 · Om\u{00A0}50\u{00A0}min")
         let bed = track(.bedtime, asleep: false, start: "17:00", now: "18:00", from: "19:00", to: "19:30")
-        #expect(en.sleepTrackLabel(bed) == "Bedtime 19:00–19:30 · In 1h")
-        #expect(sv.sleepTrackLabel(bed) == "Läggdags 19:00–19:30 · Om 1 h")
+        #expect(en.sleepTrackLabel(bed) == "Bedtime 19:00–19:30 · In\u{00A0}1h")
+        #expect(sv.sleepTrackLabel(bed) == "Läggdags 19:00–19:30 · Om\u{00A0}1\u{00A0}h")
         let napAsleep = track(.wake, asleep: true, start: "13:00", now: "13:40", from: "14:10", to: "14:40")
-        #expect(en.sleepTrackLabel(napAsleep) == "Wake 14:10–14:40 · In 30 min")
+        #expect(en.sleepTrackLabel(napAsleep) == "Wake 14:10–14:40 · In\u{00A0}30\u{00A0}min")
     }
 
     @Test func underTrackInsideAndPastTheWindow() {
@@ -203,7 +203,7 @@ private let busyDay = model {
         #expect(en.sleepTrackLabel(past) == "Wake 14:10–14:40 · Past typical window")
         #expect(sv.sleepTrackLabel(past) == "Vaknar 14:10–14:40 · Efter det vanliga fönstret")
         let point = track(.bedtime, asleep: false, start: "17:00", now: "18:00", from: "19:00", to: "19:00")
-        #expect(en.sleepTrackLabel(point) == "Bedtime 19:00 · In 1h")
+        #expect(en.sleepTrackLabel(point) == "Bedtime 19:00 · In\u{00A0}1h")
     }
 
     @Test func calloutsNameEachSection() {
