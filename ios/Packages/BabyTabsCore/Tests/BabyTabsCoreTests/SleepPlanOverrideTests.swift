@@ -158,10 +158,10 @@ private let fourNapDays = [("08:15", "09:00"), ("10:45", "11:45"), ("13:30", "14
                 }.filter { $0.end! <= now }
                 let p = predict(history + todays, at: now, birthDate: born, .init(napCount: n))
                 guard p.state == .awake, !naps(p).isEmpty else { continue }
-                // No count fits at all: the engine's own plan, flagged adjusted.
-                if p.napCountAdjusted, naps(p) == naps(predict(history + todays, at: now, birthDate: born)) {
-                    continue
-                }
+                let auto = predict(history + todays, at: now, birthDate: born)
+                // Auto's own count is Auto's plan (SWF-85 Q3); no count fits at all: the engine's
+                // own plan, flagged adjusted.
+                if n == auto.plannedNapsToday || (p.napCountAdjusted && naps(p) == naps(auto)) { continue }
                 let lastWake = todays.last?.end ?? F.at(today, "06:30")
                 for w in wakeWindows(p, from: lastWake) {
                     #expect(
@@ -170,6 +170,24 @@ private let fourNapDays = [("08:15", "09:00"), ("10:45", "11:45"), ("13:30", "14
                 }
             }
         }
+    }
+
+    /// Q3 (b): the count Auto shows is Auto's plan, even when its wake windows run past the D3
+    /// bounds a different picked count is held to.
+    @Test("picking the nap count Auto shows plans Auto's naps, no note (SWF-85 Q3)")
+    func pickingAutosCountIsAuto() throws {
+        let born = try AppTimeZone.addDays(-100, to: today)
+        let longWindows = [("10:00", "10:45"), ("14:00", "14:45"), ("17:45", "18:15")]
+        let sleeps = F.regularDays(before: today, count: 21, naps: longWindows, bedtime: "21:00")
+        let now = F.at(today, "07:00")
+        let auto = predict(sleeps, at: now, birthDate: born)
+        #expect(auto.plannedNapsToday == 3)
+        let prior = SleepAgePrior.forAge(days: 100).wakeWindowHours
+        #expect(try #require(wakeWindows(auto, from: F.at(today, "06:30")).max()) > 1.5 * prior)
+        let three = predict(sleeps, at: now, birthDate: born, .init(napCount: 3))
+        #expect(naps(three).count == 3)
+        #expect(three.napCountAdjusted == false)
+        #expect(naps(three) == naps(auto) && three.projectedBedtime == auto.projectedBedtime)
     }
 
     @Test("N above auto mid-afternoon never plans a nap before now (review M1)", arguments: ["13:00", "13:30"])

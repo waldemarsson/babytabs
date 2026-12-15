@@ -906,8 +906,10 @@ public enum SleepPredictionEngine {
         /// The plan with `napCount` total naps today (`done` of them already logged), or the
         /// automatic plan when `napCount` is `nil`. N that doesn't fit the wake-window bounds plans
         /// the nearest count that does (fewer first on a tie); `done ≥ N` is bedtime only (D2).
+        /// N equal to the automatic plan's count is the automatic plan, as Auto shows it (SWF-85 Q3).
         func plan(from context: Context, napCount: Int?, done: Int) -> Plan {
-            guard let napCount else { return plan(from: context) }
+            let auto = plan(from: context)
+            guard let napCount, napCount != done + auto.naps.count else { return auto }
             let wanted = max(0, napCount - done)
             if wanted == 0 {
                 let (earliest, _, latest) = bedtimeBounds(context.morningWake)
@@ -923,7 +925,7 @@ public enum SleepPredictionEngine {
                     }
                 }
             }
-            var plan = plan(from: context)
+            var plan = auto
             plan.adjusted = true
             return plan
         }
