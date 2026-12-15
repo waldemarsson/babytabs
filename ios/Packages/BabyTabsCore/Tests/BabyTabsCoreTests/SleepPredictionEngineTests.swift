@@ -505,6 +505,41 @@ private func assertSane(_ p: SleepPrediction) {
         #expect(p.recomputeAt == F.at(next, "05:30"))
     }
 
+    @Test("no sleep logged since a 06:30 wake: the notice, not a night waking, at 22:15 and 01:00 (SWF-85 F6)")
+    func longGapIsNotANightWaking() throws {
+        let sleeps = F.regularDays(before: today, count: 14)
+        let next = try AppTimeZone.addDays(1, to: today)
+        for now in [F.at(today, "22:15"), F.at(next, "01:00")] {
+            let p = predict(sleeps, at: now)
+            #expect(p.state == .awake, "\(now)")
+            #expect(p.noSleepSince == F.at(today, "06:30"), "\(now)")
+            #expect(!p.adjustmentReasons.contains(.nightWaking), "\(now)")
+        }
+    }
+
+    @Test("a night piece that ended 1 h 30 min ago is still a night waking (SWF-85 F6)")
+    func recentNightPieceIsANightWaking() throws {
+        let next = try AppTimeZone.addDays(1, to: today)
+        let day = F.typicalNaps.map { F.sleep(today, $0.0, $0.1) } + [F.sleep(today, "19:30", "23:30")]
+        let p = predict(F.regularDays(before: today, count: 14) + day, at: F.at(next, "01:00"))
+        #expect(p.adjustmentReasons.first == .nightWaking)
+        #expect(p.expectedWake != nil)
+        #expect(p.recomputeAt == F.at(next, "05:30"))
+    }
+
+    @Test("no sleep since a 06:30 wake: 22:00 is no boundary, and nothing changes before recomputeAt (SWF-85 F6)")
+    func longGapRecomputeAt() throws {
+        let sleeps = F.regularDays(before: today, count: 14)
+        #expect(predict(sleeps, at: F.at(today, "21:00")).recomputeAt != F.at(today, "22:00"))
+        for minutes in stride(from: 18 * 60, through: 23 * 60 + 50, by: 10) {
+            let now = F.at(today, String(format: "%02d:%02d", minutes / 60, minutes % 60))
+            let p = predict(sleeps, at: now)
+            let at = try #require(p.recomputeAt, "\(minutes)")
+            #expect(at >= now, "\(minutes)")
+            #expect(shown(predict(sleeps, at: at.addingTimeInterval(-1))) == shown(p), "\(minutes)")
+        }
+    }
+
     @Test("awake all day: what Today shows never changes before recomputeAt")
     func nothingChangesBeforeRecomputeAt() throws {
         let sleeps = F.regularDays(before: today, count: 14) + [F.sleep(today, "09:00", "10:15")]
