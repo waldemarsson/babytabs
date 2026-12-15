@@ -864,6 +864,15 @@ nonisolated struct TodayFormat: Sendable {
         return lines
     }
 
+    /// The note under the nap-count picker: only when a picked count didn't fit, and not under the
+    /// "No sleep logged" notice, which already says the plan is off (SWF-85 Q4).
+    func napCountAdjustedNote(_ prediction: SleepPrediction, wanted: Int?) -> String? {
+        guard prediction.napCountAdjusted, prediction.noSleepSince == nil, let wanted,
+            let shown = prediction.plannedNapsToday
+        else { return nil }
+        return napCountAdjustedNote(wanted: wanted, shown: shown)
+    }
+
     func napCountAdjustedNote(wanted: Int, shown: Int) -> String {
         wanted == 1
             ? t("1 nap doesn't fit today's wake windows, so the plan shows \(shown).")
