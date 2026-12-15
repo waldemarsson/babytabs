@@ -13,7 +13,8 @@ final class AppSession {
     private(set) var syncGeneration = 0
     /// Set by a tapped reminder; Today selects that baby (`takeOpenBabyRequest`).
     private(set) var openBabyRequest: UUID?
-    @ObservationIgnored private var started = false
+    /// The one sync start-up every caller waits for (`startSync`).
+    @ObservationIgnored private var syncStart: Task<Void, Never>?
 
     @ObservationIgnored let store: LocalStore
     @ObservationIgnored let profile: LocalProfileStore
@@ -79,9 +80,16 @@ final class AppSession {
     func start() async {
         refreshRoute()
         inputsChanged()
-        guard !started else { return }
-        started = true
-        await sync?.start()
+        await startSync()
+    }
+
+    /// Launch, the window and a cold-launch Live Activity stop all wait for the same start-up, so a
+    /// second caller can't sync before the account check resolves (SWF-85 F1).
+    private func startSync() async {
+        guard let sync else { return }
+        let task = syncStart ?? Task { await sync.start() }
+        syncStart = task
+        await task.value
     }
 
     /// Back in the foreground: sync catches up and reminders follow the clock.
@@ -150,10 +158,12 @@ final class AppSession {
 
     /// The Live Activity's Stop sleep button (SWF-73). A sleep already stopped or deleted (another
     /// caregiver got there first) still ends its activity. It may run in the background, so the
-    /// reminder and activity refreshes and the upload finish before it returns.
+    /// reminder and activity refreshes and the upload finish before it returns. On a cold launch the
+    /// stop lands before sync is active, so it is queued again once the account check resolves.
     func stopSleepFromLiveActivity(eventId: String) async {
+        var stopped: UUID?
         do {
-            _ = try await stopSleep(eventId: eventId)
+            stopped = UUID(uuidString: try await stopSleep(eventId: eventId).id)
         } catch .sleepGone, .sleepAlreadyStopped {
         } catch {
             SleepLiveActivityController.log.error("Stop sleep failed: \(String(describing: error))")
@@ -163,6 +173,8 @@ final class AppSession {
         syncGeneration += 1
         await liveActivities?.settle()
         await reminders?.settle()
+        await startSync()
+        if let stopped { sync?.enqueue(eventId: stopped) }
         await sync?.syncNow()
     }
 
