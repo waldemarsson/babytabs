@@ -889,7 +889,10 @@ nonisolated struct TodayFormat: Sendable {
 
     /// Calm on purpose (spec D2): never "overdue", only where the window stands.
     func windowStatus(_ start: Date, _ end: Date, now: Date) -> String {
-        if now < start { return t("In \(duration(start.timeIntervalSince(now)))") }
+        // No-break spaces keep "Om 2 h 04 min" whole when the track label wraps (Swedish, large text).
+        if now < start {
+            return t("In \(duration(start.timeIntervalSince(now)))").replacingOccurrences(of: " ", with: "\u{00A0}")
+        }
         return now <= end ? t("Window open") : t("Past typical window")
     }
 

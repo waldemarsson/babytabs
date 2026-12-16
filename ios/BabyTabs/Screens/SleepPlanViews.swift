@@ -16,6 +16,7 @@ struct SleepPlanSheet: View {
     let done: () -> Void
 
     @Environment(\.palette) private var palette
+    @Environment(\.dynamicTypeSize) private var typeSize
     /// Off each time the sheet opens (D6).
     @State private var comparing = false
     @State private var alternativePlan: SleepPrediction?
@@ -305,7 +306,12 @@ struct SleepPlanSheet: View {
     }
 
     private func row(_ line: SleepPlanLine) -> some View {
-        HStack(spacing: 12) {
+        // At accessibility sizes the value moves under the title, so the title gets the full width
+        // and "Läggdags" never hyphenates beside a long time range.
+        let stacked = typeSize.isAccessibilitySize
+        let value = Text(verbatim: line.value).font(Theme.Fonts.tileValue).monospacedDigit().foregroundStyle(
+            Theme.Colors.textPrimary)
+        return HStack(alignment: stacked ? .top : .center, spacing: 12) {
             Image(systemName: line.symbol)
                 .font(.subheadline)
                 .foregroundStyle(EventKind.sleep.tint)
@@ -315,10 +321,13 @@ struct SleepPlanSheet: View {
                 if let detail = line.detail {
                     Text(verbatim: detail).font(Theme.Fonts.meta).foregroundStyle(Theme.Colors.textTertiary)
                 }
+                if stacked, !line.value.isEmpty { value }
             }
-            Spacer()
-            Text(verbatim: line.value).font(Theme.Fonts.tileValue).monospacedDigit().foregroundStyle(
-                Theme.Colors.textPrimary)
+            .frame(maxWidth: stacked ? .infinity : nil, alignment: .leading)
+            if !stacked {
+                Spacer()
+                value
+            }
         }
         .padding(.horizontal, 12)
         .padding(.vertical, 10)

@@ -215,12 +215,10 @@ private struct SleepTrackView: View {
                         .overlay(Circle().strokeBorder(tint, lineWidth: 2))
                         .frame(width: 12, height: 12)
                         .offset(x: min(max(x(track.nowFraction), 6), max(6, width - 6)) - 6)
-                    if let shown {
-                        let span = track.outline(shown)
-                        let from = x(span.lowerBound)
+                    if let shown, let frame = track.outlineFrame(shown, width: width) {
                         Capsule().strokeBorder(palette.textPrimary, lineWidth: 2)
-                            .frame(width: max(12, x(span.upperBound) - from) + 6, height: 18)
-                            .offset(x: from - 3)
+                            .frame(width: frame.width, height: 18)
+                            .offset(x: frame.x)
                     }
                 }
             }
