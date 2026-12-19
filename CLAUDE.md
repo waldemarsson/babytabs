@@ -8,4 +8,4 @@ up the same rules.
 
 @AGENTS.md
 
-`ios/CLAUDE.md`, `backend/CLAUDE.md`, and `frontend/CLAUDE.md` add the subtree conventions on top of this.
+`ios/CLAUDE.md` adds the iOS subtree conventions on top of this.

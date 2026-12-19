@@ -3,7 +3,7 @@
 Four iOS-native dark-theme directions for BabyTabs, each built in SwiftUI on the same three
 screens (Today, a running Breastfeed, Charts), so you can compare them side by side and pick one.
 It's an exploration. The mockups use static sample data (one baby, two caregivers, a Saturday
-frozen at 14:30) and never call the API.
+frozen at 14:30).
 
 All four put density first. Today's first screen shows at least what the current app shows,
 without scrolling: the status of all four tracked kinds, the day summary, the development note
@@ -28,23 +28,6 @@ simulator and deletes it on exit.
 ```bash
 # The twelve mockups and the 4×3 comparison sheet: A-today.png … D-charts.png, comparison.png
 ios/Mockups/scripts/capture.sh <output-dir>
-
-# The current app on the same screens, from seeded data: current-*.png and baseline.png
-BABYTABS_PORT=8191 docker compose -p mockups up -d
-BABYTABS_PORT=8191 COMPOSE_PROJECT_NAME=mockups ios/Mockups/scripts/capture-baseline.sh <output-dir>
-```
-
-`capture-baseline.sh` seeds fresh accounts with `ios/scripts/seed-today.sh` and `seed-charts.sh`.
-It then copies `baseline/BaselineCaptureTests.swift` into `ios/BabyTabsUITests` for that one run
-and removes it on exit. The same limits as the e2e tests apply: run it from 04:00 Stockholm time,
-and at least a minute after any other sign-in run.
-
-`capture-screens.sh` shoots the screens outside Today, the log sheets and Charts (Settings, the
-edit sheet, Development, Log weight, sign-in and onboarding) as `<prefix>-<state>-<language>.png`,
-for before/after comparisons. It seeds its own accounts; run it on each commit to compare:
-
-```bash
-BABYTABS_PORT=8191 COMPOSE_PROJECT_NAME=mockups ios/Mockups/scripts/capture-screens.sh <output-dir> after en,sv
 ```
 
 To browse the mockups by hand, run the `BabyTabsMockups` scheme. Without launch arguments, it
