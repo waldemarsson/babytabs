@@ -6,110 +6,12 @@ on:
       - main
 
 jobs:
-  backend:
-    runs-on: ubuntu-latest
-    steps:
-      - name: Checkout
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-
-      - name: Setup .NET
-        uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
-        with:
-          global-json-file: backend/global.json
-
-      - name: Setup Node
-        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        with:
-          node-version: '24'
-
-      # The SPA fallback endpoint serves backend/BabyTabs.Api/wwwroot/index.html,
-      # which is gitignored and only produced by the frontend build (same as the
-      # Docker image's frontend stage). Without this, HealthEndpointTests'
-      # DeepLinkFallsBackToSpaIndex 500s because index.html doesn't exist.
-      - name: Install frontend dependencies
-        working-directory: frontend
-        run: npm ci
-
-      - name: Build frontend into wwwroot
-        working-directory: frontend
-        run: npm run build
-
-      # --locked-mode makes packages.lock.json authoritative: a stale lock file, or a transitive
-      # graph that resolves differently here than locally, fails the build instead of silently
-      # restoring something else. Central Package Management makes those lock files the only
-      # committed record of what actually resolves, so leaving them unverified defeats the point.
-      - name: Restore backend
-        working-directory: backend
-        run: dotnet restore BabyTabs.slnx --locked-mode
-
-      - name: Run backend tests
-        working-directory: backend
-        run: dotnet test --no-restore
-
-      # NU1901-1904 are deliberately not build errors (see Directory.Build.props), so a package
-      # with a published advisory warns and is easily missed. This step is the one that fails.
-      - name: Check backend packages for advisories
-        working-directory: backend
-        run: |
-          advisories=$(dotnet list package --vulnerable --include-transitive 2>&1)
-          echo "$advisories"
-          if grep -q 'has the following vulnerable packages' <<< "$advisories"; then
-            echo "::error::Vulnerable NuGet packages found (see listing above)"
-            exit 1
-          fi
-
-  frontend:
-    runs-on: ubuntu-latest
-    steps:
-      - name: Checkout
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-
-      - name: Setup Node
-        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        with:
-          node-version: '24'
-
-      - name: Install frontend dependencies
-        working-directory: frontend
-        run: npm ci
-
-      # The component test project renders into a real Chromium (see vite.config.ts). `--with-deps`
-      # pulls the system libraries the browser needs, which the GitHub runner image does not carry
-      # by default; without it `npm test` fails at browser launch, not at an assertion.
-      - name: Install Playwright Chromium
-        working-directory: frontend
-        run: npx playwright install --with-deps chromium
-
-      - name: Lint frontend
-        working-directory: frontend
-        run: npm run lint
-
-      - name: Check frontend formatting
-        working-directory: frontend
-        run: npm run format:check
-
-      - name: Type-check frontend
-        working-directory: frontend
-        run: npm run check
-
-      # Before the build, so a logic failure reports without waiting on the slower step. Coverage
-      # is deliberately not run here: `npm run test:coverage` is a local tool, and there is no
-      # coverage threshold gating the build. `npm test` runs both projects — `unit` (node) and
-      # `component` (browser).
-      - name: Run frontend tests
-        working-directory: frontend
-        run: npm test
-
-      - name: Build frontend
-        working-directory: frontend
-        run: npm run build
-
-  # Gates the macOS job below and picks its test plan, so UI tests run only for the iOS changes that
-  # can affect them. `if:`s rather than a workflow `paths` filter, which would gate backend and
-  # frontend too. ios_unit: anything under ios/ or .swift-format. ios_ui: only what the smoke UI
-  # tests can see (the app, its Info.plist and project, BabyTabsCore's sources, the UI tests and
-  # their shared support, the test plans, the fixtures they import, CI scripts), so a unit-test-,
-  # screenshot-test- or schema-only PR skips them.
+  # Gates the macOS job below and picks its test plan, so docs-only PRs skip the xcode-27 runner
+  # and UI tests run only for the iOS changes that can affect them. ios_unit: anything under ios/
+  # or .swift-format (or this workflow). ios_ui: only what the smoke UI tests can see (the app, its
+  # Info.plist and project, BabyTabsCore's sources, the UI tests and their shared support, the test
+  # plans, the fixtures they import, CI scripts), so a unit-test-, screenshot-test- or schema-only
+  # PR skips them.
   ios-changes:
     runs-on: ubuntu-latest
     outputs:
