@@ -1,2 +1,0 @@
-<!-- All settings are inherited from Directory.Build.props; this project adds nothing of its own. -->
-<Project Sdk="Microsoft.NET.Sdk" />

@@ -15,8 +15,6 @@ This repository may be public. Anything committed — code, tests, fixtures, doc
 ## Subtree instructions
 
 - **iOS (`ios/`):** [`ios/AGENTS.md`](ios/AGENTS.md) (imported by `ios/CLAUDE.md`) — test charter, formatting, and iOS gotchas.
-- **Backend (`backend/`):** [`backend/CLAUDE.md`](backend/CLAUDE.md) → [`.github/instructions/dotnet-backend.instructions.md`](.github/instructions/dotnet-backend.instructions.md).
-- **Frontend (`frontend/`):** [`frontend/CLAUDE.md`](frontend/CLAUDE.md) → [`.github/instructions/frontend.instructions.md`](.github/instructions/frontend.instructions.md).
 
 ## CI & linting
 

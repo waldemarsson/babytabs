@@ -1,20 +1,4 @@
-# .NET
-bin/
-obj/
-*.user
-.vs/
-*.pdb
-
-# Node/SvelteKit
-node_modules/
-build/
-.svelte-kit/
-npm-debug.log*
-
-# Frontend static build output (generated into backend wwwroot by `npm run build`, see T4/T6)
-backend/BabyTabs.Api/wwwroot/*
-
-# Environment (only the placeholder template is committed)
+# Environment (only placeholder templates are committed)
 .env
 .env.*
 !.env.example
@@ -37,10 +21,6 @@ babytabs-export*.json
 .idea/
 .vscode/settings.json
 *.swp
-.nuget/
-
-# trailmix workflow artifacts (local, not shared)
-.trailmix/
 
 # Xcode per-user state, local signing overrides and test result bundles
 xcuserdata/
