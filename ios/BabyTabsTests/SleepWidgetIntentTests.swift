@@ -191,7 +191,8 @@ struct SleepWidgetIntentTests {
         try await session.addSettingsBaby(
             NewBaby(name: "Rowan", birthDate: "2026-06-15", dueDate: nil, avatarColor: .peach))
         #expect(reloader.reloads >= 1)
-        let second = try #require(session.household?.babies.last)
+        // Both babies share the pinned clock's `createdAt`, so their order is not stable; pick by name.
+        let second = try #require(session.household?.babies.first { $0.name == "Rowan" })
 
         reloader.reset()
         _ = try await session.startSleep(babyId: first.id)
