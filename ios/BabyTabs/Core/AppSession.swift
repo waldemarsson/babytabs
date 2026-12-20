@@ -1,7 +1,65 @@
 import BabyTabsCore
+import CoreFoundation
 import Foundation
 import OSLog
 import Observation
+import SwiftData
+import WidgetKit
+import os
+
+/// Reloads Home Screen, Lock Screen and StandBy sleep widgets; replaced with a no-op in tests.
+protocol WidgetTimelineReloader: AnyObject {
+    func reloadSleepWidgets()
+}
+
+final class WidgetKitReloader: WidgetTimelineReloader {
+    func reloadSleepWidgets() {
+        WidgetCenter.shared.reloadTimelines(ofKind: SharedStorage.sleepWidgetKind)
+    }
+}
+
+final class NoOpWidgetReloader: WidgetTimelineReloader {
+    func reloadSleepWidgets() {}
+}
+
+/// Bridges the Darwin notify center callback safely onto `@MainActor` without leaving a dangling
+/// pointer if `AppSession` deallocates while a notification fires.
+private nonisolated final class WidgetWriteObserverToken: Sendable {
+    private let state: OSAllocatedUnfairLock<(@Sendable () -> Void)?>
+    private let name = SharedStorage.widgetWriteNotification
+
+    init() {
+        self.state = OSAllocatedUnfairLock(initialState: nil)
+        let pointer = Unmanaged.passUnretained(self).toOpaque()
+        CFNotificationCenterAddObserver(
+            CFNotificationCenterGetDarwinNotifyCenter(),
+            pointer,
+            { _, observer, _, _, _ in
+                guard let observer else { return }
+                let token = Unmanaged<WidgetWriteObserverToken>.fromOpaque(observer).takeUnretainedValue()
+                let handler = token.state.withLock { $0 }
+                handler?()
+            },
+            name as CFString,
+            nil,
+            .deliverImmediately
+        )
+    }
+
+    func setHandler(_ handler: @escaping @Sendable () -> Void) {
+        state.withLock { $0 = handler }
+    }
+
+    func invalidate() {
+        state.withLock { $0 = nil }
+        CFNotificationCenterRemoveObserver(
+            CFNotificationCenterGetDarwinNotifyCenter(),
+            Unmanaged.passUnretained(self).toOpaque(),
+            CFNotificationName(name as CFString),
+            nil
+        )
+    }
+}
 
 /// Local root state machine backed by `LocalStore` and `LocalProfileStore`.
 @Observable
@@ -26,6 +84,8 @@ final class AppSession {
     let noise: NoisePlayer
     /// `nil` without an ActivityKit client (most unit tests).
     let liveActivities: SleepLiveActivityController?
+    /// Reloads `SleepStatusWidget` timelines; no-op in unit tests unless a test passes a spy.
+    let widgetReloader: any WidgetTimelineReloader
 
     var language: LanguageSetting { profile.language }
     var caregiverName: String? { profile.name }
@@ -33,17 +93,21 @@ final class AppSession {
     init(
         store: LocalStore, profile: LocalProfileStore, sync: CloudSyncManager? = nil,
         notifications: (any NotificationCenterClient)? = nil, noise: NoisePlayer? = nil,
-        liveActivity: (any SleepLiveActivityClient)? = nil
+        liveActivity: (any SleepLiveActivityClient)? = nil,
+        widgetReloader: any WidgetTimelineReloader = NoOpWidgetReloader()
     ) {
         self.store = store
         self.profile = profile
         self.sync = sync
         self.noise = noise ?? NoisePlayer(backend: SilentNoiseAudioBackend(), profile: profile)
+        self.widgetReloader = widgetReloader
         reminders = notifications.map { ReminderScheduler(center: $0, store: store, profile: profile) }
         liveActivities = liveActivity.map { SleepLiveActivityController(client: $0, store: store, profile: profile) }
+        widgetWriteObserver = WidgetWriteObserverToken()
         sync?.onRemoteChange = { [weak self] in self?.remoteChanged() }
         store.observeLocalChanges { [weak self] _ in self?.inputsChanged() }
         profile.onReminderInputsChange = { [weak self] in self?.inputsChanged() }
+        profile.language.onChange = { [weak self] in self?.inputsChanged() }
         AppTimeZone.followsDevice = profile.followsDeviceTimeZone
         profile.onTimeZoneChange = { [weak self] in self?.timeZoneChanged() }
         // Travelling with the switch on: the device's zone moved, so days and reminders move too.
@@ -56,15 +120,26 @@ final class AppSession {
                 self.timeZoneChanged()
             }
         }
+        widgetWriteObserver.setHandler { [weak self] in
+            Task { @MainActor [weak self] in
+                await self?.reconcileWidgetWrites()
+            }
+        }
     }
 
     @ObservationIgnored private var timeZoneObserver: (any NSObjectProtocol)?
+    @ObservationIgnored nonisolated private let widgetWriteObserver: WidgetWriteObserverToken
 
-    /// Reminders and the sleep Live Activities follow every write, synced change, activation and
-    /// settings change.
+    deinit {
+        widgetWriteObserver.invalidate()
+    }
+
+    /// Reminders, sleep Live Activities, and sleep widgets follow every write, synced change,
+    /// activation and settings change.
     private func inputsChanged() {
         reminders?.setNeedsRefresh()
         liveActivities?.setNeedsRefresh()
+        widgetReloader.reloadSleepWidgets()
     }
 
     /// The "Follow device timezone" switch flipped, or the device's zone changed while it is on.
@@ -81,6 +156,7 @@ final class AppSession {
         refreshRoute()
         inputsChanged()
         await startSync()
+        await reconcileWidgetWrites()
     }
 
     /// Launch, the window and a cold-launch Live Activity stop all wait for the same start-up, so a
@@ -92,10 +168,46 @@ final class AppSession {
         await task.value
     }
 
-    /// Back in the foreground: sync catches up and reminders follow the clock.
+    /// Back in the foreground: sync catches up, widget writes reconcile, and reminders follow the clock.
     func becameActive() async {
         inputsChanged()
+        await reconcileWidgetWrites()
         await sync?.resume()
+    }
+
+    /// Reconciles sleep events written directly by `BabyTabsWidgets` via `ToggleSleepWidgetIntent`:
+    /// rolls back SwiftData's in-memory cache so WAL commits are visible, refreshes Live Activities
+    /// and reminders, stops noise if a running sleep stopped, and enqueues + uploads every drained
+    /// UUID (including already-uploaded stopped sleeps that `enqueueUnsynced()` skips).
+    @discardableResult
+    func reconcileWidgetWrites() async -> [UUID] {
+        let pendingIds = SharedStorage.drainWidgetPendingSync(defaults: profile.defaults)
+        guard !pendingIds.isEmpty else { return [] }
+        store.context.rollback()
+        refreshRoute()
+        syncGeneration += 1
+        inputsChanged()
+
+        var stoppedAny = false
+        for eventId in pendingIds {
+            var descriptor = FetchDescriptor<StoredEvent>(predicate: #Predicate { $0.id == eventId })
+            descriptor.fetchLimit = 1
+            if let event = try? store.context.fetch(descriptor).first,
+                event.type == LocalEventType.sleep.rawValue,
+                event.endTime != nil
+            {
+                stoppedAny = true
+                break
+            }
+        }
+        if stoppedAny { noise.sleepStopped() }
+
+        await liveActivities?.settle()
+        await reminders?.settle()
+        await startSync()
+        for eventId in pendingIds { sync?.enqueue(eventId: eventId) }
+        await sync?.syncNow()
+        return pendingIds
     }
 
     /// Whether the active household was shared by another caregiver (vs. owned by this user).
@@ -152,6 +264,7 @@ final class AppSession {
     func openBaby(_ babyId: UUID) {
         profile.defaults.set(babyId.uuidString, forKey: TodayStore.selectedBabyKey)
         openBabyRequest = babyId
+        widgetReloader.reloadSleepWidgets()
     }
 
     // MARK: - Live Activities
@@ -217,6 +330,7 @@ final class AppSession {
             throw FlowError.addBaby(error)
         }
         refreshRoute()
+        widgetReloader.reloadSleepWidgets()
     }
 
     // MARK: - Backup Import
@@ -231,6 +345,7 @@ final class AppSession {
         let preview = try BackupImporter(store: store).importBackup(document)
         refreshRoute()
         syncGeneration += 1
+        widgetReloader.reloadSleepWidgets()
         return preview
     }
 
@@ -294,6 +409,7 @@ final class AppSession {
             _ = try store.addBaby(
                 name: baby.name, birthDate: baby.birthDate, dueDate: baby.dueDate, avatarColor: baby.avatarColor)
             refreshHousehold()
+            widgetReloader.reloadSleepWidgets()
         } catch {
             throw FlowError.addBaby(error)
         }
@@ -305,6 +421,7 @@ final class AppSession {
                 id: id, name: baby.name, birthDate: baby.birthDate, dueDate: baby.dueDate, avatarColor: baby.avatarColor
             )
             refreshHousehold()
+            widgetReloader.reloadSleepWidgets()
         } catch {
             throw FlowError.addBaby(error)
         }

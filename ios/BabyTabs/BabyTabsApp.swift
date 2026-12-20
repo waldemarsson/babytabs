@@ -42,7 +42,7 @@ struct BabyTabsApp: App {
                     : NoisePlayer(backend: AVAudioNoiseBackend(), profile: profile, now: AppClock.now)
                 return AppSession(
                     store: store, profile: profile, sync: sync, notifications: SystemNotificationCenter(),
-                    noise: noise, liveActivity: liveActivityClient())
+                    noise: noise, liveActivity: liveActivityClient(), widgetReloader: WidgetKitReloader())
             }
         )
     }

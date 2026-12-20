@@ -80,6 +80,19 @@
 			);
 			target = D73A00000000000000000005 /* BabyTabsWidgets */;
 		};
+		D73A00000000000000000012 /* Exceptions for "BabyTabs" folder in "BabyTabsWidgets" target */ = {
+			isa = PBXFileSystemSynchronizedBuildFileExceptionSet;
+			membershipExceptions = (
+				Core/LanguageSetting.swift,
+				Core/LocalModels.swift,
+				Core/LocalProfileStore.swift,
+				"Core/LocalStore+Writes.swift",
+				Core/LocalStore.swift,
+				Core/SharedStorage.swift,
+				Core/StorageOpenError.swift,
+			);
+			target = D73A00000000000000000005 /* BabyTabsWidgets */;
+		};
 /* End PBXFileSystemSynchronizedBuildFileExceptionSet section */
 
 /* Begin PBXFileSystemSynchronizedRootGroup section */
@@ -87,6 +100,7 @@
 			isa = PBXFileSystemSynchronizedRootGroup;
 			exceptions = (
 				5E7A1C2B9D4F6E8A0B3C5D71 /* Exceptions for "BabyTabs" folder in "BabyTabs" target */,
+				D73A00000000000000000012 /* Exceptions for "BabyTabs" folder in "BabyTabsWidgets" target */,
 			);
 			path = BabyTabs;
 			sourceTree = "<group>";

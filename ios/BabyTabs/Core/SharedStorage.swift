@@ -1,3 +1,4 @@
+import CoreFoundation
 import Foundation
 import SwiftData
 
@@ -12,9 +13,16 @@ nonisolated enum SharedStorage {
     static let stagingName = "migration-staging"
     static let defaultsSentinelKey = "babytabs-defaults-migrated-v1"
     static let keyPrefix = "babytabs-"
+    static let selectedBabyKey = "babytabs-selected-baby"
+    static let widgetPendingSyncKey = "babytabs-widget-pending-sync-events"
+    static let widgetWriteNotification = "com.narvallabs.babytabs.widget-write"
+    static let sleepWidgetKind = "SleepStatusWidget"
     /// The group container is missing: the entitlement or the provisioning profile lacks the group.
     static let missingContainer = StorageOpenError(
         category: .fileProtection, diagnosticCode: "com.narvallabs.babytabs.appgroup (1)")
+    /// The app hasn't created the shared store in the App Group yet.
+    static let missingWidgetStore = StorageOpenError(
+        category: .unknown, diagnosticCode: "com.narvallabs.babytabs.widget (1)")
 
     /// `Library/Application Support`, where SwiftData's default configuration keeps `default.store`.
     static func applicationSupport(in root: URL) -> URL {
@@ -116,6 +124,58 @@ nonisolated enum SharedStorage {
         applyLaunchArguments(to: shared)
         #endif
         return shared
+    }
+
+    /// Opens the App Group store directly for the widget extension without running legacy migration
+    /// or creating an empty store before the main app has set it up.
+    static func openWidgetStore(
+        groupContainer: URL?,
+        fileManager: FileManager = .default,
+        open: (URL) -> Result<ModelContainer, StorageOpenError> = { LocalModelContainer.open(url: $0) }
+    ) -> Result<ModelContainer, StorageOpenError> {
+        guard let groupContainer else { return .failure(missingContainer) }
+        let groupStore = applicationSupport(in: groupContainer).appending(path: storeName)
+        guard fileManager.fileExists(atPath: groupStore.path) else {
+            return .failure(missingWidgetStore)
+        }
+        return open(groupStore)
+    }
+
+    /// The App Group suite read by the widget extension (never writes the app's migration sentinel).
+    static func widgetDefaults() -> UserDefaults {
+        UserDefaults(suiteName: AppGroup.identifier) ?? .standard
+    }
+
+    /// Records a widget-written sleep event UUID (deduplicated) so `AppSession` uploads it on wake,
+    /// including already-synced (`ckSystemFields != nil`) stopped sleeps.
+    static func enqueueWidgetPendingSync(eventId: UUID, defaults: UserDefaults) {
+        let key = eventId.uuidString.lowercased()
+        var pending = defaults.stringArray(forKey: widgetPendingSyncKey) ?? []
+        if !pending.contains(key) {
+            pending.append(key)
+            defaults.set(pending, forKey: widgetPendingSyncKey)
+        }
+    }
+
+    /// Reads and clears queued widget-written event UUIDs in order.
+    static func drainWidgetPendingSync(defaults: UserDefaults) -> [UUID] {
+        guard let raw = defaults.stringArray(forKey: widgetPendingSyncKey), !raw.isEmpty else {
+            return []
+        }
+        defaults.removeObject(forKey: widgetPendingSyncKey)
+        var seen: Set<UUID> = []
+        return raw.compactMap(UUID.init(uuidString:)).filter { seen.insert($0).inserted }
+    }
+
+    /// Signals the main app across processes that the widget wrote to the shared store.
+    static func postWidgetWriteNotification() {
+        CFNotificationCenterPostNotification(
+            CFNotificationCenterGetDarwinNotifyCenter(),
+            CFNotificationName(widgetWriteNotification as CFString),
+            nil,
+            nil,
+            true
+        )
     }
 
     #if DEBUG

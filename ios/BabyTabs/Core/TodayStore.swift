@@ -11,7 +11,7 @@ final class TodayStore {
         case failed(FlowError)
     }
 
-    static let selectedBabyKey = "babytabs-selected-baby"
+    static let selectedBabyKey = SharedStorage.selectedBabyKey
     /// A resume refetches only when the last fetch is older than this (the PWA's `RESUME_REFRESH_STALE_MS`).
     static let staleAfter: TimeInterval = 30
 
@@ -163,6 +163,7 @@ final class TodayStore {
         guard id != selectedBabyId, babies.contains(where: { $0.id == id }) else { return }
         selectedBabyId = id
         defaults.set(id.uuidString, forKey: Self.selectedBabyKey)
+        session.widgetReloader.reloadSleepWidgets()
         await load(household: .skip, quiet: false)
     }
 

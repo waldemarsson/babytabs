@@ -12,6 +12,7 @@ final class LanguageSetting {
     private static let localeTags = ["en": "en-US", "sv": "sv-SE"]
 
     private(set) var code: String
+    @ObservationIgnored var onChange: (() -> Void)?
     @ObservationIgnored private let defaults: UserDefaults
 
     var locale: Locale { Locale(identifier: Self.localeTags[code]!) }
@@ -24,7 +25,9 @@ final class LanguageSetting {
 
     func setLanguage(_ code: String) {
         guard Self.supported.contains(code) else { return }
+        let changed = self.code != code
         self.code = code
         defaults.set(code, forKey: Self.storageKey)
+        if changed { onChange?() }
     }
 }

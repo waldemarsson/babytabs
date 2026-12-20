@@ -51,6 +51,7 @@ enum LocalSeed {
         defaults.removeObject(forKey: LanguageSetting.storageKey)
         defaults.removeObject(forKey: LocalProfileStore.napPredictionStorageKey)
         defaults.removeObject(forKey: TodayStore.selectedBabyKey)
+        defaults.removeObject(forKey: SharedStorage.widgetPendingSyncKey)
         for key in LocalProfileStore.noiseKeys { defaults.removeObject(forKey: key) }
     }
 

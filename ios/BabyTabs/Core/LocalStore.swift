@@ -266,7 +266,7 @@ final class LocalStore {
         if let selected = selectedHouseholdId, let household = live.first(where: { $0.id == selected }) {
             return household
         }
-        return live.first { $0.zoneScope == CloudScope.private.rawValue } ?? live.first
+        return live.first { $0.zoneScope == "private" } ?? live.first
     }
 
     func requireBaby(id: UUID) throws -> StoredBaby {
