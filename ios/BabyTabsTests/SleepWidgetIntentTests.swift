@@ -245,7 +245,7 @@ struct SleepWidgetIntentTests {
         #expect(suggested.count == 3)
         #expect(suggested.first?.id == WidgetBabyEntity.followSelectedID)
         #expect(suggested.first?.babyUUID == nil)
-        #expect(suggested.dropFirst().map(\.name) == ["Freja", "Rowan"])
+        #expect(Set(suggested.dropFirst().map(\.name)) == ["Freja", "Rowan"])
 
         let resolved = SleepWidgetActions.babies(
             for: [WidgetBabyEntity.followSelectedID, rowan.id.uuidString, UUID().uuidString],

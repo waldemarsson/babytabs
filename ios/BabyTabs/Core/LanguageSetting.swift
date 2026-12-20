@@ -6,7 +6,7 @@ import Observation
 /// account's `language` drives `setLanguage`.
 @Observable
 final class LanguageSetting {
-    static let supported = ["en", "sv"]
+    nonisolated static let supported = ["en", "sv"]
     static let storageKey = "babytabs-locale"
     private static let defaultCode = "sv"
     private static let localeTags = ["en": "en-US", "sv": "sv-SE"]
