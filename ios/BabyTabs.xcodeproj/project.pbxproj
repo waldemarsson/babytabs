@@ -90,6 +90,7 @@
 				Core/LocalStore.swift,
 				Core/SharedStorage.swift,
 				Core/StorageOpenError.swift,
+				Theme/Theme.swift,
 			);
 			target = D73A00000000000000000005 /* BabyTabsWidgets */;
 		};

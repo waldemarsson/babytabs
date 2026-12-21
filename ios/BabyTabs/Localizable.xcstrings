@@ -1501,22 +1501,6 @@
         }
       }
     },
-    "Back to Charts": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Back to Charts"
-          }
-        },
-        "sv": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Tillbaka till Diagram"
-          }
-        }
-      }
-    },
     "Back to Today": {
       "localizations": {
         "en": {
@@ -1529,6 +1513,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "Tillbaka till Idag"
+          }
+        }
+      }
+    },
+    "Back to Trends": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Back to Trends"
+          }
+        },
+        "sv": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tillbaka till Trender"
           }
         }
       }
@@ -1945,22 +1945,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Diagramtyp"
-          }
-        }
-      }
-    },
-    "Charts": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Charts"
-          }
-        },
-        "sv": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Diagram"
           }
         }
       }

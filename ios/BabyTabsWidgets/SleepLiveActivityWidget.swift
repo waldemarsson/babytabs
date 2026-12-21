@@ -11,8 +11,8 @@ struct SleepLiveActivityWidget: Widget {
     var body: some WidgetConfiguration {
         ActivityConfiguration(for: SleepActivityAttributes.self) { context in
             SleepLiveActivityView(context: context)
-                .activityBackgroundTint(SleepColors.surface)
-                .activitySystemActionForegroundColor(SleepColors.sleep)
+                .activityBackgroundTint(Theme.Colors.bg)
+                .activitySystemActionForegroundColor(Theme.Colors.sleep)
                 .widgetURL(context.deepLink)
         } dynamicIsland: { context in
             DynamicIsland {
@@ -47,17 +47,10 @@ struct SleepLiveActivityWidget: Widget {
                 SleepIcon()
             }
             .widgetURL(context.deepLink)
-            .keylineTint(SleepColors.sleep)
+            .keylineTint(Theme.Colors.sleep)
         }
         .supplementalActivityFamilies([.small])
     }
-}
-
-enum SleepColors {
-    /// `Theme.Colors.sleep`.
-    static let sleep = Color(red: 0x8f / 255, green: 0x94 / 255, blue: 0xf0 / 255)
-    /// `Theme.Colors.bg`.
-    static let surface = Color(red: 0x15 / 255, green: 0x17 / 255, blue: 0x1a / 255)
 }
 
 extension ActivityViewContext<SleepActivityAttributes> {
@@ -84,10 +77,10 @@ struct SleepLiveActivityView: View {
                 SleepIcon()
                     .font(.system(size: 18, weight: .semibold))
                     .frame(width: 38, height: 38)
-                    .background(SleepColors.sleep.opacity(0.18), in: .circle)
+                    .background(Theme.Colors.sleep.opacity(0.18), in: .circle)
                 VStack(alignment: .leading, spacing: 0) {
                     Text(context.state.headerTitle).font(.subheadline.weight(.semibold)).lineLimit(1)
-                    Text(context.state.subtitle).font(.caption).foregroundStyle(.white.opacity(0.6)).lineLimit(1)
+                    Text(context.state.subtitle).font(.caption).foregroundStyle(Theme.Colors.textSecondary).lineLimit(1)
                 }
                 Spacer(minLength: 8)
                 ElapsedTimer(startedAt: context.state.startedAt)
@@ -104,7 +97,7 @@ struct SleepLiveActivityView: View {
 
 struct SleepIcon: View {
     var body: some View {
-        Image(systemName: "moon.zzz.fill").foregroundStyle(SleepColors.sleep)
+        Image(systemName: "moon.zzz.fill").foregroundStyle(Theme.Colors.sleep)
     }
 }
 
@@ -116,7 +109,7 @@ struct ElapsedTimer: View {
         Text(timerInterval: startedAt...Date.distantFuture, pauseTime: nil, countsDown: false, showsHours: true)
             .monospacedDigit()
             .multilineTextAlignment(.trailing)
-            .foregroundStyle(SleepColors.sleep)
+            .foregroundStyle(Theme.Colors.sleep)
     }
 }
 
@@ -138,11 +131,11 @@ struct WakeProgress: View {
                     currentValueLabel: { EmptyView() }
                 )
                 .progressViewStyle(.linear)
-                .tint(SleepColors.sleep)
+                .tint(Theme.Colors.sleep)
                 .overlay(alignment: .leading) {
                     GeometryReader { geo in
                         Capsule()
-                            .fill(SleepColors.sleep.opacity(0.35))
+                            .fill(Theme.Colors.sleep.opacity(0.35))
                             .frame(width: geo.size.width * (1 - fraction))
                             .offset(x: geo.size.width * fraction)
                     }
@@ -155,7 +148,7 @@ struct WakeProgress: View {
                     if let label = state.wakeWindowLabel { Text(label) }
                 }
                 .font(.caption2.monospacedDigit())
-                .foregroundStyle(.white.opacity(0.6))
+                .foregroundStyle(Theme.Colors.textSecondary)
             }
         }
     }
@@ -168,10 +161,10 @@ struct StopSleepButton: View {
         Button(intent: StopSleepLiveActivityIntent(eventId: context.attributes.eventId)) {
             Text(context.state.stopButtonTitle)
                 .font(.footnote.weight(.semibold))
-                .foregroundStyle(SleepColors.surface)
+                .foregroundStyle(Theme.Colors.bg)
                 .frame(maxWidth: .infinity)
                 .padding(.vertical, 9)
-                .background(SleepColors.sleep, in: .capsule)
+                .background(Theme.Colors.sleep, in: .capsule)
         }
         .buttonStyle(.plain)
     }
@@ -191,9 +184,9 @@ struct WatchSleepView: View {
                         currentValueLabel: { EmptyView() }
                     )
                     .progressViewStyle(.circular)
-                    .tint(SleepColors.sleep)
+                    .tint(Theme.Colors.sleep)
                 } else {
-                    Circle().stroke(SleepColors.sleep.opacity(0.4), lineWidth: 4)
+                    Circle().stroke(Theme.Colors.sleep.opacity(0.4), lineWidth: 4)
                 }
                 SleepIcon().font(.system(size: 13))
             }
@@ -204,7 +197,7 @@ struct WatchSleepView: View {
                     .font(.system(size: 17, weight: .bold))
                     .multilineTextAlignment(.leading)
                 if let wake = state.watchWakeLabel {
-                    Text(wake).font(.system(size: 11)).foregroundStyle(.white.opacity(0.6))
+                    Text(wake).font(.system(size: 11)).foregroundStyle(Theme.Colors.textSecondary)
                 }
             }
             Spacer(minLength: 0)

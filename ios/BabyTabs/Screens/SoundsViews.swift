@@ -30,7 +30,7 @@ struct SoundsSheet: View {
                 ForEach(NoiseType.allCases, id: \.self) { type in soundTile(type) }
             }
             VStack(alignment: .leading, spacing: 8) {
-                Text("Timer").font(.footnote.weight(.semibold)).foregroundStyle(palette.textSecondary)
+                Text("Timer").font(Theme.Fonts.rowTime.weight(.semibold)).foregroundStyle(palette.textSecondary)
                 Picker("Timer", selection: Binding(get: { settings.timer }, set: { player.setTimer($0) })) {
                     ForEach(NoiseTimerOption.allCases, id: \.self) { option in
                         Text(verbatim: format.timerLabel(option)).tag(option)
@@ -64,11 +64,11 @@ struct SoundsSheet: View {
                             settings.type, playing: player.isPlaying, timer: settings.timer,
                             remaining: player.remaining)
                     )
-                    .font(.subheadline.weight(.semibold))
+                    .font(Theme.Fonts.tileValue)
                     .foregroundStyle(palette.textPrimary)
                     .accessibilityIdentifier("soundPlayStatus")
                     Text("Generated on this iPhone, fades out over the last minute.")
-                        .font(.caption)
+                        .font(Theme.Fonts.note)
                         .foregroundStyle(palette.textSecondary)
                 }
                 .fixedSize(horizontal: false, vertical: true)
@@ -84,11 +84,11 @@ struct SoundsSheet: View {
             } icon: {
                 Image(systemName: "ear")
             }
-            .font(.caption)
+            .font(Theme.Fonts.note)
             .foregroundStyle(palette.textSecondary)
             .padding(12)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .background(palette.surface, in: .rect(cornerRadius: 14))
+            .background(palette.surface, in: .rect(cornerRadius: Theme.Radius.card))
             .accessibilityElement(children: .combine)
             .accessibilityIdentifier("soundSafetyNote")
         }
@@ -102,7 +102,7 @@ struct SoundsSheet: View {
             VStack(spacing: 6) {
                 Image(systemName: "waveform").font(.title3)
                 Text(verbatim: format.soundName(type))
-                    .font(.footnote.weight(.semibold))
+                    .font(Theme.Fonts.rowTime.weight(.semibold))
                     .lineLimit(1)
                     .minimumScaleFactor(0.8)
             }
@@ -110,7 +110,8 @@ struct SoundsSheet: View {
             .frame(maxWidth: .infinity)
             .padding(.vertical, 12)
             .background(
-                selected ? palette.tint(.sleep) : palette.tint(.sleep).opacity(0.14), in: .rect(cornerRadius: 16)
+                selected ? palette.tint(.sleep) : palette.tint(.sleep).opacity(0.14),
+                in: .rect(cornerRadius: Theme.Radius.card)
             )
             .contentShape(.rect)
         }
@@ -134,7 +135,7 @@ struct SoundsRow: View {
             Button(action: open) {
                 HStack(spacing: 10) {
                     Image(systemName: "waveform")
-                        .font(.subheadline.weight(.semibold))
+                        .font(Theme.Fonts.tileValue)
                         .foregroundStyle(palette.tint(.sleep))
                         .frame(width: 22)
                     VStack(alignment: .leading, spacing: 1) {
@@ -151,7 +152,7 @@ struct SoundsRow: View {
                     .fixedSize(horizontal: false, vertical: true)
                     Spacer(minLength: 4)
                     Image(systemName: "chevron.right")
-                        .font(.footnote.weight(.semibold))
+                        .font(Theme.Fonts.rowTime.weight(.semibold))
                         .foregroundStyle(palette.textTertiary)
                         .accessibilityHidden(true)
                 }
@@ -164,7 +165,7 @@ struct SoundsRow: View {
         }
         .padding(.horizontal, 12)
         .padding(.vertical, 8)
-        .background(palette.surface, in: .rect(cornerRadius: 16))
+        .background(palette.surface, in: .rect(cornerRadius: Theme.Radius.card))
     }
 }
 

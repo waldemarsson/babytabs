@@ -163,7 +163,7 @@ struct SleepWidgetPreviewGallery: View {
 
                 // Small (Home Screen) + StandBy (no container background, vibrant)
                 HStack(spacing: 12) {
-                    card(width: 158, height: 158, bg: SleepWidgetColors.surface) {
+                    card(width: 158, height: 158, bg: Theme.Colors.surface) {
                         SleepStatusWidgetView(entry: awakeEntry, previewFamily: .systemSmall)
                     }
                     card(width: 158, height: 158, bg: .black) {
@@ -178,19 +178,19 @@ struct SleepWidgetPreviewGallery: View {
                 }
 
                 // Medium: Awake + Asleep
-                card(width: 328, height: 158, bg: SleepWidgetColors.surface) {
+                card(width: 328, height: 158, bg: Theme.Colors.surface) {
                     SleepStatusWidgetView(entry: awakeEntry, previewFamily: .systemMedium)
                 }
-                card(width: 328, height: 158, bg: SleepWidgetColors.surface) {
+                card(width: 328, height: 158, bg: Theme.Colors.surface) {
                     SleepStatusWidgetView(entry: asleepEntry, previewFamily: .systemMedium)
                 }
 
                 // Calm edge states: Past typical window & No sleep logged since
                 HStack(spacing: 12) {
-                    card(width: 158, height: 158, bg: SleepWidgetColors.surface) {
+                    card(width: 158, height: 158, bg: Theme.Colors.surface) {
                         SleepStatusWidgetView(entry: pastWindowEntry, previewFamily: .systemSmall)
                     }
-                    card(width: 158, height: 158, bg: SleepWidgetColors.surface) {
+                    card(width: 158, height: 158, bg: Theme.Colors.surface) {
                         SleepStatusWidgetView(entry: noSleepSinceEntry, previewFamily: .systemSmall)
                     }
                 }

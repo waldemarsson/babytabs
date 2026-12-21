@@ -7,31 +7,30 @@ Visual direction "D" (B′ × C′) won the mockup exploration in `Mockups/` (se
 
 - **iOS 27.0+**: `IPHONEOS_DEPLOYMENT_TARGET = 27.0` (`BabyTabs.xcodeproj/project.pbxproj`). Uses Liquid Glass (`glassEffect`, `.buttonStyle(.glass)`).
 - **iPhone only**: `TARGETED_DEVICE_FAMILY = 1` on every target. Portrait plus both landscape orientations on iPhone (`INFOPLIST_KEY_UISupportedInterfaceOrientations_iPhone`).
-- **Dark only**: `INFOPLIST_KEY_UIUserInterfaceStyle = Dark` and `.preferredColorScheme(.dark)` (`BabyTabs/BabyTabsApp.swift:81`). There is no light palette (`Theme.swift:6`).
-- **Night theme**: Ultra-Dim Night Mode (black, amber text), on now or on a schedule, per iPhone (`Theme.swift:90-135`). The schedule follows the selected baby's night window unless the iPhone sets its own times (SWF-114).
-- **Languages**: `en` is the catalog source, and `en` and `sv` each have 679 keys (`BabyTabs/Localizable.xcstrings`). **Swedish is the default** until the user picks (`Core/LanguageSetting.swift`, `defaultCode = "sv"`). The language is picked in onboarding and under Settings › Account and applies at once through `\.locale`.
+- **Dark only**: `INFOPLIST_KEY_UIUserInterfaceStyle = Dark` and `.preferredColorScheme(.dark)` (`BabyTabs/BabyTabsApp.swift:81`). There is no light palette (`Theme.swift:3`).
+- **Night theme**: Ultra-Dim Night Mode (black, amber text), on now or on a schedule, per iPhone (`Theme/Palette.swift`). The schedule follows the selected baby's night window unless the iPhone sets its own times (SWF-114).
+- **Languages**: `en` is the catalog source, and `en` and `sv` each have 620 keys (`BabyTabs/Localizable.xcstrings`). **Swedish is the default** until the user picks (`Core/LanguageSetting.swift`, `defaultCode = "sv"`). The language is picked in onboarding and under Settings › Account and applies at once through `\.locale`.
 - **Time**: days and clock times are in `Europe/Stockholm` unless *Follow device timezone* is on (`docs/architecture.md` §3).
 - **Widget extension** (`BabyTabsWidgets/SleepLiveActivityWidget.swift`): only the sleep Live Activity, on the Lock Screen, in the Dynamic Island and in the Watch Smart Stack (`.small`). No Home Screen widgets.
 
 ## 2. Tokens
 
-All tokens are in `BabyTabs/Theme/Theme.swift`. The names follow a retired PWA's CSS variables.
+All tokens are in `BabyTabs/Theme/Theme.swift`, which imports only SwiftUI so the widget extension compiles it too. `UltraDim` and `Palette` are in `BabyTabs/Theme/Palette.swift`. The names follow a retired PWA's CSS variables.
 
-### Colors: `Theme.Colors` (`Theme.swift:8-55`)
+### Colors: `Theme.Colors` (`Theme.swift:6-41`)
 | Token | Value | Role |
 |---|---|---|
 | `bg` / `surface` / `surfaceAlt` | `#15171a` / `#1e2124` / `#262a2e` | screen / cards, list rows, fields / Today cards |
 | `divider` | white @ 8% | separators |
 | `textPrimary` / `Secondary` / `Tertiary` / `Disabled` | `#f3f2ef` / `#9ba0a6` / `#787d82` / `#565b60` | text levels |
-| `sage` (+`sageTextOn #12201a`, `sageDark #5f8a79`, tints @12%/35%) | `#8fb8a8` | brand accent: primary button, toggles, links, spinners |
-| `peach` (+`TextOn`, tints) | `#e3a072` | legacy secondary accent (2 uses) |
-| `danger` (+bg @12%, border @40%) | `#c9776b` | errors, destructive actions |
-| `warning` (+bg, border) | `#d6a94a` | late vitamin D dose (amber row) |
-| `offlineText` | `#e0b3ac` | PWA offline banner (unused) |
+| `sage` (+`sageTextOn #12201a`) | `#8fb8a8` | brand accent: primary button, toggles, links, spinners |
+| `peach` | `#e3a072` | legacy secondary accent (2 uses) |
+| `danger` | `#c9776b` | errors, destructive actions |
+| `warning` (+bg @12%) | `#d6a94a` | late vitamin D dose (amber row) |
 | `diaperPee` / `diaperPoop` | `#8aa6d9` / `#a9865f` | diaper option dots (`DiaperGlyph`) |
-| `lavender` (+tint) | `#c99bd6` | 2 uses |
+| `lavender` | `#c99bd6` | 2 uses |
 
-**Per event kind** (`Theme.swift:46-54`, mapped in `EventKind.tint` at `Screens/TodayComponents.swift:25`). The badge behind each icon is `tint` @16%.
+**Per event kind** (`Theme.swift:32-40`, mapped in `EventKind.tint` at `Screens/TodayComponents.swift:25`). The badge behind each icon is `tint` @16%.
 | Kind | Token | Value | SF Symbol |
 |---|---|---|---|
 | Sleep | `sleep` (night bars: `sleepNight #5c61c4`) | `#8f94f0` | `moon.zzz` |
@@ -40,26 +39,25 @@ All tokens are in `BabyTabs/Theme/Theme.swift`. The names follow a retired PWA's
 | Diaper | `diaper` | `#61c4c2` | custom `diaper.symbolset` |
 | Vitamin D | `vitaminD` | `#e885a8` | `sun.max` |
 
-**Ultra-Dim** (`UltraDim`, `Theme.swift:91-97`): `amber #e0a060` (also @60% and @35%), `fill #0f0d0a`, `fillAlt #16120d`, `bg` pure black. In this mode every kind tint becomes `amberDim`.
-**`Palette`** (`\.palette`, `Theme.swift:101-139`) switches between `.standard` and `.ultraDim`. Only Today, the sleep sheets (running, past) and Sounds read it. Every other screen reads `Theme.Colors` directly.
+**Ultra-Dim** (`UltraDim`, `Palette.swift:5-10`): `amber #e0a060` (also @60% and @35%), `fill #0f0d0a`, `bg` pure black. In this mode every kind tint becomes `amberDim`.
+**`Palette`** (`\.palette`, `Palette.swift:14-52`) switches between `.standard` and `.ultraDim`. Only Today, the sleep sheets (running, past) and Sounds read it. Every other screen reads `Theme.Colors` directly.
 
-### Type: `Theme.Fonts` (`Theme.swift:58-74`)
+### Type: `Theme.Fonts` (`Theme.swift:44-62`)
 SF Pro on system text styles, so Dynamic Type works.
-`screenTitle` title2 bold · `hero` title3 bold · `cardTitle` headline · `body`/`button` body semibold · `secondary` subheadline medium · `tileValue` subheadline semibold · `row` subheadline · `caption` footnote medium · `rowTime` footnote · `meta` caption2 · `micro` caption bold, uppercase · `tileLabel` caption2 bold, uppercase and tracked.
-Uses in `Screens/`: `secondary` 37, `caption` 26, `cardTitle` 13, `meta` 10, the rest 6 or fewer.
+`screenTitle` title2 bold · `hero` title3 bold · `cardTitle` headline · `body`/`button` body semibold · `secondary` subheadline medium · `tileValue` subheadline semibold · `row` subheadline · `caption` footnote medium · `rowTime` footnote · `meta` caption2 · `micro` caption bold, uppercase · `note` caption (12 pt helper notes, track labels) · `timer` largeTitle bold (running timer).
+Every `Text` in `Screens/` takes its font from a token, adding `.weight(…)` where a view needs another weight (`Theme.Fonts.meta.weight(.bold)`). Uses in `Screens/`: `secondary` 37, `caption` 27, `meta` 21, `cardTitle` 16, `rowTime` 14, `row` 12, `tileValue` 9, the rest 6 or fewer.
 
 ### Radius, spacing, motion, haptics
-- **Radius** (`Theme.swift:76-81`): `card 24`, `tile 18`, `field 16`, pills `Capsule()`.
-- **Spacing** (`Theme.swift:83-87`): `screenHorizontal 20`, `cardStack 16`, `gridGap 10`.
-- **Motion**: no tokens. There is one `withAnimation` (`Screens/EditEventViews.swift:45`). Elsewhere it is system defaults: sheet detents, `.fittedSheet()` (`Screens/LogViews.swift:110`), glass. UI tests turn animations off.
+- **Radius** (`Theme.swift:64-68`): `card 16` for every card, tile and banner (Today, Trends, sheets, widget toggle), `field 16`, pills `Capsule()`.
+- **Spacing** (`Theme.swift:70-72`): `screenHorizontal 16`, the side margin of every screen and sheet: Today, Trends, `.fittedSheet()`, the Sleep plan and `BottomAction`. `GroupedList` (`.insetGrouped`) already insets its sections 16 pt, and `clearRow` keeps a 20 pt text inset inside it so titles line up with the section headers.
+- **Motion**: no tokens. The one `withAnimation` (`Screens/EditEventViews.swift:50`) is skipped when Reduce Motion is on (`accessibilityReduceMotion`); new animations must do the same. Elsewhere it is system defaults: sheet detents, `.fittedSheet()` (`Screens/LogViews.swift:110`), glass. UI tests turn animations off.
 - **Haptics** (`.sensoryFeedback`): success/error on sleep start or stop (`Screens/TodayView.swift:180`), success on Saved (`Screens/LogViews.swift:46`), selection on chips and the Sleep track press (`Screens/SleepCard.swift:190`), error on a failed save.
 
-### Literals instead of tokens (counted with `rg` over `BabyTabs/Screens/`)
-- **Radius**: `Theme.Radius` is used 7 times and literals 42 times. `cornerRadius: 16` appears 23 times, `14` 5 times, `18` 4 times, plus 2–10. Today's cards are 16 on `surfaceAlt` (`Screens/SleepCard.swift:32-34`, `Screens/TodayComponents.swift:57`), while Charts cards are `Radius.card` 24 on `surface` (`Screens/ChartsViews.swift:108`). `Radius.tile` is never used.
-- **Spacing**: `Theme.Spacing` is used 2 times. Today pads 16 (`Screens/TodayView.swift:76`), onboarding `screenLayout()` pads 22 (`Screens/Components.swift:125`), `clearRow` pads 20, and the token is 20. `cardStack` and `gridGap` are never used. There are about 150 literal `spacing:` values and about 110 literal paddings.
-- **Fonts**: 17 `.font(.system(size:))` and about 60 raw text styles (`.footnote`, `.caption2`, …) next to `Theme.Fonts`. Today's header uses `.title2.weight(.bold)` rather than `screenTitle` (`Screens/TodayView.swift:316`). `tileLabel` is never used.
-- **Unused colors**: `sageDark`, `sageTint*`, `peachTextOn`, `peachTint*`, `danger{Bg,Border}`, `warningBorder`, `offlineText`, `lavenderTintBg`.
-- **Widget**: it copies `sleep` and `bg` as `SleepColors` (the `bg` copy is named `surface`) and uses `.white` @60% for secondary text (`BabyTabsWidgets/SleepLiveActivityWidget.swift:56-60`).
+### Literals left on purpose (counted with `rg` over `BabyTabs/Screens/`)
+- **Radius**: `Theme.Radius` is used 39 times. The 13 literals are micro elements (2–10 pt: chart bars, legend swatches, DayStrip, the Sleep track callout, the Reminders icon badge) and the Debug widget gallery's bezel (18/22).
+- **Spacing**: no literal screen or sheet side margin is left. Inner paddings of cards and pills stay literal (about 150 `spacing:` values and about 110 paddings).
+- **Fonts**: the 17 `.font(.system(size:))` and 13 raw text styles left are on fixed-frame icons, `InitialAvatar` and the avatar initial in `AddBabyView`; chart axis labels stay 10 pt (`axisLabel()`).
+- **Widget**: `SleepLiveActivityWidget`, `SleepStatusWidgetView` and the Debug widget gallery read `Theme.Colors` directly; `Theme/Theme.swift` is a member of `BabyTabsWidgets` (`project.pbxproj`, `membershipExceptions`).
 
 ## 3. Component inventory
 
@@ -71,7 +69,7 @@ Uses in `Screens/`: `secondary` 37, `caption` 26, `cardTitle` 13, `meta` 10, the
 | `ScreenHeader` | `Screens/Components.swift` | Title plus optional subtitle (onboarding) |
 | `GroupedList` | `Screens/Components.swift` | Inset-grouped `List` on `bg`, with rows on `surface` (Settings, onboarding) |
 | `ErrorText` | `Screens/Components.swift` | Message of a `FlowError`, in `danger` |
-| `.clearRow()` `.fieldBackground()` `.screenLayout()` | `Screens/Components.swift` | List row without a card; text field on `surface`; onboarding frame |
+| `.clearRow()` `.fieldBackground()` | `Screens/Components.swift` | List row without a card; text field on `surface` |
 | `BottomAction` | `Screens/OnboardingViews.swift` | Call to action pinned above the keyboard or bottom edge |
 | `SleepCard` (+`SleepTrackView`) | `Screens/SleepCard.swift` | Today: current stretch, track to the predicted window, 3 stats; press-and-hold explains |
 | `StatusList` | `Screens/TodayComponents.swift` | Read-only card with one row per kind: last event, time since, day total in the kind's color |
@@ -101,7 +99,7 @@ StorageRecoveryView replaces the app if the store fails to open (Retry only)
 Today (scroll; QuickActionBar pinned to the bottom safe area)
 ├─ Header: greeting, baby name (Menu to switch babies when there are 2+), age; glass buttons:
 │   ├─ Sounds (waveform) ─────────────── sheet: SoundsSheet
-│   ├─ Trends (chart icon) ───────────── push: Charts [Weight | Breastfeeding | Sleep segmented]
+│   ├─ Trends (chart icon) ───────────── push: Trends [Weight | Sleep | Breastfeeding segmented]
 │   │                                         ├─ + (Weight tab) → sheet LogWeightView
 │   │                                         └─ tap a weight → sheet EditWeightView
 │   └─ Account (person icon) ─────────── push: Settings
@@ -132,18 +130,12 @@ Only one sheet is open at a time (`TodayView.swift:140-157`). Live Activity and 
 ## 6. Known UX debt (all evidenced)
 
 - **Ultra-Dim covers only part of a night session**: Feed, Bottle, Diaper, Edit event, Sleep plan and every pushed screen stay on the bright standard palette (`Screens/TodayView.swift:107`, `130`; "spec D1"). A 3 a.m. diaper or feed log flashes the normal theme.
-- **Card style varies**: Today cards are radius 16 on `surfaceAlt`, Charts cards radius 24 on `surface`, and log tiles 16 or 18 (see §2 Literals).
-- **Inconsistent screen margins**: 16 (Today), 20 (token, list rows), 22 (onboarding).
-- **One feature, two names**: the header button is labelled "Trends" (`Screens/TodayView.swift:304`) and opens a screen titled "Charts" (`Screens/ChartsViews.swift:51`).
-- **Dead references in tokens**: `Theme.swift:4-5` cites `frontend/…` handoff and CSS files that are no longer in the repo. Several tokens are unused (§2).
 - **Stale copy**: about 41 non-interpolated catalog keys from the retired server/PWA are not referenced in Swift ("Sign in to BabyTabs", "Rotate code", "BabyTabs runs on your home network…"). This was found by heuristic `rg`, so verify before deleting. Settings › Household still shows "Moving from the BabyTabs server?…" (`Screens/SettingsViews.swift:281`).
-- **No motion language**: nothing in the app defines animation tokens or checks Reduce Motion.
+- **No motion language**: there are no animation tokens. The one animation checks Reduce Motion (§2).
 - **Leftover iPad config**: the app is iPhone-only, but iPad orientation keys remain in `project.pbxproj`. iPhone landscape is allowed but has not been designed for.
 - **Default language is `sv`** regardless of device locale; English-speaking first-time users see Swedish until they pick in onboarding (`Core/LanguageSetting.swift`).
 
 ## Decided, not yet built (owner, 2026-12-20)
-- **Card radius 16** everywhere (Today and Charts), and a **screen margin of 16** on every screen, both as tokens (SWF-116).
-- The charts screen is called **Trends**, in both the header button and the screen title (SWF-116).
 - Ultra-Dim covers every screen (SWF-115).
 Each implementing PR updates §2 and §6 above and deletes its line here.
 

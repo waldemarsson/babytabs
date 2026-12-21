@@ -5,8 +5,7 @@ import UIKit
 
 @testable import BabyTabs
 
-/// AC7: every color token equals its source in frontend/src/lib/styles/global.css (which carries
-/// the handoff's values plus the PWA's additions).
+/// Every color token equals its value in `DESIGN.md` §2.
 struct ThemeTests {
     private typealias C = Theme.Colors
 
@@ -21,23 +20,13 @@ struct ThemeTests {
         ("textDisabled", C.textDisabled, "#565b60"),
         ("sage", C.sage, "#8fb8a8"),
         ("sageTextOn", C.sageTextOn, "#12201a"),
-        ("sageDark", C.sageDark, "#5f8a79"),
-        ("sageTintBg", C.sageTintBg, "rgba(143,184,168,0.12)"),
-        ("sageTintBorder", C.sageTintBorder, "rgba(143,184,168,0.35)"),
         ("peach", C.peach, "#e3a072"),
-        ("peachTextOn", C.peachTextOn, "#2b1a10"),
-        ("peachTintBg", C.peachTintBg, "rgba(227,160,114,0.12)"),
-        ("peachTintBorder", C.peachTintBorder, "rgba(227,160,114,0.35)"),
         ("danger", C.danger, "#c9776b"),
-        ("dangerBg", C.dangerBg, "rgba(201,119,107,0.12)"),
-        ("dangerBorder", C.dangerBorder, "rgba(201,119,107,0.4)"),
         ("warning", C.warning, "#d6a94a"),
         ("warningBg", C.warningBg, "rgba(214,169,74,0.12)"),
-        ("warningBorder", C.warningBorder, "rgba(214,169,74,0.4)"),
         ("diaperPee", C.diaperPee, "#8aa6d9"),
         ("diaperPoop", C.diaperPoop, "#a9865f"),
         ("lavender", C.lavender, "#c99bd6"),
-        ("lavenderTintBg", C.lavenderTintBg, "rgba(201,155,214,0.12)"),
         // Direction D's per-kind colors (ios/Mockups/BabyTabsMockups/DirectionD.swift `soft`).
         ("sleep", C.sleep, "#8f94f0"),
         ("breastfeed", C.breastfeed, "#f29e61"),
@@ -82,13 +71,11 @@ struct ThemeTests {
         #expect([r, g, b].map { Int(($0 * 255).rounded()) } == [0x8f, 0xb8, 0xa8])
     }
 
-    @Test func layoutTokensMatchTheHandoff() {
-        #expect(Theme.Radius.card == 24)
+    /// SWF-116: one card radius and one screen margin on every screen.
+    @Test func layoutTokensMatchDesign() {
+        #expect(Theme.Radius.card == 16)
         #expect(Theme.Radius.field == 16)
-        #expect(Theme.Radius.tile == 18)
-        #expect(Theme.Spacing.screenHorizontal == 20)
-        #expect(Theme.Spacing.cardStack == 16)
-        #expect(Theme.Spacing.gridGap == 10)
+        #expect(Theme.Spacing.screenHorizontal == 16)
     }
 
     // Unit tests are hosted in the app: SF Pro only, no bundled font registered at launch.

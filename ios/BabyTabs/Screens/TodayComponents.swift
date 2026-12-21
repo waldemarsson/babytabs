@@ -54,7 +54,7 @@ struct StatusList: View {
                 }
             }
             .background(palette.surfaceAlt)
-            .clipShape(.rect(cornerRadius: 16))
+            .clipShape(.rect(cornerRadius: Theme.Radius.card))
             .accessibilityElement(children: .contain)
             .accessibilityIdentifier("statusList")
         }
@@ -156,11 +156,11 @@ private struct StatusListRow: View {
     private func stackedTotal(_ total: TileStatus) -> some View {
         VStack(alignment: .trailing, spacing: 0) {
             Text(verbatim: total.value)
-                .font(.footnote.weight(.bold))
+                .font(Theme.Fonts.rowTime.weight(.bold))
                 .monospacedDigit()
                 .foregroundStyle(row.running ? palette.onFill : totalTint)
             if let meta = total.meta {
-                Text(verbatim: meta).font(.caption2).foregroundStyle(secondary)
+                Text(verbatim: meta).font(Theme.Fonts.meta).foregroundStyle(secondary)
             }
         }
     }
@@ -303,7 +303,7 @@ struct TimelineList: View {
     ) -> some View {
         HStack(spacing: Self.spacing) {
             Text(verbatim: time)
-                .font(.footnote.weight(.medium))
+                .font(Theme.Fonts.caption)
                 .monospacedDigit()
                 .foregroundStyle(palette.textSecondary)
                 .frame(width: timeWidth, alignment: .trailing)
@@ -315,11 +315,11 @@ struct TimelineList: View {
             VStack(alignment: .leading, spacing: 0) {
                 HStack(spacing: 6) {
                     Text(verbatim: description)
-                        .font(.subheadline.weight(.semibold))
+                        .font(Theme.Fonts.tileValue)
                         .foregroundStyle(palette.textPrimary)
                     if live {
                         Text("LIVE")
-                            .font(.caption2.weight(.heavy))
+                            .font(Theme.Fonts.meta.weight(.heavy))
                             .foregroundStyle(palette.bg)
                             .padding(.horizontal, 5)
                             .padding(.vertical, 1)
@@ -328,7 +328,7 @@ struct TimelineList: View {
                 }
                 if let subline {
                     Text(verbatim: subline)
-                        .font(.caption2)
+                        .font(Theme.Fonts.meta)
                         .foregroundStyle(palette.textSecondary)
                 }
             }
@@ -337,7 +337,7 @@ struct TimelineList: View {
             Group {
                 if let initial {
                     Text(verbatim: initial)
-                        .font(.caption2.weight(.bold))
+                        .font(Theme.Fonts.meta.weight(.bold))
                         .foregroundStyle(palette.textSecondary)
                         .background(Circle().fill(palette.surfaceAlt).frame(width: 20, height: 20))
                 }
