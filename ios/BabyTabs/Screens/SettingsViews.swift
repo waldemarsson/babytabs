@@ -277,9 +277,7 @@ struct SettingsHouseholdView: View {
                 Section {
                     ImportBackupButton(session: store.session)
                 } footer: {
-                    Text(
-                        "Moving from the BabyTabs server? Import the backup its export script wrote. Anything already here is kept."
-                    )
+                    Text("Import a BabyTabs backup (JSON). Anything already here is kept.")
                 }
                 dangerZone
             } else if let error = store.loadError {
