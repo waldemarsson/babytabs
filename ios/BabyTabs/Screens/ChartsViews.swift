@@ -345,7 +345,7 @@ private struct DailyDurationChart: View {
                 .frame(maxWidth: .infinity)
                 .accessibilityIdentifier("barDetail")
         }
-        .onChange(of: scale) { selected = nil }
+        .onChange(of: scale) { selected = ChartsModel.keptSelection(selected, in: scale.bars.map(\.date)) }
     }
 }
 
@@ -611,7 +611,7 @@ private struct SleepPatternChart: View {
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .accessibilityIdentifier("patternDetail")
         }
-        .onChange(of: stats) { selected = nil }
+        .onChange(of: stats) { selected = ChartsModel.keptSelection(selected, in: stats.days.map(\.date)) }
     }
 }
 
@@ -792,7 +792,7 @@ private struct SleepTotalsChart: View {
                     .accessibilityIdentifier("sleepTodaySoFar")
             }
         }
-        .onChange(of: stats) { selected = nil }
+        .onChange(of: stats) { selected = ChartsModel.keptSelection(selected, in: stats.days.map(\.date)) }
     }
 }
 
