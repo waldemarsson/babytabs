@@ -156,9 +156,6 @@ public enum LeapSchedule {
     }()
 
     private static func utcDate(_ date: String) -> Date? {
-        guard let m = date.wholeMatch(of: /([0-9]{4})-([0-9]{2})-([0-9]{2})/),
-            let year = Int(m.1), let month = Int(m.2), let day = Int(m.3)
-        else { return nil }
-        return utc.date(from: DateComponents(year: year, month: month, day: day))
+        AppTimeZone.utcMidnight(date)
     }
 }

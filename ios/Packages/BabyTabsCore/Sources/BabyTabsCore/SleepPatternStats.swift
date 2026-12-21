@@ -90,6 +90,8 @@ public struct SleepPatternStats: Equatable, Sendable {
         }
         var all = dates.map { Day(date: $0) }
         let index = Dictionary(uniqueKeysWithValues: dates.enumerated().map { ($1, $0) })
+        // Once per day, not once per sleep piece.
+        let bounds = dates.map { try? AppTimeZone.dayRange($0, in: zone) }
         var nightSeconds = [Double](repeating: 0, count: all.count)
         var napSeconds = [Double](repeating: 0, count: all.count)
 
@@ -100,9 +102,7 @@ public struct SleepPatternStats: Equatable, Sendable {
             let night = NightSleepRule.isNight(
                 start: sleep.start, end: sleep.end, kind: sleep.kind, window: nightWindow, zone: zone)
             for (date, seconds) in AppTimeZone.splitByDay(start: sleep.start, end: sleep.end, in: zone) {
-                guard let i = index[date], let (dayStart, dayEnd) = try? AppTimeZone.dayRange(date, in: zone) else {
-                    continue
-                }
+                guard let i = index[date], let (dayStart, dayEnd) = bounds[i] else { continue }
                 if night { nightSeconds[i] += seconds } else { napSeconds[i] += seconds }
                 // Wall-clock position: on a fall-back day a block can end "before" it starts.
                 let startHour = sleep.start <= dayStart ? 0 : Self.wallHour(sleep.start, zone)
