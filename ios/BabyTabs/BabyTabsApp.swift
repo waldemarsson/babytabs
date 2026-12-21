@@ -42,7 +42,7 @@ struct BabyTabsApp: App {
                     : NoisePlayer(backend: AVAudioNoiseBackend(), profile: profile, now: AppClock.now)
                 return AppSession(
                     store: store, profile: profile, sync: sync, notifications: SystemNotificationCenter(),
-                    noise: noise, liveActivity: liveActivityClient())
+                    noise: noise, liveActivity: liveActivityClient(), widgetReloader: WidgetKitReloader())
             }
         )
     }
@@ -60,21 +60,15 @@ struct BabyTabsApp: App {
     var body: some Scene {
         WindowGroup {
             Group {
-                switch bootstrap.state {
-                case .ready(let session):
-                    RootView(session: session, language: bootstrap.profile.language)
-                        .onAppear {
-                            // After a storage retry, launch's start ran while the store was failed.
-                            AppLaunch.start(bootstrap)
-                            guard let sync = session.sync else { return }
-                            ShareAcceptance.handler = { metadata in Task { await sync.acceptShare(metadata) } }
-                        }
-                        .onOpenURL { url in
-                            if let babyId = SleepLiveActivityDeepLink.babyId(from: url) { session.openBaby(babyId) }
-                        }
-                case .failed(let failure):
-                    StorageRecoveryView(failure: failure, retryCount: bootstrap.retryCount, onRetry: bootstrap.retry)
+                #if DEBUG
+                if ProcessInfo.processInfo.arguments.contains("-babytabs-preview-widgets") {
+                    SleepWidgetPreviewGallery(language: bootstrap.profile.language.code)
+                } else {
+                    mainContent
                 }
+                #else
+                mainContent
+                #endif
             }
             .environment(\.locale, bootstrap.profile.language.locale)
             // Dark is the only design; Info.plist's UIUserInterfaceStyle forces it for UIKit too.
@@ -83,6 +77,25 @@ struct BabyTabsApp: App {
         .onChange(of: scenePhase) { _, phase in
             // Recovery stays explicit: becoming active never retries the store.
             if phase == .active, let session = bootstrap.session { Task { await session.becameActive() } }
+        }
+    }
+
+    @ViewBuilder
+    private var mainContent: some View {
+        switch bootstrap.state {
+        case .ready(let session):
+            RootView(session: session, language: bootstrap.profile.language)
+                .onAppear {
+                    // After a storage retry, launch's start ran while the store was failed.
+                    AppLaunch.start(bootstrap)
+                    guard let sync = session.sync else { return }
+                    ShareAcceptance.handler = { metadata in Task { await sync.acceptShare(metadata) } }
+                }
+                .onOpenURL { url in
+                    if let babyId = SleepLiveActivityDeepLink.babyId(from: url) { session.openBaby(babyId) }
+                }
+        case .failed(let failure):
+            StorageRecoveryView(failure: failure, retryCount: bootstrap.retryCount, onRetry: bootstrap.retry)
         }
     }
 

@@ -6,12 +6,13 @@ import Observation
 /// account's `language` drives `setLanguage`.
 @Observable
 final class LanguageSetting {
-    static let supported = ["en", "sv"]
+    nonisolated static let supported = ["en", "sv"]
     static let storageKey = "babytabs-locale"
     private static let defaultCode = "sv"
     private static let localeTags = ["en": "en-US", "sv": "sv-SE"]
 
     private(set) var code: String
+    @ObservationIgnored var onChange: (() -> Void)?
     @ObservationIgnored private let defaults: UserDefaults
 
     var locale: Locale { Locale(identifier: Self.localeTags[code]!) }
@@ -24,7 +25,9 @@ final class LanguageSetting {
 
     func setLanguage(_ code: String) {
         guard Self.supported.contains(code) else { return }
+        let changed = self.code != code
         self.code = code
         defaults.set(code, forKey: Self.storageKey)
+        if changed { onChange?() }
     }
 }

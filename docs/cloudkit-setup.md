@@ -9,7 +9,7 @@ household's record zone. There is no BabyTabs server.
 | Bundle ID | `com.narvallabs.babytabs` |
 | iCloud container | `iCloud.com.narvallabs.babytabs` (`CloudSyncManager.containerIdentifier`) |
 | Entitlements | `ios/BabyTabs/BabyTabs.entitlements`: CloudKit, the container, `aps-environment`, App Group `group.com.narvallabs.babytabs` |
-| Widget extension | `BabyTabsWidgets` (`com.narvallabs.babytabs.widgets`, embedded in `BabyTabs.app/PlugIns/`): the sleep Live Activity; `ios/BabyTabsWidgets/BabyTabsWidgets.entitlements` has the same App Group |
+| Widget extension | `BabyTabsWidgets` (`com.narvallabs.babytabs.widgets`, embedded in `BabyTabs.app/PlugIns/`): the sleep Live Activity and interactive `SleepStatusWidget` (Home Screen, Lock Screen, StandBy); `ios/BabyTabsWidgets/BabyTabsWidgets.entitlements` has the same App Group (no CloudKit entitlement — widget writes sync via `AppSession`) |
 | Info.plist | `ios/BabyTabs/Info.plist` (one file for Debug and Release): `CKSharingSupported` (invite links open the app), `UIBackgroundModes` → `remote-notification` (silent sync pushes), `ITSAppUsesNonExemptEncryption` = `NO` (TestFlight skips the export compliance question), `NSSupportsLiveActivities`, URL scheme `babytabs` (a tapped Live Activity opens `babytabs://sleep/<baby id>`) |
 | Privacy manifest | `ios/BabyTabs/PrivacyInfo.xcprivacy`: no tracking, no collected data, `UserDefaults` with reasons `CA92.1` and `1C8F.1`; `ios/BabyTabsWidgets/PrivacyInfo.xcprivacy`: no tracking, no collected data, `UserDefaults` with reason `1C8F.1` |
 | Signing | `DEVELOPMENT_TEAM` is `""` in git; Xcode Cloud sets it from `APPLE_TEAM_ID` (`ios/ci_scripts/ci_post_clone.sh`) |

@@ -8,10 +8,11 @@ enum LocalSeed {
     static let resetStoreArg = "-babytabs-reset-store"
     static let seedSampleArg = "-babytabs-seed-sample"
     static let seedEmptyBabyArg = "-babytabs-seed-empty-baby"
-    /// `-babytabs-seed-sleep-history <awake|asleep|asleepRecent|pastWindow|evening|nightWaking|twoBabies|pattern>`:
+    /// `-babytabs-seed-sleep-history <awake|awakeRecent|asleep|asleepRecent|pastWindow|evening|nightWaking|twoBabies|pattern>`:
     /// three weeks of regular sleep (`pattern`: five irregular ones) plus today's logs for one
     /// nap-prediction state. Pair with `-babytabs-now`; `asleepRecent` (a sleep started 18 minutes
-    /// before now) runs on the real clock, which the Live Activity's timers use (SWF-73).
+    /// before now) and `awakeRecent` (a nap ending 100 minutes before now) run on the real clock,
+    /// which Live Activities and SpringBoard widgets use (SWF-73, SWF-75).
     static let seedSleepHistoryArg = "-babytabs-seed-sleep-history"
 
     static func applyLaunchArguments(
@@ -51,6 +52,7 @@ enum LocalSeed {
         defaults.removeObject(forKey: LanguageSetting.storageKey)
         defaults.removeObject(forKey: LocalProfileStore.napPredictionStorageKey)
         defaults.removeObject(forKey: TodayStore.selectedBabyKey)
+        defaults.removeObject(forKey: SharedStorage.widgetPendingSyncKey)
         for key in LocalProfileStore.noiseKeys { defaults.removeObject(forKey: key) }
     }
 
@@ -130,6 +132,13 @@ enum LocalSeed {
                 StoredEvent(
                     babyId: baby.id, type: LocalEventType.sleep.rawValue, startTime: start, endTime: nil,
                     createdAt: start, updatedAt: start, loggedByName: "Alex", dataJSON: "{}"))
+        case "awakeRecent":
+            let end = now.addingTimeInterval(-100 * 60)
+            let start = end.addingTimeInterval(-75 * 60)
+            store.context.insert(
+                StoredEvent(
+                    babyId: baby.id, type: LocalEventType.sleep.rawValue, startTime: start, endTime: end,
+                    createdAt: start, updatedAt: end, loggedByName: "Alex", dataJSON: "{}"))
         case "nightWaking": break
         case "twoBabies":
             // A second baby with no sleep logged, added earlier so Freja stays the default (newest).
