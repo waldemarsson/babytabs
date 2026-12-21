@@ -52,11 +52,15 @@ extension TodaySleepPredictionTests {
 @MainActor
 @Suite struct UltraDimFollowsTheBabyTests {
     @Test func followsTheSelectedBaby() async throws {
-        let now = SleepFixture.at("2026-11-20", "20:00")
-        let env = try LocalTestEnv(now: { now })
+        let clock = Mutex(SleepFixture.at("2026-11-20", "19:00"))
+        let env = try LocalTestEnv(now: { clock.withLock { $0 } })
         let freja = try env.seedBaby(name: "Freja")
+        // Rowan is created later, so "the newest baby" never falls to the id tie-break.
+        clock.withLock { $0 = SleepFixture.at("2026-11-20", "19:01") }
         let rowan = try env.seedBaby(name: "Rowan")
         try await setWindow(env.session, freja, early)
+        let now = SleepFixture.at("2026-11-20", "20:00")
+        clock.withLock { $0 = now }
         let store = TodayStore(session: env.session, defaults: env.defaults, clock: { now })
         await store.start()
         env.profile.setNightMode(NightModeSettings(scheduled: true))
