@@ -100,6 +100,36 @@ private let history = F.regularDays(before: today, count: 21)
         let blocks = SleepDayMap.blocks(sleeps: sleeps, prediction: nil, now: F.at(day, "15:00"), zone: zone)
         #expect(blocks == [DayBlock(startMinute: m("13:00"), endMinute: m("14:00"), kind: .nap, predicted: false)])
     }
+
+    @Test("only sleeps overlapping today up to now: edges excluded, sub-minute kept as zero width")
+    func todayOnly() throws {
+        let (dayStart, _) = try AppTimeZone.dayRange(today, in: zone)
+        let yesterday = try AppTimeZone.addDays(-1, to: today)
+        let sleeps = [
+            SleepInterval(start: F.at(yesterday, "20:00"), end: dayStart),  // ends exactly at 00:00
+            SleepInterval(start: F.at(today, "09:00"), end: F.at(today, "09:00").addingTimeInterval(20)),
+            SleepInterval(start: F.at(today, "11:00"), end: F.at(today, "11:30")),  // starts after now
+        ]
+        let blocks = SleepDayMap.blocks(sleeps: sleeps, prediction: nil, now: F.at(today, "10:00"), zone: zone)
+        #expect(blocks == [DayBlock(startMinute: m("09:00"), endMinute: m("09:00"), kind: .nap, predicted: false)])
+    }
+
+    @Test("a sleep running past midnight is clamped to 24:00 and tomorrow's is left out")
+    func endOfDay() throws {
+        let (_, dayEnd) = try AppTimeZone.dayRange(today, in: zone)
+        let tomorrow = try AppTimeZone.addDays(1, to: today)
+        let sleeps = [
+            SleepInterval(start: F.at(today, "23:00"), end: F.at(tomorrow, "01:00")),
+            SleepInterval(start: dayEnd, end: F.at(tomorrow, "02:00")),  // starts exactly at tomorrow
+        ]
+        let now = F.at(tomorrow, "03:00")
+        // `now` is tomorrow: the strip is tomorrow's, so only the overnight part after 00:00 shows.
+        let blocks = SleepDayMap.blocks(sleeps: sleeps, prediction: nil, now: now, zone: zone)
+        #expect(blocks.map(\.startMinute) == [0, 0])
+        #expect(blocks.map(\.endMinute).sorted() == [m("01:00"), m("02:00")])
+        let todays = SleepDayMap.blocks(sleeps: sleeps, prediction: nil, now: F.at(today, "23:59"), zone: zone)
+        #expect(todays == [DayBlock(startMinute: m("23:00"), endMinute: m("23:59"), kind: .night, predicted: false)])
+    }
 }
 
 @Suite struct SleepPlanCompareTests {

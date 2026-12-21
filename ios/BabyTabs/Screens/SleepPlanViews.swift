@@ -109,7 +109,7 @@ struct SleepPlanSheet: View {
     }
 
     private func blocks(_ plan: SleepPrediction) -> [DayBlock] {
-        SleepDayMap.blocks(sleeps: store.predictionSleeps, prediction: plan, now: now, nightWindow: store.nightWindow)
+        store.sleepPlanBlocks(plan, now: now)
     }
 
     // MARK: Day

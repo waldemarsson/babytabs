@@ -21,18 +21,21 @@ public enum SleepDayMap {
         sleeps: [SleepInterval], prediction: SleepPrediction?, now: Date, nightWindow: NightWindow = .default,
         zone: TimeZone = AppTimeZone.current
     ) -> [DayBlock] {
+        let (dayStart, dayEnd) = todayRange(now, zone)
         var out: [DayBlock] = []
         func add(_ start: Date, _ end: Date, _ kind: SleepKind, predicted: Bool) {
             // Only what overlaps today; a sleep under a minute keeps a zero-width block (drawn 3 pt wide).
-            guard end > start, end > dayStart(now, zone), start < dayEnd(now, zone) else { return }
-            let from = minute(start, now: now, zone: zone)
+            guard end > start, end > dayStart, start < dayEnd else { return }
+            let from = minute(start, dayStart, dayEnd, zone)
             out.append(
                 DayBlock(
-                    startMinute: from, endMinute: max(from, minute(end, now: now, zone: zone)), kind: kind,
+                    startMinute: from, endMinute: max(from, minute(end, dayStart, dayEnd, zone)), kind: kind,
                     predicted: predicted))
         }
-        for sleep in sleeps where sleep.start <= now {
+        for sleep in sleeps where sleep.start <= now && sleep.start < dayEnd {
             let end = min(sleep.end ?? now, now)
+            // Skip earlier days before the night rule runs: the history holds weeks of sleeps.
+            guard end > sleep.start, end > dayStart else { continue }
             let kind = NightSleepRule.effectiveKind(
                 start: sleep.start, end: end, kind: sleep.kind,
                 predicted: sleep.end == nil ? prediction?.state : nil, window: nightWindow, zone: zone)
@@ -52,7 +55,7 @@ public enum SleepDayMap {
                 add(max(now, nap.pointEstimate), end, .nap, predicted: true)
             }
             if let bed = prediction.projectedBedtime?.pointEstimate {
-                add(max(now, bed), dayEnd(now, zone), .night, predicted: true)
+                add(max(now, bed), dayEnd, .night, predicted: true)
             }
         }
         return out.sorted { ($0.startMinute, $0.predicted ? 1 : 0) < ($1.startMinute, $1.predicted ? 1 : 0) }
@@ -61,17 +64,18 @@ public enum SleepDayMap {
     /// The clock minute of `date` on today's strip, clamped to 0…1440. Clock minutes, so a 23 h
     /// or 25 h day still spans 00:00–24:00.
     public static func minute(_ date: Date, now: Date, zone: TimeZone = AppTimeZone.current) -> Int {
-        if date <= dayStart(now, zone) { return 0 }
-        if date >= dayEnd(now, zone) { return 1440 }
+        let (dayStart, dayEnd) = todayRange(now, zone)
+        return minute(date, dayStart, dayEnd, zone)
+    }
+
+    private static func minute(_ date: Date, _ dayStart: Date, _ dayEnd: Date, _ zone: TimeZone) -> Int {
+        if date <= dayStart { return 0 }
+        if date >= dayEnd { return 1440 }
         return Int(SleepPredictionEngine.minuteOfDay(SleepPredictionEngine.hours(date), in: zone))
     }
 
-    private static func dayStart(_ now: Date, _ zone: TimeZone) -> Date {
-        (try? AppTimeZone.dayRange(AppTimeZone.appDateString(at: now, in: zone), in: zone).start) ?? now
-    }
-
-    private static func dayEnd(_ now: Date, _ zone: TimeZone) -> Date {
-        (try? AppTimeZone.dayRange(AppTimeZone.appDateString(at: now, in: zone), in: zone).end) ?? now
+    private static func todayRange(_ now: Date, _ zone: TimeZone) -> (start: Date, end: Date) {
+        (try? AppTimeZone.dayRange(AppTimeZone.appDateString(at: now, in: zone), in: zone)) ?? (now, now)
     }
 }
 

@@ -309,6 +309,36 @@ final class TodayStore {
     /// How many times the card was actually built, for the cache tests.
     @ObservationIgnored private(set) var developmentCardComputations = 0
 
+    /// The Sleep plan strip for `plan` at `now`. Memoized per plan and clock minute: the sheet
+    /// redraws far more often than that, and Compare draws two plans in one body.
+    func sleepPlanBlocks(_ plan: SleepPrediction, now: Date, zone: TimeZone = AppTimeZone.current) -> [DayBlock] {
+        let inputs = SleepPlanBlocksInputs(
+            sleepsRevision: sleepsRevision, nightWindow: nightWindow,
+            minute: Int((now.timeIntervalSinceReferenceDate / 60).rounded(.down)), zone: zone.identifier)
+        if sleepPlanBlocksCache.first?.inputs != inputs { sleepPlanBlocksCache = [] }
+        if let hit = sleepPlanBlocksCache.first(where: { $0.plan == plan }) { return hit.blocks }
+        sleepPlanBlocksComputations += 1
+        let blocks = SleepDayMap.blocks(
+            sleeps: predictionSleeps, prediction: plan, now: now, nightWindow: nightWindow, zone: zone)
+        // Compare shows two plans; a few more slots let a toggled override come back without a redo.
+        sleepPlanBlocksCache = Array((sleepPlanBlocksCache + [(inputs, plan, blocks)]).suffix(4))
+        return blocks
+    }
+
+    private struct SleepPlanBlocksInputs: Equatable {
+        let sleepsRevision: Int
+        let nightWindow: NightWindow
+        let minute: Int
+        let zone: String
+    }
+
+    @ObservationIgnored private var sleepPlanBlocksCache:
+        [(inputs: SleepPlanBlocksInputs, plan: SleepPrediction, blocks: [DayBlock])] = []
+    /// Bumped whenever `predictionSleeps` is replaced, so the strip cache never compares 60 days of sleeps.
+    @ObservationIgnored private var sleepsRevision = 0
+    /// How many times a strip was actually built, for the cache tests.
+    @ObservationIgnored private(set) var sleepPlanBlocksComputations = 0
+
     // MARK: Loading
 
     private enum HouseholdRead { case required, optional, skip }
@@ -386,6 +416,7 @@ final class TodayStore {
     private func apply(_ prediction: Prediction?) {
         sleepPrediction = prediction?.result
         predictionSleeps = prediction?.sleeps ?? []
+        sleepsRevision += 1
         planOverrides = prediction?.overrides ?? .auto
     }
 
