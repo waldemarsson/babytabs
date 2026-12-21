@@ -139,6 +139,12 @@ final class InMemoryCloudTransport: CloudSyncTransport {
     let device = UUID().uuidString
     /// No network: sends and fetches do nothing, changes stay pending.
     var offline = false
+    /// Records per `didFetch` batch, like `CKSyncEngine` paging a large fetch; nil sends one batch.
+    var fetchBatchSize: Int?
+    /// Fails the next fetch after this many batches, like a dropped connection mid-fetch.
+    var failFetchAfterBatches: Int?
+    /// `didFetch` batches delivered so far.
+    private(set) var fetchedBatches = 0
 
     private var pendingSaves: [CKRecord.ID] = []
     private var pendingZoneSaves: [CKRecordZone.ID] = []
@@ -162,6 +168,9 @@ final class InMemoryCloudTransport: CloudSyncTransport {
 
     func sendChanges() async throws {
         guard !offline else { return }
+        // Like `CKSyncEngine`: every send cycle is bracketed, whatever it sends.
+        delegate?.willSendChanges(scope: scope)
+        defer { delegate?.didFinishSendChanges(scope: scope) }
         for zone in pendingZoneSaves { cloud.saveZone(zone, by: peer) }
         for zone in pendingZoneDeletes { cloud.reject(cloud.deleteZone(zone, by: peer, scope: scope)) }
         for id in pendingDeletes { cloud.reject(cloud.deleteRecord(id, by: peer, scope: scope)) }
@@ -187,10 +196,19 @@ final class InMemoryCloudTransport: CloudSyncTransport {
 
     func fetchChanges() async throws {
         guard !offline else { return }
+        delegate?.willFetchChanges(scope: scope)
+        defer { delegate?.didFinishFetchChanges(scope: scope) }
         let changes = cloud.changes(for: peer, device: device, scope: scope)
         for zone in changes.removedZones { delegate?.didDeleteZone(zone, scope: scope) }
-        if !changes.records.isEmpty {
-            delegate?.didFetch(records: changes.records, deletions: [], scope: scope)
+        let size = max(1, fetchBatchSize ?? changes.records.count)
+        for (index, start) in stride(from: 0, to: changes.records.count, by: size).enumerated() {
+            if let failAfter = failFetchAfterBatches, index == failAfter {
+                failFetchAfterBatches = nil
+                throw CKError(.networkFailure)
+            }
+            let batch = Array(changes.records[start..<min(start + size, changes.records.count)])
+            fetchedBatches += 1
+            delegate?.didFetch(records: batch, deletions: [], scope: scope)
         }
     }
 }

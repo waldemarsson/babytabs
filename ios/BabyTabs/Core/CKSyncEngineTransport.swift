@@ -111,7 +111,15 @@ final class CKSyncEngineTransport: CloudSyncTransport, CKSyncEngineDelegate {
             {
                 delegate?.didDeleteZone(fetched.zoneID, scope: scope)
             }
-        case .willFetchChanges, .willFetchRecordZoneChanges, .didFetchChanges, .willSendChanges, .didSendChanges:
+        case .willFetchChanges:
+            delegate?.willFetchChanges(scope: scope)
+        case .didFetchChanges:
+            delegate?.didFinishFetchChanges(scope: scope)
+        case .willSendChanges:
+            delegate?.willSendChanges(scope: scope)
+        case .didSendChanges:
+            delegate?.didFinishSendChanges(scope: scope)
+        case .willFetchRecordZoneChanges:
             break
         @unknown default:
             break

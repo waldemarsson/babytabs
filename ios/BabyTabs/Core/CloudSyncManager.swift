@@ -24,6 +24,11 @@ protocol CloudSyncTransportDelegate: AnyObject {
     func didDeleteZone(_ zoneID: CKRecordZone.ID, scope: CloudScope)
     func didSend(saved: [CKRecord], failed: [(record: CKRecord, error: CKError)], scope: CloudScope)
     func accountChanged() async
+    /// A fetch or send cycle's bounds: the batches between them announce one remote change.
+    func willFetchChanges(scope: CloudScope)
+    func didFinishFetchChanges(scope: CloudScope)
+    func willSendChanges(scope: CloudScope)
+    func didFinishSendChanges(scope: CloudScope)
 }
 
 /// Syncs the local SwiftData store with CloudKit: a private database for the household this user
@@ -47,8 +52,13 @@ final class CloudSyncManager: CloudSyncTransportDelegate {
     @ObservationIgnored private let accountStatus: () async throws -> CKAccountStatus
     /// The private database calls behind invites; tests pass a stub, live runs the container's.
     @ObservationIgnored let shareDatabase: (any CloudShareDatabase)?
-    /// Remote data landed: the visible screen should reload.
+    /// Remote data landed: the visible screen should reload. Once per fetch or send cycle, `syncNow`
+    /// or accepted share, however many batches it took (SWF-113).
     @ObservationIgnored var onRemoteChange: () -> Void = {}
+    @ObservationIgnored private var activeFetches: Set<CloudScope> = []
+    @ObservationIgnored private var activeSends: Set<CloudScope> = []
+    @ObservationIgnored private var coalesceDepth = 0
+    @ObservationIgnored private var pendingRemoteChange = false
 
     private static let log = Logger(subsystem: "com.narvallabs.babytabs", category: "CloudSync")
 
@@ -101,13 +111,16 @@ final class CloudSyncManager: CloudSyncTransportDelegate {
     /// Sends pending changes and fetches remote ones on both databases.
     func syncNow() async {
         guard isActive else { return }
-        for scope in CloudScope.allCases {
-            do {
-                try await transports[scope]?.sendChanges()
-                try await transports[scope]?.fetchChanges()
-            } catch {
-                Self.log.error(
-                    "Sync \(scope.rawValue, privacy: .public) failed: \(error.localizedDescription, privacy: .public)")
+        await coalescingRemoteChanges {
+            for scope in CloudScope.allCases {
+                do {
+                    try await transports[scope]?.sendChanges()
+                    try await transports[scope]?.fetchChanges()
+                } catch {
+                    Self.log.error(
+                        "Sync \(scope.rawValue, privacy: .public) failed: \(error.localizedDescription, privacy: .public)"
+                    )
+                }
             }
         }
     }
@@ -239,8 +252,9 @@ final class CloudSyncManager: CloudSyncTransportDelegate {
                 events: events)
         }
         for id in deletions { deleteLocal(id, events: events) }
+        // Saved per batch, so a first sync never holds the whole household in memory.
         save()
-        if !records.isEmpty || !deletions.isEmpty { onRemoteChange() }
+        if !records.isEmpty || !deletions.isEmpty { noteRemoteChange() }
     }
 
     func didSend(saved: [CKRecord], failed: [(record: CKRecord, error: CKError)], scope: CloudScope) {
@@ -291,7 +305,7 @@ final class CloudSyncManager: CloudSyncTransportDelegate {
             status = .available
         }
         save()
-        if merged { onRemoteChange() }
+        if merged { noteRemoteChange() }
     }
 
     func didDeleteZone(_ zoneID: CKRecordZone.ID, scope: CloudScope) {
@@ -300,6 +314,44 @@ final class CloudSyncManager: CloudSyncTransportDelegate {
 
     func accountChanged() async {
         await refreshAccountStatus()
+    }
+
+    func willFetchChanges(scope: CloudScope) { activeFetches.insert(scope) }
+
+    func didFinishFetchChanges(scope: CloudScope) {
+        activeFetches.remove(scope)
+        flushRemoteChangeIfIdle()
+    }
+
+    func willSendChanges(scope: CloudScope) { activeSends.insert(scope) }
+
+    func didFinishSendChanges(scope: CloudScope) {
+        activeSends.remove(scope)
+        flushRemoteChangeIfIdle()
+    }
+
+    // MARK: Remote change coalescing
+
+    /// Announces a remote change now, or once the cycle or block it is part of ends.
+    private func noteRemoteChange() {
+        pendingRemoteChange = true
+        flushRemoteChangeIfIdle()
+    }
+
+    private func flushRemoteChangeIfIdle() {
+        guard pendingRemoteChange, activeFetches.isEmpty, activeSends.isEmpty, coalesceDepth == 0 else { return }
+        pendingRemoteChange = false
+        onRemoteChange()
+    }
+
+    /// Everything `body` changes is announced once, when it returns.
+    private func coalescingRemoteChanges(_ body: () async -> Void) async {
+        coalesceDepth += 1
+        defer {
+            coalesceDepth -= 1
+            flushRemoteChangeIfIdle()
+        }
+        await body()
     }
 
     /// Applies the server copy; if this device also changed the record, applies the deterministic
@@ -340,7 +392,12 @@ final class CloudSyncManager: CloudSyncTransportDelegate {
 
     /// After accepting an invite: an empty own household is replaced at once; one with babies is kept
     /// until the user confirms (`confirmShareSwitch`).
+    /// The fetch and the household switch announce one change together.
     func handleAcceptedShare(zoneID: CKRecordZone.ID) async {
+        await coalescingRemoteChanges { await acceptShare(zoneID: zoneID) }
+    }
+
+    private func acceptShare(zoneID: CKRecordZone.ID) async {
         if !isActive { await refreshAccountStatus() }
         do {
             try await transports[.shared]?.fetchChanges()
@@ -369,14 +426,14 @@ final class CloudSyncManager: CloudSyncTransportDelegate {
             }
             store.selectedHouseholdId = shared.id
         }
-        onRemoteChange()
+        noteRemoteChange()
     }
 
     func confirmShareSwitch() {
         guard let pending = pendingShareSwitch else { return }
         store.selectedHouseholdId = pending
         pendingShareSwitch = nil
-        onRemoteChange()
+        noteRemoteChange()
     }
 
     /// Keeps this device on its own household; the shared one stays synced in the background.
@@ -392,7 +449,7 @@ final class CloudSyncManager: CloudSyncTransportDelegate {
         }
         removeFromCloud(zoneID: CloudRecordMapper.zoneID(for: household), scope: .shared)
         purgeHousehold(id: household.id)
-        onRemoteChange()
+        noteRemoteChange()
     }
 
     /// The owner deletes the zone (everything in it, and the share). A caregiver can't delete the
@@ -415,7 +472,7 @@ final class CloudSyncManager: CloudSyncTransportDelegate {
         if scope == .shared, household.deletedAt == nil { sharedHouseholdRemoved = true }
         if pendingShareSwitch == household.id { pendingShareSwitch = nil }
         purgeHousehold(id: household.id)
-        onRemoteChange()
+        noteRemoteChange()
     }
 
     /// Hard-deletes a household and everything in it from this device only.
