@@ -47,7 +47,7 @@ struct TodayView: View {
         _settings = State(initialValue: SettingsStore(session: session))
     }
 
-    /// Ultra-Dim when the per-iPhone setting says so at `now` (re-read every second and on
+    /// Ultra-Dim when the per-iPhone setting says so at `now` (re-read every minute and on
     /// foreground), for every sheet and pushed screen (SWF-115). Its schedule follows the selected
     /// baby's night window unless this iPhone set its own (SWF-114); the session's copy of the baby
     /// moves as soon as Settings saves a new window.
@@ -188,11 +188,15 @@ struct TodayView: View {
         .task(id: "\(store.selectedBabyId?.uuidString ?? "")-\(store.preferences?.trackDevelopment == true)") {
             await store.loadDevelopment()
         }
-        .task {
-            // Elapsed times come from server timestamps; this re-renders them and moves the
-            // prediction on when its window passes (SWF-71).
-            while !AppClock.isUITest, !Task.isCancelled {
-                try? await Task.sleep(for: .seconds(1))
+        // Today shows minutes, not seconds: re-render on each wall-clock minute (palette, greeting,
+        // the day) and just after the prediction's window passes (SWF-71). Only while in front:
+        // white noise keeps the app running all night in the background (SWF-113).
+        .task(id: "\(scenePhase == .active)-\(store.sleepPrediction?.recomputeAt?.timeIntervalSince1970 ?? 0)") {
+            guard scenePhase == .active, !AppClock.isUITest else { return }
+            while true {
+                let next = ActiveClockSchedule.nextTodayTick(
+                    after: AppClock.now(), recomputeAt: store.sleepPrediction?.recomputeAt)
+                do { try await Task.sleep(for: .seconds(next.timeIntervalSince(AppClock.now()))) } catch { return }
                 now = AppClock.now()
                 await store.recomputePredictionIfDue()
             }
@@ -200,7 +204,11 @@ struct TodayView: View {
         .onChange(of: scenePhase) { _, phase in
             if phase == .active {
                 now = AppClock.now()
-                Task { await store.refreshIfStale() }
+                Task {
+                    await store.refreshIfStale()
+                    // A window that passed in the background, even when the day is fresh.
+                    await store.recomputePredictionIfDue()
+                }
             }
         }
         // A tapped reminder: Today for its baby.
@@ -476,12 +484,14 @@ struct TodayView: View {
         ErrorText(error: store.deleteError)
         if layout.showTimeline {
             TimelineList(
-                events: model.events, date: model.date, isToday: store.followsToday, format: format,
+                events: model.events, date: model.date, today: AppTimeZone.appDateString(at: now),
+                isToday: store.followsToday, format: format,
                 openRunningSleep: { open(.sleep) },
                 openRunningBreastfeed: { open(.breastfeed) },
                 openEvent: { id in editing = store.event(id: id).flatMap(EventDraft.init) },
                 deleteEvent: { confirmingDelete = $0 }
             )
+            .equatable()
         }
     }
 

@@ -159,6 +159,7 @@ struct RunningSleepView: View {
     @State private var now = AppClock.now()
     @State private var chipTaps = 0
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.scenePhase) private var scenePhase
 
     init(store: TodayStore, format: TodayFormat, openSounds: @escaping () -> Void) {
         self.store = store
@@ -190,16 +191,26 @@ struct RunningSleepView: View {
             }
         }
         .task { await model.load() }
-        .task {
-            while !AppClock.isUITest, !Task.isCancelled {
-                try? await Task.sleep(for: .seconds(1))
+        // The elapsed time shows minutes: re-render when its rounded minute flips, only in front.
+        .task(id: "\(scenePhase == .active)-\(runningStartedAt?.timeIntervalSince1970 ?? 0)") {
+            guard scenePhase == .active, !AppClock.isUITest, let start = runningStartedAt else { return }
+            while true {
+                let next = ActiveClockSchedule.nextMinuteFlip(after: AppClock.now(), anchor: start)
+                do { try await Task.sleep(for: .seconds(next.timeIntervalSince(AppClock.now()))) } catch { return }
                 now = AppClock.now()
             }
+        }
+        .onChange(of: scenePhase) { _, phase in
+            if phase == .active { now = AppClock.now() }
         }
         // A note typed and then swiped away is kept too.
         .onDisappear { Task { await model.saveNote() } }
         .sensoryFeedback(.selection, trigger: chipTaps)
         .sensoryFeedback(trigger: model.error) { _, error in error == nil ? nil : .error }
+    }
+
+    private var runningStartedAt: Date? {
+        if case .running(_, let startedAt) = model.phase { startedAt } else { nil }
     }
 
     private func running(_ startedAt: Date) -> some View {

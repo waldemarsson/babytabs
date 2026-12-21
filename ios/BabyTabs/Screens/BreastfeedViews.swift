@@ -103,15 +103,28 @@ struct BreastfeedView: View {
             }
         }
         .task { await model.load() }
-        .task {
-            while !AppClock.isUITest, !Task.isCancelled {
-                try? await Task.sleep(for: .seconds(1))
+        // The totals show minutes: re-render when the open segment's rounded minute flips, only
+        // while it feeds and in front. The seconds tick in `BreastfeedTimerText` alone.
+        .task(id: "\(scenePhase == .active)-\(feedingSince?.timeIntervalSince1970 ?? 0)") {
+            guard scenePhase == .active, !AppClock.isUITest, let start = feedingSince else { return }
+            while true {
+                let next = ActiveClockSchedule.nextMinuteFlip(after: Date(), anchor: start)
+                do { try await Task.sleep(for: .seconds(next.timeIntervalSinceNow)) } catch { return }
                 now = Date()
             }
         }
         .onChange(of: scenePhase) { _, phase in
-            if phase == .active { Task { await model.reload() } }
+            if phase == .active {
+                now = Date()
+                Task { await model.reload() }
+            }
         }
+    }
+
+    /// The open segment's start while a side feeds; nil while paused or not running.
+    private var feedingSince: Date? {
+        guard case .running(let session) = model.phase, !session.isPaused else { return nil }
+        return session.currentSideStartedAt
     }
 
     private func running(_ session: BreastSession) -> some View {
@@ -186,9 +199,15 @@ struct BreastfeedView: View {
             Text(verbatim: format.sideLabel(side))
                 .font(Theme.Fonts.cardTitle)
                 .padding(.top, 4)
-            Text(verbatim: feeding ? format.timer(BreastfeedRules.currentSideElapsed(session, now: now)) : duration)
-                .font(Theme.Fonts.screenTitle.weight(.heavy))
-                .monospacedDigit()
+            Group {
+                if feeding {
+                    BreastfeedTimerText(session: session, format: format, staticNow: now)
+                } else {
+                    Text(verbatim: duration)
+                }
+            }
+            .font(Theme.Fonts.screenTitle.weight(.heavy))
+            .monospacedDigit()
             if feeding {
                 Text(verbatim: duration).font(Theme.Fonts.caption)
             }
@@ -257,5 +276,29 @@ private struct ThirdsRow: Layout {
         subviews[1].place(
             at: CGPoint(x: bounds.minX + first + spacing, y: bounds.minY),
             proposal: .init(width: second, height: bounds.height))
+    }
+}
+
+/// The feeding side's "05:32", the app's only per-second text: it alone re-renders each second, and
+/// only in front. Backgrounded, inactive or under UI tests it shows `staticNow` and schedules nothing.
+private struct BreastfeedTimerText: View {
+    let session: BreastSession
+    let format: TodayFormat
+    let staticNow: Date
+    @Environment(\.scenePhase) private var scenePhase
+
+    var body: some View {
+        if scenePhase == .active, !AppClock.isUITest, let start = session.currentSideStartedAt {
+            // Half a second past each whole second: where the rounded seconds change.
+            TimelineView(.periodic(from: start.addingTimeInterval(0.5), by: 1)) { context in
+                label(at: context.date)
+            }
+        } else {
+            label(at: staticNow)
+        }
+    }
+
+    private func label(at now: Date) -> Text {
+        Text(verbatim: format.timer(BreastfeedRules.currentSideElapsed(session, now: now)))
     }
 }
