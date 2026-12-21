@@ -183,7 +183,7 @@ struct SharedDefaultsMigrationTests {
         let profile = LocalProfileStore(defaults: shared)
         #expect(profile.showsNapPrediction == false)
         #expect(profile.followsDeviceTimeZone)
-        #expect(profile.planOverrides(for: baby).napCount == 2)
+        #expect(profile.planOverrides(for: baby, nightWindow: .default).napCount == 2)
         #expect(shared.object(forKey: "unrelated-key") == nil)
         #expect(shared.bool(forKey: SharedStorage.defaultsSentinelKey))
 

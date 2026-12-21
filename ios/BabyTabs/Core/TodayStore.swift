@@ -66,6 +66,8 @@ final class TodayStore {
     }
 
     var selectedBaby: Baby? { babies.first { $0.id == selectedBabyId } }
+    /// The selected baby's night (SWF-114): every night/nap call on Today reads it.
+    var nightWindow: NightWindow { selectedBaby?.nightWindow ?? .default }
 
     /// The first load, and "Try again": the household must load, and a failure shows its error.
     func start() async {
@@ -113,7 +115,7 @@ final class TodayStore {
         guard sleepPrediction != nil, let baby = selectedBaby else { return nil }
         return SleepPredictionEngine.predict(
             birthDate: baby.birthDate, dueDate: baby.dueDate, sleeps: predictionSleeps, now: clock(),
-            overrides: overrides)
+            overrides: overrides, nightWindow: baby.nightWindow)
     }
 
     /// What-if: the rest of today if the running nap ended `offsetMinutes` from now; logs nothing.
@@ -121,7 +123,7 @@ final class TodayStore {
         guard let current = sleepPrediction, let baby = selectedBaby else { return nil }
         return SleepWhatIf.preview(
             birthDate: baby.birthDate, dueDate: baby.dueDate, sleeps: predictionSleeps, current: current,
-            now: clock(), offsetMinutes: offsetMinutes, overrides: planOverrides)
+            now: clock(), offsetMinutes: offsetMinutes, overrides: planOverrides, nightWindow: baby.nightWindow)
     }
 
     func showPreviousDay() async {
@@ -345,10 +347,11 @@ final class TodayStore {
         guard followsToday, TodayRules.tracks(preferences, .sleep), session.profile.showsNapPrediction,
             let sleeps = try? await session.sleepIntervalsForPrediction(babyId: baby.id, asOf: now)
         else { return nil }
-        let overrides = session.profile.planOverrides(for: baby.id)
+        let overrides = session.profile.planOverrides(for: baby.id, nightWindow: baby.nightWindow)
         return Prediction(
             result: SleepPredictionEngine.predict(
-                birthDate: baby.birthDate, dueDate: baby.dueDate, sleeps: sleeps, now: now, overrides: overrides),
+                birthDate: baby.birthDate, dueDate: baby.dueDate, sleeps: sleeps, now: now, overrides: overrides,
+                nightWindow: baby.nightWindow),
             sleeps: sleeps, overrides: overrides)
     }
 

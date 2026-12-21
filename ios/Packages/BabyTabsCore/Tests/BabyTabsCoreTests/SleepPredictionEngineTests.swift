@@ -492,8 +492,8 @@ private func assertSane(_ p: SleepPrediction) {
         #expect(predict(history + day, at: F.at(today, "22:00")).state == .nightSleep)
     }
 
-    @Test("a night waking recomputes at 05:30, when it stops being one")
-    func recomputeNightWakingAtHalfFive() throws {
+    @Test("a night waking recomputes at 06:00, the default window's end, when it stops being one")
+    func recomputeNightWakingAtWindowEnd() throws {
         let history = F.regularDays(before: today, count: 14)
         let next = try AppTimeZone.addDays(1, to: today)
         let day =
@@ -502,7 +502,7 @@ private func assertSane(_ p: SleepPrediction) {
             ]
         let p = predict(history + day, at: F.at(next, "02:20"))
         #expect(p.adjustmentReasons.first == .nightWaking)
-        #expect(p.recomputeAt == F.at(next, "05:30"))
+        #expect(p.recomputeAt == F.at(next, "06:00"))
     }
 
     @Test("no sleep logged since a 06:30 wake: the notice, not a night waking, at 22:15 and 01:00 (SWF-85 F6)")
@@ -524,7 +524,7 @@ private func assertSane(_ p: SleepPrediction) {
         let p = predict(F.regularDays(before: today, count: 14) + day, at: F.at(next, "01:00"))
         #expect(p.adjustmentReasons.first == .nightWaking)
         #expect(p.expectedWake != nil)
-        #expect(p.recomputeAt == F.at(next, "05:30"))
+        #expect(p.recomputeAt == F.at(next, "06:00"))
     }
 
     @Test("no sleep since a 06:30 wake: 22:00 is no boundary, and nothing changes before recomputeAt (SWF-85 F6)")

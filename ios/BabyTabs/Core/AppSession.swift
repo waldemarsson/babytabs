@@ -225,6 +225,14 @@ final class AppSession {
         household = try? store.household()
     }
 
+    /// The baby Today shows: the stored selection, else the newest (as `TodayStore` picks it). Ultra-Dim's
+    /// schedule follows this baby's night window (SWF-114).
+    var selectedBaby: Baby? {
+        let babies = household?.babies ?? []
+        let stored = profile.defaults.string(forKey: SharedStorage.selectedBabyKey).flatMap(UUID.init(uuidString:))
+        return babies.first { $0.id == stored } ?? babies.last
+    }
+
     private func refreshRoute() {
         let loaded = try? store.household()
         household = loaded
@@ -407,7 +415,8 @@ final class AppSession {
     func addSettingsBaby(_ baby: NewBaby) async throws(FlowError) {
         do {
             _ = try store.addBaby(
-                name: baby.name, birthDate: baby.birthDate, dueDate: baby.dueDate, avatarColor: baby.avatarColor)
+                name: baby.name, birthDate: baby.birthDate, dueDate: baby.dueDate, avatarColor: baby.avatarColor,
+                nightWindow: baby.nightWindow)
             refreshHousehold()
             widgetReloader.reloadSleepWidgets()
         } catch {
@@ -418,10 +427,12 @@ final class AppSession {
     func updateBaby(id: UUID, _ baby: NewBaby) async throws(FlowError) {
         do {
             _ = try store.updateBaby(
-                id: id, name: baby.name, birthDate: baby.birthDate, dueDate: baby.dueDate, avatarColor: baby.avatarColor
-            )
+                id: id, name: baby.name, birthDate: baby.birthDate, dueDate: baby.dueDate,
+                avatarColor: baby.avatarColor,
+                nightWindow: baby.nightWindow)
             refreshHousehold()
-            widgetReloader.reloadSleepWidgets()
+            // The night window feeds reminders and Live Activities too, not just the widget.
+            inputsChanged()
         } catch {
             throw FlowError.addBaby(error)
         }

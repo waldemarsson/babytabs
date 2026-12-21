@@ -14,7 +14,8 @@ struct SleepWidgetTests {
         birthDate: String = "2026-06-01",
         sleeps: [SleepInterval],
         activeSleepEventId: UUID? = nil,
-        overrides: SleepPlanOverrides = .auto
+        overrides: SleepPlanOverrides = .auto,
+        nightWindow: NightWindow = .default
     ) -> SleepWidgetBabyInput {
         SleepWidgetBabyInput(
             id: id,
@@ -23,7 +24,8 @@ struct SleepWidgetTests {
             dueDate: nil,
             overrides: overrides,
             sleeps: sleeps,
-            activeSleepEventId: activeSleepEventId
+            activeSleepEventId: activeSleepEventId,
+            nightWindow: nightWindow
         )
     }
 
@@ -192,7 +194,7 @@ struct SleepWidgetTests {
         #expect(afterMidnight.todaySleepMinutes == Int((afterMidnight.date.timeIntervalSince(midnight) / 60).rounded()))
     }
 
-    @Test func nightWakingTransitionsAt0530() {
+    @Test func nightWakingTransitionsAtTheWindowEnd() {
         let sleeps = SleepFixture.regularDays(before: Self.day, count: 14, wake: "04:30")
         let baby = Self.babyInput(sleeps: sleeps)
         let now = SleepFixture.at(Self.day, "05:00")
@@ -212,11 +214,17 @@ struct SleepWidgetTests {
         } else {
             Issue.record("Expected night waking at 05:00, got \(first.status)")
         }
-        let afterHalfFive = snaps.first { $0.date >= SleepFixture.at(Self.day, "05:30").addingTimeInterval(1) }!
-        if case .awake(_, let isNightWaking) = afterHalfFive.status {
+        let beforeSix = snaps.last { $0.date < SleepFixture.at(Self.day, "06:00") }!
+        if case .awake(_, let isNightWaking) = beforeSix.status {
+            #expect(isNightWaking == true)
+        } else {
+            Issue.record("Expected night waking before 06:00, got \(beforeSix.status)")
+        }
+        let afterSix = snaps.first { $0.date >= SleepFixture.at(Self.day, "06:00").addingTimeInterval(1) }!
+        if case .awake(_, let isNightWaking) = afterSix.status {
             #expect(isNightWaking == false)
         } else {
-            Issue.record("Expected daytime awake after 05:30, got \(afterHalfFive.status)")
+            Issue.record("Expected daytime awake after 06:00, got \(afterSix.status)")
         }
     }
 

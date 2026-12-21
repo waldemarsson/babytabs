@@ -81,8 +81,8 @@ public struct SleepPrediction: Sendable, Equatable {
     /// `pastWindowGrace` ago and no sleep was logged since this wake (SWF-59).
     public var noSleepSince: Date? = nil
     /// The earliest moment after `generatedAt` at which predicting again with no new logs gives a
-    /// different answer (a window passing its grace, a later window ending, the 22:00 or 05:30
-    /// night switch, the 24 h staleness). Today re-runs the engine once `now` passes it.
+    /// different answer (a window passing its grace, a later window ending, the night window's
+    /// start or end, the 24 h staleness). Today re-runs the engine once `now` passes it.
     public var recomputeAt: Date? = nil
     /// Naps for today's day: logged since the morning wake (a running nap included) plus the
     /// predicted ones; `nil` at night and with insufficient data.
@@ -124,9 +124,17 @@ public struct SleepPlanOverrides: Sendable, Equatable, Hashable {
 
     public static let auto = SleepPlanOverrides()
     public static let napCounts = 1...4
-    /// 18:00–21:30: later collides with the 22:00 automatic night rule (D4).
-    public static let bedtimeRange = (18 * 60)...(21 * 60 + 30)
     public static let bedtimeStep = 15
+
+    /// 18:00–21:30 under the default window; it opens earlier for a night starting before 18:00 and
+    /// later for one starting after 22:00, ending 30 min before the night does so a bedtime target
+    /// doesn't collide with the automatic night rule (D4, SWF-114 D3).
+    public static func bedtimeRange(for window: NightWindow) -> ClosedRange<Int> {
+        let floor15 = { (minute: Int) in minute / bedtimeStep * bedtimeStep }
+        return min(
+            18 * 60, floor15(window.startMinute))...min(
+                23 * 60 + 30, max(21 * 60 + 30, floor15(window.startMinute - 30)))
+    }
 
     public init(napCount: Int? = nil, bedtimeMinute: Int? = nil) {
         self.napCount = napCount
@@ -213,10 +221,11 @@ public enum SleepPredictionEngine {
     /// half-widths and the bedtime clamp, no published source).
     static let pastWindowGrace: TimeInterval = 60 * 60
 
-    /// `zone` sets the clock the circadian windows, the night rule and the age's "today" use.
+    /// `zone` sets the clock the circadian windows, the night rule and the age's "today" use;
+    /// `nightWindow` is the baby's night (SWF-114).
     public static func predict(
         birthDate: String, dueDate: String?, sleeps: [SleepInterval], now: Date, zone: TimeZone = AppTimeZone.current,
-        overrides: SleepPlanOverrides = .auto
+        overrides: SleepPlanOverrides = .auto, nightWindow: NightWindow = .default
     ) -> SleepPrediction {
         let today = AppTimeZone.appDateString(at: now, in: zone)
         let ageDays = max(
@@ -224,7 +233,7 @@ public enum SleepPredictionEngine {
         let prior = SleepAgePrior.forAge(days: ageDays)
         let nowH = hours(now)
 
-        let (blocks, active, activeKind) = preprocess(sleeps, now: nowH, zone: zone)
+        let (blocks, active, activeKind) = preprocess(sleeps, now: nowH, zone: zone, window: nightWindow)
         var empty = SleepPrediction(
             state: .insufficientData, confidence: .low, sampleDays: 0, rollingMaeMinutes: nil,
             adjustmentReasons: [], nextNap: nil, expectedWake: nil, remainingNaps: [], projectedBedtime: nil,
@@ -233,7 +242,7 @@ public enum SleepPredictionEngine {
         guard !blocks.isEmpty || active != nil else { return empty }
         if active == nil, let last = blocks.last, nowH - last.end > staleAfter / 3600 { return empty }
 
-        let history = History(blocks: blocks, now: nowH, prior: prior, zone: zone)
+        let history = History(blocks: blocks, now: nowH, prior: prior, zone: zone, window: nightWindow)
         let model = Model.fit(history: history, prior: prior)
         let confidence: SleepPredictionConfidence =
             history.sampleDays < 7 || ageDays < youngInfantDays ? .low : history.sampleDays < 14 ? .medium : .high
@@ -255,17 +264,17 @@ public enum SleepPredictionEngine {
             // still a nap, not the night.
             let planBefore = planner.plan(from: before)
             let startMinute = minuteOfDay(activeStart, in: zone)
-            let tenPm = clock(22 * 60, dayOf: activeStart, in: zone)
+            let nightStart = clock(Double(nightWindow.startMinute), dayOf: activeStart, in: zone)
             // A parent's night/nap call wins over the heuristic (SWF-71).
             let isNight =
                 activeKind.map { $0 == .night }
-                ?? (startMinute < 330
+                ?? (startMinute < Double(nightWindow.endMinute)
                     || planBefore.naps.isEmpty
                     || activeStart >= planBefore.bedtime.pointEstimate - 1.5
-                    || nowH >= tenPm)
+                    || nowH >= nightStart)
             let sAtStart = before.pressure(at: activeStart, model: model)
-            // An unmarked nap still running at 22:00 turns night sleep then.
-            if !isNight && activeKind == nil { result.recomputeAt = date(tenPm) }
+            // An unmarked nap still running when the night window opens turns night sleep then.
+            if !isNight && activeKind == nil { result.recomputeAt = date(nightStart) }
             result.stretchStart = date(activeStart)
             if isNight {
                 result.state = .nightSleep
@@ -298,15 +307,16 @@ public enum SleepPredictionEngine {
         // A night piece that ended 12 h or more ago was the morning, not a waking: the day since
         // went unlogged, which the notice below says (SWF-85 F6).
         let nightWakingEnds = last.end + 12
-        if (nowMinute >= 22 * 60 || nowMinute < 330 || markedEvening) && history.isNightPiece(blocks.count - 1)
+        if (nightWindow.contains(minute: nowMinute) || markedEvening) && history.isNightPiece(blocks.count - 1)
             && nowH < nightWakingEnds
         {
             result.state = .awake
             result.adjustmentReasons = [.nightWaking] + baseReasons
             result.expectedWake = planner.morningWake(after: nowH, now: nowH)
-            let halfFive = clock(330, dayOf: nowH, in: zone)
+            let endMinute = Double(nightWindow.endMinute)
+            let nightEnd = clock(endMinute, dayOf: nowH, in: zone)
             result.recomputeAt = date(
-                min(halfFive >= nowH ? halfFive : clock(330 + 1440, dayOf: nowH, in: zone), nightWakingEnds))
+                min(nightEnd >= nowH ? nightEnd : clock(endMinute + 1440, dayOf: nowH, in: zone), nightWakingEnds))
             return result
         }
         let context = planner.context(awakeFrom: last, until: nowH)
@@ -324,8 +334,10 @@ public enum SleepPredictionEngine {
             pastWindowGrace)
         // Times at which the answer below changes on its own (staleness, the night-waking switch).
         var boundaries = [date(last.end + staleAfter / 3600)]
-        let tenPm = clock(22 * 60, dayOf: nowH, in: zone)
-        if history.isNightPiece(blocks.count - 1) && tenPm < nightWakingEnds { boundaries.append(date(tenPm)) }
+        let nightStart = clock(Double(nightWindow.startMinute), dayOf: nowH, in: zone)
+        if history.isNightPiece(blocks.count - 1) && nightStart < nightWakingEnds {
+            boundaries.append(date(nightStart))
+        }
         if firstGraceEnd < now {
             result.noSleepSince = date(last.end)
             result.nextNap = nil
@@ -365,11 +377,14 @@ public enum SleepPredictionEngine {
     }
 
     /// Drops accidental taps, clamps future ends to now, merges overlaps, daytime resettles under
-    /// 15 min and night wakings under 90 min that resume before 06:30. Returns completed blocks
-    /// (oldest first) and the start and night/nap call of the running sleep, if any.
-    static func preprocess(_ sleeps: [SleepInterval], now: Double, zone: TimeZone) -> (
-        blocks: [Block], active: Double?, activeKind: SleepKind?
-    ) {
+    /// 15 min and night wakings under 90 min between 19:00 and 06:30 or inside the night window.
+    /// Returns completed blocks (oldest first) and the start and night/nap call of the running sleep,
+    /// if any.
+    static func preprocess(_ sleeps: [SleepInterval], now: Double, zone: TimeZone, window: NightWindow = .default)
+        -> (
+            blocks: [Block], active: Double?, activeKind: SleepKind?
+        )
+    {
         var completed: [Block] = []
         var active: Double?
         var activeKind: SleepKind?
@@ -389,7 +404,9 @@ public enum SleepPredictionEngine {
         completed.sort { $0.start < $1.start }
         var merged: [Block] = []
         for block in completed {
-            if var last = merged.last, shouldMerge(last, next: block.start, kind: block.kind, zone: zone) {
+            if var last = merged.last,
+                shouldMerge(last, next: block.start, kind: block.kind, zone: zone, window: window)
+            {
                 last.end = max(last.end, block.end)
                 last.kind = combined(last.kind, block.kind)
                 merged[merged.count - 1] = last
@@ -400,7 +417,7 @@ public enum SleepPredictionEngine {
         if let start = active {
             // A completed sleep logged after the running one started belongs to it.
             while let last = merged.last, last.start >= start { merged.removeLast() }
-            if let last = merged.last, shouldMerge(last, next: start, kind: activeKind, zone: zone) {
+            if let last = merged.last, shouldMerge(last, next: start, kind: activeKind, zone: zone, window: window) {
                 active = last.start
                 activeKind = combined(last.kind, activeKind)
                 merged.removeLast()
@@ -410,13 +427,15 @@ public enum SleepPredictionEngine {
     }
 
     /// A sleep marked nap is never joined to another as a night waking; a resettle still is.
-    private static func shouldMerge(_ block: Block, next start: Double, kind: SleepKind?, zone: TimeZone) -> Bool {
+    private static func shouldMerge(
+        _ block: Block, next start: Double, kind: SleepKind?, zone: TimeZone, window: NightWindow
+    ) -> Bool {
         let gap = start - block.end
         if gap * 3600 < resettleGap { return true }
         if block.kind == .nap || kind == .nap { return false }
         let resume = minuteOfDay(start, in: zone)
         let paused = minuteOfDay(block.end, in: zone)
-        let inNight: (Double) -> Bool = { $0 >= 19 * 60 || $0 < 390 }
+        let inNight: (Double) -> Bool = { $0 >= 19 * 60 || $0 < 390 || window.contains(minute: $0) }
         return gap * 3600 < nightWakingGap && inNight(paused) && inNight(resume)
     }
 
@@ -479,6 +498,7 @@ public enum SleepPredictionEngine {
         let blocks: [Block]
         let now: Double
         let zone: TimeZone
+        let window: NightWindow
         private(set) var nightPiece: [Bool]
         private(set) var nights: [Night] = []
         private(set) var observations: [Observation] = []
@@ -493,15 +513,18 @@ public enum SleepPredictionEngine {
         /// Whether naps were logged on recent complete days; false for a baby who has dropped them.
         private(set) var stillNaps = true
 
-        init(blocks: [Block], now: Double, prior: SleepAgePrior, zone: TimeZone) {
+        init(blocks: [Block], now: Double, prior: SleepAgePrior, zone: TimeZone, window: NightWindow = .default) {
             self.blocks = blocks
             self.now = now
             self.zone = zone
+            self.window = window
             nightPiece = Array(repeating: false, count: blocks.count)
 
             var keyOf: [Int: Double] = [:]
             for (i, b) in blocks.enumerated() {
-                if let onset = NightSleepRule.nightOnset(start: b.start, end: b.end, kind: b.kind, zone: zone) {
+                if let onset = NightSleepRule.nightOnset(
+                    start: b.start, end: b.end, kind: b.kind, window: window, zone: zone)
+                {
                     nightPiece[i] = true
                     keyOf[i] = onset
                 }

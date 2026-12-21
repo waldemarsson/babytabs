@@ -48,9 +48,10 @@ struct TodayView: View {
     }
 
     /// Ultra-Dim when the per-iPhone setting says so at `now` (re-read every second and on
-    /// foreground); only Today and its sleep sheets read it (spec D1).
+    /// foreground); only Today and its sleep sheets read it (spec D1). Its schedule follows the selected
+    /// baby's night window unless this iPhone set its own (SWF-114).
     private var palette: Palette {
-        session.profile.nightMode.isActive(at: now) ? .ultraDim : .standard
+        session.profile.nightMode.isActive(at: now, window: store.nightWindow) ? .ultraDim : .standard
     }
 
     private var format: TodayFormat {
@@ -422,7 +423,8 @@ struct TodayView: View {
     private var todaySleep: DailyTotals? {
         guard store.followsToday, case .loaded(let model) = store.content else { return nil }
         return TodayRules.buildDailyTotals(
-            model.events, now: now, fetchedAt: model.fetchedAt, predicted: store.sleepPrediction?.state)
+            model.events, now: now, fetchedAt: model.fetchedAt, predicted: store.sleepPrediction?.state,
+            nightWindow: store.nightWindow)
     }
 
     @ViewBuilder
@@ -435,7 +437,7 @@ struct TodayView: View {
         }
         StatusList(
             rows: format.statusRows(
-                model, preferences: store.preferences, isToday: isToday, now: now,
+                model, preferences: store.preferences, isToday: isToday, now: now, nightWindow: store.nightWindow,
                 vitaminDLate: TodayRules.isVitaminDLate(
                     model.vitaminD, now: now, loaded: true, preferences: store.preferences),
                 missedVitaminDYesterday: store.missedVitaminDYesterday, vitaminDPending: store.pendingTile == .vitaminD
@@ -490,7 +492,8 @@ struct TodayView: View {
                 store.sleepPrediction, runningSince: model.runningSleepStartedAt, awakeSince: model.awakeSince,
                 now: now),
             stats: format.sleepCardStats(
-                model, preferences: store.preferences, now: now, predicted: store.sleepPrediction?.state),
+                model, preferences: store.preferences, now: now, nightWindow: store.nightWindow,
+                predicted: store.sleepPrediction?.state),
             asleep: asleep, action: action, format: format
         ) {
             switch action {

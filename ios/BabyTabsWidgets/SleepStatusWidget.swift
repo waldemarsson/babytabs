@@ -109,7 +109,9 @@ struct SleepWidgetTimelineProvider: AppIntentTimelineProvider {
 
         // Build lightweight baby inputs first so we only fetch 60-day sleep logs for the resolved baby.
         let lightweight = household.babies.map {
-            SleepWidgetBabyInput(id: $0.id, name: $0.name, birthDate: $0.birthDate, dueDate: $0.dueDate, sleeps: [])
+            SleepWidgetBabyInput(
+                id: $0.id, name: $0.name, birthDate: $0.birthDate, dueDate: $0.dueDate, sleeps: [],
+                nightWindow: $0.nightWindow)
         }
         guard
             let resolved = SleepWidgetTimelineBuilder.resolveBaby(
@@ -132,9 +134,10 @@ struct SleepWidgetTimelineProvider: AppIntentTimelineProvider {
                 name: baby.name,
                 birthDate: baby.birthDate,
                 dueDate: baby.dueDate,
-                overrides: profile.planOverrides(for: baby.id),
+                overrides: profile.planOverrides(for: baby.id, nightWindow: baby.nightWindow),
                 sleeps: sleeps,
-                activeSleepEventId: activeEventId
+                activeSleepEventId: activeEventId,
+                nightWindow: baby.nightWindow
             )
         }
         return SleepWidgetTimelineBuilder.buildTimeline(

@@ -91,6 +91,46 @@ struct LocalStoreWritesTests {
         #expect(allLeaps.allSatisfy { $0.deletedAt != nil })
     }
 
+    /// SWF-114 AC4: the night window survives a relaunch, resetting stores nil, and a corrupt row reads as the default.
+    @Test func nightWindowPersistsAcrossRelaunchAndResetsToNil() throws {
+        let url = FileManager.default.temporaryDirectory.appending(path: "nightwindow-\(UUID().uuidString).store")
+        defer { try? FileManager.default.removeItem(at: url) }
+        let early = try #require(NightWindow(startMinute: 19 * 60, endMinute: 8 * 60))
+        let now = instant("2026-07-15T10:00:00Z")
+        let babyId: UUID
+        do {
+            let store = LocalStore(
+                container: try LocalModelContainer.make(url: url), caregiverName: { "A" }, now: { now })
+            _ = try store.createHousehold()
+            let added = try store.addBaby(name: "Astrid", birthDate: "2026-06-01", avatarColor: .sage)
+            #expect(added.nightWindow == .default)
+            #expect(try store.requireBaby(id: added.id).nightWindowStartMinute == nil)
+            babyId = added.id
+            let updated = try store.updateBaby(
+                id: babyId, name: "Astrid", birthDate: "2026-06-01", dueDate: nil, avatarColor: .sage,
+                nightWindow: early)
+            #expect(updated.nightWindow == early)
+        }
+        let relaunched = LocalStore(
+            container: try LocalModelContainer.make(url: url), caregiverName: { "A" }, now: { now })
+        #expect(try relaunched.baby(id: babyId).nightWindow == early)
+        #expect(try relaunched.household()?.babies.first?.nightWindow == early)
+
+        _ = try relaunched.updateBaby(
+            id: babyId, name: "Astrid", birthDate: "2026-06-01", dueDate: nil, avatarColor: .sage, nightWindow: .default
+        )
+        let stored = try relaunched.requireBaby(id: babyId)
+        #expect(stored.nightWindowStartMinute == nil && stored.nightWindowEndMinute == nil)
+
+        // Out-of-range or half-written values never reach a screen: they read as 22:00–06:00.
+        stored.nightWindowStartMinute = 12 * 60
+        stored.nightWindowEndMinute = 8 * 60
+        #expect(try relaunched.baby(id: babyId).nightWindow == .default)
+        stored.nightWindowStartMinute = 19 * 60
+        stored.nightWindowEndMinute = nil
+        #expect(try relaunched.baby(id: babyId).nightWindow == .default)
+    }
+
     @Test func sleepStateMachineEnforcesSingleActiveSleep() throws {
         let (store, clock) = try makeStore(now: instant("2026-07-15T10:00:00Z"))
         _ = try store.createHousehold()

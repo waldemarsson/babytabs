@@ -86,6 +86,19 @@ final class StoredBaby {
     var updatedAt: Date
     var deletedAt: Date?
     var ckSystemFields: Data?
+    /// The baby's night window (SWF-114); both `nil` = `NightWindow.default`.
+    var nightWindowStartMinute: Int? = nil
+    var nightWindowEndMinute: Int? = nil
+
+    /// A missing, partial or out-of-range pair reads as the default; the default is stored as `nil`.
+    var nightWindow: NightWindow {
+        get { NightWindow.resolve(startMinute: nightWindowStartMinute, endMinute: nightWindowEndMinute) }
+        set {
+            let custom = newValue != .default
+            nightWindowStartMinute = custom ? newValue.startMinute : nil
+            nightWindowEndMinute = custom ? newValue.endMinute : nil
+        }
+    }
 
     init(
         id: UUID = UUID(),

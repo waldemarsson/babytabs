@@ -94,6 +94,36 @@ struct CloudSyncTwoPeerTests {
         #expect(try a.store.household()?.preferences?.trackDevelopment == false)
     }
 
+    /// SWF-114 AC4: a night window set on one phone reaches the other; concurrent edits keep the later one.
+    @Test func nightWindowSyncsAndTheLaterEditWins() async throws {
+        let (_, a, b, baby) = try await sharedPair()
+        let early = try #require(NightWindow(startMinute: 19 * 60, endMinute: 8 * 60))
+        let late = try #require(NightWindow(startMinute: 21 * 60, endMinute: 7 * 60))
+        _ = try a.store.updateBaby(
+            id: baby.id, name: baby.name, birthDate: baby.birthDate, dueDate: nil, avatarColor: baby.avatarColor,
+            nightWindow: early)
+        await a.sync()
+        await b.sync()
+        #expect(try b.store.baby(id: baby.id).nightWindow == early)
+
+        a.offline = true
+        b.offline = true
+        _ = try a.store.updateBaby(
+            id: baby.id, name: baby.name, birthDate: baby.birthDate, dueDate: nil, avatarColor: baby.avatarColor,
+            nightWindow: .default)
+        b.advance(60)
+        _ = try b.store.updateBaby(
+            id: baby.id, name: baby.name, birthDate: baby.birthDate, dueDate: nil, avatarColor: baby.avatarColor,
+            nightWindow: late)
+        b.offline = false
+        await b.sync()
+        a.offline = false
+        await a.sync()
+        await b.sync()
+        #expect(try a.store.baby(id: baby.id).nightWindow == late)
+        #expect(try b.store.baby(id: baby.id).nightWindow == late)
+    }
+
     @Test func deletionsPropagate() async throws {
         let (_, a, b, baby) = try await sharedPair()
         let bottle = try a.store.logBottle(babyId: baby.id, amountMl: 90)

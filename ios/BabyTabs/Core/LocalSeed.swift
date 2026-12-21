@@ -54,6 +54,13 @@ enum LocalSeed {
         defaults.removeObject(forKey: TodayStore.selectedBabyKey)
         defaults.removeObject(forKey: SharedStorage.widgetPendingSyncKey)
         for key in LocalProfileStore.noiseKeys { defaults.removeObject(forKey: key) }
+        // A schedule one test turned on would otherwise dim the next test's Today.
+        for key in [
+            LocalProfileStore.nightModeScheduleStorageKey, LocalProfileStore.nightModeCustomStorageKey,
+            LocalProfileStore.nightModeFromStorageKey, LocalProfileStore.nightModeToStorageKey,
+        ] {
+            defaults.removeObject(forKey: key)
+        }
     }
 
     private static func seedEmptyBaby(container: ModelContainer, defaults: UserDefaults, now: Date) {

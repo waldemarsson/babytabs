@@ -278,9 +278,10 @@ public enum TodayRules {
     /// `dayMinutes` (its share of this day), `durationMinutes` only as a fallback. A running sleep
     /// adds the time since the fetch, so the total ticks; a running breastfeed keeps its served
     /// minutes, which already exclude paused time. `predicted` is the running sleep's prediction
-    /// state, nil when predictions are off.
+    /// state, nil when predictions are off. `nightWindow` is the baby's.
     public static func buildDailyTotals(
-        _ events: [TimelineEvent], now: Date, fetchedAt: Date, predicted: SleepPredictionState? = nil
+        _ events: [TimelineEvent], now: Date, fetchedAt: Date, predicted: SleepPredictionState? = nil,
+        nightWindow: NightWindow = .default
     ) -> DailyTotals {
         var totals = DailyTotals()
         for event in events {
@@ -294,11 +295,12 @@ public enum TodayRules {
                 // A running sleep counts where the Night switch and the Live Activity put it.
                 let isNight =
                     if let endedAt = event.endedAt {
-                        NightSleepRule.isNight(start: event.at, end: endedAt, kind: event.sleepKind)
+                        NightSleepRule.isNight(
+                            start: event.at, end: endedAt, kind: event.sleepKind, window: nightWindow)
                     } else {
                         NightSleepRule.effectiveKind(
-                            start: event.at, end: max(event.at, now), kind: event.sleepKind, predicted: predicted)
-                            == .night
+                            start: event.at, end: max(event.at, now), kind: event.sleepKind, predicted: predicted,
+                            window: nightWindow) == .night
                     }
                 if isNight {
                     totals.nightMinutes += minutes

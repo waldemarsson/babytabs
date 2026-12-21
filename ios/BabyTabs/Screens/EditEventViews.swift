@@ -7,6 +7,8 @@ import SwiftUI
 
 struct EditEventSheet: View {
     let format: TodayFormat
+    /// The baby's night, for the Night sleep switch's automatic call (SWF-114).
+    let nightWindow: NightWindow
 
     @State private var model: EventEditModel
     @State private var confirmingDelete = false
@@ -14,6 +16,7 @@ struct EditEventSheet: View {
 
     init(store: TodayStore, draft: EventDraft, format: TodayFormat) {
         self.format = format
+        self.nightWindow = store.nightWindow
         _model = State(initialValue: EventEditModel(store: store, draft: draft))
     }
 
@@ -115,7 +118,8 @@ struct EditEventSheet: View {
                 NightSleepToggle(
                     isOn: Binding(
                         get: {
-                            NightSleepRule.effectiveKind(start: start, end: end, kind: model.draft.sleepKind) == .night
+                            NightSleepRule.effectiveKind(
+                                start: start, end: end, kind: model.draft.sleepKind, window: nightWindow) == .night
                         },
                         set: { model.draft.sleepKind = $0 ? .night : .nap }
                     ))

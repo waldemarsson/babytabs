@@ -23,17 +23,19 @@ struct SleepPlanPreferenceTests {
         let a = UUID()
         let b = UUID()
         let store = LocalProfileStore(defaults: defaults)
-        #expect(store.planOverrides(for: a) == .auto)
+        #expect(store.planOverrides(for: a, nightWindow: .default) == .auto)
         store.setPlanOverrides(.init(napCount: 3, bedtimeMinute: 19 * 60 + 15), for: a)
         store.setPlanOverrides(.init(napCount: 1), for: b)
         let reloaded = LocalProfileStore(defaults: defaults)
-        #expect(reloaded.planOverrides(for: a) == .init(napCount: 3, bedtimeMinute: 19 * 60 + 15))
-        #expect(reloaded.planOverrides(for: b) == .init(napCount: 1))
+        #expect(
+            reloaded.planOverrides(for: a, nightWindow: .default) == .init(napCount: 3, bedtimeMinute: 19 * 60 + 15))
+        #expect(reloaded.planOverrides(for: b, nightWindow: .default) == .init(napCount: 1))
         #expect(defaults.object(forKey: "babytabs-plan-naps-\(a.uuidString)") as? Int == 3)
         reloaded.setPlanOverrides(.auto, for: a)
         #expect(defaults.object(forKey: LocalProfileStore.planNapsKey(a)) == nil)
         #expect(defaults.object(forKey: LocalProfileStore.planBedtimeKey(a)) == nil)
-        #expect(LocalProfileStore(defaults: defaults).planOverrides(for: b) == .init(napCount: 1))
+        #expect(
+            LocalProfileStore(defaults: defaults).planOverrides(for: b, nightWindow: .default) == .init(napCount: 1))
     }
 
     @Test("garbage and out-of-range values read as Auto")
@@ -45,11 +47,24 @@ struct SleepPlanPreferenceTests {
         for (naps, bedtime) in [(0, 17 * 60 + 45), (5, 21 * 60 + 45), (-1, 19 * 60 + 7)] as [(Any, Any)] {
             defaults.set(naps, forKey: LocalProfileStore.planNapsKey(id))
             defaults.set(bedtime, forKey: LocalProfileStore.planBedtimeKey(id))
-            #expect(store.planOverrides(for: id) == .auto)
+            #expect(store.planOverrides(for: id, nightWindow: .default) == .auto)
         }
         defaults.set("two", forKey: LocalProfileStore.planNapsKey(id))
         defaults.set("19:00", forKey: LocalProfileStore.planBedtimeKey(id))
-        #expect(store.planOverrides(for: id) == .auto)
+        #expect(store.planOverrides(for: id, nightWindow: .default) == .auto)
+    }
+
+    /// SWF-114: a bedtime the baby's night window no longer allows reads as Auto, not a stray tag.
+    @Test("a bedtime outside the night window's range reads as Auto")
+    func bedtimeFollowsTheNightWindow() throws {
+        let (defaults, suite) = defaults()
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let id = UUID()
+        let store = LocalProfileStore(defaults: defaults)
+        store.setPlanOverrides(.init(bedtimeMinute: 22 * 60 + 30), for: id)
+        let late = try #require(NightWindow(startMinute: 23 * 60 + 30, endMinute: 8 * 60))
+        #expect(store.planOverrides(for: id, nightWindow: late).bedtimeMinute == 22 * 60 + 30)
+        #expect(store.planOverrides(for: id, nightWindow: .default) == .auto)
     }
 
     @Test("a change reschedules reminders")
@@ -88,7 +103,7 @@ struct SleepPlanPreferenceTests {
         await store.setPlanOverrides(.init(napCount: 2))
         #expect(store.planOverrides == .init(napCount: 2))
         #expect(store.sleepPrediction?.plannedNapsToday == 2)
-        #expect(env.profile.planOverrides(for: baby.id) == .init(napCount: 2))
+        #expect(env.profile.planOverrides(for: baby.id, nightWindow: .default) == .init(napCount: 2))
         #expect(changes == 1)
         // Compare previews Auto without changing the plan.
         #expect(store.previewPlan(.auto)?.plannedNapsToday == 3)
