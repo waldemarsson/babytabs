@@ -509,22 +509,6 @@
         }
       }
     },
-    "%lld members": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%lld members"
-          }
-        },
-        "sv": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%lld medlemmar"
-          }
-        }
-      }
-    },
     "%lld min": {
       "localizations": {
         "en": {
@@ -829,38 +813,6 @@
         }
       }
     },
-    "(you)": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "(you)"
-          }
-        },
-        "sv": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "(du)"
-          }
-        }
-      }
-    },
-    "+ Add weight": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "+ Add weight"
-          }
-        },
-        "sv": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "+ Lägg till vikt"
-          }
-        }
-      }
-    },
     "1 day of logs": {
       "localizations": {
         "en": {
@@ -1049,22 +1001,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "90 dagar"
-          }
-        }
-      }
-    },
-    "A household shares one baby timeline between caregivers.": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "A household shares one baby timeline between caregivers."
-          }
-        },
-        "sv": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Ett hushåll delar en gemensam tidslinje för barnet mellan vårdnadshavare."
           }
         }
       }
@@ -1341,22 +1277,6 @@
         }
       }
     },
-    "Admin": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Admin"
-          }
-        },
-        "sv": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Admin"
-          }
-        }
-      }
-    },
     "Already on this iPhone": {
       "localizations": {
         "en": {
@@ -1577,70 +1497,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "BabyTabs-hushåll"
-          }
-        }
-      }
-    },
-    "BabyTabs icon": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "BabyTabs icon"
-          }
-        },
-        "sv": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "BabyTabs-ikon"
-          }
-        }
-      }
-    },
-    "BabyTabs invite code": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "BabyTabs invite code"
-          }
-        },
-        "sv": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Inbjudningskod till BabyTabs"
-          }
-        }
-      }
-    },
-    "BabyTabs runs on your home network. If you're away from home, check that your VPN is connected.": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "BabyTabs runs on your home network. If you're away from home, check that your VPN is connected."
-          }
-        },
-        "sv": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "BabyTabs körs på ditt hemnätverk. Om du är borta hemifrån, kontrollera att din VPN är ansluten."
-          }
-        }
-      }
-    },
-    "Back": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Back"
-          }
-        },
-        "sv": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Tillbaka"
           }
         }
       }
@@ -2029,22 +1885,6 @@
         }
       }
     },
-    "Can't reach BabyTabs": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Can't reach BabyTabs"
-          }
-        },
-        "sv": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Når inte BabyTabs"
-          }
-        }
-      }
-    },
     "Cancel": {
       "localizations": {
         "en": {
@@ -2141,22 +1981,6 @@
         }
       }
     },
-    "Check your email": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Check your email"
-          }
-        },
-        "sv": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Kolla din e-post"
-          }
-        }
-      }
-    },
     "Checking iCloud…": {
       "localizations": {
         "en": {
@@ -2169,22 +1993,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Kontrollerar iCloud…"
-          }
-        }
-      }
-    },
-    "Checking…": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Checking…"
-          }
-        },
-        "sv": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Kontrollerar…"
           }
         }
       }
@@ -2217,22 +2025,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Välj barn"
-          }
-        }
-      }
-    },
-    "Code": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Code"
-          }
-        },
-        "sv": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Kod"
           }
         }
       }
@@ -2333,38 +2125,6 @@
         }
       }
     },
-    "Copied!": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Copied!"
-          }
-        },
-        "sv": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Kopierad!"
-          }
-        }
-      }
-    },
-    "Copy code": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Copy code"
-          }
-        },
-        "sv": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Kopiera kod"
-          }
-        }
-      }
-    },
     "Could not load the breastfeeding history.": {
       "localizations": {
         "en": {
@@ -2457,22 +2217,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Räknas till natten, inte som tupplur"
-          }
-        }
-      }
-    },
-    "Create a new household": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Create a new household"
-          }
-        },
-        "sv": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Skapa ett nytt hushåll"
           }
         }
       }
@@ -2585,22 +2329,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Radera den här händelsen?"
-          }
-        }
-      }
-    },
-    "Delete this household? This removes all babies and cannot be undone.": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Delete this household? This removes all babies and cannot be undone."
-          }
-        },
-        "sv": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Radera det här hushållet? Det tar bort alla barn och går inte att ångra."
           }
         }
       }
@@ -2941,22 +2669,6 @@
         }
       }
     },
-    "Email": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Email"
-          }
-        },
-        "sv": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "E-post"
-          }
-        }
-      }
-    },
     "Empty": {
       "localizations": {
         "en": {
@@ -3021,38 +2733,6 @@
         }
       }
     },
-    "Enter a code from your partner": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Enter a code from your partner"
-          }
-        },
-        "sv": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Ange en kod från din partner"
-          }
-        }
-      }
-    },
-    "Enter a valid email address.": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Enter a valid email address."
-          }
-        },
-        "sv": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Ange en giltig e-postadress."
-          }
-        }
-      }
-    },
     "Enter a weight between 200 and 30 000 g.": {
       "localizations": {
         "en": {
@@ -3081,22 +2761,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Ange en mängd över 0 ml."
-          }
-        }
-      }
-    },
-    "Enter the code your partner shared with you.": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Enter the code your partner shared with you."
-          }
-        },
-        "sv": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Ange koden som din partner delade med dig."
           }
         }
       }
@@ -3533,6 +3197,22 @@
         }
       }
     },
+    "Import a BabyTabs backup (JSON). Anything already here is kept.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Import a BabyTabs backup (JSON). Anything already here is kept."
+          }
+        },
+        "sv": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Importera en BabyTabs-säkerhetskopia (JSON). Det som redan finns här behålls."
+          }
+        }
+      }
+    },
     "Import backup": {
       "localizations": {
         "en": {
@@ -3593,86 +3273,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Bjud in fler"
-          }
-        }
-      }
-    },
-    "Invite code": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Invite code"
-          }
-        },
-        "sv": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Inbjudningskod"
-          }
-        }
-      }
-    },
-    "Invite your partner": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Invite your partner"
-          }
-        },
-        "sv": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Bjud in din partner"
-          }
-        }
-      }
-    },
-    "Join household": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Join household"
-          }
-        },
-        "sv": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Gå med i hushåll"
-          }
-        }
-      }
-    },
-    "Join with an invite code": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Join with an invite code"
-          }
-        },
-        "sv": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Gå med via inbjudningskod"
-          }
-        }
-      }
-    },
-    "Join your household": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Join your household"
-          }
-        },
-        "sv": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Gå med i ditt hushåll"
           }
         }
       }
@@ -3981,22 +3581,6 @@
         }
       }
     },
-    "Leave this household?": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Leave this household?"
-          }
-        },
-        "sv": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Lämna det här hushållet?"
-          }
-        }
-      }
-    },
     "Leave this shared household? It disappears from this iPhone. The babies and everything logged stay with the other caregivers.": {
       "localizations": {
         "en": {
@@ -4157,22 +3741,6 @@
         }
       }
     },
-    "Log out": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Log out"
-          }
-        },
-        "sv": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Logga ut"
-          }
-        }
-      }
-    },
     "Log past sleep": {
       "localizations": {
         "en": {
@@ -4317,22 +3885,6 @@
         }
       }
     },
-    "Members": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Members"
-          }
-        },
-        "sv": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Medlemmar"
-          }
-        }
-      }
-    },
     "Missed yesterday": {
       "localizations": {
         "en": {
@@ -4377,22 +3929,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Morgonuppvaknande"
-          }
-        }
-      }
-    },
-    "Moving from the BabyTabs server? Import the backup its export script wrote. Anything already here is kept.": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Moving from the BabyTabs server? Import the backup its export script wrote. Anything already here is kept."
-          }
-        },
-        "sv": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Flyttar du från BabyTabs-servern? Importera säkerhetskopian som exportskriptet skapade. Det som redan finns här behålls."
           }
         }
       }
@@ -4573,22 +4109,6 @@
         }
       }
     },
-    "New code sent. The previous one no longer works.": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "New code sent. The previous one no longer works."
-          }
-        },
-        "sv": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Ny kod skickad. Den föregående fungerar inte längre."
-          }
-        }
-      }
-    },
     "Newborn": {
       "localizations": {
         "en": {
@@ -4761,22 +4281,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Inga amningspass än"
-          }
-        }
-      }
-    },
-    "No household has that code. Check it and try again.": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "No household has that code. Check it and try again."
-          }
-        },
-        "sv": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Inget hushåll har den koden. Kontrollera den och försök igen."
           }
         }
       }
@@ -5085,22 +4589,6 @@
         }
       }
     },
-    "Only available when you're the sole member": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Only available when you're the sole member"
-          }
-        },
-        "sv": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Endast tillgängligt när du är enda medlemmen"
-          }
-        }
-      }
-    },
     "Only needed if your baby arrived early or late. Used to time development leaps.": {
       "localizations": {
         "en": {
@@ -5405,38 +4893,6 @@
         }
       }
     },
-    "Remove": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Remove"
-          }
-        },
-        "sv": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Ta bort"
-          }
-        }
-      }
-    },
-    "Remove %@ from this household?": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Remove %@ from this household?"
-          }
-        },
-        "sv": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Ta bort %@ från det här hushållet?"
-          }
-        }
-      }
-    },
     "Remove baby": {
       "localizations": {
         "en": {
@@ -5545,22 +5001,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Höger"
-          }
-        }
-      }
-    },
-    "Rotate code": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Rotate code"
-          }
-        },
-        "sv": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Byt kod"
           }
         }
       }
@@ -5693,38 +5133,6 @@
         }
       }
     },
-    "Send a new code": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Send a new code"
-          }
-        },
-        "sv": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Skicka en ny kod"
-          }
-        }
-      }
-    },
-    "Send code": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Send code"
-          }
-        },
-        "sv": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Skicka kod"
-          }
-        }
-      }
-    },
     "Set": {
       "localizations": {
         "en": {
@@ -5741,22 +5149,6 @@
         }
       }
     },
-    "Set up your household": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Set up your household"
-          }
-        },
-        "sv": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Skapa ert hushåll"
-          }
-        }
-      }
-    },
     "Settings": {
       "localizations": {
         "en": {
@@ -5769,38 +5161,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Inställningar"
-          }
-        }
-      }
-    },
-    "Share code": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Share code"
-          }
-        },
-        "sv": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Dela kod"
-          }
-        }
-      }
-    },
-    "Share this code so they can join %@'s timeline.": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Share this code so they can join %@'s timeline."
-          }
-        },
-        "sv": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Dela den här koden så att de kan gå med i %@s tidslinje."
           }
         }
       }
@@ -5901,38 +5261,6 @@
         }
       }
     },
-    "Sign in": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Sign in"
-          }
-        },
-        "sv": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Logga in"
-          }
-        }
-      }
-    },
-    "Sign in to BabyTabs": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Sign in to BabyTabs"
-          }
-        },
-        "sv": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Logga in på BabyTabs"
-          }
-        }
-      }
-    },
     "Sign in to iCloud to sync & share": {
       "localizations": {
         "en": {
@@ -5945,22 +5273,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Logga in på iCloud för att synka och dela"
-          }
-        }
-      }
-    },
-    "Skip for now": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Skip for now"
-          }
-        },
-        "sv": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Hoppa över"
           }
         }
       }
@@ -6173,22 +5485,6 @@
         }
       }
     },
-    "Something went wrong (%lld)": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Something went wrong (%lld)"
-          }
-        },
-        "sv": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Något gick fel (%lld)"
-          }
-        }
-      }
-    },
     "Sound output": {
       "localizations": {
         "en": {
@@ -6329,22 +5625,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Starttiden kan inte vara före födelsedatumet."
-          }
-        }
-      }
-    },
-    "Start tracking for your baby": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Start tracking for your baby"
-          }
-        },
-        "sv": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Börja spåra för ditt barn"
           }
         }
       }
@@ -6617,22 +5897,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Önskad läggtid"
-          }
-        }
-      }
-    },
-    "That code is invalid or has expired. Request a new one if it has been a while.": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "That code is invalid or has expired. Request a new one if it has been a while."
-          }
-        },
-        "sv": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Koden är ogiltig eller har gått ut. Begär en ny om det var ett tag sedan."
           }
         }
       }
@@ -7005,38 +6269,6 @@
         }
       }
     },
-    "Too many attempts. Wait a minute, then try again.": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Too many attempts. Wait a minute, then try again."
-          }
-        },
-        "sv": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "För många försök. Vänta en minut och försök sedan igen."
-          }
-        }
-      }
-    },
-    "Too many code requests. Wait a few minutes, then try again.": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Too many code requests. Wait a few minutes, then try again."
-          }
-        },
-        "sv": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "För många kodförfrågningar. Vänta några minuter och försök sedan igen."
-          }
-        }
-      }
-    },
     "Total %@": {
       "localizations": {
         "en": {
@@ -7165,22 +6397,6 @@
         }
       }
     },
-    "Use a different email": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Use a different email"
-          }
-        },
-        "sv": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Använd en annan e-postadress"
-          }
-        }
-      }
-    },
     "Use this": {
       "localizations": {
         "en": {
@@ -7193,22 +6409,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Använd den här"
-          }
-        }
-      }
-    },
-    "Verified": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Verified"
-          }
-        },
-        "sv": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Verifierad"
           }
         }
       }
@@ -7385,54 +6585,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Varna om dosen är sen"
-          }
-        }
-      }
-    },
-    "We couldn't send the code right now. Try again in a moment.": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "We couldn't send the code right now. Try again in a moment."
-          }
-        },
-        "sv": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Vi kunde inte skicka koden just nu. Försök igen om en stund."
-          }
-        }
-      }
-    },
-    "We sent a 6-digit code to %@. Enter it below to sign in.": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "We sent a 6-digit code to %@. Enter it below to sign in."
-          }
-        },
-        "sv": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Vi skickade en sexsiffrig kod till %@. Ange den nedan för att logga in."
-          }
-        }
-      }
-    },
-    "We'll email you a code — no password needed.": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "We'll email you a code — no password needed."
-          }
-        },
-        "sv": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Vi mejlar dig en kod – inget lösenord behövs."
           }
         }
       }
@@ -7705,38 +6857,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Du har inte längre åtkomst till det delade hushållet."
-          }
-        }
-      }
-    },
-    "You're offline. Reconnect to start or stop timers.": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "You're offline. Reconnect to start or stop timers."
-          }
-        },
-        "sv": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Du är offline. Återanslut för att starta eller stoppa timers."
-          }
-        }
-      }
-    },
-    "You're the only member — delete the household instead of leaving.": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "You're the only member — delete the household instead of leaving."
-          }
-        },
-        "sv": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Du är enda medlemmen – radera hushållet istället för att lämna det."
           }
         }
       }
@@ -9613,22 +8733,6 @@
         }
       }
     },
-    "development.title": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Development"
-          }
-        },
-        "sv": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Utveckling"
-          }
-        }
-      }
-    },
     "development.weekLabel %lld": {
       "localizations": {
         "en": {
@@ -10809,38 +9913,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "vaknar ~%@"
-          }
-        }
-      }
-    },
-    "you@email.com": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "you@email.com"
-          }
-        },
-        "sv": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "du@epost.se"
-          }
-        }
-      }
-    },
-    "your baby": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "your baby"
-          }
-        },
-        "sv": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "ditt barn"
           }
         }
       }

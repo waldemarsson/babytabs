@@ -40,14 +40,13 @@ struct StringCatalogTests {
     @Test(arguments: [
         ("en", "Try again", "Try again"),
         ("sv", "Try again", "Försök igen"),
-        ("en", "Can't reach BabyTabs", "Can't reach BabyTabs"),
-        ("sv", "Can't reach BabyTabs", "Når inte BabyTabs"),
-        ("en", "Send code", "Send code"),
-        ("sv", "Send code", "Skicka kod"),
-        ("sv", "Enter a valid email address.", "Ange en giltig e-postadress."),
         (
-            "sv", "No household has that code. Check it and try again.",
-            "Inget hushåll har den koden. Kontrollera den och försök igen."
+            "en", "Import a BabyTabs backup (JSON). Anything already here is kept.",
+            "Import a BabyTabs backup (JSON). Anything already here is kept."
+        ),
+        (
+            "sv", "Import a BabyTabs backup (JSON). Anything already here is kept.",
+            "Importera en BabyTabs-säkerhetskopia (JSON). Det som redan finns här behålls."
         ),
         ("sv", "Something went wrong", "Något gick fel"),
         ("sv", "Language", "Språk"),
