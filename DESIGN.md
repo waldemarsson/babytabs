@@ -39,8 +39,8 @@ All tokens are in `BabyTabs/Theme/Theme.swift`, which imports only SwiftUI so th
 | Diaper | `diaper` | `#61c4c2` | custom `diaper.symbolset` |
 | Vitamin D | `vitaminD` | `#e885a8` | `sun.max` |
 
-**Ultra-Dim** (`UltraDim`, `Palette.swift:5-10`): `amber #e0a060` (also @60% and @35%), `fill #0f0d0a`, `bg` pure black. In this mode every kind tint becomes `amberDim`.
-**`Palette`** (`\.palette`, `Palette.swift:14-52`) switches between `.standard` and `.ultraDim`. Only Today, the sleep sheets (running, past) and Sounds read it. Every other screen reads `Theme.Colors` directly.
+**Ultra-Dim** (`UltraDim`, `Palette.swift`): `amber #e0a060` (also `amberDim` @70% and `amberFaint` @35%), `amberDeep #7a532c` (the second tone of a pair, 3:1 from `amber`), `fill #0f0d0a`, `fillElevated #1a1510` (nested in a `fill` card), `bg` pure black. In this mode every kind tint becomes `amberDim`; two-tone pairs (night vs nap, pee vs poop) use `amberDeep` vs `amber`. `amberDim` text and black-on-`amberDim` buttons measure ≥ 4.7:1 (WCAG AA, `BabyTabsTests/PaletteTests.swift`).
+**`Palette`** (`\.palette`, `Palette.swift`) switches between `.standard` and `.ultraDim` and covers the whole app: Today, every sheet and pushed screen, onboarding and storage recovery (SWF-115). Screens read colors only from it (`tint(kind)`, `badge(kind)`, `surfaceNested`, `onSage`, `peach`, `sleepNight`/`sleepNap`, `diaperPee`/`diaperPoop`); only `EventKind.tint`, `AvatarColor.color`, widgets, Live Activities and the Debug widget gallery read `Theme.Colors`. Pushed screens set their title with `.paletteNavigationTitle(_:)`, which in Ultra-Dim draws an inline amber title on a black bar. System controls (date picker internals, segmented picker, share sheet, file importer, alerts, menus) stay system dark with `.tint`.
 
 ### Type: `Theme.Fonts` (`Theme.swift:44-62`)
 SF Pro on system text styles, so Dynamic Type works.
@@ -129,15 +129,10 @@ Only one sheet is open at a time (`TodayView.swift:140-157`). Live Activity and 
 
 ## 6. Known UX debt (all evidenced)
 
-- **Ultra-Dim covers only part of a night session**: Feed, Bottle, Diaper, Edit event, Sleep plan and every pushed screen stay on the bright standard palette (`Screens/TodayView.swift:107`, `130`; "spec D1"). A 3 a.m. diaper or feed log flashes the normal theme.
 - **Stale copy**: about 41 non-interpolated catalog keys from the retired server/PWA are not referenced in Swift ("Sign in to BabyTabs", "Rotate code", "BabyTabs runs on your home network…"). This was found by heuristic `rg`, so verify before deleting. Settings › Household still shows "Moving from the BabyTabs server?…" (`Screens/SettingsViews.swift:281`).
 - **No motion language**: there are no animation tokens. The one animation checks Reduce Motion (§2).
 - **Leftover iPad config**: the app is iPhone-only, but iPad orientation keys remain in `project.pbxproj`. iPhone landscape is allowed but has not been designed for.
 - **Default language is `sv`** regardless of device locale; English-speaking first-time users see Swedish until they pick in onboarding (`Core/LanguageSetting.swift`).
-
-## Decided, not yet built (owner, 2026-12-20)
-- Ultra-Dim covers every screen (SWF-115).
-Each implementing PR updates §2 and §6 above and deletes its line here.
 
 ## Related
 - `docs/architecture.md` covers the modules and domain rules. `AGENTS.md` covers the test charter and SwiftUI gotchas: `clearRow`, custom symbols, `\.palette`.
