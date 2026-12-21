@@ -3005,6 +3005,22 @@
         }
       }
     },
+    "Ends": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ends"
+          }
+        },
+        "sv": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Slutar"
+          }
+        }
+      }
+    },
     "Enter a code from your partner": {
       "localizations": {
         "en": {
@@ -3273,6 +3289,38 @@
           "stringUnit": {
             "state": "translated",
             "value": "Följ enhetens tidszon"
+          }
+        }
+      }
+    },
+    "Follows %@'s night window": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Follows %@'s night window"
+          }
+        },
+        "sv": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Följer nattfönstret för %@"
+          }
+        }
+      }
+    },
+    "Follows the night window": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Follows the night window"
+          }
+        },
+        "sv": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Följer nattfönstret"
           }
         }
       }
@@ -4685,6 +4733,22 @@
         }
       }
     },
+    "Night window": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Night window"
+          }
+        },
+        "sv": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nattfönster"
+          }
+        }
+      }
+    },
     "No breastfeeding sessions yet": {
       "localizations": {
         "en": {
@@ -5069,6 +5133,22 @@
         }
       }
     },
+    "Own times on this iPhone": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Own times on this iPhone"
+          }
+        },
+        "sv": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Egna tider på den här iPhonen"
+          }
+        }
+      }
+    },
     "Past typical window": {
       "localizations": {
         "en": {
@@ -5417,6 +5497,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "Ta bort det här barnet? Det går inte att ångra."
+          }
+        }
+      }
+    },
+    "Reset to default (22:00–06:00)": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Reset to default (22:00–06:00)"
+          }
+        },
+        "sv": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Återställ till standard (22:00–06:00)"
           }
         }
       }
@@ -5949,6 +6045,22 @@
         }
       }
     },
+    "Sleep that overlaps these hours counts as night. Shared with everyone in the household; earlier sleeps not marked by hand follow the new times.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sleep that overlaps these hours counts as night. Shared with everyone in the household; earlier sleeps not marked by hand follow the new times."
+          }
+        },
+        "sv": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sömn som överlappar de här tiderna räknas som natt. Delas med alla i hushållet; tidigare sömn som inte markerats för hand följer de nya tiderna."
+          }
+        }
+      }
+    },
     "Sleeps": {
       "localizations": {
         "en": {
@@ -6297,6 +6409,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "Startade för 10 min sedan"
+          }
+        }
+      }
+    },
+    "Starts": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Starts"
+          }
+        },
+        "sv": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Börjar"
           }
         }
       }

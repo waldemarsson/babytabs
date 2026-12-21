@@ -34,6 +34,16 @@ public struct NightWindow: Equatable, Hashable, Sendable {
         return NightWindow(startMinute: startMinute, endMinute: endMinute) ?? .default
     }
 
+    /// The 15-minute starts the Settings picker offers with this end, so the length stays 4–16 h.
+    public func startOptions() -> [Int] {
+        Self.startRange.filter { $0 % Self.step == 0 && NightWindow(startMinute: $0, endMinute: endMinute) != nil }
+    }
+
+    /// The 15-minute ends the Settings picker offers with this start.
+    public func endOptions() -> [Int] {
+        Self.endRange.filter { $0 % Self.step == 0 && NightWindow(startMinute: startMinute, endMinute: $0) != nil }
+    }
+
     /// Whether a minute of the day (0..<1440) falls inside the window.
     public func contains(minute: Double) -> Bool {
         minute >= Double(startMinute) || minute < Double(endMinute)

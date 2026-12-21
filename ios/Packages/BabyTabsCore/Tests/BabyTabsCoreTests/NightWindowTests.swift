@@ -31,6 +31,18 @@ private let zone = AppTimeZone.defaultZone
         #expect(NightWindow.resolve(startMinute: start, endMinute: end) == .default)
     }
 
+    /// The pickers only offer pairs that pass validation, on the 15-minute grid.
+    @Test func pickerOptionsKeepTheWindowValid() throws {
+        #expect(NightWindow.default.startOptions().first == 17 * 60)
+        #expect(NightWindow.default.startOptions().last == 23 * 60 + 45)
+        #expect(NightWindow.default.endOptions() == Array(stride(from: 3 * 60, through: 11 * 60, by: 15)))
+        let late = try #require(NightWindow(startMinute: 23 * 60 + 45, endMinute: 9 * 60))
+        #expect(late.endOptions().first == 3 * 60 + 45)  // 4 h
+        let earliest = try #require(NightWindow(startMinute: 17 * 60, endMinute: 6 * 60))
+        #expect(earliest.endOptions().last == 9 * 60)  // 16 h
+        #expect(early.startOptions().allSatisfy { $0 % 15 == 0 })
+    }
+
     @Test func aValidPairResolvesToItself() {
         #expect(NightWindow.resolve(startMinute: 19 * 60, endMinute: 8 * 60) == early)
     }
