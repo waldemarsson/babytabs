@@ -454,3 +454,129 @@ struct CloudSyncConflictTests {
         #expect(!cloud.hasZone(try peer.activeHousehold().zoneName))
     }
 }
+
+/// SWF-113 AC4: a fetch that arrives in many batches refreshes the screen once.
+@MainActor
+struct CloudSyncCoalescingTests {
+    /// Sam is synced; Alex then logs `count` diapers and uploads them.
+    private func pairWithNewDiapers(_ count: Int) async throws -> (a: SyncPeer, b: SyncPeer, baby: Baby) {
+        let (_, a, b, baby) = try await sharedPair()
+        await b.sync()
+        for _ in 0..<count {
+            a.advance(60)
+            _ = try a.store.logDiaper(babyId: baby.id, pee: true, poop: false, size: .small)
+        }
+        await a.sync()
+        return (a, b, baby)
+    }
+
+    private func diapers(_ peer: SyncPeer, _ baby: Baby) throws -> Int {
+        try peer.store.today(babyId: baby.id, date: "2026-07-15").diaperCounts.pee
+    }
+
+    @Test func aMultiBatchSyncAnnouncesOnce() async throws {
+        let (_, b, baby) = try await pairWithNewDiapers(5)
+        b.sharedTransport.fetchBatchSize = 1
+        let before = b.remoteChanges
+        let batchesBefore = b.sharedTransport.fetchedBatches
+
+        await b.manager.syncNow()
+
+        #expect(b.sharedTransport.fetchedBatches - batchesBefore == 5, "the fetch really came in batches")
+        #expect(try diapers(b, baby) == 5, "every batch was applied")
+        #expect(b.remoteChanges - before == 1)
+    }
+
+    @Test func anEngineFetchCycleOutsideSyncNowAnnouncesOnce() async throws {
+        // A push-triggered fetch: CKSyncEngine runs it on its own, bracketed by will/didFetchChanges.
+        let (_, b, baby) = try await pairWithNewDiapers(4)
+        b.sharedTransport.fetchBatchSize = 2
+        let before = b.remoteChanges
+        let batchesBefore = b.sharedTransport.fetchedBatches
+
+        try await b.sharedTransport.fetchChanges()
+
+        #expect(b.sharedTransport.fetchedBatches - batchesBefore == 2)
+        #expect(try diapers(b, baby) == 4)
+        #expect(b.remoteChanges - before == 1)
+    }
+
+    @Test func aMultiBatchSyncBumpsSyncGenerationOnce() async throws {
+        let (_, b, baby) = try await pairWithNewDiapers(5)
+        let session = AppSession(store: b.env.store, profile: b.env.profile, sync: b.manager)
+        b.sharedTransport.fetchBatchSize = 1
+        let before = session.syncGeneration
+
+        await b.manager.syncNow()
+
+        #expect(try diapers(b, baby) == 5)
+        // Today reloads once per `syncGeneration` change.
+        #expect(session.syncGeneration - before == 1)
+    }
+
+    @Test func anEmptyFetchAnnouncesNothing() async throws {
+        let (_, _, b, _) = try await sharedPair()
+        await b.sync()
+        let before = b.remoteChanges
+
+        await b.manager.syncNow()
+        try await b.sharedTransport.fetchChanges()
+
+        #expect(b.remoteChanges == before)
+    }
+
+    @Test func aFetchFailingMidwayStillAnnouncesWhatLanded() async throws {
+        let (_, b, baby) = try await pairWithNewDiapers(4)
+        b.sharedTransport.fetchBatchSize = 1
+        b.sharedTransport.failFetchAfterBatches = 2
+        let before = b.remoteChanges
+
+        await #expect(throws: CKError.self) { try await b.sharedTransport.fetchChanges() }
+
+        #expect(try diapers(b, baby) == 2, "the batches before the failure were saved")
+        #expect(b.remoteChanges - before == 1)
+    }
+
+    @Test func acceptingAShareAnnouncesOnce() async throws {
+        let cloud = InMemoryCloud()
+        let now = instant("2026-07-15T08:00:00Z")
+        let a = try await SyncPeer("Alex", cloud: cloud, now: now)
+        let baby = try a.env.seedBaby(name: "Test Baby", birthDate: "2026-06-01")
+        for _ in 0..<3 { _ = try a.store.logDiaper(babyId: baby.id, pee: true, poop: false, size: .small) }
+        await a.sync()
+        let household = try a.activeHousehold()
+        let b = try await SyncPeer("Sam", cloud: cloud, now: now)
+        b.sharedTransport.fetchBatchSize = 1
+        cloud.share(zone: household.zoneName, with: "Sam")
+        let before = b.remoteChanges
+
+        await b.manager.handleAcceptedShare(zoneID: CloudRecordMapper.zoneID(for: household))
+
+        #expect(b.sharedTransport.fetchedBatches > 1)
+        #expect(try b.store.household()?.id == a.store.household()?.id)
+        #expect(b.remoteChanges - before == 1, "the fetch and the household switch reload together")
+    }
+
+    @Test func aChangeOutsideAnyCycleAnnouncesAtOnce() async throws {
+        let (_, _, b, _) = try await sharedPair()
+        let before = b.remoteChanges
+
+        b.manager.leaveSharedHousehold()
+
+        #expect(b.remoteChanges - before == 1)
+    }
+
+    @Test func overlappingScopesAnnounceOnceTheLastOneEnds() async throws {
+        let (_, _, b, _) = try await sharedPair()
+        let before = b.remoteChanges
+
+        b.manager.willFetchChanges(scope: .private)
+        b.manager.willFetchChanges(scope: .shared)
+        b.manager.leaveSharedHousehold()
+        #expect(b.remoteChanges == before)
+        b.manager.didFinishFetchChanges(scope: .shared)
+        #expect(b.remoteChanges == before, "the private fetch is still running")
+        b.manager.didFinishFetchChanges(scope: .private)
+        #expect(b.remoteChanges - before == 1)
+    }
+}

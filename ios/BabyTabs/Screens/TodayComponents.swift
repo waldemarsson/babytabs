@@ -196,11 +196,15 @@ private struct StatusListRow: View {
 /// The day's rows, newest first, on C′'s rail: time, the kind's colored dot, what happened (and
 /// until when), who logged it. Close sleeps are grouped (tap to expand); sessions crossing
 /// midnight say so on their second line.
-struct TimelineList: View {
+/// `Equatable` so Today's minute ticks skip it when its rows are unchanged; the closures are
+/// rebuilt every render but always do the same thing, so they are left out of `==`.
+struct TimelineList: View, Equatable {
     let events: [TimelineEvent]
     @Environment(\.palette) private var palette
     /// The Stockholm date the list was fetched for.
     let date: String
+    /// The Stockholm date it is now.
+    let today: String
     let isToday: Bool
     let format: TodayFormat
     /// A running sleep's or breastfeed's row opens its drawer.
@@ -361,7 +365,12 @@ struct TimelineList: View {
     }
 
     private var isNextDayToday: Bool {
-        (try? AppTimeZone.nextDateString(date)) == AppTimeZone.appDateString(at: Date())
+        (try? AppTimeZone.nextDateString(date)) == today
+    }
+
+    nonisolated static func == (lhs: TimelineList, rhs: TimelineList) -> Bool {
+        lhs.events == rhs.events && lhs.date == rhs.date && lhs.today == rhs.today && lhs.isToday == rhs.isToday
+            && lhs.format.language == rhs.format.language
     }
 }
 

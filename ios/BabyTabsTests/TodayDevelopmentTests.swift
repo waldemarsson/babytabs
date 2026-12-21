@@ -64,4 +64,63 @@ struct TodayDevelopmentTests {
         await store.loadDevelopment()
         #expect(store.developmentCard(today: today) == nil)
     }
+
+    @Test func repeatedReadsReuseTheCachedCard() async throws {
+        let env = try LocalTestEnv(now: { clockNow })
+        _ = try env.seedBaby(name: "Elsa", birthDate: "2026-06-30", dueDate: "2026-07-07")
+        let store = TodayStore(session: env.session, defaults: env.defaults, clock: { clockNow })
+        await store.start()
+        await store.loadDevelopment()
+
+        let first = store.developmentCard(today: today)
+        for _ in 0..<5 { #expect(store.developmentCard(today: today) == first) }
+        #expect(store.developmentCardComputations == 1)
+    }
+
+    @Test func everyInputInvalidatesTheCache() async throws {
+        let now = Mutex(clockNow)
+        let env = try LocalTestEnv(now: { now.withLock { $0 } })
+        let elsa = try env.seedBaby(name: "Elsa", birthDate: "2026-06-30", dueDate: "2026-07-07")
+        now.withLock { $0 = $0.addingTimeInterval(1) }
+        let maja = try env.seedBaby(name: "Maja", birthDate: "2026-07-20")
+        let store = TodayStore(session: env.session, defaults: env.defaults, clock: { clockNow })
+        await store.start()
+        await store.loadDevelopment()
+
+        // Maja (newest): day 10, no marks yet.
+        #expect(store.developmentCard(today: today)?.note?.note.key == "week1")
+        #expect(store.developmentCardComputations == 1)
+
+        // Marks: loadDevelopment() reads a new mark.
+        _ = try env.store.setLeapMark(babyId: maja.id, leapNumber: 7, mark: .inProgress)
+        await store.loadDevelopment()
+        #expect(store.developmentCard(today: today)?.leap?.number == 7)
+        #expect(store.developmentCardComputations == 2)
+
+        // Today rolls over.
+        #expect(store.developmentCard(today: "2026-08-20")?.note?.note.key == "week4")
+        #expect(store.developmentCardComputations == 3)
+
+        // Baby switch.
+        await store.selectBaby(elsa.id)
+        await store.loadDevelopment()
+        #expect(store.developmentCard(today: today)?.note?.note.key == "week3")
+        #expect(store.developmentCardComputations == 4)
+
+        // Birth date edit (after the refresh re-reads the household).
+        try env.store.updateBaby(
+            id: elsa.id, name: "Elsa", birthDate: "2026-06-23", dueDate: nil, avatarColor: elsa.avatarColor)
+        await store.refresh()
+        await store.loadDevelopment()
+        #expect(store.developmentCard(today: today)?.note?.note.key == "week5")
+        #expect(store.developmentCardComputations == 5)
+
+        // Tracking switched off.
+        var prefs = HouseholdPreferences.default
+        prefs.trackDevelopment = false
+        _ = try env.store.updatePreferences(prefs)
+        await store.refresh()
+        #expect(store.developmentCard(today: today) == nil)
+        #expect(store.developmentCardComputations == 6)
+    }
 }
