@@ -67,12 +67,13 @@ struct NameView: View {
 /// A single call to action pinned above the keyboard or the bottom edge.
 struct BottomAction<Content: View>: View {
     @ViewBuilder let content: Content
+    @Environment(\.palette) private var palette
 
     var body: some View {
         content
             .padding(.horizontal, Theme.Spacing.screenHorizontal)
             .padding(.top, 8)
             .padding(.bottom, 12)
-            .background(Theme.Colors.bg)
+            .background(palette.bg)
     }
 }

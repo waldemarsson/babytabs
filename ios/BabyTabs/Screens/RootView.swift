@@ -5,15 +5,16 @@ import SwiftUI
 struct RootView: View {
     let session: AppSession
     let language: LanguageSetting
+    @Environment(\.palette) private var palette
 
     var body: some View {
         Group {
             switch session.screen {
             case .launching:
                 ProgressView()
-                    .tint(Theme.Colors.sage)
+                    .tint(palette.sage)
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
-                    .background(Theme.Colors.bg)
+                    .background(palette.bg)
             case .name: NameView(session: session, language: language)
             case .addBaby: AddBabyView(session: session)
             case .home: TodayView(session: session)

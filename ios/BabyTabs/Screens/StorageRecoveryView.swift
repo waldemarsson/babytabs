@@ -6,46 +6,47 @@ struct StorageRecoveryView: View {
     let failure: StorageOpenError
     let retryCount: Int
     let onRetry: () -> Void
+    @Environment(\.palette) private var palette
 
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 16) {
                 Image(systemName: "externaldrive.badge.exclamationmark")
                     .font(.title)
-                    .foregroundStyle(Theme.Colors.warning)
+                    .foregroundStyle(palette.warning)
                     .frame(width: 64, height: 64)
-                    .background(Theme.Colors.warningBg, in: .circle)
+                    .background(palette.warningBg, in: .circle)
                     .accessibilityHidden(true)
                 Text("Couldn’t open local storage")
                     .font(Theme.Fonts.screenTitle)
-                    .foregroundStyle(Theme.Colors.textPrimary)
+                    .foregroundStyle(palette.textPrimary)
                     .accessibilityAddTraits(.isHeader)
                     .accessibilityIdentifier("storageRecoveryTitle")
                 Text("BabyTabs couldn’t open the data stored on this iPhone. Nothing was deleted.")
                     .font(Theme.Fonts.body)
-                    .foregroundStyle(Theme.Colors.textPrimary)
+                    .foregroundStyle(palette.textPrimary)
                     .accessibilityIdentifier("storageRecoveryBody")
                 Text(hint)
                     .font(Theme.Fonts.secondary)
-                    .foregroundStyle(Theme.Colors.textSecondary)
+                    .foregroundStyle(palette.textSecondary)
                     .accessibilityIdentifier("storageRecoveryHint")
                 VStack(alignment: .leading, spacing: 6) {
                     Text("Error details")
                         .font(Theme.Fonts.secondary)
-                        .foregroundStyle(Theme.Colors.textPrimary)
+                        .foregroundStyle(palette.textPrimary)
                     Text(verbatim: failure.diagnosticCode)
                         .font(Theme.Fonts.caption.monospaced())
-                        .foregroundStyle(Theme.Colors.textSecondary)
+                        .foregroundStyle(palette.textSecondary)
                         .textSelection(.enabled)
                         .accessibilityIdentifier("storageRecoveryErrorCode")
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .padding()
-                .background(Theme.Colors.surface, in: .rect(cornerRadius: Theme.Radius.field))
+                .background(palette.surface, in: .rect(cornerRadius: Theme.Radius.field))
                 if retryCount > 0 {
                     Text("Still couldn’t open local storage.")
                         .font(Theme.Fonts.secondary)
-                        .foregroundStyle(Theme.Colors.danger)
+                        .foregroundStyle(palette.danger)
                         .accessibilityIdentifier("storageRecoveryRetryFailed")
                 }
             }
@@ -53,7 +54,7 @@ struct StorageRecoveryView: View {
             .padding(.top, 48)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .background(Theme.Colors.bg)
+        .background(palette.bg)
         .safeAreaInset(edge: .bottom) {
             BottomAction {
                 Button("Try again", action: onRetry)

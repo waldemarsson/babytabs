@@ -48,10 +48,12 @@ struct TodayView: View {
     }
 
     /// Ultra-Dim when the per-iPhone setting says so at `now` (re-read every second and on
-    /// foreground); only Today and its sleep sheets read it (spec D1). Its schedule follows the selected
-    /// baby's night window unless this iPhone set its own (SWF-114).
+    /// foreground), for every sheet and pushed screen (SWF-115). Its schedule follows the selected
+    /// baby's night window unless this iPhone set its own (SWF-114); the session's copy of the baby
+    /// moves as soon as Settings saves a new window.
     private var palette: Palette {
-        session.profile.nightMode.isActive(at: now, window: store.nightWindow) ? .ultraDim : .standard
+        let window = session.household?.babies.first { $0.id == store.selectedBabyId }?.nightWindow
+        return Palette.current(session.profile.nightMode, at: now, window: window ?? store.nightWindow)
     }
 
     private var format: TodayFormat {
@@ -86,11 +88,12 @@ struct TodayView: View {
             .toolbar(.hidden, for: .navigationBar)
             // The scroll content ends above the bar, so the last row is never under it.
             .safeAreaInset(edge: .bottom) { quickActions }
-            .environment(\.palette, palette)
             .navigationDestination(for: TodayDestination.self) { destination in
-                destinationView(destination).environment(\.palette, .standard)
+                destinationView(destination)
             }
         }
+        .environment(\.palette, palette)
+        .tint(palette.sage)
         .sheet(item: $sheet) { sheet in
             Group {
                 switch sheet {
@@ -104,13 +107,13 @@ struct TodayView: View {
                 }
             }
             .fittedSheet()
-            // Ultra-Dim reaches the two sleep sheets and Sounds only (spec D1, SWF-74).
-            .environment(\.palette, [.sleep, .pastSleep, .sounds].contains(sheet) ? palette : .standard)
+            .environment(\.palette, palette)
             .accessibilityElement(children: .contain)
             .accessibilityIdentifier(sheet.accessibilityId)
         }
         .sheet(item: $editing) { draft in
             EditEventSheet(store: store, draft: draft, format: format)
+                .environment(\.palette, palette)
         }
         .sheet(isPresented: $showingSleepPlan) {
             if let prediction = store.sleepPrediction {
@@ -128,7 +131,8 @@ struct TodayView: View {
                 // Taller than the screen with the day card and controls (SWF-72): it scrolls.
                 .presentationDetents([.large])
                 .presentationDragIndicator(.visible)
-                .presentationBackground(Theme.Colors.bg)
+                .presentationBackground(palette.bg)
+                .environment(\.palette, palette)
             }
         }
         .deleteConfirmation(
@@ -579,7 +583,7 @@ private struct DaySwitcher: View {
             .datePickerStyle(.graphical)
             .labelsHidden()
             .environment(\.timeZone, zone)
-            .tint(palette.isDim ? UltraDim.amber : Theme.Colors.sage)
+            .tint(palette.isDim ? UltraDim.amber : palette.sage)
             .padding(12)
             .frame(width: 340)
             .presentationCompactAdaptation(.popover)
