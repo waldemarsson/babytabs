@@ -69,6 +69,7 @@ struct BabyFormFields: View {
     @Binding var birthDate: String
     @Binding var dueDate: String?
     @Binding var avatarColor: AvatarColor
+    @Environment(\.palette) private var palette
 
     var body: some View {
         avatar.clearRow()
@@ -92,6 +93,7 @@ struct BabyFormFields: View {
                 )
                 .accessibilityIdentifier("dueDatePicker")
                 Button("Remove due date", role: .destructive) { dueDate = nil }
+                    .foregroundStyle(palette.danger)
                     .accessibilityIdentifier("removeDueDateButton")
             } else {
                 // Seeded from the birth date: a due date is always near it.
@@ -123,9 +125,9 @@ struct BabyFormFields: View {
     private var avatar: some View {
         Text(verbatim: name.trimmingCharacters(in: .whitespaces).first.map { String($0).uppercased() } ?? "?")
             .font(.title.weight(.heavy))
-            .foregroundStyle(Theme.Colors.bg)
+            .foregroundStyle(palette.bg)
             .frame(width: 68, height: 68)
-            .background(avatarColor.color, in: .circle)
+            .background(palette.isDim ? palette.sage : avatarColor.color, in: .circle)
             .frame(maxWidth: .infinity)
             .accessibilityHidden(true)
     }
@@ -137,12 +139,15 @@ struct BabyFormFields: View {
                     avatarColor = color
                 } label: {
                     Circle()
-                        .fill(color.color)
+                        // Ultra-Dim keeps the four colors apart, dimmed, with an amber ring for the pick.
+                        .fill(color.color.opacity(palette.isDim ? 0.4 : 1))
                         .frame(width: 34, height: 34)
                         .padding(3)
                         .overlay(
                             Circle().strokeBorder(
-                                avatarColor == color ? color.color.opacity(0.45) : .clear, lineWidth: 3))
+                                avatarColor == color
+                                    ? (palette.isDim ? UltraDim.amber : color.color.opacity(0.45)) : .clear,
+                                lineWidth: 3))
                 }
                 // Borderless: each swatch takes its own tap, not the whole row.
                 .buttonStyle(.borderless)
@@ -171,7 +176,7 @@ struct BabyFormFields: View {
 
     private func fieldError(_ message: LocalizedStringKey) -> some View {
         Text(message)
-            .foregroundStyle(Theme.Colors.danger)
+            .foregroundStyle(palette.danger)
             .accessibilityIdentifier("fieldError")
     }
 

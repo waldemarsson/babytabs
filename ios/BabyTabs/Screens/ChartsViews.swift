@@ -8,6 +8,7 @@ import SwiftUI
 // Swift Charts' automatic ones, so the chart matches the PWA's for the same data.
 
 struct ChartsView: View {
+    @Environment(\.palette) private var palette
     let store: TodayStore
     let format: TodayFormat
     let baby: Baby
@@ -34,7 +35,7 @@ struct ChartsView: View {
                 case .breastfeeding:
                     HistoryCard(
                         model: model, tab: .breastfeeding, format: format, title: "Breastfeeding (Charts)",
-                        tint: EventKind.breastfeed.tint,
+                        tint: palette.tint(.breastfeed),
                         chartLabel: "Breastfeeding minutes per day", error: "Could not load the breastfeeding history.",
                         emptyTitle: "No breastfeeding sessions yet",
                         emptySubtitle: "Completed sessions in this range will show up here as a daily chart.",
@@ -47,8 +48,8 @@ struct ChartsView: View {
             .padding(.top, 8)
             .padding(.bottom, 40)
         }
-        .background(Theme.Colors.bg)
-        .navigationTitle(Text("Trends"))
+        .background(palette.bg)
+        .paletteNavigationTitle(Text("Trends"))
         .toolbar {
             if model.tab == .weight {
                 ToolbarItem(placement: .topBarTrailing) {
@@ -61,12 +62,14 @@ struct ChartsView: View {
         .sheet(isPresented: $loggingWeight, onDismiss: { Task { await model.loadWeights() } }) {
             LogWeightView(store: store, format: format, baby: baby)
                 .fittedSheet()
+                .environment(\.palette, palette)
                 .accessibilityElement(children: .contain)
                 .accessibilityIdentifier("logWeightSheet")
         }
         .sheet(item: $editingWeight, onDismiss: { Task { await model.loadWeights() } }) { weight in
             EditWeightView(session: store.session, format: format, baby: baby, weight: weight)
                 .fittedSheet()
+                .environment(\.palette, palette)
                 .accessibilityElement(children: .contain)
                 .accessibilityIdentifier("editWeightSheet")
         }
@@ -87,32 +90,32 @@ struct ChartsView: View {
     private var weightTab: some View {
         switch model.weights {
         case .loading:
-            ProgressView().tint(Theme.Colors.sage).frame(maxWidth: .infinity).padding(.vertical, 24)
+            ProgressView().tint(palette.sage).frame(maxWidth: .infinity).padding(.vertical, 24)
         case .failed(let error):
             ErrorText(error: error)
         case .loaded(let weights) where weights.isEmpty:
             VStack(spacing: 4) {
                 Image(systemName: "chart.line.uptrend.xyaxis")
                     .font(.system(size: 30))
-                    .foregroundStyle(Theme.Colors.sage.opacity(0.5))
+                    .foregroundStyle(palette.sage.opacity(0.5))
                     .padding(.bottom, 4)
                 Text("No weights yet")
                     .font(Theme.Fonts.cardTitle)
-                    .foregroundStyle(Theme.Colors.textPrimary)
+                    .foregroundStyle(palette.textPrimary)
                 Text("Log your baby's weight to start tracking growth over time.")
                     .font(Theme.Fonts.secondary)
-                    .foregroundStyle(Theme.Colors.textSecondary)
+                    .foregroundStyle(palette.textSecondary)
             }
             .multilineTextAlignment(.center)
             .frame(maxWidth: .infinity)
             .padding(22)
-            .background(Theme.Colors.surface, in: .rect(cornerRadius: Theme.Radius.card))
+            .background(palette.surface, in: .rect(cornerRadius: Theme.Radius.card))
             .accessibilityElement(children: .combine)
             .accessibilityIdentifier("weightEmptyCard")
         case .loaded(let weights):
             WeightChart(scale: WeightChartScale(weights: weights, language: format.language))
                 .padding(16)
-                .background(Theme.Colors.surface, in: .rect(cornerRadius: Theme.Radius.card))
+                .background(palette.surface, in: .rect(cornerRadius: Theme.Radius.card))
         }
         if case .loaded(let weights) = model.weights, !weights.isEmpty {
             VStack(spacing: 10) {
@@ -131,28 +134,28 @@ struct ChartsView: View {
                 VStack(alignment: .leading, spacing: 2) {
                     Text(verbatim: ChartDate.long(row.weight.measuredOn, language: format.language))
                         .font(Theme.Fonts.row.weight(.semibold))
-                        .foregroundStyle(Theme.Colors.textPrimary)
+                        .foregroundStyle(palette.textPrimary)
                     if let age = format.babyAge(birthDate: baby.birthDate, on: row.weight.measuredOn) {
                         Text(verbatim: age)
                             .font(Theme.Fonts.rowTime)
-                            .foregroundStyle(Theme.Colors.textSecondary)
+                            .foregroundStyle(palette.textSecondary)
                     }
                 }
                 Spacer(minLength: 0)
                 Text(verbatim: format.grams(row.weight.grams))
                     .font(Theme.Fonts.secondary)
-                    .foregroundStyle(Theme.Colors.textSecondary)
+                    .foregroundStyle(palette.textSecondary)
                 if let delta = row.deltaGrams {
                     // Peach, not danger: a lighter reading is worth noticing but isn't an error.
                     Text(verbatim: format.weightDelta(delta))
                         .font(Theme.Fonts.secondary.weight(.bold))
-                        .foregroundStyle(delta < 0 ? Theme.Colors.peach : Theme.Colors.sage)
+                        .foregroundStyle(delta < 0 ? palette.peach : palette.sage)
                         .frame(minWidth: 64, alignment: .trailing)
                 }
             }
             .padding(.horizontal, 16)
             .padding(.vertical, 14)
-            .background(Theme.Colors.surface, in: .rect(cornerRadius: Theme.Radius.card))
+            .background(palette.surface, in: .rect(cornerRadius: Theme.Radius.card))
             .contentShape(.rect)
         }
         .buttonStyle(.plain)
@@ -181,12 +184,13 @@ private struct ChartsTabs: View {
 
 /// The y-axis and x-axis labels' look (PWA `.y-label`/`.x-label`, 9.5 px tertiary).
 extension View {
-    fileprivate func axisLabel() -> some View {
-        font(.system(size: 10)).foregroundStyle(Theme.Colors.textTertiary)
+    fileprivate func axisLabel(_ palette: Palette) -> some View {
+        font(.system(size: 10)).foregroundStyle(palette.textTertiary)
     }
 }
 
 private struct WeightChart: View {
+    @Environment(\.palette) private var palette
     let scale: WeightChartScale
 
     var body: some View {
@@ -195,11 +199,11 @@ private struct WeightChart: View {
                 // A single reading has nothing to connect: a lone dot.
                 if scale.points.count > 1 {
                     LineMark(x: .value("Date", point.date), y: .value("Grams", point.grams))
-                        .foregroundStyle(Theme.Colors.sage)
+                        .foregroundStyle(palette.sage)
                         .lineStyle(StrokeStyle(lineWidth: 2, lineCap: .round, lineJoin: .round))
                 }
                 PointMark(x: .value("Date", point.date), y: .value("Grams", point.grams))
-                    .foregroundStyle(Theme.Colors.sage)
+                    .foregroundStyle(palette.sage)
                     .symbolSize(50)
             }
         }
@@ -210,7 +214,7 @@ private struct WeightChart: View {
             // overhangs the plot (the last date in Swedish), and the axis would drift from the
             // PWA's. This only reserves their row.
             AxisMarks(values: scale.xTicks.map(\.date)) { _ in
-                AxisValueLabel { Text(verbatim: " ").axisLabel() }
+                AxisValueLabel { Text(verbatim: " ").axisLabel(palette) }
             }
         }
         .chartOverlay { proxy in
@@ -219,7 +223,7 @@ private struct WeightChart: View {
                     let plot = geometry[plotFrame]
                     ForEach(scale.xTicks, id: \.date) { tick in
                         if let x = proxy.position(forX: tick.date) {
-                            Text(verbatim: tick.label).axisLabel().fixedSize()
+                            Text(verbatim: tick.label).axisLabel(palette).fixedSize()
                                 .position(x: plot.minX + x, y: plot.maxY + 12)
                         }
                     }
@@ -228,10 +232,10 @@ private struct WeightChart: View {
         }
         .chartYAxis {
             AxisMarks(position: .leading, values: scale.yTicks) { value in
-                AxisGridLine(stroke: StrokeStyle(lineWidth: 1)).foregroundStyle(Theme.Colors.divider)
+                AxisGridLine(stroke: StrokeStyle(lineWidth: 1)).foregroundStyle(palette.divider)
                 AxisValueLabel {
                     if let grams = value.as(Double.self) {
-                        Text(verbatim: TodayFormat.groupedGrams(Int(grams))).axisLabel()
+                        Text(verbatim: TodayFormat.groupedGrams(Int(grams))).axisLabel(palette)
                     }
                 }
             }
@@ -244,6 +248,7 @@ private struct WeightChart: View {
 
 /// A breastfeeding or sleep history card: title, 7/30/90 range pills, then its state.
 private struct HistoryCard: View {
+    @Environment(\.palette) private var palette
     let model: ChartsModel
     let tab: ChartsModel.Tab
     let format: TodayFormat
@@ -260,7 +265,7 @@ private struct HistoryCard: View {
         VStack(alignment: .leading, spacing: 12) {
             Text(title)
                 .font(Theme.Fonts.cardTitle)
-                .foregroundStyle(Theme.Colors.textPrimary)
+                .foregroundStyle(palette.textPrimary)
             HistoryRangePicker(
                 selection: Binding(
                     get: { model.range(tab) }, set: { days in Task { await model.selectRange(days, for: tab) } }))
@@ -277,13 +282,14 @@ private struct HistoryCard: View {
             }
         }
         .padding(16)
-        .background(Theme.Colors.surface, in: .rect(cornerRadius: Theme.Radius.card))
+        .background(palette.surface, in: .rect(cornerRadius: Theme.Radius.card))
     }
 }
 
 /// One bar per day on a categorical axis, so empty days keep their slot; a tap shows that day's
 /// total under the chart (PWA `barDetail`).
 private struct DailyDurationChart: View {
+    @Environment(\.palette) private var palette
     let scale: DailyDurationChartScale
     let tint: Color
     let label: LocalizedStringKey
@@ -306,17 +312,17 @@ private struct DailyDurationChart: View {
                 AxisMarks(values: scale.xTicks.map(\.date)) { value in
                     AxisValueLabel(collisionResolution: .disabled) {
                         if let date = value.as(String.self), let tick = scale.xTicks.first(where: { $0.date == date }) {
-                            Text(verbatim: tick.label).axisLabel().fixedSize()
+                            Text(verbatim: tick.label).axisLabel(palette).fixedSize()
                         }
                     }
                 }
             }
             .chartYAxis {
                 AxisMarks(position: .leading, values: scale.yTicks) { value in
-                    AxisGridLine(stroke: StrokeStyle(lineWidth: 1)).foregroundStyle(Theme.Colors.divider)
+                    AxisGridLine(stroke: StrokeStyle(lineWidth: 1)).foregroundStyle(palette.divider)
                     AxisValueLabel {
                         if let minutes = value.as(Double.self) {
-                            Text(verbatim: yLabel(minutes)).axisLabel()
+                            Text(verbatim: yLabel(minutes)).axisLabel(palette)
                         }
                     }
                 }
@@ -335,7 +341,7 @@ private struct DailyDurationChart: View {
             .accessibilityIdentifier("historyChart")
             Text(verbatim: selected.flatMap { date in scale.bars.first { $0.date == date } }.map(detail) ?? " ")
                 .font(Theme.Fonts.note)
-                .foregroundStyle(Theme.Colors.textSecondary)
+                .foregroundStyle(palette.textSecondary)
                 .frame(maxWidth: .infinity)
                 .accessibilityIdentifier("barDetail")
         }
@@ -367,30 +373,33 @@ private struct HistoryRangePicker: View {
 }
 
 private struct HistoryLoading: View {
+    @Environment(\.palette) private var palette
     var body: some View {
         HStack(spacing: 8) {
-            ProgressView().tint(Theme.Colors.sage)
+            ProgressView().tint(palette.sage)
             Text("Loading…")
         }
         .font(Theme.Fonts.secondary)
-        .foregroundStyle(Theme.Colors.textSecondary)
+        .foregroundStyle(palette.textSecondary)
         .frame(maxWidth: .infinity)
         .padding(.vertical, 24)
     }
 }
 
 private struct HistoryError: View {
+    @Environment(\.palette) private var palette
     let text: LocalizedStringKey
 
     var body: some View {
         Text(text)
             .font(Theme.Fonts.caption)
-            .foregroundStyle(Theme.Colors.danger)
+            .foregroundStyle(palette.danger)
             .accessibilityIdentifier("historyError")
     }
 }
 
 private struct HistoryEmpty: View {
+    @Environment(\.palette) private var palette
     let title: LocalizedStringKey
     let subtitle: LocalizedStringKey
 
@@ -398,10 +407,10 @@ private struct HistoryEmpty: View {
         VStack(spacing: 4) {
             Text(title)
                 .font(Theme.Fonts.cardTitle)
-                .foregroundStyle(Theme.Colors.textPrimary)
+                .foregroundStyle(palette.textPrimary)
             Text(subtitle)
                 .font(Theme.Fonts.secondary)
-                .foregroundStyle(Theme.Colors.textSecondary)
+                .foregroundStyle(palette.textSecondary)
         }
         .multilineTextAlignment(.center)
         .frame(maxWidth: .infinity)
@@ -416,6 +425,7 @@ private struct HistoryEmpty: View {
 /// The Sleep tab: when the baby sleeps (pattern), the range's averages (KPIs), and night vs naps
 /// per day (totals).
 private struct SleepTab: View {
+    @Environment(\.palette) private var palette
     let model: ChartsModel
     let format: TodayFormat
 
@@ -457,11 +467,11 @@ private struct SleepTab: View {
         VStack(alignment: .leading, spacing: 12) {
             Text(title)
                 .font(Theme.Fonts.cardTitle)
-                .foregroundStyle(Theme.Colors.textPrimary)
+                .foregroundStyle(palette.textPrimary)
             content()
         }
         .padding(16)
-        .background(Theme.Colors.surface, in: .rect(cornerRadius: Theme.Radius.card))
+        .background(palette.surface, in: .rect(cornerRadius: Theme.Radius.card))
     }
 
     @ViewBuilder
@@ -481,6 +491,7 @@ private struct SleepTab: View {
 }
 
 private struct LegendSwatch: View {
+    @Environment(\.palette) private var palette
     let color: Color
     let label: Text
     var line = false
@@ -494,7 +505,7 @@ private struct LegendSwatch: View {
             }
             label
                 .font(Theme.Fonts.caption)
-                .foregroundStyle(Theme.Colors.textSecondary)
+                .foregroundStyle(palette.textSecondary)
         }
     }
 }
@@ -514,6 +525,7 @@ private struct Legend<Content: View>: View {
 /// One row per day, today at the bottom; every completed sleep at its time of day. A tap shows
 /// that day's split under the chart; a second tap on it, or a tap outside the rows, clears it.
 private struct SleepPatternChart: View {
+    @Environment(\.palette) private var palette
     let stats: SleepPatternStats
     let format: TodayFormat
 
@@ -540,14 +552,14 @@ private struct SleepPatternChart: View {
                         xStart: .value("Start", 0.0), xEnd: .value("End", 24.0),
                         yStart: .value("Row", Double(selectedRow) - 0.5), yEnd: .value("Row", Double(selectedRow) + 0.5)
                     )
-                    .foregroundStyle(Theme.Colors.surfaceAlt)
+                    .foregroundStyle(palette.surfaceNested)
                 }
                 ForEach(cells) { cell in
                     RectangleMark(
                         xStart: .value("Start", cell.block.startHour), xEnd: .value("End", cell.block.endHour),
                         yStart: .value("Row", Double(cell.row) - 0.36), yEnd: .value("Row", Double(cell.row) + 0.36)
                     )
-                    .foregroundStyle(cell.block.isNight ? Theme.Colors.sleepNight : Theme.Colors.sleep)
+                    .foregroundStyle(cell.block.isNight ? palette.sleepNight : palette.sleepNap)
                     .clipShape(.rect(cornerRadius: 2))
                 }
             }
@@ -555,10 +567,10 @@ private struct SleepPatternChart: View {
             .chartYScale(domain: -0.5...(Double(days.count) - 0.5))
             .chartXAxis {
                 AxisMarks(values: [0, 6, 12, 18, 24]) { value in
-                    AxisGridLine(stroke: StrokeStyle(lineWidth: 1)).foregroundStyle(Theme.Colors.divider)
+                    AxisGridLine(stroke: StrokeStyle(lineWidth: 1)).foregroundStyle(palette.divider)
                     AxisValueLabel {
                         if let hour = value.as(Int.self) {
-                            Text(verbatim: String(format: "%02d", hour)).axisLabel()
+                            Text(verbatim: String(format: "%02d", hour)).axisLabel(palette)
                         }
                     }
                 }
@@ -568,7 +580,7 @@ private struct SleepPatternChart: View {
                     AxisValueLabel {
                         if let row = value.as(Int.self), days.indices.contains(days.count - 1 - row) {
                             Text(verbatim: ChartDate.short(days[days.count - 1 - row].date, language: format.language))
-                                .axisLabel().fixedSize()
+                                .axisLabel(palette).fixedSize()
                         }
                     }
                 }
@@ -590,12 +602,12 @@ private struct SleepPatternChart: View {
             .accessibilityLabel(Text("Sleep pattern by time of day"))
             .accessibilityIdentifier("sleepPatternChart")
             Legend {
-                LegendSwatch(color: Theme.Colors.sleepNight, label: Text("Night"))
-                LegendSwatch(color: Theme.Colors.sleep, label: Text("Naps"))
+                LegendSwatch(color: palette.sleepNight, label: Text("Night"))
+                LegendSwatch(color: palette.sleepNap, label: Text("Naps"))
             }
             Text(verbatim: days.first { $0.date == selected }.map(format.patternDayDetail) ?? " ")
                 .font(Theme.Fonts.caption)
-                .foregroundStyle(Theme.Colors.textSecondary)
+                .foregroundStyle(palette.textSecondary)
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .accessibilityIdentifier("patternDetail")
         }
@@ -605,6 +617,7 @@ private struct SleepPatternChart: View {
 
 /// "Last N days": six tiles over the range's completed, logged days.
 private struct SleepKPIStrip: View {
+    @Environment(\.palette) private var palette
     let summary: SleepPatternStats.Summary
     let typical: SleepPatternStats.TypicalRange
     let days: Int
@@ -646,7 +659,7 @@ private struct SleepKPIStrip: View {
         VStack(alignment: .leading, spacing: 8) {
             Text(verbatim: format.lastDays(days))
                 .font(Theme.Fonts.rowTime.weight(.semibold))
-                .foregroundStyle(Theme.Colors.textSecondary)
+                .foregroundStyle(palette.textSecondary)
             Grid(horizontalSpacing: 8, verticalSpacing: 8) {
                 ForEach(Array(stride(from: 0, to: tiles.count, by: columns)), id: \.self) { start in
                     GridRow {
@@ -665,27 +678,28 @@ private struct SleepKPIStrip: View {
         VStack(alignment: .leading, spacing: 1) {
             Text(tile.label)
                 .font(Theme.Fonts.caption)
-                .foregroundStyle(Theme.Colors.textSecondary)
+                .foregroundStyle(palette.textSecondary)
             Text(verbatim: tile.value)
                 .font(Theme.Fonts.row.weight(.bold))
                 .monospacedDigit()
-                .foregroundStyle(Theme.Colors.sleep)
+                .foregroundStyle(palette.tint(.sleep))
             tile.detail
                 .font(Theme.Fonts.meta)
-                .foregroundStyle(Theme.Colors.textTertiary)
+                .foregroundStyle(palette.textTertiary)
         }
         .fixedSize(horizontal: false, vertical: true)
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(.horizontal, 10)
         .padding(.vertical, 8)
         .frame(maxHeight: .infinity, alignment: .top)
-        .background(Theme.Colors.surfaceAlt, in: .rect(cornerRadius: Theme.Radius.card))
+        .background(palette.surfaceNested, in: .rect(cornerRadius: Theme.Radius.card))
         .accessibilityElement(children: .combine)
     }
 }
 
 /// Night and nap minutes stacked per day, the trailing 7-day average and the age-typical band.
 private struct SleepTotalsChart: View {
+    @Environment(\.palette) private var palette
     let stats: SleepPatternStats
     let format: TodayFormat
 
@@ -703,24 +717,24 @@ private struct SleepTotalsChart: View {
         VStack(alignment: .leading, spacing: 8) {
             Chart {
                 RectangleMark(yStart: .value("Typical low", low), yEnd: .value("Typical high", high))
-                    .foregroundStyle(Theme.Colors.sage.opacity(0.1))
+                    .foregroundStyle(palette.sage.opacity(0.1))
                 ForEach(days) { day in
                     BarMark(
                         x: .value("Day", day.date), yStart: .value("Minutes", 0),
                         yEnd: .value("Minutes", day.nightMinutes), width: .ratio(0.7)
                     )
-                    .foregroundStyle(Theme.Colors.sleepNight)
+                    .foregroundStyle(palette.sleepNight)
                     .accessibilityLabel(Text(verbatim: format.patternDayDetail(day)))
                     BarMark(
                         x: .value("Day", day.date), yStart: .value("Minutes", day.nightMinutes),
                         yEnd: .value("Minutes", day.totalMinutes), width: .ratio(0.7)
                     )
-                    .foregroundStyle(Theme.Colors.sleep)
+                    .foregroundStyle(palette.sleepNap)
                     .accessibilityHidden(true)
                 }
                 ForEach(averages, id: \.date) { point in
                     LineMark(x: .value("Day", point.date), y: .value("Average", point.minutes))
-                        .foregroundStyle(Theme.Colors.textPrimary.opacity(0.8))
+                        .foregroundStyle(palette.textPrimary.opacity(0.8))
                         .lineStyle(StrokeStyle(lineWidth: 2))
                         .interpolationMethod(.monotone)
                         .accessibilityHidden(true)
@@ -732,17 +746,17 @@ private struct SleepTotalsChart: View {
                 AxisMarks(values: scale.xTicks.map(\.date)) { value in
                     AxisValueLabel(collisionResolution: .disabled) {
                         if let date = value.as(String.self), let tick = scale.xTicks.first(where: { $0.date == date }) {
-                            Text(verbatim: tick.label).axisLabel().fixedSize()
+                            Text(verbatim: tick.label).axisLabel(palette).fixedSize()
                         }
                     }
                 }
             }
             .chartYAxis {
                 AxisMarks(position: .leading, values: scale.yTicks) { value in
-                    AxisGridLine(stroke: StrokeStyle(lineWidth: 1)).foregroundStyle(Theme.Colors.divider)
+                    AxisGridLine(stroke: StrokeStyle(lineWidth: 1)).foregroundStyle(palette.divider)
                     AxisValueLabel {
                         if let minutes = value.as(Double.self) {
-                            Text(verbatim: format.hourTick(minutes)).axisLabel()
+                            Text(verbatim: format.hourTick(minutes)).axisLabel(palette)
                         }
                     }
                 }
@@ -761,20 +775,20 @@ private struct SleepTotalsChart: View {
             .accessibilityIdentifier("historyChart")
             Text(verbatim: days.first { $0.date == selected }.map(format.patternDayDetail) ?? " ")
                 .font(Theme.Fonts.caption)
-                .foregroundStyle(Theme.Colors.textSecondary)
+                .foregroundStyle(palette.textSecondary)
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .accessibilityIdentifier("barDetail")
             Legend {
-                LegendSwatch(color: Theme.Colors.sleepNight, label: Text("Night"))
-                LegendSwatch(color: Theme.Colors.sleep, label: Text("Naps"))
-                LegendSwatch(color: Theme.Colors.textPrimary.opacity(0.8), label: Text("7-day average"), line: true)
+                LegendSwatch(color: palette.sleepNight, label: Text("Night"))
+                LegendSwatch(color: palette.sleepNap, label: Text("Naps"))
+                LegendSwatch(color: palette.textPrimary.opacity(0.8), label: Text("7-day average"), line: true)
                 LegendSwatch(
-                    color: Theme.Colors.sage.opacity(0.25), label: Text(verbatim: format.typicalLegend(stats.typical)))
+                    color: palette.sage.opacity(0.25), label: Text(verbatim: format.typicalLegend(stats.typical)))
             }
             if let today = days.last.flatMap(format.todaySoFar) {
                 Text(verbatim: today)
                     .font(Theme.Fonts.caption)
-                    .foregroundStyle(Theme.Colors.textSecondary)
+                    .foregroundStyle(palette.textSecondary)
                     .accessibilityIdentifier("sleepTodaySoFar")
             }
         }
@@ -786,6 +800,7 @@ private struct SleepTotalsChart: View {
 
 /// Grams and a date from birth to today; Save posts it, then the confirmation closes the sheet.
 struct LogWeightView: View {
+    @Environment(\.palette) private var palette
     let store: TodayStore
     let format: TodayFormat
     let baby: Baby
@@ -802,7 +817,7 @@ struct LogWeightView: View {
         Group {
             if let saved = save.saved {
                 SavedConfirmationView(
-                    title: Text("Weight logged"), subtitle: format.savedWeight(saved), tint: Theme.Colors.sage,
+                    title: Text("Weight logged"), subtitle: format.savedWeight(saved), tint: palette.sage,
                     backLabel: "Back to Trends", backToToday: { dismiss() })
             } else {
                 form
@@ -815,9 +830,9 @@ struct LogWeightView: View {
         let grams = WeightRules.grams(gramsText)
         return VStack(spacing: 14) {
             SheetHeader(
-                image: Image(systemName: "scalemass"), tint: Theme.Colors.sage, title: "Log weight",
+                image: Image(systemName: "scalemass"), tint: palette.sage, title: "Log weight",
                 subtitle: Text("\(baby.name) · now"))
-            TextField(text: $gramsText, prompt: Text("Weight (g)").foregroundStyle(Theme.Colors.textTertiary)) {
+            TextField(text: $gramsText, prompt: Text("Weight (g)").foregroundStyle(palette.textTertiary)) {
                 Text("Weight (g)")
             }
             .keyboardType(.numberPad)
@@ -832,6 +847,7 @@ struct LogWeightView: View {
             // The date is a Stockholm calendar day, like everywhere in the app.
             DatePicker("Date", selection: $date, in: pickableDates, displayedComponents: .date)
                 .environment(\.timeZone, Self.appZone)
+                .tint(palette.sage)
                 .disabled(save.pending)
                 .accessibilityIdentifier("weightDatePicker")
                 .fieldBackground()
@@ -867,6 +883,7 @@ struct LogWeightView: View {
 
 /// Edit or delete a logged weight entry (mirrors `frontend/src/routes/charts/weight/[weightId]/+page.svelte`).
 struct EditWeightView: View {
+    @Environment(\.palette) private var palette
     let format: TodayFormat
     let baby: Baby
 
@@ -885,9 +902,9 @@ struct EditWeightView: View {
     var body: some View {
         VStack(spacing: 14) {
             SheetHeader(
-                image: Image(systemName: "scalemass"), tint: Theme.Colors.sage, title: "Edit weight",
+                image: Image(systemName: "scalemass"), tint: palette.sage, title: "Edit weight",
                 subtitle: Text(verbatim: baby.name))
-            TextField(text: $model.gramsText, prompt: Text("Weight (g)").foregroundStyle(Theme.Colors.textTertiary)) {
+            TextField(text: $model.gramsText, prompt: Text("Weight (g)").foregroundStyle(palette.textTertiary)) {
                 Text("Weight (g)")
             }
             .keyboardType(.numberPad)
@@ -900,10 +917,11 @@ struct EditWeightView: View {
             .accessibilityIdentifier("gramsField")
             DatePicker("Date", selection: $model.date, in: pickableDates, displayedComponents: .date)
                 .environment(\.timeZone, Self.appZone)
+                .tint(palette.sage)
                 .disabled(model.pending != nil)
                 .accessibilityIdentifier("weightDatePicker")
                 .fieldBackground()
-            TextField(text: $model.notes, prompt: Text("Note").foregroundStyle(Theme.Colors.textTertiary)) {
+            TextField(text: $model.notes, prompt: Text("Note").foregroundStyle(palette.textTertiary)) {
                 Text("Note")
             }
             .disabled(model.pending != nil)
@@ -921,9 +939,9 @@ struct EditWeightView: View {
             Button(role: .destructive) {
                 confirmingDelete = true
             } label: {
-                PendingLabel(title: "Delete weight", pending: model.pending == .delete, tint: Theme.Colors.danger)
+                PendingLabel(title: "Delete weight", pending: model.pending == .delete, tint: palette.danger)
             }
-            .buttonStyle(TextActionStyle(tint: Theme.Colors.danger))
+            .buttonStyle(TextActionStyle(tint: palette.danger))
             .disabled(model.pending != nil)
             .accessibilityIdentifier("deleteWeightButton")
         }

@@ -6,6 +6,7 @@ import UniformTypeIdentifiers
 /// import. Used in Settings → Household and on onboarding's Add your baby.
 struct ImportBackupButton: View {
     let session: AppSession
+    @Environment(\.palette) private var palette
 
     private struct Pending: Identifiable {
         let id = UUID()
@@ -23,17 +24,17 @@ struct ImportBackupButton: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
             Button(action: pick) {
-                PendingLabel(title: "Import backup", pending: reading, tint: Theme.Colors.sage)
+                PendingLabel(title: "Import backup", pending: reading, tint: palette.sage)
             }
             .disabled(reading)
             .accessibilityIdentifier("importBackupButton")
             if let error {
-                message(Self.message(for: error), color: Theme.Colors.danger, id: "importBackupError")
+                message(Self.message(for: error), color: palette.danger, id: "importBackupError")
             } else if failed {
-                message("Something went wrong", color: Theme.Colors.danger, id: "importBackupError")
+                message("Something went wrong", color: palette.danger, id: "importBackupError")
             } else if let importedRecords {
                 message(
-                    "Records imported: \(importedRecords)", color: Theme.Colors.textSecondary, id: "importBackupDone")
+                    "Records imported: \(importedRecords)", color: palette.textSecondary, id: "importBackupDone")
             }
         }
         .fileImporter(isPresented: $picking, allowedContentTypes: [.json]) { result in
@@ -46,6 +47,7 @@ struct ImportBackupButton: View {
             ImportPreviewSheet(preview: pending.preview) {
                 confirm(pending.document)
             }
+            .environment(\.palette, palette)
         }
     }
 
@@ -134,6 +136,7 @@ private struct ImportPreviewSheet: View {
     @Environment(\.dismiss) private var dismiss
     /// The in-app language, so the list reads "and" or "och" like the rest of the screen.
     @Environment(\.locale) private var locale
+    @Environment(\.palette) private var palette
 
     var body: some View {
         NavigationStack {
@@ -171,8 +174,7 @@ private struct ImportPreviewSheet: View {
                     Text("Imported records sync to iCloud and to everyone you share the household with.")
                 }
             }
-            .navigationTitle(Text("Import backup"))
-            .navigationBarTitleDisplayMode(.inline)
+            .paletteNavigationTitle(Text("Import backup"), inline: true)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     Button("Cancel") { dismiss() }
@@ -187,6 +189,8 @@ private struct ImportPreviewSheet: View {
                 }
             }
         }
+        .tint(palette.sage)
+        .presentationBackground(palette.bg)
     }
 
     private func row(_ title: LocalizedStringKey, _ count: Int, id: String) -> some View {

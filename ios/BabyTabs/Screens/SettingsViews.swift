@@ -6,6 +6,7 @@ import SwiftUI
 
 /// Settings home: local caregiver identity and the three areas.
 struct SettingsHomeView: View {
+    @Environment(\.palette) private var palette
     let session: AppSession
 
     var body: some View {
@@ -21,7 +22,7 @@ struct SettingsHomeView: View {
             RemindersSection(session: session)
             NightModeSection(profile: session.profile, baby: session.selectedBaby)
         }
-        .navigationTitle(Text("Settings"))
+        .paletteNavigationTitle(Text("Settings"))
         // Again on every return, so counts follow what the sub-screens changed.
         .onAppear { session.refreshHousehold() }
     }
@@ -31,7 +32,7 @@ struct SettingsHomeView: View {
             InitialAvatar(name: session.caregiverName, size: 48)
             Text(verbatim: session.caregiverName ?? "")
                 .font(Theme.Fonts.body.weight(.bold))
-                .foregroundStyle(Theme.Colors.textPrimary)
+                .foregroundStyle(palette.textPrimary)
                 .lineLimit(1)
                 .accessibilityIdentifier("settingsIdentityName")
         }
@@ -43,10 +44,10 @@ struct SettingsHomeView: View {
         NavigationLink(value: destination) {
             HStack {
                 Text(title)
-                    .foregroundStyle(Theme.Colors.textPrimary)
+                    .foregroundStyle(palette.textPrimary)
                 Spacer()
                 value?
-                    .foregroundStyle(Theme.Colors.textSecondary)
+                    .foregroundStyle(palette.textSecondary)
                     .accessibilityIdentifier("\(id)Value")
             }
         }
@@ -57,6 +58,7 @@ struct SettingsHomeView: View {
 /// Ultra-Dim Night Mode (SWF-68): on now, or on a schedule that follows the selected baby's night window
 /// unless this iPhone sets its own times (SWF-114); and which zone times use (SWF-71). Stored on this iPhone.
 private struct NightModeSection: View {
+    @Environment(\.palette) private var palette
     let profile: LocalProfileStore
     let baby: Baby?
     @Environment(\.locale) private var locale
@@ -79,7 +81,7 @@ private struct NightModeSection: View {
                         Text("Ultra-Dim Night Mode")
                         Text("Black screen, warm amber text")
                             .font(Theme.Fonts.meta)
-                            .foregroundStyle(Theme.Colors.textSecondary)
+                            .foregroundStyle(palette.textSecondary)
                     }
                 }
             }
@@ -111,19 +113,19 @@ private struct NightModeSection: View {
                 HStack(spacing: 14) {
                     Image(systemName: "globe")
                         .font(.system(size: 17, weight: .medium))
-                        .foregroundStyle(Theme.Colors.sage)
+                        .foregroundStyle(palette.sage)
                         .frame(width: 26)
                         .accessibilityHidden(true)
                     Text("Follow device timezone")
                 }
             }
-            .tint(Theme.Colors.sage)
+            .tint(palette.sage)
             .accessibilityIdentifier("followDeviceTimeZoneToggle")
         } header: {
             Text("Display & time")
         } footer: {
             VStack(alignment: .leading, spacing: 4) {
-                Text("Dims Today and the sleep screens. Applies to this iPhone only.")
+                Text("Dims the whole app. Applies to this iPhone only.")
                 Text(
                     verbatim: TodayFormat(language: locale.language.languageCode?.identifier == "sv" ? "sv" : "en")
                         .timeZoneFooter(
@@ -200,6 +202,7 @@ private struct NightModeSection: View {
 
 /// A round avatar with the name's initial; `?` without one (PWA `Avatar.svelte`).
 struct InitialAvatar: View {
+    @Environment(\.palette) private var palette
     let name: String?
     var size: CGFloat = 40
     var color: Color?
@@ -207,9 +210,9 @@ struct InitialAvatar: View {
     var body: some View {
         Text(verbatim: name?.trimmingCharacters(in: .whitespaces).first.map { String($0).uppercased() } ?? "?")
             .font(.system(size: size * 0.38, weight: .bold))
-            .foregroundStyle(color == nil ? Theme.Colors.textSecondary : Theme.Colors.bg)
+            .foregroundStyle(color == nil ? palette.textSecondary : palette.bg)
             .frame(width: size, height: size)
-            .background(color ?? Theme.Colors.surfaceAlt, in: .circle)
+            .background(color ?? palette.surfaceNested, in: .circle)
             .accessibilityHidden(true)
     }
 }
@@ -218,6 +221,7 @@ struct InitialAvatar: View {
 
 /// Local caregiver display name and UI language (`en`/`sv`), saved to `LocalProfileStore`.
 struct AccountView: View {
+    @Environment(\.palette) private var palette
     let session: AppSession
 
     @State private var name: String
@@ -257,10 +261,10 @@ struct AccountView: View {
                 ErrorText(error: error)
             }
         }
-        .navigationTitle(Text("Account"))
+        .paletteNavigationTitle(Text("Account"))
         .toolbar {
             ToolbarItem(placement: .confirmationAction) {
-                Button(action: save) { PendingLabel(title: "Save", pending: saving, tint: Theme.Colors.sage) }
+                Button(action: save) { PendingLabel(title: "Save", pending: saving, tint: palette.sage) }
                     .disabled(OnboardingRules.trimmedName(name) == nil || saving)
                     .accessibilityIdentifier("saveAccountButton")
             }
@@ -288,6 +292,7 @@ struct AccountView: View {
 /// iCloud sync and caregiver sharing, tracking preferences, and deleting (owner) or leaving
 /// (caregiver it was shared with) the household.
 struct SettingsHouseholdView: View {
+    @Environment(\.palette) private var palette
     let store: SettingsStore
     let format: TodayFormat
 
@@ -310,10 +315,10 @@ struct SettingsHouseholdView: View {
             } else if let error = store.loadError {
                 ErrorText(error: error).clearRow()
             } else {
-                ProgressView().tint(Theme.Colors.sage).frame(maxWidth: .infinity).padding(.top, 40).clearRow()
+                ProgressView().tint(palette.sage).frame(maxWidth: .infinity).padding(.top, 40).clearRow()
             }
         }
-        .navigationTitle(Text("Household"))
+        .paletteNavigationTitle(Text("Household"))
         .onAppear { Task { await reload() } }
         .onChange(of: store.session.syncGeneration) { Task { await reload() } }
         .alert(Text(SettingsStore.ownerDeleteWarning), isPresented: $confirmingDelete) {
@@ -360,13 +365,15 @@ struct SettingsHouseholdView: View {
                 } label: {
                     Text("Leave shared household")
                 }
+                .foregroundStyle(palette.danger)
                 .accessibilityIdentifier("leaveHouseholdButton")
             } else {
                 Button(role: .destructive) {
                     confirmingDelete = true
                 } label: {
-                    PendingLabel(title: "Delete household", pending: store.deleting, tint: Theme.Colors.danger)
+                    PendingLabel(title: "Delete household", pending: store.deleting, tint: palette.danger)
                 }
+                .foregroundStyle(palette.danger)
                 .disabled(store.deleting)
                 .accessibilityIdentifier("deleteHouseholdButton")
             }
@@ -378,6 +385,7 @@ struct SettingsHouseholdView: View {
 
 /// Sync status, then: the owner's invite button and caregivers, or who shared it with this user.
 private struct SharingSection: View {
+    @Environment(\.palette) private var palette
     let store: SettingsStore
     let format: TodayFormat
 
@@ -399,9 +407,9 @@ private struct SharingSection: View {
                             .accessibilityHidden(true)
                         PendingLabel(
                             title: caregivers.isEmpty ? "Invite caregivers" : "Manage caregivers",
-                            pending: store.preparingInvite, tint: Theme.Colors.sage)
+                            pending: store.preparingInvite, tint: palette.sage)
                     }
-                    .foregroundStyle(store.syncStatus == .available ? Theme.Colors.sage : Theme.Colors.textSecondary)
+                    .foregroundStyle(store.syncStatus == .available ? palette.sage : palette.textSecondary)
                 }
                 .disabled(store.syncStatus != .available || store.preparingInvite)
                 .accessibilityIdentifier("inviteCaregiversButton")
@@ -410,7 +418,7 @@ private struct SharingSection: View {
             ForEach(Array(caregivers.enumerated()), id: \.offset) { _, name in
                 HStack(spacing: 12) {
                     InitialAvatar(name: name, size: 26)
-                    Text(verbatim: name).foregroundStyle(Theme.Colors.textPrimary)
+                    Text(verbatim: name).foregroundStyle(palette.textPrimary)
                 }
                 .accessibilityIdentifier("caregiverRow")
             }
@@ -423,7 +431,7 @@ private struct SharingSection: View {
                 }
                 if store.inviteFailed {
                     Text("Could not open sharing. Please try again.")
-                        .foregroundStyle(Theme.Colors.danger)
+                        .foregroundStyle(palette.danger)
                         .accessibilityIdentifier("inviteError")
                 }
             }
@@ -435,6 +443,7 @@ private struct SharingSection: View {
 
 /// What iCloud sync is doing; local logging works in every state.
 private struct SyncStatusRow: View {
+    @Environment(\.palette) private var palette
     let status: CloudSyncManager.Status?
     let format: TodayFormat
 
@@ -442,16 +451,16 @@ private struct SyncStatusRow: View {
         HStack(spacing: 12) {
             Image(systemName: symbol)
                 .font(.system(size: 18, weight: .medium))
-                .foregroundStyle(status == .available ? Theme.Colors.sage : Theme.Colors.textSecondary)
+                .foregroundStyle(status == .available ? palette.sage : palette.textSecondary)
                 .frame(width: 26)
                 .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 2) {
                 Text("iCloud sync")
                     .font(Theme.Fonts.body)
-                    .foregroundStyle(Theme.Colors.textPrimary)
+                    .foregroundStyle(palette.textPrimary)
                 Text(verbatim: format.syncStatusDetail(status))
                     .font(Theme.Fonts.caption)
-                    .foregroundStyle(Theme.Colors.textSecondary)
+                    .foregroundStyle(palette.textSecondary)
             }
         }
         .padding(.vertical, 2)
@@ -472,28 +481,29 @@ private struct SyncStatusRow: View {
 /// "What we track" and the vitamin D reminder. Edits are optimistic and every control is disabled
 /// while a save is in flight, so a tap can't race the one before it.
 private struct TrackingSection: View {
+    @Environment(\.palette) private var palette
     let store: SettingsStore
     let preferences: HouseholdPreferences
 
     var body: some View {
         Section {
             toggle(
-                "Sleep", \.trackSleep, id: "trackSleepToggle", image: EventKind.sleep.image, color: EventKind.sleep.tint
+                "Sleep", \.trackSleep, id: "trackSleepToggle", image: EventKind.sleep.image, color: palette.tint(.sleep)
             )
             napPredictionToggle
             toggle(
                 "Feeds", \.trackFeed, id: "trackFeedToggle", image: EventKind.breastfeed.image,
-                color: EventKind.breastfeed.tint)
+                color: palette.tint(.breastfeed))
             toggle(
                 "Diapers", \.trackDiaper, id: "trackDiaperToggle", image: EventKind.diaper.image,
-                color: EventKind.diaper.tint)
+                color: palette.tint(.diaper))
             toggle(
                 "Vitamin D", \.trackVitaminD, id: "trackVitaminDToggle", image: EventKind.vitaminD.image,
-                color: EventKind.vitaminD.tint)
+                color: palette.tint(.vitaminD))
             // Today's development line's symbol and accent.
             toggle(
                 "Development", \.trackDevelopment, id: "trackDevelopmentToggle", image: Image(systemName: "sparkles"),
-                color: Theme.Colors.sage)
+                color: palette.sage)
         } header: {
             Text("What we track")
         } footer: {
@@ -512,14 +522,14 @@ private struct TrackingSection: View {
             // Disabled rather than hidden while vitamin D is off, so the dependency stays visible.
             toggle(
                 "Warn if the dose is late", \.vitaminDWarningEnabled, id: "vitaminDWarningToggle",
-                color: EventKind.vitaminD.tint, enabled: preferences.trackVitaminD)
+                color: palette.tint(.vitaminD), enabled: preferences.trackVitaminD)
             Picker("Warn from", selection: binding(\.vitaminDWarningHour)) {
                 ForEach(0..<24, id: \.self) { hour in
                     Text(verbatim: String(format: "%02d:00", hour)).tag(hour)
                 }
             }
             .pickerStyle(.menu)
-            .tint(Theme.Colors.textSecondary)
+            .tint(palette.textSecondary)
             .disabled(store.savingPreferences || !preferences.trackVitaminD || !preferences.vitaminDWarningEnabled)
             .accessibilityIdentifier("vitaminDWarningHourPicker")
         } header: {
@@ -532,7 +542,7 @@ private struct TrackingSection: View {
                 }
                 if store.preferencesFailed {
                     Text("Could not save. Please try again.")
-                        .foregroundStyle(Theme.Colors.danger)
+                        .foregroundStyle(palette.danger)
                         .accessibilityIdentifier("preferencesError")
                 }
             }
@@ -547,13 +557,13 @@ private struct TrackingSection: View {
             HStack(spacing: 14) {
                 Image(systemName: "moon.stars")
                     .font(.system(size: 17, weight: .medium))
-                    .foregroundStyle(EventKind.sleep.tint)
+                    .foregroundStyle(palette.tint(.sleep))
                     .frame(width: 26)
                     .accessibilityHidden(true)
                 Text("Nap prediction")
             }
         }
-        .tint(EventKind.sleep.tint)
+        .tint(palette.tint(.sleep))
         .disabled(!preferences.trackSleep)
         .accessibilityIdentifier("napPredictionToggle")
     }

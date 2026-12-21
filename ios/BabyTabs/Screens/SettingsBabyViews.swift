@@ -5,6 +5,7 @@ import SwiftUI
 /// `routes/settings/babies/+page.svelte`). Add is a pushed form rather than the PWA's inline card
 /// (spec A5).
 struct SettingsBabiesView: View {
+    @Environment(\.palette) private var palette
     let store: SettingsStore
     let format: TodayFormat
 
@@ -18,31 +19,31 @@ struct SettingsBabiesView: View {
                     }
                     NavigationLink(value: TodayDestination.addBaby) {
                         Label("Add baby", systemImage: "plus")
-                            .foregroundStyle(Theme.Colors.sage)
+                            .foregroundStyle(palette.sage)
                     }
                     .accessibilityIdentifier("addBabyCard")
                 }
             } else if let error = store.loadError {
                 ErrorText(error: error).clearRow()
             } else {
-                ProgressView().tint(Theme.Colors.sage).frame(maxWidth: .infinity).padding(.top, 40).clearRow()
+                ProgressView().tint(palette.sage).frame(maxWidth: .infinity).padding(.top, 40).clearRow()
             }
         }
-        .navigationTitle(Text("Babies"))
+        .paletteNavigationTitle(Text("Babies"))
         // Again on every return from Add or Edit.
         .onAppear { Task { await store.load() } }
     }
 
     private func row(_ baby: Baby) -> some View {
         HStack(spacing: 14) {
-            InitialAvatar(name: baby.name, size: 40, color: baby.avatarColor.color)
+            InitialAvatar(name: baby.name, size: 40, color: palette.isDim ? palette.sage : baby.avatarColor.color)
             VStack(alignment: .leading, spacing: 2) {
                 Text(verbatim: baby.name)
                     .font(Theme.Fonts.body)
-                    .foregroundStyle(Theme.Colors.textPrimary)
+                    .foregroundStyle(palette.textPrimary)
                 Text(verbatim: format.born(birthDate: baby.birthDate, now: .now))
                     .font(Theme.Fonts.caption)
-                    .foregroundStyle(Theme.Colors.textSecondary)
+                    .foregroundStyle(palette.textSecondary)
             }
             .lineLimit(1)
         }
@@ -55,6 +56,7 @@ struct SettingsBabiesView: View {
 /// carries the due date, and saves all its fields, the night window included (SWF-114). Save and
 /// Remove return to the list.
 struct SettingsBabyFormView: View {
+    @Environment(\.palette) private var palette
     let session: AppSession
     let babyId: UUID?
 
@@ -85,8 +87,9 @@ struct SettingsBabyFormView: View {
                         Button(role: .destructive) {
                             confirmingRemove = true
                         } label: {
-                            PendingLabel(title: "Remove baby", pending: removing, tint: Theme.Colors.danger)
+                            PendingLabel(title: "Remove baby", pending: removing, tint: palette.danger)
                         }
+                        .foregroundStyle(palette.danger)
                         .disabled(saving || removing)
                         .accessibilityIdentifier("removeBabyButton")
                     }
@@ -94,14 +97,14 @@ struct SettingsBabyFormView: View {
             } else if let error {
                 ErrorText(error: error).clearRow()
             } else {
-                ProgressView().tint(Theme.Colors.sage).frame(maxWidth: .infinity).padding(.top, 40).clearRow()
+                ProgressView().tint(palette.sage).frame(maxWidth: .infinity).padding(.top, 40).clearRow()
             }
         }
-        .navigationTitle(babyId == nil ? Text("Add baby") : Text("Edit baby"))
+        .paletteNavigationTitle(babyId == nil ? Text("Add baby") : Text("Edit baby"))
         .toolbar {
             ToolbarItem(placement: .confirmationAction) {
                 Button(action: save) {
-                    PendingLabel(title: babyId == nil ? "Add" : "Save", pending: saving, tint: Theme.Colors.sage)
+                    PendingLabel(title: babyId == nil ? "Add" : "Save", pending: saving, tint: palette.sage)
                 }
                 .disabled(newBaby == nil || saving || removing)
                 .accessibilityIdentifier("saveBabyButton")
@@ -179,6 +182,7 @@ struct SettingsBabyFormView: View {
 /// The baby's night window (SWF-114): 15-minute pickers that only offer valid pairs, shared with every
 /// caregiver through iCloud, and a reset to 22:00–06:00 once changed.
 private struct NightWindowSection: View {
+    @Environment(\.palette) private var palette
     @Binding var window: NightWindow
 
     var body: some View {
@@ -195,7 +199,7 @@ private struct NightWindowSection: View {
                     set: { window = NightWindow(startMinute: window.startMinute, endMinute: $0) ?? window }))
             if window != .default {
                 Button("Reset to default (22:00–06:00)") { window = .default }
-                    .foregroundStyle(Theme.Colors.sage)
+                    .foregroundStyle(palette.sage)
                     .accessibilityIdentifier("nightWindowReset")
             }
         } header: {
