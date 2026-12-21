@@ -74,7 +74,7 @@ struct TodayView: View {
                         ProgressView().tint(palette.sage).frame(maxWidth: .infinity).padding(.top, 80)
                     }
                 }
-                .padding(.horizontal, 16)
+                .padding(.horizontal, Theme.Spacing.screenHorizontal)
                 .padding(.top, 8)
                 .padding(.bottom, 12)
             }
@@ -121,7 +121,7 @@ struct TodayView: View {
                     ) {
                         showingSleepPlan = false
                     }
-                    .padding(.horizontal, 20)
+                    .padding(.horizontal, Theme.Spacing.screenHorizontal)
                     .padding(.top, 28)
                     .padding(.bottom, 12)
                 }
@@ -288,12 +288,12 @@ struct TodayView: View {
         HStack(alignment: .center) {
             VStack(alignment: .leading, spacing: 0) {
                 Text(verbatim: format.greeting(now))
-                    .font(.footnote)
+                    .font(Theme.Fonts.rowTime)
                     .foregroundStyle(palette.textSecondary)
                 HStack(alignment: .firstTextBaseline, spacing: 6) {
                     babyName(baby)
                     Text(verbatim: format.babyAge(birthDate: baby.birthDate, now: now))
-                        .font(.footnote)
+                        .font(Theme.Fonts.rowTime)
                         .foregroundStyle(palette.textSecondary)
                         .accessibilityIdentifier("babyAge")
                 }
@@ -312,7 +312,7 @@ struct TodayView: View {
     @ViewBuilder
     private func babyName(_ baby: Baby) -> some View {
         let name = Text(verbatim: baby.name)
-            .font(.title2.weight(.bold))
+            .font(Theme.Fonts.screenTitle)
             .foregroundStyle(palette.textPrimary)
         if store.babies.count > 1 {
             Menu {
@@ -457,7 +457,7 @@ struct TodayView: View {
             }
             .frame(maxWidth: .infinity)
             .padding(22)
-            .background(palette.surfaceAlt, in: .rect(cornerRadius: 16))
+            .background(palette.surfaceAlt, in: .rect(cornerRadius: Theme.Radius.card))
             .accessibilityElement(children: .combine)
             .accessibilityIdentifier("emptyCard")
         }
@@ -528,14 +528,14 @@ private struct DaySwitcher: View {
     var body: some View {
         HStack(spacing: 4) {
             Text(verbatim: format.dayLabel(store.selectedDate, today: today))
-                .font(.headline)
+                .font(Theme.Fonts.cardTitle)
                 .foregroundStyle(palette.textPrimary)
                 .accessibilityIdentifier("dayLabel")
             Button {
                 pickingDate = true
             } label: {
                 Image(systemName: "calendar")
-                    .font(.subheadline.weight(.semibold))
+                    .font(Theme.Fonts.tileValue)
                     .foregroundStyle(palette.textSecondary)
                     .frame(width: 36, height: 30)
                     .contentShape(.rect)
@@ -606,11 +606,11 @@ private struct DevelopmentLine: View {
         NavigationLink(value: TodayDestination.development) {
             HStack(spacing: 8) {
                 Image(systemName: "sparkles")
-                    .font(.footnote)
+                    .font(Theme.Fonts.rowTime)
                     .foregroundStyle(palette.sage)
                 if let note = content.note {
                     Text(verbatim: "\(format.noteLabel(note.note)) · \(format.noteName(note.note))")
-                        .font(.subheadline.weight(.semibold))
+                        .font(Theme.Fonts.tileValue)
                         .foregroundStyle(palette.textPrimary)
                         .layoutPriority(1)
                 }
@@ -619,7 +619,7 @@ private struct DevelopmentLine: View {
                         verbatim:
                             "\(content.note == nil ? "" : "· ")\(format.leapNumbered(leap.number)) · \(format.leapTiming(daysUntilStart: leap.daysUntilStart))"
                     )
-                    .font(.subheadline)
+                    .font(Theme.Fonts.row)
                     .foregroundStyle(palette.textSecondary)
                 }
                 Spacer(minLength: 0)
@@ -631,7 +631,7 @@ private struct DevelopmentLine: View {
             .lineLimit(1)
             .padding(.horizontal, 12)
             .padding(.vertical, 10)
-            .background(palette.surfaceAlt, in: .rect(cornerRadius: 14))
+            .background(palette.surfaceAlt, in: .rect(cornerRadius: Theme.Radius.card))
             .contentShape(.rect)
         }
         .buttonStyle(.plain)

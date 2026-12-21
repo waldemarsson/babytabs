@@ -29,9 +29,12 @@ struct SleepCard: View {
             }
         }
         .padding(12)
-        .background(tint.opacity(asleep ? 0.2 : 0.1), in: .rect(cornerRadius: 16))
-        .background(palette.surfaceAlt, in: .rect(cornerRadius: 16))
-        .overlay(RoundedRectangle(cornerRadius: 16).strokeBorder(tint.opacity(asleep ? 0.5 : 0.25), lineWidth: 1))
+        .background(tint.opacity(asleep ? 0.2 : 0.1), in: .rect(cornerRadius: Theme.Radius.card))
+        .background(palette.surfaceAlt, in: .rect(cornerRadius: Theme.Radius.card))
+        .overlay(
+            RoundedRectangle(cornerRadius: Theme.Radius.card).strokeBorder(
+                tint.opacity(asleep ? 0.5 : 0.25), lineWidth: 1)
+        )
         // Not a Button: that would merge the track into one element for VoiceOver and XCUITest.
         .contentShape(.rect)
         .onTapGesture { if action != .none { open() } }
@@ -68,15 +71,15 @@ struct SleepCard: View {
     private var status: some View {
         HStack(alignment: .firstTextBaseline, spacing: 8) {
             Image(systemName: header.symbol)
-                .font(.subheadline)
+                .font(Theme.Fonts.row)
                 .foregroundStyle(tint)
                 .accessibilityHidden(true)
             Text(verbatim: header.status)
-                .font(.subheadline.weight(.semibold))
+                .font(Theme.Fonts.tileValue)
                 .foregroundStyle(palette.textPrimary)
             if let elapsed = header.elapsed {
                 Text(verbatim: elapsed)
-                    .font(.title3.weight(.bold))
+                    .font(Theme.Fonts.hero)
                     .monospacedDigit()
                     .foregroundStyle(palette.textPrimary)
             }
@@ -87,7 +90,7 @@ struct SleepCard: View {
     private var since: some View {
         if let since = header.since {
             Text(verbatim: since)
-                .font(.footnote)
+                .font(Theme.Fonts.rowTime)
                 .foregroundStyle(palette.textSecondary)
         }
     }
@@ -96,7 +99,7 @@ struct SleepCard: View {
     private var chevron: some View {
         if action != .none {
             Image(systemName: "chevron.right")
-                .font(.caption.weight(.semibold))
+                .font(Theme.Fonts.note.weight(.semibold))
                 .foregroundStyle(palette.textTertiary)
                 .accessibilityHidden(true)
         }
@@ -119,11 +122,11 @@ struct SleepCard: View {
                 if index > 0 { palette.divider.frame(width: 1, height: 30) }
                 VStack(spacing: 1) {
                     Text(verbatim: stat.value)
-                        .font(.subheadline.weight(.bold))
+                        .font(Theme.Fonts.row.weight(.bold))
                         .monospacedDigit()
                         .foregroundStyle(index == 0 ? tint : palette.textPrimary)
                     Text(verbatim: stat.label)
-                        .font(.caption2)
+                        .font(Theme.Fonts.meta)
                         .foregroundStyle(palette.textSecondary)
                 }
                 .multilineTextAlignment(.center)
@@ -180,7 +183,7 @@ private struct SleepTrackView: View {
                     .multilineTextAlignment(.trailing)
                     .accessibilityIdentifier("sleepTrackWindowLabel")
             }
-            .font(.caption.weight(.medium))
+            .font(Theme.Fonts.note.weight(.medium))
             .monospacedDigit()
         }
         // Above the track, never over it: the bubble's bottom sits a gap above the track's top.
@@ -242,8 +245,8 @@ private struct SleepTrackView: View {
         let middle = x((span.lowerBound + span.upperBound) / 2)
         let trackWidth = max(0, width)
         return VStack(spacing: 0) {
-            Text(verbatim: callout.title).font(.caption.weight(.bold))
-            Text(verbatim: callout.range).font(.caption2).monospacedDigit()
+            Text(verbatim: callout.title).font(Theme.Fonts.micro)
+            Text(verbatim: callout.range).font(Theme.Fonts.meta).monospacedDigit()
         }
         .multilineTextAlignment(.center)
         .foregroundStyle(palette.bg)

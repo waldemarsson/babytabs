@@ -13,6 +13,7 @@ struct EditEventSheet: View {
     @State private var model: EventEditModel
     @State private var confirmingDelete = false
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     init(store: TodayStore, draft: EventDraft, format: TodayFormat) {
         self.format = format
@@ -45,7 +46,10 @@ struct EditEventSheet: View {
                 }
                 // A new segment scrolls into view, with Add segment and the summary under it.
                 .onChange(of: segmentCount) { old, new in
-                    if new > old { withAnimation { proxy.scrollTo(SegmentEditor.addRowId, anchor: .center) } }
+                    guard new > old else { return }
+                    withAnimation(reduceMotion ? nil : .default) {
+                        proxy.scrollTo(SegmentEditor.addRowId, anchor: .center)
+                    }
                 }
             }
             .navigationTitle(title)
@@ -165,7 +169,8 @@ private struct BottleFields: View {
                         .frame(maxWidth: .infinity)
                         .padding(.vertical, 18)
                         .background(
-                            selected ? EventKind.bottle.tint : Theme.Colors.surface, in: .rect(cornerRadius: 16)
+                            selected ? EventKind.bottle.tint : Theme.Colors.surface,
+                            in: .rect(cornerRadius: Theme.Radius.card)
                         )
                         .contentShape(.rect)
                 }
@@ -217,9 +222,12 @@ private struct DiaperFields: View {
                     }
                     .frame(maxWidth: .infinity)
                     .padding(.vertical, 16)
-                    .background(isSelected ? EventKind.diaper.badge : Theme.Colors.surface, in: .rect(cornerRadius: 16))
+                    .background(
+                        isSelected ? EventKind.diaper.badge : Theme.Colors.surface,
+                        in: .rect(cornerRadius: Theme.Radius.card)
+                    )
                     .overlay(
-                        RoundedRectangle(cornerRadius: 16).strokeBorder(
+                        RoundedRectangle(cornerRadius: Theme.Radius.card).strokeBorder(
                             isSelected ? EventKind.diaper.tint : .clear, lineWidth: 1.5)
                     )
                     .contentShape(.rect)

@@ -360,13 +360,13 @@ struct SleepStatusWidgetView: View {
             .foregroundStyle(isFullColor ? Theme.Colors.bg : .primary)
             .background {
                 if isFullColor {
-                    RoundedRectangle(cornerRadius: compact ? 999 : 16, style: .continuous)
+                    RoundedRectangle(cornerRadius: compact ? 999 : Theme.Radius.card, style: .continuous)
                         .fill(Theme.Colors.sleep)
                 } else {
-                    RoundedRectangle(cornerRadius: compact ? 999 : 16, style: .continuous)
+                    RoundedRectangle(cornerRadius: compact ? 999 : Theme.Radius.card, style: .continuous)
                         .fill(.primary.opacity(0.18))
                         .overlay {
-                            RoundedRectangle(cornerRadius: compact ? 999 : 16, style: .continuous)
+                            RoundedRectangle(cornerRadius: compact ? 999 : Theme.Radius.card, style: .continuous)
                                 .strokeBorder(.primary.opacity(0.35), lineWidth: 1)
                         }
                 }

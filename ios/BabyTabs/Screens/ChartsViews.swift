@@ -43,12 +43,12 @@ struct ChartsView: View {
                 case .sleep: SleepTab(model: model, format: format)
                 }
             }
-            .padding(.horizontal, 16)
+            .padding(.horizontal, Theme.Spacing.screenHorizontal)
             .padding(.top, 8)
             .padding(.bottom, 40)
         }
         .background(Theme.Colors.bg)
-        .navigationTitle(Text("Charts"))
+        .navigationTitle(Text("Trends"))
         .toolbar {
             if model.tab == .weight {
                 ToolbarItem(placement: .topBarTrailing) {
@@ -259,7 +259,7 @@ private struct HistoryCard: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
             Text(title)
-                .font(.headline)
+                .font(Theme.Fonts.cardTitle)
                 .foregroundStyle(Theme.Colors.textPrimary)
             HistoryRangePicker(
                 selection: Binding(
@@ -334,7 +334,7 @@ private struct DailyDurationChart: View {
             .accessibilityLabel(Text(label))
             .accessibilityIdentifier("historyChart")
             Text(verbatim: selected.flatMap { date in scale.bars.first { $0.date == date } }.map(detail) ?? " ")
-                .font(.system(size: 12))
+                .font(Theme.Fonts.note)
                 .foregroundStyle(Theme.Colors.textSecondary)
                 .frame(maxWidth: .infinity)
                 .accessibilityIdentifier("barDetail")
@@ -456,7 +456,7 @@ private struct SleepTab: View {
     private func card<Content: View>(_ title: LocalizedStringKey, @ViewBuilder content: () -> Content) -> some View {
         VStack(alignment: .leading, spacing: 12) {
             Text(title)
-                .font(.headline)
+                .font(Theme.Fonts.cardTitle)
                 .foregroundStyle(Theme.Colors.textPrimary)
             content()
         }
@@ -645,7 +645,7 @@ private struct SleepKPIStrip: View {
         let columns = typeSize.isAccessibilitySize ? 2 : 3
         VStack(alignment: .leading, spacing: 8) {
             Text(verbatim: format.lastDays(days))
-                .font(.footnote.weight(.semibold))
+                .font(Theme.Fonts.rowTime.weight(.semibold))
                 .foregroundStyle(Theme.Colors.textSecondary)
             Grid(horizontalSpacing: 8, verticalSpacing: 8) {
                 ForEach(Array(stride(from: 0, to: tiles.count, by: columns)), id: \.self) { start in
@@ -667,11 +667,11 @@ private struct SleepKPIStrip: View {
                 .font(Theme.Fonts.caption)
                 .foregroundStyle(Theme.Colors.textSecondary)
             Text(verbatim: tile.value)
-                .font(.subheadline.weight(.bold))
+                .font(Theme.Fonts.row.weight(.bold))
                 .monospacedDigit()
                 .foregroundStyle(Theme.Colors.sleep)
             tile.detail
-                .font(.caption2)
+                .font(Theme.Fonts.meta)
                 .foregroundStyle(Theme.Colors.textTertiary)
         }
         .fixedSize(horizontal: false, vertical: true)
@@ -679,7 +679,7 @@ private struct SleepKPIStrip: View {
         .padding(.horizontal, 10)
         .padding(.vertical, 8)
         .frame(maxHeight: .infinity, alignment: .top)
-        .background(Theme.Colors.surfaceAlt, in: .rect(cornerRadius: 16))
+        .background(Theme.Colors.surfaceAlt, in: .rect(cornerRadius: Theme.Radius.card))
         .accessibilityElement(children: .combine)
     }
 }
@@ -803,7 +803,7 @@ struct LogWeightView: View {
             if let saved = save.saved {
                 SavedConfirmationView(
                     title: Text("Weight logged"), subtitle: format.savedWeight(saved), tint: Theme.Colors.sage,
-                    backLabel: "Back to Charts", backToToday: { dismiss() })
+                    backLabel: "Back to Trends", backToToday: { dismiss() })
             } else {
                 form
             }

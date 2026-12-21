@@ -119,15 +119,6 @@ extension View {
     func fieldBackground() -> some View {
         modifier(FieldBackground())
     }
-
-    /// The onboarding screens' frame: dark background, the handoff's horizontal padding.
-    func screenLayout() -> some View {
-        padding(.horizontal, 22)
-            .padding(.top, 24)
-            .padding(.bottom, 32)
-            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
-            .background(Theme.Colors.bg)
-    }
 }
 
 private struct FieldBackground: ViewModifier {

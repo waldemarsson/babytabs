@@ -20,7 +20,7 @@ struct BreastStartButtons: View {
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .padding(.horizontal, 14)
                     .padding(.vertical, 10)
-                    .background(EventKind.breastfeed.badge, in: .rect(cornerRadius: 14))
+                    .background(EventKind.breastfeed.badge, in: .rect(cornerRadius: Theme.Radius.card))
                     .accessibilityIdentifier("suggestionBanner")
             }
             HStack(spacing: 10) { startButtons }
@@ -44,7 +44,10 @@ struct BreastStartButtons: View {
                     }
                     .frame(maxWidth: .infinity)
                     .padding(16)
-                    .background(primary ? EventKind.breastfeed.tint : Theme.Colors.surface, in: .rect(cornerRadius: 16))
+                    .background(
+                        primary ? EventKind.breastfeed.tint : Theme.Colors.surface,
+                        in: .rect(cornerRadius: Theme.Radius.card)
+                    )
                     .contentShape(.rect)
             }
             .buttonStyle(.plain)
@@ -182,7 +185,7 @@ struct BreastfeedView: View {
                 .font(Theme.Fonts.cardTitle)
                 .padding(.top, 4)
             Text(verbatim: feeding ? format.timer(BreastfeedRules.currentSideElapsed(session, now: now)) : duration)
-                .font(.title2.weight(.heavy))
+                .font(Theme.Fonts.screenTitle.weight(.heavy))
                 .monospacedDigit()
             if feeding {
                 Text(verbatim: duration).font(Theme.Fonts.caption)
@@ -191,10 +194,10 @@ struct BreastfeedView: View {
         .foregroundStyle(feeding ? Theme.Colors.bg : Theme.Colors.textPrimary)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         .padding(14)
-        .background(feeding ? tint : Theme.Colors.surface, in: .rect(cornerRadius: 18))
+        .background(feeding ? tint : Theme.Colors.surface, in: .rect(cornerRadius: Theme.Radius.card))
         .overlay {
             if current && session.isPaused {
-                RoundedRectangle(cornerRadius: 18).strokeBorder(tint, lineWidth: 2)
+                RoundedRectangle(cornerRadius: Theme.Radius.card).strokeBorder(tint, lineWidth: 2)
             }
         }
         if feeding {
@@ -212,7 +215,7 @@ struct BreastfeedView: View {
                     .overlay(alignment: .topTrailing) {
                         if model.pending == action { ProgressView().tint(Theme.Colors.textPrimary).padding(12) }
                     }
-                    .contentShape(.rect(cornerRadius: 18))
+                    .contentShape(.rect(cornerRadius: Theme.Radius.card))
             }
             .buttonStyle(.plain)
             .disabled(model.pending != nil)

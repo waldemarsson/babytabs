@@ -118,7 +118,7 @@ private struct FittedSheet: ViewModifier {
 
     func body(content: Content) -> some View {
         content
-            .padding(.horizontal, 20)
+            .padding(.horizontal, Theme.Spacing.screenHorizontal)
             .padding(.top, 28)
             .padding(.bottom, 12)
             .fixedSize(horizontal: false, vertical: true)
@@ -201,7 +201,7 @@ struct RunningSleepView: View {
                 subtitleId: "sleepStartedAgo"
             )
             Text(verbatim: format.elapsedSince(startedAt, now: now))
-                .font(.largeTitle.weight(.bold))
+                .font(Theme.Fonts.timer)
                 .monospacedDigit()
                 .foregroundStyle(palette.tint(.sleep))
                 .frame(maxWidth: .infinity)
@@ -220,7 +220,7 @@ struct RunningSleepView: View {
                     .padding(.horizontal, 12)
                     .padding(.vertical, 8)
                 }
-                .background(palette.surface, in: .rect(cornerRadius: 16))
+                .background(palette.surface, in: .rect(cornerRadius: Theme.Radius.card))
             } else {
                 startEditor
             }
@@ -278,7 +278,7 @@ struct RunningSleepView: View {
                     Task { await model.backdate(minutes: minutes) }
                 } label: {
                     Text(verbatim: "-\(minutes)m")
-                        .font(.footnote.weight(.semibold))
+                        .font(Theme.Fonts.rowTime.weight(.semibold))
                         .monospacedDigit()
                         .foregroundStyle(palette.tint(.sleep))
                         .padding(.horizontal, 11)
@@ -294,7 +294,7 @@ struct RunningSleepView: View {
                 model.openEditor()
             } label: {
                 Image(systemName: "clock")
-                    .font(.subheadline)
+                    .font(Theme.Fonts.row)
                     .foregroundStyle(palette.textSecondary)
                     .frame(width: 32, height: 30)
                     .contentShape(.rect)
@@ -310,7 +310,7 @@ struct RunningSleepView: View {
     private var noteRow: some View {
         HStack(spacing: 10) {
             Image(systemName: "note.text")
-                .font(.subheadline)
+                .font(Theme.Fonts.row)
                 .foregroundStyle(palette.textSecondary)
                 .frame(width: 22)
                 .accessibilityHidden(true)
@@ -419,7 +419,7 @@ struct PastSleepView: View {
                 Divider().overlay(palette.divider)
                 timeRow("Woke up", selection: $model.wokeUp, id: "wokeUpPicker")
             }
-            .background(palette.surface, in: .rect(cornerRadius: 16))
+            .background(palette.surface, in: .rect(cornerRadius: Theme.Radius.card))
             if let preview = format.pastSleepPreview(
                 startedAt: model.fellAsleep, endedAt: model.wokeUp, nightWindow: store.nightWindow)
             {
@@ -432,7 +432,7 @@ struct PastSleepView: View {
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .padding(.horizontal, 12)
                 .padding(.vertical, 10)
-                .background(palette.tint(.sleep).opacity(0.12), in: .rect(cornerRadius: 14))
+                .background(palette.tint(.sleep).opacity(0.12), in: .rect(cornerRadius: Theme.Radius.card))
                 .accessibilityElement(children: .combine)
                 .accessibilityIdentifier("pastSleepPreview")
             }
@@ -557,7 +557,7 @@ private struct BreastStartView: View {
                         Image(systemName: "chevron.right").foregroundStyle(Theme.Colors.textSecondary)
                     }
                     .padding(14)
-                    .background(Theme.Colors.surface, in: .rect(cornerRadius: 18))
+                    .background(Theme.Colors.surface, in: .rect(cornerRadius: Theme.Radius.card))
                     .contentShape(.rect)
                 }
                 .buttonStyle(.plain)
@@ -613,7 +613,8 @@ struct BottleView: View {
                             .frame(maxWidth: .infinity)
                             .padding(.vertical, 18)
                             .background(
-                                selected ? EventKind.bottle.tint : Theme.Colors.surface, in: .rect(cornerRadius: 16)
+                                selected ? EventKind.bottle.tint : Theme.Colors.surface,
+                                in: .rect(cornerRadius: Theme.Radius.card)
                             )
                             .contentShape(.rect)
                     }
@@ -750,7 +751,7 @@ struct DiaperView: View {
         }
         .frame(maxWidth: .infinity)
         .padding(.vertical, 14)
-        .background(Theme.Colors.surface, in: .rect(cornerRadius: 16))
+        .background(Theme.Colors.surface, in: .rect(cornerRadius: Theme.Radius.card))
         .opacity(save.pending ? 0.6 : 1)
         .contentShape(.rect)
     }
@@ -784,7 +785,7 @@ struct NightSleepToggle: View {
         Toggle(isOn: $isOn) {
             HStack(spacing: 10) {
                 Image(systemName: "moon.stars")
-                    .font(.subheadline)
+                    .font(Theme.Fonts.row)
                     .foregroundStyle(palette.tint(.sleep))
                     .frame(width: 22)
                     .accessibilityHidden(true)

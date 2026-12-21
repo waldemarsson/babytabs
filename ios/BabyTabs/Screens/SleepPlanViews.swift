@@ -42,7 +42,7 @@ struct SleepPlanSheet: View {
             VStack(spacing: 0) {
                 ForEach(format.sleepPlanLines(prediction), id: \.id) { row($0) }
             }
-            .background(Theme.Colors.surfaceAlt, in: .rect(cornerRadius: 16))
+            .background(Theme.Colors.surfaceAlt, in: .rect(cornerRadius: Theme.Radius.card))
 
             if let alternative { compareCard(alternative) }
             if prediction.state == .asleep { whatIfCard }
@@ -51,7 +51,7 @@ struct SleepPlanSheet: View {
             if let leapNote {
                 HStack(alignment: .top, spacing: 10) {
                     Image(systemName: "sparkles")
-                        .font(.footnote)
+                        .font(Theme.Fonts.rowTime)
                         .foregroundStyle(Theme.Colors.sage)
                         .accessibilityHidden(true)
                     Text(verbatim: format.sleepPlanLeapNote(leapNote))
@@ -61,7 +61,7 @@ struct SleepPlanSheet: View {
                 }
                 .padding(12)
                 .frame(maxWidth: .infinity, alignment: .leading)
-                .background(Theme.Colors.sage.opacity(0.1), in: .rect(cornerRadius: 14))
+                .background(Theme.Colors.sage.opacity(0.1), in: .rect(cornerRadius: Theme.Radius.card))
                 .accessibilityElement(children: .combine)
                 .accessibilityIdentifier("sleepPlanLeapNote")
             }
@@ -72,7 +72,7 @@ struct SleepPlanSheet: View {
                 stat("Accuracy", format.accuracy(prediction.rollingMaeMinutes), id: "sleepPlanAccuracy")
             }
             .padding(.vertical, 9)
-            .background(Theme.Colors.surfaceAlt, in: .rect(cornerRadius: 16))
+            .background(Theme.Colors.surfaceAlt, in: .rect(cornerRadius: Theme.Radius.card))
 
             VStack(alignment: .leading, spacing: 4) {
                 Text("How this works").font(Theme.Fonts.caption).foregroundStyle(Theme.Colors.textSecondary)
@@ -135,7 +135,7 @@ struct SleepPlanSheet: View {
             }
         }
         .padding(12)
-        .background(palette.surface, in: .rect(cornerRadius: 16))
+        .background(palette.surface, in: .rect(cornerRadius: Theme.Radius.card))
     }
 
     // MARK: Compare
@@ -160,7 +160,7 @@ struct SleepPlanSheet: View {
             }
         }
         .padding(12)
-        .background(palette.surface, in: .rect(cornerRadius: 16))
+        .background(palette.surface, in: .rect(cornerRadius: Theme.Radius.card))
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("sleepPlanCompare")
     }
@@ -169,7 +169,7 @@ struct SleepPlanSheet: View {
         VStack(alignment: .leading, spacing: 4) {
             VStack(alignment: .leading, spacing: 1) {
                 Text(verbatim: format.comparePlanTitle(overrides, planned: plan.plannedNapsToday))
-                    .font(.footnote.weight(.bold)).foregroundStyle(EventKind.sleep.tint)
+                    .font(Theme.Fonts.rowTime.weight(.bold)).foregroundStyle(EventKind.sleep.tint)
                 Text(verbatim: format.comparePlanSummary(SleepPlanCompare.summary(plan)))
                     .font(Theme.Fonts.meta).foregroundStyle(palette.textSecondary)
                     .fixedSize(horizontal: false, vertical: true)
@@ -195,7 +195,7 @@ struct SleepPlanSheet: View {
                         Group {
                             if offset == 0 { Text("now") } else { Text(verbatim: "+\(offset)m") }
                         }
-                        .font(.footnote.weight(.semibold))
+                        .font(Theme.Fonts.rowTime.weight(.semibold))
                         .foregroundStyle(selected ? palette.bg : EventKind.sleep.tint)
                         .padding(.horizontal, 14)
                         .padding(.vertical, 7)
@@ -210,14 +210,14 @@ struct SleepPlanSheet: View {
                 VStack(spacing: 0) {
                     ForEach(format.whatIfLines(whatIf), id: \.id) { row($0) }
                 }
-                .background(Theme.Colors.surfaceAlt, in: .rect(cornerRadius: 16))
+                .background(Theme.Colors.surfaceAlt, in: .rect(cornerRadius: Theme.Radius.card))
                 Text("A preview only. Nothing is logged until you stop the sleep.")
-                    .font(.caption2).foregroundStyle(palette.textTertiary)
+                    .font(Theme.Fonts.meta).foregroundStyle(palette.textTertiary)
                     .fixedSize(horizontal: false, vertical: true)
             }
         }
         .padding(12)
-        .background(palette.surface, in: .rect(cornerRadius: 16))
+        .background(palette.surface, in: .rect(cornerRadius: Theme.Radius.card))
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("sleepPlanWhatIf")
     }
@@ -259,7 +259,7 @@ struct SleepPlanSheet: View {
             }
         }
         .padding(12)
-        .background(Theme.Colors.surfaceAlt, in: .rect(cornerRadius: 16))
+        .background(Theme.Colors.surfaceAlt, in: .rect(cornerRadius: Theme.Radius.card))
     }
 
     private var bedtimeRange: ClosedRange<Int> { SleepPlanOverrides.bedtimeRange(for: store.nightWindow) }
@@ -315,7 +315,7 @@ struct SleepPlanSheet: View {
             Theme.Colors.textPrimary)
         return HStack(alignment: stacked ? .top : .center, spacing: 12) {
             Image(systemName: line.symbol)
-                .font(.subheadline)
+                .font(Theme.Fonts.row)
                 .foregroundStyle(EventKind.sleep.tint)
                 .frame(width: 24)
             VStack(alignment: .leading, spacing: 1) {
@@ -340,10 +340,10 @@ struct SleepPlanSheet: View {
     private func stat(_ label: LocalizedStringKey, _ value: String, id: String) -> some View {
         VStack(spacing: 0) {
             Text(verbatim: value)
-                .font(.subheadline.weight(.bold))
+                .font(Theme.Fonts.row.weight(.bold))
                 .foregroundStyle(EventKind.sleep.tint)
                 .minimumScaleFactor(0.7)
-            Text(label).font(.caption2).foregroundStyle(Theme.Colors.textSecondary)
+            Text(label).font(Theme.Fonts.meta).foregroundStyle(Theme.Colors.textSecondary)
         }
         .lineLimit(1)
         .padding(.horizontal, 4)
@@ -395,7 +395,8 @@ struct DayStrip: View {
             if showsAxis {
                 HStack {
                     ForEach(["00", "06", "12", "18", "24"], id: \.self) { label in
-                        Text(verbatim: label).font(.caption2).monospacedDigit().foregroundStyle(palette.textTertiary)
+                        Text(verbatim: label).font(Theme.Fonts.meta).monospacedDigit().foregroundStyle(
+                            palette.textTertiary)
                         if label != "24" { Spacer() }
                     }
                 }
@@ -416,7 +417,7 @@ private struct DayStripLegend: View {
             HStack(spacing: 12) { items }
             VStack(alignment: .leading, spacing: 4) { items }
         }
-        .font(.caption2)
+        .font(Theme.Fonts.meta)
         .foregroundStyle(palette.textSecondary)
         .accessibilityHidden(true)
     }
