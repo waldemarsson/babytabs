@@ -4,6 +4,7 @@ import SwiftUI
 /// The Development screen (PWA `routes/development/+page.svelte`): the selected baby's week notes
 /// and leaps as one timeline — Now, Coming up, Earlier — with the leap marks.
 struct DevelopmentView: View {
+    @Environment(\.palette) private var palette
     @State private var store: DevelopmentStore
     let format: DevelopmentFormat
     let addDueDate: () -> Void
@@ -18,7 +19,7 @@ struct DevelopmentView: View {
         GroupedList {
             switch store.content {
             case .loading:
-                ProgressView().tint(Theme.Colors.sage).frame(maxWidth: .infinity).padding(.top, 40).clearRow()
+                ProgressView().tint(palette.sage).frame(maxWidth: .infinity).padding(.top, 40).clearRow()
             case .failed(let error):
                 ErrorText(error: error).clearRow()
             case .loaded:
@@ -27,7 +28,7 @@ struct DevelopmentView: View {
                 }
             }
         }
-        .navigationTitle(Text("Development"))
+        .paletteNavigationTitle(Text("Development"))
         // Again on every return: Edit baby may have added the due date the timeline counts from.
         .onAppear { Task { await store.load() } }
         .onChange(of: store.session.syncGeneration) { Task { await store.load() } }
@@ -42,7 +43,7 @@ struct DevelopmentView: View {
                 VStack(alignment: .leading, spacing: 8) {
                     Text(verbatim: format.t("leaps.overview.birthDateFallback"))
                         .font(Theme.Fonts.secondary)
-                        .foregroundStyle(Theme.Colors.textSecondary)
+                        .foregroundStyle(palette.textSecondary)
                     Button(format.t("leaps.overview.addDueDate"), action: addDueDate)
                         .buttonStyle(.borderless)
                         .font(Theme.Fonts.secondary.weight(.semibold))
@@ -59,7 +60,7 @@ struct DevelopmentView: View {
         } footer: {
             if store.markFailed {
                 Text(verbatim: format.t("leaps.actions.saveError"))
-                    .foregroundStyle(Theme.Colors.danger)
+                    .foregroundStyle(palette.danger)
                     .accessibilityIdentifier("markError")
             }
         }
@@ -69,10 +70,10 @@ struct DevelopmentView: View {
                 VStack(alignment: .leading, spacing: 4) {
                     Text(verbatim: format.t("development.overview.allDoneTitle"))
                         .font(Theme.Fonts.cardTitle)
-                        .foregroundStyle(Theme.Colors.textPrimary)
+                        .foregroundStyle(palette.textPrimary)
                     Text(verbatim: format.t("development.overview.allDoneSubtitle"))
                         .font(Theme.Fonts.secondary)
-                        .foregroundStyle(Theme.Colors.textSecondary)
+                        .foregroundStyle(palette.textSecondary)
                 }
                 .padding(.vertical, 4)
                 .accessibilityElement(children: .combine)
@@ -134,10 +135,10 @@ struct DevelopmentView: View {
             kicker(format.noteLabel(state.note))
             Text(verbatim: format.noteName(state.note))
                 .font(Theme.Fonts.cardTitle)
-                .foregroundStyle(Theme.Colors.textPrimary)
+                .foregroundStyle(palette.textPrimary)
             Text(verbatim: format.noteBody(state.note))
                 .font(Theme.Fonts.secondary)
-                .foregroundStyle(Theme.Colors.textSecondary)
+                .foregroundStyle(palette.textSecondary)
         }
         .padding(.vertical, 6)
         .accessibilityElement(children: .combine)
@@ -150,10 +151,10 @@ struct DevelopmentView: View {
             Text(verbatim: format.noteLabel(state.note))
                 .font(Theme.Fonts.micro)
                 .textCase(.uppercase)
-                .foregroundStyle(Theme.Colors.sage)
+                .foregroundStyle(palette.sage)
             Text(verbatim: format.noteName(state.note))
                 .font(Theme.Fonts.secondary)
-                .foregroundStyle(Theme.Colors.textPrimary)
+                .foregroundStyle(palette.textPrimary)
                 .lineLimit(1)
         }
         .accessibilityElement(children: .combine)
@@ -169,37 +170,37 @@ struct DevelopmentView: View {
                     .font(Theme.Fonts.micro)
                     .foregroundStyle(
                         leap.status == .ongoing || leap.status == .inProgress
-                            ? Theme.Colors.sage : Theme.Colors.textTertiary
+                            ? palette.sage : palette.textTertiary
                     )
                     .accessibilityIdentifier("leapStatus-\(leap.number)")
             }
             Text(verbatim: format.leapName(leap.number))
                 .font(Theme.Fonts.cardTitle)
-                .foregroundStyle(Theme.Colors.textPrimary)
+                .foregroundStyle(palette.textPrimary)
             Text(verbatim: format.range(leap))
                 .font(Theme.Fonts.caption)
-                .foregroundStyle(Theme.Colors.textSecondary)
+                .foregroundStyle(palette.textSecondary)
                 .accessibilityIdentifier("leapRange-\(leap.number)")
             Text(verbatim: format.leapDescription(leap.number))
                 .font(Theme.Fonts.secondary)
-                .foregroundStyle(Theme.Colors.textSecondary)
+                .foregroundStyle(palette.textSecondary)
             // Collapsed by default: ten leaps of full text would be a wall (spec A3).
             DisclosureGroup {
                 Text(verbatim: format.leapDetail(leap.number))
                     .font(Theme.Fonts.secondary)
-                    .foregroundStyle(Theme.Colors.textSecondary)
+                    .foregroundStyle(palette.textSecondary)
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .padding(.top, 4)
             } label: {
                 Text(verbatim: format.t("leaps.overview.readMore"))
                     .font(Theme.Fonts.secondary)
-                    .foregroundStyle(Theme.Colors.textSecondary)
+                    .foregroundStyle(palette.textSecondary)
             }
-            .tint(Theme.Colors.textSecondary)
+            .tint(palette.textSecondary)
             if let name = store.markedByName(leap.number) {
                 Text(verbatim: format.markedBy(name))
                     .font(Theme.Fonts.caption)
-                    .foregroundStyle(Theme.Colors.textTertiary)
+                    .foregroundStyle(palette.textTertiary)
                     .accessibilityIdentifier("leapMarkedBy-\(leap.number)")
             }
             Button(format.action(for: leap.status)) { Task { await store.cycle(leap) } }
@@ -219,6 +220,6 @@ struct DevelopmentView: View {
         Text(verbatim: text)
             .font(Theme.Fonts.micro)
             .textCase(.uppercase)
-            .foregroundStyle(Theme.Colors.sage)
+            .foregroundStyle(palette.sage)
     }
 }

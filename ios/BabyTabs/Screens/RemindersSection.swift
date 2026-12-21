@@ -5,6 +5,7 @@ import UIKit
 /// Calm local reminders (SWF-69) on Settings home, next to Night Mode: per iPhone. Sleep reminders
 /// need Sleep tracking and the nap prediction; the vitamin D one needs vitamin D tracking.
 struct RemindersSection: View {
+    @Environment(\.palette) private var palette
     let session: AppSession
 
     /// Gregorian in the app's zone (Stockholm, or the device's with "Follow device timezone"), read
@@ -22,12 +23,14 @@ struct RemindersSection: View {
         let vitaminDOn = TodayRules.tracks(preferences, .vitaminD)
         Section {
             if session.reminders?.isDenied == true { deniedRow }
-            toggle("Nap heads-up", symbol: "moon.zzz", tint: Theme.Colors.sleep, \.napHeadsUp, id: "reminderNapToggle")
-                .disabled(!sleepOn)
+            toggle(
+                "Nap heads-up", symbol: "moon.zzz", tint: palette.tint(.sleep), \.napHeadsUp, id: "reminderNapToggle"
+            )
+            .disabled(!sleepOn)
             HStack {
                 Text("Before the nap window")
                     .font(Theme.Fonts.meta)
-                    .foregroundStyle(Theme.Colors.textSecondary)
+                    .foregroundStyle(palette.textSecondary)
                 Spacer()
                 Picker(selection: binding(\.napLeadMinutes)) {
                     ForEach(ReminderSettings.leadOptions, id: \.self) { Text("\($0) min").tag($0) }
@@ -40,12 +43,12 @@ struct RemindersSection: View {
             }
             .disabled(!sleepOn || !settings.napHeadsUp)
             toggle(
-                "Bedtime wind-down", symbol: "bed.double", tint: Theme.Colors.sleepNight, \.bedtime,
+                "Bedtime wind-down", symbol: "bed.double", tint: palette.sleepNight, \.bedtime,
                 detail: "30 min before the bedtime window", id: "reminderBedtimeToggle"
             )
             .disabled(!sleepOn)
             toggle(
-                "Vitamin D reminder", symbol: "sun.max", tint: EventKind.vitaminD.tint, \.vitaminD,
+                "Vitamin D reminder", symbol: "sun.max", tint: palette.tint(.vitaminD), \.vitaminD,
                 id: "reminderVitaminDToggle"
             )
             .disabled(!vitaminDOn)
@@ -70,7 +73,7 @@ struct RemindersSection: View {
         HStack {
             Text("Notifications are off for BabyTabs.")
                 .font(Theme.Fonts.meta)
-                .foregroundStyle(Theme.Colors.textSecondary)
+                .foregroundStyle(palette.textSecondary)
             Spacer()
             Button("Open Settings") {
                 guard let url = URL(string: UIApplication.openNotificationSettingsURLString) else { return }
@@ -100,12 +103,12 @@ struct RemindersSection: View {
                     if let detail {
                         Text(detail)
                             .font(Theme.Fonts.meta)
-                            .foregroundStyle(Theme.Colors.textSecondary)
+                            .foregroundStyle(palette.textSecondary)
                     }
                 }
             }
         }
-        .tint(Theme.Colors.sage)
+        .tint(palette.sage)
         .accessibilityIdentifier(id)
     }
 
@@ -128,7 +131,7 @@ struct RemindersSection: View {
         ) {
             Text("Time")
                 .font(Theme.Fonts.meta)
-                .foregroundStyle(Theme.Colors.textSecondary)
+                .foregroundStyle(palette.textSecondary)
         }
         .environment(\.timeZone, AppTimeZone.current)
         .environment(\.locale, Locale(identifier: session.profile.language.code == "sv" ? "sv_SE" : "en_GB"))

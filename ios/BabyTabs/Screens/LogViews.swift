@@ -65,22 +65,32 @@ struct SavedConfirmationView: View {
 struct SheetHeader: View {
     @Environment(\.palette) private var palette
     let image: Image
-    let tint: Color
+    /// The kind's palette color when nil.
+    private let customTint: Color?
+    private let kind: EventKind?
     let title: LocalizedStringKey
     var subtitle: Text?
     var subtitleId: String?
 
     init(kind: EventKind, title: LocalizedStringKey, subtitle: Text? = nil, subtitleId: String? = nil) {
-        self.init(image: kind.image, tint: kind.tint, title: title, subtitle: subtitle, subtitleId: subtitleId)
-    }
-
-    init(image: Image, tint: Color, title: LocalizedStringKey, subtitle: Text? = nil, subtitleId: String? = nil) {
-        self.image = image
-        self.tint = tint
+        self.image = kind.image
+        self.kind = kind
+        self.customTint = nil
         self.title = title
         self.subtitle = subtitle
         self.subtitleId = subtitleId
     }
+
+    init(image: Image, tint: Color, title: LocalizedStringKey, subtitle: Text? = nil, subtitleId: String? = nil) {
+        self.image = image
+        self.kind = nil
+        self.customTint = tint
+        self.title = title
+        self.subtitle = subtitle
+        self.subtitleId = subtitleId
+    }
+
+    private var tint: Color { customTint ?? kind.map { palette.tint($0) } ?? palette.sage }
 
     var body: some View {
         HStack(spacing: 12) {
@@ -508,6 +518,7 @@ struct FeedSheet: View {
 }
 
 private struct BreastStartView: View {
+    @Environment(\.palette) private var palette
     let store: TodayStore
     let format: TodayFormat
     let offersBottle: Bool
@@ -534,7 +545,7 @@ private struct BreastStartView: View {
             if model.loaded {
                 BreastStartButtons(model: model, format: format)
             } else {
-                ProgressView().tint(EventKind.breastfeed.tint).frame(maxWidth: .infinity).padding(.vertical, 24)
+                ProgressView().tint(palette.tint(.breastfeed)).frame(maxWidth: .infinity).padding(.vertical, 24)
             }
             ErrorText(error: model.error)
             if offersBottle {
@@ -542,22 +553,22 @@ private struct BreastStartView: View {
                     HStack(spacing: 12) {
                         EventKind.bottle.image
                             .font(.system(size: 18, weight: .semibold))
-                            .foregroundStyle(EventKind.bottle.tint)
+                            .foregroundStyle(palette.tint(.bottle))
                             .frame(width: 36, height: 36)
-                            .background(EventKind.bottle.badge, in: .circle)
+                            .background(palette.badge(.bottle), in: .circle)
                         VStack(alignment: .leading, spacing: 1) {
                             Text("Bottle")
                                 .font(Theme.Fonts.cardTitle)
-                                .foregroundStyle(Theme.Colors.textPrimary)
+                                .foregroundStyle(palette.textPrimary)
                             Text("Log an amount in ml")
                                 .font(Theme.Fonts.secondary)
-                                .foregroundStyle(Theme.Colors.textSecondary)
+                                .foregroundStyle(palette.textSecondary)
                         }
                         Spacer(minLength: 0)
-                        Image(systemName: "chevron.right").foregroundStyle(Theme.Colors.textSecondary)
+                        Image(systemName: "chevron.right").foregroundStyle(palette.textSecondary)
                     }
                     .padding(14)
-                    .background(Theme.Colors.surface, in: .rect(cornerRadius: Theme.Radius.card))
+                    .background(palette.surface, in: .rect(cornerRadius: Theme.Radius.card))
                     .contentShape(.rect)
                 }
                 .buttonStyle(.plain)
@@ -572,6 +583,7 @@ private struct BreastStartView: View {
 }
 
 struct BottleView: View {
+    @Environment(\.palette) private var palette
     let store: TodayStore
     let format: TodayFormat
 
@@ -587,7 +599,7 @@ struct BottleView: View {
     var body: some View {
         if let saved = save.saved {
             SavedConfirmationView(
-                title: Text("Bottle logged"), subtitle: format.savedBottle(saved), tint: EventKind.bottle.tint,
+                title: Text("Bottle logged"), subtitle: format.savedBottle(saved), tint: palette.tint(.bottle),
                 backToToday: { dismiss() })
         } else {
             form
@@ -609,11 +621,11 @@ struct BottleView: View {
                             .font(Theme.Fonts.cardTitle)
                             .lineLimit(1)
                             .minimumScaleFactor(0.8)
-                            .foregroundStyle(selected ? Theme.Colors.bg : Theme.Colors.textPrimary)
+                            .foregroundStyle(selected ? palette.bg : palette.textPrimary)
                             .frame(maxWidth: .infinity)
                             .padding(.vertical, 18)
                             .background(
-                                selected ? EventKind.bottle.tint : Theme.Colors.surface,
+                                selected ? palette.tint(.bottle) : palette.surface,
                                 in: .rect(cornerRadius: Theme.Radius.card)
                             )
                             .contentShape(.rect)
@@ -625,7 +637,7 @@ struct BottleView: View {
                 }
             }
             if customOpen {
-                TextField(text: $customText, prompt: Text("Amount (ml)").foregroundStyle(Theme.Colors.textTertiary)) {
+                TextField(text: $customText, prompt: Text("Amount (ml)").foregroundStyle(palette.textTertiary)) {
                     Text("Amount (ml)")
                 }
                 .keyboardType(.numberPad)
@@ -643,7 +655,7 @@ struct BottleView: View {
                     preset = nil
                     customFocused = true
                 }
-                .buttonStyle(TextActionStyle(tint: EventKind.bottle.tint))
+                .buttonStyle(TextActionStyle(tint: palette.tint(.bottle)))
                 .disabled(save.pending)
                 .accessibilityIdentifier("customAmountButton")
             }
@@ -657,9 +669,9 @@ struct BottleView: View {
                     }
                 }
             } label: {
-                PendingLabel(title: "Save", pending: save.pending, tint: Theme.Colors.bg)
+                PendingLabel(title: "Save", pending: save.pending, tint: palette.bg)
             }
-            .buttonStyle(PrimaryButtonStyle(tint: EventKind.bottle.tint))
+            .buttonStyle(PrimaryButtonStyle(tint: palette.tint(.bottle)))
             .disabled(amount == nil || save.pending)
             .accessibilityIdentifier("saveButton")
         }
@@ -670,6 +682,7 @@ struct BottleView: View {
 
 /// One tap on an option saves it, with the note when its field is open.
 struct DiaperView: View {
+    @Environment(\.palette) private var palette
     let store: TodayStore
     let format: TodayFormat
 
@@ -682,7 +695,7 @@ struct DiaperView: View {
     var body: some View {
         if let saved = save.saved {
             SavedConfirmationView(
-                title: Text("Diaper logged"), subtitle: format.savedDiaper(saved), tint: EventKind.diaper.tint,
+                title: Text("Diaper logged"), subtitle: format.savedDiaper(saved), tint: palette.tint(.diaper),
                 backToToday: { dismiss() })
         } else {
             form
@@ -709,13 +722,13 @@ struct DiaperView: View {
             }
             ErrorText(error: save.error)
             if noteOpen {
-                TextField(text: $note, prompt: Text("Note").foregroundStyle(Theme.Colors.textTertiary)) { Text("Note") }
+                TextField(text: $note, prompt: Text("Note").foregroundStyle(palette.textTertiary)) { Text("Note") }
                     .disabled(save.pending)
                     .fieldBackground()
                     .accessibilityIdentifier("noteField")
             } else {
                 Button("Add note") { noteOpen = true }
-                    .buttonStyle(TextActionStyle(tint: EventKind.diaper.tint))
+                    .buttonStyle(TextActionStyle(tint: palette.tint(.diaper)))
                     .accessibilityIdentifier("addNoteButton")
             }
         }
@@ -737,7 +750,7 @@ struct DiaperView: View {
         VStack(spacing: 8) {
             Group {
                 if saving == option {
-                    ProgressView().tint(EventKind.diaper.tint)
+                    ProgressView().tint(palette.tint(.diaper))
                 } else {
                     DiaperGlyph(type: option.type)
                 }
@@ -745,13 +758,13 @@ struct DiaperView: View {
             .frame(width: 24, height: 24)
             Text(verbatim: format.diaperType(option.type, size: option.size))
                 .font(Theme.Fonts.secondary.weight(.semibold))
-                .foregroundStyle(Theme.Colors.textPrimary)
+                .foregroundStyle(palette.textPrimary)
                 .lineLimit(1)
                 .minimumScaleFactor(0.8)
         }
         .frame(maxWidth: .infinity)
         .padding(.vertical, 14)
-        .background(Theme.Colors.surface, in: .rect(cornerRadius: Theme.Radius.card))
+        .background(palette.surface, in: .rect(cornerRadius: Theme.Radius.card))
         .opacity(save.pending ? 0.6 : 1)
         .contentShape(.rect)
     }
@@ -759,18 +772,21 @@ struct DiaperView: View {
 
 /// A diaper option's dot, on the log and edit screens.
 struct DiaperGlyph: View {
+    @Environment(\.palette) private var palette
     let type: DiaperType
 
     var body: some View {
         switch type {
-        case .pee: Circle().fill(Theme.Colors.diaperPee).padding(3)
-        case .poop: Circle().fill(Theme.Colors.diaperPoop).padding(3)
+        case .pee: Circle().fill(palette.diaperPee).padding(3)
+        case .poop: Circle().fill(palette.diaperPoop).padding(3)
         case .both:
             ZStack {
-                Circle().fill(Theme.Colors.diaperPee).frame(width: 16).offset(x: -3)
-                Circle().fill(Theme.Colors.diaperPoop.opacity(0.9)).frame(width: 16).offset(x: 3)
+                Circle().fill(palette.diaperPee).frame(width: 16).offset(x: -3)
+                Circle().fill(palette.diaperPoop.opacity(0.9)).frame(width: 16).offset(x: 3)
             }
-        case .empty: Circle().strokeBorder(Theme.Colors.textDisabled, lineWidth: 2).padding(3)
+        // Disabled amber is too faint to read as an option at night.
+        case .empty:
+            Circle().strokeBorder(palette.isDim ? palette.textTertiary : palette.textDisabled, lineWidth: 2).padding(3)
         }
     }
 }

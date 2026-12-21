@@ -4,6 +4,7 @@ import SwiftUI
 /// The breastfeed edit sheet's segment list (PWA `log/feed/breastfeed/[eventId]`): side, start and
 /// end per row, Add segment, and the live summary, or the first rule the rows break instead.
 struct SegmentEditor: View {
+    @Environment(\.palette) private var palette
     let rows: [EditableSegment]
     let error: SegmentValidationError?
     let format: TodayFormat
@@ -27,7 +28,7 @@ struct SegmentEditor: View {
         } footer: {
             if let error {
                 Text(verbatim: format.segmentError(error))
-                    .foregroundStyle(Theme.Colors.danger)
+                    .foregroundStyle(palette.danger)
                     .accessibilityIdentifier("segmentError")
             } else {
                 Text(verbatim: format.segmentSummary(BreastfeedSegments.summarize(rows)))
@@ -60,6 +61,7 @@ struct SegmentEditor: View {
             next.remove(at: index)
             change(next)
         }
+        .foregroundStyle(palette.danger)
         .accessibilityIdentifier("removeSegment-\(index)")
     }
 

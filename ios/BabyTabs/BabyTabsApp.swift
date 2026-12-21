@@ -80,8 +80,20 @@ struct BabyTabsApp: App {
         }
     }
 
-    @ViewBuilder
     private var mainContent: some View {
+        content.environment(\.palette, palette)
+    }
+
+    /// Ultra-Dim for every screen, recovery and onboarding included; Today re-reads it every second
+    /// and for its selected baby (SWF-115).
+    private var palette: Palette {
+        Palette.current(
+            bootstrap.profile.nightMode, at: AppClock.now(),
+            window: bootstrap.session?.selectedBaby?.nightWindow ?? .default)
+    }
+
+    @ViewBuilder
+    private var content: some View {
         switch bootstrap.state {
         case .ready(let session):
             RootView(session: session, language: bootstrap.profile.language)

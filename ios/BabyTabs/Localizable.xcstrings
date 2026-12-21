@@ -2429,18 +2429,18 @@
         }
       }
     },
-    "Dims Today and the sleep screens. Applies to this iPhone only.": {
+    "Dims the whole app. Applies to this iPhone only.": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Dims Today and the sleep screens. Applies to this iPhone only."
+            "value": "Dims the whole app. Applies to this iPhone only."
           }
         },
         "sv": {
           "stringUnit": {
             "state": "translated",
-            "value": "Dämpar startsidan och sömnskärmarna. Gäller bara den här iPhonen."
+            "value": "Dämpar hela appen. Gäller bara den här iPhonen."
           }
         }
       }

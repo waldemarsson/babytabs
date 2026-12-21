@@ -12,10 +12,10 @@ struct PrimaryButtonStyle: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
             .font(Theme.Fonts.button)
-            .foregroundStyle(tint == nil ? Theme.Colors.sageTextOn : palette.bg)
+            .foregroundStyle(tint == nil ? palette.onSage : palette.bg)
             .frame(maxWidth: .infinity)
             .padding(.vertical, 16)
-            .background(tint ?? Theme.Colors.sage, in: .capsule)
+            .background(tint ?? palette.sage, in: .capsule)
             .opacity(isEnabled ? (configuration.isPressed ? 0.8 : 1) : 0.5)
     }
 }
@@ -24,13 +24,14 @@ struct PrimaryButtonStyle: ButtonStyle {
 struct TextActionStyle: ButtonStyle {
     @Environment(\.palette) private var palette
     var muted = false
-    var tint = Theme.Colors.sage
+    /// `palette.sage` when nil.
+    var tint: Color?
     @Environment(\.isEnabled) private var isEnabled
 
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
             .font(muted ? Theme.Fonts.secondary : Theme.Fonts.secondary.weight(.semibold))
-            .foregroundStyle(muted ? palette.textTertiary : tint)
+            .foregroundStyle(muted ? palette.textTertiary : tint ?? palette.sage)
             .multilineTextAlignment(.center)
             .padding(.vertical, 6)
             .contentShape(.rect)
@@ -42,12 +43,14 @@ struct TextActionStyle: ButtonStyle {
 struct PendingLabel: View {
     let title: LocalizedStringKey
     let pending: Bool
-    var tint = Theme.Colors.sageTextOn
+    /// `palette.onSage` when nil.
+    var tint: Color?
+    @Environment(\.palette) private var palette
 
     var body: some View {
         Text(title)
             .opacity(pending ? 0 : 1)
-            .overlay { if pending { ProgressView().tint(tint) } }
+            .overlay { if pending { ProgressView().tint(tint ?? palette.onSage) } }
     }
 }
 
@@ -55,16 +58,17 @@ struct ScreenHeader: View {
     let title: LocalizedStringKey
     var subtitle: Text?
     var centered = false
+    @Environment(\.palette) private var palette
 
     var body: some View {
         VStack(alignment: centered ? .center : .leading, spacing: 6) {
             Text(title)
                 .font(Theme.Fonts.screenTitle)
-                .foregroundStyle(Theme.Colors.textPrimary)
+                .foregroundStyle(palette.textPrimary)
                 .accessibilityAddTraits(.isHeader)
             subtitle?
                 .font(Theme.Fonts.secondary)
-                .foregroundStyle(Theme.Colors.textSecondary)
+                .foregroundStyle(palette.textSecondary)
         }
         .multilineTextAlignment(centered ? .center : .leading)
         .frame(maxWidth: .infinity, alignment: centered ? .center : .leading)
@@ -75,14 +79,18 @@ struct ScreenHeader: View {
 /// A row or section sets its own `listRowBackground` to override.
 struct GroupedList<Content: View>: View {
     @ViewBuilder let content: Content
+    @Environment(\.palette) private var palette
 
     var body: some View {
         List {
-            content.listRowBackground(Theme.Colors.surface)
+            content.listRowBackground(palette.surface)
         }
         .listStyle(.insetGrouped)
+        .listRowSeparatorTint(palette.divider)
         .scrollContentBackground(.hidden)
-        .background(Theme.Colors.bg)
+        .background(palette.bg)
+        .foregroundStyle(palette.textPrimary, palette.textSecondary, palette.textTertiary)
+        .tint(palette.sage)
         .scrollDismissesKeyboard(.interactively)
     }
 }
@@ -115,6 +123,12 @@ extension View {
             .listRowSeparator(.hidden)
     }
 
+    /// `.navigationTitle` on a bar that follows the palette. In Ultra-Dim the bar is black and the title
+    /// is drawn inline in amber: UIKit draws navigation titles white and SwiftUI has no title color.
+    func paletteNavigationTitle(_ title: Text, inline: Bool = false) -> some View {
+        modifier(PaletteNavigationTitle(title: title, inline: inline))
+    }
+
     /// A text field on its own `surface` field, in the log sheets.
     func fieldBackground() -> some View {
         modifier(FieldBackground())
@@ -131,5 +145,26 @@ private struct FieldBackground: ViewModifier {
             .padding(.horizontal, 16)
             .padding(.vertical, 14)
             .background(palette.surface, in: .rect(cornerRadius: Theme.Radius.field))
+    }
+}
+
+private struct PaletteNavigationTitle: ViewModifier {
+    let title: Text
+    let inline: Bool
+    @Environment(\.palette) private var palette
+
+    func body(content: Content) -> some View {
+        content
+            .navigationTitle(title)
+            .navigationBarTitleDisplayMode(inline || palette.isDim ? .inline : .automatic)
+            .toolbarBackground(palette.bg, for: .navigationBar)
+            .toolbarBackgroundVisibility(palette.isDim ? .visible : .automatic, for: .navigationBar)
+            .toolbar {
+                if palette.isDim {
+                    ToolbarItem(placement: .principal) {
+                        title.font(.headline).foregroundStyle(palette.textPrimary).accessibilityHidden(true)
+                    }
+                }
+            }
     }
 }
