@@ -278,14 +278,36 @@ final class TodayStore {
 
     /// Today's development card for the selected baby on `today` (Stockholm), nil when tracking is
     /// off or there is nothing to show. Inputs read for another baby are ignored.
+    /// Memoized: Today's body re-evaluates far more often than these inputs change, and building
+    /// the card walks every leap and note.
     func developmentCard(today: String) -> DevelopmentCardContent? {
         guard let baby = selectedBaby else { return nil }
         let inputs = development?.babyId == baby.id ? development : nil
-        return DevelopmentCardContent(
-            birthDate: baby.birthDate, dueDate: inputs?.dueDate, marks: inputs?.marks ?? [:],
-            today: today, trackDevelopment: preferences?.trackDevelopment == true
+        let key = DevelopmentCardKey(
+            babyId: baby.id, birthDate: baby.birthDate, dueDate: inputs?.dueDate, marks: inputs?.marks ?? [:],
+            today: today, trackDevelopment: preferences?.trackDevelopment == true)
+        if let cached = developmentCardCache, cached.key == key { return cached.card }
+        developmentCardComputations += 1
+        let card = DevelopmentCardContent(
+            birthDate: key.birthDate, dueDate: key.dueDate, marks: key.marks,
+            today: key.today, trackDevelopment: key.trackDevelopment
         )
+        developmentCardCache = (key, card)
+        return card
     }
+
+    private struct DevelopmentCardKey: Equatable {
+        let babyId: UUID
+        let birthDate: String
+        let dueDate: String?
+        let marks: [Int: LeapMark]
+        let today: String
+        let trackDevelopment: Bool
+    }
+
+    @ObservationIgnored private var developmentCardCache: (key: DevelopmentCardKey, card: DevelopmentCardContent?)?
+    /// How many times the card was actually built, for the cache tests.
+    @ObservationIgnored private(set) var developmentCardComputations = 0
 
     // MARK: Loading
 
