@@ -47,6 +47,33 @@ extension TodaySleepPredictionTests {
     }
 }
 
+/// AC6: Ultra-Dim's schedule is the selected baby's window, on Today and in Settings, and moves with
+/// the selection; this iPhone's own times ignore it.
+@MainActor
+@Suite struct UltraDimFollowsTheBabyTests {
+    @Test func followsTheSelectedBaby() async throws {
+        let now = SleepFixture.at("2026-11-20", "20:00")
+        let env = try LocalTestEnv(now: { now })
+        let freja = try env.seedBaby(name: "Freja")
+        let rowan = try env.seedBaby(name: "Rowan")
+        try await setWindow(env.session, freja, early)
+        let store = TodayStore(session: env.session, defaults: env.defaults, clock: { now })
+        await store.start()
+        env.profile.setNightMode(NightModeSettings(scheduled: true))
+
+        // The newest baby by default: Rowan, 22:00–06:00, so 20:00 isn't dim yet.
+        #expect(env.session.selectedBaby?.id == rowan.id)
+        #expect(!env.profile.nightMode.isActive(at: now, window: store.nightWindow))
+        await store.selectBaby(freja.id)
+        #expect(env.session.selectedBaby?.id == freja.id)
+        #expect(store.nightWindow == early && env.session.selectedBaby?.nightWindow == early)
+        #expect(env.profile.nightMode.isActive(at: now, window: store.nightWindow))
+
+        env.profile.setNightMode(NightModeSettings(scheduled: true, usesCustomSchedule: true))
+        #expect(!env.profile.nightMode.isActive(at: now, window: store.nightWindow))
+    }
+}
+
 extension ChartsModelTests {
     /// 19:30–05:45 then 06:10–08:00 (Stockholm, summer): one night under 19:00–08:00, a nap under the
     /// default; resetting the window re-labels without touching the logs.
