@@ -3,16 +3,6 @@ import BabyTabsCore
 import SwiftUI
 import WidgetKit
 
-/// Dark palette matching `Theme.Colors` (`#1e2124` surface, `#8f94f0` sleep, `#15171a` on-fill)
-/// without red or warning accents.
-enum SleepWidgetColors {
-    static let sleep = Color(red: 0x8f / 255, green: 0x94 / 255, blue: 0xf0 / 255)
-    static let surface = Color(red: 0x1e / 255, green: 0x21 / 255, blue: 0x24 / 255)
-    static let onFill = Color(red: 0x15 / 255, green: 0x17 / 255, blue: 0x1a / 255)
-    static let textPrimary = Color(red: 0xf3 / 255, green: 0xf2 / 255, blue: 0xef / 255)
-    static let textSecondary = Color(red: 0x9b / 255, green: 0xa0 / 255, blue: 0xa6 / 255)
-}
-
 struct SleepWidgetEntry: TimelineEntry {
     let date: Date
     let content: SleepWidgetContent
@@ -61,8 +51,8 @@ struct SleepStatusWidgetView: View {
         return renderingMode == .fullColor
     }
 
-    private var primaryText: Color { isFullColor ? SleepWidgetColors.textPrimary : .primary }
-    private var secondaryText: Color { isFullColor ? SleepWidgetColors.textSecondary : .secondary }
+    private var primaryText: Color { isFullColor ? Theme.Colors.textPrimary : .primary }
+    private var secondaryText: Color { isFullColor ? Theme.Colors.textSecondary : .secondary }
 
     private var deepLink: URL? {
         if case .ready(let snapshot) = entry.content {
@@ -88,7 +78,7 @@ struct SleepStatusWidgetView: View {
         }
         .widgetURL(deepLink)
         .containerBackground(for: .widget) {
-            SleepWidgetColors.surface
+            Theme.Colors.surface
         }
     }
 
@@ -108,7 +98,7 @@ struct SleepStatusWidgetView: View {
                         .lineLimit(1)
                 }
                 .gaugeStyle(.accessoryCircularCapacity)
-                .tint(SleepWidgetColors.sleep)
+                .tint(Theme.Colors.sleep)
                 .widgetAccentable()
             } else {
                 ZStack {
@@ -220,7 +210,7 @@ struct SleepStatusWidgetView: View {
                 HStack(spacing: 6) {
                     Image(systemName: copy.statusIcon(snapshot.status))
                         .font(.system(size: 13, weight: .semibold))
-                        .foregroundStyle(isFullColor ? SleepWidgetColors.sleep : .primary)
+                        .foregroundStyle(isFullColor ? Theme.Colors.sleep : .primary)
                         .widgetAccentable()
                     Text(snapshot.babyName)
                         .font(.caption.weight(.semibold))
@@ -278,7 +268,7 @@ struct SleepStatusWidgetView: View {
                     HStack(spacing: 6) {
                         Image(systemName: copy.statusIcon(snapshot.status))
                             .font(.system(size: 13, weight: .semibold))
-                            .foregroundStyle(isFullColor ? SleepWidgetColors.sleep : .primary)
+                            .foregroundStyle(isFullColor ? Theme.Colors.sleep : .primary)
                             .widgetAccentable()
                         Text(snapshot.babyName)
                             .font(.caption.weight(.semibold))
@@ -367,11 +357,11 @@ struct SleepStatusWidgetView: View {
                     .padding(.horizontal, 8)
                 }
             }
-            .foregroundStyle(isFullColor ? SleepWidgetColors.onFill : .primary)
+            .foregroundStyle(isFullColor ? Theme.Colors.bg : .primary)
             .background {
                 if isFullColor {
                     RoundedRectangle(cornerRadius: compact ? 999 : 16, style: .continuous)
-                        .fill(SleepWidgetColors.sleep)
+                        .fill(Theme.Colors.sleep)
                 } else {
                     RoundedRectangle(cornerRadius: compact ? 999 : 16, style: .continuous)
                         .fill(.primary.opacity(0.18))
@@ -390,7 +380,7 @@ struct SleepStatusWidgetView: View {
         VStack(spacing: 6) {
             Image(systemName: icon)
                 .font(.title3)
-                .foregroundStyle(isFullColor ? SleepWidgetColors.sleep : .primary)
+                .foregroundStyle(isFullColor ? Theme.Colors.sleep : .primary)
                 .widgetAccentable()
             if let subtitle {
                 Text(subtitle)
@@ -454,11 +444,11 @@ private struct SleepWidgetProgressBar: View {
                 Capsule()
                     .fill(isFullColor ? .white.opacity(0.14) : .primary.opacity(0.14))
                 Capsule()
-                    .fill((isFullColor ? SleepWidgetColors.sleep : .primary).opacity(0.35))
+                    .fill((isFullColor ? Theme.Colors.sleep : .primary).opacity(0.35))
                     .frame(width: windowWidth)
                     .offset(x: windowX)
                 Capsule()
-                    .fill(isFullColor ? SleepWidgetColors.sleep : .primary)
+                    .fill(isFullColor ? Theme.Colors.sleep : .primary)
                     .frame(width: doneWidth)
                     .widgetAccentable()
             }
