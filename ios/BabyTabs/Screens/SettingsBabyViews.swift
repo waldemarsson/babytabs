@@ -52,7 +52,8 @@ struct SettingsBabiesView: View {
 
 /// Add baby (`babyId == nil`) and Edit baby (PWA `routes/settings/babies/[babyId]`), with the
 /// onboarding form's fields and rules. Edit reads the baby itself, because only `GET /babies/{id}`
-/// carries the due date, and saves all four fields. Save and Remove return to the list.
+/// carries the due date, and saves all its fields, the night window included (SWF-114). Save and
+/// Remove return to the list.
 struct SettingsBabyFormView: View {
     let session: AppSession
     let babyId: UUID?
@@ -63,6 +64,7 @@ struct SettingsBabyFormView: View {
     @State private var birthDate = OnboardingRules.today()
     @State private var dueDate: String?
     @State private var avatarColor = AvatarColor.sage
+    @State private var nightWindow = NightWindow.default
     @State private var saving = false
     @State private var removing = false
     @State private var confirmingRemove = false
@@ -74,6 +76,7 @@ struct SettingsBabyFormView: View {
             if loaded {
                 BabyFormFields(
                     today: today, name: $name, birthDate: $birthDate, dueDate: $dueDate, avatarColor: $avatarColor)
+                NightWindowSection(window: $nightWindow)
                 if error != nil {
                     ErrorText(error: error).clearRow()
                 }
@@ -114,7 +117,8 @@ struct SettingsBabyFormView: View {
 
     private var newBaby: NewBaby? {
         OnboardingRules.newBaby(
-            name: name, birthDate: birthDate, dueDate: dueDate, avatarColor: avatarColor, today: today)
+            name: name, birthDate: birthDate, dueDate: dueDate, avatarColor: avatarColor, today: today,
+            nightWindow: nightWindow)
     }
 
     private func load() async {
@@ -129,6 +133,7 @@ struct SettingsBabyFormView: View {
             birthDate = baby.birthDate
             dueDate = baby.dueDate
             avatarColor = baby.avatarColor
+            nightWindow = baby.nightWindow
             loaded = true
         } catch {
             self.error = error
@@ -168,5 +173,45 @@ struct SettingsBabyFormView: View {
             }
             removing = false
         }
+    }
+}
+
+/// The baby's night window (SWF-114): 15-minute pickers that only offer valid pairs, shared with every
+/// caregiver through iCloud, and a reset to 22:00–06:00 once changed.
+private struct NightWindowSection: View {
+    @Binding var window: NightWindow
+
+    var body: some View {
+        Section {
+            picker(
+                "Starts", options: window.startOptions(), id: "nightWindowStart",
+                minute: Binding(
+                    get: { window.startMinute },
+                    set: { window = NightWindow(startMinute: $0, endMinute: window.endMinute) ?? window }))
+            picker(
+                "Ends", options: window.endOptions(), id: "nightWindowEnd",
+                minute: Binding(
+                    get: { window.endMinute },
+                    set: { window = NightWindow(startMinute: window.startMinute, endMinute: $0) ?? window }))
+            if window != .default {
+                Button("Reset to default (22:00–06:00)") { window = .default }
+                    .foregroundStyle(Theme.Colors.sage)
+                    .accessibilityIdentifier("nightWindowReset")
+            }
+        } header: {
+            Text("Night window")
+        } footer: {
+            Text(
+                "Sleep that overlaps these hours counts as night. Shared with everyone in the household; earlier sleeps not marked by hand follow the new times."
+            )
+        }
+    }
+
+    private func picker(_ title: LocalizedStringKey, options: [Int], id: String, minute: Binding<Int>) -> some View {
+        Picker(title, selection: minute) {
+            ForEach(options, id: \.self) { Text(verbatim: TodayFormat.clockMinute($0)).tag($0) }
+        }
+        .pickerStyle(.menu)
+        .accessibilityIdentifier(id)
     }
 }

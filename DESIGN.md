@@ -8,8 +8,8 @@ Visual direction "D" (B′ × C′) won the mockup exploration in `Mockups/` (se
 - **iOS 27.0+**: `IPHONEOS_DEPLOYMENT_TARGET = 27.0` (`BabyTabs.xcodeproj/project.pbxproj`). Uses Liquid Glass (`glassEffect`, `.buttonStyle(.glass)`).
 - **iPhone only**: `TARGETED_DEVICE_FAMILY = 1` on every target. Portrait plus both landscape orientations on iPhone (`INFOPLIST_KEY_UISupportedInterfaceOrientations_iPhone`).
 - **Dark only**: `INFOPLIST_KEY_UIUserInterfaceStyle = Dark` and `.preferredColorScheme(.dark)` (`BabyTabs/BabyTabsApp.swift:81`). There is no light palette (`Theme.swift:6`).
-- **Night theme**: Ultra-Dim Night Mode (black, amber text), on now or on a schedule, per iPhone (`Theme.swift:90-135`).
-- **Languages**: `en` is the catalog source, and `en` and `sv` each have 671 keys (`BabyTabs/Localizable.xcstrings`). **Swedish is the default** until the user picks (`Core/LanguageSetting.swift`, `defaultCode = "sv"`). The language is picked in onboarding and under Settings › Account and applies at once through `\.locale`.
+- **Night theme**: Ultra-Dim Night Mode (black, amber text), on now or on a schedule, per iPhone (`Theme.swift:90-135`). The schedule follows the selected baby's night window unless the iPhone sets its own times (SWF-114).
+- **Languages**: `en` is the catalog source, and `en` and `sv` each have 679 keys (`BabyTabs/Localizable.xcstrings`). **Swedish is the default** until the user picks (`Core/LanguageSetting.swift`, `defaultCode = "sv"`). The language is picked in onboarding and under Settings › Account and applies at once through `\.locale`.
 - **Time**: days and clock times are in `Europe/Stockholm` unless *Follow device timezone* is on (`docs/architecture.md` §3).
 - **Widget extension** (`BabyTabsWidgets/SleepLiveActivityWidget.swift`): only the sleep Live Activity, on the Lock Screen, in the Dynamic Island and in the Watch Smart Stack (`.small`). No Home Screen widgets.
 
@@ -105,9 +105,9 @@ Today (scroll; QuickActionBar pinned to the bottom safe area)
 │   │                                         ├─ + (Weight tab) → sheet LogWeightView
 │   │                                         └─ tap a weight → sheet EditWeightView
 │   └─ Account (person icon) ─────────── push: Settings
-│        ├─ identity · Account (name, language) · Household · Babies (list → Add/Edit baby)
+│        ├─ identity · Account (name, language) · Household · Babies (list → Add/Edit baby, night window)
 │        ├─ Reminders section (nap, bedtime, vitamin D)
-│        └─ Display & time (Ultra-Dim now / on a schedule, from/to, Follow device timezone)
+│        └─ Display & time (Ultra-Dim now / on a schedule following the baby's night window or own from/to, Follow device timezone)
 │        Household: iCloud sync status, Invite (system CKShare sheet), What we track,
 │                   Import backup, Delete or Leave household (alerts)
 ├─ DevelopmentLine ────────────────────── push: Development (Now / Coming up / Earlier, leap marks)
@@ -131,7 +131,6 @@ Only one sheet is open at a time (`TodayView.swift:140-157`). Live Activity and 
 
 ## 6. Known UX debt (all evidenced)
 
-- **Two night windows**: night sleep is hard-coded to 22:00–05:00 (`Packages/BabyTabsCore/Sources/BabyTabsCore/NightSleepRule.swift:6-38`), while Ultra-Dim defaults to 22:00–06:00 (`Packages/BabyTabsCore/Sources/BabyTabsCore/NightMode.swift:11-12`). Neither is tied to the baby's actual bedtime. A parent's per-sleep Night toggle is the only override.
 - **Ultra-Dim covers only part of a night session**: Feed, Bottle, Diaper, Edit event, Sleep plan and every pushed screen stay on the bright standard palette (`Screens/TodayView.swift:107`, `130`; "spec D1"). A 3 a.m. diaper or feed log flashes the normal theme.
 - **Card style varies**: Today cards are radius 16 on `surfaceAlt`, Charts cards radius 24 on `surface`, and log tiles 16 or 18 (see §2 Literals).
 - **Inconsistent screen margins**: 16 (Today), 20 (token, list rows), 22 (onboarding).
@@ -145,7 +144,6 @@ Only one sheet is open at a time (`TodayView.swift:140-157`). Live Activity and 
 ## Decided, not yet built (owner, 2026-12-20)
 - **Card radius 16** everywhere (Today and Charts), and a **screen margin of 16** on every screen, both as tokens (SWF-116).
 - The charts screen is called **Trends**, in both the header button and the screen title (SWF-116).
-- Ultra-Dim's schedule **defaults to the baby's night window** (SWF-114), so there is one idea of "night".
 - Ultra-Dim covers every screen (SWF-115).
 Each implementing PR updates §2 and §6 above and deletes its line here.
 

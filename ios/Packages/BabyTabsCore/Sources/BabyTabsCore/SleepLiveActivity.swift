@@ -60,16 +60,18 @@ public enum SleepLiveActivityPlanner {
         /// Its sleeps as the prediction reads them (the running one included).
         public let sleeps: [SleepInterval]
         public let prediction: SleepPrediction?
+        public let nightWindow: NightWindow
 
         public init(
             id: UUID, name: String, running: (eventId: UUID, startedAt: Date)?, sleeps: [SleepInterval],
-            prediction: SleepPrediction?
+            prediction: SleepPrediction?, nightWindow: NightWindow = .default
         ) {
             self.id = id
             self.name = name
             self.running = running
             self.sleeps = sleeps
             self.prediction = prediction
+            self.nightWindow = nightWindow
         }
     }
 
@@ -83,25 +85,30 @@ public enum SleepLiveActivityPlanner {
             let explicit = baby.sleeps.first { $0.start == running.startedAt && $0.end == nil }?.kind
             let kind = NightSleepRule.effectiveKind(
                 start: running.startedAt, end: max(now, running.startedAt), kind: explicit,
-                predicted: baby.prediction?.state, zone: zone)
+                predicted: baby.prediction?.state, window: baby.nightWindow, zone: zone)
             let wake = baby.prediction.flatMap { prediction in
                 showsPrediction && [.asleep, .nightSleep].contains(prediction.state) ? prediction.expectedWake : nil
             }
             return SleepLiveActivityDesired(
                 eventId: running.eventId, babyId: baby.id, babyName: baby.name, startedAt: running.startedAt,
                 kind: kind == .night
-                    ? .night : .nap(ordinal: napOrdinal(baby.sleeps, running: running.startedAt, now: now, zone: zone)),
+                    ? .night
+                    : .nap(
+                        ordinal: napOrdinal(
+                            baby.sleeps, running: running.startedAt, now: now, window: baby.nightWindow, zone: zone)),
                 expectedWake: wake, multipleBabies: babies.count > 1)
         }
     }
 
     /// Naps on the running sleep's app day that started no later than it, itself included.
-    static func napOrdinal(_ sleeps: [SleepInterval], running: Date, now: Date, zone: TimeZone) -> Int {
+    static func napOrdinal(
+        _ sleeps: [SleepInterval], running: Date, now: Date, window: NightWindow = .default, zone: TimeZone
+    ) -> Int {
         let day = AppTimeZone.appDateString(at: running, in: zone)
         let earlier = sleeps.filter { sleep in
             sleep.start < running && AppTimeZone.appDateString(at: sleep.start, in: zone) == day
-                && NightSleepRule.effectiveKind(start: sleep.start, end: sleep.end ?? now, kind: sleep.kind, zone: zone)
-                    == .nap
+                && NightSleepRule.effectiveKind(
+                    start: sleep.start, end: sleep.end ?? now, kind: sleep.kind, window: window, zone: zone) == .nap
         }
         return earlier.count + 1
     }

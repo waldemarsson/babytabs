@@ -78,7 +78,10 @@ extension LocalStore {
     // MARK: - Babies
 
     @discardableResult
-    func addBaby(name: String, birthDate: String, dueDate: String? = nil, avatarColor: AvatarColor) throws -> Baby {
+    func addBaby(
+        name: String, birthDate: String, dueDate: String? = nil, avatarColor: AvatarColor,
+        nightWindow: NightWindow = .default
+    ) throws -> Baby {
         guard let household = try activeHousehold() else {
             throw LocalStoreError.notFound("Household was not found.")
         }
@@ -93,21 +96,24 @@ extension LocalStore {
             createdAt: timestamp,
             updatedAt: timestamp
         )
+        stored.nightWindow = nightWindow
         context.insert(stored)
         try saveLocalChanges()
         return mapBaby(stored)
     }
 
     @discardableResult
-    func updateBaby(id: UUID, name: String, birthDate: String, dueDate: String?, avatarColor: AvatarColor) throws
-        -> Baby
-    {
+    func updateBaby(
+        id: UUID, name: String, birthDate: String, dueDate: String?, avatarColor: AvatarColor,
+        nightWindow: NightWindow = .default
+    ) throws -> Baby {
         let trimmed = try validateBabyFields(name: name, birthDate: birthDate, dueDate: dueDate)
         let stored = try requireBaby(id: id)
         stored.name = trimmed
         stored.birthDate = birthDate
         stored.dueDate = dueDate
         stored.avatarColor = avatarColor.rawValue
+        stored.nightWindow = nightWindow
         stored.updatedAt = now()
         try saveLocalChanges()
         return mapBaby(stored)

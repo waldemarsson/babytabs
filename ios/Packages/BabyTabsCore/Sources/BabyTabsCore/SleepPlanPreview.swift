@@ -18,7 +18,8 @@ public struct DayBlock: Sendable, Equatable {
 /// Today's sleep as the strip draws it (SWF-72): logged sleeps solid, predictions dashed.
 public enum SleepDayMap {
     public static func blocks(
-        sleeps: [SleepInterval], prediction: SleepPrediction?, now: Date, zone: TimeZone = AppTimeZone.current
+        sleeps: [SleepInterval], prediction: SleepPrediction?, now: Date, nightWindow: NightWindow = .default,
+        zone: TimeZone = AppTimeZone.current
     ) -> [DayBlock] {
         var out: [DayBlock] = []
         func add(_ start: Date, _ end: Date, _ kind: SleepKind, predicted: Bool) {
@@ -34,7 +35,7 @@ public enum SleepDayMap {
             let end = min(sleep.end ?? now, now)
             let kind = NightSleepRule.effectiveKind(
                 start: sleep.start, end: end, kind: sleep.kind,
-                predicted: sleep.end == nil ? prediction?.state : nil, zone: zone)
+                predicted: sleep.end == nil ? prediction?.state : nil, window: nightWindow, zone: zone)
             add(sleep.start, end, kind, predicted: false)
         }
         if let prediction {
@@ -141,7 +142,8 @@ public struct SleepWhatIf: Sendable, Equatable {
     /// with the running sleep ended.
     public static func preview(
         birthDate: String, dueDate: String?, sleeps: [SleepInterval], current: SleepPrediction, now: Date,
-        offsetMinutes: Int, overrides: SleepPlanOverrides, zone: TimeZone = AppTimeZone.current
+        offsetMinutes: Int, overrides: SleepPlanOverrides, nightWindow: NightWindow = .default,
+        zone: TimeZone = AppTimeZone.current
     ) -> SleepWhatIf? {
         guard current.state == .asleep,
             let running = sleeps.filter({ $0.end == nil && $0.start <= now }).max(by: { $0.start < $1.start })
@@ -149,7 +151,8 @@ public struct SleepWhatIf: Sendable, Equatable {
         let wakes = now.addingTimeInterval(Double(offsetMinutes) * 60)
         let ended = sleeps.map { $0 == running ? SleepInterval(start: $0.start, end: wakes, kind: $0.kind) : $0 }
         let after = SleepPredictionEngine.predict(
-            birthDate: birthDate, dueDate: dueDate, sleeps: ended, now: wakes, zone: zone, overrides: overrides)
+            birthDate: birthDate, dueDate: dueDate, sleeps: ended, now: wakes, zone: zone, overrides: overrides,
+            nightWindow: nightWindow)
         var shift: Int?
         if let new = after.projectedBedtime?.pointEstimate, let old = current.projectedBedtime?.pointEstimate {
             shift = Int((new.timeIntervalSince(old) / 60).rounded())

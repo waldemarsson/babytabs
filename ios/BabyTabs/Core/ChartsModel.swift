@@ -114,9 +114,11 @@ final class ChartsModel {
         let result: SleepStats
         do throws(FlowError) {
             let sleeps = try await session.sleepIntervals(babyId: babyId, startDate: startDate, endDate: endDate)
+            // Read fresh: the other caregiver may have changed the night window since this screen opened.
+            let nightWindow = try await session.baby(id: babyId).nightWindow
             let stats = SleepPatternStats(
                 sleeps: sleeps, endDate: endDate, days: days, now: now,
-                ageDays: max(0, LeapSchedule.daysBetween(birthDate, endDate) ?? 0))
+                ageDays: max(0, LeapSchedule.daysBetween(birthDate, endDate) ?? 0), nightWindow: nightWindow)
             result = stats.days.contains(where: \.isLogged) ? .ready(stats) : .empty
         } catch {
             result = .failed

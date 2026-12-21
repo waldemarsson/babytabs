@@ -52,6 +52,7 @@ struct CloudKitSchemaFileTests {
             householdId: householdId, name: "Test Baby", birthDate: "2026-06-01", dueDate: "2026-06-10",
             avatarColor: "sage", createdAt: now, updatedAt: now)
         baby.deletedAt = now
+        baby.nightWindow = NightWindow(startMinute: 19 * 60, endMinute: 8 * 60)!
         let event = StoredEvent(
             babyId: baby.id, type: "sleep", startTime: now, endTime: now, createdAt: now, updatedAt: now,
             deletedAt: now, notes: "note", loggedByName: "Alex", eventDate: "2026-07-01", dataJSON: "{}")

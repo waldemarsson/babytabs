@@ -19,7 +19,7 @@ struct SettingsHomeView: View {
                     value: session.household.map { Text("\($0.babies.count) babies") }, id: "settingsBabiesRow")
             }
             RemindersSection(session: session)
-            NightModeSection(profile: session.profile)
+            NightModeSection(profile: session.profile, baby: session.selectedBaby)
         }
         .navigationTitle(Text("Settings"))
         // Again on every return, so counts follow what the sub-screens changed.
@@ -54,10 +54,11 @@ struct SettingsHomeView: View {
     }
 }
 
-/// Ultra-Dim Night Mode (SWF-68): on now, or on a schedule; and which zone times use (SWF-71).
-/// Stored on this iPhone.
+/// Ultra-Dim Night Mode (SWF-68): on now, or on a schedule that follows the selected baby's night window
+/// unless this iPhone sets its own times (SWF-114); and which zone times use (SWF-71). Stored on this iPhone.
 private struct NightModeSection: View {
     let profile: LocalProfileStore
+    let baby: Baby?
     @Environment(\.locale) private var locale
 
     /// Gregorian in the app's zone (Stockholm, or the device's with "Follow device timezone"), read
@@ -93,8 +94,15 @@ private struct NightModeSection: View {
             .tint(UltraDim.amber)
             .accessibilityIdentifier("nightModeScheduleToggle")
             if settings.scheduled {
-                timeRow("From", \.fromMinute, id: "nightModeFrom")
-                timeRow("To", \.toMinute, id: "nightModeTo")
+                Toggle("Own times on this iPhone", isOn: binding(\.usesCustomSchedule))
+                    .tint(UltraDim.amber)
+                    .accessibilityIdentifier("nightModeCustomToggle")
+                if settings.usesCustomSchedule {
+                    timeRow("From", \.fromMinute, id: "nightModeFrom")
+                    timeRow("To", \.toMinute, id: "nightModeTo")
+                } else {
+                    followedWindow
+                }
             }
             Toggle(
                 isOn: Binding(
@@ -124,6 +132,25 @@ private struct NightModeSection: View {
                 .accessibilityIdentifier("timeZoneFooter")
             }
         }
+    }
+
+    /// The schedule in effect while following: the selected baby's night window.
+    private var followedWindow: some View {
+        let window = baby?.nightWindow ?? .default
+        return LabeledContent {
+            Text(
+                verbatim: "\(TodayFormat.clockMinute(window.startMinute))–\(TodayFormat.clockMinute(window.endMinute))"
+            )
+            .monospacedDigit()
+        } label: {
+            if let name = baby?.name {
+                Text("Follows \(name)'s night window")
+            } else {
+                Text("Follows the night window")
+            }
+        }
+        .accessibilityElement(children: .combine)
+        .accessibilityIdentifier("nightModeFollowsBaby")
     }
 
     private func icon(_ symbol: String) -> some View {

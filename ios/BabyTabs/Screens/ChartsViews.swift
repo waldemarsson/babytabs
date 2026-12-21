@@ -78,6 +78,7 @@ struct ChartsView: View {
                 await model.loadHistory(model.tab)
             }
         }
+        .onChange(of: baby.nightWindow) { Task { await model.loadHistory(model.tab) } }
     }
 
     // MARK: Weight

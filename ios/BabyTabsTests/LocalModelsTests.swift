@@ -167,9 +167,31 @@ struct LocalModelsTests {
 
         let store = LocalProfileStore(defaults: defaults)
         #expect(store.nightMode == NightModeSettings(manual: false, scheduled: false, fromMinute: 1320, toMinute: 360))
-        let changed = NightModeSettings(manual: true, scheduled: true, fromMinute: 21 * 60, toMinute: 7 * 60)
+        let changed = NightModeSettings(
+            manual: true, scheduled: true, usesCustomSchedule: true, fromMinute: 21 * 60, toMinute: 7 * 60)
         store.setNightMode(changed)
         #expect(LocalProfileStore(defaults: defaults).nightMode == changed)
+        var following = changed
+        following.usesCustomSchedule = false
+        store.setNightMode(following)
+        #expect(LocalProfileStore(defaults: defaults).nightMode == following)
+    }
+
+    /// SWF-114 Q3: times saved before the follow-the-baby switch stay custom only if someone chose them.
+    @Test(arguments: [(nil, nil, false), (22 * 60, 6 * 60, false), (21 * 60, 7 * 60, true)] as [(Int?, Int?, Bool)])
+    func nightModeMigratesSavedTimes(from: Int?, to: Int?, custom: Bool) {
+        let suite = "LocalProfileStoreTests.\(UUID().uuidString)"
+        let defaults = UserDefaults(suiteName: suite)!
+        defer { defaults.removePersistentDomain(forName: suite) }
+        defaults.set(true, forKey: LocalProfileStore.nightModeScheduleStorageKey)
+        if let from, let to {
+            defaults.set(from, forKey: LocalProfileStore.nightModeFromStorageKey)
+            defaults.set(to, forKey: LocalProfileStore.nightModeToStorageKey)
+        }
+        let mode = LocalProfileStore(defaults: defaults).nightMode
+        #expect(mode.scheduled)
+        #expect(mode.usesCustomSchedule == custom)
+        #expect(mode.fromMinute == from ?? 22 * 60 && mode.toMinute == to ?? 6 * 60)
     }
 
     @Test func napPredictionIsOnByDefaultAndStoredOnThisDevice() {

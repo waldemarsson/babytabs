@@ -35,6 +35,8 @@ nonisolated enum CloudSchema {
         static let birthDate = "birthDate"
         static let dueDate = "dueDate"
         static let avatarColor = "avatarColor"
+        static let nightWindowStartMinute = "nightWindowStartMinute"
+        static let nightWindowEndMinute = "nightWindowEndMinute"
         static let eventId = "eventId"
         static let babyId = "babyId"
         static let type = "type"
@@ -107,6 +109,8 @@ enum CloudRecordMapper {
         record[F.birthDate] = baby.birthDate
         record[F.dueDate] = baby.dueDate
         record[F.avatarColor] = baby.avatarColor
+        record[F.nightWindowStartMinute] = baby.nightWindowStartMinute
+        record[F.nightWindowEndMinute] = baby.nightWindowEndMinute
         record[F.createdAt] = baby.createdAt
         record[F.updatedAt] = baby.updatedAt
         record[F.deletedAt] = baby.deletedAt
@@ -227,6 +231,9 @@ enum CloudRecordMapper {
         stored.birthDate = birthDate
         stored.dueDate = record[F.dueDate] as? String
         stored.avatarColor = record[F.avatarColor] as? String ?? stored.avatarColor
+        // Through `nightWindow`: a partial or out-of-range pair from another device is stored as the default.
+        stored.nightWindow = NightWindow.resolve(
+            startMinute: record[F.nightWindowStartMinute] as? Int, endMinute: record[F.nightWindowEndMinute] as? Int)
         stored.createdAt = record[F.createdAt] as? Date ?? stored.createdAt
         stored.updatedAt = record[F.updatedAt] as? Date ?? stored.updatedAt
         stored.deletedAt = record[F.deletedAt] as? Date

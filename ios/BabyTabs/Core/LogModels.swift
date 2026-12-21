@@ -65,8 +65,8 @@ final class RunningSleepModel {
     func isNight(now: Date) -> Bool {
         guard case .running(_, let start) = phase else { return false }
         let predicted = store.sleepPrediction?.state
-        return NightSleepRule.effectiveKind(start: start, end: max(start, now), kind: kind, predicted: predicted)
-            == .night
+        return NightSleepRule.effectiveKind(
+            start: start, end: max(start, now), kind: kind, predicted: predicted, window: store.nightWindow) == .night
     }
 
     /// Flipping the switch saves an explicit call at once (D1); Today's prediction and totals follow.

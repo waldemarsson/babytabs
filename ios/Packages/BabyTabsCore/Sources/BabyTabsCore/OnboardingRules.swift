@@ -46,7 +46,8 @@ public enum OnboardingRules {
 
     /// The request for a valid form, `nil` while anything in it is invalid.
     public static func newBaby(
-        name: String, birthDate: String, dueDate: String?, avatarColor: AvatarColor, today: String
+        name: String, birthDate: String, dueDate: String?, avatarColor: AvatarColor, today: String,
+        nightWindow: NightWindow = .default
     )
         -> NewBaby?
     {
@@ -54,7 +55,8 @@ public enum OnboardingRules {
             birthDateRange(today: today).contains(birthDate),
             dueDateError(dueDate, birthDate: birthDate) == nil
         else { return nil }
-        return NewBaby(name: name, birthDate: birthDate, dueDate: dueDate, avatarColor: avatarColor)
+        return NewBaby(
+            name: name, birthDate: birthDate, dueDate: dueDate, avatarColor: avatarColor, nightWindow: nightWindow)
     }
 
     private static func dayNumber(_ date: String) -> Int? {

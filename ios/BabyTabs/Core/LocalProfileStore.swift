@@ -14,6 +14,7 @@ final class LocalProfileStore {
     static let nightModeScheduleStorageKey = "babytabs-night-mode-schedule"
     static let nightModeFromStorageKey = "babytabs-night-mode-from"
     static let nightModeToStorageKey = "babytabs-night-mode-to"
+    static let nightModeCustomStorageKey = "babytabs-night-mode-custom"
     static let reminderNapKey = "babytabs-reminder-nap"
     static let reminderNapLeadKey = "babytabs-reminder-nap-lead"
     static let reminderBedtimeKey = "babytabs-reminder-bedtime"
@@ -47,11 +48,16 @@ final class LocalProfileStore {
         self.name = Self.normalizedName(defaults.string(forKey: Self.nameStorageKey))
         self.showsNapPrediction = defaults.object(forKey: Self.napPredictionStorageKey) as? Bool ?? true
         self.followsDeviceTimeZone = defaults.bool(forKey: Self.followDeviceTimeZoneKey)
+        let from = defaults.object(forKey: Self.nightModeFromStorageKey) as? Int
+        let to = defaults.object(forKey: Self.nightModeToStorageKey) as? Int
         self.nightMode = NightModeSettings(
             manual: defaults.bool(forKey: Self.nightModeStorageKey),
             scheduled: defaults.bool(forKey: Self.nightModeScheduleStorageKey),
-            fromMinute: defaults.object(forKey: Self.nightModeFromStorageKey) as? Int ?? NightModeSettings.defaultFrom,
-            toMinute: defaults.object(forKey: Self.nightModeToStorageKey) as? Int ?? NightModeSettings.defaultTo
+            // Before SWF-114 there was no switch: times someone chose stay theirs (Q3).
+            usesCustomSchedule: defaults.object(forKey: Self.nightModeCustomStorageKey) as? Bool
+                ?? NightModeSettings.savedTimesAreCustom(fromMinute: from, toMinute: to),
+            fromMinute: from ?? NightModeSettings.defaultFrom,
+            toMinute: to ?? NightModeSettings.defaultTo
         )
         self.noise = NoiseSettings(
             storedType: defaults.string(forKey: Self.noiseTypeKey),
@@ -92,6 +98,7 @@ final class LocalProfileStore {
         nightMode = settings
         defaults.set(settings.manual, forKey: Self.nightModeStorageKey)
         defaults.set(settings.scheduled, forKey: Self.nightModeScheduleStorageKey)
+        defaults.set(settings.usesCustomSchedule, forKey: Self.nightModeCustomStorageKey)
         defaults.set(settings.fromMinute, forKey: Self.nightModeFromStorageKey)
         defaults.set(settings.toMinute, forKey: Self.nightModeToStorageKey)
     }
@@ -122,14 +129,15 @@ final class LocalProfileStore {
     static func planBedtimeKey(_ babyId: UUID) -> String { "babytabs-plan-bedtime-\(babyId.uuidString)" }
 
     /// The baby's preferred nap count and target bedtime on this iPhone (SWF-72); anything absent,
-    /// out of range or not a number reads as Auto.
-    func planOverrides(for babyId: UUID) -> SleepPlanOverrides {
+    /// out of range for the baby's `nightWindow` or not a number reads as Auto.
+    func planOverrides(for babyId: UUID, nightWindow: NightWindow) -> SleepPlanOverrides {
         let naps = defaults.object(forKey: Self.planNapsKey(babyId)) as? Int
         let bedtime = defaults.object(forKey: Self.planBedtimeKey(babyId)) as? Int
         return SleepPlanOverrides(
             napCount: naps.flatMap { SleepPlanOverrides.napCounts.contains($0) ? $0 : nil },
             bedtimeMinute: bedtime.flatMap {
-                SleepPlanOverrides.bedtimeRange.contains($0) && $0 % SleepPlanOverrides.bedtimeStep == 0 ? $0 : nil
+                SleepPlanOverrides.bedtimeRange(for: nightWindow).contains($0)
+                    && $0 % SleepPlanOverrides.bedtimeStep == 0 ? $0 : nil
             })
     }
 

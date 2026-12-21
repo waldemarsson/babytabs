@@ -109,7 +109,7 @@ struct SleepPlanSheet: View {
     }
 
     private func blocks(_ plan: SleepPrediction) -> [DayBlock] {
-        SleepDayMap.blocks(sleeps: store.predictionSleeps, prediction: plan, now: now)
+        SleepDayMap.blocks(sleeps: store.predictionSleeps, prediction: plan, now: now, nightWindow: store.nightWindow)
     }
 
     // MARK: Day
@@ -262,6 +262,8 @@ struct SleepPlanSheet: View {
         .background(Theme.Colors.surfaceAlt, in: .rect(cornerRadius: 16))
     }
 
+    private var bedtimeRange: ClosedRange<Int> { SleepPlanOverrides.bedtimeRange(for: store.nightWindow) }
+
     private var bedtimeMenu: some View {
         Menu {
             Picker(
@@ -275,8 +277,8 @@ struct SleepPlanSheet: View {
                 ForEach(
                     Array(
                         stride(
-                            from: SleepPlanOverrides.bedtimeRange.lowerBound,
-                            through: SleepPlanOverrides.bedtimeRange.upperBound, by: SleepPlanOverrides.bedtimeStep)),
+                            from: bedtimeRange.lowerBound, through: bedtimeRange.upperBound,
+                            by: SleepPlanOverrides.bedtimeStep)),
                     id: \.self
                 ) { Text(verbatim: TodayFormat.clockMinute($0)).tag(Int?.some($0)) }
             }

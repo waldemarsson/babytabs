@@ -168,7 +168,8 @@ struct RunningSleepView: View {
                 SavedConfirmationView(
                     title: Text(
                         verbatim: format.savedSleepTitle(
-                            startedAt: saved.startedAt, endedAt: saved.endedAt, kind: saved.kind)),
+                            startedAt: saved.startedAt, endedAt: saved.endedAt, kind: saved.kind,
+                            nightWindow: store.nightWindow)),
                     subtitle: format.savedSleep(
                         minutes: saved.minutes, startedAt: saved.startedAt, endedAt: saved.endedAt),
                     tint: palette.tint(.sleep),
@@ -391,7 +392,9 @@ struct PastSleepView: View {
     var body: some View {
         if let saved = model.saved {
             SavedConfirmationView(
-                title: Text(verbatim: format.savedSleepTitle(startedAt: saved.startedAt, endedAt: saved.endedAt)),
+                title: Text(
+                    verbatim: format.savedSleepTitle(
+                        startedAt: saved.startedAt, endedAt: saved.endedAt, nightWindow: store.nightWindow)),
                 subtitle: format.savedSleep(minutes: saved.minutes, startedAt: saved.startedAt, endedAt: saved.endedAt),
                 tint: palette.tint(.sleep),
                 backToToday: { dismiss() }
@@ -417,7 +420,9 @@ struct PastSleepView: View {
                 timeRow("Woke up", selection: $model.wokeUp, id: "wokeUpPicker")
             }
             .background(palette.surface, in: .rect(cornerRadius: 16))
-            if let preview = format.pastSleepPreview(startedAt: model.fellAsleep, endedAt: model.wokeUp) {
+            if let preview = format.pastSleepPreview(
+                startedAt: model.fellAsleep, endedAt: model.wokeUp, nightWindow: store.nightWindow)
+            {
                 Label {
                     Text(verbatim: preview).font(Theme.Fonts.secondary.weight(.semibold)).monospacedDigit()
                 } icon: {
