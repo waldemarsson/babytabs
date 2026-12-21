@@ -5,6 +5,7 @@ import SwiftUI
 
 /// The suggestion banner and the two start buttons on Feed: the suggested side first, filled.
 struct BreastStartButtons: View {
+    @Environment(\.palette) private var palette
     let model: BreastStartModel
     let format: TodayFormat
 
@@ -13,14 +14,14 @@ struct BreastStartButtons: View {
             if model.showsSuggestion {
                 let side = Text(verbatim: format.sideLabel(model.suggested))
                     .font(Theme.Fonts.secondary.weight(.heavy))
-                    .foregroundStyle(Theme.Colors.textPrimary)
+                    .foregroundStyle(palette.textPrimary)
                 Text("Suggested start: \(side)")
                     .font(Theme.Fonts.secondary)
-                    .foregroundStyle(Theme.Colors.textSecondary)
+                    .foregroundStyle(palette.textSecondary)
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .padding(.horizontal, 14)
                     .padding(.vertical, 10)
-                    .background(EventKind.breastfeed.badge, in: .rect(cornerRadius: Theme.Radius.card))
+                    .background(palette.badge(.breastfeed), in: .rect(cornerRadius: Theme.Radius.card))
                     .accessibilityIdentifier("suggestionBanner")
             }
             HStack(spacing: 10) { startButtons }
@@ -35,17 +36,17 @@ struct BreastStartButtons: View {
             } label: {
                 Text(verbatim: format.startSide(side))
                     .font(primary ? Theme.Fonts.cardTitle.weight(.heavy) : Theme.Fonts.cardTitle)
-                    .foregroundStyle(primary ? Theme.Colors.bg : Theme.Colors.textPrimary)
+                    .foregroundStyle(primary ? palette.bg : palette.textPrimary)
                     .opacity(model.starting == side ? 0 : 1)
                     .overlay {
                         if model.starting == side {
-                            ProgressView().tint(primary ? Theme.Colors.bg : Theme.Colors.textPrimary)
+                            ProgressView().tint(primary ? palette.bg : palette.textPrimary)
                         }
                     }
                     .frame(maxWidth: .infinity)
                     .padding(16)
                     .background(
-                        primary ? EventKind.breastfeed.tint : Theme.Colors.surface,
+                        primary ? palette.tint(.breastfeed) : palette.surface,
                         in: .rect(cornerRadius: Theme.Radius.card)
                     )
                     .contentShape(.rect)
@@ -63,6 +64,7 @@ struct BreastStartButtons: View {
 /// Pause/Resume and Finish.
 /// Closing it leaves the session running.
 struct BreastfeedView: View {
+    @Environment(\.palette) private var palette
     let store: TodayStore
     let format: TodayFormat
 
@@ -77,7 +79,7 @@ struct BreastfeedView: View {
         _model = State(initialValue: BreastfeedModel(store: store))
     }
 
-    private let tint = EventKind.breastfeed.tint
+    private var tint: Color { palette.tint(.breastfeed) }
 
     var body: some View {
         Group {
@@ -151,15 +153,15 @@ struct BreastfeedView: View {
         } label: {
             PendingLabel(
                 title: title, pending: model.pending == action,
-                tint: prominent ? Theme.Colors.bg : Theme.Colors.textPrimary
+                tint: prominent ? palette.bg : palette.textPrimary
             )
             .lineLimit(1)
             .minimumScaleFactor(0.8)
             .font(Theme.Fonts.button)
-            .foregroundStyle(prominent ? Theme.Colors.bg : Theme.Colors.textPrimary)
+            .foregroundStyle(prominent ? palette.bg : palette.textPrimary)
             .frame(maxWidth: .infinity)
             .padding(.vertical, 16)
-            .background(prominent ? tint : Theme.Colors.surfaceAlt, in: .capsule)
+            .background(prominent ? tint : palette.surfaceAlt, in: .capsule)
             .contentShape(.capsule)
         }
         .buttonStyle(.plain)
@@ -180,7 +182,7 @@ struct BreastfeedView: View {
         let content = VStack(alignment: .leading, spacing: 2) {
             Text(verbatim: caption)
                 .font(Theme.Fonts.caption)
-                .foregroundStyle(feeding ? Theme.Colors.bg : current ? tint : Theme.Colors.textSecondary)
+                .foregroundStyle(feeding ? palette.onFill : current ? tint : palette.textSecondary)
             Text(verbatim: format.sideLabel(side))
                 .font(Theme.Fonts.cardTitle)
                 .padding(.top, 4)
@@ -191,10 +193,12 @@ struct BreastfeedView: View {
                 Text(verbatim: duration).font(Theme.Fonts.caption)
             }
         }
-        .foregroundStyle(feeding ? Theme.Colors.bg : Theme.Colors.textPrimary)
+        .foregroundStyle(feeding ? palette.onFill : palette.textPrimary)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         .padding(14)
-        .background(feeding ? tint : Theme.Colors.surface, in: .rect(cornerRadius: Theme.Radius.card))
+        .background(
+            feeding ? palette.runningFill(.breastfeed) : palette.surface, in: .rect(cornerRadius: Theme.Radius.card)
+        )
         .overlay {
             if current && session.isPaused {
                 RoundedRectangle(cornerRadius: Theme.Radius.card).strokeBorder(tint, lineWidth: 2)
@@ -213,7 +217,7 @@ struct BreastfeedView: View {
             } label: {
                 content
                     .overlay(alignment: .topTrailing) {
-                        if model.pending == action { ProgressView().tint(Theme.Colors.textPrimary).padding(12) }
+                        if model.pending == action { ProgressView().tint(palette.textPrimary).padding(12) }
                     }
                     .contentShape(.rect(cornerRadius: Theme.Radius.card))
             }

@@ -6,6 +6,7 @@ import SwiftUI
 // event's kind color (SWF-27 D5).
 
 struct EditEventSheet: View {
+    @Environment(\.palette) private var palette
     let format: TodayFormat
     /// The baby's night, for the Night sleep switch's automatic call (SWF-114).
     let nightWindow: NightWindow
@@ -39,11 +40,14 @@ struct EditEventSheet: View {
                             confirmingDelete = true
                         } label: {
                             PendingLabel(
-                                title: "Delete event", pending: model.pending == .delete, tint: Theme.Colors.danger)
+                                title: "Delete event", pending: model.pending == .delete, tint: palette.danger)
                         }
+                        .foregroundStyle(palette.danger)
                         .accessibilityIdentifier("deleteEventButton")
                     }
                 }
+                // GroupedList tints in sage; the edit sheet's controls take the event's kind.
+                .tint(palette.tint(kind))
                 // A new segment scrolls into view, with Add segment and the summary under it.
                 .onChange(of: segmentCount) { old, new in
                     guard new > old else { return }
@@ -52,8 +56,7 @@ struct EditEventSheet: View {
                     }
                 }
             }
-            .navigationTitle(title)
-            .navigationBarTitleDisplayMode(.inline)
+            .paletteNavigationTitle(title, inline: true)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     Button("Cancel") { dismiss() }
@@ -63,17 +66,17 @@ struct EditEventSheet: View {
                     Button {
                         Task { await model.save() }
                     } label: {
-                        PendingLabel(title: "Save", pending: model.pending == .save, tint: kind.tint)
+                        PendingLabel(title: "Save", pending: model.pending == .save, tint: palette.tint(kind))
                     }
                     .disabled(!model.canSave)
                     .accessibilityIdentifier("editSaveButton")
                 }
             }
         }
-        .tint(kind.tint)
+        .tint(palette.tint(kind))
         .disabled(model.pending != nil)
         .interactiveDismissDisabled(model.pending != nil)
-        .presentationBackground(Theme.Colors.bg)
+        .presentationBackground(palette.bg)
         .onChange(of: model.finished) { _, finished in
             if finished { dismiss() }
         }
@@ -149,6 +152,7 @@ extension View {
 
 /// The bottle log sheet's presets, selected in bottle amber, and the custom amount.
 private struct BottleFields: View {
+    @Environment(\.palette) private var palette
     let preset: Int?
     let customOpen: Bool
     let customText: String
@@ -165,11 +169,11 @@ private struct BottleFields: View {
                 } label: {
                     Text("\(amount) ml")
                         .font(Theme.Fonts.cardTitle)
-                        .foregroundStyle(selected ? Theme.Colors.bg : Theme.Colors.textPrimary)
+                        .foregroundStyle(selected ? palette.bg : palette.textPrimary)
                         .frame(maxWidth: .infinity)
                         .padding(.vertical, 18)
                         .background(
-                            selected ? EventKind.bottle.tint : Theme.Colors.surface,
+                            selected ? palette.tint(.bottle) : palette.surface,
                             in: .rect(cornerRadius: Theme.Radius.card)
                         )
                         .contentShape(.rect)
@@ -203,6 +207,7 @@ private struct BottleFields: View {
 
 /// The diaper sheet's seven options; the selected one in the diaper color.
 private struct DiaperFields: View {
+    @Environment(\.palette) private var palette
     let selected: DiaperOption
     let format: TodayFormat
     let change: (DiaperOption) -> Void
@@ -218,17 +223,17 @@ private struct DiaperFields: View {
                         DiaperGlyph(type: option.type).frame(width: 26, height: 26)
                         Text(verbatim: format.diaperType(option.type, size: option.size))
                             .font(Theme.Fonts.body)
-                            .foregroundStyle(Theme.Colors.textPrimary)
+                            .foregroundStyle(palette.textPrimary)
                     }
                     .frame(maxWidth: .infinity)
                     .padding(.vertical, 16)
                     .background(
-                        isSelected ? EventKind.diaper.badge : Theme.Colors.surface,
+                        isSelected ? palette.badge(.diaper) : palette.surface,
                         in: .rect(cornerRadius: Theme.Radius.card)
                     )
                     .overlay(
                         RoundedRectangle(cornerRadius: Theme.Radius.card).strokeBorder(
-                            isSelected ? EventKind.diaper.tint : .clear, lineWidth: 1.5)
+                            isSelected ? palette.tint(.diaper) : .clear, lineWidth: 1.5)
                     )
                     .contentShape(.rect)
                 }
