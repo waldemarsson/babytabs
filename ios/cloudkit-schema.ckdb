@@ -64,6 +64,8 @@ DEFINE SCHEMA
         birthDate               STRING,
         dueDate                 STRING,
         avatarColor             STRING,
+        nightWindowStartMinute  INT64,
+        nightWindowEndMinute    INT64,
         createdAt               TIMESTAMP,
         updatedAt               TIMESTAMP,
         deletedAt               TIMESTAMP,

@@ -394,7 +394,8 @@ final class LocalStore {
             name: stored.name,
             birthDate: stored.birthDate,
             avatarColor: AvatarColor(rawValue: stored.avatarColor) ?? .sage,
-            dueDate: stored.dueDate
+            dueDate: stored.dueDate,
+            nightWindow: stored.nightWindow
         )
     }
 

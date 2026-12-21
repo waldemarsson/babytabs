@@ -479,11 +479,12 @@ nonisolated struct TodayFormat: Sendable {
     /// past day keeps only the kinds with a total, without the "now" status.
     func statusRows(
         _ model: TodayViewModel, preferences: HouseholdPreferences?, isToday: Bool, now: Date,
-        vitaminDLate: Bool = false, missedVitaminDYesterday: Bool = false, vitaminDPending: Bool = false
+        nightWindow: NightWindow, vitaminDLate: Bool = false, missedVitaminDYesterday: Bool = false,
+        vitaminDPending: Bool = false
     ) -> [StatusRow] {
         // Past-day totals never tick: they are computed as of the fetch.
         let totals = TodayRules.buildDailyTotals(
-            model.events, now: isToday ? now : model.fetchedAt, fetchedAt: model.fetchedAt)
+            model.events, now: isToday ? now : model.fetchedAt, fetchedAt: model.fetchedAt, nightWindow: nightWindow)
         let totalKinds = TodayRules.summaryRowKinds(totals, diaperCounts: model.diaperCounts, preferences: preferences)
         let running =
             isToday
@@ -604,10 +605,11 @@ nonisolated struct TodayFormat: Sendable {
     /// The card's stats, as the summary rule has them: Sleep tracked and something slept today.
     /// A running sleep ticks in them (`buildDailyTotals`) and counts as `predicted` has it.
     func sleepCardStats(
-        _ model: TodayViewModel, preferences: HouseholdPreferences?, now: Date, predicted: SleepPredictionState? = nil
+        _ model: TodayViewModel, preferences: HouseholdPreferences?, now: Date, nightWindow: NightWindow,
+        predicted: SleepPredictionState? = nil
     ) -> [SleepStat]? {
         let totals = TodayRules.buildDailyTotals(
-            model.events, now: now, fetchedAt: model.fetchedAt, predicted: predicted)
+            model.events, now: now, fetchedAt: model.fetchedAt, predicted: predicted, nightWindow: nightWindow)
         let kinds = TodayRules.summaryRowKinds(totals, diaperCounts: model.diaperCounts, preferences: preferences)
         return kinds.contains(.sleep) ? sleepStats(totals) : nil
     }
@@ -718,17 +720,18 @@ nonisolated struct TodayFormat: Sendable {
     }
 
     /// The stop and past-sleep confirmation title, by `NightSleepRule` and the parent's call.
-    func savedSleepTitle(startedAt: Date, endedAt: Date, kind: SleepKind? = nil) -> String {
-        NightSleepRule.isNight(start: startedAt, end: endedAt, kind: kind) ? t("Night sleep logged") : t("Nap logged")
+    func savedSleepTitle(startedAt: Date, endedAt: Date, kind: SleepKind? = nil, nightWindow: NightWindow) -> String {
+        NightSleepRule.isNight(start: startedAt, end: endedAt, kind: kind, window: nightWindow)
+            ? t("Night sleep logged") : t("Nap logged")
     }
 
     /// The past-sleep sheet's preview: "30 min · a nap, 12:10–12:40"; nil until the end is after
     /// the start.
-    func pastSleepPreview(startedAt: Date, endedAt: Date) -> String? {
+    func pastSleepPreview(startedAt: Date, endedAt: Date, nightWindow: NightWindow) -> String? {
         guard endedAt > startedAt else { return nil }
         let length = duration(endedAt.timeIntervalSince(startedAt))
         let times = range(startedAt, endedAt)
-        return NightSleepRule.isNight(start: startedAt, end: endedAt)
+        return NightSleepRule.isNight(start: startedAt, end: endedAt, window: nightWindow)
             ? t("\(length) · night sleep, \(times)") : t("\(length) · a nap, \(times)")
     }
 

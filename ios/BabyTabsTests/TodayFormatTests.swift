@@ -151,34 +151,60 @@ private let minute: TimeInterval = 60
     @Test func savedSleepTitleFollowsTheNightRule() {
         let napStart = d("2026-11-20T12:00:00Z")  // 13:00 Stockholm
         let nightStart = d("2026-11-20T20:30:00Z")  // 21:30 Stockholm
-        #expect(en.savedSleepTitle(startedAt: napStart, endedAt: napStart + 40 * minute) == "Nap logged")
-        #expect(en.savedSleepTitle(startedAt: nightStart, endedAt: d("2026-11-21T05:00:00Z")) == "Night sleep logged")
-        #expect(sv.savedSleepTitle(startedAt: napStart, endedAt: napStart + 40 * minute) == "Tupplur loggad")
-        #expect(sv.savedSleepTitle(startedAt: nightStart, endedAt: d("2026-11-21T05:00:00Z")) == "Nattsömn loggad")
+        #expect(
+            en.savedSleepTitle(startedAt: napStart, endedAt: napStart + 40 * minute, nightWindow: .default)
+                == "Nap logged")
+        #expect(
+            en.savedSleepTitle(startedAt: nightStart, endedAt: d("2026-11-21T05:00:00Z"), nightWindow: .default)
+                == "Night sleep logged")
+        #expect(
+            sv.savedSleepTitle(startedAt: napStart, endedAt: napStart + 40 * minute, nightWindow: .default)
+                == "Tupplur loggad")
+        #expect(
+            sv.savedSleepTitle(startedAt: nightStart, endedAt: d("2026-11-21T05:00:00Z"), nightWindow: .default)
+                == "Nattsömn loggad")
     }
 
     /// SWF-71 AC4: a parent's night/nap call names the confirmation.
     @Test func savedSleepTitleFollowsTheParentsCall() {
         let napStart = d("2026-11-20T12:00:00Z")  // 13:00 Stockholm
         #expect(
-            en.savedSleepTitle(startedAt: napStart, endedAt: napStart + 40 * minute, kind: .night)
+            en.savedSleepTitle(
+                startedAt: napStart, endedAt: napStart + 40 * minute, kind: .night, nightWindow: .default)
                 == "Night sleep logged")
         let late = d("2026-11-20T21:30:00Z")  // 22:30 Stockholm
-        #expect(en.savedSleepTitle(startedAt: late, endedAt: late + 30 * minute, kind: .nap) == "Nap logged")
+        #expect(
+            en.savedSleepTitle(startedAt: late, endedAt: late + 30 * minute, kind: .nap, nightWindow: .default)
+                == "Nap logged")
+    }
+
+    /// SWF-114 AC5: Log past sleep's preview and both confirmations use the baby's night window.
+    @Test func pastSleepPreviewAndTitleFollowTheBabysNightWindow() throws {
+        let early = try #require(NightWindow(startMinute: 19 * 60, endMinute: 8 * 60))
+        let start = d("2026-11-21T05:10:00Z")  // 06:10 Stockholm
+        let end = d("2026-11-21T07:00:00Z")  // 08:00
+        #expect(
+            en.pastSleepPreview(startedAt: start, endedAt: end, nightWindow: early)
+                == "1h 50m · night sleep, 06:10–08:00")
+        #expect(
+            en.pastSleepPreview(startedAt: start, endedAt: end, nightWindow: .default) == "1h 50m · a nap, 06:10–08:00")
+        #expect(en.savedSleepTitle(startedAt: start, endedAt: end, nightWindow: early) == "Night sleep logged")
+        #expect(en.savedSleepTitle(startedAt: start, endedAt: end, nightWindow: .default) == "Nap logged")
     }
 
     @Test func pastSleepPreviewNamesNapOrNight() {
         let napStart = d("2026-11-20T11:10:00Z")  // 12:10 Stockholm
         let nightStart = d("2026-11-20T21:00:00Z")  // 22:00 Stockholm
         #expect(
-            en.pastSleepPreview(startedAt: napStart, endedAt: napStart + 30 * minute) == "30 min · a nap, 12:10–12:40")
+            en.pastSleepPreview(startedAt: napStart, endedAt: napStart + 30 * minute, nightWindow: .default)
+                == "30 min · a nap, 12:10–12:40")
         #expect(
-            en.pastSleepPreview(startedAt: nightStart, endedAt: d("2026-11-21T05:10:00Z"))
+            en.pastSleepPreview(startedAt: nightStart, endedAt: d("2026-11-21T05:10:00Z"), nightWindow: .default)
                 == "8h 10m · night sleep, 22:00–06:10")
         #expect(
-            sv.pastSleepPreview(startedAt: napStart, endedAt: napStart + 30 * minute)
+            sv.pastSleepPreview(startedAt: napStart, endedAt: napStart + 30 * minute, nightWindow: .default)
                 == "30 min · en tupplur, 12:10–12:40")
-        #expect(en.pastSleepPreview(startedAt: napStart, endedAt: napStart) == nil)
+        #expect(en.pastSleepPreview(startedAt: napStart, endedAt: napStart, nightWindow: .default) == nil)
     }
 
     @Test func napsAndFeeds() {

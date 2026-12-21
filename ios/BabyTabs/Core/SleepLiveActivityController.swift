@@ -152,9 +152,11 @@ final class SleepLiveActivityController {
                     running != nil && shows
                     ? SleepPredictionEngine.predict(
                         birthDate: baby.birthDate, dueDate: baby.dueDate, sleeps: sleeps, now: now,
-                        overrides: profile.planOverrides(for: baby.id)) : nil
+                        overrides: profile.planOverrides(for: baby.id, nightWindow: baby.nightWindow),
+                        nightWindow: baby.nightWindow) : nil
                 return SleepLiveActivityPlanner.Baby(
-                    id: baby.id, name: baby.name, running: running, sleeps: sleeps, prediction: prediction)
+                    id: baby.id, name: baby.name, running: running, sleeps: sleeps, prediction: prediction,
+                    nightWindow: baby.nightWindow)
             } : []
         return SleepLiveActivityPlanner.desired(babies: babies, tracksSleep: tracks, showsPrediction: shows, now: now)
     }

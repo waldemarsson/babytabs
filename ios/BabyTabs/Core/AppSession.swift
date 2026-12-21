@@ -407,7 +407,8 @@ final class AppSession {
     func addSettingsBaby(_ baby: NewBaby) async throws(FlowError) {
         do {
             _ = try store.addBaby(
-                name: baby.name, birthDate: baby.birthDate, dueDate: baby.dueDate, avatarColor: baby.avatarColor)
+                name: baby.name, birthDate: baby.birthDate, dueDate: baby.dueDate, avatarColor: baby.avatarColor,
+                nightWindow: baby.nightWindow)
             refreshHousehold()
             widgetReloader.reloadSleepWidgets()
         } catch {
@@ -418,10 +419,12 @@ final class AppSession {
     func updateBaby(id: UUID, _ baby: NewBaby) async throws(FlowError) {
         do {
             _ = try store.updateBaby(
-                id: id, name: baby.name, birthDate: baby.birthDate, dueDate: baby.dueDate, avatarColor: baby.avatarColor
-            )
+                id: id, name: baby.name, birthDate: baby.birthDate, dueDate: baby.dueDate,
+                avatarColor: baby.avatarColor,
+                nightWindow: baby.nightWindow)
             refreshHousehold()
-            widgetReloader.reloadSleepWidgets()
+            // The night window feeds reminders and Live Activities too, not just the widget.
+            inputsChanged()
         } catch {
             throw FlowError.addBaby(error)
         }

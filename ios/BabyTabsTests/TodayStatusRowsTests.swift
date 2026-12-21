@@ -54,7 +54,8 @@ private let busyDay = model {
         format: TodayFormat = en, late: Bool = false, missed: Bool = false
     ) -> [StatusRow] {
         format.statusRows(
-            m, preferences: preferences, isToday: isToday, now: now, vitaminDLate: late, missedVitaminDYesterday: missed
+            m, preferences: preferences, isToday: isToday, now: now, nightWindow: .default, vitaminDLate: late,
+            missedVitaminDYesterday: missed
         )
     }
 
@@ -276,13 +277,15 @@ private let busyDay = model {
             ]
             $0.fetchedAt = d("2026-07-31T11:50:00Z")
         }
-        #expect(en.sleepCardStats(asleep, preferences: allPrefs, now: now)?.first?.value == "30 min")
+        #expect(
+            en.sleepCardStats(asleep, preferences: allPrefs, now: now, nightWindow: .default)?.first?.value == "30 min")
         var noSleep = allPrefs
         noSleep.trackSleep = false
-        #expect(en.sleepCardStats(asleep, preferences: noSleep, now: now) == nil)
-        #expect(en.sleepCardStats(model(), preferences: allPrefs, now: now) == nil)
+        #expect(en.sleepCardStats(asleep, preferences: noSleep, now: now, nightWindow: .default) == nil)
+        #expect(en.sleepCardStats(model(), preferences: allPrefs, now: now, nightWindow: .default) == nil)
         // SWF-85 F2: predicted night sleep moves the running sleep from Naps to Night.
-        let night = en.sleepCardStats(asleep, preferences: allPrefs, now: now, predicted: .nightSleep)
+        let night = en.sleepCardStats(
+            asleep, preferences: allPrefs, now: now, nightWindow: .default, predicted: .nightSleep)
         #expect(night?.map(\.value) == ["30 min", "30 min", "—"])
     }
 }

@@ -51,7 +51,7 @@ renamed, retyped or removed. The names below are final (`CloudSchema` in
 | Record type | Record name | Fields |
 |---|---|---|
 | `Household` | `household-<uuid>` | `createdAt`, `updatedAt`, `deletedAt` (Date); `trackSleep`, `trackFeed`, `trackDiaper`, `trackVitaminD`, `trackDevelopment`, `vitaminDWarningEnabled`, `vitaminDWarningHour` (Int64) |
-| `Baby` | `baby-<uuid>` | `householdId`, `name`, `birthDate`, `dueDate`, `avatarColor` (String); `createdAt`, `updatedAt`, `deletedAt` (Date) |
+| `Baby` | `baby-<uuid>` | `householdId`, `name`, `birthDate`, `dueDate`, `avatarColor` (String); `nightWindowStartMinute`, `nightWindowEndMinute` (Int64, minutes after midnight; both empty = 22:00–06:00); `createdAt`, `updatedAt`, `deletedAt` (Date) |
 | `BabyEvent` | `event-<uuid>`; vitamin D: `vitamind-<baby uuid>-<YYYY-MM-DD>` | `eventId`, `babyId`, `type`, `notes`, `loggedByName`, `eventDate`, `data` (JSON payload) (String); `startTime`, `endTime`, `createdAt`, `updatedAt`, `deletedAt` (Date) |
 | `BabyLeapMark` | `leap-<baby uuid>-<leap number>` | `babyId`, `mark`, `markedByName` (String); `leapNumber` (Int64); `markedAt`, `updatedAt`, `deletedAt` (Date) |
 

@@ -180,7 +180,8 @@ final class ReminderScheduler {
                 sleepOn
                 ? SleepPredictionEngine.predict(
                     birthDate: baby.birthDate, dueDate: baby.dueDate, sleeps: sleeps, now: now,
-                    overrides: profile.planOverrides(for: baby.id)) : nil
+                    overrides: profile.planOverrides(for: baby.id, nightWindow: baby.nightWindow),
+                    nightWindow: baby.nightWindow) : nil
             let dosed = (try? store.today(babyId: baby.id))?.vitaminD != nil
             return ReminderBaby(
                 id: baby.id, name: baby.name, sleeps: sleeps, prediction: prediction, vitaminDLoggedToday: dosed)

@@ -77,6 +77,43 @@ struct CloudRecordMapperTests {
         #expect(copy.createdAt == baby.createdAt)
         #expect(copy.updatedAt == baby.updatedAt)
         #expect(copy.deletedAt == nil)
+        #expect(copy.nightWindow == .default)
+        #expect(record["nightWindowStartMinute"] == nil && record["nightWindowEndMinute"] == nil)
+    }
+
+    /// SWF-114 AC4: a custom window round-trips as two INT64 fields; resetting clears them.
+    @Test func babyNightWindowRoundTripsAndResetClearsTheFields() throws {
+        let baby = StoredBaby(householdId: UUID(), name: "Ebba", birthDate: "2026-06-01", avatarColor: "sage")
+        baby.nightWindow = try #require(NightWindow(startMinute: 19 * 60, endMinute: 8 * 60))
+        let record = CloudRecordMapper.record(for: baby, zoneID: zoneID)
+        #expect(record["nightWindowStartMinute"] as? Int == 1140)
+        #expect(record["nightWindowEndMinute"] as? Int == 480)
+
+        let context = try freshContext()
+        try CloudRecordMapper.apply(record, scope: .private, to: context)
+        let copy = try #require(try context.fetch(FetchDescriptor<StoredBaby>()).first)
+        #expect(copy.nightWindow == baby.nightWindow)
+
+        baby.nightWindow = .default
+        let reset = CloudRecordMapper.record(for: baby, zoneID: zoneID)
+        #expect(reset["nightWindowStartMinute"] == nil && reset["nightWindowEndMinute"] == nil)
+        try CloudRecordMapper.apply(reset, scope: .private, to: context)
+        #expect(copy.nightWindowStartMinute == nil && copy.nightWindowEndMinute == nil)
+    }
+
+    /// SWF-114 edge: a partial or out-of-range remote pair still shows the baby, with the default window.
+    @Test(arguments: [(1140, nil), (nil, 480), (720, 480), (1140, 23 * 60)] as [(Int?, Int?)])
+    func corruptRemoteNightWindowFallsBackToTheDefault(start: Int?, end: Int?) throws {
+        let baby = StoredBaby(householdId: UUID(), name: "Ebba", birthDate: "2026-06-01", avatarColor: "sage")
+        let record = CloudRecordMapper.record(for: baby, zoneID: zoneID)
+        record["nightWindowStartMinute"] = start
+        record["nightWindowEndMinute"] = end
+        let context = try freshContext()
+        try CloudRecordMapper.apply(record, scope: .private, to: context)
+        let copy = try #require(try context.fetch(FetchDescriptor<StoredBaby>()).first)
+        #expect(copy.name == "Ebba")
+        #expect(copy.nightWindow == .default)
+        #expect(copy.nightWindowStartMinute == nil && copy.nightWindowEndMinute == nil)
     }
 
     @Test(arguments: ["sleep", "bottle", "breast", "diaper", "weight", "vitamind"])
