@@ -16,8 +16,10 @@ import Testing
     @Test func endingExactlyAt22IsANap() { #expect(!night("21:00", "22:00")) }
     @Test func endingOneMinutePast22IsNight() { #expect(night("21:00", "22:01")) }
     @Test func endingAt2159IsANap() { #expect(!night("21:00", "21:59")) }
-    @Test func startingAt0500IsANap() { #expect(!night("05:00", "06:00")) }
-    @Test func startingAt0459IsNight() { #expect(night("04:59", "06:00")) }
+    /// SWF-114: the default window ends at 06:00 (half-open).
+    @Test func startingAt0600IsANap() { #expect(!night("06:00", "07:00")) }
+    @Test func startingAt0559IsNight() { #expect(night("05:59", "07:00")) }
+    @Test func aLongNightFrom1930IsNight() { #expect(night("19:30", "06:30", endDay: "2026-11-21")) }
     @Test func anEarlyMorningWakingIsNight() { #expect(night("02:10", "03:00")) }
     @Test func aLateEveningStartIsNight() { #expect(night("23:00", "23:30")) }
 

@@ -77,10 +77,10 @@ public struct SleepPatternStats: Equatable, Sendable {
 
     /// `sleeps` should cover the range plus 6 days before it (for the average) and a day of
     /// lookback. A running sleep is neither drawn nor counted, but keeps its night out of the KPIs;
-    /// night vs nap is `NightSleepRule`'s call.
+    /// night vs nap is `NightSleepRule`'s call under the baby's `nightWindow`.
     public init(
         sleeps: [SleepInterval], endDate: String, days dayCount: Int, now: Date, ageDays: Int,
-        zone: TimeZone = AppTimeZone.current
+        nightWindow: NightWindow = .default, zone: TimeZone = AppTimeZone.current
     ) {
         typical = Self.typicalRange(ageDays: ageDays)
         let today = AppTimeZone.appDateString(at: now, in: zone)
@@ -97,7 +97,8 @@ public struct SleepPatternStats: Equatable, Sendable {
             s.end.flatMap { $0 > s.start ? (start: s.start, end: $0, kind: s.kind) : nil }
         }
         for sleep in completed {
-            let night = NightSleepRule.isNight(start: sleep.start, end: sleep.end, kind: sleep.kind, zone: zone)
+            let night = NightSleepRule.isNight(
+                start: sleep.start, end: sleep.end, kind: sleep.kind, window: nightWindow, zone: zone)
             for (date, seconds) in AppTimeZone.splitByDay(start: sleep.start, end: sleep.end, in: zone) {
                 guard let i = index[date], let (dayStart, dayEnd) = try? AppTimeZone.dayRange(date, in: zone) else {
                     continue
@@ -130,7 +131,7 @@ public struct SleepPatternStats: Equatable, Sendable {
         guard !counted.isEmpty else { return }
         let completedDates = Set(self.days.map(\.date).filter { $0 < today })
         let running = sleeps.filter { $0.end == nil }
-        let nights = Self.nights(completed, running: running, now: now, zone: zone).filter {
+        let nights = Self.nights(completed, running: running, now: now, window: nightWindow, zone: zone).filter {
             completedDates.contains(AppTimeZone.appDateString(at: $0.last!.end, in: zone))
         }
         let total = counted.reduce(0) { $0 + $1.totalMinutes }
@@ -171,18 +172,19 @@ public struct SleepPatternStats: Equatable, Sendable {
         }
     }
 
-    /// Completed night pieces grouped by the 22:00 that opens their night (as the engine does),
+    /// Completed night pieces grouped by the window start that opens their night (as the engine does),
     /// oldest first. A night still going on at `now` is left out: one whose pieces end after `now`,
     /// or whose onset a running sleep (`running` starts) shares.
     private static func nights(
-        _ sleeps: [(start: Date, end: Date, kind: SleepKind?)], running: [SleepInterval], now: Date, zone: TimeZone
+        _ sleeps: [(start: Date, end: Date, kind: SleepKind?)], running: [SleepInterval], now: Date,
+        window: NightWindow, zone: TimeZone
     ) -> [[(start: Date, end: Date)]] {
         var nights: [(onset: Double, pieces: [(start: Date, end: Date)])] = []
         for sleep in sleeps.sorted(by: { $0.start < $1.start }) {
             guard
                 let onset = NightSleepRule.nightOnset(
                     start: SleepPredictionEngine.hours(sleep.start), end: SleepPredictionEngine.hours(sleep.end),
-                    kind: sleep.kind, zone: zone)
+                    kind: sleep.kind, window: window, zone: zone)
             else { continue }
             if nights.last?.onset == onset {
                 nights[nights.count - 1].pieces.append((sleep.start, sleep.end))
@@ -194,7 +196,7 @@ public struct SleepPatternStats: Equatable, Sendable {
             running.compactMap {
                 NightSleepRule.nightOnset(
                     start: SleepPredictionEngine.hours($0.start), end: SleepPredictionEngine.hours(max($0.start, now)),
-                    kind: $0.kind, zone: zone)
+                    kind: $0.kind, window: window, zone: zone)
             })
         return nights.filter { !runningOnsets.contains($0.onset) }.map(\.pieces)
             .filter { $0.allSatisfy { $0.end <= now } }

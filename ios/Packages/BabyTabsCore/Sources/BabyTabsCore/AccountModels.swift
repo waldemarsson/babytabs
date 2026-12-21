@@ -46,13 +46,21 @@ public struct Baby: Decodable, Sendable, Equatable {
     public let avatarColor: AvatarColor
     /// `yyyy-MM-dd`. Only `GET/PATCH /babies/{id}` carry it; the household's baby list leaves it out.
     public var dueDate: String? = nil
+    /// The baby's night, shared across caregivers (SWF-114).
+    public var nightWindow: NightWindow = .default
 
-    public init(id: UUID, name: String, birthDate: String, avatarColor: AvatarColor, dueDate: String? = nil) {
+    private enum CodingKeys: String, CodingKey { case id, name, birthDate, avatarColor, dueDate }
+
+    public init(
+        id: UUID, name: String, birthDate: String, avatarColor: AvatarColor, dueDate: String? = nil,
+        nightWindow: NightWindow = .default
+    ) {
         self.id = id
         self.name = name
         self.birthDate = birthDate
         self.avatarColor = avatarColor
         self.dueDate = dueDate
+        self.nightWindow = nightWindow
     }
 }
 
@@ -82,6 +90,8 @@ public struct NewBaby: Encodable, Sendable, Equatable {
     public let birthDate: String
     public let dueDate: String?
     public let avatarColor: AvatarColor
+    /// Stored on the baby only; the retired backend never had it, so it isn't encoded.
+    public let nightWindow: NightWindow
 
     public func encode(to encoder: any Encoder) throws {
         var container = encoder.container(keyedBy: CodingKeys.self)
@@ -95,10 +105,13 @@ public struct NewBaby: Encodable, Sendable, Equatable {
         case name, birthDate, dueDate, avatarColor
     }
 
-    public init(name: String, birthDate: String, dueDate: String?, avatarColor: AvatarColor) {
+    public init(
+        name: String, birthDate: String, dueDate: String?, avatarColor: AvatarColor, nightWindow: NightWindow = .default
+    ) {
         self.name = name
         self.birthDate = birthDate
         self.dueDate = dueDate
         self.avatarColor = avatarColor
+        self.nightWindow = nightWindow
     }
 }

@@ -32,6 +32,8 @@ public struct SleepWidgetBabyInput: Sendable, Equatable {
     public let sleeps: [SleepInterval]
     /// Event ID of the currently running sleep (`end == nil`), if any.
     public let activeSleepEventId: UUID?
+    /// The baby's night (SWF-114).
+    public let nightWindow: NightWindow
 
     public init(
         id: UUID,
@@ -40,7 +42,8 @@ public struct SleepWidgetBabyInput: Sendable, Equatable {
         dueDate: String? = nil,
         overrides: SleepPlanOverrides = .auto,
         sleeps: [SleepInterval],
-        activeSleepEventId: UUID? = nil
+        activeSleepEventId: UUID? = nil,
+        nightWindow: NightWindow = .default
     ) {
         self.id = id
         self.name = name
@@ -49,6 +52,7 @@ public struct SleepWidgetBabyInput: Sendable, Equatable {
         self.overrides = overrides
         self.sleeps = sleeps
         self.activeSleepEventId = activeSleepEventId
+        self.nightWindow = nightWindow
     }
 }
 
@@ -262,7 +266,8 @@ public enum SleepWidgetTimelineBuilder {
                 sleeps: baby.sleeps,
                 now: cursor,
                 zone: zone,
-                overrides: baby.overrides
+                overrides: baby.overrides,
+                nightWindow: baby.nightWindow
             )
             segments.append((start: cursor, prediction: prediction))
             count += 1
@@ -314,6 +319,7 @@ public enum SleepWidgetTimelineBuilder {
                 end: max(date, active.start),
                 kind: active.kind,
                 predicted: prediction?.state,
+                window: baby.nightWindow,
                 zone: zone
             )
             status = .asleep(eventId: eventId, startedAt: active.start, kind: kind)
