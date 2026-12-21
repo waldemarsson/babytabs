@@ -54,8 +54,7 @@ public enum ChartDate {
     }()
 
     public static func date(_ value: String) -> Date? {
-        guard let m = value.wholeMatch(of: /([0-9]{4})-([0-9]{2})-([0-9]{2})/) else { return nil }
-        return utc.date(from: DateComponents(year: Int(m.1), month: Int(m.2), day: Int(m.3)))
+        AppTimeZone.utcMidnight(value)
     }
 
     /// "Jul 1" (`en`), "1 juli" (`sv`).

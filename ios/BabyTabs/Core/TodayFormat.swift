@@ -304,8 +304,7 @@ nonisolated struct TodayFormat: Sendable {
     }()
 
     private static func utcDate(_ date: String) -> Date? {
-        guard let m = date.wholeMatch(of: /([0-9]{4})-([0-9]{2})-([0-9]{2})/) else { return nil }
-        return utc.date(from: DateComponents(year: Int(m.1), month: Int(m.2), day: Int(m.3)))
+        AppTimeZone.utcMidnight(date)
     }
 
     // MARK: Timeline

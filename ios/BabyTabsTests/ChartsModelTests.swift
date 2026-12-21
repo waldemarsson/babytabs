@@ -159,3 +159,109 @@ struct ChartsModelTests {
         #expect(try env.store.weights(babyId: baby.id).isEmpty)
     }
 }
+
+/// Every value a chart state held before each change, so a reload that flashes `.loading` shows up
+/// even though the final state is the same (SWF-112 AC4).
+@MainActor
+private final class StateLog<Value> {
+    private(set) var seen: [Value] = []
+    private let read: @MainActor () -> Value
+
+    init(_ read: @escaping @MainActor () -> Value) {
+        self.read = read
+        track()
+    }
+
+    private func track() {
+        withObservationTracking {
+            seen.append(read())
+        } onChange: {
+            // Called before the change lands: re-registering reads the value being replaced.
+            MainActor.assumeIsolated { self.track() }
+        }
+    }
+}
+
+extension ChartsModelTests {
+    @Test func aReloadKeepsTheSleepChartsOnScreenUntilTheNewDataArrives() async throws {
+        let env = try LocalTestEnv(now: { now })
+        let baby = try env.seedBaby(birthDate: "2026-06-01")
+        try insertSleep(env, baby.id, "2026-07-30T10:00:00Z", minutes: 30)
+        let charts = ChartsModel(session: env.session, babyId: baby.id, birthDate: baby.birthDate, clock: { now })
+        // First load: nothing to show yet.
+        #expect(charts.sleepStats(.pattern) == .loading)
+        #expect(charts.sleepStats(.totals) == .loading)
+        await charts.loadHistory(.sleep)
+
+        let pattern = StateLog { charts.sleepStats(.pattern) }
+        let totals = StateLog { charts.sleepStats(.totals) }
+        // A sync adds a nap, the night window is re-read, then both ranges change.
+        try insertSleep(env, baby.id, "2026-07-30T13:00:00Z", minutes: 45)
+        await charts.loadHistory(.sleep)
+        await charts.selectPatternRange(.seven)
+        await charts.selectRange(.seven, for: .sleep)
+
+        #expect(pattern.seen.count > 1, "the pattern reloaded")
+        #expect(totals.seen.count > 1, "the totals reloaded")
+        #expect(!pattern.seen.contains(.loading), "\(pattern.seen.map(\.label))")
+        #expect(!totals.seen.contains(.loading), "\(totals.seen.map(\.label))")
+        guard case .ready(let patternNow) = charts.sleepStats(.pattern),
+            case .ready(let totalsNow) = charts.sleepStats(.totals)
+        else {
+            Issue.record("Expected both sleep charts ready")
+            return
+        }
+        #expect(patternNow.days.count == 7)
+        #expect(totalsNow.days.count == 7)
+        #expect(totalsNow.days.first { $0.date == "2026-07-30" }?.napMinutes == 75)
+    }
+
+    @Test func aBreastfeedingReloadKeepsItsEmptyStateAndARangeSwitchNeverShowsLoading() async throws {
+        let env = try LocalTestEnv(now: { now })
+        let baby = try env.seedBaby(birthDate: "2026-06-01")
+        let charts = ChartsModel(session: env.session, babyId: baby.id, birthDate: baby.birthDate, clock: { now })
+        #expect(charts.history(.breastfeeding) == .loading)
+        await charts.loadHistory(.breastfeeding)
+        #expect(charts.history(.breastfeeding) == .empty)
+
+        let log = StateLog { charts.history(.breastfeeding) }
+        await charts.loadHistory(.breastfeeding)
+        await charts.selectRange(.ninety, for: .breastfeeding)
+        #expect(log.seen.count > 1, "the history reloaded")
+        #expect(!log.seen.contains(.loading))
+        #expect(charts.history(.breastfeeding) == .empty)
+    }
+
+    @Test func aFailedReloadShowsTheErrorLikeWeightsDo() async throws {
+        let env = try LocalTestEnv(now: { now })
+        let baby = try env.seedBaby(birthDate: "2026-06-01")
+        let charts = ChartsModel(session: env.session, babyId: baby.id, birthDate: baby.birthDate, clock: { now })
+        await charts.loadHistory(.breastfeeding)
+        await charts.loadHistory(.sleep)
+        try env.store.removeBaby(id: baby.id)
+        await charts.loadHistory(.breastfeeding)
+        await charts.loadHistory(.sleep)
+        #expect(charts.history(.breastfeeding) == .failed)
+        #expect(charts.sleepStats(.pattern) == .failed)
+        #expect(charts.sleepStats(.totals) == .failed)
+    }
+
+    @Test func aSelectionSurvivesReloadsWhileItsDateIsStillCharted() {
+        let week = ["2026-07-25", "2026-07-26", "2026-07-27", "2026-07-28", "2026-07-29", "2026-07-30", "2026-07-31"]
+        #expect(ChartsModel.keptSelection("2026-07-31", in: week) == "2026-07-31")
+        // A range switch from 30 to 7 days drops an older selected day.
+        #expect(ChartsModel.keptSelection("2026-07-10", in: week) == nil)
+        #expect(ChartsModel.keptSelection(nil, in: week) == nil)
+    }
+}
+
+extension ChartsModel.SleepStats {
+    fileprivate var label: String {
+        switch self {
+        case .loading: "loading"
+        case .ready: "ready"
+        case .empty: "empty"
+        case .failed: "failed"
+        }
+    }
+}

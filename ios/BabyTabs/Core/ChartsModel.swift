@@ -73,6 +73,7 @@ final class ChartsModel {
     }
 
     /// Only the latest request's answer is shown, so a slow earlier range can't replace a newer one.
+    /// A reload keeps the chart on screen until that answer arrives; only a first load shows `.loading`.
     func loadHistory(_ tab: Tab) async {
         switch tab {
         case .weight: return
@@ -84,7 +85,6 @@ final class ChartsModel {
         }
         let id = (requestIds[tab] ?? 0) + 1
         requestIds[tab] = id
-        histories[tab] = .loading
         let endDate = AppTimeZone.appDateString(at: clock())
         let result: History
         do throws(FlowError) {
@@ -102,11 +102,16 @@ final class ChartsModel {
         if tab == .sleep { await loadSleep(.totals) } else { await loadHistory(tab) }
     }
 
+    /// The bar or day a chart keeps selected after new data: a reload (a sync, today's minutes
+    /// growing) keeps the one the parent is reading; a range that no longer has its date clears it.
+    static func keptSelection(_ selected: String?, in dates: [String]) -> String? {
+        selected.flatMap { dates.contains($0) ? $0 : nil }
+    }
+
     /// Fetches 6 days before the range too, so its first days get a full 7-day average.
     private func loadSleep(_ chart: SleepChart) async {
         let id = (sleepRequestIds[chart] ?? 0) + 1
         sleepRequestIds[chart] = id
-        sleepStats[chart] = .loading
         let now = clock()
         let endDate = AppTimeZone.appDateString(at: now)
         let days = chart == .pattern ? patternRange.rawValue : range(.sleep).rawValue

@@ -136,36 +136,81 @@ public enum AppTimeZone {
         -> [(date: String, duration: TimeInterval)]
     {
         guard end > start else { return [] }
+        let calendar = calendar(in: zone)
+        var day = partsOf(start, in: calendar)
+        // Most logged sessions sit inside one day: no midnight to find.
+        if partsOf(end, in: calendar) == day { return [(date: format(day), duration: end.timeIntervalSince(start))] }
         var parts: [(date: String, duration: TimeInterval)] = []
-        var day = appDateString(at: start, in: zone)
-        let last = appDateString(at: end, in: zone)
-        while day <= last {
-            if let overlap = try? overlapWithDay(day, start: start, end: end, in: zone), overlap > 0 {
-                parts.append((date: day, duration: overlap))
-            }
-            guard let next = try? nextDateString(day) else { break }
+        var dayStart = startOfDay(day, calendar)
+        while dayStart < end {
+            let next = addDays(1, to: day)
+            let dayEnd = startOfDay(next, calendar)
+            let overlap = min(end, dayEnd).timeIntervalSince(max(start, dayStart))
+            if overlap > 0 { parts.append((date: format(day), duration: overlap)) }
             day = next
+            dayStart = dayEnd
         }
         return parts
     }
 
+    /// The parts of an exact `YYYY-MM-DD` date (ASCII digits only), or `nil` for anything else,
+    /// including impossible Gregorian dates (`2026-02-30`, `1900-02-29`, year 0). Hand-written:
+    /// a regex literal is rebuilt on every call (~34 µs), which day-splitting multiplies.
+    public static func parseDateParts(_ date: String) -> DateParts? {
+        let bytes = date.utf8
+        guard bytes.count == 10 else { return nil }
+        var year = 0
+        var month = 0
+        var day = 0
+        for (i, byte) in bytes.enumerated() {
+            if i == 4 || i == 7 {
+                guard byte == UInt8(ascii: "-") else { return nil }
+                continue
+            }
+            guard byte >= UInt8(ascii: "0"), byte <= UInt8(ascii: "9") else { return nil }
+            let digit = Int(byte - UInt8(ascii: "0"))
+            switch i {
+            case 0..<4: year = year * 10 + digit
+            case 5, 6: month = month * 10 + digit
+            default: day = day * 10 + digit
+            }
+        }
+        guard year >= 1, (1...12).contains(month), day >= 1, day <= daysInMonth(month, year: year) else { return nil }
+        return DateParts(year: year, month: month, day: day)
+    }
+
+    /// UTC midnight of a `YYYY-MM-DD` date, or `nil` when `parseDateParts` rejects it.
+    public static func utcMidnight(_ date: String) -> Date? {
+        parseDateParts(date).flatMap { utc.date(from: DateComponents(year: $0.year, month: $0.month, day: $0.day)) }
+    }
+
     private static func parse(_ date: String, function: String) throws -> DateParts {
-        let invalid = InvalidDate(function: function, input: date)
-        guard let match = date.wholeMatch(of: /([0-9]{4})-([0-9]{2})-([0-9]{2})/),
-            let year = Int(match.1), let month = Int(match.2), let day = Int(match.3)
-        else { throw invalid }
-        let parts = DateParts(year: year, month: month, day: day)
-        // Round-trip through the calendar rejects impossible parts (2026-13-45, 2026-02-30)
-        // instead of rolling them over the way JS Date does.
-        guard let instant = utc.date(from: DateComponents(year: year, month: month, day: day)),
-            partsOf(instant, in: utc) == parts
-        else { throw invalid }
+        guard let parts = parseDateParts(date) else { throw InvalidDate(function: function, input: date) }
         return parts
     }
 
+    private static func daysInMonth(_ month: Int, year: Int) -> Int {
+        switch month {
+        case 2: (year % 4 == 0 && year % 100 != 0) || year % 400 == 0 ? 29 : 28
+        case 4, 6, 9, 11: 30
+        default: 31
+        }
+    }
+
+    /// Pure Gregorian day arithmetic (days-from-civil and back), no `Calendar` round trip.
     private static func addDays(_ days: Int, to parts: DateParts) -> DateParts {
-        let start = utc.date(from: DateComponents(year: parts.year, month: parts.month, day: parts.day))!
-        return partsOf(utc.date(byAdding: .day, value: days, to: start)!, in: utc)
+        let y = parts.month <= 2 ? parts.year - 1 : parts.year
+        let era = (y >= 0 ? y : y - 399) / 400
+        let yearOfEra = y - era * 400
+        let dayOfYear = (153 * ((parts.month + 9) % 12) + 2) / 5 + parts.day - 1
+        let z = era * 146_097 + yearOfEra * 365 + yearOfEra / 4 - yearOfEra / 100 + dayOfYear + days
+        let era2 = (z >= 0 ? z : z - 146_096) / 146_097
+        let doe = z - era2 * 146_097
+        let yoe = (doe - doe / 1460 + doe / 36524 - doe / 146_096) / 365
+        let doy = doe - (365 * yoe + yoe / 4 - yoe / 100)
+        let mp = (5 * doy + 2) / 153
+        let month = mp < 10 ? mp + 3 : mp - 9
+        return DateParts(year: yoe + era2 * 400 + (month <= 2 ? 1 : 0), month: month, day: doy - (153 * mp + 2) / 5 + 1)
     }
 
     private static func startOfDay(_ parts: DateParts, _ calendar: Calendar) -> Date {
