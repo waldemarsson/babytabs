@@ -6,6 +6,7 @@ on:
   push:
     branches:
       - main
+      - agent/builder/cf33bdc8862a
     # What the UI tests can see; keep in step with ios_ui in ci.yml. A push that can't affect the UI
     # starts no run at all, so rerun-macos-jobs.py can treat a newer run as covering an older one.
     paths:
@@ -32,6 +33,11 @@ permissions:
 jobs:
   ios:
     runs-on: xcode-27
+    strategy:
+      fail-fast: false
+      max-parallel: 3
+      matrix:
+        n: [1, 2, 3, 4, 5]
     timeout-minutes: 60
     env:
       XCODE_VERSION: "27.2"
@@ -55,7 +61,7 @@ jobs:
         if: failure()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: ios-tests.xcresult
+          name: ios-tests-${{ matrix.n }}.xcresult
           path: ios-tests/
           if-no-files-found: ignore
 
