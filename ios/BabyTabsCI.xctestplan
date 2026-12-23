@@ -31,7 +31,8 @@
     {
       "parallelizable" : true,
       "selectedTests" : [
-        "SmokeUITests"
+        "SmokeUITests",
+        "ThrowawayUITests"
       ],
       "target" : {
         "containerPath" : "container:BabyTabs.xcodeproj",

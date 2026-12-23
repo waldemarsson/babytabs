@@ -67,3 +67,18 @@ final class SmokeUITests: LocalUITestCase {
         waitForExpectations(timeout: 30)
     }
 }
+
+/// THROWAWAY (AC5 proof): fails once, and kills the test runner once.
+final class ThrowawayUITests: XCTestCase {
+    private func firstTime(_ name: String) -> Bool {
+        let marker = NSHomeDirectory() + "/tmp/" + name
+        defer { FileManager.default.createFile(atPath: marker, contents: nil) }
+        return !FileManager.default.fileExists(atPath: marker)
+    }
+
+    func testFailsOnce() { XCTAssertFalse(firstTime("throwaway-fail"), "throwaway failure") }
+
+    func testKillsTheRunnerOnce() { if firstTime("throwaway-kill") { kill(getpid(), SIGTERM) } }
+
+    func testRunsAfterTheRestart() {}
+}
