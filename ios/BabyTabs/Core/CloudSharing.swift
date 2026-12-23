@@ -57,7 +57,7 @@ extension CloudSyncManager {
         do {
             _ = try await container.accept(metadata)
         } catch {
-            Self.shareLog.error("Accepting share failed: \(error.localizedDescription, privacy: .public)")
+            Self.shareLog.error("Accepting share failed: \(Self.diagnostics(for: error), privacy: .public)")
             return
         }
         await handleAcceptedShare(zoneID: metadata.share.recordID.zoneID)
@@ -112,12 +112,18 @@ extension CloudSyncManager {
     }
 
     /// One line for the log: the error's code and description, plus each per-item error a
-    /// `partialFailure` wraps (that's where CloudKit puts the real cause of a failed save).
+    /// `partialFailure` wraps (that's where CloudKit puts the real cause of a failed save). CloudKit names
+    /// records and zones in there; their IDs are cut, because the household's is the monitor's key (SWF-155).
     nonisolated static func diagnostics(for error: any Error) -> String {
+        describe(error).replacing(
+            /[0-9A-F]{8}-(?:[0-9A-F]{4}-){3}[0-9A-F]{12}/.ignoresCase(), with: "<id>")
+    }
+
+    private nonisolated static func describe(_ error: any Error) -> String {
         guard let error = error as? CKError else { return "\(type(of: error)): \(error.localizedDescription)" }
         var line = "CKError \(error.code.rawValue): \(error.localizedDescription)"
         if let partial = error.partialErrorsByItemID, !partial.isEmpty {
-            line += " — " + partial.map { "\($0.key): \(diagnostics(for: $0.value))" }.sorted().joined(separator: "; ")
+            line += " — " + partial.map { "\($0.key): \(describe($0.value))" }.sorted().joined(separator: "; ")
         }
         return line
     }

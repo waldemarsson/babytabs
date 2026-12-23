@@ -17,6 +17,14 @@
 	<true/>
 	<key>ITSAppUsesNonExemptEncryption</key>
 	<false/>
+	<key>NSBonjourServices</key>
+	<array>
+		<string>_babytabs-mon._tcp</string>
+	</array>
+	<key>NSLocalNetworkUsageDescription</key>
+	<string>The baby monitor connects two iPhones in your household directly over your Wi-Fi.</string>
+	<key>NSMicrophoneUsageDescription</key>
+	<string>When this iPhone is the baby station, the baby monitor listens for sound in the room. Nothing is recorded.</string>
 	<key>NSSupportsLiveActivities</key>
 	<true/>
 	<key>UIBackgroundModes</key>

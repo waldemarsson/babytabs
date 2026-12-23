@@ -10,6 +10,8 @@ enum ReminderAction {
     case snooze(UNNotificationContent)
     /// The notification body: Today with that baby selected.
     case open(babyId: UUID)
+    /// A baby monitor notification (SWF-155), which belongs to no baby.
+    case openMonitor
 
     nonisolated static let startSleepId = "start-sleep"
     nonisolated static let snoozeId = "snooze"
@@ -17,6 +19,11 @@ enum ReminderAction {
 
     /// `nil` for a dismissal or a notification that isn't a reminder.
     init?(actionIdentifier: String, content: UNNotificationContent) {
+        if content.userInfo[MonitorNotifier.userInfoKey] != nil {
+            guard actionIdentifier == UNNotificationDefaultActionIdentifier else { return nil }
+            self = .openMonitor
+            return
+        }
         guard let raw = content.userInfo["babyId"] as? String, let babyId = UUID(uuidString: raw) else { return nil }
         switch actionIdentifier {
         case Self.startSleepId: self = .startSleep(babyId: babyId)
@@ -105,6 +112,7 @@ enum AppLaunch {
             {
                 await session.reminders?.scheduleDemo(kind)
             }
+            await session.monitor.startFromLaunchArguments(arguments, babyId: session.selectedBaby?.id)
             #endif
         }
     }

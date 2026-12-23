@@ -71,6 +71,8 @@ final class AppSession {
     private(set) var syncGeneration = 0
     /// Set by a tapped reminder; Today selects that baby (`takeOpenBabyRequest`).
     private(set) var openBabyRequest: UUID?
+    /// Set by a tapped baby monitor notification (`takeOpenMonitorRequest`).
+    private(set) var openMonitorRequest = false
     /// The one sync start-up every caller waits for (`startSync`).
     @ObservationIgnored private var syncStart: Task<Void, Never>?
 
@@ -82,6 +84,8 @@ final class AppSession {
     let reminders: ReminderScheduler?
     /// The built-in sleep sounds (SWF-74); silent unless the app hands it a real audio backend.
     let noise: NoisePlayer
+    /// The baby monitor (SWF-155); silent unless the app hands it a real audio backend.
+    let monitor: BabyMonitor
     /// `nil` without an ActivityKit client (most unit tests).
     let liveActivities: SleepLiveActivityController?
     /// Reloads `SleepStatusWidget` timelines; no-op in unit tests unless a test passes a spy.
@@ -93,13 +97,20 @@ final class AppSession {
     init(
         store: LocalStore, profile: LocalProfileStore, sync: CloudSyncManager? = nil,
         notifications: (any NotificationCenterClient)? = nil, noise: NoisePlayer? = nil,
+        monitor: BabyMonitor? = nil,
         liveActivity: (any SleepLiveActivityClient)? = nil,
         widgetReloader: any WidgetTimelineReloader = NoOpWidgetReloader()
     ) {
         self.store = store
         self.profile = profile
         self.sync = sync
-        self.noise = noise ?? NoisePlayer(backend: SilentNoiseAudioBackend(), profile: profile)
+        let noise = noise ?? NoisePlayer(backend: SilentNoiseAudioBackend(), profile: profile)
+        self.noise = noise
+        self.monitor =
+            monitor
+            ?? BabyMonitor(
+                network: BonjourMonitorNetwork(), audio: SilentMonitorAudioBackend(), notifications: notifications,
+                noise: noise, profile: profile)
         self.widgetReloader = widgetReloader
         reminders = notifications.map { ReminderScheduler(center: $0, store: store, profile: profile) }
         liveActivities = liveActivity.map { SleepLiveActivityController(client: $0, store: store, profile: profile) }
@@ -171,6 +182,7 @@ final class AppSession {
     /// Back in the foreground: sync catches up, widget writes reconcile, and reminders follow the clock.
     func becameActive() async {
         inputsChanged()
+        await monitor.becameActive()
         await reconcileWidgetWrites()
         await sync?.resume()
     }
@@ -222,7 +234,14 @@ final class AppSession {
     }
 
     func refreshHousehold() {
-        household = try? store.household()
+        do {
+            let loaded = try store.household()
+            household = loaded
+            // Only what the store really says ends a running monitor, never a failed read.
+            monitor.householdChanged(loaded)
+        } catch {
+            household = nil
+        }
     }
 
     /// The baby Today shows: the stored selection, else the newest (as `TodayStore` picks it). Ultra-Dim's
@@ -234,9 +253,8 @@ final class AppSession {
     }
 
     private func refreshRoute() {
-        let loaded = try? store.household()
-        household = loaded
-        screen = OnboardingRules.route(caregiverName: profile.name, household: loaded)
+        refreshHousehold()
+        screen = OnboardingRules.route(caregiverName: profile.name, household: household)
     }
 
     // MARK: - Reminders
@@ -249,6 +267,7 @@ final class AppSession {
         case .logVitaminD(let babyId): _ = try? await logVitaminD(babyId: babyId)
         case .snooze(let content): await reminders?.snooze(content)
         case .open(let babyId): openBaby(babyId)
+        case .openMonitor: openMonitorRequest = true
         }
         // Today reloads to show what the button logged.
         syncGeneration += 1
@@ -303,6 +322,12 @@ final class AppSession {
     func takeOpenBabyRequest() -> UUID? {
         defer { openBabyRequest = nil }
         return openBabyRequest
+    }
+
+    /// Whether a tapped monitor notification asked for the monitor, once.
+    func takeOpenMonitorRequest() -> Bool {
+        defer { openMonitorRequest = false }
+        return openMonitorRequest
     }
 
     // MARK: - Profile & Onboarding

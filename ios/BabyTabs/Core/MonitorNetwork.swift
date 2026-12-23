@@ -1,0 +1,288 @@
+import BabyTabsCore
+import CryptoKit
+import Foundation
+import Network
+import dnssd
+
+/// One encrypted connection between two iPhones of the household. Greets by itself: `ready` means the
+/// other side runs the same protocol version.
+protocol MonitorLink: AnyObject {
+    var onEvent: (MonitorLinkEvent) -> Void { get set }
+    func start()
+    func send(_ message: MonitorMessage)
+    /// Sends what is under way, then closes. No more events after this.
+    func close()
+}
+
+nonisolated enum MonitorLinkEvent: Equatable {
+    case ready
+    case message(MonitorMessage)
+    case closed
+    /// The other iPhone runs another version of BabyTabs; the link is closed.
+    case incompatible
+}
+
+/// Something that runs until cancelled: advertising or browsing.
+protocol MonitorActivity: AnyObject {
+    func cancel()
+}
+
+nonisolated enum MonitorActivityFailure {
+    /// Local Network is off for BabyTabs, or iOS is still asking.
+    case denied
+    /// It ended and needs a new start.
+    case failed
+}
+
+/// Finding and connecting the two iPhones (SWF-155), so tests can do without Bonjour.
+protocol MonitorNetwork: AnyObject {
+    /// `onReady` can come again after a failure passed.
+    func advertise(
+        key: MonitorKey, onReady: @escaping @MainActor () -> Void,
+        onFailure: @escaping @MainActor (MonitorActivityFailure) -> Void,
+        onLink: @escaping @MainActor (any MonitorLink) -> Void
+    ) -> any MonitorActivity
+    /// Reports every baby station of this household, each time the list changes.
+    func browse(
+        key: MonitorKey, onChange: @escaping @MainActor ([NWEndpoint]) -> Void,
+        onFailure: @escaping @MainActor (MonitorActivityFailure) -> Void
+    ) -> any MonitorActivity
+    func connect(to endpoint: NWEndpoint, key: MonitorKey) -> any MonitorLink
+}
+
+/// Bonjour and TLS 1.2 with a pre-shared key, over Wi-Fi and, when iOS allows it, straight between the
+/// iPhones. Bonjour carries only a random name and a tag that the household alone recognises.
+final class BonjourMonitorNetwork: MonitorNetwork {
+    static let serviceType = "_babytabs-mon._tcp"
+    static let tagKey = "t"
+
+    func advertise(
+        key: MonitorKey, onReady: @escaping @MainActor () -> Void,
+        onFailure: @escaping @MainActor (MonitorActivityFailure) -> Void,
+        onLink: @escaping @MainActor (any MonitorLink) -> Void
+    ) -> any MonitorActivity {
+        guard let listener = try? NWListener(using: Self.parameters(key: key)) else {
+            // Asynchronously, like every other failure.
+            Task { onFailure(.failed) }
+            return CancelledActivity()
+        }
+        listener.service = Self.service(key: key)
+        return ListenerActivity(
+            listener, onReady: { _ in onReady() }, onFailure: onFailure, onLink: onLink)
+    }
+
+    func browse(
+        key: MonitorKey, onChange: @escaping @MainActor ([NWEndpoint]) -> Void,
+        onFailure: @escaping @MainActor (MonitorActivityFailure) -> Void
+    ) -> any MonitorActivity {
+        BrowserActivity(key: key, onChange: onChange, onFailure: onFailure)
+    }
+
+    func connect(to endpoint: NWEndpoint, key: MonitorKey) -> any MonitorLink {
+        TLSMonitorLink(NWConnection(to: endpoint, using: Self.parameters(key: key)))
+    }
+
+    static func service(key: MonitorKey) -> NWListener.Service {
+        NWListener.Service(
+            name: UUID().uuidString, type: serviceType,
+            txtRecord: NWTXTRecord([tagKey: key.makeTag().base64EncodedString()]))
+    }
+
+    static func isHousehold(_ metadata: NWBrowser.Result.Metadata, key: MonitorKey) -> Bool {
+        guard case .bonjour(let record) = metadata, let tag = record[tagKey].flatMap({ Data(base64Encoded: $0) })
+        else { return false }
+        return key.recognizes(tag: tag)
+    }
+
+    static func parameters(key: MonitorKey) -> NWParameters {
+        let tls = NWProtocolTLS.Options()
+        let options = tls.securityProtocolOptions
+        let secret = key.preSharedKey.withUnsafeBytes { DispatchData(bytes: $0) }
+        // Sent in the clear, so it says nothing about the household.
+        let identity = Data("babytabs-monitor".utf8).withUnsafeBytes { DispatchData(bytes: $0) }
+        sec_protocol_options_add_pre_shared_key(options, secret as __DispatchData, identity as __DispatchData)
+        if let suite = tls_ciphersuite_t(rawValue: UInt16(TLS_PSK_WITH_AES_128_GCM_SHA256)) {
+            sec_protocol_options_append_tls_ciphersuite(options, suite)
+        }
+        sec_protocol_options_set_min_tls_protocol_version(options, .TLSv12)
+        sec_protocol_options_set_max_tls_protocol_version(options, .TLSv12)
+        let tcp = NWProtocolTCP.Options()
+        tcp.noDelay = true
+        let parameters = NWParameters(tls: tls, tcp: tcp)
+        parameters.includePeerToPeer = true
+        return parameters
+    }
+
+    static func failure(_ error: NWError) -> MonitorActivityFailure {
+        if case .dns(let code) = error, code == DNSServiceErrorType(kDNSServiceErr_PolicyDenied) { return .denied }
+        return .failed
+    }
+
+    private final class CancelledActivity: MonitorActivity {
+        func cancel() {}
+    }
+}
+
+/// A listener that hands over each new connection as a link.
+final class ListenerActivity: MonitorActivity {
+    private let listener: NWListener
+
+    init(
+        _ listener: NWListener, onReady: @escaping @MainActor (NWEndpoint.Port?) -> Void,
+        onFailure: @escaping @MainActor (MonitorActivityFailure) -> Void,
+        onLink: @escaping @MainActor (any MonitorLink) -> Void
+    ) {
+        self.listener = listener
+        listener.stateUpdateHandler = { [weak listener] state in
+            MainActor.assumeIsolated {
+                switch state {
+                case .ready: onReady(listener?.port)
+                // Without a network the listener waits by itself; only a refusal needs telling.
+                case .waiting(let error):
+                    if BonjourMonitorNetwork.failure(error) == .denied { onFailure(.denied) }
+                case .failed(let error): onFailure(BonjourMonitorNetwork.failure(error))
+                default: break
+                }
+            }
+        }
+        listener.newConnectionHandler = { connection in
+            MainActor.assumeIsolated { onLink(TLSMonitorLink(connection)) }
+        }
+        listener.start(queue: .main)
+    }
+
+    func cancel() {
+        listener.stateUpdateHandler = nil
+        listener.newConnectionHandler = nil
+        listener.cancel()
+    }
+}
+
+private final class BrowserActivity: MonitorActivity {
+    private let browser: NWBrowser
+
+    init(
+        key: MonitorKey, onChange: @escaping @MainActor ([NWEndpoint]) -> Void,
+        onFailure: @escaping @MainActor (MonitorActivityFailure) -> Void
+    ) {
+        let parameters = NWParameters()
+        parameters.includePeerToPeer = true
+        browser = NWBrowser(
+            for: .bonjourWithTXTRecord(type: BonjourMonitorNetwork.serviceType, domain: nil), using: parameters)
+        browser.stateUpdateHandler = { state in
+            MainActor.assumeIsolated {
+                switch state {
+                case .waiting(let error):
+                    if BonjourMonitorNetwork.failure(error) == .denied { onFailure(.denied) }
+                case .failed(let error): onFailure(BonjourMonitorNetwork.failure(error))
+                default: break
+                }
+            }
+        }
+        browser.browseResultsChangedHandler = { results, _ in
+            MainActor.assumeIsolated {
+                onChange(
+                    results.filter { BonjourMonitorNetwork.isHousehold($0.metadata, key: key) }.map(\.endpoint))
+            }
+        }
+        browser.start(queue: .main)
+    }
+
+    func cancel() {
+        browser.stateUpdateHandler = nil
+        browser.browseResultsChangedHandler = nil
+        browser.cancel()
+    }
+}
+
+/// `NWConnection` behind `MonitorLink`, with every callback on the main queue. Anything but the
+/// protocol's own messages, in its own order, closes it.
+final class TLSMonitorLink: MonitorLink {
+    var onEvent: (MonitorLinkEvent) -> Void = { _ in }
+
+    private let connection: NWConnection
+    private var hasGreeted = false
+    private var isClosed = false
+
+    init(_ connection: NWConnection) {
+        self.connection = connection
+    }
+
+    func start() {
+        connection.stateUpdateHandler = { [weak self] state in
+            MainActor.assumeIsolated {
+                guard let self else { return }
+                switch state {
+                case .ready:
+                    self.send(.hello)
+                    self.receiveHeader()
+                // Waiting too: whoever wants the link tries again, with a fresh look at the network.
+                case .waiting, .failed, .cancelled: self.finish(.closed)
+                default: break
+                }
+            }
+        }
+        connection.start(queue: .main)
+    }
+
+    func send(_ message: MonitorMessage) {
+        guard !isClosed, let data = try? message.encoded() else { return }
+        connection.send(content: data, completion: .idempotent)
+    }
+
+    func close() {
+        guard !isClosed else { return }
+        isClosed = true
+        onEvent = { _ in }
+        connection.stateUpdateHandler = nil
+        let connection = connection
+        connection.send(
+            content: nil, contentContext: .finalMessage, isComplete: true,
+            completion: .contentProcessed { _ in connection.cancel() })
+    }
+
+    private func finish(_ event: MonitorLinkEvent) {
+        guard !isClosed else { return }
+        let report = onEvent
+        // `incompatible`: our own hello is on its way, so the other iPhone can tell as well.
+        close()
+        report(event)
+    }
+
+    private func receiveHeader() {
+        receive(MonitorMessage.headerLength) { link, header in
+            guard let length = try? MonitorMessage.bodyLength(header: header) else { return link.finish(.closed) }
+            link.receive(length) { link, body in link.received(body) }
+        }
+    }
+
+    private func received(_ body: Data) {
+        do {
+            let message = try MonitorMessage(body: body)
+            if hasGreeted {
+                onEvent(.message(message))
+            } else if message == .hello {
+                hasGreeted = true
+                onEvent(.ready)
+            } else {
+                return finish(.closed)
+            }
+            if !isClosed { receiveHeader() }
+        } catch .unsupportedVersion {
+            finish(.incompatible)
+        } catch {
+            finish(.closed)
+        }
+    }
+
+    private func receive(_ count: Int, then handle: @escaping @MainActor (TLSMonitorLink, Data) -> Void) {
+        connection.receive(minimumIncompleteLength: count, maximumLength: count) { [weak self] data, _, _, _ in
+            MainActor.assumeIsolated {
+                guard let self, !self.isClosed else { return }
+                // Short or missing: the other side closed, or the connection broke.
+                guard let data, data.count == count else { return self.finish(.closed) }
+                handle(self, data)
+            }
+        }
+    }
+}

@@ -67,6 +67,8 @@ final class NoisePlayer {
     /// How long a manual stop fades before the engine halts (the generator's 400 ms ramp, plus margin).
     static let haltDelay = Duration.milliseconds(450)
 
+    static let duckGain = 0.1
+
     private(set) var status = Status.stopped
     /// The running sleep timer; `nil` while stopped or set to Off.
     private(set) var timer: NoiseTimer?
@@ -74,6 +76,13 @@ final class NoisePlayer {
     private(set) var remaining: Int?
     /// The last Play failed to start audio; the sheet shows a calm error.
     private(set) var startFailed = false
+
+    /// This iPhone is the baby station (SWF-155): nothing plays, Lock Screen play included.
+    private(set) var isBlocked = false
+    /// Baby audio or a monitor alarm is playing on this iPhone, so the sound steps back.
+    @ObservationIgnored var isDucked = false {
+        didSet { if isPlaying { backend.update(parameters(playing: true)) } }
+    }
 
     var settings: NoiseSettings { profile.noise }
     var isPlaying: Bool { status == .playing }
@@ -108,7 +117,7 @@ final class NoisePlayer {
 
     /// Starts the chosen sound with a fresh sleep timer.
     func play() {
-        guard !isPlaying else { return }
+        guard !isPlaying, !isBlocked else { return }
         timer = settings.timer == .off ? nil : NoiseTimer(option: settings.timer, from: now())
         begin()
     }
@@ -131,6 +140,16 @@ final class NoisePlayer {
             backend.stop()
         }
     }
+
+    /// Stops at once, without the fade: the microphone needs the audio session.
+    func block() {
+        isBlocked = true
+        haltGeneration += 1
+        end()
+        backend.stop()
+    }
+
+    func unblock() { isBlocked = false }
 
     func setType(_ type: NoiseType) {
         update { $0.type = type }
@@ -210,7 +229,8 @@ final class NoisePlayer {
 
     private func parameters(playing: Bool) -> NoiseParameters {
         NoiseParameters(
-            type: settings.type, gain: settings.gain, fade: timer?.fadeGain(at: now()) ?? 1, playing: playing)
+            type: settings.type, gain: settings.gain * (isDucked ? Self.duckGain : 1),
+            fade: timer?.fadeGain(at: now()) ?? 1, playing: playing)
     }
 
     private func startTicking() {

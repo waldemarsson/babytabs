@@ -119,6 +119,19 @@ struct CloudInviteTests {
         #expect(line.contains("Cannot create new type cloudkit.share in production schema"))
     }
 
+    /// The household ID is the baby monitor's key material, so it stays out of public log lines (SWF-155).
+    @Test func diagnosticsCutHouseholdAndRecordIds() {
+        let household = "FD1D0F6C-5A0B-4B43-9E7E-0B7F5D0A1C2E"
+        let zoneID = CKRecordZone.ID(zoneName: "household-\(household)", ownerName: CKCurrentUserDefaultName)
+        let recordID = CKRecord.ID(recordName: household.lowercased(), zoneID: zoneID)
+        let item = CKError(
+            .unknownItem, userInfo: [NSLocalizedDescriptionKey: "Error saving record \(recordID) to server"])
+        let line = CloudSyncManager.diagnostics(
+            for: CKError(.partialFailure, userInfo: [CKPartialErrorsByItemIDKey: [recordID: item]]))
+        #expect(line.contains("household-<id>"))
+        #expect(!line.lowercased().contains(household.lowercased()))
+    }
+
     @Test func diagnosticsDescribePlainErrors() {
         let line = CloudSyncManager.diagnostics(
             for: CKError(

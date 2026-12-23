@@ -12,46 +12,24 @@ final class AVAudioNoiseBackend: NoiseAudioBackend {
     private let engine = AVAudioEngine()
     private let parameters = NoiseRenderParameters()
     private var source: AVAudioSourceNode?
-    private var observers: [any NSObjectProtocol] = []
+    private let session: SharedAudioSession
+    private var configurationObserver: (any NSObjectProtocol)?
     private var remoteCommandsRegistered = false
 
-    init() {
-        let center = NotificationCenter.default
-        let session = AVAudioSession.sharedInstance()
-        observers = [
-            center.addObserver(forName: AVAudioSession.didBecomeInactiveNotification, object: session, queue: .main) {
-                [weak self] note in
-                let context =
-                    note.userInfo?[AVAudioSession.deactivationContextKey] as? AVAudioSession.DeactivationContext
-                let event = NoiseAudioEvent.deactivation(context?.source)
-                MainActor.assumeIsolated { if let event { self?.onEvent(event) } }
-            },
-            center.addObserver(
-                forName: AVAudioSession.resumptionRecommendationNotification, object: session, queue: .main
-            ) { [weak self] note in
-                let context = note.userInfo?[AVAudioSession.resumptionContextKey] as? AVAudioSession.ResumptionContext
-                let event = NoiseAudioEvent.resumption(context?.recommendation)
-                MainActor.assumeIsolated { self?.onEvent(event) }
-            },
-            center.addObserver(forName: AVAudioSession.routeChangeNotification, object: session, queue: .main) {
-                [weak self] note in
-                let event = NoiseAudioEvent.routeChange(
-                    reason: note.userInfo?[AVAudioSessionRouteChangeReasonKey] as? UInt)
-                MainActor.assumeIsolated { if let event { self?.onEvent(event) } }
-            },
-            center.addObserver(forName: .AVAudioEngineConfigurationChange, object: engine, queue: .main) {
-                [weak self] _ in
-                MainActor.assumeIsolated { self?.configurationChanged() }
-            },
-        ]
+    init(session: SharedAudioSession) {
+        self.session = session
+        session.observe { [weak self] in self?.onEvent($0) }
+        configurationObserver = NotificationCenter.default.addObserver(
+            forName: .AVAudioEngineConfigurationChange, object: engine, queue: .main
+        ) { [weak self] _ in
+            MainActor.assumeIsolated { self?.configurationChanged() }
+        }
     }
 
     func start(_ parameters: NoiseParameters) throws {
         self.parameters.store(parameters)
         guard !engine.isRunning else { return }
-        let session = AVAudioSession.sharedInstance()
-        try session.setCategory(.playback, mode: .default)
-        try session.setActive(true)
+        try session.activate(.sounds, for: .play)
         do {
             try connect(type: parameters.type)
             try engine.start()
@@ -70,7 +48,7 @@ final class AVAudioNoiseBackend: NoiseAudioBackend {
             engine.detach(source)
             self.source = nil
         }
-        try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)
+        session.release(.sounds)
     }
 
     func setNowPlaying(title: String?, isPlaying: Bool) {

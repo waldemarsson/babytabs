@@ -3837,6 +3837,22 @@
         }
       }
     },
+    "Low battery in the nursery": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Low battery in the nursery"
+          }
+        },
+        "sv": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Låg batterinivå i barnrummet"
+          }
+        }
+      }
+    },
     "Manage caregivers": {
       "localizations": {
         "en": {
@@ -3881,6 +3897,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "Missad igår"
+          }
+        }
+      }
+    },
+    "Monitoring has stopped": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Monitoring has stopped"
+          }
+        },
+        "sv": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Övervakningen har stoppats"
           }
         }
       }
@@ -4269,6 +4301,22 @@
         }
       }
     },
+    "No contact with the baby station": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No contact with the baby station"
+          }
+        },
+        "sv": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ingen kontakt med babystationen"
+          }
+        }
+      }
+    },
     "No more naps today": {
       "localizations": {
         "en": {
@@ -4585,6 +4633,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "Behövs bara om barnet kom tidigt eller sent. Används för att tajma utvecklingssprången."
+          }
+        }
+      }
+    },
+    "Open BabyTabs on the iPhone in the nursery to start it again.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Open BabyTabs on the iPhone in the nursery to start it again."
+          }
+        },
+        "sv": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Öppna BabyTabs på iPhonen i barnrummet för att starta den igen."
           }
         }
       }
@@ -5901,6 +5965,54 @@
         }
       }
     },
+    "The baby monitor has ended": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The baby monitor has ended"
+          }
+        },
+        "sv": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Babyvakten är avslutad"
+          }
+        }
+      }
+    },
+    "The baby station has %lld%% left. Connect it to a charger.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The baby station has %lld%% left. Connect it to a charger."
+          }
+        },
+        "sv": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Babystationen har %lld %% kvar. Anslut den till en laddare."
+          }
+        }
+      }
+    },
+    "The baby station was turned off.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The baby station was turned off."
+          }
+        },
+        "sv": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Babystationen stängdes av."
+          }
+        }
+      }
+    },
     "The backup has an invalid value at %@. Nothing was imported.": {
       "localizations": {
         "en": {
@@ -5929,6 +6041,38 @@
           "stringUnit": {
             "state": "translated",
             "value": "Datumet måste vara mellan födelsedatumet och idag."
+          }
+        }
+      }
+    },
+    "The household or baby it was monitoring is no longer on this iPhone.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The household or baby it was monitoring is no longer on this iPhone."
+          }
+        },
+        "sv": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hushållet eller barnet som övervakades finns inte längre på den här iPhonen."
+          }
+        }
+      }
+    },
+    "The nursery microphone is paused": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The nursery microphone is paused"
+          }
+        },
+        "sv": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mikrofonen i barnrummet är pausad"
           }
         }
       }
@@ -6825,6 +6969,38 @@
           "stringUnit": {
             "state": "translated",
             "value": "Du kan lägga till fler barn senare."
+          }
+        }
+      }
+    },
+    "You can't hear the room right now. BabyTabs is trying to reconnect.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "You can't hear the room right now. BabyTabs is trying to reconnect."
+          }
+        },
+        "sv": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Du kan inte höra rummet just nu. BabyTabs försöker ansluta igen."
+          }
+        }
+      }
+    },
+    "You can't hear the room. Open BabyTabs to listen again.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "You can't hear the room. Open BabyTabs to listen again."
+          }
+        },
+        "sv": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Du kan inte höra rummet. Öppna BabyTabs för att lyssna igen."
           }
         }
       }
