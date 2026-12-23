@@ -62,11 +62,17 @@ final class StationFinder {
         stations = []
     }
 
+    /// The open link to `station`, which stays the finder's until `take`.
+    func openLink(to station: Station) -> (any MonitorLink)? {
+        guard let look = looks[station.id], look.isReady else { return nil }
+        return look.link
+    }
+
     /// The open link to `station`, which then belongs to the caller.
+    @discardableResult
     func take(_ station: Station) -> (any MonitorLink)? {
-        guard let look = looks[station.id], look.isReady, let link = look.link else { return nil }
+        guard let link = openLink(to: station) else { return nil }
         looks[station.id] = nil
-        link.onEvent = { _ in }
         return link
     }
 

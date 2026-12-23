@@ -103,7 +103,13 @@ final class BabyMonitorTests {
         audio.refuses = true
         try startParent()
         #expect(monitor.parent == nil && monitor.problem == .audioUnavailable)
-        #expect(network.links.last?.isClosed == true)
+        #expect(network.links.last?.isClosed == false, "the station stays within reach")
+
+        audio.refuses = false
+        monitor.listen(to: try #require(monitor.finder?.stations.first))
+        network.links.last?.receive(.heartbeat)
+        #expect(monitor.parent?.state == .quiet && monitor.problem == nil, "a second tap works")
+        #expect(network.links.count == 1 && network.links[0].isClosed == false)
     }
 
     // MARK: Sounds (AC8)
@@ -164,6 +170,21 @@ final class BabyMonitorTests {
         try await session.removeBaby(id: baby.id)
         #expect(monitor.station == nil && monitor.problem == .householdLeft)
         #expect(link.sent.last == .stopped && audio.role == nil && !noise.isBlocked, "the parent is told")
+    }
+
+    @Test func nothingTicksOnceARoleHasEnded() async throws {
+        let monitor = BabyMonitor(
+            network: network, audio: audio, notifications: center, noise: noise, profile: env.profile,
+            battery: { MonitorBattery(percent: 62, isCharging: false) }, now: { [clock] in clock.time },
+            tickInterval: .milliseconds(1))
+        let household = try #require(session.household)
+        monitor.householdChanged(household)
+        await monitor.startStation(babyId: baby.id)
+        let ticking = try #require(monitor.ticking)
+        monitor.householdChanged(nil)
+        // Never returns (time limit) if it goes on.
+        await ticking.value
+        #expect(monitor.station == nil && !ticking.isCancelled)
     }
 
     @Test func deletingTheHouseholdEndsTheParentStation() async throws {

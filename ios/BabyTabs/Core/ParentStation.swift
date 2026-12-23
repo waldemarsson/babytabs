@@ -74,7 +74,7 @@ final class ParentStation {
     @ObservationIgnored private var isDismissed = false
     @ObservationIgnored private var isDucking = false
     /// Stopped here or ended by others: nothing plays, reconnects or notifies any more.
-    @ObservationIgnored private var isEnded = false
+    @ObservationIgnored private(set) var isEnded = false
 
     init(
         status: MonitorStationStatus, finder: StationFinder, audio: any MonitorAudioBackend, notifier: MonitorNotifier,
@@ -210,8 +210,9 @@ final class ParentStation {
         pausedTime += now() - pausedAt
         isPaused = false
         notifier.cancelBackup()
-        // Until the station is heard again, this covers an app that ends right here.
-        notifier.contact(at: now())
+        // Until the station is heard again, this covers an app that ends right here. The connection alarm
+        // has already told the parent.
+        if alarm != .connectionLost { notifier.contact(at: now()) }
         MonitorLog.log.info("Playback resumed")
         refresh()
     }
@@ -290,7 +291,7 @@ final class ParentStation {
         case .audio(let samples):
             link?.send(.audioReceived)
             if state != .live {
-                if !listenNow { lastSoundAt = .now }
+                if !listenNow { lastSoundAt = AppClock.now() }
                 MonitorLog.log.info("Audio arriving")
             }
             if session.playsAudio, !isPaused { audio.play(samples) }

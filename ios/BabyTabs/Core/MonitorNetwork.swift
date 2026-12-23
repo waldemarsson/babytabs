@@ -10,7 +10,7 @@ protocol MonitorLink: AnyObject {
     var onEvent: (MonitorLinkEvent) -> Void { get set }
     func start()
     func send(_ message: MonitorMessage)
-    /// Sends what is under way, then closes. No more events after this.
+    /// Sends what is under way, then closes; gives up at once if it never connected. No more events after this.
     func close()
 }
 
@@ -240,6 +240,8 @@ final class TLSMonitorLink: MonitorLink {
         isClosed = true
         onEvent = { _ in }
         connection.stateUpdateHandler = nil
+        // Before `ready` nothing can be sent, so waiting for the last message would keep it alive for good.
+        guard connection.state == .ready else { return connection.cancel() }
         let connection = connection
         connection.send(
             content: nil, contentContext: .finalMessage, isComplete: true,

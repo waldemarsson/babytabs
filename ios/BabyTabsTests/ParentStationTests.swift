@@ -339,6 +339,21 @@ final class ParentStationTests {
         #expect(audio.isAlarming)
     }
 
+    @Test func aCallDuringALostConnectionBringsNoBackup() async throws {
+        try await listening()
+        pass(9)
+        #expect(parent.alarm == .connectionLost)
+        audio.onEvent(.interrupted)
+        audio.onEvent(.mayResume)
+        await notifier.settle()
+        #expect(audio.isAlarming, "this app is still telling")
+        #expect(pending(MonitorNotifier.backupId) == nil, "so nothing may say that monitoring has stopped")
+        try reappear().receive(.heartbeat)
+        pass(1)
+        await notifier.settle()
+        #expect(pending(MonitorNotifier.backupId) != nil, "contact brings it back")
+    }
+
     @Test func resumesWithoutBeingTold() async throws {
         try await listening()
         audio.onEvent(.interrupted)

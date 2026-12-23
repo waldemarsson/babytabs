@@ -291,6 +291,30 @@ final class MonitorLoopbackTests {
 
     // MARK: Ending
 
+    /// A connection that is never cancelled stays alive in Network.framework and may connect much later.
+    @Test func aLinkThatNeverConnectedIsCancelled() async throws {
+        // Port 1 refuses; the other accepts the connection but never answers the TLS greeting.
+        let mute = try NWListener(using: .tcp)
+        mute.newConnectionHandler = { _ in }
+        mute.start(queue: .main)
+        defer { mute.cancel() }
+        await eventually("no port") { mute.port.map { $0.rawValue != 0 } ?? false }
+        let refused = NWConnection(
+            to: .hostPort(host: "127.0.0.1", port: 1), using: BonjourMonitorNetwork.parameters(key: key))
+        let unanswered = NWConnection(
+            to: .hostPort(host: "127.0.0.1", port: try #require(mute.port)),
+            using: BonjourMonitorNetwork.parameters(key: key))
+
+        let link = RecordingLink(TLSMonitorLink(refused))
+        await eventually("the refusal was never reported") { link.events == [.closed] }
+        await eventually("still open after a refusal", within: .seconds(2)) { refused.state == .cancelled }
+
+        let look = RecordingLink(TLSMonitorLink(unanswered))
+        await eventually("never tried") { unanswered.state == .preparing }
+        look.link.close()
+        await eventually("still open after giving up", within: .seconds(2)) { unanswered.state == .cancelled }
+    }
+
     @Test func stoppingTheStationTellsTheParent() async throws {
         await startStation()
         let parent = try await listen()

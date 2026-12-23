@@ -54,7 +54,8 @@ final class BabyMonitor {
     @ObservationIgnored private let now: () -> TimeInterval
     @ObservationIgnored private let tickInterval: Duration?
     @ObservationIgnored private var household: Household?
-    @ObservationIgnored private var ticking: Task<Void, Never>?
+    /// Runs while this iPhone has a role or searches.
+    @ObservationIgnored private(set) var ticking: Task<Void, Never>?
     /// Tells a start that waited for a permission whether it is still wanted.
     @ObservationIgnored private var generation = 0
 
@@ -109,7 +110,7 @@ final class BabyMonitor {
 
     /// Makes this iPhone the parent station of a station that `finder` found and that has answered.
     func listen(to station: StationFinder.Station) {
-        guard let finder, let status = station.status, let link = finder.take(station) else { return }
+        guard let finder, let status = station.status, let link = finder.openLink(to: station) else { return }
         problem = nil
         let parent = ParentStation(
             status: status, finder: finder, audio: audio, notifier: notifier, profile: profile, now: now,
@@ -117,11 +118,12 @@ final class BabyMonitor {
         do {
             try parent.start(on: link)
         } catch {
-            link.close()
+            // The finder keeps the link, so the parent can try again.
             audio.stop()
             problem = .audioUnavailable
             return
         }
+        finder.take(station)
         finder.stop()
         self.finder = nil
         self.parent = parent
@@ -189,6 +191,8 @@ final class BabyMonitor {
                 try? await Task.sleep(for: tickInterval)
                 guard !Task.isCancelled, let self else { return }
                 tick()
+                // A role can end by itself.
+                if station == nil, finder == nil, parent?.isEnded != false { return }
             }
         }
     }

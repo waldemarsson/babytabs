@@ -47,8 +47,9 @@ final class AVMonitorAudioBackend: MonitorAudioBackend {
             let input = engine.inputNode
             let format = input.outputFormat(forBus: 0)
             guard format.sampleRate > 0, format.channelCount > 0 else { throw MonitorAudioError.noInput }
-            try Self.installTap(on: input, format: format) { [weak self] samples in
+            try Self.installTap(on: input, format: format) { [weak self, weak engine] samples in
                 // The main queue keeps the buffers in order, which separate tasks wouldn't promise.
+                // `engine` is weak because it owns this tap.
                 DispatchQueue.main.async { MainActor.assumeIsolated { self?.captured(samples, from: engine) } }
             }
         }
@@ -144,8 +145,8 @@ final class AVMonitorAudioBackend: MonitorAudioBackend {
         }
     }
 
-    private func captured(_ samples: [Float], from engine: AVAudioEngine) {
-        if engine === self.engine { onCapture(samples) }
+    private func captured(_ samples: [Float], from engine: AVAudioEngine?) {
+        if let engine, engine === self.engine { onCapture(samples) }
     }
 
     // MARK: Audio threads
