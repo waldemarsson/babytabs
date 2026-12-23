@@ -3,7 +3,7 @@ import XCTest
 /// R5/R6: the Sleep card above the status list (SWF-78), the Sleep plan it opens (a press on its track
 /// doesn't), and its window following a sleep started, marked night (SWF-71) and stopped from the
 /// quick-action bar; the plan's day strip and nap count (SWF-72); the sleep drawer's Sounds row, the Sounds
-/// sheet, Today's Sounds button and stop-with-sleep (SWF-74).
+/// sheet, Today's Sounds button and stop-with-sleep (SWF-74); then the baby monitor (SWF-156).
 @MainActor
 final class SleepPredictionUITests: LocalUITestCase {
     func testLineOpensTheSleepPlanAndFollowsASleep() {
@@ -69,6 +69,7 @@ final class SleepPredictionUITests: LocalUITestCase {
         let soundsRow = app.buttons["soundsRow"]
         XCTAssertTrue(soundsRow.waitForExistence(timeout: 10), "S1: no Sounds row in the sleep drawer")
         XCTAssertLessThanOrEqual(soundsRow.frame.maxY, stop.frame.minY, "S1: Sounds row isn't above Stop sleep")
+        XCTAssertTrue(app.buttons["monitorRow"].exists, "M1: no monitor row next to Sounds")
         let rowPlay = app.buttons["soundsRowPlayButton"]
         rowPlay.tap()
         expectation(for: NSPredicate(format: "value == 'Playing'"), evaluatedWith: rowPlay)
@@ -101,5 +102,53 @@ final class SleepPredictionUITests: LocalUITestCase {
         sleepWindowLabel(app, contains: "Next nap")
         expectation(for: NSPredicate(format: "value == 'Not playing'"), evaluatedWith: soundsButton)
         waitForExpectations(timeout: 10)
+        babyMonitor(app)
+    }
+
+    /// SWF-156: the header button, the role picker, both stations and Today's banner. The other iPhone is
+    /// `DemoMonitorNetwork`, a quiet room at 84%.
+    private func babyMonitor(_ app: XCUIApplication) {
+        let banner = app.buttons["monitorBanner"]
+        let button = app.buttons["monitorButton"]
+        XCTAssertFalse(banner.exists, "M1: a banner with nothing running")
+        XCTAssertEqual(button.value as? String, "Off", "M1: the button says it runs")
+        button.tap()
+        let station = app.buttons["listenToStation"]
+        XCTAssertTrue(station.waitForExistence(timeout: 10), "M2: no station to listen to")
+        XCTAssertTrue(station.label.contains("Freja's room ready · 84% battery"), "M2: \(station.label)")
+        station.tap()
+        let state = app.staticTexts["monitorState"]
+        XCTAssertTrue(state.waitForExistence(timeout: 10), "M3: one tap didn't connect")
+        expectation(for: NSPredicate(format: "label == 'Quiet · Waiting for sound'"), evaluatedWith: state)
+        waitForExpectations(timeout: 10)
+        app.buttons["muteAlertsButton"].tap()
+        XCTAssertTrue(app.buttons["muteAlertsButton"].isSelected, "M3: mute did nothing")
+        dismissSheet(app)
+        XCTAssertTrue(banner.waitForExistence(timeout: 10), "M4: no banner while monitoring")
+        XCTAssertTrue(banner.label.contains("Quiet · Nursery 84% · Alerts muted"), "M4: \(banner.label)")
+        banner.tap()
+        let stop = app.buttons["stopMonitoring"]
+        XCTAssertTrue(stop.waitForExistence(timeout: 10), "M4: the banner didn't open the sheet")
+        stop.tap()
+
+        app.buttons["becomeBabyStation"].tap()
+        XCTAssertTrue(app.staticTexts["monitorSafetyNote"].waitForExistence(timeout: 10), "M5: no start screen")
+        app.buttons["startBabyStation"].tap()
+        let stopStation = app.buttons["stopBabyStation"]
+        XCTAssertTrue(stopStation.waitForExistence(timeout: 10), "M5: no baby station screen")
+        app.buttons["closeBabyStation"].tap()
+        XCTAssertTrue(banner.waitForExistence(timeout: 10), "M6: no banner on the baby station")
+        app.buttons["soundsButton"].tap()
+        XCTAssertTrue(app.staticTexts["soundsBlocked"].waitForExistence(timeout: 10), "M6: Sounds doesn't say why")
+        for id in ["soundPlayButton", "sound-white"] {
+            XCTAssertFalse(app.buttons[id].isEnabled, "M6: \(id) works on the baby station")
+        }
+        dismissSheet(app)
+        banner.tap()
+        XCTAssertTrue(stopStation.waitForExistence(timeout: 10), "M6: the banner didn't open the station")
+        stopStation.tap()
+        expectation(for: NSPredicate(format: "value == 'Off'"), evaluatedWith: button)
+        waitForExpectations(timeout: 10)
+        XCTAssertFalse(banner.exists, "M7: a banner after stopping")
     }
 }

@@ -10,13 +10,14 @@ enum TodayDestination: Hashable {
 
 /// The log sheets and running drawers Today presents over itself (SWF-25 D3).
 enum LogSheet: String, Identifiable {
-    case sleep, pastSleep, breastfeed, feed, bottle, diaper, sounds
+    case sleep, pastSleep, breastfeed, feed, bottle, diaper, sounds, monitor
     var id: String { rawValue }
 
     var accessibilityId: String {
         switch self {
         case .sleep, .breastfeed: "runningDrawer"
         case .sounds: "soundsSheet"
+        case .monitor: "monitorSheet"
         default: "logSheet"
         }
     }
@@ -36,6 +37,8 @@ struct TodayView: View {
     @State private var editing: EventDraft?
     @State private var sheet: LogSheet?
     @State private var showingSleepPlan = false
+    /// The baby station covers Today; closed, it keeps running.
+    @State private var showingStation = false
     /// The row whose long-press Delete awaits confirmation.
     @State private var confirmingDelete: String?
     @Environment(\.locale) private var locale
@@ -60,12 +63,15 @@ struct TodayView: View {
         TodayFormat(language: locale.language.languageCode?.identifier == "sv" ? "sv" : "en")
     }
 
+    private var monitor: BabyMonitor { session.monitor }
+
     var body: some View {
         NavigationStack(path: $path) {
             ScrollView {
                 VStack(alignment: .leading, spacing: 10) {
                     if let baby = store.selectedBaby {
                         header(baby)
+                        MonitorBanner(monitor: monitor, format: format, open: openMonitor)
                         if let card = store.developmentCard(today: AppTimeZone.appDateString(at: now)) {
                             DevelopmentLine(content: card, format: DevelopmentFormat(language: format.language))
                         }
@@ -97,13 +103,16 @@ struct TodayView: View {
         .sheet(item: $sheet) { sheet in
             Group {
                 switch sheet {
-                case .sleep: RunningSleepView(store: store, format: format) { self.sheet = .sounds }
+                case .sleep:
+                    RunningSleepView(
+                        store: store, format: format, openSounds: { self.sheet = .sounds }, openMonitor: openMonitor)
                 case .pastSleep: PastSleepView(store: store, format: format)
                 case .breastfeed: FeedSheet(store: store, format: format, offersBottle: false)
                 case .feed: FeedSheet(store: store, format: format, offersBottle: true)
                 case .bottle: BottleView(store: store, format: format)
                 case .diaper: DiaperView(store: store, format: format)
                 case .sounds: SoundsSheet(player: session.noise, format: format)
+                case .monitor: MonitorSheet(store: store, format: format, now: now)
                 }
             }
             .fittedSheet()
@@ -135,6 +144,27 @@ struct TodayView: View {
                 .environment(\.palette, palette)
             }
         }
+        .fullScreenCover(isPresented: $showingStation) {
+            if let station = monitor.station {
+                BabyStationView(monitor: monitor, station: station, session: session, format: format, now: now) {
+                    showingStation = false
+                }
+            }
+        }
+        // The station takes over the screen as it starts, and leaves with it.
+        .onChange(of: monitor.station?.babyId, initial: true) { _, babyId in
+            if babyId != nil { openMonitor() } else { showingStation = false }
+        }
+        // `RootView` says why.
+        .onChange(of: monitor.lostHousehold) { _, isLost in
+            if isLost, sheet == .monitor { sheet = nil }
+        }
+        // A tapped monitor notification.
+        .onChange(of: session.openMonitorRequest, initial: true) {
+            guard session.takeOpenMonitorRequest() else { return }
+            path = []
+            openMonitor()
+        }
         .deleteConfirmation(
             isPresented: Binding(get: { confirmingDelete != nil }, set: { if !$0 { confirmingDelete = nil } })
         ) {
@@ -144,6 +174,14 @@ struct TodayView: View {
         // One sheet at a time: opening one closes the other.
         .onChange(of: sheet) { _, new in
             if new != nil {
+                editing = nil
+                showingSleepPlan = false
+                showingStation = false
+            }
+        }
+        .onChange(of: showingStation) { _, new in
+            if new {
+                sheet = nil
                 editing = nil
                 showingSleepPlan = false
             }
@@ -160,9 +198,9 @@ struct TodayView: View {
                 editing = nil
             }
         }
-        // A drawer acts for the baby it opened on.
+        // A drawer acts for the baby it opened on; the monitor keeps to the one it listens to.
         .onChange(of: store.selectedBabyId) {
-            sheet = nil
+            if sheet != .monitor { sheet = nil }
             showingSleepPlan = false
         }
         .onChange(of: path) { old, new in
@@ -258,6 +296,11 @@ struct TodayView: View {
         Task { await store.showToday() }
     }
 
+    /// The baby station's screen while this iPhone is one, else the monitor sheet.
+    private func openMonitor() {
+        if monitor.station != nil { showingStation = true } else { sheet = .monitor }
+    }
+
     /// A one-tap action, for today.
     private func perform(_ action: @escaping () async -> Void) {
         Task {
@@ -302,23 +345,36 @@ struct TodayView: View {
                 Text(verbatim: format.greeting(now))
                     .font(Theme.Fonts.rowTime)
                     .foregroundStyle(palette.textSecondary)
-                HStack(alignment: .firstTextBaseline, spacing: 6) {
-                    babyName(baby)
-                    Text(verbatim: format.babyAge(birthDate: baby.birthDate, now: now))
-                        .font(Theme.Fonts.rowTime)
-                        .foregroundStyle(palette.textSecondary)
-                        .accessibilityIdentifier("babyAge")
+                // A long name gets the whole width beside the four buttons, with the age below it.
+                ViewThatFits(in: .horizontal) {
+                    HStack(alignment: .firstTextBaseline, spacing: 6) {
+                        babyName(baby)
+                        babyAge(baby)
+                    }
+                    VStack(alignment: .leading, spacing: 0) {
+                        babyName(baby).minimumScaleFactor(0.75)
+                        babyAge(baby)
+                    }
                 }
+                .lineLimit(1)
             }
-            Spacer()
+            Spacer(minLength: 8)
             GlassEffectContainer(spacing: 8) {
                 HStack(spacing: 8) {
+                    monitorButton
                     soundsButton
                     headerLink(.charts, symbol: "chart.bar.xaxis", label: "Trends", id: "trendsButton")
                     headerLink(.settings, symbol: "person.crop.circle", label: "Account", id: "accountButton")
                 }
             }
         }
+    }
+
+    private func babyAge(_ baby: Baby) -> some View {
+        Text(verbatim: format.babyAge(birthDate: baby.birthDate, now: now))
+            .font(Theme.Fonts.rowTime)
+            .foregroundStyle(palette.textSecondary)
+            .accessibilityIdentifier("babyAge")
     }
 
     @ViewBuilder
@@ -358,6 +414,43 @@ struct TodayView: View {
         } else {
             name.accessibilityIdentifier("homeBabyName")
         }
+    }
+
+    /// Opens the baby monitor (SWF-156); tinted, with a dot for how it is going, while it runs.
+    @ViewBuilder
+    private var monitorButton: some View {
+        let condition = monitor.parent?.condition
+        let isActive = condition != nil || monitor.station != nil
+        let button = Button(action: openMonitor) {
+            Image(systemName: "mic")
+                .font(.body.weight(.semibold))
+                .frame(width: 24, height: 24)
+        }
+        Group {
+            if isActive {
+                button.buttonStyle(.plain)
+                    .foregroundStyle(palette.tint(.sleep))
+                    .frame(width: 44, height: 44)
+                    .background(palette.badge(.sleep), in: .circle)
+                    .overlay { Circle().strokeBorder(palette.tint(.sleep).opacity(0.6)) }
+                    .overlay(alignment: .topTrailing) {
+                        Circle()
+                            .fill(condition?.isListening == false ? palette.danger : palette.sage)
+                            .frame(width: 9, height: 9)
+                            .padding(2)
+                    }
+            } else if palette.isDim {
+                button.buttonStyle(.plain)
+                    .foregroundStyle(palette.textSecondary)
+                    .frame(width: 44, height: 44)
+                    .background(palette.surface, in: .circle)
+            } else {
+                button.buttonStyle(.glass).buttonBorderShape(.circle).tint(palette.textPrimary)
+            }
+        }
+        .accessibilityLabel(Text("Baby monitor"))
+        .accessibilityValue(Text(isActive ? "On" : "Off"))
+        .accessibilityIdentifier("monitorButton")
     }
 
     /// Opens Sounds (SWF-74); a solid sleep-tint circle while a sound plays.

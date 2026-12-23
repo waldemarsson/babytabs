@@ -20,6 +20,7 @@ struct RootView: View {
             case .home: TodayView(session: session)
             }
         }
+        .safeAreaInset(edge: .top, spacing: 0) { monitorEnded }
         .task { await session.start() }
         .alert("Switch to the shared household?", isPresented: shareSwitchShown) {
             Button("Switch") { session.sync?.confirmShareSwitch() }
@@ -30,6 +31,44 @@ struct RootView: View {
         }
         .alert("You no longer have access to the shared household.", isPresented: sharedRemovedShown) {
             Button("OK", role: .cancel) {}
+        }
+    }
+
+    /// Here rather than on Today, which leaves with its last baby, and not an alert: UIKit drops one that
+    /// comes while the monitor's sheet or the Delete confirmation is still closing.
+    @ViewBuilder
+    private var monitorEnded: some View {
+        if session.monitor.lostHousehold {
+            HStack(alignment: .top, spacing: 10) {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("The baby monitor has ended").font(Theme.Fonts.tileValue)
+                    Text("The household or baby it was monitoring is no longer on this iPhone.")
+                        .font(Theme.Fonts.rowTime)
+                        .foregroundStyle(palette.textSecondary)
+                }
+                .foregroundStyle(palette.textPrimary)
+                .fixedSize(horizontal: false, vertical: true)
+                .accessibilityElement(children: .combine)
+                .accessibilityIdentifier("monitorHouseholdLost")
+                Spacer(minLength: 0)
+                Button {
+                    session.monitor.stop()
+                } label: {
+                    Image(systemName: "xmark")
+                        .font(Theme.Fonts.tileValue)
+                        .foregroundStyle(palette.textSecondary)
+                        .frame(width: 32, height: 32)
+                        .contentShape(.rect)
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel(Text("Close"))
+                .accessibilityIdentifier("closeMonitorHouseholdLost")
+            }
+            .padding(12)
+            .background(palette.surfaceAlt, in: .rect(cornerRadius: Theme.Radius.card))
+            .padding(.horizontal, Theme.Spacing.screenHorizontal)
+            .padding(.bottom, 8)
+            .background(palette.bg)
         }
     }
 

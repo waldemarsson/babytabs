@@ -68,7 +68,7 @@ nonisolated struct TodayFormat: Sendable {
         bundle = Bundle.main.path(forResource: language, ofType: "lproj").flatMap(Bundle.init(path:)) ?? .main
     }
 
-    private func t(_ key: String.LocalizationValue) -> String {
+    func t(_ key: String.LocalizationValue) -> String {
         String(localized: key, bundle: bundle)
     }
 

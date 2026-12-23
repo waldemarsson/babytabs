@@ -20,6 +20,10 @@ final class BabyStation {
     private(set) var battery: MonitorBattery
     /// The room's level in dBFS.
     private(set) var level = MonitorSoundTrigger.silenceDBFS
+    /// As set by the parent that listens.
+    private(set) var sensitivity = MonitorSensitivity.medium
+    /// Sound is on its way to the parent.
+    private(set) var isSending = false
 
     private struct Client {
         let link: any MonitorLink
@@ -139,6 +143,7 @@ final class BabyStation {
         guard !isMicrophonePaused else { return }
         isMicrophonePaused = true
         level = MonitorSoundTrigger.silenceDBFS
+        isSending = false
         MonitorLog.log.info("Microphone paused")
         broadcastStatus()
     }
@@ -166,7 +171,10 @@ final class BabyStation {
         }
         let audio = trigger.process(samples)
         if level != trigger.levelDBFS { level = trigger.levelDBFS }
-        guard let link = listener?.link else { return }
+        let link = listener?.link
+        let sends = link != nil && !audio.isEmpty
+        if sends != isSending { isSending = sends }
+        guard let link else { return }
         if sendsLevels { link.send(.level(level)) }
         if !audio.isEmpty { for message in outbox.add(audio) { link.send(message) } }
     }
@@ -221,7 +229,9 @@ final class BabyStation {
         case .message(let message):
             guard client.parentId != nil else { return }
             switch message {
-            case .sensitivity(let sensitivity): trigger.sensitivity = sensitivity
+            case .sensitivity(let sensitivity):
+                self.sensitivity = sensitivity
+                trigger.sensitivity = sensitivity
             case .listenNow(let isOn): trigger.listenNow = isOn
             case .levels(let isOn): sendsLevels = isOn
             case .audioReceived: for message in outbox.confirm() { client.link.send(message) }

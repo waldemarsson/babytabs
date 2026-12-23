@@ -45,6 +45,11 @@ final class BabyMonitor {
     private(set) var finder: StationFinder?
     private(set) var problem: Problem?
 
+    /// Neither a role nor a search, nor a session that ended and still has to say why.
+    var isIdle: Bool { station == nil && parent == nil && finder == nil }
+    /// The household or the baby left this iPhone during a session, until `stop`.
+    var lostHousehold: Bool { problem == .householdLeft || parent?.state == .ended(.household) }
+
     @ObservationIgnored let notifier: MonitorNotifier
     @ObservationIgnored private let network: any MonitorNetwork
     @ObservationIgnored private let audio: any MonitorAudioBackend
@@ -77,9 +82,11 @@ final class BabyMonitor {
 
     // MARK: Roles
 
-    /// Makes this iPhone the baby station for `babyId`. Stops Sounds and blocks it until `stop`.
+    /// Makes this iPhone the baby station for `babyId`. Stops Sounds and blocks it until `stop`. Searching
+    /// goes on until the microphone is allowed, so a refusal leaves the role picker working.
     func startStation(babyId: UUID) async {
-        stop()
+        generation += 1
+        problem = nil
         let wanted = generation
         guard await audio.requestMicrophone() else {
             if wanted == generation { problem = .microphoneDenied }
@@ -88,6 +95,7 @@ final class BabyMonitor {
         // The baby may have been deleted while iOS asked.
         guard wanted == generation, let household, let baby = household.babies.first(where: { $0.id == babyId })
         else { return }
+        stop()
         noise.block()
         UIDevice.current.isBatteryMonitoringEnabled = true
         let station = BabyStation(
@@ -140,6 +148,12 @@ final class BabyMonitor {
         parent?.stop()
         parent = nil
         endStation()
+    }
+
+    /// The monitor's sheet closed: searching has no use without it, and a session that ended has been seen,
+    /// unless losing the household is what closed it.
+    func sheetClosed() {
+        if finder != nil || parent?.isEnded == true && !lostHousehold { stop() }
     }
 
     private func endStation() {

@@ -169,6 +169,21 @@ upload a fresh build before then or testers can't open the app.
     reminder today. Cancellation rides on CloudKit's silent push, which iOS may delay or drop (Low
     Power Mode, force-quit app); then A's reminder can still fire and is cleared on A's next open.
 
+## Baby monitor: two-iPhone checklist
+
+The Simulator can't show locked screens, real microphones, calls or Bonjour. Use two iPhones in the same
+household on the same Wi-Fi. TestFlight builds come only from `main`, so for a PR install its branch from
+Xcode on both.
+
+1. Lock both, make a sound in the nursery, and listen for it on the parent iPhone.
+2. Leave both locked overnight. In the morning, check that they are still connected.
+3. Force-quit the baby station, then the parent app, and check the alarm and the notification. Repeat with
+   Focus on and the silent switch on.
+4. Call the nursery iPhone while it is locked, hang up, and see whether listening resumes.
+5. Play music on the parent iPhone and check that it gets quieter and returns.
+6. Try Low, Medium and High in the real room, and note which fits.
+7. Note battery use on both iPhones for the quiet night and for one hour of **Listen now**.
+
 ## Importing a JSON backup
 
 The app still supports importing an archived `schemaVersion: 1` JSON backup (babies, preferences,
