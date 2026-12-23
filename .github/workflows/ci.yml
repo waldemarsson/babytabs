@@ -78,6 +78,9 @@ jobs:
           TZ: Pacific/Auckland
         run: swift test
 
+      - name: Dry-run Xcode Cloud post-xcodebuild script
+        run: ios/scripts/test-ci-post-xcodebuild.sh
+
       - name: Build, then boot the simulator
         run: ios/scripts/ci-build-for-testing.sh
 
