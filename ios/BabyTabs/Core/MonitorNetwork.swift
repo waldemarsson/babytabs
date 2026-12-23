@@ -53,7 +53,7 @@ protocol MonitorNetwork: AnyObject {
 /// Bonjour and TLS 1.2 with a pre-shared key, over Wi-Fi and, when iOS allows it, straight between the
 /// iPhones. Bonjour carries only a random name and a tag that the household alone recognises.
 final class BonjourMonitorNetwork: MonitorNetwork {
-    static let serviceType = "_babytabs-mon._tcp"
+    nonisolated static let serviceType = "_babytabs-mon._tcp"
     static let tagKey = "t"
 
     func advertise(

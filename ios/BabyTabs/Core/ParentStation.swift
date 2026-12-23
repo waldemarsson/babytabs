@@ -73,6 +73,8 @@ final class ParentStation {
     @ObservationIgnored private var batteryAlarmUntil: TimeInterval = 0
     @ObservationIgnored private var isDismissed = false
     @ObservationIgnored private var isDucking = false
+    /// Stopped here or ended by others: nothing plays, reconnects or notifies any more.
+    @ObservationIgnored private var isEnded = false
 
     init(
         status: MonitorStationStatus, finder: StationFinder, audio: any MonitorAudioBackend, notifier: MonitorNotifier,
@@ -181,8 +183,6 @@ final class ParentStation {
         if isPaused { resume() }
         isNotificationsDenied = !(await notifier.isAuthorized())
     }
-
-    private var isEnded: Bool { if case .ended = state { true } else { false } }
 
     private var sessionTime: TimeInterval { (isPaused ? pausedAt : now()) - pausedTime }
 
@@ -360,6 +360,7 @@ final class ParentStation {
     }
 
     private func close() {
+        isEnded = true
         link?.close()
         link = nil
         finder.stop()

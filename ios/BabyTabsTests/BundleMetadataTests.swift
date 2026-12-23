@@ -1,6 +1,8 @@
 import Foundation
 import Testing
 
+@testable import BabyTabs
+
 /// App Store Connect upload checks (ITMS-90022/90704, ITMS-91053, export compliance), read from
 /// the app bundle hosting the unit tests.
 struct BundleMetadataTests {
@@ -56,6 +58,21 @@ struct BundleMetadataTests {
     @Test func backgroundModesIncludeAudio() {
         let modes = Bundle.main.object(forInfoDictionaryKey: "UIBackgroundModes") as? [String]
         #expect(Set(modes ?? []) == ["audio", "remote-notification"])
+    }
+
+    /// The baby monitor (SWF-155): without these iOS ends the app or silently finds nobody.
+    @Test func declaresTheBabyMonitorsPermissionsAndService() throws {
+        let services = Bundle.main.object(forInfoDictionaryKey: "NSBonjourServices") as? [String]
+        #expect(services == [BonjourMonitorNetwork.serviceType])
+        for key in ["NSMicrophoneUsageDescription", "NSLocalNetworkUsageDescription"] {
+            let fallback = try #require(Bundle.main.infoDictionary?[key] as? String)
+            let texts = try ["en", "sv"].map { language in
+                let path = try #require(Bundle.main.path(forResource: language, ofType: "lproj"))
+                return try #require(Bundle(path: path)).localizedString(forKey: key, value: nil, table: "InfoPlist")
+            }
+            #expect(texts[0] == fallback)
+            #expect(texts[1] != texts[0] && texts[1] != key && !texts[1].isEmpty)
+        }
     }
 
     @Test func appIconIsCompiled() {
