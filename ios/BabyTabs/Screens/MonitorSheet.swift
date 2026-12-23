@@ -554,7 +554,8 @@ private struct EndedView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
             SheetHeader(
-                image: Image(systemName: "headphones"), tint: palette.tint(.sleep), title: "The baby monitor has ended",
+                image: Image(systemName: "headphones"), tint: palette.tint(.sleep),
+                title: LocalizedStringKey(stringLiteral: format.monitorEndTitle(reason)),
                 subtitle: Text(verbatim: format.monitorEndReason(reason)), subtitleId: "monitorEndReason")
             // Back to the role picker, which searches again.
             Button("Listen again") { monitor.stop() }

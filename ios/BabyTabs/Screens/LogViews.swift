@@ -125,9 +125,11 @@ extension View {
 private struct FittedSheet: ViewModifier {
     @Environment(\.palette) private var palette
     @State private var height: CGFloat = 320
+    @State private var overflows = false
 
     func body(content: Content) -> some View {
-        // Scrolls only when it is taller than the screen, at large text sizes.
+        // Scrolls only when it is taller than the screen, at large text sizes: a scroll view that has
+        // nothing to scroll makes a quick flick up close the sheet.
         ScrollView {
             content
                 .padding(.horizontal, Theme.Spacing.screenHorizontal)
@@ -140,7 +142,12 @@ private struct FittedSheet: ViewModifier {
                     height = $0
                 }
         }
-        .scrollBounceBehavior(.basedOnSize)
+        .scrollDisabled(!overflows)
+        .onScrollGeometryChange(for: Bool.self) {
+            $0.contentSize.height > $0.containerSize.height + 1
+        } action: {
+            overflows = $1
+        }
         .presentationDetents([.height(height)])
         .presentationDragIndicator(.visible)
         .presentationBackground(palette.bg)

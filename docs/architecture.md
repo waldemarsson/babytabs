@@ -113,6 +113,10 @@ no server, and sound is never stored or logged.
   stopped" notification scheduled ahead, which iOS delivers if BabyTabs is suspended or killed.
 - **One audio session (`SharedAudioSession`).** Sounds and the monitor activate and release
   `AVAudioSession` only through it. The baby station blocks Sounds.
+- **Screens (`MonitorSheet`, `BabyStationView`, `MonitorBanner`).** They only show the monitor's state and
+  call it. `MonitorCondition` turns a `ParentStation` into the one status every screen words the same way.
+  Room levels are requested only while the parent sheet is on screen. `MonitorSleep` starts and ends sleep
+  for the monitored baby, whichever baby Today shows.
 
 ## 5. CI and release
 

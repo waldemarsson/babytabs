@@ -81,6 +81,9 @@ final class BabyMonitorScreenshots: LocalUITestCase {
         let app = start("lost", notifications: "denied")
         listen(app)
         wait(app, for: "dismissAlarm", timeout: 25)
+        // Sliding in at the same moment; wait for it rather than catch it halfway.
+        let springboard = XCUIApplication(bundleIdentifier: "com.apple.springboard")
+        _ = springboard.otherElements["NotificationShortLookView"].waitForExistence(timeout: 5)
         shot(app, "ac6-parent-lost-en")
         app.buttons["dismissAlarm"].tap()
         dismissSheet(app)
@@ -175,8 +178,6 @@ final class BabyMonitorScreenshots: LocalUITestCase {
         app.buttons["listenToStation"].tap()
         wait(app, for: "roomLevel")
         shot(app, "ac8-parent-sv-xxxl")
-        app.swipeUp()
-        shot(app, "ac8-parent-sv-xxxl-scrolled")
         dismissSheet(app)
         wait(app, for: "monitorBanner")
         shot(app, "ac8-today-sv-xxxl")
@@ -185,12 +186,22 @@ final class BabyMonitorScreenshots: LocalUITestCase {
         shot(app, "ac8-drawer-sv-xxxl")
     }
 
+    /// The tallest state: it scrolls to the last button.
+    func testLostSwedishLargeText() {
+        let app = start("lost", locale: "sv", large: true, notifications: "denied")
+        listen(app)
+        wait(app, for: "dismissAlarm", timeout: 25)
+        shot(app, "ac8-parent-lost-sv-xxxl")
+        let from = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.75))
+        from.press(forDuration: 0.05, thenDragTo: from.withOffset(CGVector(dx: 0, dy: -400)))
+        XCTAssertTrue(app.buttons["stopMonitoring"].isHittable, "can't reach the last button")
+        shot(app, "ac8-parent-lost-sv-xxxl-scrolled")
+    }
+
     func testStationSwedishLargeText() {
         let app = start(locale: "sv", large: true)
         startStation(app)
         shot(app, "ac8-station-sv-xxxl")
-        app.swipeUp()
-        shot(app, "ac8-station-sv-xxxl-scrolled")
     }
 
     func testUltraDimAndSwedish() {

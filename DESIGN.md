@@ -9,7 +9,7 @@ Visual direction "D" (B′ × C′) won the mockup exploration in `Mockups/` (se
 - **iPhone only**: `TARGETED_DEVICE_FAMILY = 1` on every target. Portrait plus both landscape orientations on iPhone (`INFOPLIST_KEY_UISupportedInterfaceOrientations_iPhone`).
 - **Dark only**: `INFOPLIST_KEY_UIUserInterfaceStyle = Dark` and `.preferredColorScheme(.dark)` (`BabyTabs/BabyTabsApp.swift:81`). There is no light palette (`Theme.swift:3`).
 - **Night theme**: Ultra-Dim Night Mode (black, amber text), on now or on a schedule, per iPhone (`Theme/Palette.swift`). The schedule follows the selected baby's night window unless the iPhone sets its own times (SWF-114).
-- **Languages**: `en` is the catalog source, and `en` and `sv` each have 620 keys (`BabyTabs/Localizable.xcstrings`). **Swedish is the default** until the user picks (`Core/LanguageSetting.swift`, `defaultCode = "sv"`). The language is picked in onboarding and under Settings › Account and applies at once through `\.locale`.
+- **Languages**: `en` is the catalog source, and `en` and `sv` each have 730 keys (`BabyTabs/Localizable.xcstrings`). **Swedish is the default** until the user picks (`Core/LanguageSetting.swift`, `defaultCode = "sv"`). The language is picked in onboarding and under Settings › Account and applies at once through `\.locale`.
 - **Time**: days and clock times are in `Europe/Stockholm` unless *Follow device timezone* is on (`docs/architecture.md` §3).
 - **Widget extension** (`BabyTabsWidgets/SleepLiveActivityWidget.swift`): only the sleep Live Activity, on the Lock Screen, in the Dynamic Island and in the Watch Smart Stack (`.small`). No Home Screen widgets.
 
@@ -78,7 +78,7 @@ Every `Text` in `Screens/` takes its font from a token, adding `.weight(…)` wh
 | `DaySwitcher` / `DevelopmentLine` | `Screens/TodayView.swift` (private) | Day header with ‹ ›; one-line development note that opens Development |
 | `SheetHeader` | `Screens/LogViews.swift` | Sheet title row: kind icon in a tinted circle, title, subtitle |
 | `SavedConfirmationView` | `Screens/LogViews.swift` | "Saved" state that closes itself after about 1 s |
-| `.fittedSheet()` | `Screens/LogViews.swift` | Sheet sized to its content, with a drag indicator |
+| `.fittedSheet()` | `Screens/LogViews.swift` | Sheet sized to its content, with a drag indicator. Scrolls only when the content is taller than the screen (large text) |
 | `DiaperGlyph` / `NightSleepToggle` | `Screens/LogViews.swift` | Diaper option dot / switch between night sleep and nap |
 | `TimeField` | `Screens/EditEventViews.swift` | Date and time row in Stockholm time, to the minute |
 | `.deleteConfirmation()` | `Screens/EditEventViews.swift` | "Delete this event?" alert |
@@ -86,6 +86,9 @@ Every `Text` in `Screens/` takes its font from a token, adding `.weight(…)` wh
 | `BreastStartButtons` | `Screens/BreastfeedViews.swift` | Suggested side first and filled, then the other side |
 | `DayStrip` | `Screens/SleepPlanViews.swift` | 24 h strip: logged sleep solid, predictions dashed, a now cursor |
 | `SoundsRow` / `SoundPlayButton` | `Screens/SoundsViews.swift` | Compact sound row and round play/pause in the sleep tint |
+| `MonitorBanner` / `MonitorRow` | `Screens/MonitorComponents.swift` | Baby monitor status on Today (absent when nothing runs) and in the running-sleep drawer; both open the monitor |
+| `RoomLevelMeter` | `Screens/MonitorComponents.swift` | Room level with the trigger mark of the chosen sensitivity |
+| `MonitorNotice` | `Screens/MonitorComponents.swift` | Calm warning or refused permission, with a Settings link when that helps |
 | `BabyFormFields` | `Screens/AddBabyView.swift` | Name, birth date, due date, avatar color (onboarding and Settings) |
 | `InitialAvatar` | `Screens/SettingsViews.swift` | Round avatar with an initial, `?` without a name |
 | `ImportBackupButton` | `Screens/ImportBackupViews.swift` | Pick a JSON backup, preview counts, import |
@@ -98,7 +101,9 @@ Launch spinner → [no name] NameView (name + language) → [no baby] AddBabyVie
 StorageRecoveryView replaces the app if the store fails to open (Retry only)
 Today (scroll; QuickActionBar pinned to the bottom safe area)
 ├─ Header: greeting, baby name (Menu to switch babies when there are 2+), age; glass buttons:
-│   ├─ Sounds (waveform) ─────────────── sheet: SoundsSheet
+│   ├─ Baby monitor (microphone) ─────── sheet: MonitorSheet (role picker → parent station, or start baby station)
+│   │                                         └─ baby station → full screen: BabyStationView (always Ultra-Dim)
+│   ├─ Sounds (waveform) ─────────────── sheet: SoundsSheet (off while this iPhone is the baby station)
 │   ├─ Trends (chart icon) ───────────── push: Trends [Weight | Sleep | Breastfeeding segmented]
 │   │                                         ├─ + (Weight tab) → sheet LogWeightView
 │   │                                         └─ tap a weight → sheet EditWeightView
@@ -108,6 +113,7 @@ Today (scroll; QuickActionBar pinned to the bottom safe area)
 │        └─ Display & time (Ultra-Dim now / on a schedule following the baby's night window or own from/to, Follow device timezone)
 │        Household: iCloud sync status, Invite (system CKShare sheet), What we track,
 │                   Import backup, Delete or Leave household (alerts)
+├─ MonitorBanner (only while monitoring) ─ sheet: MonitorSheet, or BabyStationView on the baby station
 ├─ DevelopmentLine ────────────────────── push: Development (Now / Coming up / Earlier, leap marks)
 ├─ SleepCard ─ tap ────────────────────── sheet (.large): SleepPlanSheet | running: RunningSleepView
 ├─ StatusList (read only)
@@ -117,7 +123,7 @@ Today (scroll; QuickActionBar pinned to the bottom safe area)
     Feed → FeedSheet (breast start → running session in the same sheet) · Bottle → BottleView
     Diaper → DiaperView (one tap saves) · Vitamin D: one tap logs
 ```
-Only one sheet is open at a time (`TodayView.swift:140-157`). Live Activity and reminder taps deep-link to Today for that baby.
+Only one sheet is open at a time (`TodayView.swift:140-157`). Live Activity and reminder taps deep-link to Today for that baby; a baby monitor notification opens MonitorSheet.
 
 ## 5. Voice and tone
 

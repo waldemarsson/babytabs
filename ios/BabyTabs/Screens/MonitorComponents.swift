@@ -110,9 +110,13 @@ struct MonitorBanner: View {
         // `RootView` says that one, wherever the app ends up.
         if let parent = monitor.parent, !monitor.lostHousehold {
             let condition = parent.condition
+            let reason: ParentStation.EndReason? = if case .ended(let reason) = parent.state { reason } else { nil }
             banner(
-                symbol: "headphones", title: Text("Monitoring \(parent.station.babyName)'s room"),
-                detail: format.monitorBanner(condition, battery: parent.station.battery, muted: parent.isMuted),
+                symbol: "headphones",
+                title: reason.map { Text(verbatim: format.monitorEndTitle($0)) }
+                    ?? Text("Monitoring \(parent.station.babyName)'s room"),
+                detail: reason.map(format.monitorEndReason)
+                    ?? format.monitorBanner(condition, battery: parent.station.battery, muted: parent.isMuted),
                 warning: parent.hasLowVolume && condition != .ended,
                 pill: format.monitorPill(condition, muted: parent.isMuted),
                 pillTint: condition.isListening ? (parent.isMuted ? palette.warning : palette.sage) : palette.danger)
@@ -141,7 +145,7 @@ struct MonitorBanner: View {
                         .font(Theme.Fonts.rowTime)
                         .foregroundStyle(palette.textSecondary)
                     if warning {
-                        Text("The volume is low, so you may not hear it.")
+                        Text("The volume is low. You may not hear the room.")
                             .font(Theme.Fonts.rowTime)
                             .foregroundStyle(palette.warning)
                     }

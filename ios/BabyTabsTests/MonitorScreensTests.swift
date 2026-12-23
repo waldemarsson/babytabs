@@ -105,7 +105,8 @@ final class MonitorScreensTests {
         let battery = MonitorBattery(percent: 84, isCharging: false)
         #expect(
             en.monitorBanner(.quiet, battery: battery, muted: false) == "Quiet · Nursery 84% · Auto-alerts on sound")
-        #expect(sv.monitorBanner(.quiet, battery: battery, muted: false) == "Tyst · Barnrummet 84 % · Hörs vid ljud")
+        #expect(
+            sv.monitorBanner(.quiet, battery: battery, muted: false) == "Tyst · Barnrummet 84\u{a0}% · Hörs vid ljud")
         #expect(
             en.monitorBanner(.live, battery: battery, muted: true) == "Sound in the room · Nursery 84% · Alerts muted")
         #expect(
@@ -123,12 +124,15 @@ final class MonitorScreensTests {
     @Test func sheetCopy() throws {
         let battery = MonitorBattery(percent: 84, isCharging: false)
         #expect(en.monitorConnection(.quiet, battery: battery) == "Connected · nursery battery 84%")
-        #expect(sv.monitorConnection(.lost, battery: battery) == "Försöker ansluta igen · batteri i barnrummet 84 %")
+        #expect(
+            sv.monitorConnection(.lost, battery: battery) == "Försöker ansluta igen · batteri i barnrummet 84\u{a0}%")
         #expect(en.monitorConnection(.ended, battery: battery) == "Not connected")
         #expect(en.monitorHeadline(.quiet) == "Quiet · Waiting for sound")
         #expect(sv.monitorHeadline(.lost) == "Ingen kontakt med babystationen")
+        #expect(en.monitorEndTitle(.busy) == "The baby station is in use")
+        #expect(sv.monitorEndTitle(.stopped) == "Babyvakten är avslutad")
         #expect(en.stationReady(status()) == "Elsa's room ready · 84% battery")
-        #expect(sv.stationReady(status()) == "Elsas rum är redo · 84 % batteri")
+        #expect(sv.stationReady(status()) == "Elsas rum är redo · 84\u{a0}% batteri")
         #expect(en.stationReady(status(nil)) == "Elsa's room ready")
         #expect(en.stationRoom(isLoud: false, sensitivity: .medium) == "Quiet · Medium sensitivity")
         #expect(en.stationBattery(battery) == "84% · Plug in for overnight")

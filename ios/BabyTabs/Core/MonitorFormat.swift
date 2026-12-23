@@ -104,7 +104,6 @@ nonisolated extension TodayFormat {
 
     /// Today's banner: "Quiet · Nursery 84% · Auto-alerts on sound".
     func monitorBanner(_ condition: MonitorCondition, battery: MonitorBattery, muted: Bool) -> String {
-        guard condition != .ended else { return t("Tap to see why") }
         var parts = [monitorStatus(condition)]
         if let battery = nurseryBattery(battery) { parts.append(battery) }
         if muted {
@@ -115,22 +114,25 @@ nonisolated extension TodayFormat {
         return parts.joined(separator: " · ")
     }
 
-    /// The banner's pill; `nil` while connecting.
+    /// The banner's pill; `nil` when the words say it all.
     func monitorPill(_ condition: MonitorCondition, muted: Bool) -> String? {
         switch condition {
-        case .ended: t("Ended")
         case .lost: t("Lost")
         case .paused, .microphonePaused: t("Paused")
-        case .connecting: nil
+        case .connecting, .ended: nil
         case .listeningNow: t("Live")
         case .live, .quiet: muted ? t("Muted") : condition == .live ? t("Live") : t("On")
         }
     }
 
+    func monitorEndTitle(_ reason: ParentStation.EndReason) -> String {
+        if case .busy = reason { t("The baby station is in use") } else { t("The baby monitor has ended") }
+    }
+
     func monitorEndReason(_ reason: ParentStation.EndReason) -> String {
         switch reason {
         case .stopped: t("The baby station was turned off.")
-        case .busy: t("Another iPhone is already listening to this baby station. Stop it there first.")
+        case .busy: t("Another iPhone is already listening. Stop it there first.")
         case .household: t("The household or baby it was monitoring is no longer on this iPhone.")
         }
     }

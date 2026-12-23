@@ -712,7 +712,7 @@
         "sv": {
           "stringUnit": {
             "state": "translated",
-            "value": "%lld %% batteri"
+            "value": "%lld %% batteri"
           }
         }
       }
@@ -1405,18 +1405,18 @@
         }
       }
     },
-    "Another iPhone is already listening to this baby station. Stop it there first.": {
+    "Another iPhone is already listening. Stop it there first.": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Another iPhone is already listening to this baby station. Stop it there first."
+            "value": "Another iPhone is already listening. Stop it there first."
           }
         },
         "sv": {
           "stringUnit": {
             "state": "translated",
-            "value": "En annan iPhone lyssnar redan på den här babystationen. Avsluta där först."
+            "value": "En annan iPhone lyssnar redan. Avsluta där först."
           }
         }
       }
@@ -3129,22 +3129,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Sluttid"
-          }
-        }
-      }
-    },
-    "Ended": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Ended"
-          }
-        },
-        "sv": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Avslutad"
           }
         }
       }
@@ -5432,7 +5416,7 @@
         "sv": {
           "stringUnit": {
             "state": "translated",
-            "value": "Barnrummet %lld %%"
+            "value": "Barnrummet %lld %%"
           }
         }
       }
@@ -5448,7 +5432,7 @@
         "sv": {
           "stringUnit": {
             "state": "translated",
-            "value": "Barnrummet %lld %%, laddar"
+            "value": "Barnrummet %lld %%, laddar"
           }
         }
       }
@@ -7229,22 +7213,6 @@
         }
       }
     },
-    "Tap to see why": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Tap to see why"
-          }
-        },
-        "sv": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Tryck för att se varför"
-          }
-        }
-      }
-    },
     "Tap to switch": {
       "localizations": {
         "en": {
@@ -7337,6 +7305,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "Babystationen har en annan version av BabyTabs. Uppdatera BabyTabs på båda telefonerna."
+          }
+        }
+      }
+    },
+    "The baby station is in use": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The baby station is in use"
+          }
+        },
+        "sv": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Babystationen används redan"
           }
         }
       }
@@ -7501,18 +7485,18 @@
         }
       }
     },
-    "The volume is low, so you may not hear it.": {
+    "The volume is low. You may not hear the room.": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The volume is low, so you may not hear it."
+            "value": "The volume is low. You may not hear the room."
           }
         },
         "sv": {
           "stringUnit": {
             "state": "translated",
-            "value": "Volymen är låg, så du kanske inte hör den."
+            "value": "Volymen är låg. Du kanske inte hör rummet."
           }
         }
       }
@@ -11528,7 +11512,7 @@
         "sv": {
           "stringUnit": {
             "state": "translated",
-            "value": "batteri i barnrummet %lld %%"
+            "value": "batteri i barnrummet %lld %%"
           }
         }
       }
@@ -11544,7 +11528,7 @@
         "sv": {
           "stringUnit": {
             "state": "translated",
-            "value": "batteri i barnrummet %lld %%, laddar"
+            "value": "batteri i barnrummet %lld %%, laddar"
           }
         }
       }
