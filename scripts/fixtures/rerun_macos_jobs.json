@@ -1,0 +1,1184 @@
+{
+ "never_acquired_1": {
+  "run": {
+   "id": 51345282567,
+   "name": "CI",
+   "path": ".github/workflows/ci.yml",
+   "run_number": 247,
+   "event": "pull_request",
+   "status": "completed",
+   "conclusion": "failure",
+   "run_attempt": 1,
+   "head_branch": "agent/builder/0d2294855421",
+   "head_sha": "5722d1fd3e85aa0b187da4e45425ced75f8a7707",
+   "html_url": "https://github.com/waldemarsson/babytabs/actions/runs/51345282567",
+   "head_repository": {
+    "full_name": "waldemarsson/babytabs",
+    "owner": {
+     "login": "waldemarsson"
+    }
+   }
+  },
+  "jobs": [
+   {
+    "id": 158626634468,
+    "name": "ios-changes",
+    "run_attempt": 1,
+    "conclusion": "success",
+    "completed_at": "2026-12-23T13:35:20Z",
+    "labels": [
+     "ubuntu-latest"
+    ],
+    "steps": [
+     {
+      "name": "Set up job",
+      "conclusion": "success"
+     },
+     {
+      "name": "Checkout",
+      "conclusion": "success"
+     },
+     {
+      "name": "Detect iOS changes",
+      "conclusion": "success"
+     },
+     {
+      "name": "Post Checkout",
+      "conclusion": "success"
+     },
+     {
+      "name": "Complete job",
+      "conclusion": "success"
+     }
+    ]
+   },
+   {
+    "id": 158626763430,
+    "name": "ios",
+    "run_attempt": 1,
+    "conclusion": "cancelled",
+    "completed_at": "2026-12-23T13:50:21Z",
+    "labels": [
+     "xcode-27"
+    ],
+    "steps": []
+   }
+  ],
+  "annotations": {
+   "158626634468": [],
+   "158626763430": [
+    {
+     "annotation_level": "failure",
+     "message": "The job was not acquired by Runner of type hosted even after multiple attempts"
+    }
+   ]
+  }
+ },
+ "never_acquired_2": {
+  "run": {
+   "id": 51345282567,
+   "name": "CI",
+   "path": ".github/workflows/ci.yml",
+   "run_number": 247,
+   "event": "pull_request",
+   "status": "completed",
+   "conclusion": "failure",
+   "run_attempt": 2,
+   "head_branch": "agent/builder/0d2294855421",
+   "head_sha": "5722d1fd3e85aa0b187da4e45425ced75f8a7707",
+   "html_url": "https://github.com/waldemarsson/babytabs/actions/runs/51345282567",
+   "head_repository": {
+    "full_name": "waldemarsson/babytabs",
+    "owner": {
+     "login": "waldemarsson"
+    }
+   }
+  },
+  "jobs": [
+   {
+    "id": 158637840721,
+    "name": "ios",
+    "run_attempt": 2,
+    "conclusion": "cancelled",
+    "completed_at": "2026-12-23T14:06:30Z",
+    "labels": [
+     "xcode-27"
+    ],
+    "steps": []
+   },
+   {
+    "id": 158637958852,
+    "name": "ios-changes",
+    "run_attempt": 2,
+    "conclusion": "success",
+    "completed_at": "2026-12-23T13:35:20Z",
+    "labels": [
+     "ubuntu-latest"
+    ],
+    "steps": [
+     {
+      "name": "Set up job",
+      "conclusion": "success"
+     },
+     {
+      "name": "Checkout",
+      "conclusion": "success"
+     },
+     {
+      "name": "Detect iOS changes",
+      "conclusion": "success"
+     },
+     {
+      "name": "Post Checkout",
+      "conclusion": "success"
+     },
+     {
+      "name": "Complete job",
+      "conclusion": "success"
+     }
+    ]
+   }
+  ],
+  "annotations": {
+   "158637840721": [
+    {
+     "annotation_level": "failure",
+     "message": "The job was not acquired by Runner of type hosted even after multiple attempts"
+    }
+   ],
+   "158637958852": []
+  }
+ },
+ "never_acquired_other_pr": {
+  "run": {
+   "id": 51292931043,
+   "name": "CI",
+   "path": ".github/workflows/ci.yml",
+   "run_number": 246,
+   "event": "pull_request",
+   "status": "completed",
+   "conclusion": "failure",
+   "run_attempt": 1,
+   "head_branch": "agent/chores/4ba3b0422d78",
+   "head_sha": "b1b7e352870bde38dd1e67f9d57542142b12afc7",
+   "html_url": "https://github.com/waldemarsson/babytabs/actions/runs/51292931043",
+   "head_repository": {
+    "full_name": "waldemarsson/babytabs",
+    "owner": {
+     "login": "waldemarsson"
+    }
+   }
+  },
+  "jobs": [
+   {
+    "id": 158448471039,
+    "name": "ios-changes",
+    "run_attempt": 1,
+    "conclusion": "success",
+    "completed_at": "2026-12-23T09:02:00Z",
+    "labels": [
+     "ubuntu-latest"
+    ],
+    "steps": [
+     {
+      "name": "Set up job",
+      "conclusion": "success"
+     },
+     {
+      "name": "Checkout",
+      "conclusion": "success"
+     },
+     {
+      "name": "Detect iOS changes",
+      "conclusion": "success"
+     },
+     {
+      "name": "Post Checkout",
+      "conclusion": "success"
+     },
+     {
+      "name": "Complete job",
+      "conclusion": "success"
+     }
+    ]
+   },
+   {
+    "id": 158448613591,
+    "name": "ios",
+    "run_attempt": 1,
+    "conclusion": "cancelled",
+    "completed_at": "2026-12-23T09:21:28Z",
+    "labels": [
+     "xcode-27"
+    ],
+    "steps": []
+   }
+  ],
+  "annotations": {
+   "158448471039": [],
+   "158448613591": [
+    {
+     "annotation_level": "failure",
+     "message": "The job was not acquired by Runner of type hosted even after multiple attempts"
+    }
+   ]
+  }
+ },
+ "job_timeout": {
+  "run": {
+   "id": 49551498494,
+   "name": "CI",
+   "path": ".github/workflows/ci.yml",
+   "run_number": 226,
+   "event": "pull_request",
+   "status": "completed",
+   "conclusion": "cancelled",
+   "run_attempt": 4,
+   "head_branch": "agent/builder/4fb8964f0718",
+   "head_sha": "27acb2261afb5ac4bced5aca74315946121a9482",
+   "html_url": "https://github.com/waldemarsson/babytabs/actions/runs/49551498494",
+   "head_repository": {
+    "full_name": "waldemarsson/babytabs",
+    "owner": {
+     "login": "waldemarsson"
+    }
+   }
+  },
+  "jobs": [
+   {
+    "id": 152805894650,
+    "name": "ios",
+    "run_attempt": 4,
+    "conclusion": "cancelled",
+    "completed_at": "2026-12-15T19:13:19Z",
+    "labels": [
+     "xcode-27"
+    ],
+    "steps": [
+     {
+      "name": "Set up job",
+      "conclusion": "success"
+     },
+     {
+      "name": "Checkout",
+      "conclusion": "success"
+     },
+     {
+      "name": "Select Xcode",
+      "conclusion": "success"
+     },
+     {
+      "name": "Lint Swift formatting",
+      "conclusion": "success"
+     },
+     {
+      "name": "Run BabyTabsCore tests",
+      "conclusion": "success"
+     },
+     {
+      "name": "Build, then boot the simulator",
+      "conclusion": "success"
+     },
+     {
+      "name": "Run tests",
+      "conclusion": "cancelled"
+     },
+     {
+      "name": "Upload test results",
+      "conclusion": "skipped"
+     },
+     {
+      "name": "Shut down the simulator",
+      "conclusion": "success"
+     },
+     {
+      "name": "Post Checkout",
+      "conclusion": "success"
+     },
+     {
+      "name": "Complete job",
+      "conclusion": "success"
+     }
+    ]
+   },
+   {
+    "id": 152805897220,
+    "name": "ios-changes",
+    "run_attempt": 4,
+    "conclusion": "success",
+    "completed_at": "2026-12-15T13:30:15Z",
+    "labels": [
+     "ubuntu-latest"
+    ],
+    "steps": [
+     {
+      "name": "Set up job",
+      "conclusion": "success"
+     },
+     {
+      "name": "Checkout",
+      "conclusion": "success"
+     },
+     {
+      "name": "Detect iOS changes",
+      "conclusion": "success"
+     },
+     {
+      "name": "Post Checkout",
+      "conclusion": "success"
+     },
+     {
+      "name": "Complete job",
+      "conclusion": "success"
+     }
+    ]
+   },
+   {
+    "id": 152805898135,
+    "name": "backend",
+    "run_attempt": 4,
+    "conclusion": "success",
+    "completed_at": "2026-12-15T13:32:13Z",
+    "labels": [
+     "ubuntu-latest"
+    ],
+    "steps": [
+     {
+      "name": "Set up job",
+      "conclusion": "success"
+     },
+     {
+      "name": "Checkout",
+      "conclusion": "success"
+     },
+     {
+      "name": "Setup .NET",
+      "conclusion": "success"
+     },
+     {
+      "name": "Setup Node",
+      "conclusion": "success"
+     },
+     {
+      "name": "Install frontend dependencies",
+      "conclusion": "success"
+     },
+     {
+      "name": "Build frontend into wwwroot",
+      "conclusion": "success"
+     },
+     {
+      "name": "Restore backend",
+      "conclusion": "success"
+     },
+     {
+      "name": "Run backend tests",
+      "conclusion": "success"
+     },
+     {
+      "name": "Check backend packages for advisories",
+      "conclusion": "success"
+     },
+     {
+      "name": "Post Setup Node",
+      "conclusion": "success"
+     },
+     {
+      "name": "Post Setup .NET",
+      "conclusion": "success"
+     },
+     {
+      "name": "Post Checkout",
+      "conclusion": "success"
+     },
+     {
+      "name": "Complete job",
+      "conclusion": "success"
+     }
+    ]
+   },
+   {
+    "id": 152805977960,
+    "name": "frontend",
+    "run_attempt": 4,
+    "conclusion": "success",
+    "completed_at": "2026-12-15T13:32:01Z",
+    "labels": [
+     "ubuntu-latest"
+    ],
+    "steps": [
+     {
+      "name": "Set up job",
+      "conclusion": "success"
+     },
+     {
+      "name": "Checkout",
+      "conclusion": "success"
+     },
+     {
+      "name": "Setup Node",
+      "conclusion": "success"
+     },
+     {
+      "name": "Install frontend dependencies",
+      "conclusion": "success"
+     },
+     {
+      "name": "Install Playwright Chromium",
+      "conclusion": "success"
+     },
+     {
+      "name": "Lint frontend",
+      "conclusion": "success"
+     },
+     {
+      "name": "Check frontend formatting",
+      "conclusion": "success"
+     },
+     {
+      "name": "Type-check frontend",
+      "conclusion": "success"
+     },
+     {
+      "name": "Run frontend tests",
+      "conclusion": "success"
+     },
+     {
+      "name": "Build frontend",
+      "conclusion": "success"
+     },
+     {
+      "name": "Post Setup Node",
+      "conclusion": "success"
+     },
+     {
+      "name": "Post Checkout",
+      "conclusion": "success"
+     },
+     {
+      "name": "Complete job",
+      "conclusion": "success"
+     }
+    ]
+   }
+  ],
+  "annotations": {
+   "152805894650": [
+    {
+     "annotation_level": "failure",
+     "message": "The job has exceeded the maximum execution time of 30m0s"
+    },
+    {
+     "annotation_level": "failure",
+     "message": "The operation was canceled."
+    }
+   ],
+   "152805897220": [],
+   "152805898135": [],
+   "152805977960": []
+  }
+ },
+ "test_failure": {
+  "run": {
+   "id": 51288982445,
+   "name": "CI",
+   "path": ".github/workflows/ci.yml",
+   "run_number": 245,
+   "event": "pull_request",
+   "status": "completed",
+   "conclusion": "failure",
+   "run_attempt": 3,
+   "head_branch": "agent/builder/0d2294855421",
+   "head_sha": "60a19a03bdf6b0d2fb83208c5102abf62b263e66",
+   "html_url": "https://github.com/waldemarsson/babytabs/actions/runs/51288982445",
+   "head_repository": {
+    "full_name": "waldemarsson/babytabs",
+    "owner": {
+     "login": "waldemarsson"
+    }
+   }
+  },
+  "jobs": [
+   {
+    "id": 158466610665,
+    "name": "ios",
+    "run_attempt": 3,
+    "conclusion": "failure",
+    "completed_at": "2026-12-23T10:02:07Z",
+    "labels": [
+     "xcode-27"
+    ],
+    "steps": [
+     {
+      "name": "Set up job",
+      "conclusion": "success"
+     },
+     {
+      "name": "Checkout",
+      "conclusion": "success"
+     },
+     {
+      "name": "Select Xcode",
+      "conclusion": "success"
+     },
+     {
+      "name": "Lint Swift formatting",
+      "conclusion": "success"
+     },
+     {
+      "name": "Run BabyTabsCore tests",
+      "conclusion": "success"
+     },
+     {
+      "name": "Build, then boot the simulator",
+      "conclusion": "success"
+     },
+     {
+      "name": "Run tests",
+      "conclusion": "failure"
+     },
+     {
+      "name": "Upload test results",
+      "conclusion": "success"
+     },
+     {
+      "name": "Shut down the simulator",
+      "conclusion": "success"
+     },
+     {
+      "name": "Post Checkout",
+      "conclusion": "success"
+     },
+     {
+      "name": "Complete job",
+      "conclusion": "success"
+     }
+    ]
+   },
+   {
+    "id": 158466612182,
+    "name": "ios-changes",
+    "run_attempt": 3,
+    "conclusion": "success",
+    "completed_at": "2026-12-23T08:40:49Z",
+    "labels": [
+     "ubuntu-latest"
+    ],
+    "steps": [
+     {
+      "name": "Set up job",
+      "conclusion": "success"
+     },
+     {
+      "name": "Checkout",
+      "conclusion": "success"
+     },
+     {
+      "name": "Detect iOS changes",
+      "conclusion": "success"
+     },
+     {
+      "name": "Post Checkout",
+      "conclusion": "success"
+     },
+     {
+      "name": "Complete job",
+      "conclusion": "success"
+     }
+    ]
+   }
+  ],
+  "annotations": {
+   "158466610665": [
+    {
+     "annotation_level": "failure",
+     "message": "Process completed with exit code 65."
+    }
+   ],
+   "158466612182": []
+  }
+ },
+ "superseded_waiting": {
+  "run": {
+   "id": 49305239706,
+   "name": "CI",
+   "path": ".github/workflows/ci.yml",
+   "run_number": 223,
+   "event": "pull_request",
+   "status": "completed",
+   "conclusion": "cancelled",
+   "run_attempt": 1,
+   "head_branch": "agent/builder/f4f979b93368",
+   "head_sha": "68f1cc6a57470b82c6b9ad9a9b8cb6c23b7e9ebc",
+   "html_url": "https://github.com/waldemarsson/babytabs/actions/runs/49305239706",
+   "head_repository": {
+    "full_name": "waldemarsson/babytabs",
+    "owner": {
+     "login": "waldemarsson"
+    }
+   }
+  },
+  "jobs": [
+   {
+    "id": 151707816286,
+    "name": "frontend",
+    "run_attempt": 1,
+    "conclusion": "success",
+    "completed_at": "2026-12-14T14:10:52Z",
+    "labels": [
+     "ubuntu-latest"
+    ],
+    "steps": [
+     {
+      "name": "Set up job",
+      "conclusion": "success"
+     },
+     {
+      "name": "Checkout",
+      "conclusion": "success"
+     },
+     {
+      "name": "Setup Node",
+      "conclusion": "success"
+     },
+     {
+      "name": "Install frontend dependencies",
+      "conclusion": "success"
+     },
+     {
+      "name": "Install Playwright Chromium",
+      "conclusion": "success"
+     },
+     {
+      "name": "Lint frontend",
+      "conclusion": "success"
+     },
+     {
+      "name": "Check frontend formatting",
+      "conclusion": "success"
+     },
+     {
+      "name": "Type-check frontend",
+      "conclusion": "success"
+     },
+     {
+      "name": "Run frontend tests",
+      "conclusion": "success"
+     },
+     {
+      "name": "Build frontend",
+      "conclusion": "success"
+     },
+     {
+      "name": "Post Setup Node",
+      "conclusion": "success"
+     },
+     {
+      "name": "Post Checkout",
+      "conclusion": "success"
+     },
+     {
+      "name": "Complete job",
+      "conclusion": "success"
+     }
+    ]
+   },
+   {
+    "id": 151707816910,
+    "name": "backend",
+    "run_attempt": 1,
+    "conclusion": "success",
+    "completed_at": "2026-12-14T14:11:11Z",
+    "labels": [
+     "ubuntu-latest"
+    ],
+    "steps": [
+     {
+      "name": "Set up job",
+      "conclusion": "success"
+     },
+     {
+      "name": "Checkout",
+      "conclusion": "success"
+     },
+     {
+      "name": "Setup .NET",
+      "conclusion": "success"
+     },
+     {
+      "name": "Setup Node",
+      "conclusion": "success"
+     },
+     {
+      "name": "Install frontend dependencies",
+      "conclusion": "success"
+     },
+     {
+      "name": "Build frontend into wwwroot",
+      "conclusion": "success"
+     },
+     {
+      "name": "Restore backend",
+      "conclusion": "success"
+     },
+     {
+      "name": "Run backend tests",
+      "conclusion": "success"
+     },
+     {
+      "name": "Check backend packages for advisories",
+      "conclusion": "success"
+     },
+     {
+      "name": "Post Setup Node",
+      "conclusion": "success"
+     },
+     {
+      "name": "Post Setup .NET",
+      "conclusion": "success"
+     },
+     {
+      "name": "Post Checkout",
+      "conclusion": "success"
+     },
+     {
+      "name": "Complete job",
+      "conclusion": "success"
+     }
+    ]
+   },
+   {
+    "id": 151707817698,
+    "name": "ios-changes",
+    "run_attempt": 1,
+    "conclusion": "success",
+    "completed_at": "2026-12-14T14:09:08Z",
+    "labels": [
+     "ubuntu-latest"
+    ],
+    "steps": [
+     {
+      "name": "Set up job",
+      "conclusion": "success"
+     },
+     {
+      "name": "Checkout",
+      "conclusion": "success"
+     },
+     {
+      "name": "Detect iOS changes",
+      "conclusion": "success"
+     },
+     {
+      "name": "Post Checkout",
+      "conclusion": "success"
+     },
+     {
+      "name": "Complete job",
+      "conclusion": "success"
+     }
+    ]
+   },
+   {
+    "id": 151707900387,
+    "name": "ios",
+    "run_attempt": 1,
+    "conclusion": "cancelled",
+    "completed_at": "2026-12-14T14:14:16Z",
+    "labels": [
+     "xcode-27"
+    ],
+    "steps": []
+   }
+  ],
+  "annotations": {
+   "151707816286": [],
+   "151707816910": [],
+   "151707817698": [],
+   "151707900387": [
+    {
+     "annotation_level": "failure",
+     "message": "Canceling since a higher priority waiting request for ios-111 exists"
+    }
+   ]
+  }
+ },
+ "superseded_running": {
+  "run": {
+   "id": 50613978552,
+   "name": "CI",
+   "path": ".github/workflows/ci.yml",
+   "run_number": 232,
+   "event": "pull_request",
+   "status": "completed",
+   "conclusion": "cancelled",
+   "run_attempt": 1,
+   "head_branch": "agent/builder/f4f7b5f22222",
+   "head_sha": "0205a5666d51dd8c67fec23b6b066583fcce8827",
+   "html_url": "https://github.com/waldemarsson/babytabs/actions/runs/50613978552",
+   "head_repository": {
+    "full_name": "waldemarsson/babytabs",
+    "owner": {
+     "login": "waldemarsson"
+    }
+   }
+  },
+  "jobs": [
+   {
+    "id": 156176450853,
+    "name": "ios-changes",
+    "run_attempt": 1,
+    "conclusion": "success",
+    "completed_at": "2026-12-20T10:34:11Z",
+    "labels": [
+     "ubuntu-latest"
+    ],
+    "steps": [
+     {
+      "name": "Set up job",
+      "conclusion": "success"
+     },
+     {
+      "name": "Checkout",
+      "conclusion": "success"
+     },
+     {
+      "name": "Detect iOS changes",
+      "conclusion": "success"
+     },
+     {
+      "name": "Post Checkout",
+      "conclusion": "success"
+     },
+     {
+      "name": "Complete job",
+      "conclusion": "success"
+     }
+    ]
+   },
+   {
+    "id": 156176512072,
+    "name": "ios",
+    "run_attempt": 1,
+    "conclusion": "cancelled",
+    "completed_at": "2026-12-20T10:52:53Z",
+    "labels": [
+     "xcode-27"
+    ],
+    "steps": [
+     {
+      "name": "Set up job",
+      "conclusion": "success"
+     },
+     {
+      "name": "Checkout",
+      "conclusion": "success"
+     },
+     {
+      "name": "Select Xcode",
+      "conclusion": "success"
+     },
+     {
+      "name": "Lint Swift formatting",
+      "conclusion": "success"
+     },
+     {
+      "name": "Run BabyTabsCore tests",
+      "conclusion": "success"
+     },
+     {
+      "name": "Build, then boot the simulator",
+      "conclusion": "success"
+     },
+     {
+      "name": "Run tests",
+      "conclusion": "cancelled"
+     },
+     {
+      "name": "Upload test results",
+      "conclusion": "skipped"
+     },
+     {
+      "name": "Shut down the simulator",
+      "conclusion": "success"
+     },
+     {
+      "name": "Post Checkout",
+      "conclusion": "success"
+     },
+     {
+      "name": "Complete job",
+      "conclusion": "success"
+     }
+    ]
+   }
+  ],
+  "annotations": {
+   "156176450853": [],
+   "156176512072": [
+    {
+     "annotation_level": "failure",
+     "message": "Canceling since a higher priority waiting request for ios-118 exists"
+    },
+    {
+     "annotation_level": "failure",
+     "message": "The operation was canceled."
+    }
+   ]
+  }
+ },
+ "cancelled_by_hand": {
+  "run": {
+   "id": 49625535921,
+   "name": "CI",
+   "path": ".github/workflows/ci.yml",
+   "run_number": 227,
+   "event": "pull_request",
+   "status": "completed",
+   "conclusion": "cancelled",
+   "run_attempt": 1,
+   "head_branch": "agent/chores/057519e7ffc3",
+   "head_sha": "166a7ac6e53597433d226e6c6cb4ce07b1fd81d0",
+   "html_url": "https://github.com/waldemarsson/babytabs/actions/runs/49625535921",
+   "head_repository": {
+    "full_name": "waldemarsson/babytabs",
+    "owner": {
+     "login": "waldemarsson"
+    }
+   }
+  },
+  "jobs": [
+   {
+    "id": 152832169525,
+    "name": "frontend",
+    "run_attempt": 1,
+    "conclusion": "success",
+    "completed_at": "2026-12-15T19:20:34Z",
+    "labels": [
+     "ubuntu-latest"
+    ],
+    "steps": [
+     {
+      "name": "Set up job",
+      "conclusion": "success"
+     },
+     {
+      "name": "Checkout",
+      "conclusion": "success"
+     },
+     {
+      "name": "Setup Node",
+      "conclusion": "success"
+     },
+     {
+      "name": "Install frontend dependencies",
+      "conclusion": "success"
+     },
+     {
+      "name": "Install Playwright Chromium",
+      "conclusion": "success"
+     },
+     {
+      "name": "Lint frontend",
+      "conclusion": "success"
+     },
+     {
+      "name": "Check frontend formatting",
+      "conclusion": "success"
+     },
+     {
+      "name": "Type-check frontend",
+      "conclusion": "success"
+     },
+     {
+      "name": "Run frontend tests",
+      "conclusion": "success"
+     },
+     {
+      "name": "Build frontend",
+      "conclusion": "success"
+     },
+     {
+      "name": "Post Setup Node",
+      "conclusion": "success"
+     },
+     {
+      "name": "Post Checkout",
+      "conclusion": "success"
+     },
+     {
+      "name": "Complete job",
+      "conclusion": "success"
+     }
+    ]
+   },
+   {
+    "id": 152832170131,
+    "name": "backend",
+    "run_attempt": 1,
+    "conclusion": "success",
+    "completed_at": "2026-12-15T19:20:46Z",
+    "labels": [
+     "ubuntu-latest"
+    ],
+    "steps": [
+     {
+      "name": "Set up job",
+      "conclusion": "success"
+     },
+     {
+      "name": "Checkout",
+      "conclusion": "success"
+     },
+     {
+      "name": "Setup .NET",
+      "conclusion": "success"
+     },
+     {
+      "name": "Setup Node",
+      "conclusion": "success"
+     },
+     {
+      "name": "Install frontend dependencies",
+      "conclusion": "success"
+     },
+     {
+      "name": "Build frontend into wwwroot",
+      "conclusion": "success"
+     },
+     {
+      "name": "Restore backend",
+      "conclusion": "success"
+     },
+     {
+      "name": "Run backend tests",
+      "conclusion": "success"
+     },
+     {
+      "name": "Check backend packages for advisories",
+      "conclusion": "success"
+     },
+     {
+      "name": "Post Setup Node",
+      "conclusion": "success"
+     },
+     {
+      "name": "Post Setup .NET",
+      "conclusion": "success"
+     },
+     {
+      "name": "Post Checkout",
+      "conclusion": "success"
+     },
+     {
+      "name": "Complete job",
+      "conclusion": "success"
+     }
+    ]
+   },
+   {
+    "id": 152832170132,
+    "name": "ios-changes",
+    "run_attempt": 1,
+    "conclusion": "success",
+    "completed_at": "2026-12-15T19:18:26Z",
+    "labels": [
+     "ubuntu-latest"
+    ],
+    "steps": [
+     {
+      "name": "Set up job",
+      "conclusion": "success"
+     },
+     {
+      "name": "Checkout",
+      "conclusion": "success"
+     },
+     {
+      "name": "Detect iOS changes",
+      "conclusion": "success"
+     },
+     {
+      "name": "Post Checkout",
+      "conclusion": "success"
+     },
+     {
+      "name": "Complete job",
+      "conclusion": "success"
+     }
+    ]
+   },
+   {
+    "id": 152832260255,
+    "name": "ios",
+    "run_attempt": 1,
+    "conclusion": "cancelled",
+    "completed_at": "2026-12-15T19:28:14Z",
+    "labels": [
+     "xcode-27"
+    ],
+    "steps": [
+     {
+      "name": "Set up job",
+      "conclusion": "success"
+     },
+     {
+      "name": "Checkout",
+      "conclusion": "success"
+     },
+     {
+      "name": "Select Xcode",
+      "conclusion": "success"
+     },
+     {
+      "name": "Lint Swift formatting",
+      "conclusion": "success"
+     },
+     {
+      "name": "Run BabyTabsCore tests",
+      "conclusion": "success"
+     },
+     {
+      "name": "Build, then boot the simulator",
+      "conclusion": "cancelled"
+     },
+     {
+      "name": "Run tests",
+      "conclusion": "skipped"
+     },
+     {
+      "name": "Upload test results",
+      "conclusion": "skipped"
+     },
+     {
+      "name": "Shut down the simulator",
+      "conclusion": "success"
+     },
+     {
+      "name": "Post Checkout",
+      "conclusion": "success"
+     },
+     {
+      "name": "Complete job",
+      "conclusion": "success"
+     }
+    ]
+   }
+  ],
+  "annotations": {
+   "152832169525": [],
+   "152832170131": [],
+   "152832170132": [],
+   "152832260255": [
+    {
+     "annotation_level": "failure",
+     "message": "The run was canceled by @waldemarsson."
+    },
+    {
+     "annotation_level": "failure",
+     "message": "The operation was canceled."
+    }
+   ]
+  }
+ }
+}
