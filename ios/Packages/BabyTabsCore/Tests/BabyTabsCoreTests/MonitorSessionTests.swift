@@ -8,7 +8,7 @@ import Testing
     private static func status(_ percent: Int? = 80, charging: Bool = false, paused: Bool = false) -> MonitorMessage {
         .status(
             MonitorStationStatus(
-                babyName: "Elsa", battery: MonitorBattery(percent: percent, isCharging: charging),
+                babyId: UUID(), babyName: "Elsa", battery: MonitorBattery(percent: percent, isCharging: charging),
                 isMicrophonePaused: paused))
     }
 

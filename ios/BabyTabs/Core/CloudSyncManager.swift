@@ -118,7 +118,7 @@ final class CloudSyncManager: CloudSyncTransportDelegate {
                     try await transports[scope]?.fetchChanges()
                 } catch {
                     Self.log.error(
-                        "Sync \(scope.rawValue, privacy: .public) failed: \(error.localizedDescription, privacy: .public)"
+                        "Sync \(scope.rawValue, privacy: .public) failed: \(Self.diagnostics(for: error), privacy: .public)"
                     )
                 }
             }
@@ -295,7 +295,7 @@ final class CloudSyncManager: CloudSyncTransportDelegate {
             default:
                 // Permanent: retrying would fail the same way forever.
                 Self.log.error(
-                    "Save \(id.recordName, privacy: .public) failed, dropped: \(error.localizedDescription, privacy: .public)"
+                    "Save \(id.recordName, privacy: .private) failed, dropped: \(Self.diagnostics(for: error), privacy: .public)"
                 )
             }
         }
@@ -375,7 +375,7 @@ final class CloudSyncManager: CloudSyncTransportDelegate {
             try CloudRecordMapper.apply(record, scope: scope, to: store.context, events: events)
         } catch {
             Self.log.error(
-                "Apply \(record.recordID.recordName, privacy: .public) failed: \(error.localizedDescription, privacy: .public)"
+                "Apply \(record.recordID.recordName, privacy: .private) failed: \(error.localizedDescription, privacy: .public)"
             )
         }
     }
@@ -402,7 +402,7 @@ final class CloudSyncManager: CloudSyncTransportDelegate {
         do {
             try await transports[.shared]?.fetchChanges()
         } catch {
-            Self.log.error("Fetching the accepted share failed: \(error.localizedDescription, privacy: .public)")
+            Self.log.error("Fetching the accepted share failed: \(Self.diagnostics(for: error), privacy: .public)")
         }
         let households = (try? store.context.fetch(FetchDescriptor<StoredHousehold>())) ?? []
         guard
@@ -410,7 +410,7 @@ final class CloudSyncManager: CloudSyncTransportDelegate {
                 $0.zoneScope == CloudScope.shared.rawValue && $0.zoneName == zoneID.zoneName && $0.deletedAt == nil
             })
         else {
-            Self.log.error("Accepted share \(zoneID.zoneName, privacy: .public) has no household yet")
+            Self.log.error("Accepted share \(zoneID.zoneName, privacy: .private) has no household yet")
             return
         }
         let own = households.first { $0.zoneScope == CloudScope.private.rawValue && $0.deletedAt == nil }

@@ -35,16 +35,46 @@ struct BabyTabsApp: App {
                 let store = LocalStore(container: container, profile: profile, now: AppClock.now)
                 let sync = CloudSyncManager.isDisabled ? nil : CloudSyncManager.make(store: store)
                 // UI tests stay silent and skip the timer tick, so runners without audio hardware go idle.
+                let audioSession = SharedAudioSession()
                 let noise =
                     AppClock.isUITest
                     ? NoisePlayer(
                         backend: SilentNoiseAudioBackend(), profile: profile, now: AppClock.now, tickInterval: nil)
-                    : NoisePlayer(backend: AVAudioNoiseBackend(), profile: profile, now: AppClock.now)
+                    : NoisePlayer(
+                        backend: AVAudioNoiseBackend(session: audioSession), profile: profile, now: AppClock.now)
+                let notifications = SystemNotificationCenter()
+                let monitor = BabyMonitor(
+                    network: monitorNetwork(), audio: monitorAudio(audioSession), notifications: notifications,
+                    noise: noise, profile: profile, battery: monitorBattery())
                 return AppSession(
-                    store: store, profile: profile, sync: sync, notifications: SystemNotificationCenter(),
-                    noise: noise, liveActivity: liveActivityClient(), widgetReloader: WidgetKitReloader())
+                    store: store, profile: profile, sync: sync, notifications: notifications,
+                    noise: noise, monitor: monitor, liveActivity: liveActivityClient(),
+                    widgetReloader: WidgetKitReloader())
             }
         )
+    }
+
+    private static func monitorAudio(_ session: SharedAudioSession) -> any MonitorAudioBackend {
+        if AppClock.isUITest { return SilentMonitorAudioBackend() }
+        let audio = AVMonitorAudioBackend(session: session)
+        #if DEBUG
+        if MonitorLaunch.isRequested { return SyntheticMonitorAudioBackend(playback: audio) }
+        #endif
+        return audio
+    }
+
+    private static func monitorNetwork() -> any MonitorNetwork {
+        #if DEBUG
+        if let network = MonitorLaunch.network { return network }
+        #endif
+        return BonjourMonitorNetwork()
+    }
+
+    private static func monitorBattery() -> () -> MonitorBattery {
+        #if DEBUG
+        if let battery = MonitorLaunch.battery { return { battery } }
+        #endif
+        return BabyMonitor.deviceBattery
     }
 
     private static func liveActivityClient() -> any SleepLiveActivityClient {

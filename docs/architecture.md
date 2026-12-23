@@ -12,8 +12,8 @@ releases, the two-iPhone QA checklist, backup import, and troubleshooting, see
 
 | Target / package | Location | Responsibility |
 |---|---|---|
-| `BabyTabs` | `ios/BabyTabs/` | SwiftUI app (`com.narvallabs.babytabs`): screens, `LocalStore`, CloudKit sync/sharing, reminders, sound player, Live Activity controller, String Catalog (`Localizable.xcstrings`), and themes (`Theme/`, including Ultra-Dim Night Mode `\.palette`). |
-| `BabyTabsCore` | `ios/Packages/BabyTabsCore/` | Foundation-only Swift package (plus CryptoKit for `MonitorKey`) with no Simulator dependency (`swift test` on macOS): domain value types, validation and edit rules, `AppTimeZone`, `LeapSchedule`, `DevelopmentNotes`, `DailyDurationChartScale`, `WeightChartScale`, `BreastfeedSegments`, `BreastRecommendation`, `NightSleepRule`, `SleepPredictionEngine`, `ReminderPlanner`, `NoiseGenerator`, the baby monitor rules (`MonitorSoundTrigger`, `MonitorSensitivity`, `MonitorMessage`, `MonitorMessageError`, `MonitorStationStatus`, `MonitorBattery`, `MonitorSession`, `MonitorBatteryWarning`, `MonitorKey`; not used by the app yet), `BackupDocument`, and `TodayViewModel`. |
+| `BabyTabs` | `ios/BabyTabs/` | SwiftUI app (`com.narvallabs.babytabs`): screens, `LocalStore`, CloudKit sync/sharing, reminders, sound player, baby monitor (§ 4), Live Activity controller, String Catalog (`Localizable.xcstrings`), and themes (`Theme/`, including Ultra-Dim Night Mode `\.palette`). |
+| `BabyTabsCore` | `ios/Packages/BabyTabsCore/` | Foundation-only Swift package (plus CryptoKit for `MonitorKey`) with no Simulator dependency (`swift test` on macOS): domain value types, validation and edit rules, `AppTimeZone`, `LeapSchedule`, `DevelopmentNotes`, `DailyDurationChartScale`, `WeightChartScale`, `BreastfeedSegments`, `BreastRecommendation`, `NightSleepRule`, `SleepPredictionEngine`, `ReminderPlanner`, `NoiseGenerator`, the baby monitor rules (`MonitorSoundTrigger`, `MonitorSensitivity`, `MonitorMessage`, `MonitorMessageError`, `MonitorStationStatus`, `MonitorBattery`, `MonitorSession`, `MonitorBatteryWarning`, `MonitorKey`, `MonitorAudioOutbox`, `MonitorAlarmTone`), `BackupDocument`, and `TodayViewModel`. |
 | `BabyTabsWidgets` | `ios/BabyTabsWidgets/` | Widget extension (`com.narvallabs.babytabs.widgets`): sleep Live Activity, Dynamic Island, and Watch Smart Stack UI. |
 | `LiveActivityShared` | `ios/LiveActivityShared/` | Shared between the app and widget extension: `AppGroup`, `SleepActivityAttributes`, and `StopSleepLiveActivityIntent`. |
 | `BabyTabsTests` | `ios/BabyTabsTests/` | Unit tests needing the app host (SwiftData, `LocalStore`, CloudKit mapper/conflict/sync/sharing, String Catalog formatters, theme tokens, `StorePerformanceTests`, backup import). |
@@ -97,7 +97,24 @@ releases, the two-iPhone QA checklist, backup import, and troubleshooting, see
   beats the derived status. Leaps 9 and 10 have no stated duration; leap 9 runs until 10 opens, and
   leap 10 ends only when marked.
 
-## 4. CI and release
+## 4. Baby monitor
+
+Two iPhones of a household on the same network: one in the nursery (`BabyStation`), one listening
+(`ParentStation`). `BabyMonitor`, owned by `AppSession`, gives this iPhone one role or none. There is
+no server, and sound is never stored or logged.
+
+- **Finding and encryption (`MonitorNetwork`).** Bonjour carries only a random name and a tag that the
+  household's `MonitorKey` recognises. Connections use TLS 1.2 with that key as the pre-shared key.
+  `StationFinder` looks at a station's baby and battery without taking its single listening slot;
+  the same parent iPhone reconnecting replaces its old connection, another one is told it is busy.
+- **Sound (`MonitorAudioBackend`).** Nothing is sent while the room is quiet. The parent confirms each
+  piece it gets, so a slow network drops old sound instead of building up delay.
+- **Alarms (`MonitorNotifier`).** The parent alarms after 8 s without contact and keeps a "monitoring
+  stopped" notification scheduled ahead, which iOS delivers if BabyTabs is suspended or killed.
+- **One audio session (`SharedAudioSession`).** Sounds and the monitor activate and release
+  `AVAudioSession` only through it. The baby station blocks Sounds.
+
+## 5. CI and release
 
 - **PR CI (`.github/workflows/ci.yml`).** Runs on pull requests to `main` with two jobs:
   `ios-changes` (`ubuntu-latest`) inspects the PR diff so docs-only PRs skip the macOS runner, and

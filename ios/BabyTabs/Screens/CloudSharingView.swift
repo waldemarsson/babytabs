@@ -30,7 +30,7 @@ struct CloudSharingView: UIViewControllerRepresentable {
         func itemTitle(for csc: UICloudSharingController) -> String? { title }
 
         func cloudSharingController(_ csc: UICloudSharingController, failedToSaveShareWithError error: any Error) {
-            Self.log.error("Saving share failed: \(error.localizedDescription, privacy: .public)")
+            Self.log.error("Saving share failed: \(CloudSyncManager.diagnostics(for: error), privacy: .public)")
         }
     }
 }
