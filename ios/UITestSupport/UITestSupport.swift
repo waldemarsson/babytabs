@@ -1,7 +1,7 @@
 import XCTest
 
 /// Base class for local-first XCUITests (zero Docker or backend dependency). Compiled into both
-/// `BabyTabsUITests` (the PR smoke suite) and `BabyTabsScreenshotTests` (opt-in captures).
+/// `BabyTabsUITests` (the PR smoke and the full journeys) and `BabyTabsScreenshotTests` (opt-in captures).
 @MainActor
 class LocalUITestCase: XCTestCase {
     enum LaunchMode {

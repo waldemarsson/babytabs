@@ -1,6 +1,6 @@
 #!/bin/bash
-# CI only: builds the app and tests, then boots the simulator ci-resolve-simulator.sh picks and
-# waits until it has booted. In this order, not overlapped: on the 3-vCPU runner they slow each
+# CI only: builds the app and TEST_PLAN's tests, then boots the simulator ci-resolve-simulator.sh
+# picks and waits until it has booted. In this order, not overlapped: on the 3-vCPU runner they slow each
 # other down (build+boot ~400 s overlapped vs ~280 s in turn), and a compile error fails before
 # the boot.
 # Booting it ourselves before testing avoids xcodebuild's 120 s "lockdown" timeout on a simulator
@@ -16,6 +16,7 @@ start=$SECONDS
 xcodebuild build-for-testing \
   -project ios/BabyTabs.xcodeproj \
   -scheme BabyTabs \
+  -testPlan "$TEST_PLAN" \
   -destination "generic/platform=iOS Simulator" \
   ARCHS=arm64 \
   -quiet
