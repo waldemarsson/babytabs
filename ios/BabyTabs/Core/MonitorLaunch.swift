@@ -1,16 +1,26 @@
 #if DEBUG
 import BabyTabsCore
 import Foundation
+import Network
 
 /// Debug-only launch arguments that run the baby monitor without screens or a microphone, e.g. between two
 /// simulators whose stores hold the same household (SWF-155):
 /// - `-babytabs-monitor baby|parent` starts that role; the parent listens to the first station it finds.
 /// - `-babytabs-monitor-battery <0...100>` is this iPhone's battery (simulators report none).
+/// - `-babytabs-monitor-port <port>` meets on 127.0.0.1 instead of over Bonjour, which macOS withholds from
+///   simulator apps until someone at the Mac allows Local Network access.
 enum MonitorLaunch {
+    /// Launch runs its start twice (`AppLaunch.start`); the role starts once.
+    fileprivate static var hasStarted = false
+
     static var isRequested: Bool { value("-babytabs-monitor") != nil }
 
     static var battery: MonitorBattery? {
         value("-babytabs-monitor-battery").flatMap(Int.init).map { MonitorBattery(percent: $0, isCharging: false) }
+    }
+
+    static var network: (any MonitorNetwork)? {
+        value("-babytabs-monitor-port").flatMap(NWEndpoint.Port.init).map(FixedPortMonitorNetwork.init)
     }
 
     static func value(_ name: String, in arguments: [String] = ProcessInfo.processInfo.arguments) -> String? {
@@ -21,6 +31,8 @@ enum MonitorLaunch {
 
 extension BabyMonitor {
     func startFromLaunchArguments(_ arguments: [String], babyId: UUID?) async {
+        guard MonitorLaunch.isRequested, !MonitorLaunch.hasStarted else { return }
+        MonitorLaunch.hasStarted = true
         switch MonitorLaunch.value("-babytabs-monitor", in: arguments) {
         case "baby":
             if let babyId { await startStation(babyId: babyId) }
@@ -33,6 +45,42 @@ extension BabyMonitor {
             }
         default: break
         }
+    }
+}
+
+/// The real connection on a port both simulators know. The station always counts as found, so finding out
+/// whether it is there is up to the look.
+private final class FixedPortMonitorNetwork: MonitorNetwork {
+    private final class Browsing: MonitorActivity {
+        func cancel() {}
+    }
+
+    private let endpoint: NWEndpoint
+
+    init(port: NWEndpoint.Port) { endpoint = .hostPort(host: "127.0.0.1", port: port) }
+
+    func advertise(
+        key: MonitorKey, onReady: @escaping @MainActor () -> Void,
+        onFailure: @escaping @MainActor (MonitorActivityFailure) -> Void,
+        onLink: @escaping @MainActor (any MonitorLink) -> Void
+    ) -> any MonitorActivity {
+        let parameters = BonjourMonitorNetwork.parameters(key: key)
+        parameters.requiredLocalEndpoint = endpoint
+        parameters.allowLocalEndpointReuse = true
+        guard let listener = try? NWListener(using: parameters) else { return Browsing() }
+        return ListenerActivity(listener, onReady: { _ in onReady() }, onFailure: onFailure, onLink: onLink)
+    }
+
+    func browse(
+        key: MonitorKey, onChange: @escaping @MainActor ([NWEndpoint]) -> Void,
+        onFailure: @escaping @MainActor (MonitorActivityFailure) -> Void
+    ) -> any MonitorActivity {
+        Task { onChange([endpoint]) }
+        return Browsing()
+    }
+
+    func connect(to endpoint: NWEndpoint, key: MonitorKey) -> any MonitorLink {
+        TLSMonitorLink(NWConnection(to: endpoint, using: BonjourMonitorNetwork.parameters(key: key)))
     }
 }
 

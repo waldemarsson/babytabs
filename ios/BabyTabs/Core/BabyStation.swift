@@ -31,6 +31,8 @@ final class BabyStation {
 
     /// The tap delivers about ten buffers a second; without any for this long the microphone has stalled.
     static let captureTimeout: TimeInterval = 3
+    /// Without Local Network access iOS may never say no: the service just doesn't get registered.
+    static let advertiseTimeout: TimeInterval = 10
 
     @ObservationIgnored private let network: any MonitorNetwork
     @ObservationIgnored private let audio: any MonitorAudioBackend
@@ -42,6 +44,7 @@ final class BabyStation {
     @ObservationIgnored private var trigger = MonitorSoundTrigger(sensitivity: .medium)
     @ObservationIgnored private var outbox = MonitorAudioOutbox()
     @ObservationIgnored private var sendsLevels = false
+    @ObservationIgnored private var advertisedAt: TimeInterval = 0
     @ObservationIgnored private var capturedAt: TimeInterval = 0
     @ObservationIgnored private var retryAt: TimeInterval = 0
     @ObservationIgnored private var beatAt: TimeInterval = 0
@@ -63,6 +66,7 @@ final class BabyStation {
 
     func start() {
         audio.onCapture = { [weak self] in self?.captured($0) }
+        advertisedAt = now()
         audio.onEvent = { [weak self] event in
             guard let self, isRunning else { return }
             switch event {
@@ -115,7 +119,10 @@ final class BabyStation {
             beatAt = time
             listener?.link.send(.heartbeat)
         }
-        guard isRunning else { return }
+        guard isRunning else {
+            if time - advertisedAt >= Self.advertiseTimeout, !isNetworkDenied { isNetworkDenied = true }
+            return
+        }
         if !isMicrophonePaused, time - capturedAt >= Self.captureTimeout { pauseMicrophone() }
         if isMicrophonePaused, time >= retryAt { resumeMicrophone() }
     }

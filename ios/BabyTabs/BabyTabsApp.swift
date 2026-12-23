@@ -44,7 +44,7 @@ struct BabyTabsApp: App {
                         backend: AVAudioNoiseBackend(session: audioSession), profile: profile, now: AppClock.now)
                 let notifications = SystemNotificationCenter()
                 let monitor = BabyMonitor(
-                    network: BonjourMonitorNetwork(), audio: monitorAudio(audioSession), notifications: notifications,
+                    network: monitorNetwork(), audio: monitorAudio(audioSession), notifications: notifications,
                     noise: noise, profile: profile, battery: monitorBattery())
                 return AppSession(
                     store: store, profile: profile, sync: sync, notifications: notifications,
@@ -61,6 +61,13 @@ struct BabyTabsApp: App {
         if MonitorLaunch.isRequested { return SyntheticMonitorAudioBackend(playback: audio) }
         #endif
         return audio
+    }
+
+    private static func monitorNetwork() -> any MonitorNetwork {
+        #if DEBUG
+        if let network = MonitorLaunch.network { return network }
+        #endif
+        return BonjourMonitorNetwork()
     }
 
     private static func monitorBattery() -> () -> MonitorBattery {

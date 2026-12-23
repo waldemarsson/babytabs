@@ -42,6 +42,21 @@ final class BabyStationTests {
         #expect(!station.isMicrophonePaused)
     }
 
+    /// Seen where nobody answers the Local Network question: no error, just no registration.
+    @Test func aStationNobodyCanFindSaysSo() {
+        station.start()
+        for _ in 0..<9 {
+            clock.time += 1
+            station.tick()
+        }
+        #expect(!station.isNetworkDenied)
+        clock.time += 1
+        station.tick()
+        #expect(station.isNetworkDenied && !station.isRunning && audio.role == nil)
+        network.onReady()
+        #expect(!station.isNetworkDenied && station.isRunning)
+    }
+
     @Test func aCallPausesTheMicrophoneAndSaysSo() {
         station.start()
         network.onReady()

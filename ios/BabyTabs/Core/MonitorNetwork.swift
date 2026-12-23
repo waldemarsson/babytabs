@@ -36,7 +36,7 @@ nonisolated enum MonitorActivityFailure {
 
 /// Finding and connecting the two iPhones (SWF-155), so tests can do without Bonjour.
 protocol MonitorNetwork: AnyObject {
-    /// `onReady` can come again after a failure passed.
+    /// `onReady` means that parents can find it; it can come again, e.g. on another network.
     func advertise(
         key: MonitorKey, onReady: @escaping @MainActor () -> Void,
         onFailure: @escaping @MainActor (MonitorActivityFailure) -> Void,
@@ -136,7 +136,8 @@ final class ListenerActivity: MonitorActivity {
         listener.stateUpdateHandler = { [weak listener] state in
             MainActor.assumeIsolated {
                 switch state {
-                case .ready: onReady(listener?.port)
+                // With Bonjour, nobody can find it before the service is registered (below).
+                case .ready: if let listener, listener.service == nil { onReady(listener.port) }
                 // Without a network the listener waits by itself; only a refusal needs telling.
                 case .waiting(let error):
                     if BonjourMonitorNetwork.failure(error) == .denied { onFailure(.denied) }
@@ -144,6 +145,9 @@ final class ListenerActivity: MonitorActivity {
                 default: break
                 }
             }
+        }
+        listener.serviceRegistrationUpdateHandler = { [weak listener] change in
+            MainActor.assumeIsolated { if case .add = change { onReady(listener?.port) } }
         }
         listener.newConnectionHandler = { connection in
             MainActor.assumeIsolated { onLink(TLSMonitorLink(connection)) }
@@ -153,6 +157,7 @@ final class ListenerActivity: MonitorActivity {
 
     func cancel() {
         listener.stateUpdateHandler = nil
+        listener.serviceRegistrationUpdateHandler = nil
         listener.newConnectionHandler = nil
         listener.cancel()
     }
