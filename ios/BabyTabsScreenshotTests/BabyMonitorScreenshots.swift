@@ -35,6 +35,10 @@ final class BabyMonitorScreenshots: LocalUITestCase {
         XCTAssertTrue(app.descendants(matching: .any)[id].waitForExistence(timeout: timeout), "no \(id)")
     }
 
+    private var notification: XCUIElement {
+        XCUIApplication(bundleIdentifier: "com.apple.springboard").otherElements["NotificationShortLookView"]
+    }
+
     private func startStation(_ app: XCUIApplication) {
         openPicker(app)
         scrollTo(app.buttons["becomeBabyStation"], in: app)
@@ -78,12 +82,11 @@ final class BabyMonitorScreenshots: LocalUITestCase {
     }
 
     func testLostAndDismissed() {
-        let app = start("lost", notifications: "denied")
+        let app = start("lost")
         listen(app)
         wait(app, for: "dismissAlarm", timeout: 25)
         // Sliding in at the same moment; wait for it rather than catch it halfway.
-        let springboard = XCUIApplication(bundleIdentifier: "com.apple.springboard")
-        _ = springboard.otherElements["NotificationShortLookView"].waitForExistence(timeout: 5)
+        _ = notification.waitForExistence(timeout: 5)
         shot(app, "ac6-parent-lost-en")
         app.buttons["dismissAlarm"].tap()
         dismissSheet(app)
@@ -110,6 +113,9 @@ final class BabyMonitorScreenshots: LocalUITestCase {
         delete.tap()
         app.alerts.buttons["confirmDeleteHouseholdButton"].firstMatch.tap()
         wait(app, for: "monitorHouseholdLost")
+        // The notification says the same and covers it.
+        _ = notification.waitForExistence(timeout: 5)
+        XCTAssertTrue(notification.waitForNonExistence(timeout: 15))
         shot(app, "edge-household-deleted-en")
         app.buttons["closeMonitorHouseholdLost"].tap()
     }
@@ -258,7 +264,10 @@ final class BabyMonitorScreenshots: LocalUITestCase {
         app.buttons["listenToStation"].tap()
         wait(app, for: "roomLevel")
         shot(app, "ac1-two-simulators-connected")
-        wait(app, for: "lastTrigger", timeout: 25)
+        // The test tone is loud for 3 s of every 13.
+        let loud = NSPredicate(format: "value == %@", "Above the trigger")
+        let level = app.descendants(matching: .any)["roomLevel"]
+        XCTAssertEqual(XCTWaiter().wait(for: [expectation(for: loud, evaluatedWith: level)], timeout: 25), .completed)
         shot(app, "ac1-two-simulators-live")
     }
 }
