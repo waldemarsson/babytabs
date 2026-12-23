@@ -115,6 +115,8 @@ final class MonitorLoopbackTests {
         // The hold runs out 8 s after the last sound.
         audio.hear(0, seconds: 9)
         await settle(parent)
+        // Twice: the held-back half second follows only once the parent has confirmed the first.
+        await settle(parent)
         let afterHold = parent.audioCount
         audio.hear(0, seconds: 5)
         await settle(parent)
