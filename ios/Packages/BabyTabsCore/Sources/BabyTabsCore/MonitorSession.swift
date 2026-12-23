@@ -28,7 +28,8 @@ struct MonitorBatteryAlarm: Sendable {
 /// The parent station's view of one monitoring session (SWF-154): what to show, when to alarm and
 /// whether to play the sound that arrives. Start a new value per session; it begins unmuted.
 ///
-/// Pass every message to `receive` and call `tick` about once a second. Times are seconds from any
+/// Pass every message to `receive` once the station has accepted this parent (its first heartbeat; `busy`
+/// before that), and call `tick` about once a second. Times are seconds from any
 /// steady clock that keeps running while the iPhone sleeps.
 public struct MonitorSession: Sendable {
     public enum State: Equatable, Sendable {
@@ -119,7 +120,7 @@ public struct MonitorSession: Sendable {
             // While reconnecting, the station may still hold this iPhone's old connection. Ending then
             // would silence the alarm, so only a first attempt ends here.
             if !hasConnected { endReason = .busy }
-        case .hello, .sensitivity, .listenNow, .levels:
+        case .hello, .listen, .audioReceived, .sensitivity, .listenNow, .levels:
             // A hello may be followed by busy, so it doesn't prove that anyone is monitoring.
             break
         }

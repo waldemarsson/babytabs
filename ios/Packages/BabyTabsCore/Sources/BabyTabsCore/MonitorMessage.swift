@@ -15,12 +15,14 @@ public struct MonitorBattery: Equatable, Sendable {
 
 /// What the baby station tells the parent about itself.
 public struct MonitorStationStatus: Equatable, Sendable {
+    public let babyId: UUID
     public let babyName: String
     public let battery: MonitorBattery
     /// iOS took the microphone, e.g. for a call.
     public let isMicrophonePaused: Bool
 
-    public init(babyName: String, battery: MonitorBattery, isMicrophonePaused: Bool) {
+    public init(babyId: UUID, babyName: String, battery: MonitorBattery, isMicrophonePaused: Bool) {
+        self.babyId = babyId
         self.babyName = babyName
         self.battery = battery
         self.isMicrophonePaused = isMicrophonePaused
@@ -45,9 +47,13 @@ public enum MonitorMessage: Equatable, Sendable {
     /// First message in both directions; carries `protocolVersion`.
     case hello
 
-    // Baby station to parent.
-    case status(MonitorStationStatus)
+    /// "Still here", every `heartbeatInterval` in both directions. The baby station sends it only to the
+    /// parent that listens, so the first one also tells a parent that its `listen` was accepted.
     case heartbeat
+
+    // Baby station to parent.
+    /// To everyone who connects, listening or not.
+    case status(MonitorStationStatus)
     /// Room level in dBFS, `-100...0`.
     case level(Int)
     /// 16 kHz mono 16-bit PCM.
@@ -58,6 +64,11 @@ public enum MonitorMessage: Equatable, Sendable {
     case stopped
 
     // Parent to baby station.
+    /// Asks for the one listening slot. The random ID stays the same on this iPhone, so its new connection
+    /// replaces its old one instead of finding the station busy.
+    case listen(UUID)
+    /// One `audio` message arrived. The baby station holds audio back when these lag behind.
+    case audioReceived
     case sensitivity(MonitorSensitivity)
     case listenNow(Bool)
     case levels(Bool)
@@ -72,7 +83,7 @@ public enum MonitorMessage: Equatable, Sendable {
 
     private enum Kind: UInt8 {
         case hello = 1
-        case status, heartbeat, level, audio, busy, stopped, sensitivity, listenNow, levels
+        case status, heartbeat, level, audio, busy, stopped, sensitivity, listenNow, levels, listen, audioReceived
     }
 
     /// Header and body. Throws `oversized` rather than producing something the other iPhone would refuse.
@@ -89,7 +100,7 @@ public enum MonitorMessage: Equatable, Sendable {
         case .status(let status):
             let flags: UInt8 = (status.battery.isCharging ? 1 : 0) | (status.isMicrophonePaused ? 2 : 0)
             let percent = status.battery.percent.map { UInt8($0) } ?? Self.unknownBattery
-            return (.status, Data([flags, percent]) + Data(status.babyName.utf8))
+            return (.status, Data([flags, percent]) + Self.bytes(status.babyId) + Data(status.babyName.utf8))
         case .heartbeat: return (.heartbeat, Data())
         case .level(let level): return (.level, Data([UInt8(-min(max(level, -100), 0))]))
         case .audio(let samples):
@@ -104,6 +115,8 @@ public enum MonitorMessage: Equatable, Sendable {
         case .sensitivity(let sensitivity): return (.sensitivity, Data([sensitivity.rawValue]))
         case .listenNow(let isOn): return (.listenNow, Data([isOn ? 1 : 0]))
         case .levels(let isOn): return (.levels, Data([isOn ? 1 : 0]))
+        case .listen(let id): return (.listen, Self.bytes(id))
+        case .audioReceived: return (.audioReceived, Data())
         }
     }
 
@@ -131,14 +144,14 @@ public enum MonitorMessage: Equatable, Sendable {
             guard payload.count == 2 else { throw .malformed }
             self = .hello
         case .status:
-            guard payload.count >= 2 else { throw .truncated }
+            guard payload.count >= 2 + Self.uuidLength else { throw .truncated }
             let (flags, percent) = (payload[0], payload[1])
             guard flags <= 3, percent <= 100 || percent == Self.unknownBattery,
-                let name = String(bytes: payload[2...], encoding: .utf8)
+                let name = String(bytes: payload[(2 + Self.uuidLength)...], encoding: .utf8)
             else { throw .malformed }
             self = .status(
                 MonitorStationStatus(
-                    babyName: name,
+                    babyId: Self.uuid(payload[2..<(2 + Self.uuidLength)]), babyName: name,
                     battery: MonitorBattery(
                         percent: percent == Self.unknownBattery ? nil : Int(percent), isCharging: flags & 1 != 0),
                     isMicrophonePaused: flags & 2 != 0))
@@ -159,10 +172,29 @@ public enum MonitorMessage: Equatable, Sendable {
             self = .sensitivity(sensitivity)
         case .listenNow: self = .listenNow(try Self.flag(payload))
         case .levels: self = .levels(try Self.flag(payload))
-        case .heartbeat, .busy, .stopped:
-            guard payload.isEmpty else { throw .malformed }
-            self = kind == .heartbeat ? .heartbeat : kind == .busy ? .busy : .stopped
+        case .listen:
+            guard payload.count >= Self.uuidLength else { throw .truncated }
+            guard payload.count == Self.uuidLength else { throw .malformed }
+            self = .listen(Self.uuid(payload[...]))
+        case .heartbeat: self = try Self.bare(.heartbeat, payload)
+        case .busy: self = try Self.bare(.busy, payload)
+        case .stopped: self = try Self.bare(.stopped, payload)
+        case .audioReceived: self = try Self.bare(.audioReceived, payload)
         }
+    }
+
+    private static func bare(_ message: MonitorMessage, _ payload: [UInt8]) throws(MonitorMessageError) -> Self {
+        guard payload.isEmpty else { throw .malformed }
+        return message
+    }
+
+    private static let uuidLength = 16
+
+    private static func bytes(_ id: UUID) -> Data { withUnsafeBytes(of: id.uuid) { Data($0) } }
+
+    /// `bytes` holds exactly `uuidLength` bytes.
+    private static func uuid(_ bytes: ArraySlice<UInt8>) -> UUID {
+        bytes.withUnsafeBytes { UUID(uuid: $0.loadUnaligned(as: uuid_t.self)) }
     }
 
     private static func singleByte(_ payload: [UInt8]) throws(MonitorMessageError) -> UInt8 {

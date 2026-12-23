@@ -5,10 +5,12 @@ import Testing
 
 /// SWF-154: what the two iPhones say to each other.
 @Suite struct MonitorMessageTests {
+    private static let babyId = UUID(uuidString: "00010203-0405-0607-0809-0A0B0C0D0E0F")!
+
     private static func status(_ name: String, _ percent: Int?, charging: Bool, paused: Bool) -> MonitorMessage {
         .status(
             MonitorStationStatus(
-                babyName: name, battery: MonitorBattery(percent: percent, isCharging: charging),
+                babyId: babyId, babyName: name, battery: MonitorBattery(percent: percent, isCharging: charging),
                 isMicrophonePaused: paused))
     }
 
@@ -24,6 +26,7 @@ import Testing
         .busy, .stopped,
         .sensitivity(.low), .sensitivity(.medium), .sensitivity(.high),
         .listenNow(true), .listenNow(false), .levels(true), .levels(false),
+        .listen(babyId), .audioReceived,
     ]
 
     /// Reads one message the way a connection does: header, then as many bytes as it says.
@@ -44,7 +47,8 @@ import Testing
         #expect(try [UInt8](MonitorMessage.hello.encoded()) == [0, 0, 0, 3, 1, 0, 1])
         #expect(
             try [UInt8](Self.status("Bo", 55, charging: true, paused: true).encoded())
-                == [0, 0, 0, 5, 2, 3, 55, 0x42, 0x6F])
+                == [0, 0, 0, 21, 2, 3, 55] + Array(0...15) + [0x42, 0x6F])
+        #expect(try [UInt8](MonitorMessage.listen(Self.babyId).encoded()) == [0, 0, 0, 17, 11] + Array(0...15))
         #expect(try [UInt8](MonitorMessage.audio([0x0102]).encoded()) == [0, 0, 0, 3, 5, 1, 2])
     }
 
@@ -56,8 +60,10 @@ import Testing
                 try MonitorMessage.bodyLength(header: Data(count: count))
             }
         }
-        // hello, status, level, sensitivity, listenNow and levels without their fields; half a sample.
-        for body: [UInt8] in [[1], [1, 0], [2], [2, 0], [4], [8], [9], [10], [5, 1]] {
+        // hello, status, level, sensitivity, listenNow, levels and listen without all their fields; half a sample.
+        for body: [UInt8] in [
+            [1], [1, 0], [2], [2, 0], [2, 0, 50, 1], [4], [8], [9], [10], [5, 1], [11], [11] + Array(0...14),
+        ] {
             #expect(throws: MonitorMessageError.truncated, "\(body)") { try MonitorMessage(body: Data(body)) }
         }
         for message in Self.samples {
@@ -85,16 +91,20 @@ import Testing
     }
 
     @Test func unknownTypes() {
-        for type in [UInt8(0)] + Array(11...255) {
+        for type in [UInt8(0)] + Array(13...255) {
             #expect(throws: MonitorMessageError.unknownType(type)) { try MonitorMessage(body: Data([type, 1])) }
         }
     }
 
+    private static let id = [UInt8](repeating: 7, count: 16)
+
     @Test(
         arguments: [
             [1, 0, 1, 9],  // hello with extra bytes
-            [2, 4, 50], [2, 0, 101], [2, 0, 254], [2, 0, 50, 0xFF, 0xFE],  // flags, battery, name not UTF-8
-            [3, 0], [6, 0], [7, 0],  // heartbeat, busy and stopped carry nothing
+            [2, 4, 50] + id, [2, 0, 101] + id, [2, 0, 254] + id,  // flags, battery
+            [2, 0, 50] + id + [0xFF, 0xFE],  // name not UTF-8
+            [3, 0], [6, 0], [7, 0], [12, 0],  // heartbeat, busy, stopped and audioReceived carry nothing
+            [11] + id + [0],
             [4, 101], [4, 1, 1], [8, 3], [8, 0, 0], [9, 2], [10, 255],
         ] as [[UInt8]])
     func malformedInput(body: [UInt8]) {
