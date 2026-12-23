@@ -44,7 +44,7 @@ struct BabyTabsApp: App {
                         backend: AVAudioNoiseBackend(session: audioSession), profile: profile, now: AppClock.now)
                 let notifications = SystemNotificationCenter()
                 let monitor = BabyMonitor(
-                    network: monitorNetwork(), audio: monitorAudio(audioSession), notifications: notifications,
+                    network: monitorNetwork(store), audio: monitorAudio(audioSession), notifications: notifications,
                     noise: noise, profile: profile, battery: monitorBattery())
                 return AppSession(
                     store: store, profile: profile, sync: sync, notifications: notifications,
@@ -55,7 +55,9 @@ struct BabyTabsApp: App {
     }
 
     private static func monitorAudio(_ session: SharedAudioSession) -> any MonitorAudioBackend {
-        if AppClock.isUITest { return SilentMonitorAudioBackend() }
+        #if DEBUG
+        if AppClock.isUITest { return DemoMonitorAudio(scenario: .current) }
+        #endif
         let audio = AVMonitorAudioBackend(session: session)
         #if DEBUG
         if MonitorLaunch.isRequested { return SyntheticMonitorAudioBackend(playback: audio) }
@@ -63,9 +65,13 @@ struct BabyTabsApp: App {
         return audio
     }
 
-    private static func monitorNetwork() -> any MonitorNetwork {
+    private static func monitorNetwork(_ store: LocalStore) -> any MonitorNetwork {
         #if DEBUG
         if let network = MonitorLaunch.network { return network }
+        // UI tests never ask for Local Network access.
+        if AppClock.isUITest {
+            return DemoMonitorNetwork(scenario: .current, baby: { try? store.household()?.babies.last })
+        }
         #endif
         return BonjourMonitorNetwork()
     }

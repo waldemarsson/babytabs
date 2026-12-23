@@ -127,33 +127,38 @@ private struct FittedSheet: ViewModifier {
     @State private var height: CGFloat = 320
 
     func body(content: Content) -> some View {
-        content
-            .padding(.horizontal, Theme.Spacing.screenHorizontal)
-            .padding(.top, 28)
-            .padding(.bottom, 12)
-            .fixedSize(horizontal: false, vertical: true)
-            .onGeometryChange(for: CGFloat.self) {
-                $0.size.height
-            } action: {
-                height = $0
-            }
-            .frame(maxHeight: .infinity, alignment: .top)
-            .presentationDetents([.height(height)])
-            .presentationDragIndicator(.visible)
-            .presentationBackground(palette.bg)
+        // Scrolls only when it is taller than the screen, at large text sizes.
+        ScrollView {
+            content
+                .padding(.horizontal, Theme.Spacing.screenHorizontal)
+                .padding(.top, 28)
+                .padding(.bottom, 12)
+                .fixedSize(horizontal: false, vertical: true)
+                .onGeometryChange(for: CGFloat.self) {
+                    $0.size.height
+                } action: {
+                    height = $0
+                }
+        }
+        .scrollBounceBehavior(.basedOnSize)
+        .presentationDetents([.height(height)])
+        .presentationDragIndicator(.visible)
+        .presentationBackground(palette.bg)
     }
 }
 
 // MARK: Sleep
 
 /// The running sleep's drawer, from the bar, the filled Sleep card and the LIVE row: elapsed time,
-/// the start-time editor, Sounds (SWF-74) and Stop.
+/// the start-time editor, Sounds (SWF-74), the baby monitor (SWF-156) and Stop.
 struct RunningSleepView: View {
     @Environment(\.palette) private var palette
     let store: TodayStore
     let format: TodayFormat
     /// Swaps this drawer for the Sounds sheet: one sheet at a time.
     let openSounds: () -> Void
+    /// The same for the baby monitor.
+    let openMonitor: () -> Void
 
     @State private var model: RunningSleepModel
     @State private var now = AppClock.now()
@@ -161,10 +166,13 @@ struct RunningSleepView: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(\.scenePhase) private var scenePhase
 
-    init(store: TodayStore, format: TodayFormat, openSounds: @escaping () -> Void) {
+    init(
+        store: TodayStore, format: TodayFormat, openSounds: @escaping () -> Void, openMonitor: @escaping () -> Void
+    ) {
         self.store = store
         self.format = format
         self.openSounds = openSounds
+        self.openMonitor = openMonitor
         _model = State(initialValue: RunningSleepModel(store: store))
     }
 
@@ -248,6 +256,7 @@ struct RunningSleepView: View {
             ErrorText(error: model.error)
             if model.editingStart == nil {
                 SoundsRow(player: store.session.noise, format: format, open: openSounds)
+                MonitorRow(monitor: store.session.monitor, format: format, open: openMonitor)
             }
             Button {
                 Task { await model.stop() }

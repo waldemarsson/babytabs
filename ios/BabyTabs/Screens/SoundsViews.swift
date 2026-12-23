@@ -26,6 +26,11 @@ struct SoundsSheet: View {
                     .accessibilityLabel(Text("Sound output"))
                     .accessibilityIdentifier("soundRoutePicker")
             }
+            if player.isBlocked {
+                MonitorNotice(
+                    symbol: "mic", text: Text("Sounds are off while this iPhone is the baby station."),
+                    id: "soundsBlocked")
+            }
             HStack(spacing: 8) {
                 ForEach(NoiseType.allCases, id: \.self) { type in soundTile(type) }
             }
@@ -92,6 +97,7 @@ struct SoundsSheet: View {
             .accessibilityElement(children: .combine)
             .accessibilityIdentifier("soundSafetyNote")
         }
+        .disabled(player.isBlocked)
     }
 
     private func soundTile(_ type: NoiseType) -> some View {
@@ -141,11 +147,16 @@ struct SoundsRow: View {
                     VStack(alignment: .leading, spacing: 1) {
                         Text("Sounds").font(Theme.Fonts.secondary.weight(.semibold))
                             .foregroundStyle(palette.textPrimary)
-                        Text(
-                            verbatim: format.soundStatus(
-                                player.settings.type, playing: player.isPlaying, timer: player.settings.timer,
-                                remaining: player.remaining)
-                        )
+                        Group {
+                            if player.isBlocked {
+                                Text("Off while this iPhone is the baby station")
+                            } else {
+                                Text(
+                                    verbatim: format.soundStatus(
+                                        player.settings.type, playing: player.isPlaying, timer: player.settings.timer,
+                                        remaining: player.remaining))
+                            }
+                        }
                         .font(Theme.Fonts.caption)
                         .foregroundStyle(palette.textSecondary)
                     }
@@ -187,6 +198,8 @@ struct SoundPlayButton: View {
                 .background(palette.tint(.sleep), in: .circle)
         }
         .buttonStyle(.plain)
+        .disabled(player.isBlocked)
+        .opacity(player.isBlocked ? 0.4 : 1)
         .accessibilityLabel(Text(player.isPlaying ? "Pause sound" : "Play sound"))
         .accessibilityValue(Text(player.isPlaying ? "Playing" : "Not playing"))
         .accessibilityIdentifier(id)

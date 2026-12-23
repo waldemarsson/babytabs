@@ -504,6 +504,12 @@ final class AppSession {
         }
     }
 
+    /// The baby's running sleep, whichever baby Today shows.
+    func runningSleep(babyId: UUID) -> SleepSummary? {
+        guard let sleep = try? store.today(babyId: babyId).lastSleep, sleep.isActive else { return nil }
+        return sleep
+    }
+
     func logCompletedSleep(babyId: UUID, startTime: Date, endTime: Date, notes: String?) async throws(FlowError)
         -> EventResponse
     {
