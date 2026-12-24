@@ -96,10 +96,11 @@ CI tests in two tiers:
   can affect the UI. Run them on any branch with `gh workflow run ios-full.yml --ref <branch>`.
 
 GitHub sometimes has no macOS runner and cancels the job after about 15 minutes.
-`.github/workflows/rerun-macos-jobs.yml` looks for such jobs every 10 minutes and reruns them, at most
+`.github/workflows/rerun-macos-jobs.yml` starts when a CI run ends red and reruns such jobs, at most
 five times per run. Turn it off with `gh workflow disable rerun-macos-jobs.yml`, on again with
-`gh workflow enable rerun-macos-jobs.yml`; `gh workflow run rerun-macos-jobs.yml` sweeps now. The rules
-are in [`docs/architecture.md`](./docs/architecture.md#5-ci-and-release).
+`gh workflow enable rerun-macos-jobs.yml`; a wait in progress notices within 5 minutes and never reruns
+after that. `gh workflow run rerun-macos-jobs.yml` starts it by hand. The rules are in
+[`docs/architecture.md`](./docs/architecture.md#5-ci-and-release).
 
 iCloud sync and caregiver sharing (CloudKit), one-time signing and schema deployment, Xcode Cloud
 TestFlight releases, the two-iPhone QA checklist, and JSON backup import are documented in

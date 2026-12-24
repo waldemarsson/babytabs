@@ -1,24 +1,33 @@
 name: Rerun macOS jobs
 
 # GitHub sometimes has no macOS runner and cancels the job after about 15 minutes. This reruns
-# those jobs; docs/architecture.md § CI and release has the rules and README.md the off switch. A
-# schedule, not `workflow_run`: a rerun started with GITHUB_TOKEN may not trigger the next one.
+# those jobs; docs/architecture.md § CI and release has the rules and README.md the off switch. The
+# job keeps running until no run waits for a rerun or a runner, because a rerun started with
+# GITHUB_TOKEN may not trigger `workflow_run` again. The schedule is a backup: GitHub often drops it.
 on:
+  workflow_run:
+    # The `name:` of the files in WORKFLOWS in the script.
+    workflows: ["CI", "iOS full"]
+    types: [completed]
   schedule:
     - cron: "7-59/10 * * * *"
   workflow_dispatch:
 
 permissions: {}
 
-concurrency:
-  group: rerun-macos-jobs
-  cancel-in-progress: false
-
 jobs:
   rerun:
-    if: github.ref == 'refs/heads/main'
+    if: >-
+      github.ref == 'refs/heads/main' && (github.event_name != 'workflow_run' ||
+      contains(fromJSON('["cancelled", "failure"]'), github.event.workflow_run.conclusion))
+    # One at a time, so nothing is rerun twice. The running job handles every run; GitHub keeps only
+    # the newest start waiting and cancels the older ones, which is fine.
+    concurrency:
+      group: rerun-macos-jobs
+      cancel-in-progress: false
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    # Above BUDGET in the script and below GitHub's limit of 6 hours.
+    timeout-minutes: 355
     permissions:
       actions: write
       checks: read
