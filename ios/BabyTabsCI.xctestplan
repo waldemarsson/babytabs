@@ -30,6 +30,9 @@
     },
     {
       "parallelizable" : true,
+      "selectedTests" : [
+        "SmokeUITests"
+      ],
       "target" : {
         "containerPath" : "container:BabyTabs.xcodeproj",
         "identifier" : "C6DCFE4EA6DFB0784EE8F837",

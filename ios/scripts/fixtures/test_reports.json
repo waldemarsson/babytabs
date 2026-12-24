@@ -1,0 +1,528 @@
+{
+ "restart_ci": {
+  "testNodes": [
+   {
+    "nodeType": "Test Plan",
+    "name": "BabyTabsCI",
+    "result": "Failed",
+    "children": [
+     {
+      "nodeType": "Unit test bundle",
+      "name": "BabyTabsTests",
+      "nodeIdentifierURL": "test://com.apple.xcode/BabyTabs/BabyTabsTests",
+      "result": "Passed",
+      "children": [
+       {
+        "nodeType": "Test Suite",
+        "name": "AppBootstrapTests",
+        "nodeIdentifierURL": "test://com.apple.xcode/BabyTabs/BabyTabsTests/AppBootstrapTests",
+        "result": "Passed",
+        "children": [
+         {
+          "nodeType": "Test Case",
+          "name": "opensStraightIntoASession()",
+          "nodeIdentifierURL": "test://com.apple.xcode/BabyTabs/BabyTabsTests/AppBootstrapTests/opensStraightIntoASession()",
+          "result": "Passed"
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "nodeType": "UI test bundle",
+      "name": "BabyTabsUITests",
+      "nodeIdentifierURL": "test://com.apple.xcode/BabyTabs/BabyTabsUITests",
+      "result": "Failed",
+      "children": [
+       {
+        "nodeType": "Test Suite",
+        "name": "ChartsAndDevelopmentUITests",
+        "nodeIdentifierURL": "test://com.apple.xcode/BabyTabs/BabyTabsUITests/ChartsAndDevelopmentUITests",
+        "result": "Failed",
+        "children": [
+         {
+          "nodeType": "Test Case",
+          "name": "testWeightEditDeleteHistoryTabsAndLeapMark()",
+          "nodeIdentifierURL": "test://com.apple.xcode/BabyTabs/BabyTabsUITests/ChartsAndDevelopmentUITests/testWeightEditDeleteHistoryTabsAndLeapMark",
+          "result": "Failed",
+          "children": [
+           {
+            "nodeType": "Failure Message",
+            "name": "Test crashed with signal term."
+           }
+          ]
+         }
+        ]
+       },
+       {
+        "nodeType": "Test Suite",
+        "name": "ImportBackupUITests",
+        "nodeIdentifierURL": "test://com.apple.xcode/BabyTabs/BabyTabsUITests/ImportBackupUITests",
+        "result": "Passed",
+        "children": [
+         {
+          "nodeType": "Test Case",
+          "name": "testImportFromSettingsHouseholdIsIdempotent()",
+          "nodeIdentifierURL": "test://com.apple.xcode/BabyTabs/BabyTabsUITests/ImportBackupUITests/testImportFromSettingsHouseholdIsIdempotent",
+          "result": "Passed"
+         }
+        ]
+       },
+       {
+        "nodeType": "Test Suite",
+        "name": "OnboardingAndSessionsUITests",
+        "nodeIdentifierURL": "test://com.apple.xcode/BabyTabs/BabyTabsUITests/OnboardingAndSessionsUITests",
+        "result": "Passed",
+        "children": [
+         {
+          "nodeType": "Test Case",
+          "name": "testOnboardingThenRunningSessionsSurviveARestart()",
+          "nodeIdentifierURL": "test://com.apple.xcode/BabyTabs/BabyTabsUITests/OnboardingAndSessionsUITests/testOnboardingThenRunningSessionsSurviveARestart",
+          "result": "Passed"
+         }
+        ]
+       },
+       {
+        "nodeType": "Test Suite",
+        "name": "QuickLoggingUITests",
+        "nodeIdentifierURL": "test://com.apple.xcode/BabyTabs/BabyTabsUITests/QuickLoggingUITests",
+        "result": "Passed",
+        "children": [
+         {
+          "nodeType": "Test Case",
+          "name": "testBottleDiaperVitaminDAndEventEditDelete()",
+          "nodeIdentifierURL": "test://com.apple.xcode/BabyTabs/BabyTabsUITests/QuickLoggingUITests/testBottleDiaperVitaminDAndEventEditDelete",
+          "result": "Passed",
+          "children": [
+           {
+            "nodeType": "Repetition",
+            "name": "First Run",
+            "nodeIdentifierURL": "test://com.apple.xcode/BabyTabs/BabyTabsUITests/QuickLoggingUITests/testBottleDiaperVitaminDAndEventEditDelete?i=1",
+            "result": "Failed",
+            "children": [
+             {
+              "nodeType": "Failure Message",
+              "name": "Failed to get matching snapshots: Timed out while evaluating UI query."
+             }
+            ]
+           },
+           {
+            "nodeType": "Repetition",
+            "name": "Retry 1",
+            "nodeIdentifierURL": "test://com.apple.xcode/BabyTabs/BabyTabsUITests/QuickLoggingUITests/testBottleDiaperVitaminDAndEventEditDelete?i=2",
+            "result": "Passed"
+           }
+          ]
+         }
+        ]
+       },
+       {
+        "nodeType": "Test Suite",
+        "name": "SettingsAccountUITests",
+        "nodeIdentifierURL": "test://com.apple.xcode/BabyTabs/BabyTabsUITests/SettingsAccountUITests",
+        "result": "Passed",
+        "children": [
+         {
+          "nodeType": "Test Case",
+          "name": "testNameAndLanguageSurviveRelaunchAndBabiesAddRemove()",
+          "nodeIdentifierURL": "test://com.apple.xcode/BabyTabs/BabyTabsUITests/SettingsAccountUITests/testNameAndLanguageSurviveRelaunchAndBabiesAddRemove",
+          "result": "Passed"
+         }
+        ]
+       },
+       {
+        "nodeType": "Test Suite",
+        "name": "SettingsHouseholdUITests",
+        "nodeIdentifierURL": "test://com.apple.xcode/BabyTabs/BabyTabsUITests/SettingsHouseholdUITests",
+        "result": "Passed",
+        "children": [
+         {
+          "nodeType": "Test Case",
+          "name": "testSyncTrackingNapPredictionAndDeleteHousehold()",
+          "nodeIdentifierURL": "test://com.apple.xcode/BabyTabs/BabyTabsUITests/SettingsHouseholdUITests/testSyncTrackingNapPredictionAndDeleteHousehold",
+          "result": "Passed"
+         }
+        ]
+       },
+       {
+        "nodeType": "Test Suite",
+        "name": "SleepPredictionUITests",
+        "nodeIdentifierURL": "test://com.apple.xcode/BabyTabs/BabyTabsUITests/SleepPredictionUITests",
+        "result": "Passed",
+        "children": [
+         {
+          "nodeType": "Test Case",
+          "name": "testLineOpensTheSleepPlanAndFollowsASleep()",
+          "nodeIdentifierURL": "test://com.apple.xcode/BabyTabs/BabyTabsUITests/SleepPredictionUITests/testLineOpensTheSleepPlanAndFollowsASleep",
+          "result": "Passed"
+         }
+        ]
+       },
+       {
+        "nodeType": "Test Suite",
+        "name": "TodayLayoutUITests",
+        "nodeIdentifierURL": "test://com.apple.xcode/BabyTabs/BabyTabsUITests/TodayLayoutUITests",
+        "result": "Passed",
+        "children": [
+         {
+          "nodeType": "Test Case",
+          "name": "testTimelineStartsHighAndStatusRowsAreReadOnly()",
+          "nodeIdentifierURL": "test://com.apple.xcode/BabyTabs/BabyTabsUITests/TodayLayoutUITests/testTimelineStartsHighAndStatusRowsAreReadOnly",
+          "result": "Passed"
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   }
+  ]
+ },
+ "unit_failure_ci": {
+  "testNodes": [
+   {
+    "nodeType": "Test Plan",
+    "name": "BabyTabsCI",
+    "result": "Failed",
+    "children": [
+     {
+      "nodeType": "Unit test bundle",
+      "name": "BabyTabsTests",
+      "nodeIdentifierURL": "test://com.apple.xcode/BabyTabs/BabyTabsTests",
+      "result": "Failed",
+      "children": [
+       {
+        "nodeType": "Test Suite",
+        "name": "MonitorLoopbackTests",
+        "nodeIdentifierURL": "test://com.apple.xcode/BabyTabs/BabyTabsTests/MonitorLoopbackTests",
+        "result": "Failed",
+        "children": [
+         {
+          "nodeType": "Test Case",
+          "name": "audioFlowsOnlyAfterATriggerOrOnListenNow()",
+          "nodeIdentifierURL": "test://com.apple.xcode/BabyTabs/BabyTabsTests/MonitorLoopbackTests/audioFlowsOnlyAfterATriggerOrOnListenNow()",
+          "result": "Failed",
+          "children": [
+           {
+            "nodeType": "Repetition",
+            "name": "First Run",
+            "nodeIdentifierURL": "test://com.apple.xcode/BabyTabs/BabyTabsTests/MonitorLoopbackTests/audioFlowsOnlyAfterATriggerOrOnListenNow()?i=1",
+            "result": "Failed",
+            "children": [
+             {
+              "nodeType": "Failure Message",
+              "name": "Expectation failed: parent.audioCount == afterHold\nparent.audioCount → 27\nafterHold → 23: quiet again"
+             },
+             {
+              "nodeType": "Failure Message",
+              "name": "Expectation failed: parent.audioCount == afterHold + 5\nparent.audioCount → 32\nafterHold + 5 → 28: Listen now sends whatever the level"
+             },
+             {
+              "nodeType": "Failure Message",
+              "name": "Expectation failed: parent.audioCount == afterHold + 5\nparent.audioCount → 32\nafterHold + 5 → 28"
+             }
+            ]
+           },
+           {
+            "nodeType": "Repetition",
+            "name": "Retry 1",
+            "nodeIdentifierURL": "test://com.apple.xcode/BabyTabs/BabyTabsTests/MonitorLoopbackTests/audioFlowsOnlyAfterATriggerOrOnListenNow()?i=2",
+            "result": "Failed",
+            "children": [
+             {
+              "nodeType": "Failure Message",
+              "name": "Expectation failed: parent.audioCount == afterHold\nparent.audioCount → 27\nafterHold → 24: quiet again"
+             },
+             {
+              "nodeType": "Failure Message",
+              "name": "Expectation failed: parent.audioCount == afterHold + 5\nparent.audioCount → 32\nafterHold + 5 → 29: Listen now sends whatever the level"
+             },
+             {
+              "nodeType": "Failure Message",
+              "name": "Expectation failed: parent.audioCount == afterHold + 5\nparent.audioCount → 32\nafterHold + 5 → 29"
+             }
+            ]
+           }
+          ]
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "nodeType": "UI test bundle",
+      "name": "BabyTabsUITests",
+      "nodeIdentifierURL": "test://com.apple.xcode/BabyTabs/BabyTabsUITests",
+      "result": "Passed",
+      "children": [
+       {
+        "nodeType": "Test Suite",
+        "name": "ChartsAndDevelopmentUITests",
+        "nodeIdentifierURL": "test://com.apple.xcode/BabyTabs/BabyTabsUITests/ChartsAndDevelopmentUITests",
+        "result": "Passed",
+        "children": [
+         {
+          "nodeType": "Test Case",
+          "name": "testWeightEditDeleteHistoryTabsAndLeapMark()",
+          "nodeIdentifierURL": "test://com.apple.xcode/BabyTabs/BabyTabsUITests/ChartsAndDevelopmentUITests/testWeightEditDeleteHistoryTabsAndLeapMark",
+          "result": "Passed"
+         }
+        ]
+       },
+       {
+        "nodeType": "Test Suite",
+        "name": "ImportBackupUITests",
+        "nodeIdentifierURL": "test://com.apple.xcode/BabyTabs/BabyTabsUITests/ImportBackupUITests",
+        "result": "Passed",
+        "children": [
+         {
+          "nodeType": "Test Case",
+          "name": "testImportFromSettingsHouseholdIsIdempotent()",
+          "nodeIdentifierURL": "test://com.apple.xcode/BabyTabs/BabyTabsUITests/ImportBackupUITests/testImportFromSettingsHouseholdIsIdempotent",
+          "result": "Passed"
+         }
+        ]
+       },
+       {
+        "nodeType": "Test Suite",
+        "name": "OnboardingAndSessionsUITests",
+        "nodeIdentifierURL": "test://com.apple.xcode/BabyTabs/BabyTabsUITests/OnboardingAndSessionsUITests",
+        "result": "Passed",
+        "children": [
+         {
+          "nodeType": "Test Case",
+          "name": "testOnboardingThenRunningSessionsSurviveARestart()",
+          "nodeIdentifierURL": "test://com.apple.xcode/BabyTabs/BabyTabsUITests/OnboardingAndSessionsUITests/testOnboardingThenRunningSessionsSurviveARestart",
+          "result": "Passed"
+         }
+        ]
+       },
+       {
+        "nodeType": "Test Suite",
+        "name": "QuickLoggingUITests",
+        "nodeIdentifierURL": "test://com.apple.xcode/BabyTabs/BabyTabsUITests/QuickLoggingUITests",
+        "result": "Passed",
+        "children": [
+         {
+          "nodeType": "Test Case",
+          "name": "testBottleDiaperVitaminDAndEventEditDelete()",
+          "nodeIdentifierURL": "test://com.apple.xcode/BabyTabs/BabyTabsUITests/QuickLoggingUITests/testBottleDiaperVitaminDAndEventEditDelete",
+          "result": "Passed"
+         }
+        ]
+       },
+       {
+        "nodeType": "Test Suite",
+        "name": "SettingsAccountUITests",
+        "nodeIdentifierURL": "test://com.apple.xcode/BabyTabs/BabyTabsUITests/SettingsAccountUITests",
+        "result": "Passed",
+        "children": [
+         {
+          "nodeType": "Test Case",
+          "name": "testNameAndLanguageSurviveRelaunchAndBabiesAddRemove()",
+          "nodeIdentifierURL": "test://com.apple.xcode/BabyTabs/BabyTabsUITests/SettingsAccountUITests/testNameAndLanguageSurviveRelaunchAndBabiesAddRemove",
+          "result": "Passed"
+         }
+        ]
+       },
+       {
+        "nodeType": "Test Suite",
+        "name": "SettingsHouseholdUITests",
+        "nodeIdentifierURL": "test://com.apple.xcode/BabyTabs/BabyTabsUITests/SettingsHouseholdUITests",
+        "result": "Passed",
+        "children": [
+         {
+          "nodeType": "Test Case",
+          "name": "testSyncTrackingNapPredictionAndDeleteHousehold()",
+          "nodeIdentifierURL": "test://com.apple.xcode/BabyTabs/BabyTabsUITests/SettingsHouseholdUITests/testSyncTrackingNapPredictionAndDeleteHousehold",
+          "result": "Passed"
+         }
+        ]
+       },
+       {
+        "nodeType": "Test Suite",
+        "name": "SleepPredictionUITests",
+        "nodeIdentifierURL": "test://com.apple.xcode/BabyTabs/BabyTabsUITests/SleepPredictionUITests",
+        "result": "Passed",
+        "children": [
+         {
+          "nodeType": "Test Case",
+          "name": "testLineOpensTheSleepPlanAndFollowsASleep()",
+          "nodeIdentifierURL": "test://com.apple.xcode/BabyTabs/BabyTabsUITests/SleepPredictionUITests/testLineOpensTheSleepPlanAndFollowsASleep",
+          "result": "Passed"
+         }
+        ]
+       },
+       {
+        "nodeType": "Test Suite",
+        "name": "TodayLayoutUITests",
+        "nodeIdentifierURL": "test://com.apple.xcode/BabyTabs/BabyTabsUITests/TodayLayoutUITests",
+        "result": "Passed",
+        "children": [
+         {
+          "nodeType": "Test Case",
+          "name": "testTimelineStartsHighAndStatusRowsAreReadOnly()",
+          "nodeIdentifierURL": "test://com.apple.xcode/BabyTabs/BabyTabsUITests/TodayLayoutUITests/testTimelineStartsHighAndStatusRowsAreReadOnly",
+          "result": "Passed"
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   }
+  ]
+ },
+ "restart_first_pass": {
+  "testNodes": [
+   {
+    "nodeType": "Test Plan",
+    "name": "BabyTabsCI",
+    "result": "Failed",
+    "children": [
+     {
+      "nodeType": "Unit test bundle",
+      "name": "BabyTabsTests",
+      "nodeIdentifierURL": "test://com.apple.xcode/BabyTabs/BabyTabsTests",
+      "result": "Passed",
+      "children": [
+       {
+        "nodeType": "Test Suite",
+        "name": "AppBootstrapTests",
+        "nodeIdentifierURL": "test://com.apple.xcode/BabyTabs/BabyTabsTests/AppBootstrapTests",
+        "result": "Passed",
+        "children": [
+         {
+          "nodeType": "Test Case",
+          "name": "opensStraightIntoASession()",
+          "nodeIdentifierURL": "test://com.apple.xcode/BabyTabs/BabyTabsTests/AppBootstrapTests/opensStraightIntoASession()",
+          "result": "Passed"
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "nodeType": "UI test bundle",
+      "name": "BabyTabsUITests",
+      "nodeIdentifierURL": "test://com.apple.xcode/BabyTabs/BabyTabsUITests",
+      "result": "Failed",
+      "children": [
+       {
+        "nodeType": "Test Suite",
+        "name": "SmokeUITests",
+        "nodeIdentifierURL": "test://com.apple.xcode/BabyTabs/BabyTabsUITests/SmokeUITests",
+        "result": "Passed",
+        "children": [
+         {
+          "nodeType": "Test Case",
+          "name": "testLoggedEventIsEditedAndSurvivesRelaunch()",
+          "nodeIdentifierURL": "test://com.apple.xcode/BabyTabs/BabyTabsUITests/SmokeUITests/testLoggedEventIsEditedAndSurvivesRelaunch",
+          "result": "Passed"
+         },
+         {
+          "nodeType": "Test Case",
+          "name": "testMainScreensOpen()",
+          "nodeIdentifierURL": "test://com.apple.xcode/BabyTabs/BabyTabsUITests/SmokeUITests/testMainScreensOpen",
+          "result": "Passed"
+         },
+         {
+          "nodeType": "Test Case",
+          "name": "testStoreThatWontOpenShowsRecovery()",
+          "nodeIdentifierURL": "test://com.apple.xcode/BabyTabs/BabyTabsUITests/SmokeUITests/testStoreThatWontOpenShowsRecovery",
+          "result": "Passed"
+         }
+        ]
+       },
+       {
+        "nodeType": "Test Suite",
+        "name": "ThrowawayUITests",
+        "nodeIdentifierURL": "test://com.apple.xcode/BabyTabs/BabyTabsUITests/ThrowawayUITests",
+        "result": "Failed",
+        "children": [
+         {
+          "nodeType": "Test Case",
+          "name": "testFailsOnce()",
+          "nodeIdentifierURL": "test://com.apple.xcode/BabyTabs/BabyTabsUITests/ThrowawayUITests/testFailsOnce",
+          "result": "Passed",
+          "children": [
+           {
+            "nodeType": "Repetition",
+            "name": "First Run",
+            "nodeIdentifierURL": "test://com.apple.xcode/BabyTabs/BabyTabsUITests/ThrowawayUITests/testFailsOnce?i=1",
+            "result": "Failed",
+            "children": [
+             {
+              "nodeType": "Failure Message",
+              "name": "XCTAssertFalse failed - throwaway failure"
+             }
+            ]
+           },
+           {
+            "nodeType": "Repetition",
+            "name": "Retry 1",
+            "nodeIdentifierURL": "test://com.apple.xcode/BabyTabs/BabyTabsUITests/ThrowawayUITests/testFailsOnce?i=2",
+            "result": "Passed"
+           }
+          ]
+         },
+         {
+          "nodeType": "Test Case",
+          "name": "testKillsTheRunnerOnce()",
+          "nodeIdentifierURL": "test://com.apple.xcode/BabyTabs/BabyTabsUITests/ThrowawayUITests/testKillsTheRunnerOnce",
+          "result": "Failed",
+          "children": [
+           {
+            "nodeType": "Failure Message",
+            "name": "Test crashed with signal term."
+           }
+          ]
+         },
+         {
+          "nodeType": "Test Case",
+          "name": "testRunsAfterTheRestart()",
+          "nodeIdentifierURL": "test://com.apple.xcode/BabyTabs/BabyTabsUITests/ThrowawayUITests/testRunsAfterTheRestart",
+          "result": "Passed"
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   }
+  ]
+ },
+ "restart_second_pass": {
+  "testNodes": [
+   {
+    "nodeType": "Test Plan",
+    "name": "BabyTabsCI",
+    "result": "Passed",
+    "children": [
+     {
+      "nodeType": "UI test bundle",
+      "name": "BabyTabsUITests",
+      "nodeIdentifierURL": "test://com.apple.xcode/BabyTabs/BabyTabsUITests",
+      "result": "Passed",
+      "children": [
+       {
+        "nodeType": "Test Suite",
+        "name": "ThrowawayUITests",
+        "nodeIdentifierURL": "test://com.apple.xcode/BabyTabs/BabyTabsUITests/ThrowawayUITests",
+        "result": "Passed",
+        "children": [
+         {
+          "nodeType": "Test Case",
+          "name": "testKillsTheRunnerOnce()",
+          "nodeIdentifierURL": "test://com.apple.xcode/BabyTabs/BabyTabsUITests/ThrowawayUITests/testKillsTheRunnerOnce",
+          "result": "Passed"
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   }
+  ]
+ }
+}

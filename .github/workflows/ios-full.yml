@@ -1,0 +1,65 @@
+name: iOS full
+
+# The full UI journeys (plan BabyTabsFull), after merge: PRs run only the UI smoke (ci.yml). To run
+# them on a branch before merging: gh workflow run ios-full.yml --ref <branch>.
+on:
+  push:
+    branches:
+      - main
+    # What the UI tests can see; keep in step with ios_ui in ci.yml. A push that can't affect the UI
+    # starts no run at all, so rerun-macos-jobs.py can treat a newer run as covering an older one.
+    paths:
+      - "ios/BabyTabs/**"
+      - "ios/BabyTabsUITests/**"
+      - "ios/UITestSupport/**"
+      - "ios/BabyTabsWidgets/**"
+      - "ios/LiveActivityShared/**"
+      - "ios/BabyTabs.xcodeproj/**"
+      - "ios/BabyTabsTests/Fixtures/**"
+      - "ios/scripts/**"
+      - "ios/Packages/BabyTabsCore/Package.swift"
+      - "ios/Packages/BabyTabsCore/Sources/**"
+      - "ios/*.xctestplan"
+      - ".github/workflows/ios-full.yml"
+      - "!**/*.md"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# No concurrency group: every push gets its own result. A group would cancel a waiting run when a
+# newer push arrives, even with cancel-in-progress: false.
+jobs:
+  ios:
+    runs-on: xcode-27
+    timeout-minutes: 60
+    env:
+      XCODE_VERSION: "27.2"
+      TEST_PLAN: BabyTabsFull
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Select Xcode
+        run: ios/scripts/ci-select-xcode.sh
+
+      - name: Build, then boot the simulator
+        run: ios/scripts/ci-build-for-testing.sh
+
+      - name: Run tests
+        env:
+          TEST_RUNNER_BABYTABS_SKIP_SCREENSHOTS: "1"
+        run: ios/scripts/ci-run-tests.py
+
+      - name: Upload test results
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ios-tests.xcresult
+          path: ios-tests/
+          if-no-files-found: ignore
+
+      # A simulator left running makes the runner's orphan-process cleanup take minutes.
+      - name: Shut down the simulator
+        if: always() && env.UDID != ''
+        run: xcrun simctl shutdown "$UDID" || true

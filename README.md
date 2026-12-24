@@ -20,15 +20,16 @@ ios/                Native iOS app, Swift package, tests, widget extension, and 
   LiveActivityShared/ Shared Live Activity attributes, App Group constant, and stop intent
   Packages/BabyTabsCore/ Foundation-only Swift package (domain rules, models, sleep engine)
   BabyTabsTests/    Unit tests (SwiftData, CloudKit, String Catalog, theme)
-  BabyTabsUITests/  Smoke UI tests (`BabyTabsCI` plan)
+  BabyTabsUITests/  UI smoke (`BabyTabsCI` plan) and UI journeys (`BabyTabsFull` plan)
   BabyTabsScreenshotTests/ Screenshot capture target (`BabyTabsScreenshots` plan)
   UITestSupport/    Shared launch and seed helpers for UI and screenshot tests
   ci_scripts/       Xcode Cloud post-clone signing hook (`ci_post_clone.sh`)
-  scripts/          CI build and simulator resolver scripts
+  scripts/          CI build, simulator resolver and test scripts
   Mockups/          Standalone SwiftUI mockup project (`BabyTabsMockups.xcodeproj`)
   cloudkit-schema.ckdb CloudKit schema definition for `cktool`
 docs/               Architecture and CloudKit / TestFlight setup docs
-.github/workflows/  PR CI (`ci.yml`)
+scripts/            Rerun of CI jobs that never got a macOS runner
+.github/workflows/  PR CI (`ci.yml`), UI journeys on `main` (`ios-full.yml`), automatic reruns (`rerun-macos-jobs.yml`)
 ```
 
 ## iOS app
@@ -49,19 +50,23 @@ xcrun swift-format format -i -r ios/
 xcrun swift-format lint --strict -r ios/
 ```
 
-Three test plans (`ios/*.xctestplan`), picked with `-testPlan`:
+Four test plans (`ios/*.xctestplan`), picked with `-testPlan`:
 
 ```bash
-# BabyTabsCI (the scheme's default, what PR CI runs): unit tests + the smoke UI suite
+# BabyTabsCI (the scheme's default, what PR CI runs): unit tests + the UI smoke
 xcodebuild test -project ios/BabyTabs.xcodeproj -scheme BabyTabs -testPlan BabyTabsCI \
+  -destination 'platform=iOS Simulator,id=<UDID>' -parallel-testing-enabled NO
+
+# BabyTabsFull: the UI journeys (CI runs them on main, after merge)
+xcodebuild test -project ios/BabyTabs.xcodeproj -scheme BabyTabs -testPlan BabyTabsFull \
   -destination 'platform=iOS Simulator,id=<UDID>' -parallel-testing-enabled NO
 
 # BabyTabsUnit: unit tests only
 xcodebuild test -project ios/BabyTabs.xcodeproj -scheme BabyTabs -testPlan BabyTabsUnit \
   -destination 'platform=iOS Simulator,id=<UDID>' -parallel-testing-enabled NO
 
-# One smoke UI test class
-xcodebuild test -project ios/BabyTabs.xcodeproj -scheme BabyTabs \
+# One UI journey
+xcodebuild test -project ios/BabyTabs.xcodeproj -scheme BabyTabs -testPlan BabyTabsFull \
   -destination 'platform=iOS Simulator,id=<UDID>' \
   -only-testing:BabyTabsUITests/QuickLoggingUITests -parallel-testing-enabled NO
 
@@ -81,11 +86,20 @@ rather than passing `name=…` when multiple simulators share a name. Every plan
 (`Europe/Stockholm` unless *Follow device timezone* is on) fails. Run the screenshot plan without
 `TEST_RUNNER_BABYTABS_SKIP_SCREENSHOTS=1` in the shell, or it captures nothing.
 
-CI (`.github/workflows/ci.yml`) runs on pull requests to `main`:
+CI tests in two tiers:
 
-- `ios-changes` (`ubuntu-latest`) inspects the PR diff so docs-only PRs skip the macOS runner.
-- `ios` (`xcode-27`) runs `swift-format lint --strict`, `BabyTabsCore` tests, and either
-  `BabyTabsUnit` or `BabyTabsCI` depending on whether the diff can affect the smoke UI suite.
+- **Pull requests to `main`** (`.github/workflows/ci.yml`): `swift-format lint --strict`,
+  `BabyTabsCore` tests, then `BabyTabsCI` (unit tests and a UI smoke of at most 3 tests and 4 app
+  launches), or `BabyTabsUnit` when the diff can't affect the UI. A PR without iOS changes, or that
+  only changes Markdown, starts no macOS job.
+- **`main`** (`.github/workflows/ios-full.yml`): the 8 UI journeys (`BabyTabsFull`), on every push that
+  can affect the UI. Run them on any branch with `gh workflow run ios-full.yml --ref <branch>`.
+
+GitHub sometimes has no macOS runner and cancels the job after about 15 minutes.
+`.github/workflows/rerun-macos-jobs.yml` looks for such jobs every 10 minutes and reruns them, at most
+five times per run. Turn it off with `gh workflow disable rerun-macos-jobs.yml`, on again with
+`gh workflow enable rerun-macos-jobs.yml`; `gh workflow run rerun-macos-jobs.yml` sweeps now. The rules
+are in [`docs/architecture.md`](./docs/architecture.md#5-ci-and-release).
 
 iCloud sync and caregiver sharing (CloudKit), one-time signing and schema deployment, Xcode Cloud
 TestFlight releases, the two-iPhone QA checklist, and JSON backup import are documented in

@@ -17,7 +17,7 @@ releases, the two-iPhone QA checklist, backup import, and troubleshooting, see
 | `BabyTabsWidgets` | `ios/BabyTabsWidgets/` | Widget extension (`com.narvallabs.babytabs.widgets`): sleep Live Activity, Dynamic Island, and Watch Smart Stack UI. |
 | `LiveActivityShared` | `ios/LiveActivityShared/` | Shared between the app and widget extension: `AppGroup`, `SleepActivityAttributes`, and `StopSleepLiveActivityIntent`. |
 | `BabyTabsTests` | `ios/BabyTabsTests/` | Unit tests needing the app host (SwiftData, `LocalStore`, CloudKit mapper/conflict/sync/sharing, String Catalog formatters, theme tokens, `StorePerformanceTests`, backup import). |
-| `BabyTabsUITests` | `ios/BabyTabsUITests/` | Smoke UI test suite (`BabyTabsCI` plan), offline via `-babytabs-disable-sync`. |
+| `BabyTabsUITests` | `ios/BabyTabsUITests/` | UI smoke (`BabyTabsCI` plan) and UI journeys (`BabyTabsFull` plan), offline via `-babytabs-disable-sync`. |
 | `BabyTabsScreenshotTests` | `ios/BabyTabsScreenshotTests/` | Separate screenshot capture target (`BabyTabsScreenshots` plan), not run in CI. |
 | `UITestSupport` | `ios/UITestSupport/` | Shared launch arguments, pinned clock, and synthetic seed helpers for UI and screenshot tests. |
 
@@ -120,11 +120,22 @@ no server, and sound is never stored or logged.
 
 ## 5. CI and release
 
-- **PR CI (`.github/workflows/ci.yml`).** Runs on pull requests to `main` with two jobs:
-  `ios-changes` (`ubuntu-latest`) inspects the PR diff so docs-only PRs skip the macOS runner, and
+- **PR CI (`.github/workflows/ci.yml`).** Runs on pull requests to `main`. `scripts` tests the CI scripts,
+  `ios-changes` (`ubuntu-latest`) inspects the PR diff so docs- and Markdown-only PRs skip the macOS runner, and
   `ios` (`xcode-27`) runs `swift-format lint --strict`, `BabyTabsCore` tests, and either
-  `BabyTabsUnit` or `BabyTabsCI` depending on whether the diff touches UI-reachable paths. Keep iOS
-  PR CI to a single `xcode-27` job (AGENTS.md § CI & linting).
+  `BabyTabsUnit` or `BabyTabsCI` (unit tests and the UI smoke) depending on whether the diff touches
+  UI-reachable paths. Keep iOS PR CI to a single `xcode-27` job (AGENTS.md § CI & linting).
+- **Full UI tier (`.github/workflows/ios-full.yml`).** Runs the UI journeys (`BabyTabsFull`) on every push to
+  `main` that touches UI-reachable paths, and by hand on any branch. Runs don't cancel each other.
+- **Automatic reruns (`.github/workflows/rerun-macos-jobs.yml`, `scripts/rerun-macos-jobs.py`).** A job that
+  never got a macOS runner is cancelled with zero steps and the annotation `The job was not acquired by Runner
+  of type hosted even after multiple attempts`. A sweep every 10 minutes (GitHub may start it late) reruns
+  only that job, at least 5, 10, 20, 40 and 80 minutes after each cancellation. Reruns by hand count toward the
+  five; after the fifth, the sweep's job summary says it gave up. It never reruns a run with a newer run on the
+  same branch, a closed PR, an outdated commit, or a run where a job failed, timed out or was cancelled for
+  another reason, and leaves runs older than two days alone. It can write to Actions, so it runs only the script
+  from `main`, never PR code. If GitHub changes the annotation text, nothing is rerun until `NOT_ACQUIRED` in the
+  script is updated. GitHub disables schedules after 60 days without repository activity.
 - **Release.** Xcode Cloud archives `main` and builds TestFlight Internal Testing builds using
   `ios/ci_scripts/ci_post_clone.sh` (which sets `DEVELOPMENT_TEAM` from `APPLE_TEAM_ID`). See
   [`docs/cloudkit-setup.md`](./cloudkit-setup.md#xcode-cloud-testflight-builds).
