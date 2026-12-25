@@ -17,10 +17,12 @@ final class FakeWidgetReloader: WidgetTimelineReloader {
 struct SleepWidgetIntentTests {
     private let fixedNow = APIDate.parse("2026-12-11T10:00:00Z")!
 
-    /// Only a `LiveActivityIntent` runs in the app's process, where the card can be ended and the change sent.
+    /// Only the app's process can end the card and send the change. After a `LiveActivityIntent` iOS holds
+    /// the widget's redraw back for 3 s.
     @Test func theWidgetsButtonRunsInTheApp() {
         let intent: any AppIntent = ToggleSleepWidgetIntent(babyId: UUID())
-        #expect(intent is any LiveActivityIntent)
+        #expect(type(of: intent).allowedExecutionTargets == .main)
+        #expect(!(intent is any LiveActivityIntent))
     }
 
     @Test func theWidgetsButtonStartsAndStopsOnceHoweverOftenItIsTapped() async throws {

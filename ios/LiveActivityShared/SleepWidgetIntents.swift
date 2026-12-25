@@ -36,12 +36,14 @@ enum SleepWidgetActions {
     }
 }
 
-/// Start / Stop sleep on Home Screen and StandBy widgets (SWF-75). A `LiveActivityIntent` runs in the
-/// app's process, launched in the background if needed: only there can the Lock Screen card be ended
-/// and the change sent to the other caregiver (SWF-169 D1).
-struct ToggleSleepWidgetIntent: LiveActivityIntent {
+/// Start / Stop sleep on Home Screen and StandBy widgets (SWF-75). Runs in the app's process, launched
+/// in the background if needed: only there can the Lock Screen card be ended and the change sent to the
+/// other caregiver (SWF-169 D1). Not a `LiveActivityIntent`: after one, iOS waits 3 s for the app to
+/// start a Live Activity before the widget may redraw.
+struct ToggleSleepWidgetIntent: AppIntent {
     static let title: LocalizedStringResource = "Toggle sleep"
     static let isDiscoverable = false
+    static let allowedExecutionTargets: IntentExecutionTargets = .main
 
     @Parameter(title: "Baby") var babyId: String
     @Parameter(title: "Sleep") var stopEventId: String?

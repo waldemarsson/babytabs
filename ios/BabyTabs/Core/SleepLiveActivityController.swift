@@ -126,7 +126,7 @@ final class SleepLiveActivityController {
                     await client.end(activityId: old.id)
                 }
             } catch {
-                // In the background (a reminder's Start sleep, a synced start) iOS refuses; the next
+                // In the background (Start on a widget or reminder, a synced start) iOS refuses; the next
                 // activation starts it. The sleep itself is already saved.
                 Self.log.error("Live Activity not started: \(error.localizedDescription, privacy: .public)")
             }
