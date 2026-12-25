@@ -109,16 +109,17 @@ struct TodayView: View {
                     )
                     // Another baby's sleep is another drawer, never the old one under a new name.
                     .id(store.selectedBabyId)
+                    .fittedSheet()
+                // A full sheet with its own bar, like Edit sleep.
                 case .pastSleep: PastSleepView(store: store, format: format)
-                case .breastfeed: FeedSheet(store: store, format: format, offersBottle: false)
-                case .feed: FeedSheet(store: store, format: format, offersBottle: true)
-                case .bottle: BottleView(store: store, format: format)
-                case .diaper: DiaperView(store: store, format: format)
-                case .sounds: SoundsSheet(player: session.noise, format: format)
-                case .monitor: MonitorSheet(store: store, format: format, now: now)
+                case .breastfeed: FeedSheet(store: store, format: format, offersBottle: false).fittedSheet()
+                case .feed: FeedSheet(store: store, format: format, offersBottle: true).fittedSheet()
+                case .bottle: BottleView(store: store, format: format).fittedSheet()
+                case .diaper: DiaperView(store: store, format: format).fittedSheet()
+                case .sounds: SoundsSheet(player: session.noise, format: format).fittedSheet()
+                case .monitor: MonitorSheet(store: store, format: format, now: now).fittedSheet()
                 }
             }
-            .fittedSheet()
             .environment(\.palette, palette)
             .accessibilityElement(children: .contain)
             .accessibilityIdentifier(sheet.accessibilityId)

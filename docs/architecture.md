@@ -78,6 +78,8 @@ releases, the two-iPhone QA checklist, backup import, and troubleshooting, see
 - **One active sleep per baby.** `LocalStore.startSleep` rejects starting another sleep while any
   non-deleted sleep for that baby has `endTime == nil`. Completed manual sleeps reject durations
   over 24 hours, future end times, and overlaps with another sleep.
+- **Bottles and diapers happen at one moment.** They can be logged or moved to any minute from the
+  start of the baby's birth date to now; `LocalStore` rejects anything outside, later today included.
 - **One vitamin D dose per day.** `LocalStore.logVitaminD` rejects a second non-deleted dose on the
   same calendar day (matching either the `startTime` day range or stored `eventDate`). Deterministic
   CloudKit record names (`vitamind-<baby uuid>-<YYYY-MM-DD>`) ensure two offline devices logging on

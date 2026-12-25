@@ -57,6 +57,76 @@ struct EventEditTests {
         #expect(todayStore.dayEvents.isEmpty)
     }
 
+    /// SWF-172 AC2: a changed time alone moves a bottle within the day, then to another day, and the
+    /// last feed and the day's total follow.
+    @Test func movesABottleInTheTimelineAndToAnotherDay() async throws {
+        let env = try LocalTestEnv(now: { baseNow })
+        let baby = try env.seedBaby(birthDate: "2026-06-01")
+        let first = try env.store.logBottle(
+            babyId: baby.id, amountMl: 60, fedAt: baseNow.addingTimeInterval(-2 * 3600))
+        let second = try env.store.logBottle(babyId: baby.id, amountMl: 90)
+        let todayStore = TodayStore(session: env.session, defaults: env.defaults, clock: { baseNow })
+        await todayStore.start()
+        func today() throws -> TodayViewModel {
+            guard case .loaded(let model) = todayStore.content else { throw CancellationError() }
+            return model
+        }
+        #expect(try today().events.map(\.id) == [second.id, first.id])
+
+        func move(to time: Date) async throws {
+            let event = try #require(todayStore.event(id: second.id))
+            let model = EventEditModel(store: todayStore, draft: try #require(EventDraft(event)))
+            model.draft.time = time
+            #expect(model.canSave)
+            await model.save()
+            #expect(model.finished && model.error == nil)
+        }
+        let earlier = baseNow.addingTimeInterval(-3 * 3600)
+        try await move(to: earlier)
+        #expect(todayStore.event(id: second.id)?.endTime == earlier)
+        #expect(try today().events.map(\.id) == [first.id, second.id])
+        #expect(try today().lastFeed?.at == first.startTime)
+
+        let yesterday = baseNow.addingTimeInterval(-24 * 3600)
+        try await move(to: yesterday)
+        #expect(try today().events.map(\.id) == [first.id])
+        #expect(TodayRules.buildDailyTotals(try today().events, now: baseNow).bottleMl == 60)
+        #expect(try env.store.events(babyId: baby.id, date: "2026-07-29").map(\.id) == [second.id])
+    }
+
+    /// SWF-172 AC2: the last diaper and the day's counts follow a moved diaper.
+    @Test func movesADiaperToAnotherDay() async throws {
+        let env = try LocalTestEnv(now: { baseNow })
+        let baby = try env.seedBaby(birthDate: "2026-06-01")
+        let created = try env.store.logDiaper(babyId: baby.id, pee: true, poop: false, size: .small)
+        let todayStore = TodayStore(session: env.session, defaults: env.defaults, clock: { baseNow })
+        await todayStore.start()
+        let model = EventEditModel(store: todayStore, draft: try #require(EventDraft(created)))
+        let yesterday = baseNow.addingTimeInterval(-24 * 3600)
+        model.draft.time = yesterday
+        await model.save()
+        guard case .loaded(let today) = todayStore.content else { throw CancellationError() }
+        #expect(today.diaperCounts.total == 0)
+        #expect(today.lastDiaper?.at == nil || today.lastDiaper?.at == yesterday)
+        #expect(try env.store.events(babyId: baby.id, date: "2026-07-29").map(\.id) == [created.id])
+    }
+
+    /// SWF-172 AC5: a side dated outside the baby's days gets readable copy, not the store's own text.
+    @Test func sidesOutsideTheBabysDaysShowTheTimeErrors() async throws {
+        let env = try LocalTestEnv(now: { baseNow })
+        let baby = try env.seedBaby(birthDate: "2026-06-01")
+        let started = try env.store.startBreast(babyId: baby.id, side: .left)
+        _ = try env.store.finishBreast(eventId: try #require(UUID(uuidString: started.eventId)))
+        for (day, expected) in [(2.0, FlowError.timeInFuture), (-90, .timeBeforeBirth)] {
+            let at = baseNow.addingTimeInterval(day * 86_400)
+            await #expect(throws: expected) {
+                try await env.session.editEvent(
+                    eventId: started.eventId,
+                    EventEdit(segments: [BreastSegment(side: .left, startedAt: at, endedAt: at)]))
+            }
+        }
+    }
+
     @Test func rejectsSleepEndingBeforeStart() async throws {
         let env = try LocalTestEnv(now: { baseNow })
         let baby = try env.seedBaby(birthDate: "2026-06-01")
@@ -78,7 +148,7 @@ struct EventEditTests {
         await model.save()
 
         #expect(!model.finished)
-        #expect(model.error != nil)
+        #expect(model.error == .endBeforeStart)
     }
 
     /// SWF-71 AC4: Edit sleep's Night toggle saves the call; Today's totals follow.

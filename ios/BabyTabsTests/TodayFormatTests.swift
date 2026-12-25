@@ -99,13 +99,13 @@ private let minute: TimeInterval = 60
     }
 
     @Test(arguments: [
-        (DiaperType.pee, DiaperSize?.some(.small), "Small Pee", "Kiss · liten"),
-        (.pee, .large, "Large Pee", "Kiss · stor"),
-        (.poop, .small, "Small Poop", "Bajs · liten"),
-        (.poop, .large, "Large Poop", "Bajs · stor"),
-        (.both, .small, "Small Both", "Båda · liten"),
-        (.both, .large, "Large Both", "Båda · stor"),
-        (.empty, nil, "Empty", "Torr"),
+        (DiaperType.pee, DiaperSize?.some(.small), "Pee, small", "Kiss, liten"),
+        (.pee, .large, "Pee, large", "Kiss, stor"),
+        (.poop, .small, "Poop, small", "Bajs, liten"),
+        (.poop, .large, "Poop, large", "Bajs, stor"),
+        (.both, .small, "Both, small", "Båda, liten"),
+        (.both, .large, "Both, large", "Båda, stor"),
+        (.empty, nil, "Dry", "Torr"),
     ])
     func diaperType(type: DiaperType, size: DiaperSize?, english: String, swedish: String) {
         #expect(en.diaperType(type, size: size) == english)
@@ -114,7 +114,7 @@ private let minute: TimeInterval = 60
 
     @Test func diaperBreakdown() {
         #expect(en.diaperBreakdown(DiaperCounts(total: 8, pee: 5, poop: 3, empty: 0)) == "5 pee · 3 poop")
-        #expect(en.diaperBreakdown(DiaperCounts(total: 10, pee: 5, poop: 3, empty: 2)) == "5 pee · 3 poop · 2 empty")
+        #expect(en.diaperBreakdown(DiaperCounts(total: 10, pee: 5, poop: 3, empty: 2)) == "5 pee · 3 poop · 2 dry")
         #expect(sv.diaperBreakdown(DiaperCounts(total: 10, pee: 5, poop: 3, empty: 2)) == "5 kiss · 3 bajs · 2 torra")
     }
 }
@@ -178,33 +178,38 @@ private let minute: TimeInterval = 60
                 == "Nap logged")
     }
 
-    /// SWF-114 AC5: Log past sleep's preview and both confirmations use the baby's night window.
-    @Test func pastSleepPreviewAndTitleFollowTheBabysNightWindow() throws {
+    /// SWF-114 AC5: the sleep sheets' top line and both confirmations use the baby's night window.
+    @Test func sleepSummaryAndTitleFollowTheBabysNightWindow() throws {
         let early = try #require(NightWindow(startMinute: 19 * 60, endMinute: 8 * 60))
         let start = d("2026-11-21T05:10:00Z")  // 06:10 Stockholm
         let end = d("2026-11-21T07:00:00Z")  // 08:00
         #expect(
-            en.pastSleepPreview(startedAt: start, endedAt: end, nightWindow: early)
-                == "1h 50m · night sleep, 06:10–08:00")
+            en.sleepSummary(startedAt: start, endedAt: end, kind: nil, nightWindow: early)
+                == TileStatus(value: "1h 50m", meta: "Night sleep"))
         #expect(
-            en.pastSleepPreview(startedAt: start, endedAt: end, nightWindow: .default) == "1h 50m · a nap, 06:10–08:00")
+            en.sleepSummary(startedAt: start, endedAt: end, kind: nil, nightWindow: .default)
+                == TileStatus(value: "1h 50m", meta: "Nap"))
         #expect(en.savedSleepTitle(startedAt: start, endedAt: end, nightWindow: early) == "Night sleep logged")
         #expect(en.savedSleepTitle(startedAt: start, endedAt: end, nightWindow: .default) == "Nap logged")
     }
 
-    @Test func pastSleepPreviewNamesNapOrNight() {
+    /// SWF-172 AC6: nap or night with the length, following the times and the switch.
+    @Test func sleepSummaryNamesNapOrNight() {
         let napStart = d("2026-11-20T11:10:00Z")  // 12:10 Stockholm
+        let napEnd = napStart + 45 * minute
         let nightStart = d("2026-11-20T21:00:00Z")  // 22:00 Stockholm
         #expect(
-            en.pastSleepPreview(startedAt: napStart, endedAt: napStart + 30 * minute, nightWindow: .default)
-                == "30 min · a nap, 12:10–12:40")
+            en.sleepSummary(startedAt: napStart, endedAt: napEnd, kind: nil, nightWindow: .default)
+                == TileStatus(value: "45 min", meta: "Nap"))
         #expect(
-            en.pastSleepPreview(startedAt: nightStart, endedAt: d("2026-11-21T05:10:00Z"), nightWindow: .default)
-                == "8h 10m · night sleep, 22:00–06:10")
+            sv.sleepSummary(startedAt: napStart, endedAt: napEnd, kind: .night, nightWindow: .default)
+                == TileStatus(value: "45 min", meta: "Nattsömn"))
         #expect(
-            sv.pastSleepPreview(startedAt: napStart, endedAt: napStart + 30 * minute, nightWindow: .default)
-                == "30 min · en tupplur, 12:10–12:40")
-        #expect(en.pastSleepPreview(startedAt: napStart, endedAt: napStart, nightWindow: .default) == nil)
+            sv.sleepSummary(
+                startedAt: nightStart, endedAt: d("2026-11-21T05:10:00Z"), kind: nil, nightWindow: .default)
+                == TileStatus(value: "8 h 10 min", meta: "Nattsömn"))
+        #expect(
+            en.sleepSummary(startedAt: napStart, endedAt: napStart, kind: nil, nightWindow: .default).value == "—")
     }
 
     @Test func napsAndFeeds() {
@@ -266,7 +271,7 @@ private let minute: TimeInterval = 60
         (EventDetail.sleep(durationMinutes: 90), "1h 30m", "1 h 30 min"),
         (.bottle(amountMl: 90), "90 ml", "90 ml"),
         (.breastfeed(durationMinutes: 18, leftMinutes: 10, rightMinutes: 8), "18 min · L10/R8", "18 min · V10/H8"),
-        (.diaper(.poop, size: .large), "Large Poop", "Bajs · stor"),
+        (.diaper(.poop, size: .large), "Poop, large", "Bajs, stor"),
         (.vitaminD(drops: 5), "5 drops", "5 droppar"),
     ])
     func describesWithoutNaming(detail: EventDetail, english: String, swedish: String) {
@@ -380,7 +385,7 @@ private let minute: TimeInterval = 60
 
     @Test func diaperTile() {
         let last = DiaperSummary(diaperType: .pee, size: .small, at: d("2026-07-30T13:05:00Z"))
-        #expect(en.diaperTile(last, now: now) == TileStatus(value: "Small Pee", meta: "55 min ago"))
+        #expect(en.diaperTile(last, now: now) == TileStatus(value: "Pee, small", meta: "55 min ago"))
         #expect(en.diaperTile(nil, now: now) == TileStatus(value: "Not yet"))
     }
 
@@ -424,15 +429,31 @@ private let minute: TimeInterval = 60
         #expect(sv.savedSleep(minutes: 85, startedAt: start, endedAt: end) == "1 h 25 min · 23:40–01:05")
     }
 
+    private var now: Date { d("2026-07-30T10:00:00Z") }  // 12:00 Stockholm
+
     @Test func bottle() {
-        #expect(en.savedBottle(90) == "90 ml · just now")
-        #expect(sv.savedBottle(135) == "135 ml · nyss")
+        #expect(en.savedBottle(90, now: now) == "90 ml · just now")
+        #expect(sv.savedBottle(135, now: now) == "135 ml · nyss")
+        // D2: a picked time instead of "just now", with its day when that isn't today.
+        #expect(en.savedBottle(120, at: d("2026-07-30T09:00:00Z"), now: now) == "120 ml · 11:00")
+        #expect(sv.savedBottle(120, at: d("2026-07-29T21:50:00Z"), now: now) == "120 ml · Igår, 23:50")
     }
 
     @Test func diaper() {
-        #expect(en.savedDiaper(DiaperOption(type: .poop, size: .large)) == "Large Poop · just now")
-        #expect(en.savedDiaper(DiaperOption(type: .empty, size: nil)) == "Empty · just now")
-        #expect(sv.savedDiaper(DiaperOption(type: .empty, size: nil)).hasSuffix(" · nyss"))
+        let largePoop = DiaperOption(type: .poop, size: .large)
+        #expect(en.savedDiaper(largePoop, now: now) == "Poop, large · just now")
+        #expect(en.savedDiaper(DiaperOption(type: .empty, size: nil), now: now) == "Dry · just now")
+        #expect(sv.savedDiaper(DiaperOption(type: .empty, size: nil), now: now) == "Torr · nyss")
+        #expect(sv.savedDiaper(largePoop, at: d("2026-07-30T09:00:00Z"), now: now) == "Bajs, stor · 11:00")
+    }
+
+    /// AC1: the log sheets' Time row.
+    @Test func logTimeReadsNowUntilATimeIsPicked() {
+        #expect(en.logTime(nil, now: now) == "Now, 12:00")
+        #expect(sv.logTime(nil, now: now) == "Nu, 12:00")
+        #expect(en.logTime(d("2026-07-30T09:00:00Z"), now: now) == "11:00")
+        #expect(en.logTime(d("2026-07-29T21:50:00Z"), now: now) == "Yesterday, 23:50")
+        #expect(en.logTime(d("2026-07-28T09:00:00Z"), now: now) == "Tue, Jul 28, 11:00")
     }
 
     @Test func vitaminDPending() {
@@ -483,26 +504,26 @@ private let minute: TimeInterval = 60
     }
 }
 
-// I6: the segment editor's copy, verbatim from `en.ts`/`sv.ts` `log.breastfeed.errors` and `summary`.
+// Edit breastfeeding's copy (SWF-172): "side", never "segment".
 @Suite struct SegmentCopyTests {
     @Test func errorsInBothLanguages() {
         let cases: [(SegmentValidationError, String, String)] = [
             (
-                .init(rule: .empty), "A session needs at least one segment. Delete the event instead.",
-                "En omgång behöver minst ett segment. Radera händelsen istället."
+                .init(rule: .empty), "A session needs at least one side. Delete the event instead.",
+                "En omgång behöver minst en sida. Radera händelsen istället."
             ),
-            (.init(rule: .overMax), "A session can have at most 20 segments.", "En omgång kan ha högst 20 segment."),
+            (.init(rule: .overMax), "A session can have at most 20 sides.", "En omgång kan ha högst 20 sidor."),
             (
-                .init(rule: .incomplete, index: 2), "Segment 3 needs both a start and an end.",
-                "Segment 3 behöver både en start och ett slut."
-            ),
-            (
-                .init(rule: .endsBeforeStart, index: 0), "Segment 1 ends before it starts.",
-                "Segment 1 slutar innan det börjar."
+                .init(rule: .incomplete, index: 2), "Side 3 needs both a start and an end.",
+                "Sida 3 behöver både en start och ett slut."
             ),
             (
-                .init(rule: .overlapping, index: 1), "Segment 2 starts before the previous one ends.",
-                "Segment 2 börjar innan det föregående slutar."
+                .init(rule: .endsBeforeStart, index: 0), "Side 1 ends before it starts.",
+                "Sida 1 slutar innan den börjar."
+            ),
+            (
+                .init(rule: .overlapping, index: 1), "Side 2 starts before the previous one ends.",
+                "Sida 2 börjar innan den föregående slutar."
             ),
         ]
         for (error, english, swedish) in cases {
@@ -511,12 +532,31 @@ private let minute: TimeInterval = 60
         }
     }
 
-    @Test func summaryShowsWindowTotalAndLeftThenRight() {
+    /// AC5: the day, start–end and length on top, with left then right beside it.
+    @Test func summaryShowsDayWindowTotalAndSides() {
         let summary = SegmentSummary(
             totalMinutes: 25, leftMinutes: 10, rightMinutes: 15, startedAt: d("2026-07-30T12:05:00Z"),
             endedAt: d("2026-07-30T12:35:00Z"))
-        #expect(en.segmentSummary(summary) == "14:05–14:35 · 25 min · L10/R15")
-        #expect(sv.segmentSummary(summary) == "14:05–14:35 · 25 min · V10/H15")
+        let today = d("2026-07-30T18:00:00Z")
+        #expect(en.feedWindow(summary, now: today) == "Today, 14:05–14:35")
+        #expect(sv.feedWindow(summary, now: today) == "Idag, 14:05–14:35")
+        #expect(en.feedWindow(summary, now: today + 24 * 60 * minute) == "Yesterday, 14:05–14:35")
+        #expect(en.feedWindow(summary, now: today + 72 * 60 * minute) == "Thu, Jul 30, 14:05–14:35")
+        #expect(en.breastfeedLength(summary) == "25 min")
+        #expect(en.sideTotals(summary) == "L10/R15" && sv.sideTotals(summary) == "V10/H15")
+        #expect(en.feedWindow(SegmentSummary(), now: today) == nil)
+        #expect(en.breastfeedLength(SegmentSummary()) == "—")
+    }
+
+    @Test func sideRowShowsItsTimesAndLength() {
+        let start = d("2026-07-30T10:29:00Z")
+        #expect(
+            en.sideTimes(EditableSegment(side: .left, startedAt: start, endedAt: start + 10 * minute))
+                == TileStatus(value: "12:29–12:39", meta: "10 min"))
+        #expect(en.sideTimes(EditableSegment(side: .left, startedAt: start)) == TileStatus(value: "12:29 –"))
+        #expect(en.sideTimes(EditableSegment(side: .left)) == TileStatus(value: "—"))
+        #expect(
+            en.sideTimes(EditableSegment(side: .left, startedAt: start, endedAt: start - minute)).meta == nil)
     }
 }
 

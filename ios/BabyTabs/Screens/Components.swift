@@ -95,6 +95,32 @@ struct GroupedList<Content: View>: View {
     }
 }
 
+/// The top of an edit sheet: the length in large type under what it is or when it was.
+struct SummaryRow: View {
+    let caption: String?
+    let value: String
+    var detail: String?
+    @Environment(\.palette) private var palette
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 2) {
+            if let caption {
+                Text(verbatim: caption).font(Theme.Fonts.secondary).foregroundStyle(palette.textSecondary)
+            }
+            HStack(alignment: .firstTextBaseline) {
+                Text(verbatim: value).font(Theme.Fonts.timer).foregroundStyle(palette.textPrimary)
+                Spacer(minLength: 8)
+                if let detail {
+                    Text(verbatim: detail).font(Theme.Fonts.secondary).foregroundStyle(palette.textSecondary)
+                }
+            }
+            .monospacedDigit()
+        }
+        .padding(.vertical, 4)
+        .accessibilityElement(children: .combine)
+    }
+}
+
 /// The failure an action threw, in `danger`; nothing for errors the router already handled.
 struct ErrorText: View {
     let error: FlowError?
@@ -125,8 +151,14 @@ extension View {
 
     /// `.navigationTitle` on a bar that follows the palette. In Ultra-Dim the bar is black and the title
     /// is drawn inline in amber: UIKit draws navigation titles white and SwiftUI has no title color.
-    func paletteNavigationTitle(_ title: Text, inline: Bool = false) -> some View {
-        modifier(PaletteNavigationTitle(title: title, inline: inline))
+    /// A `subtitle` goes under an inline title.
+    func paletteNavigationTitle(_ title: Text, subtitle: Text? = nil, inline: Bool = false) -> some View {
+        modifier(PaletteNavigationTitle(title: title, subtitle: subtitle, inline: inline))
+    }
+
+    /// Every time picker's zone and clock: the app's zone, on 24 hours, in the app's language.
+    func appTimePicker() -> some View {
+        modifier(AppTimePicker())
     }
 
     /// A text field on its own `surface` field, in the log sheets.
@@ -148,8 +180,19 @@ private struct FieldBackground: ViewModifier {
     }
 }
 
+private struct AppTimePicker: ViewModifier {
+    @Environment(\.locale) private var locale
+
+    func body(content: Content) -> some View {
+        content
+            .environment(\.timeZone, AppTimeZone.current)
+            .environment(\.locale, LanguageSetting.pickerLocale(locale))
+    }
+}
+
 private struct PaletteNavigationTitle: ViewModifier {
     let title: Text
+    let subtitle: Text?
     let inline: Bool
     @Environment(\.palette) private var palette
 
@@ -160,9 +203,12 @@ private struct PaletteNavigationTitle: ViewModifier {
             .toolbarBackground(palette.bg, for: .navigationBar)
             .toolbarBackgroundVisibility(palette.isDim ? .visible : .automatic, for: .navigationBar)
             .toolbar {
-                if palette.isDim {
+                if palette.isDim || subtitle != nil {
                     ToolbarItem(placement: .principal) {
-                        title.font(.headline).foregroundStyle(palette.textPrimary).accessibilityHidden(true)
+                        VStack(spacing: 0) {
+                            title.font(.headline).foregroundStyle(palette.textPrimary).accessibilityHidden(true)
+                            subtitle?.font(Theme.Fonts.caption).foregroundStyle(palette.textSecondary)
+                        }
                     }
                 }
             }

@@ -241,22 +241,6 @@
         }
       }
     },
-    "%@ · %@ · %@%lld/%@%lld": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%1$@ · %2$@ · %3$@%4$lld/%5$@%6$lld"
-          }
-        },
-        "sv": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%1$@ · %2$@ · %3$@%4$lld/%5$@%6$lld"
-          }
-        }
-      }
-    },
     "%@ · %@%lld/%@%lld": {
       "localizations": {
         "en": {
@@ -289,22 +273,6 @@
         }
       }
     },
-    "%@ · a nap, %@": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%1$@ · a nap, %2$@"
-          }
-        },
-        "sv": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%1$@ · en tupplur, %2$@"
-          }
-        }
-      }
-    },
     "%@ · fading out": {
       "localizations": {
         "en": {
@@ -333,22 +301,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "%@ · nyss"
-          }
-        }
-      }
-    },
-    "%@ · night sleep, %@": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%1$@ · night sleep, %2$@"
-          }
-        },
-        "sv": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%1$@ · nattsömn, %2$@"
           }
         }
       }
@@ -685,12 +637,12 @@
         }
       }
     },
-    "%lld pee · %lld poop · %lld empty": {
+    "%lld pee · %lld poop · %lld dry": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "%1$lld pee · %2$lld poop · %3$lld empty"
+            "value": "%1$lld pee · %2$lld poop · %3$lld dry"
           }
         },
         "sv": {
@@ -1085,34 +1037,34 @@
         }
       }
     },
-    "A session can have at most %lld segments.": {
+    "A session can have at most %lld sides.": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "A session can have at most %lld segments."
+            "value": "A session can have at most %lld sides."
           }
         },
         "sv": {
           "stringUnit": {
             "state": "translated",
-            "value": "En omgång kan ha högst %lld segment."
+            "value": "En omgång kan ha högst %lld sidor."
           }
         }
       }
     },
-    "A session needs at least one segment. Delete the event instead.": {
+    "A session needs at least one side. Delete the event instead.": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "A session needs at least one segment. Delete the event instead."
+            "value": "A session needs at least one side. Delete the event instead."
           }
         },
         "sv": {
           "stringUnit": {
             "state": "translated",
-            "value": "En omgång behöver minst ett segment. Radera händelsen istället."
+            "value": "En omgång behöver minst en sida. Radera händelsen istället."
           }
         }
       }
@@ -1245,6 +1197,22 @@
         }
       }
     },
+    "Add a side": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Add a side"
+          }
+        },
+        "sv": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Lägg till sida"
+          }
+        }
+      }
+    },
     "Add baby": {
       "localizations": {
         "en": {
@@ -1273,22 +1241,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Lägg till anteckning"
-          }
-        }
-      }
-    },
-    "Add segment": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Add segment"
-          }
-        },
-        "sv": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Lägg till segment"
           }
         }
       }
@@ -1385,6 +1337,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "Finns redan på iPhonen"
+          }
+        }
+      }
+    },
+    "Amount": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Amount"
+          }
+        },
+        "sv": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mängd"
           }
         }
       }
@@ -1997,6 +1965,38 @@
         }
       }
     },
+    "Both, large": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Both, large"
+          }
+        },
+        "sv": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Båda, stor"
+          }
+        }
+      }
+    },
+    "Both, small": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Both, small"
+          }
+        },
+        "sv": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Båda, liten"
+          }
+        }
+      }
+    },
     "Bottle": {
       "localizations": {
         "en": {
@@ -2557,22 +2557,6 @@
         }
       }
     },
-    "Custom amount": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Custom amount"
-          }
-        },
-        "sv": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Egen mängd"
-          }
-        }
-      }
-    },
     "Date": {
       "localizations": {
         "en": {
@@ -2617,22 +2601,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Radera"
-          }
-        }
-      }
-    },
-    "Delete event": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Delete event"
-          }
-        },
-        "sv": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Radera händelse"
           }
         }
       }
@@ -2861,6 +2829,22 @@
         }
       }
     },
+    "Dry": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dry"
+          }
+        },
+        "sv": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Torr"
+          }
+        }
+      }
+    },
     "Due date": {
       "localizations": {
         "en": {
@@ -2957,70 +2941,6 @@
         }
       }
     },
-    "Edit bottle": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Edit bottle"
-          }
-        },
-        "sv": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Redigera flaska"
-          }
-        }
-      }
-    },
-    "Edit breastfeed": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Edit breastfeed"
-          }
-        },
-        "sv": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Redigera amning"
-          }
-        }
-      }
-    },
-    "Edit diaper": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Edit diaper"
-          }
-        },
-        "sv": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Redigera blöja"
-          }
-        }
-      }
-    },
-    "Edit sleep": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Edit sleep"
-          }
-        },
-        "sv": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Redigera sömn"
-          }
-        }
-      }
-    },
     "Edit weight": {
       "localizations": {
         "en": {
@@ -3033,22 +2953,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Redigera vikt"
-          }
-        }
-      }
-    },
-    "Empty": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Empty"
-          }
-        },
-        "sv": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Torr"
           }
         }
       }
@@ -3097,22 +3001,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Avsluta sömn"
-          }
-        }
-      }
-    },
-    "End time": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "End time"
-          }
-        },
-        "sv": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Sluttid"
           }
         }
       }
@@ -3801,54 +3689,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Språk"
-          }
-        }
-      }
-    },
-    "Large Both": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Large Both"
-          }
-        },
-        "sv": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Båda · stor"
-          }
-        }
-      }
-    },
-    "Large Pee": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Large Pee"
-          }
-        },
-        "sv": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Kiss · stor"
-          }
-        }
-      }
-    },
-    "Large Poop": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Large Poop"
-          }
-        },
-        "sv": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Bajs · stor"
           }
         }
       }
@@ -5421,6 +5261,22 @@
         }
       }
     },
+    "Now, %@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Now, %@"
+          }
+        },
+        "sv": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nu, %@"
+          }
+        }
+      }
+    },
     "Nursery %lld%%": {
       "localizations": {
         "en": {
@@ -5613,6 +5469,22 @@
         }
       }
     },
+    "Other amount": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Other amount"
+          }
+        },
+        "sv": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Annan mängd"
+          }
+        }
+      }
+    },
     "Own times on this iPhone": {
       "localizations": {
         "en": {
@@ -5757,6 +5629,38 @@
         }
       }
     },
+    "Pee, large": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pee, large"
+          }
+        },
+        "sv": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kiss, stor"
+          }
+        }
+      }
+    },
+    "Pee, small": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pee, small"
+          }
+        },
+        "sv": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kiss, liten"
+          }
+        }
+      }
+    },
     "Pink": {
       "localizations": {
         "en": {
@@ -5865,6 +5769,38 @@
           "stringUnit": {
             "state": "translated",
             "value": "Anslut laddaren"
+          }
+        }
+      }
+    },
+    "Poop, large": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Poop, large"
+          }
+        },
+        "sv": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bajs, stor"
+          }
+        }
+      }
+    },
+    "Poop, small": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Poop, small"
+          }
+        },
+        "sv": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bajs, liten"
           }
         }
       }
@@ -6013,6 +5949,22 @@
         }
       }
     },
+    "Remove": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Remove"
+          }
+        },
+        "sv": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ta bort"
+          }
+        }
+      }
+    },
     "Remove baby": {
       "localizations": {
         "en": {
@@ -6041,22 +5993,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Ta bort beräknat födelsedatum"
-          }
-        }
-      }
-    },
-    "Remove segment": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Remove segment"
-          }
-        },
-        "sv": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Ta bort segment"
           }
         }
       }
@@ -6205,86 +6141,6 @@
         }
       }
     },
-    "Save sleep": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Save sleep"
-          }
-        },
-        "sv": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Spara sömn"
-          }
-        }
-      }
-    },
-    "Segment %lld": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Segment %lld"
-          }
-        },
-        "sv": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Segment %lld"
-          }
-        }
-      }
-    },
-    "Segment %lld ends before it starts.": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Segment %lld ends before it starts."
-          }
-        },
-        "sv": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Segment %lld slutar innan det börjar."
-          }
-        }
-      }
-    },
-    "Segment %lld needs both a start and an end.": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Segment %lld needs both a start and an end."
-          }
-        },
-        "sv": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Segment %lld behöver både en start och ett slut."
-          }
-        }
-      }
-    },
-    "Segment %lld starts before the previous one ends.": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Segment %lld starts before the previous one ends."
-          }
-        },
-        "sv": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Segment %lld börjar innan det föregående slutar."
-          }
-        }
-      }
-    },
     "Sending sound to the parent station.": {
       "localizations": {
         "en": {
@@ -6425,6 +6281,70 @@
           "stringUnit": {
             "state": "translated",
             "value": "Sida"
+          }
+        }
+      }
+    },
+    "Side %lld ends before it starts.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Side %lld ends before it starts."
+          }
+        },
+        "sv": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sida %lld slutar innan den börjar."
+          }
+        }
+      }
+    },
+    "Side %lld needs both a start and an end.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Side %lld needs both a start and an end."
+          }
+        },
+        "sv": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sida %lld behöver både en start och ett slut."
+          }
+        }
+      }
+    },
+    "Side %lld starts before the previous one ends.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Side %lld starts before the previous one ends."
+          }
+        },
+        "sv": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sida %lld börjar innan den föregående slutar."
+          }
+        }
+      }
+    },
+    "Sides": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sides"
+          }
+        },
+        "sv": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sidor"
           }
         }
       }
@@ -6633,54 +6553,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Sovit %@ sedan läggdags."
-          }
-        }
-      }
-    },
-    "Small Both": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Small Both"
-          }
-        },
-        "sv": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Båda · liten"
-          }
-        }
-      }
-    },
-    "Small Pee": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Small Pee"
-          }
-        },
-        "sv": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Kiss · liten"
-          }
-        }
-      }
-    },
-    "Small Poop": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Small Poop"
-          }
-        },
-        "sv": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Bajs · liten"
           }
         }
       }
@@ -7277,6 +7149,22 @@
         }
       }
     },
+    "Tap a row to change side or time. Swipe to remove it.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tap a row to change side or time. Swipe to remove it."
+          }
+        },
+        "sv": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tryck på en rad för att ändra sida eller tid. Svep för att ta bort den."
+          }
+        }
+      }
+    },
     "Tap to resume": {
       "localizations": {
         "en": {
@@ -7561,6 +7449,38 @@
           "stringUnit": {
             "state": "translated",
             "value": "Starttiden kan inte ligga i framtiden."
+          }
+        }
+      }
+    },
+    "The time can't be before the birth date.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The time can't be before the birth date."
+          }
+        },
+        "sv": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tiden kan inte vara före födelsedatumet."
+          }
+        }
+      }
+    },
+    "The time can't be in the future.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The time can't be in the future."
+          }
+        },
+        "sv": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tiden kan inte ligga i framtiden."
           }
         }
       }

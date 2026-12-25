@@ -387,8 +387,7 @@ struct RunningSleepView: View {
             .datePickerStyle(.wheel)
             .labelsHidden()
             .frame(maxWidth: .infinity)
-            // Clock times are Stockholm's everywhere in the app.
-            .environment(\.timeZone, AppTimeZone.current)
+            .appTimePicker()
             .disabled(model.pending)
             .accessibilityIdentifier("startTimePicker")
             HStack(spacing: 16) {
@@ -410,8 +409,8 @@ struct RunningSleepView: View {
     }
 }
 
-/// A sleep that already ended (SWF-68), from the Sleep button's long-press menu: the two times in
-/// Stockholm, a preview that names a nap or the night, an optional note and Save.
+/// A sleep that already ended (SWF-68), from the Sleep button's long-press menu: Edit sleep's layout
+/// without Delete (SWF-172).
 struct PastSleepView: View {
     @Environment(\.palette) private var palette
     let store: TodayStore
@@ -431,79 +430,109 @@ struct PastSleepView: View {
             SavedConfirmationView(
                 title: Text(
                     verbatim: format.savedSleepTitle(
-                        startedAt: saved.startedAt, endedAt: saved.endedAt, nightWindow: store.nightWindow)),
+                        startedAt: saved.startedAt, endedAt: saved.endedAt, kind: saved.kind,
+                        nightWindow: store.nightWindow)),
                 subtitle: format.savedSleep(minutes: saved.minutes, startedAt: saved.startedAt, endedAt: saved.endedAt),
                 tint: palette.tint(.sleep),
                 backToToday: { dismiss() }
             )
+            .fittedSheet()
         } else {
             form
         }
     }
 
     private var form: some View {
-        VStack(spacing: 14) {
-            HStack {
-                SheetHeader(
-                    image: Image(systemName: "clock.arrow.circlepath"), tint: palette.tint(.sleep),
-                    title: "Log past sleep", subtitle: Text(verbatim: store.selectedBaby?.name ?? ""))
-                Button("Cancel") { dismiss() }
-                    .buttonStyle(TextActionStyle(muted: true))
-                    .accessibilityIdentifier("cancelPastSleepButton")
-            }
-            VStack(spacing: 0) {
-                timeRow("Fell asleep", selection: $model.fellAsleep, id: "fellAsleepPicker")
-                Divider().overlay(palette.divider)
-                timeRow("Woke up", selection: $model.wokeUp, id: "wokeUpPicker")
-            }
-            .background(palette.surface, in: .rect(cornerRadius: Theme.Radius.card))
-            if let preview = format.pastSleepPreview(
-                startedAt: model.fellAsleep, endedAt: model.wokeUp, nightWindow: store.nightWindow)
-            {
-                Label {
-                    Text(verbatim: preview).font(Theme.Fonts.secondary.weight(.semibold)).monospacedDigit()
-                } icon: {
-                    Image(systemName: "moon.zzz.fill").font(.footnote)
+        NavigationStack {
+            GroupedList {
+                if model.error != nil {
+                    ErrorText(error: model.error).clearRow()
                 }
-                .foregroundStyle(palette.tint(.sleep))
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .padding(.horizontal, 12)
-                .padding(.vertical, 10)
-                .background(palette.tint(.sleep).opacity(0.12), in: .rect(cornerRadius: Theme.Radius.card))
-                .accessibilityElement(children: .combine)
-                .accessibilityIdentifier("pastSleepPreview")
+                SleepFields(
+                    start: model.fellAsleep, end: model.wokeUp, kind: model.kind, nightWindow: store.nightWindow,
+                    format: format, identifiers: ("fellAsleepPicker", "wokeUpPicker"),
+                    setTimes: {
+                        model.fellAsleep = $0
+                        model.wokeUp = $1
+                    },
+                    setKind: { model.kind = $0 })
+                NoteSection(note: $model.note, identifier: "pastSleepNoteField")
             }
-            TextField(text: $model.note, prompt: Text("Add a note").foregroundStyle(palette.textTertiary)) {
-                Text("Note")
+            .listSectionSpacing(.compact)
+            .paletteNavigationTitle(
+                Text("Log past sleep"), subtitle: Text(verbatim: store.selectedBaby?.name ?? ""), inline: true
+            )
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button("Cancel") { dismiss() }
+                        .accessibilityIdentifier("cancelPastSleepButton")
+                }
+                ToolbarItem(placement: .confirmationAction) {
+                    Button {
+                        Task { await model.save() }
+                    } label: {
+                        PendingLabel(title: "Save", pending: model.pending, tint: palette.sage)
+                    }
+                    .accessibilityIdentifier("savePastSleepButton")
+                }
             }
-            .disabled(model.pending)
-            .fieldBackground()
-            .accessibilityIdentifier("pastSleepNoteField")
-            ErrorText(error: model.error)
-            Button {
-                Task { await model.save() }
-            } label: {
-                PendingLabel(title: "Save sleep", pending: model.pending, tint: palette.bg)
-            }
-            .buttonStyle(PrimaryButtonStyle(tint: palette.tint(.sleep)))
-            .disabled(model.pending)
-            .accessibilityIdentifier("savePastSleepButton")
         }
+        .tint(palette.sage)
+        .disabled(model.pending)
+        .presentationBackground(palette.bg)
         .sensoryFeedback(trigger: model.error) { _, error in error == nil ? nil : .error }
     }
+}
 
-    private func timeRow(_ label: LocalizedStringKey, selection: Binding<Date>, id: String) -> some View {
-        DatePicker(selection: selection, displayedComponents: [.date, .hourAndMinute]) {
-            Text(label).font(Theme.Fonts.secondary).foregroundStyle(palette.textPrimary)
+/// The Time row of the bottle and diaper sheets: "Now, 12:00" until a time is picked on the wheel it
+/// opens. Left alone, the event gets the moment of saving.
+private struct LogTimeRow: View {
+    @Environment(\.palette) private var palette
+    @Binding var picked: Date?
+    let birthDate: String
+    let format: TodayFormat
+    let tint: Color
+
+    @State private var open = false
+
+    var body: some View {
+        TimelineView(.everyMinute) { _ in
+            let now = AppClock.now()
+            VStack(spacing: 0) {
+                Button {
+                    open.toggle()
+                } label: {
+                    HStack {
+                        Text("Time").foregroundStyle(palette.textPrimary)
+                        Spacer(minLength: 8)
+                        Text(verbatim: format.logTime(picked, now: now))
+                            .monospacedDigit()
+                            .foregroundStyle(picked == nil ? palette.textSecondary : tint)
+                    }
+                    .font(Theme.Fonts.secondary)
+                    .padding(.horizontal, 16)
+                    .padding(.vertical, 14)
+                    .contentShape(.rect)
+                }
+                .buttonStyle(.plain)
+                .accessibilityIdentifier("logTimeRow")
+                if open {
+                    DatePicker(
+                        "Time",
+                        selection: Binding(
+                            get: { picked ?? EventDraft.minute(now) }, set: { picked = EventDraft.minute($0) }),
+                        in: InstantRules.pickable(birthDate: birthDate, now: now),
+                        displayedComponents: [.date, .hourAndMinute]
+                    )
+                    .datePickerStyle(.wheel)
+                    .labelsHidden()
+                    .frame(maxWidth: .infinity)
+                    .appTimePicker()
+                    .accessibilityIdentifier("logTimePicker")
+                }
+            }
+            .background(palette.surface, in: .rect(cornerRadius: Theme.Radius.card))
         }
-        .datePickerStyle(.compact)
-        // Clock times are Stockholm's, on a 24-hour clock, everywhere in the app.
-        .environment(\.locale, Locale(identifier: format.language == "sv" ? "sv_SE" : "en_GB"))
-        .environment(\.timeZone, AppTimeZone.current)
-        .disabled(model.pending)
-        .padding(.horizontal, 12)
-        .padding(.vertical, 6)
-        .accessibilityIdentifier(id)
     }
 }
 
@@ -617,6 +646,8 @@ struct BottleView: View {
     @State private var preset: Int?
     @State private var customOpen = false
     @State private var customText = ""
+    /// `nil` = Now.
+    @State private var time: Date?
     @State private var save = SaveModel<Int>()
     @FocusState private var customFocused: Bool
     @Environment(\.dismiss) private var dismiss
@@ -626,8 +657,8 @@ struct BottleView: View {
     var body: some View {
         if let saved = save.saved {
             SavedConfirmationView(
-                title: Text("Bottle logged"), subtitle: format.savedBottle(saved), tint: palette.tint(.bottle),
-                backToToday: { dismiss() })
+                title: Text("Bottle logged"), subtitle: format.savedBottle(saved, at: time, now: AppClock.now()),
+                tint: palette.tint(.bottle), backToToday: { dismiss() })
         } else {
             form
         }
@@ -635,34 +666,13 @@ struct BottleView: View {
 
     private var form: some View {
         VStack(spacing: 14) {
-            SheetHeader(kind: .bottle, title: "Log bottle", subtitle: Text("\(store.selectedBaby?.name ?? "") · now"))
-            HStack(spacing: 8) {
-                ForEach(BottleRules.presets, id: \.self) { amount in
-                    let selected = preset == amount && !customOpen
-                    Button {
-                        preset = amount
-                        customOpen = false
-                        customText = ""
-                    } label: {
-                        Text("\(amount) ml")
-                            .font(Theme.Fonts.cardTitle)
-                            .lineLimit(1)
-                            .minimumScaleFactor(0.8)
-                            .foregroundStyle(selected ? palette.bg : palette.textPrimary)
-                            .frame(maxWidth: .infinity)
-                            .padding(.vertical, 18)
-                            .background(
-                                selected ? palette.tint(.bottle) : palette.surface,
-                                in: .rect(cornerRadius: Theme.Radius.card)
-                            )
-                            .contentShape(.rect)
-                    }
-                    .buttonStyle(.plain)
-                    .disabled(save.pending)
-                    .accessibilityAddTraits(selected ? .isSelected : [])
-                    .accessibilityIdentifier("preset-\(amount)")
-                }
+            SheetHeader(kind: .bottle, title: "Log bottle", subtitle: Text(verbatim: store.selectedBaby?.name ?? ""))
+            BottlePresets(selected: customOpen ? nil : preset) {
+                preset = $0
+                customOpen = false
+                customText = ""
             }
+            .disabled(save.pending)
             if customOpen {
                 TextField(text: $customText, prompt: Text("Amount (ml)").foregroundStyle(palette.textTertiary)) {
                     Text("Amount (ml)")
@@ -677,7 +687,7 @@ struct BottleView: View {
                 .fieldBackground()
                 .accessibilityIdentifier("customAmountField")
             } else {
-                Button("Custom amount") {
+                Button("Other amount") {
                     customOpen = true
                     preset = nil
                     customFocused = true
@@ -686,12 +696,17 @@ struct BottleView: View {
                 .disabled(save.pending)
                 .accessibilityIdentifier("customAmountButton")
             }
+            LogTimeRow(
+                picked: $time, birthDate: store.selectedBaby?.birthDate ?? "", format: format,
+                tint: palette.tint(.bottle)
+            )
+            .disabled(save.pending)
             ErrorText(error: save.error)
             Button {
                 guard let amount else { return }
                 Task {
                     await save.save(store) { session, baby throws(FlowError) in
-                        _ = try await session.logBottle(babyId: baby, amountMl: amount)
+                        _ = try await session.logBottle(babyId: baby, amountMl: amount, at: time)
                         return amount
                     }
                 }
@@ -715,6 +730,8 @@ struct DiaperView: View {
 
     @State private var noteOpen = false
     @State private var note = ""
+    /// `nil` = Now.
+    @State private var time: Date?
     @State private var saving: DiaperOption?
     @State private var save = SaveModel<DiaperOption>()
     @Environment(\.dismiss) private var dismiss
@@ -722,8 +739,8 @@ struct DiaperView: View {
     var body: some View {
         if let saved = save.saved {
             SavedConfirmationView(
-                title: Text("Diaper logged"), subtitle: format.savedDiaper(saved), tint: palette.tint(.diaper),
-                backToToday: { dismiss() })
+                title: Text("Diaper logged"), subtitle: format.savedDiaper(saved, at: time, now: AppClock.now()),
+                tint: palette.tint(.diaper), backToToday: { dismiss() })
         } else {
             form
         }
@@ -731,7 +748,7 @@ struct DiaperView: View {
 
     private var form: some View {
         VStack(spacing: 14) {
-            SheetHeader(kind: .diaper, title: "Log diaper", subtitle: Text("\(store.selectedBaby?.name ?? "") · now"))
+            SheetHeader(kind: .diaper, title: "Log diaper", subtitle: Text(verbatim: store.selectedBaby?.name ?? ""))
             LazyVGrid(
                 columns: [GridItem(.flexible(), spacing: 8), GridItem(.flexible(), spacing: 8), GridItem(.flexible())],
                 spacing: 8
@@ -747,6 +764,11 @@ struct DiaperView: View {
                     .accessibilityIdentifier("diaper-\(option.type.rawValue)-\(option.size?.rawValue ?? "none")")
                 }
             }
+            LogTimeRow(
+                picked: $time, birthDate: store.selectedBaby?.birthDate ?? "", format: format,
+                tint: palette.tint(.diaper)
+            )
+            .disabled(save.pending)
             ErrorText(error: save.error)
             if noteOpen {
                 TextField(text: $note, prompt: Text("Note").foregroundStyle(palette.textTertiary)) { Text("Note") }
@@ -766,7 +788,7 @@ struct DiaperView: View {
         saving = option
         Task {
             await save.save(store) { session, baby throws(FlowError) in
-                _ = try await session.logDiaper(babyId: baby, option, notes: notes)
+                _ = try await session.logDiaper(babyId: baby, option, notes: notes, at: time)
                 return option
             }
             saving = nil
@@ -818,8 +840,8 @@ struct DiaperGlyph: View {
     }
 }
 
-/// "Night sleep": a parent's night/nap call on a sleep (SWF-71), on the running-sleep drawer and on
-/// Edit sleep. Reads `\.palette`, so it dims with Ultra-Dim Night Mode.
+/// "Night sleep": a parent's night/nap call on a sleep (SWF-71), on the running-sleep drawer, Edit
+/// sleep and Log past sleep. Reads `\.palette`, so it dims with Ultra-Dim Night Mode.
 struct NightSleepToggle: View {
     @Environment(\.palette) private var palette
     @Binding var isOn: Bool

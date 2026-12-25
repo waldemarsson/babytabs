@@ -12,6 +12,8 @@ extension FlowError {
         case .sleepGone: "This sleep no longer exists."
         case .startInFuture: "The start time can't be in the future."
         case .startBeforeBirth: "Start time can't be before the birth date."
+        case .timeInFuture: "The time can't be in the future."
+        case .timeBeforeBirth: "The time can't be before the birth date."
         case .endBeforeStart: "Woke up must be after fell asleep."
         case .endInFuture: "Woke up can't be in the future."
         case .sleepTooLong: "A sleep can't be longer than 24 hours."
