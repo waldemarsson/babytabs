@@ -42,8 +42,23 @@ nonisolated struct SleepCallout: Equatable, Sendable {
 
 /// One of the Sleep card's three columns: the value over its label.
 nonisolated struct SleepStat: Equatable, Sendable {
+    enum Kind: String, Sendable {
+        case night = "Night"
+        case naps = "Naps"
+        case total = "Total"
+        case wakings = "Wakings"
+        case stretch = "Stretch"
+    }
+
+    var kind: Kind
     var label: String
     var value: String
+}
+
+/// The current day and its sleep so far.
+nonisolated struct DaySleep: Equatable, Sendable {
+    var day: BabyDay
+    var totals: DailyTotals
 }
 
 /// One line of the Sleep plan sheet.
@@ -325,30 +340,21 @@ nonisolated struct TodayFormat: Sendable {
 
     // MARK: Timeline
 
-    /// The row's substance (the icon names the kind). A midnight-crossing session leads with its
-    /// share of the day: "40 min (1h 10m)".
-    func eventDescription(_ detail: EventDetail, dayMinutes: Int? = nil) -> String {
+    /// The row's substance (the icon names the kind).
+    func eventDescription(_ detail: EventDetail) -> String {
         switch detail {
         case .sleep(let minutes):
-            return sessionDuration(minutes, dayMinutes: dayMinutes)
+            return duration(Double(minutes) * 60)
         case .bottle(let amountMl):
             return t("\(amountMl) ml")
         case .breastfeed(let minutes, let left, let right):
             let (first, firstMinutes, second, secondMinutes) = sortedBreastSides(left: left, right: right)
-            return t(
-                "\(sessionDuration(minutes, dayMinutes: dayMinutes)) · \(first)\(firstMinutes)/\(second)\(secondMinutes)"
-            )
+            return t("\(duration(Double(minutes) * 60)) · \(first)\(firstMinutes)/\(second)\(secondMinutes)")
         case .diaper(let type, let size):
             return diaperType(type, size: size)
         case .vitaminD(let drops):
             return t("\(drops) drops")
         }
-    }
-
-    private func sessionDuration(_ minutes: Int, dayMinutes: Int?) -> String {
-        let total = duration(Double(minutes) * 60)
-        guard let dayMinutes else { return total }
-        return t("\(duration(Double(dayMinutes) * 60)) (\(total))")
     }
 
     /// "14:00–15:30" for a finished sleep/breastfeed, "14:00 –" while it runs, a bare "14:00" for
@@ -373,28 +379,39 @@ nonisolated struct TodayFormat: Sendable {
     /// A finished session's end on its timeline row's second line.
     func until(_ end: Date) -> String { t("until \(Self.clockTime(end))") }
 
-    var previousDayMarker: String { t("prev. day") }
-    var intoTodayMarker: String { t("into today") }
-    var intoNextDayMarker: String { t("into next day") }
+    /// A row's second line on `day`'s timeline: "until 15:30", with "prev. day" when it started on the
+    /// calendar date before the day's, and "into next day" (or "into today") when it ended on the one
+    /// after. A day whose night goes on has its evening's rows together and needs no markers. `today`
+    /// is the calendar's.
+    func timelineSubline(at: Date, endedAt: Date?, day: BabyDay, today: String) -> String? {
+        let marksDates = !day.isTonight && day.date <= today
+        var parts: [String] = []
+        if marksDates, TodayRules.startedBefore(at, date: day.date) { parts.append(t("prev. day")) }
+        if let endedAt { parts.append(until(endedAt)) }
+        if marksDates, TodayRules.endedAfter(at: at, endedAt: endedAt, date: day.date) {
+            let next = try? AppTimeZone.nextDateString(day.date)
+            parts.append(next == today ? t("into today") : t("into next day"))
+        }
+        return parts.isEmpty ? nil : parts.joined(separator: " · ")
+    }
 
     func sleepGroupDescription(totalMinutes: Int, count: Int) -> String {
         t("\(duration(Double(totalMinutes) * 60)) · \(count) sleeps")
     }
 
-    /// The date switcher's label: "Today, Dec 4", "Yesterday, Dec 3", "Tue, Dec 1".
-    func dayLabel(_ date: String, today: String) -> String {
+    /// The date switcher's label: "Tonight", "Today, Dec 4", "Yesterday, Dec 3", "Tue, Dec 1".
+    /// `today` is the calendar's: during the evening the current day has tomorrow's date, and the day
+    /// before it is still today.
+    func dayLabel(_ date: String, current: BabyDay, today: String) -> String {
         guard let day = Self.utcDate(date) else { return date }
-        let locale = Locale(identifier: language == "sv" ? "sv-SE" : "en-US")
-        var style = Date.FormatStyle(locale: locale, calendar: Self.utc, timeZone: Self.utc.timeZone).month(
-            .abbreviated
-        ).day()
-        let monthDay = day.formatted(style)
-        if date == today { return t("Today, \(monthDay)") }
+        if date == current.date, current.isTonight { return t("Tonight") }
+        let monthDay = day.formatted(monthDayStyle)
+        let today = min(current.date, today)
+        if date == today || date == current.date { return t("Today, \(monthDay)") }
         if let yesterday = try? AppTimeZone.previousDateString(today), date == yesterday {
             return t("Yesterday, \(monthDay)")
         }
-        style = style.weekday(.abbreviated)
-        return day.formatted(style)
+        return weekdayLabel(date)
     }
 
     /// A time with its day: "Today, …", "Yesterday, …" or "Tue, Dec 1, …".
@@ -403,7 +420,16 @@ nonisolated struct TodayFormat: Sendable {
         let day = AppTimeZone.appDateString(at: at)
         if day == today { return t("Today, \(text)") }
         if day == yesterday { return t("Yesterday, \(text)") }
-        return "\(dayLabel(day, today: today)), \(text)"
+        return "\(weekdayLabel(day)), \(text)"
+    }
+
+    /// "Tue, Dec 1".
+    private func weekdayLabel(_ date: String) -> String {
+        Self.utcDate(date)?.formatted(monthDayStyle.weekday(.abbreviated)) ?? date
+    }
+
+    private var monthDayStyle: Date.FormatStyle {
+        Date.FormatStyle(locale: locale, calendar: Self.utc, timeZone: Self.utc.timeZone).month(.abbreviated).day()
     }
 
     // MARK: Settings
@@ -508,7 +534,7 @@ nonisolated struct TodayFormat: Sendable {
     ) -> [StatusRow] {
         // Past-day totals never tick: they are computed as of the fetch.
         let totals = TodayRules.buildDailyTotals(
-            model.events, now: isToday ? now : model.fetchedAt, fetchedAt: model.fetchedAt, nightWindow: nightWindow)
+            model.events, now: isToday ? now : model.fetchedAt, nightWindow: nightWindow)
         let totalKinds = TodayRules.summaryRowKinds(totals, diaperCounts: model.diaperCounts, preferences: preferences)
         let running =
             isToday
@@ -617,25 +643,42 @@ nonisolated struct TodayFormat: Sendable {
         .joined(separator: ". ")
     }
 
-    /// Today · Night · N naps; a zero reads "—".
-    func sleepStats(_ totals: DailyTotals) -> [SleepStat] {
-        [
-            SleepStat(label: t("Today"), value: sleepTotal(minutes: totals.sleepMinutes)),
-            SleepStat(label: t("Night"), value: sleepTotal(minutes: totals.nightMinutes)),
-            SleepStat(label: naps(totals.napCount), value: sleepTotal(minutes: totals.napMinutes)),
+    /// Last night · N naps · Since bedtime; while the night goes on, Tonight · N wakings · Longest
+    /// stretch. A zero length reads "—".
+    func sleepStats(_ totals: DailyTotals, day: BabyDay, awake: Bool) -> [SleepStat] {
+        if day.isTonight {
+            let wakings = totals.wakings(awake: awake)
+            return [
+                SleepStat(kind: .night, label: t("Tonight"), value: sleepTotal(minutes: totals.nightMinutes)),
+                SleepStat(kind: .wakings, label: wakings == 1 ? t("Waking") : t("Wakings"), value: String(wakings)),
+                SleepStat(
+                    kind: .stretch, label: t("Longest stretch"),
+                    value: sleepTotal(minutes: totals.longestStretchMinutes)),
+            ]
+        }
+        return [
+            SleepStat(kind: .night, label: t("Last night"), value: sleepTotal(minutes: totals.nightMinutes)),
+            SleepStat(kind: .naps, label: naps(totals.napCount), value: sleepTotal(minutes: totals.napMinutes)),
+            SleepStat(kind: .total, label: sinceLabel(day), value: sleepTotal(minutes: totals.sleepMinutes)),
         ]
     }
 
-    /// The card's stats, as the summary rule has them: Sleep tracked and something slept today.
+    /// "Since bedtime", or "Since 22:00" for a day without a logged night.
+    func sinceLabel(_ day: BabyDay) -> String {
+        day.hasBedtime ? t("Since bedtime") : t("Since \(Self.clockTime(day.start))")
+    }
+
+    /// The card's stats, as the summary rule has them: Sleep tracked and something slept this day.
     /// A running sleep ticks in them (`buildDailyTotals`) and counts as `predicted` has it.
     func sleepCardStats(
         _ model: TodayViewModel, preferences: HouseholdPreferences?, now: Date, nightWindow: NightWindow,
         predicted: SleepPredictionState? = nil
     ) -> [SleepStat]? {
         let totals = TodayRules.buildDailyTotals(
-            model.events, now: now, fetchedAt: model.fetchedAt, predicted: predicted, nightWindow: nightWindow)
+            model.events, now: now, predicted: predicted, nightWindow: nightWindow)
         let kinds = TodayRules.summaryRowKinds(totals, diaperCounts: model.diaperCounts, preferences: preferences)
-        return kinds.contains(.sleep) ? sleepStats(totals) : nil
+        guard kinds.contains(.sleep) else { return nil }
+        return sleepStats(totals, day: model.day, awake: model.runningSleepStartedAt == nil)
     }
 
     // MARK: Charts
@@ -680,9 +723,10 @@ nonisolated struct TodayFormat: Sendable {
         return t("\(date) · \(duration(Double(day.totalMinutes) * 60)) · \(sleepMeta(Self.totals(day)))")
     }
 
-    /// "Today so far: 6h 10m night · 2 naps 1h 0m"; nil before the first completed sleep.
-    func todaySoFar(_ day: SleepPatternStats.Day) -> String? {
-        day.isLogged ? t("Today so far: \(sleepMeta(Self.totals(day)))") : nil
+    /// "Since bedtime: 6h 10m night · 2 naps 1h"; nil before the current day's first completed sleep.
+    func sinceBedtime(_ stats: SleepPatternStats) -> String? {
+        guard let current = stats.currentDay, let day = stats.days.last, day.isLogged else { return nil }
+        return "\(sinceLabel(current)): \(sleepSplit(Self.totals(day)))"
     }
 
     private static func totals(_ day: SleepPatternStats.Day) -> DailyTotals {
@@ -691,7 +735,6 @@ nonisolated struct TodayFormat: Sendable {
             napMinutes: day.napMinutes, napCount: day.napCount)
     }
 
-    /// The Sleep plan's "Today so far" value: the Sleep row's meta, or nil before any sleep today.
     /// Settings › Display & time: which zone times use (SWF-71 AC7, D6).
     func timeZoneFooter(followsDevice: Bool, device: TimeZone) -> String {
         followsDevice
@@ -713,8 +756,18 @@ nonisolated struct TodayFormat: Sendable {
         }
     }
 
-    func sleepPlanTodaySplit(_ totals: DailyTotals?) -> String? {
-        totals.flatMap { $0.sleepCount > 0 ? sleepMeta($0) : nil }
+    /// The Sleep plan's line for the current day: "Since bedtime" and the split, nil before any sleep.
+    func sleepPlanDay(_ sleep: DaySleep?) -> (label: String, split: String)? {
+        guard let sleep, sleep.totals.sleepCount > 0 else { return nil }
+        return (sinceLabel(sleep.day), sleepSplit(sleep.totals))
+    }
+
+    /// The night and the naps with both lengths: "11h night · 1 nap 1h 15m", "11h night", "1 nap 1h 15m".
+    private func sleepSplit(_ totals: DailyTotals) -> String {
+        if totals.sleepCount > totals.napCount, totals.napCount > 0 { return sleepMeta(totals) }
+        // No-break spaces as in `sleepMeta`.
+        let length = duration(Double(totals.sleepMinutes) * 60).replacingOccurrences(of: " ", with: "\u{00A0}")
+        return totals.napCount > 0 ? "\(naps(totals.napCount)) \(length)" : t("\(length) night")
     }
 
     func lastDays(_ count: Int) -> String { t("Last \(count) days") }
@@ -837,11 +890,15 @@ nonisolated struct TodayFormat: Sendable {
 
     // MARK: Sleep plan day and controls (SWF-72)
 
-    /// The day strip as one VoiceOver sentence: "Asleep 7h 10m so far today. Next nap 14:45. Bedtime 19:30."
-    func sleepPlanDayLabel(_ prediction: SleepPrediction, todaySleep: DailyTotals?) -> String {
+    /// The day strip as one VoiceOver sentence: "Slept 7h 10m since bedtime. Next nap 14:45. Bedtime 19:30."
+    func sleepPlanDayLabel(_ prediction: SleepPrediction, daySleep: DaySleep?) -> String {
         var parts: [String] = []
-        if let minutes = todaySleep?.sleepMinutes, minutes > 0 {
-            parts.append(t("Asleep \(duration(Double(minutes) * 60)) so far today."))
+        if let daySleep, daySleep.totals.sleepMinutes > 0 {
+            let length = duration(Double(daySleep.totals.sleepMinutes) * 60)
+            parts.append(
+                daySleep.day.hasBedtime
+                    ? t("Slept \(length) since bedtime.")
+                    : t("Slept \(length) since \(Self.clockTime(daySleep.day.start))."))
         }
         if prediction.state == .asleep || prediction.state == .nightSleep, let wake = prediction.expectedWake {
             parts.append(t("Expected wake \(Self.clockTime(wake.pointEstimate))."))

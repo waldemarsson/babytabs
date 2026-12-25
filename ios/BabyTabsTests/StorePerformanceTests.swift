@@ -183,12 +183,16 @@ struct StorePerformanceTests {
 
         // Breastfeeding history is mostly decoding each feed's JSON payload, so these only catch a
         // blowup; the timings are printed to compare runs.
+        let since = try AppTimeZone.addDays(-90, to: endDate)
+        func rule() throws -> BabyDays {
+            try store.babyDays(babyId: babyId, date: since, throughNow: true, now: ImportedHousehold.now)
+        }
         let sleep = try await median("sleepHistory 90 d") {
-            _ = try store.sleepHistory(babyId: babyId, endDate: endDate, days: .ninety)
+            _ = try store.sleepHistory(babyId: babyId, endDate: endDate, days: .ninety, rule: rule())
         }
         #expect(sleep < .milliseconds(500), "took \(sleep)")
         let breast = try await median("breastfeedingHistory 90 d") {
-            _ = try store.breastfeedingHistory(babyId: babyId, endDate: endDate, days: .ninety)
+            _ = try store.breastfeedingHistory(babyId: babyId, endDate: endDate, days: .ninety, rule: rule())
         }
         #expect(breast < .milliseconds(500), "took \(breast)")
     }

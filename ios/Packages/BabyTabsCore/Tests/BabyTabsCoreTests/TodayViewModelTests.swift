@@ -39,15 +39,19 @@ private func dose(_ change: (inout VitaminDSummary) -> Void = { _ in }) -> Vitam
 private func event(_ change: (inout EventResponse) -> Void = { _ in }) -> EventResponse {
     var e = EventResponse(
         id: "e1", startTime: d("2026-07-30T12:05:00Z"), endTime: d("2026-07-30T12:05:00Z"),
-        detail: .bottle(amountMl: 90), loggedByName: "Ada", dayMinutes: nil)
+        detail: .bottle(amountMl: 90), loggedByName: "Ada")
     change(&e)
     return e
+}
+
+private func testDay(_ date: String) -> BabyDay {
+    BabyDay(date: date, start: SleepFixture.at(try! AppTimeZone.previousDateString(date), "22:00"))
 }
 
 private func build(
     _ today: TodayResponse = today(), _ events: [EventResponse] = [], date: String = "2026-07-30", at: Date = fetchedAt
 ) -> TodayViewModel {
-    TodayRules.buildTodayViewModel(today: today, events: events, fetchedAt: at, date: date)
+    TodayRules.buildTodayViewModel(today: today, events: events, fetchedAt: at, day: testDay(date))
 }
 
 private func finishedSleep(start: String = "2026-07-30T13:00:00Z", end: String?, minutes: Int?) -> SleepSummary {
@@ -166,24 +170,24 @@ private func breastfeed(isActive: Bool, left: Int = 10, right: Int = 0, side: Br
             build(today(), [event()]).events == [
                 TimelineEvent(
                     id: "e1", at: d("2026-07-30T12:05:00Z"), endedAt: d("2026-07-30T12:05:00Z"),
-                    detail: .bottle(amountMl: 90), loggedByInitial: "A", dayMinutes: nil)
+                    detail: .bottle(amountMl: 90), loggedByInitial: "A")
             ])
     }
 
-    // TS: 'timeline events › carries each copy's own day minutes when a session is listed on both days'
-    // Adapted: one view-model per day.
-    @Test func eachDaysCopyCarriesItsOwnDayMinutes() {
-        func overnight(_ minutes: Int) -> EventResponse {
-            event {
-                $0.id = "night"
-                $0.startTime = d("2026-07-29T20:00:00Z")
-                $0.endTime = d("2026-07-30T04:00:00Z")
-                $0.detail = .sleep(durationMinutes: 480, isActive: false)
-                $0.dayMinutes = minutes
-            }
+    /// SWF-173: a night is one whole row, never a day's share of it.
+    @Test func aNightIsOneWholeRow() {
+        let night = event {
+            $0.id = "night"
+            $0.startTime = d("2026-07-29T20:00:00Z")
+            $0.endTime = d("2026-07-30T04:00:00Z")
+            $0.detail = .sleep(durationMinutes: 480, isActive: false)
         }
-        #expect(build(today(), [overnight(360)], date: "2026-07-30").events.first?.dayMinutes == 360)
-        #expect(build(today(), [overnight(120)], date: "2026-07-29").events.first?.dayMinutes == 120)
+        #expect(
+            build(today(), [night]).events == [
+                TimelineEvent(
+                    id: "night", at: d("2026-07-29T20:00:00Z"), endedAt: d("2026-07-30T04:00:00Z"),
+                    detail: .sleep(durationMinutes: 480), loggedByInitial: "A")
+            ])
     }
 
     // TS: 'timeline events › stamps the fetch instant and resolves both section dates from it in Stockholm'
@@ -192,7 +196,7 @@ private func breastfeed(isActive: Bool, left: Int = 10, right: Int = 0, side: Br
     @Test func stampsTheFetchInstantAndTheRequestedDate() {
         let model = build(date: "2026-07-31", at: d("2026-07-30T22:30:00Z"))
         #expect(model.fetchedAt == d("2026-07-30T22:30:00Z"))
-        #expect(model.date == "2026-07-31")
+        #expect(model.day.date == "2026-07-31")
     }
 
     // TS: 'timeline events › drops the end time of a still-running event'
@@ -355,11 +359,11 @@ private func breastfeed(isActive: Bool, left: Int = 10, right: Int = 0, side: Br
     private func timelineEvent(_ id: String) -> TimelineEvent {
         TimelineEvent(
             id: id, at: d("2026-07-31T12:05:00Z"), endedAt: d("2026-07-31T12:05:00Z"), detail: .bottle(amountMl: 90),
-            loggedByInitial: "A", dayMinutes: nil)
+            loggedByInitial: "A")
     }
 
     private func model(_ change: (inout TodayViewModel) -> Void = { _ in }) -> TodayViewModel {
-        var m = TodayViewModel(diaperCounts: .zero, events: [], fetchedAt: fetchedAt, date: "2026-07-31")
+        var m = TodayViewModel(diaperCounts: .zero, events: [], fetchedAt: fetchedAt, day: testDay("2026-07-31"))
         change(&m)
         return m
     }
@@ -421,13 +425,11 @@ private func breastfeed(isActive: Bool, left: Int = 10, right: Int = 0, side: Br
 
 @Suite struct BuildDailyTotalsTests {
     private let now = d("2026-07-31T15:00:00Z")
-    /// Ten minutes before `now`.
-    private let fetched = d("2026-07-31T14:50:00Z")
 
     private func timelineEvent(_ change: (inout TimelineEvent) -> Void = { _ in }) -> TimelineEvent {
         var e = TimelineEvent(
             id: "e1", at: d("2026-07-31T12:05:00Z"), endedAt: d("2026-07-31T12:05:00Z"), detail: .bottle(amountMl: 90),
-            loggedByInitial: "A", dayMinutes: nil)
+            loggedByInitial: "A")
         change(&e)
         return e
     }
@@ -435,6 +437,7 @@ private func breastfeed(isActive: Bool, left: Int = 10, right: Int = 0, side: Br
     private func sleep(_ minutes: Int, _ change: (inout TimelineEvent) -> Void = { _ in }) -> TimelineEvent {
         timelineEvent {
             $0.detail = .sleep(durationMinutes: minutes)
+            $0.endedAt = $0.at.addingTimeInterval(Double(minutes) * 60)
             change(&$0)
         }
     }
@@ -443,8 +446,8 @@ private func breastfeed(isActive: Bool, left: Int = 10, right: Int = 0, side: Br
         timelineEvent { $0.detail = .breastfeed(durationMinutes: left + right, leftMinutes: left, rightMinutes: right) }
     }
 
-    private func totals(_ events: [TimelineEvent], fetchedAt: Date? = nil) -> DailyTotals {
-        TodayRules.buildDailyTotals(events, now: now, fetchedAt: fetchedAt ?? fetched)
+    private func totals(_ events: [TimelineEvent]) -> DailyTotals {
+        TodayRules.buildDailyTotals(events, now: now)
     }
 
     // TS: 'reports zeroes for a day with nothing logged'
@@ -459,72 +462,83 @@ private func breastfeed(isActive: Bool, left: Int = 10, right: Int = 0, side: Br
         #expect(t.sleepMinutes == 165 && t.sleepCount == 3)
     }
 
-    // TS: 'ticks a running sleep forward from its served day minutes by the time since the fetch'
-    @Test func ticksARunningSleepForward() {
+    @Test func aRunningSleepCountsUpToNow() {
         let running = sleep(20) {
             $0.at = d("2026-07-31T14:30:00Z")
             $0.endedAt = nil
-            $0.dayMinutes = 20
         }
-        let t = totals([sleep(60) { $0.dayMinutes = 60 }, running])
+        let t = totals([sleep(60), running])
         #expect(t.sleepMinutes == 90 && t.sleepCount == 2)
     }
 
-    // TS: 'adds only today's minutes for a running sleep that started yesterday'
-    @Test func addsOnlyTodaysMinutesForARunningOvernightSleep() {
-        let overnight = sleep(317) {
-            $0.at = d("2026-07-30T20:00:00Z")
-            $0.endedAt = nil
-            $0.dayMinutes = 197
-        }
-        let t = totals([overnight])
-        #expect(t.sleepMinutes == 207 && t.sleepCount == 1)
-    }
-
-    // TS: 'counts a finished overnight sleep's share of this day once, not its full duration'
-    @Test func countsAFinishedOvernightSleepsShareOnce() {
+    /// SWF-173: 22:00–06:00 is 8 h on its day, and a running one counts from its start.
+    @Test func aNightCountsWhole() {
         let overnight = sleep(480) {
             $0.at = d("2026-07-30T20:00:00Z")
             $0.endedAt = d("2026-07-31T04:00:00Z")
-            $0.dayMinutes = 360
         }
-        let t = totals([overnight, sleep(45) { $0.dayMinutes = 45 }])
-        #expect(t.sleepMinutes == 405 && t.sleepCount == 2)
+        let t = totals([overnight, sleep(45)])
+        #expect(t.sleepMinutes == 525 && t.sleepCount == 2 && t.nightMinutes == 480)
+        #expect(t.longestStretchMinutes == 480)
+        var running = overnight
+        running.endedAt = nil
+        let ticking = TodayRules.buildDailyTotals([running], now: d("2026-07-31T01:17:00Z"))
+        #expect(ticking.sleepMinutes == 317 && ticking.sleepCount == 1)
     }
 
-    // TS: 'never subtracts time when the fetch stamp is ahead of now'
-    @Test func neverSubtractsWhenTheFetchIsAheadOfNow() {
-        let t = totals(
-            [
-                sleep(15) {
-                    $0.at = d("2026-07-31T14:30:00Z")
-                    $0.endedAt = nil
-                    $0.dayMinutes = 15
-                }
-            ], fetchedAt: d("2026-07-31T15:10:00Z"))
-        #expect(t.sleepMinutes == 15)
+    @Test func neverCountsBackwards() {
+        let ahead = sleep(15) {
+            $0.at = d("2026-07-31T15:10:00Z")
+            $0.endedAt = nil
+        }
+        #expect(totals([ahead]).sleepMinutes == 0)
     }
 
-    // TS: 'falls back to the served duration for a row without day minutes'
+    /// AC4 and A3: raw lengths are summed, night and naps are each rounded once, and the total is
+    /// what those two show.
+    @Test func theTotalIsNightPlusNapsAsDisplayed() {
+        func piece(_ at: String, _ seconds: Double) -> TimelineEvent {
+            sleep(0) {
+                $0.at = d(at)
+                $0.endedAt = d(at).addingTimeInterval(seconds)
+            }
+        }
+        let t = totals([
+            piece("2026-07-30T21:00:00Z", 3624), piece("2026-07-30T23:00:00Z", 3624),
+            piece("2026-07-31T08:00:00Z", 1824),
+        ])
+        // 60.4 + 60.4 = 120.8 → 121, and 30.4 → 30; 151.2 on its own would also be 151.
+        #expect(t.nightMinutes == 121 && t.napMinutes == 30 && t.sleepMinutes == 151)
+        let up = totals([piece("2026-07-30T21:00:00Z", 3630), piece("2026-07-31T08:00:00Z", 1830)])
+        #expect(up.nightMinutes == 61 && up.napMinutes == 31 && up.sleepMinutes == 92)
+    }
+
+    @Test func wakingsAreTheGapsBetweenNightPiecesPlusTheOneGoingOn() {
+        let twoPieces = DailyTotals(sleepCount: 3, napCount: 1)
+        #expect(twoPieces.wakings(awake: false) == 1 && twoPieces.wakings(awake: true) == 2)
+        #expect(DailyTotals(sleepCount: 1).wakings(awake: false) == 0)
+    }
+
+    // TS: 'falls back to the served duration'
     @Test func fallsBackToTheServedDuration() {
         let t = totals([sleep(30), breastfeed(10, 5)])
         #expect(t.sleepMinutes == 30 && t.breastfeedMinutes == 15)
     }
 
-    // TS: 'sums each breastfeed's day minutes and counts it as a feed even at zero'
-    @Test func sumsBreastfeedDayMinutesAndCountsZero() {
-        let acrossMidnight = timelineEvent {
-            $0.detail = .breastfeed(durationMinutes: 25, leftMinutes: 15, rightMinutes: 10)
-            $0.dayMinutes = 15
+    /// Fed time is summed before it is rounded, and a feed counts even at zero.
+    @Test func sumsRawFedTimeAndCountsZero() {
+        let short = timelineEvent {
+            $0.detail = .breastfeed(durationMinutes: 0, leftMinutes: 0, rightMinutes: 0)
+            $0.fedSeconds = 24
         }
-        let pausedOver = timelineEvent {
+        let paused = timelineEvent {
             $0.id = "e2"
             $0.endedAt = nil
-            $0.detail = .breastfeed(durationMinutes: 20, leftMinutes: 20, rightMinutes: 0)
-            $0.dayMinutes = 0
+            $0.detail = .breastfeed(durationMinutes: 0, leftMinutes: 0, rightMinutes: 0)
+            $0.fedSeconds = 0
         }
-        let t = totals([acrossMidnight, pausedOver])
-        #expect(t.breastfeedMinutes == 15 && t.feedCount == 2)
+        let t = totals([short, short, paused])
+        #expect(t.breastfeedMinutes == 1 && t.feedCount == 3)
     }
 
     // TS: 'keeps a running breastfeed's served duration rather than recomputing it'
@@ -533,7 +547,7 @@ private func breastfeed(isActive: Bool, left: Int = 10, right: Int = 0, side: Br
             $0.at = d("2026-07-31T14:00:00Z")
             $0.endedAt = nil
             $0.detail = .breastfeed(durationMinutes: 12, leftMinutes: 12, rightMinutes: 0)
-            $0.dayMinutes = 12
+            $0.fedSeconds = 720
         }
         let t = totals([running])
         #expect(t.breastfeedMinutes == 12 && t.feedCount == 1)
@@ -800,7 +814,7 @@ private func breastfeed(isActive: Bool, left: Int = 10, right: Int = 0, side: Br
     private func timelineEvent(_ change: (inout TimelineEvent) -> Void = { _ in }) -> TimelineEvent {
         var e = TimelineEvent(
             id: "y1", at: d("2026-07-30T20:00:00Z"), endedAt: d("2026-07-30T20:00:00Z"), detail: .bottle(amountMl: 90),
-            loggedByInitial: "A", dayMinutes: nil)
+            loggedByInitial: "A")
         change(&e)
         return e
     }
@@ -836,7 +850,6 @@ private func breastfeed(isActive: Bool, left: Int = 10, right: Int = 0, side: Br
             $0.at = d("2026-07-29T20:00:00Z")
             $0.endedAt = d("2026-07-30T04:00:00Z")
             $0.detail = .sleep(durationMinutes: 480)
-            $0.dayMinutes = 360
         }
         #expect(!missed([carriedOver]))
         #expect(missed([carriedOver, timelineEvent()]))
@@ -869,7 +882,7 @@ private func breastfeed(isActive: Bool, left: Int = 10, right: Int = 0, side: Br
     private func sleep(_ id: String, _ start: String, _ end: String?, _ minutes: Int) -> TimelineEvent {
         TimelineEvent(
             id: id, at: d("2026-07-30T\(start):00Z"), endedAt: end.map { d("2026-07-30T\($0):00Z") },
-            detail: .sleep(durationMinutes: minutes), loggedByInitial: "A", dayMinutes: minutes)
+            detail: .sleep(durationMinutes: minutes), loggedByInitial: "A")
     }
 
     private func kinds(_ items: [TimelineItem]) -> [String] {
@@ -902,7 +915,7 @@ private func breastfeed(isActive: Bool, left: Int = 10, right: Int = 0, side: Br
     @Test func splitsAtAnotherEvent() {
         let diaper = TimelineEvent(
             id: "d", at: d("2026-07-30T15:20:00Z"), endedAt: d("2026-07-30T15:20:00Z"),
-            detail: .diaper(.pee, size: nil), loggedByInitial: "A", dayMinutes: nil)
+            detail: .diaper(.pee, size: nil), loggedByInitial: "A")
         #expect(
             kinds(
                 TodayRules.groupTimelineEvents([
@@ -914,7 +927,7 @@ private func breastfeed(isActive: Bool, left: Int = 10, right: Int = 0, side: Br
     @Test func stillGroupsAroundAnotherEvent() {
         let feed = TimelineEvent(
             id: "f", at: d("2026-07-30T14:50:00Z"), endedAt: d("2026-07-30T14:55:00Z"), detail: .bottle(amountMl: 60),
-            loggedByInitial: "A", dayMinutes: nil)
+            loggedByInitial: "A")
         let items = TodayRules.groupTimelineEvents([
             sleep("b", "15:25", "15:40", 15), sleep("a", "15:00", "15:15", 15), feed, sleep("z", "14:00", "14:45", 45),
         ])
@@ -924,37 +937,7 @@ private func breastfeed(isActive: Bool, left: Int = 10, right: Int = 0, side: Br
     // TS: 'does not change daily totals'
     @Test func doesNotChangeDailyTotals() {
         let events = [sleep("b", "15:25", "15:40", 15), sleep("a", "15:00", "15:15", 15)]
-        #expect(TodayRules.buildDailyTotals(events, now: fetchedAt, fetchedAt: fetchedAt).sleepMinutes == 30)
-    }
-}
-
-@Suite struct PartialDayMinutesTests {
-    /// 22:00 → 06:00 Stockholm across the 07-30/07-31 midnight.
-    private let overnight = TimelineEvent(
-        id: "e1", at: d("2026-07-30T20:00:00Z"), endedAt: d("2026-07-31T04:00:00Z"),
-        detail: .sleep(durationMinutes: 480), loggedByInitial: "A", dayMinutes: 360)
-
-    // TS: 'gives each day its share of a session crossing midnight'
-    @Test func eachDayGetsItsShare() {
-        #expect(TodayRules.partialDayMinutes(overnight, date: "2026-07-31") == 360)
-        var yesterdayCopy = overnight
-        yesterdayCopy.dayMinutes = 120
-        #expect(TodayRules.partialDayMinutes(yesterdayCopy, date: "2026-07-30") == 120)
-    }
-
-    // TS: 'is null for a session inside the day'
-    @Test func nilInsideTheDay() {
-        let nap = TimelineEvent(
-            id: "e1", at: d("2026-07-31T10:00:00Z"), endedAt: d("2026-07-31T11:00:00Z"),
-            detail: .sleep(durationMinutes: 60), loggedByInitial: "A", dayMinutes: 60)
-        #expect(TodayRules.partialDayMinutes(nap, date: "2026-07-31") == nil)
-    }
-
-    // TS: 'is null for a running session'
-    @Test func nilWhileRunning() {
-        var running = overnight
-        running.endedAt = nil
-        #expect(TodayRules.partialDayMinutes(running, date: "2026-07-31") == nil)
+        #expect(TodayRules.buildDailyTotals(events, now: fetchedAt).sleepMinutes == 30)
     }
 }
 

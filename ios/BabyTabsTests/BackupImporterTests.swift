@@ -77,7 +77,8 @@ struct BackupImportRoundTripTests {
         #expect(today.lastDiaper?.at == instant("2026-12-07T18:00:00Z"))
         #expect(today.lastSleep?.isActive == false)
 
-        let timeline = try store.events(babyId: juniper, date: "2026-12-07")
+        let rule = try store.babyDays(babyId: juniper, date: "2026-09-01", throughNow: true, now: exportedNow)
+        let timeline = try store.events(babyId: juniper, day: try #require(rule.day("2026-12-07")))
         #expect(timeline.count == 9)
         let feed = try #require(timeline.first { $0.segments?.isEmpty == false })
         #expect(feed.segments?.map(\.side) == [.left, .right])
@@ -86,13 +87,13 @@ struct BackupImportRoundTripTests {
         #expect(timeline.contains { $0.notes == "Nap in the pram" && $0.loggedByName == "Parent A" })
         #expect(timeline.contains { $0.notes == "Before the size picker existed" && $0.loggedByName == nil })
 
-        // 7 / 30 / 90-day charts: nights 22:00–06:30 Stockholm plus a 75-minute nap.
-        let sleep = try store.sleepHistory(babyId: juniper, endDate: "2026-12-07", days: .seven)
+        // 7 / 30 / 90-day charts: nights 22:00–06:30 Stockholm (the first from 01:00) plus a 75-minute nap.
+        let sleep = try store.sleepHistory(babyId: juniper, endDate: "2026-12-07", days: .seven, rule: rule)
         #expect(sleep.map(\.date) == (1...7).map { String(format: "2026-12-%02d", $0) })
-        #expect(sleep.map(\.totalMinutes) == [525, 585, 585, 585, 585, 585, 465])
-        let breast = try store.breastfeedingHistory(babyId: juniper, endDate: "2026-12-07", days: .ninety)
+        #expect(sleep.map(\.totalMinutes) == [405, 585, 585, 585, 585, 585, 585])
+        let breast = try store.breastfeedingHistory(babyId: juniper, endDate: "2026-12-07", days: .ninety, rule: rule)
         #expect(breast.filter { $0.totalMinutes > 0 }.map(\.totalMinutes) == Array(repeating: 23, count: 7))
-        let month = try store.sleepHistory(babyId: juniper, endDate: "2026-12-07", days: .thirty)
+        let month = try store.sleepHistory(babyId: juniper, endDate: "2026-12-07", days: .thirty, rule: rule)
         #expect(month.reduce(0) { $0 + $1.totalMinutes } == sleep.reduce(0) { $0 + $1.totalMinutes })
 
         #expect(try store.weights(babyId: juniper).map(\.grams).sorted() == [4100, 4250, 4420])
@@ -132,7 +133,8 @@ struct BackupImportRoundTripTests {
         #expect(household.babies.map(\.name) == ["Juniper", "Rowan", "Placeholder"])
         #expect(household.babies.last?.id == own.id)
         #expect(household.preferences?.vitaminDWarningHour == 15)
-        #expect(try env.store.events(babyId: juniper, date: "2026-12-07").count == 9)
+        // The night before the 7th started on the 6th.
+        #expect(try env.store.events(babyId: juniper, date: "2026-12-07").count == 8)
     }
 }
 
@@ -145,7 +147,9 @@ struct BackupImportSafetyTests {
         let document = try BackupImporter.decode(try fixtureData())
         try importer.importBackup(document)
         let todayBefore = try env.store.today(babyId: juniper, date: "2026-12-07")
-        let chartBefore = try env.store.sleepHistory(babyId: juniper, endDate: "2026-12-07", days: .ninety)
+        let rule = try env.store.babyDays(babyId: juniper, date: "2026-09-01", throughNow: true, now: exportedNow)
+        let chartBefore = try env.store.sleepHistory(
+            babyId: juniper, endDate: "2026-12-07", days: .ninety, rule: rule)
 
         let again = try importer.preview(document)
         #expect(again.existingBabyNames == ["Juniper", "Rowan"])
@@ -160,7 +164,9 @@ struct BackupImportSafetyTests {
         #expect(try counts(env.store) == (2, 55, 2))
         #expect(try env.store.context.fetch(FetchDescriptor<StoredHousehold>()).count == 1)
         #expect(try env.store.today(babyId: juniper, date: "2026-12-07") == todayBefore)
-        #expect(try env.store.sleepHistory(babyId: juniper, endDate: "2026-12-07", days: .ninety) == chartBefore)
+        #expect(
+            try env.store.sleepHistory(babyId: juniper, endDate: "2026-12-07", days: .ninety, rule: rule) == chartBefore
+        )
     }
 
     @Test func reimportAfterDeletingTheHouseholdRestoresEverything() throws {
@@ -283,9 +289,12 @@ struct BackupImportSyncTests {
         #expect(
             try caregiver.store.today(babyId: juniper, date: "2026-12-07")
                 == owner.store.today(babyId: juniper, date: "2026-12-07"))
+        let rule = try caregiver.store.babyDays(
+            babyId: juniper, date: "2026-11-30", throughNow: true, now: exportedNow)
         #expect(
-            try caregiver.store.sleepHistory(babyId: juniper, endDate: "2026-12-07", days: .seven).map(\.totalMinutes)
-                == [525, 585, 585, 585, 585, 585, 465])
+            try caregiver.store.sleepHistory(babyId: juniper, endDate: "2026-12-07", days: .seven, rule: rule)
+                .map(\.totalMinutes)
+                == [405, 585, 585, 585, 585, 585, 585])
         #expect(try caregiver.store.leapMarks(babyId: juniper).count == 2)
     }
 

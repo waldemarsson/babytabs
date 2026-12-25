@@ -22,7 +22,7 @@ final class SleepLoggingScreenshots: LocalUITestCase {
         let en = launch("awake", at: "14:00")
         let sleep = en.descendants(matching: .any)["sleepStatNight"]
         XCTAssertTrue(sleep.waitForExistence(timeout: 10))
-        XCTAssertTrue(sleep.label.contains("Night"), sleep.label)
+        XCTAssertTrue(sleep.label.contains("Last night"), sleep.label)
         shot(en, "ac6-today-en")
         en.buttons["quickAction-sleep"].press(forDuration: 1.0)
         XCTAssertTrue(en.buttons["sleepMenu-logPast"].waitForExistence(timeout: 10))
@@ -35,7 +35,7 @@ final class SleepLoggingScreenshots: LocalUITestCase {
         let sv = launch("awake", at: "14:00", locale: "sv")
         let svSleep = sv.descendants(matching: .any)["sleepStatNight"]
         XCTAssertTrue(svSleep.waitForExistence(timeout: 10))
-        XCTAssertTrue(svSleep.label.contains("Natt"), svSleep.label)
+        XCTAssertTrue(svSleep.label.contains("I natt"), svSleep.label)
         shot(sv, "ac6-today-sv")
     }
 

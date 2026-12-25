@@ -785,8 +785,8 @@ private struct SleepTotalsChart: View {
                 LegendSwatch(
                     color: palette.sage.opacity(0.25), label: Text(verbatim: format.typicalLegend(stats.typical)))
             }
-            if let today = days.last.flatMap(format.todaySoFar) {
-                Text(verbatim: today)
+            if let current = format.sinceBedtime(stats) {
+                Text(verbatim: current)
                     .font(Theme.Fonts.caption)
                     .foregroundStyle(palette.textSecondary)
                     .accessibilityIdentifier("sleepTodaySoFar")

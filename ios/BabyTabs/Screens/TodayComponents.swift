@@ -201,11 +201,10 @@ private struct StatusListRow: View {
 struct TimelineList: View, Equatable {
     let events: [TimelineEvent]
     @Environment(\.palette) private var palette
-    /// The Stockholm date the list was fetched for.
-    let date: String
-    /// The Stockholm date it is now.
+    /// The day the list covers.
+    let day: BabyDay
+    /// The calendar's date.
     let today: String
-    let isToday: Bool
     let format: TodayFormat
     /// A running sleep's or breastfeed's row opens its drawer.
     let openRunningSleep: () -> Void
@@ -255,9 +254,10 @@ struct TimelineList: View, Equatable {
         let running = (kind == .sleep || kind == .breastfeed) && event.endedAt == nil
         let content = line(
             time: TodayFormat.clockTime(event.at), kind: kind,
-            description: format.eventDescription(
-                event.detail, dayMinutes: TodayRules.partialDayMinutes(event, date: date)),
-            subline: subline(at: event.at, endedAt: kind == .sleep || kind == .breastfeed ? event.endedAt : nil),
+            description: format.eventDescription(event.detail),
+            subline: format.timelineSubline(
+                at: event.at, endedAt: kind == .sleep || kind == .breastfeed ? event.endedAt : nil, day: day,
+                today: today),
             live: running, initial: event.loggedByInitial
         )
         .opacity(nested ? 0.8 : 1)
@@ -294,7 +294,8 @@ struct TimelineList: View, Equatable {
             line(
                 time: TodayFormat.clockTime(group.at), kind: .sleep,
                 description: format.sleepGroupDescription(totalMinutes: group.totalMinutes, count: group.events.count),
-                subline: subline(at: group.at, endedAt: group.endedAt), live: false, initial: nil
+                subline: format.timelineSubline(at: group.at, endedAt: group.endedAt, day: day, today: today),
+                live: false, initial: nil
             )
         }
         .buttonStyle(.plain)
@@ -352,24 +353,8 @@ struct TimelineList: View, Equatable {
         .contentShape(.rect)
     }
 
-    /// "until 15:30", with the midnight markers: "prev. day", "into today" (only when the next day
-    /// really is today) or "into next day".
-    private func subline(at: Date, endedAt: Date?) -> String? {
-        var parts: [String] = []
-        if TodayRules.startedBefore(at, date: date) { parts.append(format.previousDayMarker) }
-        if let endedAt { parts.append(format.until(endedAt)) }
-        if TodayRules.endedAfter(at: at, endedAt: endedAt, date: date) {
-            parts.append(isNextDayToday ? format.intoTodayMarker : format.intoNextDayMarker)
-        }
-        return parts.isEmpty ? nil : parts.joined(separator: " · ")
-    }
-
-    private var isNextDayToday: Bool {
-        (try? AppTimeZone.nextDateString(date)) == today
-    }
-
     nonisolated static func == (lhs: TimelineList, rhs: TimelineList) -> Bool {
-        lhs.events == rhs.events && lhs.date == rhs.date && lhs.today == rhs.today && lhs.isToday == rhs.isToday
+        lhs.events == rhs.events && lhs.day == rhs.day && lhs.today == rhs.today
             && lhs.format.language == rhs.format.language
     }
 }

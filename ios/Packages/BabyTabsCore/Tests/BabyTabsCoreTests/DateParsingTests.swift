@@ -152,7 +152,7 @@ private func instant(_ iso: String) -> Date {
         #expect(sleeps.count >= 400, "\(sleeps.count)")
         let now = F.at(today, "18:00")
         let elapsed = median("90d SleepPatternStats x2 (\(sleeps.count) sleeps)") {
-            for _ in 0..<2 { _ = SleepPatternStats(sleeps: sleeps, endDate: today, days: 90, now: now, ageDays: 120) }
+            for _ in 0..<2 { _ = SleepPatternStats(rule: BabyDays(sleeps: sleeps, now: now), days: 90, ageDays: 120) }
         }
         #expect(elapsed < .milliseconds(100), "took \(elapsed)")
     }

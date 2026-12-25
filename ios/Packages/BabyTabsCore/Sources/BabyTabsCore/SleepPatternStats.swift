@@ -1,9 +1,9 @@
 import Foundation
 
-/// The Sleep tab's numbers (SWF-70): per-day raster blocks and night/nap minutes, a trailing
+/// The Sleep tab's numbers (SWF-70): the pattern's blocks and each day's night/nap minutes, a trailing
 /// 7-day average, the "Last N days" KPIs and the age-typical 24h range.
 public struct SleepPatternStats: Equatable, Sendable {
-    /// One piece of a sleep on one Stockholm day, in wall-clock hours 0–24.
+    /// One piece of a sleep on one calendar day, in wall-clock hours 0–24.
     public struct Block: Equatable, Sendable {
         public let startHour: Double
         public let endHour: Double
@@ -74,16 +74,18 @@ public struct SleepPatternStats: Equatable, Sendable {
     public private(set) var days: [Day] = []
     public private(set) var summary: Summary?
     public let typical: TypicalRange
+    /// The day going on, when it is the last of `days`.
+    public let currentDay: BabyDay?
 
-    /// `sleeps` should cover the range plus 6 days before it (for the average) and a day of
-    /// lookback. A running sleep is neither drawn nor counted, but keeps its night out of the KPIs;
-    /// night vs nap is `NightSleepRule`'s call under the baby's `nightWindow`.
-    public init(
-        sleeps: [SleepInterval], endDate: String, days dayCount: Int, now: Date, ageDays: Int,
-        nightWindow: NightWindow = .default, zone: TimeZone = AppTimeZone.current
-    ) {
+    /// The last `dayCount` of the baby's days: the current one last, or the calendar's when that is
+    /// earlier. `rule` should cover them plus the 6 days before (for the average). Minutes follow the
+    /// day rule; the blocks stay on the calendar day they are drawn on. A running sleep is neither
+    /// drawn nor counted.
+    public init(rule: BabyDays, days dayCount: Int, ageDays: Int) {
         typical = Self.typicalRange(ageDays: ageDays)
-        let today = AppTimeZone.appDateString(at: now, in: zone)
+        let current = rule.current
+        let endDate = rule.lastChartDate
+        currentDay = current.date == endDate ? current : nil
         let averageWindow = 7
         let dates = (0..<(dayCount + averageWindow - 1)).compactMap {
             try? AppTimeZone.addDays($0 - (dayCount + averageWindow - 2), to: endDate)
@@ -91,34 +93,30 @@ public struct SleepPatternStats: Equatable, Sendable {
         var all = dates.map { Day(date: $0) }
         let index = Dictionary(uniqueKeysWithValues: dates.enumerated().map { ($1, $0) })
         // Once per day, not once per sleep piece.
-        let bounds = dates.map { try? AppTimeZone.dayRange($0, in: zone) }
-        var nightSeconds = [Double](repeating: 0, count: all.count)
-        var napSeconds = [Double](repeating: 0, count: all.count)
+        let bounds = dates.map { try? AppTimeZone.dayRange($0, in: rule.zone) }
+        var sleepsByDay = [[SleepInterval]](repeating: [], count: all.count)
 
-        let completed = sleeps.compactMap { s in
-            s.end.flatMap { $0 > s.start ? (start: s.start, end: $0, kind: s.kind) : nil }
-        }
-        for sleep in completed {
-            let night = NightSleepRule.isNight(
-                start: sleep.start, end: sleep.end, kind: sleep.kind, window: nightWindow, zone: zone)
-            for (date, seconds) in AppTimeZone.splitByDay(start: sleep.start, end: sleep.end, in: zone) {
+        for sleep in rule.sleeps {
+            guard let end = sleep.end, end > sleep.start else { continue }
+            if let i = index[rule.date(of: sleep.start)] { sleepsByDay[i].append(sleep) }
+            for (date, _) in AppTimeZone.splitByDay(start: sleep.start, end: end, in: rule.zone) {
                 guard let i = index[date], let (dayStart, dayEnd) = bounds[i] else { continue }
-                if night { nightSeconds[i] += seconds } else { napSeconds[i] += seconds }
                 // Wall-clock position: on a fall-back day a block can end "before" it starts.
-                let startHour = sleep.start <= dayStart ? 0 : Self.wallHour(sleep.start, zone)
-                let endHour = sleep.end >= dayEnd ? 24 : max(startHour, Self.wallHour(sleep.end, zone))
-                all[i].blocks.append(Block(startHour: startHour, endHour: endHour, isNight: night))
-                all[i].sleepCount += 1
-                if !night { all[i].napCount += 1 }
+                let startHour = sleep.start <= dayStart ? 0 : Self.wallHour(sleep.start, rule.zone)
+                let endHour = end >= dayEnd ? 24 : max(startHour, Self.wallHour(end, rule.zone))
+                all[i].blocks.append(Block(startHour: startHour, endHour: endHour, isNight: rule.isNight(sleep)))
             }
         }
         for i in all.indices {
-            all[i].nightMinutes = Int((nightSeconds[i] / 60).rounded())
-            all[i].napMinutes = Int((napSeconds[i] / 60).rounded())
+            let totals = SleepTotals(sleepsByDay[i], now: rule.now, isNight: rule.isNight)
+            all[i].nightMinutes = totals.nightMinutes
+            all[i].napMinutes = totals.napMinutes
+            all[i].napCount = totals.napCount
+            all[i].sleepCount = totals.nightCount + totals.napCount
             all[i].blocks.sort { $0.startHour < $1.startHour }
         }
-        // Today is partial and unlogged days are gaps, not zeros.
-        let full = all.map { $0.date < today && $0.isLogged }
+        // The current day is partial and unlogged days are gaps, not zeros.
+        let full = all.map { $0.date < current.date && $0.isLogged }
         for i in all.indices.dropFirst(averageWindow - 1) {
             let window = (i - averageWindow + 1...i).filter { full[$0] }
             if !window.isEmpty {
@@ -127,13 +125,12 @@ public struct SleepPatternStats: Equatable, Sendable {
         }
         self.days = Array(all.suffix(dayCount))
 
-        let counted = self.days.filter { $0.date < today && $0.isLogged }
+        let counted = self.days.filter { $0.date < current.date && $0.isLogged }
         guard !counted.isEmpty else { return }
-        let completedDates = Set(self.days.map(\.date).filter { $0 < today })
-        let running = sleeps.filter { $0.end == nil }
-        let nights = Self.nights(completed, running: running, now: now, window: nightWindow, zone: zone).filter {
-            completedDates.contains(AppTimeZone.appDateString(at: $0.last!.end, in: zone))
-        }
+        // A finished day's night is over, so each is whole.
+        let nights = zip(all, sleepsByDay).suffix(dayCount).filter { $0.0.date < current.date }
+            .map { $0.1.filter(rule.isNight).compactMap { s in s.end.map { (start: s.start, end: $0) } } }
+            .filter { !$0.isEmpty }
         let total = counted.reduce(0) { $0 + $1.totalMinutes }
         let night = counted.reduce(0) { $0 + $1.nightMinutes }
         summary = Summary(
@@ -154,10 +151,10 @@ public struct SleepPatternStats: Equatable, Sendable {
                     // Bedtimes before noon belong to the evening before, so 00:15 sorts after 23:30.
                     medianBedtimeMinute: Self.median(
                         nights.map { pieces in
-                            let minute = Self.wallMinute(pieces[0].start, zone)
+                            let minute = Self.wallMinute(pieces[0].start, rule.zone)
                             return minute < 720 ? minute + 1440 : minute
                         }) % 1440,
-                    medianWakeMinute: Self.median(nights.map { Self.wallMinute($0.last!.end, zone) })
+                    medianWakeMinute: Self.median(nights.map { Self.wallMinute($0.last!.end, rule.zone) })
                 )
         )
     }
@@ -170,36 +167,6 @@ public struct SleepPatternStats: Equatable, Sendable {
         case ..<365: TypicalRange(low: 12, high: 15)
         default: TypicalRange(low: 11, high: 14)
         }
-    }
-
-    /// Completed night pieces grouped by the window start that opens their night (as the engine does),
-    /// oldest first. A night still going on at `now` is left out: one whose pieces end after `now`,
-    /// or whose onset a running sleep (`running` starts) shares.
-    private static func nights(
-        _ sleeps: [(start: Date, end: Date, kind: SleepKind?)], running: [SleepInterval], now: Date,
-        window: NightWindow, zone: TimeZone
-    ) -> [[(start: Date, end: Date)]] {
-        var nights: [(onset: Double, pieces: [(start: Date, end: Date)])] = []
-        for sleep in sleeps.sorted(by: { $0.start < $1.start }) {
-            guard
-                let onset = NightSleepRule.nightOnset(
-                    start: SleepPredictionEngine.hours(sleep.start), end: SleepPredictionEngine.hours(sleep.end),
-                    kind: sleep.kind, window: window, zone: zone)
-            else { continue }
-            if nights.last?.onset == onset {
-                nights[nights.count - 1].pieces.append((sleep.start, sleep.end))
-            } else {
-                nights.append((onset, [(sleep.start, sleep.end)]))
-            }
-        }
-        let runningOnsets = Set(
-            running.compactMap {
-                NightSleepRule.nightOnset(
-                    start: SleepPredictionEngine.hours($0.start), end: SleepPredictionEngine.hours(max($0.start, now)),
-                    kind: $0.kind, window: window, zone: zone)
-            })
-        return nights.filter { !runningOnsets.contains($0.onset) }.map(\.pieces)
-            .filter { $0.allSatisfy { $0.end <= now } }
     }
 
     private static func wallMinute(_ date: Date, _ zone: TimeZone) -> Int {

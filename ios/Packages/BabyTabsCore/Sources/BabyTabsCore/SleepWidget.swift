@@ -69,8 +69,10 @@ public struct SleepWidgetSnapshot: Sendable, Equatable {
     public let phase: SleepWidgetPhase?
     public let track: SleepTrack?
     public let noSleepSince: Date?
-    /// Total sleep minutes on the local day of `date` in `timeZone` (including running sleep up to `date`).
-    public let todaySleepMinutes: Int
+    /// The baby's day at `date`, and its sleep so far with a running one up to `date`: the night's
+    /// while it goes on, else the night and the naps.
+    public let day: BabyDay
+    public let daySleepMinutes: Int
     public let timeZone: TimeZone
     public let date: Date
 
@@ -85,7 +87,8 @@ public struct SleepWidgetSnapshot: Sendable, Equatable {
         phase: SleepWidgetPhase?,
         track: SleepTrack?,
         noSleepSince: Date?,
-        todaySleepMinutes: Int,
+        day: BabyDay,
+        daySleepMinutes: Int,
         timeZone: TimeZone,
         date: Date
     ) {
@@ -99,7 +102,8 @@ public struct SleepWidgetSnapshot: Sendable, Equatable {
         self.phase = phase
         self.track = track
         self.noSleepSince = noSleepSince
-        self.todaySleepMinutes = todaySleepMinutes
+        self.day = day
+        self.daySleepMinutes = daySleepMinutes
         self.timeZone = timeZone
         self.date = date
     }
@@ -192,8 +196,10 @@ public enum SleepWidgetTimelineBuilder {
 
         // Step 2: collect exact boundary instants and periodic ticks.
         var boundaries: [Date] = [now]
-        if let midnight = nextMidnight(after: now, in: zone), midnight <= horizonEnd {
-            boundaries.append(midnight)
+        // The day changes when a running nap becomes night and when the night window ends.
+        for edge in baby.nightWindow.nextEdges(after: now, in: zone).map({ $0.addingTimeInterval(1) })
+        where edge <= horizonEnd {
+            boundaries.append(edge)
         }
         for segment in segments {
             if segment.start > now && segment.start <= horizonEnd {
@@ -366,6 +372,14 @@ public enum SleepWidgetTimelineBuilder {
             noSleepSince = nil
         }
 
+        // Only the sleeps the current day can hold: this runs for every entry, over 60 days of logs.
+        let since = min(date, activeInterval?.start ?? date).addingTimeInterval(-BabyDays.currentDayLookback)
+        let days = BabyDays(
+            sleeps: baby.sleeps.filter { $0.start >= since }, now: date, predicted: prediction?.state,
+            window: baby.nightWindow, zone: zone)
+        let day = days.current
+        let totals = days.sleepTotals(day)
+
         return SleepWidgetSnapshot(
             babyId: baby.id,
             babyName: baby.name,
@@ -377,7 +391,8 @@ public enum SleepWidgetTimelineBuilder {
             phase: phase,
             track: track,
             noSleepSince: noSleepSince,
-            todaySleepMinutes: todaySleepMinutes(sleeps: baby.sleeps, at: date, zone: zone),
+            day: day,
+            daySleepMinutes: day.isTonight ? totals.nightMinutes : totals.minutes,
             timeZone: zone,
             date: date
         )
@@ -405,30 +420,6 @@ public enum SleepWidgetTimelineBuilder {
         case .insufficientData:
             return nil
         }
-    }
-
-    static func todaySleepMinutes(sleeps: [SleepInterval], at date: Date, zone: TimeZone) -> Int {
-        let day = AppTimeZone.appDateString(at: date, in: zone)
-        var totalMinutes = 0
-        for sleep in sleeps {
-            guard sleep.start <= date else { continue }
-            let end = sleep.end ?? date
-            guard end > sleep.start,
-                let overlap = try? AppTimeZone.overlapWithDay(day, start: sleep.start, end: end, in: zone),
-                overlap > 0
-            else { continue }
-            totalMinutes += Int((overlap / 60).rounded())
-        }
-        return totalMinutes
-    }
-
-    static func nextMidnight(after date: Date, in zone: TimeZone) -> Date? {
-        let day = AppTimeZone.appDateString(at: date, in: zone)
-        guard let nextDay = try? AppTimeZone.nextDateString(day),
-            let (start, _) = try? AppTimeZone.dayRange(nextDay, in: zone),
-            start > date
-        else { return nil }
-        return start
     }
 
     /// Prioritizes exact boundaries over periodic ticks so the `limit` cap never drops a transition.

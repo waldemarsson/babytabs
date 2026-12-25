@@ -19,11 +19,15 @@ private let nothingRunning = RunningSessions(sleep: false, feed: false)
 
 private func event(_ id: String, _ at: String, _ detail: EventDetail, endedAt: String? = nil) -> TimelineEvent {
     TimelineEvent(
-        id: id, at: d(at), endedAt: endedAt.map(d) ?? d(at), detail: detail, loggedByInitial: "A", dayMinutes: nil)
+        id: id, at: d(at), endedAt: endedAt.map(d) ?? d(at), detail: detail, loggedByInitial: "A")
 }
 
+private let today = BabyDay(date: "2026-07-31", start: d("2026-07-30T17:30:00Z"))
+private let unloggedNight = BabyDay(date: "2026-07-31", start: d("2026-07-30T20:00:00Z"), hasBedtime: false)
+private let tonight = BabyDay(date: "2026-08-01", start: d("2026-07-31T17:30:00Z"), isTonight: true)
+
 private func model(_ change: (inout TodayViewModel) -> Void = { _ in }) -> TodayViewModel {
-    var m = TodayViewModel(diaperCounts: .zero, events: [], fetchedAt: now, date: "2026-07-31")
+    var m = TodayViewModel(diaperCounts: .zero, events: [], fetchedAt: now, day: today)
     change(&m)
     return m
 }
@@ -242,29 +246,48 @@ private let busyDay = model {
             en.sleepTrackSummary(open) == "Awake 2h 10m, 14:50–17:00. Nap window · 30 min, 16:55–17:25")
     }
 
-    @Test func statsShowTodayNightAndNaps() {
-        var totals = DailyTotals()
-        totals.sleepMinutes = 600
-        totals.nightMinutes = 510
-        totals.napMinutes = 90
-        totals.sleepCount = 3
-        totals.napCount = 2
+    private func rows(_ stats: [SleepStat]) -> [String] { stats.map { "\($0.label) \($0.value)" } }
+
+    @Test func statsShowLastNightNapsAndSinceBedtime() {
+        // SWF-173 AC1: 19:30–06:30 and a nap 09:00–10:15.
+        let totals = DailyTotals(
+            sleepMinutes: 735, sleepCount: 2, nightMinutes: 660, napMinutes: 75, napCount: 1, longestStretchMinutes: 660
+        )
         #expect(
-            en.sleepStats(totals) == [
-                SleepStat(label: "Today", value: "10h"), SleepStat(label: "Night", value: "8h 30m"),
-                SleepStat(label: "2 naps", value: "1h 30m"),
-            ])
+            rows(en.sleepStats(totals, day: today, awake: true))
+                == ["Last night 11h", "1 nap 1h 15m", "Since bedtime 12h 15m"])
         #expect(
-            sv.sleepStats(totals) == [
-                SleepStat(label: "Idag", value: "10 h"), SleepStat(label: "Natt", value: "8 h 30 min"),
-                SleepStat(label: "2 tupplurar", value: "1 h 30 min"),
-            ])
-        var nightOnly = DailyTotals()
-        nightOnly.sleepMinutes = 400
-        nightOnly.nightMinutes = 400
-        nightOnly.sleepCount = 1
-        #expect(en.sleepStats(nightOnly).map(\.value) == ["6h 40m", "6h 40m", "—"])
-        #expect(sv.sleepStats(nightOnly)[2] == SleepStat(label: "0 tupplurar", value: "—"))
+            rows(sv.sleepStats(totals, day: today, awake: true))
+                == ["I natt 11 h", "1 tupplur 1 h 15 min", "Sedan läggdags 12 h 15 min"])
+        let nightOnly = DailyTotals(sleepMinutes: 400, sleepCount: 1, nightMinutes: 400)
+        #expect(
+            rows(sv.sleepStats(nightOnly, day: today, awake: true))
+                == ["I natt 6 h 40 min", "0 tupplurar —", "Sedan läggdags 6 h 40 min"])
+        // AC5: no night logged.
+        let napsOnly = DailyTotals(sleepMinutes: 75, sleepCount: 1, napMinutes: 75, napCount: 1)
+        #expect(
+            rows(en.sleepStats(napsOnly, day: unloggedNight, awake: true))
+                == ["Last night —", "1 nap 1h 15m", "Since 22:00 1h 15m"])
+        #expect(
+            rows(sv.sleepStats(napsOnly, day: unloggedNight, awake: true))
+                == ["I natt —", "1 tupplur 1 h 15 min", "Sedan 22:00 1 h 15 min"])
+    }
+
+    @Test func statsShowTheNightWhileItGoesOn() {
+        // AC2: 19:30–00:30, then asleep from 00:50 until now, 03:00.
+        let totals = DailyTotals(sleepMinutes: 430, sleepCount: 2, nightMinutes: 430, longestStretchMinutes: 300)
+        #expect(
+            rows(en.sleepStats(totals, day: tonight, awake: false))
+                == ["Tonight 7h 10m", "Waking 1", "Longest stretch 5h"])
+        #expect(
+            rows(sv.sleepStats(totals, day: tonight, awake: false))
+                == ["I natt 7 h 10 min", "Uppvak 1", "Längsta passet 5 h"])
+        // AC3: awake now is a waking too.
+        #expect(en.sleepStats(totals, day: tonight, awake: true)[1].label == "Wakings")
+        #expect(en.sleepStats(totals, day: tonight, awake: true)[1].value == "2")
+        #expect(sv.sleepStats(totals, day: tonight, awake: true)[1].label == "Uppvak")
+        #expect(
+            en.sleepStats(totals, day: tonight, awake: false).map(\.kind.rawValue) == ["Night", "Wakings", "Stretch"])
     }
 
     @Test func aRunningSleepTicksInTheStatsAndNoTotalsHideThem() {
@@ -273,12 +296,13 @@ private let busyDay = model {
             $0.events = [
                 TimelineEvent(
                     id: "s1", at: d("2026-07-31T11:30:00Z"), endedAt: nil, detail: .sleep(durationMinutes: 20),
-                    loggedByInitial: "A", dayMinutes: 20)
+                    loggedByInitial: "A")
             ]
             $0.fetchedAt = d("2026-07-31T11:50:00Z")
         }
         #expect(
-            en.sleepCardStats(asleep, preferences: allPrefs, now: now, nightWindow: .default)?.first?.value == "30 min")
+            en.sleepCardStats(asleep, preferences: allPrefs, now: now, nightWindow: .default)?.map(\.value)
+                == ["—", "30 min", "30 min"])
         var noSleep = allPrefs
         noSleep.trackSleep = false
         #expect(en.sleepCardStats(asleep, preferences: noSleep, now: now, nightWindow: .default) == nil)
@@ -286,6 +310,6 @@ private let busyDay = model {
         // SWF-85 F2: predicted night sleep moves the running sleep from Naps to Night.
         let night = en.sleepCardStats(
             asleep, preferences: allPrefs, now: now, nightWindow: .default, predicted: .nightSleep)
-        #expect(night?.map(\.value) == ["30 min", "30 min", "—"])
+        #expect(night?.map(\.value) == ["30 min", "—", "30 min"])
     }
 }

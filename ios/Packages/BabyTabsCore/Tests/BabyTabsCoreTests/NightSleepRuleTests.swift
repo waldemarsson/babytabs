@@ -32,33 +32,32 @@ import Testing
 @Suite struct DailyTotalsNightSplitTests {
     private typealias F = SleepFixture
 
-    private func sleep(_ start: Date, _ end: Date?, dayMinutes: Int? = nil) -> TimelineEvent {
+    private func sleep(_ start: Date, _ end: Date?) -> TimelineEvent {
         let minutes = Int(((end ?? start).timeIntervalSince(start) / 60).rounded())
         return TimelineEvent(
             id: UUID().uuidString, at: start, endedAt: end, detail: .sleep(durationMinutes: minutes),
-            loggedByInitial: "A", dayMinutes: dayMinutes)
+            loggedByInitial: "A")
     }
 
-    /// AC6: a 22:00–06:10 night crossing into the day plus two 30-min naps.
+    /// AC6: a 22:00–06:10 night, whole, plus two 30-min naps.
     @Test func splitsANightAndTwoNaps() {
         let events = [
-            sleep(F.at("2026-11-19", "22:00"), F.at("2026-11-20", "06:10"), dayMinutes: 370),
+            sleep(F.at("2026-11-19", "22:00"), F.at("2026-11-20", "06:10")),
             sleep(F.at("2026-11-20", "10:00"), F.at("2026-11-20", "10:30")),
             sleep(F.at("2026-11-20", "14:00"), F.at("2026-11-20", "14:30")),
         ]
         let now = F.at("2026-11-20", "18:00")
-        let t = TodayRules.buildDailyTotals(events, now: now, fetchedAt: now)
-        #expect(t.sleepMinutes == 430 && t.sleepCount == 3)
-        #expect(t.nightMinutes == 370 && t.napMinutes == 60 && t.napCount == 2)
+        let t = TodayRules.buildDailyTotals(events, now: now)
+        #expect(t.sleepMinutes == 550 && t.sleepCount == 3)
+        #expect(t.nightMinutes == 490 && t.napMinutes == 60 && t.napCount == 2)
     }
 
     /// A running sleep is classified on start…now: an evening sleep turns night at 22:00.
     @Test func classifiesARunningSleepOnStartToNow() {
-        let fetched = F.at("2026-11-20", "21:30")
-        let events = [sleep(F.at("2026-11-20", "21:00"), nil, dayMinutes: 30)]
-        let before = TodayRules.buildDailyTotals(events, now: F.at("2026-11-20", "21:50"), fetchedAt: fetched)
+        let events = [sleep(F.at("2026-11-20", "21:00"), nil)]
+        let before = TodayRules.buildDailyTotals(events, now: F.at("2026-11-20", "21:50"))
         #expect(before.napMinutes == 50 && before.napCount == 1 && before.nightMinutes == 0)
-        let after = TodayRules.buildDailyTotals(events, now: F.at("2026-11-20", "22:10"), fetchedAt: fetched)
+        let after = TodayRules.buildDailyTotals(events, now: F.at("2026-11-20", "22:10"))
         #expect(after.nightMinutes == 70 && after.napCount == 0 && after.napMinutes == 0)
     }
 
@@ -67,14 +66,14 @@ import Testing
     @Test func aRunningSleepFollowsThePrediction() {
         let now = F.at("2026-11-20", "21:47")
         let nap = sleep(F.at("2026-11-20", "14:00"), F.at("2026-11-20", "14:30"))
-        let evening = sleep(F.at("2026-11-20", "19:40"), nil, dayMinutes: 127)
-        let t = TodayRules.buildDailyTotals([nap, evening], now: now, fetchedAt: now, predicted: .nightSleep)
+        let evening = sleep(F.at("2026-11-20", "19:40"), nil)
+        let t = TodayRules.buildDailyTotals([nap, evening], now: now, predicted: .nightSleep)
         #expect(t.nightMinutes == 127 && t.napMinutes == 30 && t.napCount == 1)
         var marked = evening
         marked.sleepKind = .nap
-        let m = TodayRules.buildDailyTotals([nap, marked], now: now, fetchedAt: now, predicted: .nightSleep)
+        let m = TodayRules.buildDailyTotals([nap, marked], now: now, predicted: .nightSleep)
         #expect(m.nightMinutes == 0 && m.napCount == 2)
-        let unpredicted = TodayRules.buildDailyTotals([nap, evening], now: now, fetchedAt: now)
+        let unpredicted = TodayRules.buildDailyTotals([nap, evening], now: now)
         #expect(unpredicted.nightMinutes == 0 && unpredicted.napCount == 2)
     }
 }
@@ -142,11 +141,11 @@ import Testing
             id: "n", at: F.at("2026-11-20", "20:00"), endedAt: F.at("2026-11-20", "21:30"),
             detail: .sleep(durationMinutes: 90), loggedByInitial: "A", sleepKind: .night)
         let now = F.at("2026-11-20", "21:45")
-        let t = TodayRules.buildDailyTotals([marked], now: now, fetchedAt: now)
+        let t = TodayRules.buildDailyTotals([marked], now: now)
         #expect(t.nightMinutes == 90 && t.napMinutes == 0 && t.napCount == 0)
         var unmarked = marked
         unmarked.sleepKind = nil
-        let u = TodayRules.buildDailyTotals([unmarked], now: now, fetchedAt: now)
+        let u = TodayRules.buildDailyTotals([unmarked], now: now)
         #expect(u.nightMinutes == 0 && u.napMinutes == 90 && u.napCount == 1)
     }
 

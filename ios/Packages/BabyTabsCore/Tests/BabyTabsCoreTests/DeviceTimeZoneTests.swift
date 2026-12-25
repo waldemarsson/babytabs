@@ -87,13 +87,12 @@ private func instant(_ iso: String) -> Date { try! Date(iso, strategy: .iso8601)
         #expect(waking.adjustmentReasons.first == .nightWaking)
     }
 
-    @Test func sleepChartsSplitDaysInTheZone() {
+    @Test func sleepChartsCountTheNightInTheZone() {
         let sleep = F.sleep("2026-12-04", "22:00", "30:00", in: tokyo)
-        let stats = SleepPatternStats(
-            sleeps: [sleep], endDate: "2026-12-05", days: 7, now: F.at("2026-12-05", "18:00", in: tokyo), ageDays: 70,
-            zone: tokyo)
-        #expect(stats.days.first { $0.date == "2026-12-04" }?.nightMinutes == 120)
-        #expect(stats.days.first { $0.date == "2026-12-05" }?.nightMinutes == 360)
+        let rule = BabyDays(sleeps: [sleep], now: F.at("2026-12-05", "18:00", in: tokyo), zone: tokyo)
+        let stats = SleepPatternStats(rule: rule, days: 7, ageDays: 70)
+        #expect(stats.days.first { $0.date == "2026-12-04" }?.nightMinutes == 0)
+        #expect(stats.days.first { $0.date == "2026-12-05" }?.nightMinutes == 480)
     }
 
     @Test func vitaminDRemindersFireAtTheZonesWallTime() {

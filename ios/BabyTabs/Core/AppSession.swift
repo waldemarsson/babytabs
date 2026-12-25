@@ -407,16 +407,40 @@ final class AppSession {
 
     // MARK: - Today
 
-    func loadDay(babyId: UUID, date: String) async throws(FlowError) -> (TodayResponse, [EventResponse]) {
+    /// The baby's day going on now. `predicted`: `predictSleep`'s state.
+    func currentDay(babyId: UUID, now: Date, predicted: SleepPredictionState?) throws(FlowError) -> BabyDay {
         do {
-            let today = try store.today(babyId: babyId, date: date)
-            let events = try store.events(babyId: babyId, date: date)
+            return try store.babyDays(babyId: babyId, now: now, predicted: predicted).current
+        } catch {
+            throw FlowError.general(error)
+        }
+    }
+
+    /// A past day by its date.
+    func pastDay(babyId: UUID, date: String, now: Date, predicted: SleepPredictionState?) throws(FlowError) -> BabyDay {
+        do {
+            guard let day = try store.babyDays(babyId: babyId, date: date, now: now, predicted: predicted).day(date)
+            else { throw LocalStoreError.validation(field: "date", message: "date must be a valid YYYY-MM-DD date.") }
+            return day
+        } catch {
+            throw FlowError.general(error)
+        }
+    }
+
+    /// One of the baby's days, with the vitamin D dose of the calendar's `vitaminDDate`.
+    func loadDay(babyId: UUID, day: BabyDay, vitaminDDate: String) async throws(FlowError)
+        -> (TodayResponse, [EventResponse])
+    {
+        do {
+            let today = try store.today(babyId: babyId, date: vitaminDDate, day: day)
+            let events = try store.events(babyId: babyId, day: day)
             return (today, events)
         } catch {
             throw FlowError.general(error)
         }
     }
 
+    /// The events that start on the calendar's `date`.
     func loadEvents(babyId: UUID, date: String) async throws(FlowError) -> [EventResponse] {
         do {
             return try store.events(babyId: babyId, date: date)
@@ -616,24 +640,48 @@ final class AppSession {
         }
     }
 
-    func breastfeedingHistory(babyId: UUID, endDate: String, days: HistoryDays) async throws(FlowError)
+    func breastfeedingHistory(babyId: UUID, endDate: String, days: HistoryDays, rule: BabyDays) async throws(FlowError)
         -> [DailyDuration]
     {
         do {
-            return try store.breastfeedingHistory(babyId: babyId, endDate: endDate, days: days)
+            return try store.breastfeedingHistory(babyId: babyId, endDate: endDate, days: days, rule: rule)
         } catch {
             throw FlowError.general(error)
         }
     }
 
-    func sleepIntervals(babyId: UUID, startDate: String, endDate: String) async throws(FlowError)
-        -> [SleepInterval]
-    {
+    /// The baby's last `days` days up to the current one, for Trends.
+    func babyDays(baby: Baby, days: Int, now: Date) async throws(FlowError) -> BabyDays {
+        // Only an unmarked running sleep needs the prediction to know its day.
+        let running = runningSleep(babyId: baby.id)
+        let predicted = running == nil ? nil : await predictSleep(baby: baby, at: now)?.result.state
         do {
-            return try store.sleepIntervals(babyId: babyId, startDate: startDate, endDate: endDate)
+            let since = try AppTimeZone.addDays(-days, to: AppTimeZone.appDateString(at: now))
+            return try store.babyDays(babyId: baby.id, date: since, throughNow: true, now: now, predicted: predicted)
         } catch {
             throw FlowError.general(error)
         }
+    }
+
+    /// A nap prediction with what it was made from.
+    struct PredictedSleep {
+        let result: SleepPrediction
+        let sleeps: [SleepInterval]
+        let overrides: SleepPlanOverrides
+    }
+
+    /// nil while sleep isn't tracked or the prediction is off on this iPhone; a read failure just hides
+    /// it.
+    func predictSleep(baby: Baby, at now: Date) async -> PredictedSleep? {
+        guard TodayRules.tracks(household?.preferences, .sleep), profile.showsNapPrediction,
+            let sleeps = try? await sleepIntervalsForPrediction(babyId: baby.id, asOf: now)
+        else { return nil }
+        let overrides = profile.planOverrides(for: baby.id, nightWindow: baby.nightWindow)
+        return PredictedSleep(
+            result: SleepPredictionEngine.predict(
+                birthDate: baby.birthDate, dueDate: baby.dueDate, sleeps: sleeps, now: now, overrides: overrides,
+                nightWindow: baby.nightWindow),
+            sleeps: sleeps, overrides: overrides)
     }
 
     func sleepIntervalsForPrediction(babyId: UUID, asOf: Date) async throws(FlowError) -> [SleepInterval] {

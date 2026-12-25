@@ -35,14 +35,14 @@ public struct TimelineEvent: Equatable, Sendable, Identifiable {
     public var endedAt: Date?
     public var detail: EventDetail
     public var loggedByInitial: String
-    /// Minutes inside the list's day (see `EventResponse.dayMinutes`).
-    public var dayMinutes: Int?
+    /// See `EventResponse.fedSeconds`.
+    public var fedSeconds: TimeInterval?
     /// A sleep's explicit night/nap call (see `EventResponse.sleepKind`).
     public var sleepKind: SleepKind?
 
     public init(
         id: String, at: Date, endedAt: Date? = nil, detail: EventDetail, loggedByInitial: String,
-        dayMinutes: Int? = nil,
+        fedSeconds: TimeInterval? = nil,
         sleepKind: SleepKind? = nil
     ) {
         self.id = id
@@ -50,7 +50,7 @@ public struct TimelineEvent: Equatable, Sendable, Identifiable {
         self.endedAt = endedAt
         self.detail = detail
         self.loggedByInitial = loggedByInitial
-        self.dayMinutes = dayMinutes
+        self.fedSeconds = fedSeconds
         self.sleepKind = sleepKind
     }
 }
@@ -116,16 +116,16 @@ public struct TodayViewModel: Equatable, Sendable {
     public var vitaminD: VitaminDSummary?
     /// The day's timeline, in the server's (newest first) order.
     public var events: [TimelineEvent]
-    /// When the lists were requested: a running sleep's served `dayMinutes` is as of then.
+    /// When the lists were read.
     public var fetchedAt: Date
-    /// The Stockholm `YYYY-MM-DD` both reads were made for.
-    public var date: String
+    /// The day the lists cover.
+    public var day: BabyDay
 
     public init(
         awakeSince: Date? = nil, runningSleepStartedAt: Date? = nil, runningSleepId: String? = nil,
         activeBreastfeed: ActiveBreastfeed? = nil, lastSleep: LastSleep? = nil, lastFeed: LastFeed? = nil,
         lastDiaper: DiaperSummary? = nil, diaperCounts: DiaperCounts, vitaminD: VitaminDSummary? = nil,
-        events: [TimelineEvent], fetchedAt: Date, date: String
+        events: [TimelineEvent], fetchedAt: Date, day: BabyDay
     ) {
         self.awakeSince = awakeSince
         self.runningSleepStartedAt = runningSleepStartedAt
@@ -138,7 +138,7 @@ public struct TodayViewModel: Equatable, Sendable {
         self.vitaminD = vitaminD
         self.events = events
         self.fetchedAt = fetchedAt
-        self.date = date
+        self.day = day
     }
 }
 
@@ -153,10 +153,12 @@ public struct DailyTotals: Equatable, Sendable {
     public var nightMinutes = 0
     public var napMinutes = 0
     public var napCount = 0
+    /// The longest unbroken piece of night sleep.
+    public var longestStretchMinutes = 0
 
     public init(
         sleepMinutes: Int = 0, sleepCount: Int = 0, breastfeedMinutes: Int = 0, bottleMl: Int = 0, feedCount: Int = 0,
-        nightMinutes: Int = 0, napMinutes: Int = 0, napCount: Int = 0
+        nightMinutes: Int = 0, napMinutes: Int = 0, napCount: Int = 0, longestStretchMinutes: Int = 0
     ) {
         self.sleepMinutes = sleepMinutes
         self.sleepCount = sleepCount
@@ -166,7 +168,11 @@ public struct DailyTotals: Equatable, Sendable {
         self.nightMinutes = nightMinutes
         self.napMinutes = napMinutes
         self.napCount = napCount
+        self.longestStretchMinutes = longestStretchMinutes
     }
+
+    /// Night pieces minus one, plus the waking going on when the baby is awake.
+    public func wakings(awake: Bool) -> Int { max(0, sleepCount - napCount - 1) + (awake ? 1 : 0) }
 }
 
 /// Which of the Today screen's day blocks appear.
@@ -248,9 +254,9 @@ public enum TodayRules {
     /// Sleeps whose gap (previous end → next start) is shorter than this render as one row.
     public static let sleepGroupGapMinutes = 15
 
-    /// Maps one day's `/today` + `/events?date=` responses. It decides nothing about which day a
-    /// row belongs to and doesn't re-sort: the backend already listed each row under `date`.
-    public static func buildTodayViewModel(today: TodayResponse, events: [EventResponse], fetchedAt: Date, date: String)
+    /// Maps one day's reads. It decides nothing about which day a row belongs to and doesn't re-sort:
+    /// the store already listed the rows of `day`.
+    public static func buildTodayViewModel(today: TodayResponse, events: [EventResponse], fetchedAt: Date, day: BabyDay)
         -> TodayViewModel
     {
         let lastSleep = today.lastSleep.flatMap { sleep in
@@ -270,46 +276,26 @@ public enum TodayRules {
             vitaminD: today.vitaminD,
             events: events.map(timelineEvent),
             fetchedAt: fetchedAt,
-            date: date
+            day: day
         )
     }
 
-    /// Totals one day's rows for the summary card. Minutes come from each row's served
-    /// `dayMinutes` (its share of this day), `durationMinutes` only as a fallback. A running sleep
-    /// adds the time since the fetch, so the total ticks; a running breastfeed keeps its served
-    /// minutes, which already exclude paused time. `predicted` is the running sleep's prediction
-    /// state, nil when predictions are off. `nightWindow` is the baby's.
+    /// Totals one day's rows, each whole. A running sleep counts up to `now`, so the total ticks; a
+    /// running breastfeed keeps the time it was read with, which excludes pauses. `predicted` is the
+    /// running sleep's prediction state, nil when predictions are off. `nightWindow` is the baby's.
     public static func buildDailyTotals(
-        _ events: [TimelineEvent], now: Date, fetchedAt: Date, predicted: SleepPredictionState? = nil,
+        _ events: [TimelineEvent], now: Date, predicted: SleepPredictionState? = nil,
         nightWindow: NightWindow = .default
     ) -> DailyTotals {
         var totals = DailyTotals()
+        var sleeps: [SleepInterval] = []
+        var fedSeconds: TimeInterval = 0
         for event in events {
             switch event.detail {
-            case .sleep(let durationMinutes):
-                let minutes =
-                    (event.dayMinutes ?? durationMinutes)
-                    + (event.endedAt == nil ? elapsedMinutes(since: fetchedAt, now: now) : 0)
-                totals.sleepMinutes += minutes
-                totals.sleepCount += 1
-                // A running sleep counts where the Night switch and the Live Activity put it.
-                let isNight =
-                    if let endedAt = event.endedAt {
-                        NightSleepRule.isNight(
-                            start: event.at, end: endedAt, kind: event.sleepKind, window: nightWindow)
-                    } else {
-                        NightSleepRule.effectiveKind(
-                            start: event.at, end: max(event.at, now), kind: event.sleepKind, predicted: predicted,
-                            window: nightWindow) == .night
-                    }
-                if isNight {
-                    totals.nightMinutes += minutes
-                } else {
-                    totals.napMinutes += minutes
-                    totals.napCount += 1
-                }
+            case .sleep:
+                sleeps.append(SleepInterval(start: event.at, end: event.endedAt, kind: event.sleepKind))
             case .breastfeed(let durationMinutes, _, _):
-                totals.breastfeedMinutes += event.dayMinutes ?? durationMinutes
+                fedSeconds += event.fedSeconds ?? Double(durationMinutes) * 60
                 totals.feedCount += 1
             case .bottle(let amountMl):
                 totals.bottleMl += amountMl
@@ -318,6 +304,17 @@ public enum TodayRules {
                 break
             }
         }
+        let sleep = SleepTotals(sleeps, now: now) {
+            // A running sleep counts where the Night switch and the Live Activity put it.
+            NightSleepRule.kind(of: $0, now: now, predicted: predicted, window: nightWindow) == .night
+        }
+        totals.sleepMinutes = sleep.minutes
+        totals.sleepCount = sleep.nightCount + sleep.napCount
+        totals.nightMinutes = sleep.nightMinutes
+        totals.napMinutes = sleep.napMinutes
+        totals.napCount = sleep.napCount
+        totals.longestStretchMinutes = sleep.longestStretchMinutes
+        totals.breastfeedMinutes = Int((fedSeconds / 60).rounded())
         return totals
     }
 
@@ -440,21 +437,6 @@ public enum TodayRules {
         return AppTimeZone.appDateString(at: at) <= date && AppTimeZone.appDateString(at: endedAt) > date
     }
 
-    /// A finished midnight-crossing session's minutes inside `date`, when only part of it counts
-    /// there; `nil` when the whole session counts, and for a running one.
-    public static func partialDayMinutes(_ event: TimelineEvent, date: String) -> Int? {
-        guard event.endedAt != nil, let dayMinutes = event.dayMinutes else { return nil }
-        let durationMinutes: Int
-        switch event.detail {
-        case .sleep(let minutes), .breastfeed(let minutes, _, _): durationMinutes = minutes
-        default: return nil
-        }
-        guard startedBefore(event.at, date: date) || endedAfter(at: event.at, endedAt: event.endedAt, date: date) else {
-            return nil
-        }
-        return dayMinutes < durationMinutes ? dayMinutes : nil
-    }
-
     /// Collapses back-to-back sleeps under `sleepGroupGapMinutes` apart into one group, which takes
     /// its newest member's place. Any other event between two sleeps ends the group. Display only.
     public static func groupTimelineEvents(_ events: [TimelineEvent]) -> [TimelineItem] {
@@ -485,10 +467,11 @@ public enum TodayRules {
                 events: ordered,
                 at: cluster[0].at,
                 endedAt: cluster[cluster.count - 1].endedAt,
-                totalMinutes: cluster.reduce(0) { sum, e in
-                    guard case .sleep(let minutes) = e.detail else { return sum }
-                    return sum + (e.dayMinutes ?? minutes)
-                }
+                totalMinutes: Int(
+                    (cluster.reduce(0.0) { sum, e in
+                        guard case .sleep(let minutes) = e.detail else { return sum }
+                        return sum + (e.endedAt?.timeIntervalSince(e.at) ?? Double(minutes) * 60)
+                    } / 60).rounded())
             )
             hidden.formUnion(ordered.dropFirst().map(\.id))
         }
@@ -514,10 +497,6 @@ public enum TodayRules {
 
     private static func warningApplies(_ preferences: HouseholdPreferences) -> Bool {
         preferences.trackVitaminD && preferences.vitaminDWarningEnabled
-    }
-
-    private static func elapsedMinutes(since start: Date, now: Date) -> Int {
-        max(0, Int((now.timeIntervalSince(start) / 60).rounded()))
     }
 
     /// A running breastfeed is reported here, never as a last feed; one without a side isn't active.
@@ -561,7 +540,7 @@ public enum TodayRules {
             endedAt: running ? nil : event.endTime,
             detail: detail,
             loggedByInitial: event.loggedByName?.first.map { String($0).uppercased() } ?? "?",
-            dayMinutes: event.dayMinutes,
+            fedSeconds: event.fedSeconds,
             sleepKind: event.sleepKind
         )
     }

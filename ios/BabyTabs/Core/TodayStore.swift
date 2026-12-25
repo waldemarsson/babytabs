@@ -19,7 +19,9 @@ final class TodayStore {
     private(set) var selectedBabyId: UUID?
     private(set) var preferences: HouseholdPreferences?
     private(set) var selectedDate: String
-    /// On today, "today" is re-resolved at every refresh; on a past day the date stays put.
+    /// The selected baby's day going on now: from bedtime, so during the evening it has tomorrow's date.
+    private(set) var currentDay: BabyDay
+    /// On the current day, that day is re-resolved at every refresh; on a past day the date stays put.
     private(set) var followsToday = true
     private(set) var content = Content.loading
     /// The tile whose one-tap action is running.
@@ -62,7 +64,10 @@ final class TodayStore {
         self.session = session
         self.defaults = defaults ?? session.profile.defaults
         self.clock = clock
-        selectedDate = AppTimeZone.appDateString(at: clock())
+        let now = clock()
+        let today = AppTimeZone.appDateString(at: now)
+        currentDay = BabyDay(date: today, start: now, hasBedtime: false)
+        selectedDate = today
     }
 
     var selectedBaby: Baby? { babies.first { $0.id == selectedBabyId } }
@@ -95,9 +100,25 @@ final class TodayStore {
         // Only once per boundary: a re-run that lands on the same boundary must not loop.
         lastRecomputeBoundary = due
         let mine = generation
-        let prediction = await predictSleep(baby: baby, at: now)
+        let prediction = await session.predictSleep(baby: baby, at: now)
         guard mine == generation else { return }
         apply(prediction)
+    }
+
+    /// Today's 1 Hz tick: the current day can start or stop being tonight on its own, when a running nap
+    /// becomes night or the night window ends, and the vitamin D dose starts over at midnight. Reloads
+    /// then, never on a past day.
+    func refreshIfDayChanged() async {
+        guard followsToday, let lastFetchedAt, let baby = selectedBaby, case .loaded(let model) = content else {
+            return
+        }
+        let now = clock()
+        let current = try? session.currentDay(babyId: baby.id, now: now, predicted: sleepPrediction?.state)
+        guard
+            current.map({ $0 != model.day }) == true
+                || AppTimeZone.appDateString(at: now) != AppTimeZone.appDateString(at: lastFetchedAt)
+        else { return }
+        await load(household: .skip, quiet: true)
     }
 
     /// Stores the preference for the selected baby and re-runs only the prediction.
@@ -105,7 +126,7 @@ final class TodayStore {
         guard let baby = selectedBaby else { return }
         session.profile.setPlanOverrides(overrides, for: baby.id)
         let mine = generation
-        let prediction = await predictSleep(baby: baby, at: clock())
+        let prediction = await session.predictSleep(baby: baby, at: clock())
         guard mine == generation else { return }
         apply(prediction)
     }
@@ -135,21 +156,16 @@ final class TodayStore {
 
     func showNextDay() async {
         guard !followsToday, let next = try? AppTimeZone.nextDateString(selectedDate) else { return }
-        if next >= AppTimeZone.appDateString(at: clock()) {
-            followsToday = true
-        }
+        // `load` follows today again once this reaches the current day.
         selectedDate = next
         await load(household: .skip, quiet: false)
     }
 
-    /// The calendar's pick (`YYYY-MM-DD`), clamped to the baby's birth date…today; today follows
-    /// today again.
+    /// The calendar's pick (`YYYY-MM-DD`), clamped to the baby's birth date…the current day, which
+    /// follows today again.
     func showDate(_ date: String) async {
-        let today = AppTimeZone.appDateString(at: clock())
-        let birth = selectedBaby?.birthDate ?? date
-        let target = min(max(date, birth), today)
-        followsToday = target == today
-        selectedDate = target
+        selectedDate = max(date, selectedBaby?.birthDate ?? date)
+        followsToday = false
         await load(household: .skip, quiet: false)
     }
 
@@ -362,13 +378,24 @@ final class TodayStore {
             }
             guard mine == generation, let baby = selectedBaby else { return }
             let fetchedAt = clock()
-            if followsToday { selectedDate = AppTimeZone.appDateString(at: fetchedAt) }
-            let date = selectedDate
-            let (today, events) = try await session.loadDay(babyId: baby.id, date: date)
+            // On every load, so any change to the sleeps, the baby or the plan moves it; and first, since
+            // whether a running sleep is night decides which day it is.
+            let prediction = await session.predictSleep(baby: baby, at: fetchedAt)
             guard mine == generation else { return }
-            let viewModel = TodayRules.buildTodayViewModel(
-                today: today, events: events, fetchedAt: fetchedAt, date: date)
-            if followsToday, let yesterday = try? AppTimeZone.previousDateString(date) {
+            let predicted = prediction?.result.state
+            currentDay = try session.currentDay(babyId: baby.id, now: fetchedAt, predicted: predicted)
+            if selectedDate >= currentDay.date { followsToday = true }
+            if followsToday { selectedDate = currentDay.date }
+            let day =
+                followsToday
+                ? currentDay
+                : try session.pastDay(babyId: baby.id, date: selectedDate, now: fetchedAt, predicted: predicted)
+            // The dose is the calendar date's, whatever day the baby is on.
+            let vitaminDDate = followsToday ? AppTimeZone.appDateString(at: fetchedAt) : day.date
+            let (today, events) = try await session.loadDay(babyId: baby.id, day: day, vitaminDDate: vitaminDDate)
+            guard mine == generation else { return }
+            let viewModel = TodayRules.buildTodayViewModel(today: today, events: events, fetchedAt: fetchedAt, day: day)
+            if followsToday, let yesterday = try? AppTimeZone.previousDateString(vitaminDDate) {
                 let yesterdayRaw = (try? await session.loadEvents(babyId: baby.id, date: yesterday)) ?? []
                 let yesterdayTimeline = yesterdayRaw.map(TodayRules.timelineEvent)
                 missedVitaminDYesterday = TodayRules.missedVitaminDYesterday(
@@ -380,7 +407,6 @@ final class TodayStore {
             } else {
                 missedVitaminDYesterday = false
             }
-            let prediction = await predictSleep(baby: baby, at: fetchedAt)
             guard mine == generation else { return }
             apply(prediction)
             content = .loaded(viewModel)
@@ -393,27 +419,9 @@ final class TodayStore {
         }
     }
 
-    /// Recomputed on every load, so starting, stopping, editing or deleting a sleep, switching baby,
-    /// a due-date edit and synced changes all move it. A read failure just hides the card.
-    private func predictSleep(baby: Baby, at now: Date) async -> Prediction? {
-        guard followsToday, TodayRules.tracks(preferences, .sleep), session.profile.showsNapPrediction,
-            let sleeps = try? await session.sleepIntervalsForPrediction(babyId: baby.id, asOf: now)
-        else { return nil }
-        let overrides = session.profile.planOverrides(for: baby.id, nightWindow: baby.nightWindow)
-        return Prediction(
-            result: SleepPredictionEngine.predict(
-                birthDate: baby.birthDate, dueDate: baby.dueDate, sleeps: sleeps, now: now, overrides: overrides,
-                nightWindow: baby.nightWindow),
-            sleeps: sleeps, overrides: overrides)
-    }
-
-    struct Prediction {
-        let result: SleepPrediction
-        let sleeps: [SleepInterval]
-        let overrides: SleepPlanOverrides
-    }
-
-    private func apply(_ prediction: Prediction?) {
+    /// A past day shows no prediction.
+    private func apply(_ prediction: AppSession.PredictedSleep?) {
+        let prediction = followsToday ? prediction : nil
         sleepPrediction = prediction?.result
         predictionSleeps = prediction?.sleeps ?? []
         sleepsRevision += 1

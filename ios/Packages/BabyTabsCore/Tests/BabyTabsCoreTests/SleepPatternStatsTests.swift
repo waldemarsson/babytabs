@@ -11,7 +11,7 @@ import Testing
         _ sleeps: [SleepInterval], endDate: String = "2026-12-05", days: Int = 7, now: Date? = nil, ageDays: Int = 70
     ) -> SleepPatternStats {
         SleepPatternStats(
-            sleeps: sleeps, endDate: endDate, days: days, now: now ?? F.at(endDate, "18:00"), ageDays: ageDays)
+            rule: BabyDays(sleeps: sleeps, now: now ?? F.at(endDate, "18:00")), days: days, ageDays: ageDays)
     }
 
     private func day(_ s: SleepPatternStats, _ date: String) -> SleepPatternStats.Day {
@@ -28,7 +28,7 @@ import Testing
         #expect(!day(s, "2026-12-04").isLogged)
     }
 
-    /// AC2: 22:00–06:10 is night on both days it falls on.
+    /// 22:00–06:10 is drawn on both dates it falls on and counted whole on the morning's (SWF-173).
     @Test func aNightAcrossMidnightIsTwoNightBlocks() throws {
         let s = stats([F.sleep("2026-12-04", "22:00", "30:10")])
         #expect(day(s, "2026-12-04").blocks == [Block(startHour: 22, endHour: 24, isNight: true)])
@@ -36,8 +36,8 @@ import Testing
         try #require(morning.count == 1)
         #expect(morning[0].startHour == 0 && morning[0].isNight)
         #expect(abs(morning[0].endHour - (6 + 10.0 / 60)) < 0.0001)
-        #expect(day(s, "2026-12-04").nightMinutes == 120)
-        #expect(day(s, "2026-12-05").nightMinutes == 370)
+        #expect(day(s, "2026-12-04").nightMinutes == 0)
+        #expect(day(s, "2026-12-05").nightMinutes == 490)
         #expect(day(s, "2026-12-05").napMinutes == 0)
     }
 
@@ -46,8 +46,8 @@ import Testing
         let marked = SleepInterval(
             start: F.at("2026-12-03", "20:00"), end: F.at("2026-12-03", "21:30"), kind: .night)
         let s = stats([marked, F.sleep("2026-12-03", "22:00", "30:00")])
-        #expect(day(s, "2026-12-03").nightMinutes == 90 + 120)
-        #expect(day(s, "2026-12-03").napCount == 0)
+        #expect(day(s, "2026-12-04").nightMinutes == 90 + 480)
+        #expect(day(s, "2026-12-03").sleepCount == 0 && day(s, "2026-12-04").napCount == 0)
         #expect(day(s, "2026-12-03").blocks.first == Block(startHour: 20, endHour: 21.5, isNight: true))
         // One night of two pieces: the marked sleep opens it, at 20:00.
         #expect(s.summary?.nights?.count == 1)
@@ -62,10 +62,10 @@ import Testing
         #expect(day(s, "2026-12-05").totalMinutes == 0)
     }
 
-    @Test func aSleepAcrossTheRangeStartCountsOnlyItsInRangePart() {
+    @Test func aNightAcrossTheRangeStartCountsWholeAndIsDrawnInRange() {
         let s = stats([F.sleep("2026-11-28", "22:00", "30:00")])
         #expect(s.days.first?.date == "2026-11-29")
-        #expect(s.days[0].nightMinutes == 360)
+        #expect(s.days[0].nightMinutes == 480)
         #expect(s.days[0].blocks == [Block(startHour: 0, endHour: 6, isNight: true)])
     }
 
@@ -75,21 +75,23 @@ import Testing
             F.sleep("2026-12-03", "19:30", "23:00"),
         ])
         let d = day(s, "2026-12-03")
-        #expect(d.napCount == 2 && d.sleepCount == 3)
-        #expect(d.napMinutes == 150 && d.nightMinutes == 210 && d.totalMinutes == 360)
+        #expect(d.napCount == 2 && d.sleepCount == 2)
+        #expect(d.napMinutes == 150 && d.nightMinutes == 0 && d.totalMinutes == 150)
+        let next = day(s, "2026-12-04")
+        #expect(next.napCount == 0 && next.sleepCount == 1 && next.nightMinutes == 210)
     }
 
     // MARK: DST (AC6)
 
-    /// Spring forward (2026-03-29 has 23 hours): wall-clock 00:00–06:00 is 5 real hours.
+    /// Spring forward (2026-03-29 has 23 hours): wall-clock 22:00–06:00 is 7 real hours.
     @Test func springForwardDayUsesRealMinutes() {
         let s = stats([F.sleep("2026-03-28", "22:00", "30:00")], endDate: "2026-03-29")
-        #expect(day(s, "2026-03-28").nightMinutes == 120)
-        #expect(day(s, "2026-03-29").nightMinutes == 300)
+        #expect(day(s, "2026-03-28").nightMinutes == 0)
+        #expect(day(s, "2026-03-29").nightMinutes == 420)
         #expect(day(s, "2026-03-29").blocks == [Block(startHour: 0, endHour: 6, isNight: true)])
     }
 
-    /// Fall back (2026-10-25 has 25 hours): wall-clock 00:00–06:00 is 7 real hours.
+    /// Fall back (2026-10-25 has 25 hours): wall-clock 22:00–06:00 is 9 real hours.
     @Test func fallBackDayUsesRealMinutesAndStaysInsideTheDay() {
         let s = stats(
             [
@@ -97,7 +99,7 @@ import Testing
                 SleepInterval(start: F.at("2026-10-25", "00:00"), end: F.at("2026-10-26", "00:00")),
             ], endDate: "2026-10-25")
         let d = day(s, "2026-10-25")
-        #expect(d.nightMinutes == 420 + 1500)
+        #expect(d.nightMinutes == 540 + 1500)
         #expect(d.napMinutes == 60)
         #expect(
             s.days.flatMap(\.blocks).allSatisfy { 0 <= $0.startHour && $0.startHour <= $0.endHour && $0.endHour <= 24 })
@@ -151,17 +153,17 @@ import Testing
             F.sleep("2026-12-03", "19:00", "23:00"), F.sleep("2026-12-03", "23:30", "26:00"),
             F.sleep("2026-12-04", "02:30", "06:30"),
             F.sleep("2026-12-04", "12:00", "13:00"),
-            // Last night wakes today: not in the KPIs, nor is today's nap.
+            // Last night belongs to today: not in the KPIs, nor is today's nap.
             F.sleep("2026-12-04", "19:30", "30:00"), F.sleep("2026-12-05", "08:00", "09:00"),
         ]
         let s = stats(sleeps, now: F.at("2026-12-05", "10:00"))
-        // Days 12-01..12-04: night 270/580/600/630, naps 0/150/60/60.
+        // Days 12-02..12-04: night 610/570/630, naps 150/60/60.
         let k = try #require(s.summary)
-        #expect(k.loggedDays == 4)
-        #expect(k.averageTotalMinutes == 588)
-        #expect(k.averageNightMinutes == 520)
-        #expect(k.averageNapMinutes == 68)
-        #expect(k.nightSharePercent == 89)
+        #expect(k.loggedDays == 3)
+        #expect(k.averageTotalMinutes == 693)
+        #expect(k.averageNightMinutes == 603)
+        #expect(k.averageNapMinutes == 90)
+        #expect(k.nightSharePercent == 87)
         let n = try #require(k.nights)
         #expect(n.count == 3)
         #expect(n.wakingsPerNight == 1)
@@ -200,10 +202,38 @@ import Testing
     /// Review M1: the night's last piece is still running, so its completed pieces aren't a whole night.
     @Test func aNightWithARunningPieceIsLeftOutOfTheNightKpis() {
         let s = stats(
-            [F.sleep("2026-12-04", "19:30", "23:00"), F.sleep("2026-12-04", "23:30", nil)],
+            [
+                F.sleep("2026-12-04", "13:00", "14:00"), F.sleep("2026-12-04", "19:30", "23:00"),
+                F.sleep("2026-12-04", "23:30", nil),
+            ],
             now: F.at("2026-12-05", "03:00"))
         #expect(s.summary != nil)
         #expect(s.summary?.nights == nil)
         #expect(s.days.last?.blocks.isEmpty == true)
+    }
+
+    // MARK: The day rule (SWF-173 AC11)
+
+    /// At 20:00 the current day has tomorrow's date: today is finished, averaged and the last bar.
+    @Test func inTheEveningTheLastBarIsTheCalendarDate() {
+        let sleeps = [
+            F.sleep("2026-12-04", "19:30", "30:30"), F.sleep("2026-12-05", "13:00", "14:00"),
+            SleepInterval(start: F.at("2026-12-05", "19:30"), end: F.at("2026-12-05", "19:50"), kind: .night),
+        ]
+        let evening = stats(sleeps, now: F.at("2026-12-05", "20:00"))
+        #expect(evening.days.last?.date == "2026-12-05")
+        #expect(evening.days.last?.totalMinutes == 660 + 60)
+        #expect(evening.currentDay == nil)
+        #expect(evening.summary?.averageTotalMinutes == 720 && evening.summary?.nights?.count == 1)
+        #expect(evening.days.last?.averageMinutes == 720)
+        // In the afternoon it was the current day, and not averaged.
+        let afternoon = stats(sleeps, now: F.at("2026-12-05", "16:00"))
+        #expect(afternoon.currentDay?.date == "2026-12-05" && afternoon.summary == nil)
+    }
+
+    /// Still up at 00:20: the last bar is the day going on, not the new calendar date.
+    @Test func waitingForBedtimeKeepsTheLastBar() {
+        let s = stats([F.sleep("2026-12-05", "13:00", "14:00")], now: F.at("2026-12-06", "00:20"))
+        #expect(s.days.last?.date == "2026-12-05" && s.currentDay?.date == "2026-12-05")
     }
 }
