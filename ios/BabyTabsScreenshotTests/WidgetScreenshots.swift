@@ -93,6 +93,65 @@ final class WidgetScreenshots: LocalUITestCase {
         svApp.terminate()
     }
 
+    /// SWF-169 AC3/AC6: the widget's Stop with the app not running removes the Lock Screen card without
+    /// opening the app; a tap beside the button opens the app, on the running sleep if there is one.
+    func testWidgetStopWithTheAppNotRunning() {
+        let app = launch(
+            locale: "en", mode: .keepStore, liveActivity: true,
+            extraArguments: ["-babytabs-seed-sleep-history", "asleepRecent"])
+        waitForHome(app)
+        XCUIDevice.shared.press(.home)
+        XCTAssertTrue(springboard.wait(for: .runningForeground, timeout: 10))
+        let stop = widgetButton(containing: "Stop sleep")
+        let start = widgetButton(containing: "Start sleep")
+        if !stop.waitForExistence(timeout: 4), !start.exists { addBabyTabsWidget(medium: true) }
+        XCTAssertTrue(stop.waitForExistence(timeout: 15), "no Stop sleep on the widget")
+        XCTAssertTrue(lockScreenShowsCard(), "no Live Activity to begin with")
+        shot(springboard, "swf169-widget-before-lockscreen")
+        XCUIDevice.shared.press(.home)
+
+        // Beside the button, asleep: the running sleep.
+        tapWidgetBeside(stop)
+        let drawer = app.descendants(matching: .any)["runningDrawer"]
+        XCTAssertTrue(drawer.waitForExistence(timeout: 15), "the widget's tap opened no drawer")
+        shot(app, "swf169-widget-tap-asleep")
+
+        XCUIDevice.shared.press(.home)
+        app.terminate()
+        XCTAssertTrue(stop.waitForExistence(timeout: 10))
+        stop.tap()
+        XCTAssertTrue(start.waitForExistence(timeout: 15), "the widget did not switch to Start sleep")
+        XCTAssertNotEqual(app.state, .runningForeground, "Stop opened the app")
+        sleep(1)  // the widget cross-fades
+        shot(springboard, "swf169-widget-after-stop")
+        XCTAssertFalse(lockScreenShowsCard(), "the card is still on the Lock Screen")
+        shot(springboard, "swf169-widget-after-stop-lockscreen")
+        XCUIDevice.shared.press(.home)
+
+        // Beside the button, awake: plain Today.
+        tapWidgetBeside(start)
+        waitForHome(app)
+        let header = app.descendants(matching: .any)["sleepCardHeader"]
+        XCTAssertTrue(header.waitForExistence(timeout: 10), "no Sleep card")
+        XCTAssertTrue(header.label.contains("Awake"), "still asleep: \(header.label)")
+        XCTAssertFalse(drawer.exists, "a drawer with no sleep running")
+        shot(app, "swf169-widget-tap-awake")
+    }
+
+    /// Pulls the cover sheet down; its clock says it has settled.
+    private func lockScreenShowsCard() -> Bool {
+        springboard.coordinate(withNormalizedOffset: CGVector(dx: 0.15, dy: 0.005)).press(
+            forDuration: 0.1, thenDragTo: springboard.coordinate(withNormalizedOffset: CGVector(dx: 0.15, dy: 0.7)))
+        sleep(3)
+        return springboard.descendants(matching: .any)
+            .matching(NSPredicate(format: "label CONTAINS %@", "Freja is sleeping")).firstMatch.exists
+    }
+
+    /// The medium widget's text, left of its button.
+    private func tapWidgetBeside(_ button: XCUIElement) {
+        button.coordinate(withNormalizedOffset: CGVector(dx: 0, dy: 0.5)).withOffset(CGVector(dx: -90, dy: 0)).tap()
+    }
+
     private func widgetButton(containing text: String) -> XCUIElement {
         springboard.buttons.matching(NSPredicate(format: "label CONTAINS %@", text)).firstMatch
     }

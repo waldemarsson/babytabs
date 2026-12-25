@@ -19,7 +19,8 @@ struct SleepLiveActivityWidget: Widget {
                 // One row under the sensor housing rather than leading/trailing regions: those split the
                 // width in half and cut "Elsa · Night" short next to the timer.
                 DynamicIslandExpandedRegion(.bottom) {
-                    VStack(spacing: 10) {
+                    // The sensor housing takes part of the island's 160 pt, so it can't fit the card's button.
+                    VStack(spacing: 6) {
                         HStack {
                             Label {
                                 Text(context.state.expandedLeadingLabel).lineLimit(1)
@@ -33,7 +34,7 @@ struct SleepLiveActivityWidget: Widget {
                                 .frame(maxWidth: 100, alignment: .trailing)
                         }
                         WakeProgress(state: context.state)
-                        StopSleepButton(context: context)
+                        StopSleepButton(context: context, height: 36)
                     }
                     .padding(.horizontal, 4)
                 }
@@ -71,8 +72,9 @@ struct SleepLiveActivityView: View {
         }
     }
 
+    /// iOS cuts the card off at 160 pt.
     private var lockScreen: some View {
-        VStack(alignment: .leading, spacing: 10) {
+        VStack(alignment: .leading, spacing: 8) {
             HStack(spacing: 10) {
                 SleepIcon()
                     .font(.system(size: 18, weight: .semibold))
@@ -91,7 +93,8 @@ struct SleepLiveActivityView: View {
             StopSleepButton(context: context)
         }
         .foregroundStyle(.white)
-        .padding(14)
+        .padding(.horizontal, 14)
+        .padding(.vertical, 12)
     }
 }
 
@@ -156,14 +159,14 @@ struct WakeProgress: View {
 
 struct StopSleepButton: View {
     let context: ActivityViewContext<SleepActivityAttributes>
+    var height: CGFloat = 44
 
     var body: some View {
         Button(intent: StopSleepLiveActivityIntent(eventId: context.attributes.eventId)) {
             Text(context.state.stopButtonTitle)
                 .font(.footnote.weight(.semibold))
                 .foregroundStyle(Theme.Colors.bg)
-                .frame(maxWidth: .infinity)
-                .padding(.vertical, 9)
+                .frame(maxWidth: .infinity, minHeight: height)
                 .background(Theme.Colors.sleep, in: .capsule)
         }
         .buttonStyle(.plain)

@@ -114,11 +114,11 @@ final class CKSyncEngineTransport: CloudSyncTransport, CKSyncEngineDelegate {
         case .willFetchChanges:
             delegate?.willFetchChanges(scope: scope)
         case .didFetchChanges:
-            delegate?.didFinishFetchChanges(scope: scope)
+            await delegate?.didFinishFetchChanges(scope: scope)
         case .willSendChanges:
             delegate?.willSendChanges(scope: scope)
         case .didSendChanges:
-            delegate?.didFinishSendChanges(scope: scope)
+            await delegate?.didFinishSendChanges(scope: scope)
         case .willFetchRecordZoneChanges:
             break
         @unknown default:

@@ -51,7 +51,7 @@ Every `Text` in `Screens/` takes its font from a token, adding `.weight(…)` wh
 - **Radius** (`Theme.swift:64-68`): `card 16` for every card, tile and banner (Today, Trends, sheets, widget toggle), `field 16`, pills `Capsule()`.
 - **Spacing** (`Theme.swift:70-72`): `screenHorizontal 16`, the side margin of every screen and sheet: Today, Trends, `.fittedSheet()`, the Sleep plan and `BottomAction`. `GroupedList` (`.insetGrouped`) already insets its sections 16 pt, and `clearRow` keeps a 20 pt text inset inside it so titles line up with the section headers.
 - **Motion**: no tokens. The one `withAnimation` (`Screens/EditEventViews.swift:52`) is skipped when Reduce Motion is on (`accessibilityReduceMotion`); new animations must do the same. Elsewhere it is system defaults: sheet detents, `.fittedSheet()` (`Screens/LogViews.swift:120`), glass. UI tests turn animations off.
-- **Haptics** (`.sensoryFeedback`): success/error on sleep start or stop (`Screens/TodayView.swift:225`), success on Saved (`Screens/LogViews.swift:46`), selection on chips and the Sleep track press (`Screens/SleepCard.swift:193`), error on a failed save.
+- **Haptics** (`.sensoryFeedback`): success/error on sleep start or stop (`Screens/TodayView.swift:228`), success on Saved (`Screens/LogViews.swift:46`), selection on chips and the Sleep track press (`Screens/SleepCard.swift:193`), error on a failed save.
 
 ### Literals left on purpose (counted with `rg` over `BabyTabs/Screens/`)
 - **Radius**: `Theme.Radius` is used 39 times. The 13 literals are micro elements (2–10 pt: chart bars, legend swatches, DayStrip, the Sleep track callout, the Reminders icon badge) and the Debug widget gallery's bezel (18/22).
@@ -129,7 +129,7 @@ Today (scroll; QuickActionBar pinned to the bottom safe area)
     Bottle and Diaper have a Time row: now, or any time back to the birth date
     Diaper → DiaperView (one tap saves) · Vitamin D: one tap logs
 ```
-Only one sheet is open at a time (`TodayView.swift:103-129`). Live Activity and reminder taps deep-link to Today for that baby; a baby monitor notification opens MonitorSheet.
+Only one sheet is open at a time (`TodayView.swift:103-131`). Reminder taps deep-link to Today for that baby; Live Activity and sleep widget taps outside their button do too, with the running-sleep drawer open while a sleep runs; a baby monitor notification opens MonitorSheet.
 
 ## 5. Voice and tone
 

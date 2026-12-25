@@ -25,6 +25,8 @@ final class InMemoryCloud {
     private var removedZones: [String: [(CKRecordZone.ID, CloudScope)]] = [:]
     private var seq = 0
     var quotaExceeded = false
+    /// Every save over an existing record conflicts, as if someone else always got there first.
+    var alwaysConflicts = false
     /// Fails the next record save with this error.
     var failNextSave: CKError?
     /// Zone and record deletes CloudKit rejected.
@@ -88,7 +90,9 @@ final class InMemoryCloud {
             return .failure(error)
         }
         let name = record.recordID.recordName
-        if let existing = zone.records[name], seen[device]?[name] != existing.version {
+        if let existing = zone.records[name], seen[device]?[name] != existing.version || alwaysConflicts {
+            // The error carries the server's copy, change tag included.
+            seen[device, default: [:]][name] = existing.version
             return .failure(
                 CKError(
                     .serverRecordChanged,
@@ -145,6 +149,8 @@ final class InMemoryCloudTransport: CloudSyncTransport {
     var failFetchAfterBatches: Int?
     /// `didFetch` batches delivered so far.
     private(set) var fetchedBatches = 0
+    /// Send cycles run so far.
+    private(set) var sends = 0
 
     private var pendingSaves: [CKRecord.ID] = []
     private var pendingZoneSaves: [CKRecordZone.ID] = []
@@ -168,9 +174,9 @@ final class InMemoryCloudTransport: CloudSyncTransport {
 
     func sendChanges() async throws {
         guard !offline else { return }
+        sends += 1
         // Like `CKSyncEngine`: every send cycle is bracketed, whatever it sends.
         delegate?.willSendChanges(scope: scope)
-        defer { delegate?.didFinishSendChanges(scope: scope) }
         for zone in pendingZoneSaves { cloud.saveZone(zone, by: peer) }
         for zone in pendingZoneDeletes { cloud.reject(cloud.deleteZone(zone, by: peer, scope: scope)) }
         for id in pendingDeletes { cloud.reject(cloud.deleteRecord(id, by: peer, scope: scope)) }
@@ -192,24 +198,26 @@ final class InMemoryCloudTransport: CloudSyncTransport {
         if !saved.isEmpty || !failed.isEmpty {
             delegate?.didSend(saved: saved, failed: failed, scope: scope)
         }
+        await delegate?.didFinishSendChanges(scope: scope)
     }
 
     func fetchChanges() async throws {
         guard !offline else { return }
         delegate?.willFetchChanges(scope: scope)
-        defer { delegate?.didFinishFetchChanges(scope: scope) }
         let changes = cloud.changes(for: peer, device: device, scope: scope)
         for zone in changes.removedZones { delegate?.didDeleteZone(zone, scope: scope) }
         let size = max(1, fetchBatchSize ?? changes.records.count)
         for (index, start) in stride(from: 0, to: changes.records.count, by: size).enumerated() {
             if let failAfter = failFetchAfterBatches, index == failAfter {
                 failFetchAfterBatches = nil
+                await delegate?.didFinishFetchChanges(scope: scope)
                 throw CKError(.networkFailure)
             }
             let batch = Array(changes.records[start..<min(start + size, changes.records.count)])
             fetchedBatches += 1
             delegate?.didFetch(records: batch, deletions: [], scope: scope)
         }
+        await delegate?.didFinishFetchChanges(scope: scope)
     }
 }
 

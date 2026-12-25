@@ -107,6 +107,8 @@ struct TodayView: View {
                     RunningSleepView(
                         store: store, format: format, openSounds: { self.sheet = .sounds }, openMonitor: openMonitor
                     )
+                    // Another baby's sleep is another drawer, never the old one under a new name.
+                    .id(store.selectedBabyId)
                     .fittedSheet()
                 // A full sheet with its own bar, like Edit sleep.
                 case .pastSleep: PastSleepView(store: store, format: format)
@@ -200,9 +202,10 @@ struct TodayView: View {
                 editing = nil
             }
         }
-        // A drawer acts for the baby it opened on; the monitor keeps to the one it listens to.
+        // A drawer acts for the baby it opened on; the monitor keeps to the one it listens to, and the
+        // running sleep reloads for the new baby (a tapped card opens it while switching).
         .onChange(of: store.selectedBabyId) {
-            if sheet != .monitor { sheet = nil }
+            if sheet != .monitor, sheet != .sleep { sheet = nil }
             showingSleepPlan = false
         }
         .onChange(of: path) { old, new in
@@ -251,13 +254,9 @@ struct TodayView: View {
                 }
             }
         }
-        // A tapped reminder: Today for its baby.
-        .onChange(of: store.session.openBabyRequest, initial: true) {
-            guard let id = store.session.takeOpenBabyRequest() else { return }
-            path = []
-            sheet = nil
-            showingSleepPlan = false
-            Task { await store.selectBaby(id) }
+        // A tapped reminder, card or widget, once Today has its babies (a cold launch).
+        .onChange(of: store.selectedBabyId == nil ? nil : session.openBabyRequest, initial: true) {
+            if store.selectedBabyId != nil { openRequestedBaby() }
         }
         // Another caregiver's changes arrived.
         .onChange(of: store.session.syncGeneration) {
@@ -289,6 +288,29 @@ struct TodayView: View {
         case .settingsBabies: SettingsBabiesView(store: settings, format: format)
         case .addBaby: SettingsBabyFormView(session: session, babyId: nil)
         case .editBaby(let id): SettingsBabyFormView(session: session, babyId: id)
+        }
+    }
+
+    /// Today for the baby that was tapped; from its card or widget also the running sleep, over whatever
+    /// was open (SWF-169 AC6).
+    private func openRequestedBaby() {
+        guard let request = session.takeOpenBabyRequest() else { return }
+        path = []
+        sheet = nil
+        showingSleepPlan = false
+        if request.showsRunningSleep {
+            editing = nil
+            confirmingDelete = nil
+            showingStation = false
+        }
+        Task {
+            if request.showsRunningSleep { await store.showToday() }
+            await store.selectBaby(request.babyId)
+            if request.showsRunningSleep, store.selectedBabyId == request.babyId,
+                session.runningSleep(babyId: request.babyId) != nil
+            {
+                sheet = .sleep
+            }
         }
     }
 

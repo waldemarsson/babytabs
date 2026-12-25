@@ -8,10 +8,10 @@ import XCTest
 final class LiveActivityScreenshots: LocalUITestCase {
     private let springboard = XCUIApplication(bundleIdentifier: "com.apple.springboard")
 
-    private func launchAsleep(locale: String) -> XCUIApplication {
+    private func launchAsleep(locale: String = "en", seed: String = "asleepRecent") -> XCUIApplication {
         let app = launch(
             locale: locale, mode: .keepStore, liveActivity: true,
-            extraArguments: ["-babytabs-seed-sleep-history", "asleepRecent"])
+            extraArguments: ["-babytabs-seed-sleep-history", seed])
         waitForHome(app)
         return app
     }
@@ -66,6 +66,10 @@ final class LiveActivityScreenshots: LocalUITestCase {
         // AC4: Stop sleep on the Lock Screen stops the sleep in the app and ends the activity.
         let stop = springboard.buttons.matching(NSPredicate(format: "label == %@", "Stop sleep")).firstMatch
         XCTAssertTrue(stop.waitForExistence(timeout: 5), "en: no Stop sleep button")
+        XCTAssertGreaterThanOrEqual(stop.frame.height, 44, "Stop sleep is hard to hit")
+        // The header's top to the button's bottom, plus the card's own 12 pt above and below.
+        let top = element("Freja is sleeping").frame.minY
+        XCTAssertLessThan(stop.frame.maxY - top + 24, 160, "iOS cuts the card off")
         stop.tap()
         expectation(for: NSPredicate(format: "exists == false"), evaluatedWith: element("Freja is sleeping"))
         waitForExpectations(timeout: 15)
@@ -78,5 +82,65 @@ final class LiveActivityScreenshots: LocalUITestCase {
         expectation(for: NSPredicate(format: "label CONTAINS %@", "Awake"), evaluatedWith: header)
         waitForExpectations(timeout: 10)
         shot(app, "ac4-today-after-stop")
+    }
+
+    /// SWF-169: iOS launches the app in the background for the tap.
+    func testStopWithTheAppNotRunning() {
+        let app = launchAsleep()
+        XCUIDevice.shared.press(.home)
+        app.terminate()
+        showLockScreen()
+        XCTAssertTrue(element("Freja is sleeping").waitForExistence(timeout: 15), "no Live Activity")
+        springboard.buttons["Stop sleep"].firstMatch.tap()
+        expectation(for: NSPredicate(format: "exists == false"), evaluatedWith: element("Freja is sleeping"))
+        waitForExpectations(timeout: 15)
+        XCTAssertNotEqual(app.state, .runningForeground, "Stop opened the app")
+        shot(springboard, "swf169-cold-stop-lockscreen")
+        hideLockScreen()
+        app.activate()
+        let header = app.descendants(matching: .any)["sleepCardHeader"]
+        XCTAssertTrue(header.waitForExistence(timeout: 10), "no Sleep card")
+        XCTAssertTrue(header.label.contains("Awake"), "still asleep: \(header.label)")
+    }
+
+    /// SWF-169 AC6: a tap that misses Stop lands on that baby's running sleep, over another sheet, for
+    /// a baby Today doesn't show, and on a cold launch.
+    func testATapBesideStopOpensTheRunningSleep() {
+        let app = launchAsleep(seed: "bothAsleepRecent")
+        let drawer = app.descendants(matching: .any)["runningDrawer"]
+        app.buttons["quickAction-bottle"].tap()
+        XCTAssertTrue(app.descendants(matching: .any)["logSheet"].waitForExistence(timeout: 10), "no bottle sheet")
+
+        XCUIDevice.shared.press(.home)
+        showLockScreen()
+        XCTAssertTrue(element("Rowan is sleeping").waitForExistence(timeout: 15), "no card for Rowan")
+        shot(springboard, "swf169-two-cards")
+        // The first tap on a stack of cards only fans it out.
+        element("Rowan is sleeping").tap()
+        sleep(1)
+        element("Rowan is sleeping").tap()
+        XCTAssertTrue(drawer.waitForExistence(timeout: 15), "the card's tap opened no drawer")
+        XCTAssertTrue(drawer.staticTexts["Rowan is sleeping"].waitForExistence(timeout: 5), "wrong baby's drawer")
+        XCTAssertFalse(app.descendants(matching: .any)["logSheet"].exists, "the bottle sheet is still open")
+        waitForHome(app, baby: "Rowan")
+        shot(app, "swf169-card-tap-drawer")
+
+        XCUIDevice.shared.press(.home)
+        app.terminate()
+        showLockScreen()
+        XCTAssertTrue(element("Freja is sleeping").waitForExistence(timeout: 15), "no card for Freja")
+        element("Freja is sleeping").tap()
+        if !app.wait(for: .runningForeground, timeout: 3) { element("Freja is sleeping").tap() }
+        XCTAssertTrue(drawer.waitForExistence(timeout: 20), "cold launch: no drawer")
+        XCTAssertTrue(drawer.staticTexts["Freja is sleeping"].waitForExistence(timeout: 5), "cold launch: wrong baby")
+        shot(app, "swf169-card-tap-cold-launch")
+        drawer.buttons["stopSleepButton"].firstMatch.tap()
+
+        // Freja's card goes; Rowan's stays.
+        XCUIDevice.shared.press(.home)
+        showLockScreen()
+        XCTAssertTrue(element("Rowan is sleeping").waitForExistence(timeout: 15), "Rowan's card went too")
+        XCTAssertFalse(element("Freja is sleeping").exists, "Freja's card is still there")
+        shot(springboard, "swf169-one-card-left")
     }
 }
