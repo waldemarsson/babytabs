@@ -131,7 +131,7 @@ struct TodayView: View {
             if let prediction = store.sleepPrediction {
                 ScrollView {
                     SleepPlanSheet(
-                        prediction: prediction, format: format, store: store, now: now, todaySleep: todaySleep,
+                        prediction: prediction, format: format, store: store, now: now, daySleep: daySleep,
                         leapNote: SleepPlanLeapNote(store.developmentCard(today: AppTimeZone.appDateString(at: now)))
                     ) {
                         showingSleepPlan = false
@@ -241,6 +241,7 @@ struct TodayView: View {
                 do { try await Task.sleep(for: .seconds(next.timeIntervalSince(AppClock.now()))) } catch { return }
                 now = AppClock.now()
                 await store.recomputePredictionIfDue()
+                await store.refreshIfDayChanged()
             }
         }
         .onChange(of: scenePhase) { _, phase in
@@ -250,6 +251,7 @@ struct TodayView: View {
                     await store.refreshIfStale()
                     // A window that passed in the background, even when the day is fresh.
                     await store.recomputePredictionIfDue()
+                    await store.refreshIfDayChanged()
                 }
             }
         }
@@ -547,12 +549,13 @@ struct TodayView: View {
         }
     }
 
-    /// Today's totals as the Sleep row computes them, for the Sleep plan's split line.
-    private var todaySleep: DailyTotals? {
+    /// The current day's totals as the Sleep card computes them, for the Sleep plan.
+    private var daySleep: DaySleep? {
         guard store.followsToday, case .loaded(let model) = store.content else { return nil }
-        return TodayRules.buildDailyTotals(
-            model.events, now: now, fetchedAt: model.fetchedAt, predicted: store.sleepPrediction?.state,
-            nightWindow: store.nightWindow)
+        return DaySleep(
+            day: model.day,
+            totals: TodayRules.buildDailyTotals(
+                model.events, now: now, predicted: store.sleepPrediction?.state, nightWindow: store.nightWindow))
     }
 
     @ViewBuilder
@@ -600,8 +603,7 @@ struct TodayView: View {
         ErrorText(error: store.deleteError)
         if layout.showTimeline {
             TimelineList(
-                events: model.events, date: model.date, today: AppTimeZone.appDateString(at: now),
-                isToday: store.followsToday, format: format,
+                events: model.events, day: model.day, today: AppTimeZone.appDateString(at: now), format: format,
                 openRunningSleep: { open(.sleep) },
                 openRunningBreastfeed: { open(.breastfeed) },
                 openEvent: { id in editing = store.event(id: id).flatMap(EventDraft.init) },
@@ -653,11 +655,12 @@ private struct DaySwitcher: View {
     @State private var pickingDate = false
     @Environment(\.palette) private var palette
     let format: TodayFormat
+    /// The calendar's date.
     let today: String
 
     var body: some View {
         HStack(spacing: 4) {
-            Text(verbatim: format.dayLabel(store.selectedDate, today: today))
+            Text(verbatim: format.dayLabel(store.selectedDate, current: store.currentDay, today: today))
                 .font(Theme.Fonts.cardTitle)
                 .foregroundStyle(palette.textPrimary)
                 .accessibilityIdentifier("dayLabel")
@@ -693,11 +696,11 @@ private struct DaySwitcher: View {
         .padding(.top, 2)
     }
 
-    /// Birth date…today in Stockholm; a pick loads that day and closes the popover.
+    /// Birth date…the current day, tomorrow's date during the evening; a pick loads that day and closes the popover.
     private var calendar: some View {
         let zone = AppTimeZone.current
         let start = store.selectedBaby.flatMap { try? AppTimeZone.dayRange($0.birthDate).0 } ?? .distantPast
-        let end = (try? AppTimeZone.dayRange(today).0) ?? Date()
+        let end = (try? AppTimeZone.dayRange(store.currentDay.date).0) ?? Date()
         let selection = Binding(
             get: { (try? AppTimeZone.dayRange(store.selectedDate).0) ?? end },
             set: { picked in

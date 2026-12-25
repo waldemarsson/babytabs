@@ -9,7 +9,7 @@ struct SleepCard: View {
     let header: SleepCardHeader
     /// nil: no usable prediction, so no track and no window label.
     let track: SleepTrack?
-    /// nil: Sleep isn't tracked or nothing was slept today.
+    /// nil: Sleep isn't tracked or nothing was slept this day.
     let stats: [SleepStat]?
     let asleep: Bool
     let action: SleepCardAction
@@ -116,8 +116,7 @@ struct SleepCard: View {
     // MARK: Stats
 
     private func statsRow(_ stats: [SleepStat]) -> some View {
-        let ids = ["sleepStatToday", "sleepStatNight", "sleepStatNaps"]
-        return HStack(spacing: 0) {
+        HStack(spacing: 0) {
             ForEach(Array(stats.enumerated()), id: \.offset) { index, stat in
                 if index > 0 { palette.divider.frame(width: 1, height: 30) }
                 VStack(spacing: 1) {
@@ -132,7 +131,7 @@ struct SleepCard: View {
                 .multilineTextAlignment(.center)
                 .frame(maxWidth: .infinity)
                 .accessibilityElement(children: .combine)
-                .accessibilityIdentifier(ids[index])
+                .accessibilityIdentifier("sleepStat\(stat.kind.rawValue)")
             }
         }
         .accessibilityElement(children: .contain)

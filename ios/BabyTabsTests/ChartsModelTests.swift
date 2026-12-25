@@ -39,26 +39,31 @@ struct ChartsModelTests {
         try env.store.context.save()
     }
 
-    @Test func sleepIntervalsAreSleepsOverlappingTheRangeWithLookbackAndTheRunningOne() async throws {
+    @Test func theDayRuleReadsTheRangesSleepsWithLookbackAndTheRunningOne() async throws {
         let env = try LocalTestEnv(now: { now })
         let baby = try env.seedBaby(birthDate: "2026-06-01")
         // Starts the evening before the range and ends inside it: kept.
         try insertSleep(env, baby.id, "2026-07-24T19:00:00Z", minutes: 600)
-        // Ends before the range: still fetched (lookback); the aggregation clips it away.
+        // Ends before the range: still read (lookback), on a day of its own.
         try insertSleep(env, baby.id, "2026-07-24T10:00:00Z", minutes: 60)
         try insertSleep(env, baby.id, "2026-07-30T10:00:00Z", minutes: 65)
-        // Running: included, so the aggregation can keep its night out of the KPIs.
+        // Older than the lookback: not read.
+        try insertSleep(env, baby.id, "2026-07-20T10:00:00Z", minutes: 60)
+        // Running: included, since it can be the current day's bedtime.
         try insertSleep(env, baby.id, "2026-07-30T21:00:00Z", minutes: nil)
 
-        let intervals = try env.store.sleepIntervals(babyId: baby.id, startDate: "2026-07-25", endDate: "2026-07-31")
+        let rule = try env.store.babyDays(babyId: baby.id, date: "2026-07-25", throughNow: true, now: now)
+        let intervals = rule.sleeps
         #expect(
             intervals.map(\.start)
                 == ["2026-07-24T10:00:00Z", "2026-07-24T19:00:00Z", "2026-07-30T10:00:00Z", "2026-07-30T21:00:00Z"]
                 .map { APIDate.parse($0)! })
         #expect(intervals.map { $0.end == nil } == [false, false, false, true])
+        #expect(rule.date(of: intervals[0].start) == "2026-07-24" && rule.date(of: intervals[1].start) == "2026-07-25")
+        #expect(rule.current.date == "2026-07-31" && rule.current.isTonight)
     }
 
-    @Test func sleepTabLoadsPatternFor14AndTotalsFor30DaysEndingOnStockholmToday() async throws {
+    @Test func sleepTabLoadsPatternFor14AndTotalsFor30DaysEndingOnTheCurrentDay() async throws {
         let env = try LocalTestEnv(now: { now })
         let baby = try env.seedBaby(birthDate: "2026-06-01")
         try insertSleep(env, baby.id, "2026-07-30T10:00:00Z", minutes: 65)
@@ -75,9 +80,10 @@ struct ChartsModelTests {
         }
         #expect(pattern.days.count == 14)
         #expect(totals.days.count == 30)
-        #expect(pattern.days.last?.date == "2026-07-31")
+        // 01:30 on the 31st with no night sleep logged: still the 30th.
+        #expect(pattern.days.last?.date == "2026-07-30" && pattern.currentDay?.date == "2026-07-30")
         #expect(totals.days.first(where: { $0.date == "2026-07-30" })?.napMinutes == 65)
-        // Born 2026-06-01: 60 days old on 2026-07-31.
+        // Born 2026-06-01: 59 days old on 2026-07-30.
         #expect(totals.typical == SleepPatternStats.TypicalRange(low: 14, high: 17))
     }
 
@@ -93,7 +99,7 @@ struct ChartsModelTests {
             Issue.record("Expected ready totals")
             return
         }
-        #expect(totals.days.first?.date == "2026-07-25")
+        #expect(totals.days.first?.date == "2026-07-24")
         #expect(totals.days.first?.averageMinutes == 90)
     }
 

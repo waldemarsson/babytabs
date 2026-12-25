@@ -92,7 +92,7 @@ struct EventEditTests {
         let todayStore = TodayStore(session: env.session, defaults: env.defaults, clock: { baseNow })
         await todayStore.start()
         guard case .loaded(let before) = todayStore.content else { throw CancellationError() }
-        #expect(TodayRules.buildDailyTotals(before.events, now: baseNow, fetchedAt: baseNow).napCount == 1)
+        #expect(TodayRules.buildDailyTotals(before.events, now: baseNow).napCount == 1)
 
         var draft = try #require(EventDraft(created))
         #expect(draft.sleepKind == nil && !draft.canSave)
@@ -103,7 +103,7 @@ struct EventEditTests {
         #expect(model.error == nil)
         #expect(todayStore.event(id: created.id)?.sleepKind == .night)
         guard case .loaded(let after) = todayStore.content else { throw CancellationError() }
-        let totals = TodayRules.buildDailyTotals(after.events, now: baseNow, fetchedAt: baseNow)
+        let totals = TodayRules.buildDailyTotals(after.events, now: baseNow)
         #expect(totals.napCount == 0 && totals.nightMinutes == 60)
     }
 

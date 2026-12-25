@@ -85,10 +85,13 @@ final class ChartsModel {
         }
         let id = (requestIds[tab] ?? 0) + 1
         requestIds[tab] = id
-        let endDate = AppTimeZone.appDateString(at: clock())
+        let days = range(tab)
+        let now = clock()
         let result: History
         do throws(FlowError) {
-            let loaded = try await session.breastfeedingHistory(babyId: babyId, endDate: endDate, days: range(tab))
+            let rule = try await session.babyDays(baby: session.baby(id: babyId), days: days.rawValue, now: now)
+            let loaded = try await session.breastfeedingHistory(
+                babyId: babyId, endDate: rule.lastChartDate, days: days, rule: rule)
             result = loaded.allSatisfy { $0.totalMinutes == 0 } ? .empty : .ready(loaded)
         } catch {
             result = .failed
@@ -113,17 +116,14 @@ final class ChartsModel {
         let id = (sleepRequestIds[chart] ?? 0) + 1
         sleepRequestIds[chart] = id
         let now = clock()
-        let endDate = AppTimeZone.appDateString(at: now)
         let days = chart == .pattern ? patternRange.rawValue : range(.sleep).rawValue
-        let startDate = (try? AppTimeZone.addDays(-(days + 5), to: endDate)) ?? endDate
         let result: SleepStats
         do throws(FlowError) {
-            let sleeps = try await session.sleepIntervals(babyId: babyId, startDate: startDate, endDate: endDate)
             // Read fresh: the other caregiver may have changed the night window since this screen opened.
-            let nightWindow = try await session.baby(id: babyId).nightWindow
+            let baby = try await session.baby(id: babyId)
+            let rule = try await session.babyDays(baby: baby, days: days + 6, now: now)
             let stats = SleepPatternStats(
-                sleeps: sleeps, endDate: endDate, days: days, now: now,
-                ageDays: max(0, LeapSchedule.daysBetween(birthDate, endDate) ?? 0), nightWindow: nightWindow)
+                rule: rule, days: days, ageDays: max(0, LeapSchedule.daysBetween(birthDate, rule.lastChartDate) ?? 0))
             result = stats.days.contains(where: \.isLogged) ? .ready(stats) : .empty
         } catch {
             result = .failed

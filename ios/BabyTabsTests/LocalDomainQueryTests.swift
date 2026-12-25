@@ -205,12 +205,11 @@ struct LocalDomainQueryTests {
         #expect(try store.breastRecommendation(babyId: babyId) == .right)
     }
 
-    @Test func timelineEventsApply24hLookbackMidnightOverlapPerSideRoundingAndExcludeWeights() throws {
-        // 2026-07-15 in Stockholm: 2026-07-14T22:00:00Z .. 2026-07-15T22:00:00Z
+    @Test func aDaysEventsStartWithItsBedtimeAreWholeAndExcludeWeights() throws {
         let now = instant("2026-07-15T04:00:00Z")  // 06:00 CEST
         let (store, babyId) = try makeFixture(now: now)
 
-        // 1. Overnight sleep started 2026-07-14 23:00 CEST (21:00Z), ended 2026-07-15 02:00 CEST (00:00Z) -> 120m on 07-15
+        // 1. Overnight sleep started 2026-07-14 23:00 CEST (21:00Z), ended 2026-07-15 02:00 CEST (00:00Z): the 15th's bedtime
         let overnightSleep = StoredEvent(
             babyId: babyId,
             type: "sleep",
@@ -218,7 +217,7 @@ struct LocalDomainQueryTests {
             endTime: instant("2026-07-15T00:00:00Z"),
             dataJSON: "{}"
         )
-        // 2. Orphaned running sleep started >24h before dayStart (2026-07-13T21:59:00Z) -> excluded by 24h lookback
+        // 2. Orphaned running sleep from 2026-07-13 23:59 CEST -> the 14th's
         let staleSleep = StoredEvent(
             babyId: babyId,
             type: "sleep",
@@ -227,7 +226,7 @@ struct LocalDomainQueryTests {
             dataJSON: "{}"
         )
         // 3. Overnight breastfeed with pause across midnight:
-        //    left 23:50-23:55 CEST (5m on 07-14), pause 23:55-00:05, right 00:05-00:15 CEST (10m on 07-15)
+        //    left 23:50-23:55 CEST, pause 23:55-00:05, right 00:05-00:15 CEST: after bedtime, so all on the 15th
         let bf = StoredEvent(
             babyId: babyId,
             type: "breast",
@@ -243,7 +242,15 @@ struct LocalDomainQueryTests {
                         endedAt: instant("2026-07-14T22:15:00Z")),
                 ]))
         )
-        // 4. Bottle on 07-15 -> dayMinutes must be nil
+        // A bottle just before bedtime stays on the 14th.
+        let eveningBottle = StoredEvent(
+            babyId: babyId,
+            type: "bottle",
+            startTime: instant("2026-07-14T20:55:00Z"),
+            endTime: instant("2026-07-14T20:55:00Z"),
+            dataJSON: #"{"amountMl":90}"#
+        )
+        // 4. Bottle on 07-15: no fed time
         let bottle = StoredEvent(
             babyId: babyId,
             type: "bottle",
@@ -258,12 +265,15 @@ struct LocalDomainQueryTests {
             startTime: instant("2026-07-15T00:00:00Z"),
             dataJSON: #"{"grams":6200}"#
         )
-        for ev in [overnightSleep, staleSleep, bf, bottle, weight] {
+        for ev in [overnightSleep, staleSleep, bf, eveningBottle, bottle, weight] {
             store.context.insert(ev)
         }
         try store.context.save()
 
-        let list = try store.events(babyId: babyId, date: "2026-07-15")
+        func day(_ date: String) throws -> BabyDay {
+            try #require(try store.babyDays(babyId: babyId, date: date, now: now).day(date))
+        }
+        let list = try store.events(babyId: babyId, day: day("2026-07-15"))
         try #require(list.count == 3)
         #expect(
             list.map(\.id) == [
@@ -271,18 +281,22 @@ struct LocalDomainQueryTests {
                 bf.id.uuidString.lowercased(),
                 overnightSleep.id.uuidString.lowercased(),
             ])
-        #expect(list[0].dayMinutes == nil)
-        #expect(list[1].dayMinutes == 10)
-        #expect(list[2].dayMinutes == 120)
+        #expect(list.map(\.fedSeconds) == [nil, 15 * 60, nil])
+        #expect(list[2].detail == .sleep(durationMinutes: 180, isActive: false))
+        #expect(
+            try store.events(babyId: babyId, day: day("2026-07-14")).map(\.id)
+                == [eveningBottle, staleSleep].map { $0.id.uuidString.lowercased() })
+        // By the calendar, only what starts on the date.
+        #expect(try store.events(babyId: babyId, date: "2026-07-15").map(\.id) == [bottle.id.uuidString.lowercased()])
     }
 
-    @Test func sleepAndBreastfeedingHistoriesSplitAcrossMidnightsDSTAndExcludeRunningOrDeleted() throws {
+    @Test func sleepAndBreastfeedingHistoriesKeepNightsWholeAcrossDSTAndExcludeRunningOrDeleted() throws {
         // Window ending 2026-03-30 (7 days: 2026-03-24 .. 2026-03-30, spans spring-forward 2026-03-29)
         let now = instant("2026-03-30T12:00:00Z")
         let (store, babyId) = try makeFixture(now: now)
 
         // Sleep starting before window's first day (2026-03-23 23:00 CET = 22:00Z) -> 2026-03-24 01:00 CET (00:00Z)
-        // Contributes 60m to 2026-03-24 (via 24h lookback)
+        // The 24th's night: all 120m, though it started the evening before
         store.context.insert(
             StoredEvent(
                 babyId: babyId,
@@ -292,7 +306,7 @@ struct LocalDomainQueryTests {
                 dataJSON: "{}"
             ))
         // Sleep across spring-forward DST night: 2026-03-28 23:00 CET (22:00Z) .. 2026-03-29 04:00 CEST (02:00Z)
-        // 60m on 2026-03-28 (22:00Z..23:00Z), 180m on 2026-03-29 (23:00Z..02:00Z)
+        // 240m, all on 2026-03-29
         store.context.insert(
             StoredEvent(
                 babyId: babyId,
@@ -322,7 +336,7 @@ struct LocalDomainQueryTests {
             ))
 
         // Breastfeed with pause across midnight + two fractional sessions summed raw before rounding once:
-        // Session 1: 2026-03-28 23:50 CET (22:50Z) .. 23:55 CET (5m on 03-28), pause, 00:05 CET (23:05Z) .. 00:15 CET (10m on 03-29)
+        // Session 1: 2026-03-28 23:50 CET (22:50Z) .. 23:55 CET , pause, 00:05 CET (23:05Z) .. 00:15 CET: 15m on the 29th
         store.context.insert(
             StoredEvent(
                 babyId: babyId,
@@ -357,26 +371,27 @@ struct LocalDomainQueryTests {
         }
         try store.context.save()
 
-        let sleep7 = try store.sleepHistory(babyId: babyId, endDate: "2026-03-30", days: .seven)
+        let rule = try store.babyDays(babyId: babyId, date: "2026-01-01", throughNow: true, now: now)
+        let sleep7 = try store.sleepHistory(babyId: babyId, endDate: "2026-03-30", days: .seven, rule: rule)
         #expect(sleep7.count == 7)
         #expect(sleep7.first?.date == "2026-03-24")
         #expect(sleep7.last?.date == "2026-03-30")
         let sleepMap = Dictionary(uniqueKeysWithValues: sleep7.map { ($0.date, $0.totalMinutes) })
-        #expect(sleepMap["2026-03-24"] == 60)
+        #expect(sleepMap["2026-03-24"] == 120)
         #expect(sleepMap["2026-03-25"] == 0)
-        #expect(sleepMap["2026-03-28"] == 60)
-        #expect(sleepMap["2026-03-29"] == 180)
+        #expect(sleepMap["2026-03-28"] == 0)
+        #expect(sleepMap["2026-03-29"] == 240)
         #expect(sleepMap["2026-03-30"] == 0)
 
-        let breast7 = try store.breastfeedingHistory(babyId: babyId, endDate: "2026-03-30", days: .seven)
+        let breast7 = try store.breastfeedingHistory(babyId: babyId, endDate: "2026-03-30", days: .seven, rule: rule)
         #expect(breast7.count == 7)
         let breastMap = Dictionary(uniqueKeysWithValues: breast7.map { ($0.date, $0.totalMinutes) })
         #expect(breastMap["2026-03-26"] == 1)
-        #expect(breastMap["2026-03-28"] == 5)
-        #expect(breastMap["2026-03-29"] == 10)
+        #expect(breastMap["2026-03-28"] == 0)
+        #expect(breastMap["2026-03-29"] == 15)
 
-        let sleep30 = try store.sleepHistory(babyId: babyId, endDate: "2026-03-30", days: .thirty)
-        let sleep90 = try store.sleepHistory(babyId: babyId, endDate: "2026-03-30", days: .ninety)
+        let sleep30 = try store.sleepHistory(babyId: babyId, endDate: "2026-03-30", days: .thirty, rule: rule)
+        let sleep90 = try store.sleepHistory(babyId: babyId, endDate: "2026-03-30", days: .ninety, rule: rule)
         #expect(sleep30.count == 30)
         #expect(sleep90.count == 90)
     }

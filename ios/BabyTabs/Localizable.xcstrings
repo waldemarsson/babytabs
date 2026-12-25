@@ -1,22 +1,6 @@
 {
   "sourceLanguage": "en",
   "strings": {
-    "%@ (%@)": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%1$@ (%2$@)"
-          }
-        },
-        "sv": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%1$@ (%2$@)"
-          }
-        }
-      }
-    },
     "%@ ago": {
       "localizations": {
         "en": {
@@ -157,6 +141,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "%1$@ nästa tupplursfönster öppnar runt %2$@."
+          }
+        }
+      }
+    },
+    "%@ night": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ night"
+          }
+        },
+        "sv": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ natt"
           }
         }
       }
@@ -1433,22 +1433,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Sover"
-          }
-        }
-      }
-    },
-    "Asleep %@ so far today.": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Asleep %@ so far today."
-          }
-        },
-        "sv": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Sovit %@ hittills i dag."
           }
         }
       }
@@ -3885,6 +3869,22 @@
         }
       }
     },
+    "Last night": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Last night"
+          }
+        },
+        "sv": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "I natt"
+          }
+        }
+      }
+    },
     "Last trigger %@": {
       "localizations": {
         "en": {
@@ -4521,6 +4521,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "Längsta"
+          }
+        }
+      }
+    },
+    "Longest stretch": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Longest stretch"
+          }
+        },
+        "sv": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Längsta passet"
           }
         }
       }
@@ -6429,6 +6445,38 @@
         }
       }
     },
+    "Since %@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Since %@"
+          }
+        },
+        "sv": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sedan %@"
+          }
+        }
+      }
+    },
+    "Since bedtime": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Since bedtime"
+          }
+        },
+        "sv": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sedan läggdags"
+          }
+        }
+      }
+    },
     "Sleep": {
       "localizations": {
         "en": {
@@ -6553,6 +6601,38 @@
           "stringUnit": {
             "state": "translated",
             "value": "Sovit %@"
+          }
+        }
+      }
+    },
+    "Slept %@ since %@.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Slept %1$@ since %2$@."
+          }
+        },
+        "sv": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sovit %1$@ sedan %2$@."
+          }
+        }
+      }
+    },
+    "Slept %@ since bedtime.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Slept %@ since bedtime."
+          }
+        },
+        "sv": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sovit %@ sedan läggdags."
           }
         }
       }
@@ -7773,54 +7853,6 @@
         }
       }
     },
-    "Today": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Today"
-          }
-        },
-        "sv": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Idag"
-          }
-        }
-      }
-    },
-    "Today so far": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Today so far"
-          }
-        },
-        "sv": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Hittills i dag"
-          }
-        }
-      }
-    },
-    "Today so far: %@": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Today so far: %@"
-          }
-        },
-        "sv": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Hittills i dag: %@"
-          }
-        }
-      }
-    },
     "Today, %@": {
       "localizations": {
         "en": {
@@ -7833,6 +7865,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "Idag, %@"
+          }
+        }
+      }
+    },
+    "Tonight": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tonight"
+          }
+        },
+        "sv": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "I natt"
           }
         }
       }
@@ -8169,6 +8217,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "Vaknar"
+          }
+        }
+      }
+    },
+    "Waking": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Waking"
+          }
+        },
+        "sv": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Uppvak"
           }
         }
       }

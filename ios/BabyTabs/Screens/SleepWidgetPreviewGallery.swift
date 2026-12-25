@@ -21,6 +21,12 @@ struct SleepWidgetPreviewGallery: View {
         return cal.date(from: DateComponents(year: 2026, month: 12, day: 11, hour: 13, minute: 45))!
     }
 
+    private var day: BabyDay { BabyDay(date: "2026-12-11", start: now.addingTimeInterval(-(18 * 60 + 15) * 60)) }
+
+    private var unloggedNight: BabyDay {
+        BabyDay(date: "2026-12-11", start: now.addingTimeInterval(-(15 * 60 + 45) * 60), hasBedtime: false)
+    }
+
     private func entry(_ content: SleepWidgetContent) -> SleepWidgetEntry {
         SleepWidgetEntry(date: now, content: content, language: language, bundle: widgetsBundle)
     }
@@ -47,7 +53,7 @@ struct SleepWidgetPreviewGallery: View {
                     phase: .beforeWindow,
                     track: track,
                     noSleepSince: nil,
-                    todaySleepMinutes: 195,
+                    day: day, daySleepMinutes: 735,
                     timeZone: zone,
                     date: now)))
     }
@@ -76,7 +82,7 @@ struct SleepWidgetPreviewGallery: View {
                     phase: .beforeWindow,
                     track: track,
                     noSleepSince: nil,
-                    todaySleepMinutes: 250,
+                    day: unloggedNight, daySleepMinutes: 75,
                     timeZone: zone,
                     date: now)))
     }
@@ -103,7 +109,7 @@ struct SleepWidgetPreviewGallery: View {
                     phase: .pastWindow,
                     track: track,
                     noSleepSince: nil,
-                    todaySleepMinutes: 75,
+                    day: day, daySleepMinutes: 735,
                     timeZone: zone,
                     date: now)))
     }
@@ -123,7 +129,7 @@ struct SleepWidgetPreviewGallery: View {
                     phase: nil,
                     track: nil,
                     noSleepSince: awakeSince,
-                    todaySleepMinutes: 75,
+                    day: day, daySleepMinutes: 735,
                     timeZone: zone,
                     date: now)))
     }

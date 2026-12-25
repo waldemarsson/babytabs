@@ -259,8 +259,7 @@ private let minute: TimeInterval = 60
 @Suite struct FormatTimelineTests {
     private func event(_ detail: EventDetail = .sleep(durationMinutes: 90), endedAt: String?) -> TimelineEvent {
         TimelineEvent(
-            id: "e1", at: d("2026-07-30T12:00:00Z"), endedAt: endedAt.map(d), detail: detail, loggedByInitial: "A",
-            dayMinutes: nil)
+            id: "e1", at: d("2026-07-30T12:00:00Z"), endedAt: endedAt.map(d), detail: detail, loggedByInitial: "A")
     }
 
     @Test(arguments: [
@@ -275,12 +274,28 @@ private let minute: TimeInterval = 60
         #expect(sv.eventDescription(detail) == swedish)
     }
 
-    @Test func leadsAMidnightCrossingSessionWithItsShare() {
-        #expect(en.eventDescription(.sleep(durationMinutes: 70), dayMinutes: 40) == "40 min (1h 10m)")
+    /// SWF-173 A5: a day opened later, or the current one once its night is over, marks what crosses its
+    /// calendar date; tonight's rows and an evening's don't.
+    @Test func marksWhatCrossesTheDaysDate() {
+        let night = (d("2026-07-30T17:30:00Z"), d("2026-07-31T04:30:00Z"))
+        let day = BabyDay(date: "2026-07-31", start: night.0)
         #expect(
-            en.eventDescription(.breastfeed(durationMinutes: 18, leftMinutes: 10, rightMinutes: 8), dayMinutes: 5)
-                == "5 min (18 min) · L10/R8")
-        #expect(sv.eventDescription(.sleep(durationMinutes: 128), dayMinutes: 102) == "1 h 42 min (2 h 08 min)")
+            en.timelineSubline(at: night.0, endedAt: night.1, day: day, today: "2026-07-31")
+                == "prev. day · until 06:30")
+        #expect(
+            sv.timelineSubline(at: night.0, endedAt: nil, day: day, today: "2026-08-04") == "dagen innan")
+        // A nap from 23:40 to 00:20 on a day without a night.
+        let late = (d("2026-07-31T21:40:00Z"), d("2026-07-31T22:20:00Z"))
+        #expect(
+            en.timelineSubline(at: late.0, endedAt: late.1, day: day, today: "2026-08-01") == "until 00:20 · into today"
+        )
+        #expect(
+            en.timelineSubline(at: late.0, endedAt: late.1, day: day, today: "2026-08-04")
+                == "until 00:20 · into next day")
+        let tonight = BabyDay(date: "2026-07-31", start: night.0, isTonight: true)
+        #expect(en.timelineSubline(at: night.0, endedAt: night.1, day: tonight, today: "2026-07-31") == "until 06:30")
+        // During the evening the current day already has tomorrow's date.
+        #expect(en.timelineSubline(at: night.0, endedAt: nil, day: day, today: "2026-07-30") == nil)
     }
 
     @Test func eventTimeShapes() {
@@ -310,22 +325,41 @@ private let minute: TimeInterval = 60
 }
 
 @Suite struct DayLabelTests {
+    private func current(_ date: String, tonight: Bool = false) -> BabyDay {
+        BabyDay(date: date, start: d("2026-01-01T00:00:00Z"), isTonight: tonight)
+    }
+
     @Test func namesTodayAndYesterday() {
-        #expect(en.dayLabel("2026-12-04", today: "2026-12-04") == "Today, Dec 4")
-        #expect(en.dayLabel("2026-12-03", today: "2026-12-04") == "Yesterday, Dec 3")
-        #expect(en.dayLabel("2026-12-01", today: "2026-12-04") == "Tue, Dec 1")
+        let day = current("2026-12-04")
+        #expect(en.dayLabel("2026-12-04", current: day, today: "2026-12-04") == "Today, Dec 4")
+        #expect(en.dayLabel("2026-12-03", current: day, today: "2026-12-04") == "Yesterday, Dec 3")
+        #expect(en.dayLabel("2026-12-01", current: day, today: "2026-12-04") == "Tue, Dec 1")
     }
 
     @Test func swedish() {
-        #expect(sv.dayLabel("2026-12-04", today: "2026-12-04") == "Idag, 4 dec.")
-        #expect(sv.dayLabel("2026-12-03", today: "2026-12-04") == "Igår, 3 dec.")
-        #expect(sv.dayLabel("2026-12-01", today: "2026-12-04") == "tis 1 dec.")
+        let day = current("2026-12-04")
+        #expect(sv.dayLabel("2026-12-04", current: day, today: "2026-12-04") == "Idag, 4 dec.")
+        #expect(sv.dayLabel("2026-12-03", current: day, today: "2026-12-04") == "Igår, 3 dec.")
+        #expect(sv.dayLabel("2026-12-01", current: day, today: "2026-12-04") == "tis 1 dec.")
+    }
+
+    /// SWF-173 AC9: back from Tonight in the evening is today, after midnight yesterday.
+    @Test func tonightAndTheDayBeforeIt() {
+        let night = current("2026-11-21", tonight: true)
+        #expect(en.dayLabel("2026-11-21", current: night, today: "2026-11-20") == "Tonight")
+        #expect(sv.dayLabel("2026-11-21", current: night, today: "2026-11-21") == "I natt")
+        #expect(en.dayLabel("2026-11-20", current: night, today: "2026-11-20") == "Today, Nov 20")
+        #expect(en.dayLabel("2026-11-19", current: night, today: "2026-11-20") == "Yesterday, Nov 19")
+        #expect(en.dayLabel("2026-11-20", current: night, today: "2026-11-21") == "Yesterday, Nov 20")
+        // Past midnight with nobody in bed yet, the day hasn't changed.
+        #expect(en.dayLabel("2026-11-20", current: current("2026-11-20"), today: "2026-11-21") == "Today, Nov 20")
+        #expect(en.dayLabel("2026-11-19", current: current("2026-11-20"), today: "2026-11-21") == "Yesterday, Nov 19")
     }
 
     // A label for a date must never drift to a neighbouring day in the device's zone.
     @Test func keepsTheCalendarDateAcrossZones() {
-        #expect(en.dayLabel("2026-03-29", today: "2026-04-01") == "Sun, Mar 29")
-        #expect(en.dayLabel("2026-10-25", today: "2026-10-26") == "Yesterday, Oct 25")
+        #expect(en.dayLabel("2026-03-29", current: current("2026-04-01"), today: "2026-04-01") == "Sun, Mar 29")
+        #expect(en.dayLabel("2026-10-25", current: current("2026-10-26"), today: "2026-10-26") == "Yesterday, Oct 25")
     }
 }
 

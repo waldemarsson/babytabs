@@ -170,19 +170,25 @@ private let nap = PredictedNap(
             projectedBedtime: PredictedTimeWindow(
                 windowStart: at("19:15"), pointEstimate: at("19:30"), windowEnd: at("19:45")),
             generatedAt: at("10:00"))
-        let totals = DailyTotals(sleepMinutes: 430, sleepCount: 2)
+        let slept = DaySleep(
+            day: BabyDay(date: "2026-11-20", start: at("00:00")), totals: DailyTotals(sleepMinutes: 735, sleepCount: 2))
+        var unlogged = slept
+        unlogged.day = BabyDay(date: "2026-11-20", start: at("22:00"), hasBedtime: false)
         #expect(
-            en.sleepPlanDayLabel(awake, todaySleep: totals)
-                == "Asleep 7h 10m so far today. Next nap 12:45. Bedtime 19:30.")
+            en.sleepPlanDayLabel(awake, daySleep: slept)
+                == "Slept 12h 15m since bedtime. Next nap 12:45. Bedtime 19:30.")
         #expect(
-            sv.sleepPlanDayLabel(awake, todaySleep: totals)
-                == "Sovit 7 h 10 min hittills i dag. Nästa tupplur 12:45. Läggdags 19:30.")
+            en.sleepPlanDayLabel(awake, daySleep: unlogged)
+                == "Slept 12h 15m since 22:00. Next nap 12:45. Bedtime 19:30.")
+        #expect(
+            sv.sleepPlanDayLabel(awake, daySleep: slept)
+                == "Sovit 12 h 15 min sedan läggdags. Nästa tupplur 12:45. Läggdags 19:30.")
         var asleep = awake
         asleep.state = .asleep
         asleep.nextNap = nil
         asleep.expectedWake = PredictedTimeWindow(
             windowStart: at("12:30"), pointEstimate: at("12:40"), windowEnd: at("13:00"))
-        #expect(en.sleepPlanDayLabel(asleep, todaySleep: nil) == "Expected wake 12:40. Bedtime 19:30.")
+        #expect(en.sleepPlanDayLabel(asleep, daySleep: nil) == "Expected wake 12:40. Bedtime 19:30.")
     }
 
     @Test("Compare titles and one-line summaries")

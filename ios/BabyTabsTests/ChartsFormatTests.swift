@@ -59,12 +59,23 @@ private let sv = TodayFormat(language: "sv")
         #expect(sv.patternDayDetail(SleepPatternStats.Day(date: "2026-12-05")) == "\(svDate) · inget loggat")
     }
 
-    @Test func todaySoFarReusesTheSleepRowMeta() {
-        let today = SleepPatternStats.Day(
-            date: "2026-12-05", nightMinutes: 370, napMinutes: 60, napCount: 2, sleepCount: 3)
-        #expect(en.todaySoFar(today) == "Today so far: 6h\u{00A0}10m night · 2 naps 1h")
-        #expect(sv.todaySoFar(today) == "Hittills i dag: 6\u{00A0}h\u{00A0}10\u{00A0}min natt · 2 tupplurar 1\u{00A0}h")
-        #expect(en.todaySoFar(SleepPatternStats.Day(date: "2026-12-05")) == nil)
+    /// SWF-173 AC11: the current day's line, only while it is the last bar.
+    @Test func sinceBedtimeLineNamesNightAndNaps() {
+        func stats(_ sleeps: [SleepInterval], now: String) -> SleepPatternStats {
+            SleepPatternStats(
+                rule: BabyDays(sleeps: sleeps, now: SleepFixture.at("2026-12-05", now)), days: 7, ageDays: 70)
+        }
+        let night = SleepFixture.sleep("2026-12-04", "19:30", "30:30")
+        let nap = SleepFixture.sleep("2026-12-05", "09:00", "10:15")
+        let both = stats([night, nap], now: "12:00")
+        #expect(en.sinceBedtime(both) == "Since bedtime: 11h night · 1 nap 1h\u{00A0}15m")
+        #expect(sv.sinceBedtime(both) == "Sedan läggdags: 11\u{00A0}h natt · 1 tupplur 1\u{00A0}h\u{00A0}15\u{00A0}min")
+        #expect(en.sinceBedtime(stats([night], now: "08:00")) == "Since bedtime: 11h night")
+        #expect(en.sinceBedtime(stats([nap], now: "12:00")) == "Since 22:00: 1 nap 1h\u{00A0}15m")
+        #expect(en.sinceBedtime(stats([], now: "12:00")) == nil)
+        // In bed for the next day: the last bar is a finished day.
+        let asleep = SleepInterval(start: SleepFixture.at("2026-12-05", "19:30"), end: nil, kind: .night)
+        #expect(en.sinceBedtime(stats([night, nap, asleep], now: "20:00")) == nil)
     }
 
     @Test func kpiCopy() {
@@ -83,12 +94,22 @@ private let sv = TodayFormat(language: "sv")
         #expect(TodayFormat.clockMinute(5) == "00:05")
     }
 
-    /// AC7: the Sleep plan line shows Today's row meta once today has any sleep, and hides otherwise.
-    @Test func sleepPlanTodaySplitShowsOnlyWithSleepToday() {
+    /// SWF-173 AC13: the Sleep plan line has the night's length also without naps, and hides before any sleep.
+    @Test func sleepPlanDayHasTheNightsLength() {
+        let day = BabyDay(date: "2026-12-05", start: SleepFixture.at("2026-12-04", "19:30"))
+        let unlogged = BabyDay(date: "2026-12-05", start: SleepFixture.at("2026-12-04", "22:00"), hasBedtime: false)
+        func line(_ format: TodayFormat, _ day: BabyDay, _ totals: DailyTotals) -> String? {
+            format.sleepPlanDay(DaySleep(day: day, totals: totals)).map { "\($0.label) | \($0.split)" }
+        }
         let mixed = DailyTotals(sleepMinutes: 430, sleepCount: 3, nightMinutes: 370, napMinutes: 60, napCount: 2)
-        #expect(en.sleepPlanTodaySplit(mixed) == en.sleepMeta(mixed))
-        #expect(en.sleepPlanTodaySplit(mixed) == "6h\u{00A0}10m night · 2 naps 1h")
-        #expect(en.sleepPlanTodaySplit(DailyTotals()) == nil)
-        #expect(en.sleepPlanTodaySplit(nil) == nil)
+        let nightOnly = DailyTotals(sleepMinutes: 660, sleepCount: 1, nightMinutes: 660)
+        let napOnly = DailyTotals(sleepMinutes: 75, sleepCount: 1, napMinutes: 75, napCount: 1)
+        #expect(line(en, day, mixed) == "Since bedtime | 6h\u{00A0}10m night · 2 naps 1h")
+        #expect(line(en, day, nightOnly) == "Since bedtime | 11h night")
+        #expect(line(sv, day, nightOnly) == "Sedan läggdags | 11\u{00A0}h natt")
+        #expect(line(en, unlogged, napOnly) == "Since 22:00 | 1 nap 1h\u{00A0}15m")
+        #expect(line(sv, unlogged, napOnly) == "Sedan 22:00 | 1 tupplur 1\u{00A0}h\u{00A0}15\u{00A0}min")
+        #expect(line(en, day, DailyTotals()) == nil)
+        #expect(en.sleepPlanDay(nil) == nil)
     }
 }

@@ -10,7 +10,7 @@ struct SleepPlanSheet: View {
     let store: TodayStore
     let now: Date
     /// Today's sleep so far, from the Today screen; its night/nap split shows once there is any.
-    var todaySleep: DailyTotals?
+    var daySleep: DaySleep?
     /// A leap under way or close, while development is tracked (SWF-71).
     var leapNote: SleepPlanLeapNote?
     let done: () -> Void
@@ -118,14 +118,14 @@ struct SleepPlanSheet: View {
         VStack(alignment: .leading, spacing: 10) {
             DayStrip(blocks: blocks(prediction), now: SleepDayMap.minute(now, now: now))
                 .accessibilityElement()
-                .accessibilityLabel(Text(verbatim: format.sleepPlanDayLabel(prediction, todaySleep: todaySleep)))
+                .accessibilityLabel(Text(verbatim: format.sleepPlanDayLabel(prediction, daySleep: daySleep)))
                 .accessibilityIdentifier("sleepPlanDayStrip")
             DayStripLegend()
-            if let split = format.sleepPlanTodaySplit(todaySleep) {
+            if let line = format.sleepPlanDay(daySleep) {
                 HStack(alignment: .firstTextBaseline) {
-                    Text("Today so far").font(Theme.Fonts.caption).foregroundStyle(palette.textSecondary)
+                    Text(verbatim: line.label).font(Theme.Fonts.caption).foregroundStyle(palette.textSecondary)
                     Spacer()
-                    Text(verbatim: split)
+                    Text(verbatim: line.split)
                         .font(Theme.Fonts.caption)
                         .foregroundStyle(palette.textPrimary)
                         .multilineTextAlignment(.trailing)

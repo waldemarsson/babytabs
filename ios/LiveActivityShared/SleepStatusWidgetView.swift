@@ -312,8 +312,8 @@ struct SleepStatusWidgetView: View {
 
                     Spacer(minLength: 0)
 
-                    if snapshot.todaySleepMinutes > 0 {
-                        Text(copy.todayTotal(snapshot.todaySleepMinutes))
+                    if snapshot.daySleepMinutes > 0 {
+                        Text(copy.dayTotal(snapshot))
                             .font(.caption2.weight(.medium).monospacedDigit())
                             .foregroundStyle(secondaryText)
                             .lineLimit(1)
