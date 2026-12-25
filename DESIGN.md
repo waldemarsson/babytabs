@@ -9,8 +9,8 @@ Visual direction "D" (B′ × C′) won the mockup exploration in `Mockups/` (se
 - **iPhone only**: `TARGETED_DEVICE_FAMILY = 1` on every target. Portrait plus both landscape orientations on iPhone (`INFOPLIST_KEY_UISupportedInterfaceOrientations_iPhone`).
 - **Dark only**: `INFOPLIST_KEY_UIUserInterfaceStyle = Dark` and `.preferredColorScheme(.dark)` (`BabyTabs/BabyTabsApp.swift:81`). There is no light palette (`Theme.swift:3`).
 - **Night theme**: Ultra-Dim Night Mode (black, amber text), on now or on a schedule, per iPhone (`Theme/Palette.swift`). The schedule follows the selected baby's night window unless the iPhone sets its own times (SWF-114).
-- **Languages**: `en` is the catalog source, and `en` and `sv` each have 730 keys (`BabyTabs/Localizable.xcstrings`). **Swedish is the default** until the user picks (`Core/LanguageSetting.swift`, `defaultCode = "sv"`). The language is picked in onboarding and under Settings › Account and applies at once through `\.locale`.
-- **Time**: days and clock times are in `Europe/Stockholm` unless *Follow device timezone* is on (`docs/architecture.md` §3).
+- **Languages**: `en` is the catalog source, and `en` and `sv` each have 725 keys (`BabyTabs/Localizable.xcstrings`). **Swedish is the default** until the user picks (`Core/LanguageSetting.swift`, `defaultCode = "sv"`). The language is picked in onboarding and under Settings › Account and applies at once through `\.locale`.
+- **Time**: days and clock times are in `Europe/Stockholm` unless *Follow device timezone* is on (`docs/architecture.md` §3). Always 24-hour, whatever the iPhone's region or 12/24-hour setting; every time picker gets that from `.appTimePicker()`.
 - **Widget extension** (`BabyTabsWidgets/SleepLiveActivityWidget.swift`): only the sleep Live Activity, on the Lock Screen, in the Dynamic Island and in the Watch Smart Stack (`.small`). No Home Screen widgets.
 
 ## 2. Tokens
@@ -50,8 +50,8 @@ Every `Text` in `Screens/` takes its font from a token, adding `.weight(…)` wh
 ### Radius, spacing, motion, haptics
 - **Radius** (`Theme.swift:64-68`): `card 16` for every card, tile and banner (Today, Trends, sheets, widget toggle), `field 16`, pills `Capsule()`.
 - **Spacing** (`Theme.swift:70-72`): `screenHorizontal 16`, the side margin of every screen and sheet: Today, Trends, `.fittedSheet()`, the Sleep plan and `BottomAction`. `GroupedList` (`.insetGrouped`) already insets its sections 16 pt, and `clearRow` keeps a 20 pt text inset inside it so titles line up with the section headers.
-- **Motion**: no tokens. The one `withAnimation` (`Screens/EditEventViews.swift:50`) is skipped when Reduce Motion is on (`accessibilityReduceMotion`); new animations must do the same. Elsewhere it is system defaults: sheet detents, `.fittedSheet()` (`Screens/LogViews.swift:110`), glass. UI tests turn animations off.
-- **Haptics** (`.sensoryFeedback`): success/error on sleep start or stop (`Screens/TodayView.swift:180`), success on Saved (`Screens/LogViews.swift:46`), selection on chips and the Sleep track press (`Screens/SleepCard.swift:190`), error on a failed save.
+- **Motion**: no tokens. The one `withAnimation` (`Screens/EditEventViews.swift:52`) is skipped when Reduce Motion is on (`accessibilityReduceMotion`); new animations must do the same. Elsewhere it is system defaults: sheet detents, `.fittedSheet()` (`Screens/LogViews.swift:120`), glass. UI tests turn animations off.
+- **Haptics** (`.sensoryFeedback`): success/error on sleep start or stop (`Screens/TodayView.swift:225`), success on Saved (`Screens/LogViews.swift:46`), selection on chips and the Sleep track press (`Screens/SleepCard.swift:193`), error on a failed save.
 
 ### Literals left on purpose (counted with `rg` over `BabyTabs/Screens/`)
 - **Radius**: `Theme.Radius` is used 39 times. The 13 literals are micro elements (2–10 pt: chart bars, legend swatches, DayStrip, the Sleep track callout, the Reminders icon badge) and the Debug widget gallery's bezel (18/22).
@@ -68,6 +68,8 @@ Every `Text` in `Screens/` takes its font from a token, adding `.weight(…)` wh
 | `PendingLabel` | `Screens/Components.swift` | Button label that swaps to a spinner without resizing |
 | `ScreenHeader` | `Screens/Components.swift` | Title plus optional subtitle (onboarding) |
 | `GroupedList` | `Screens/Components.swift` | Inset-grouped `List` on `bg`, with rows on `surface` (Settings, onboarding) |
+| `SummaryRow` | `Screens/Components.swift` | Top row of the edit sheets: what it is, its length in large type, a trailing detail ("L10/R8") |
+| `.appTimePicker()` | `Screens/Components.swift` | Every `DatePicker`: the app's language and time zone, 24-hour clock |
 | `ErrorText` | `Screens/Components.swift` | Message of a `FlowError`, in `danger` |
 | `.clearRow()` `.fieldBackground()` | `Screens/Components.swift` | List row without a card; text field on `surface` |
 | `BottomAction` | `Screens/OnboardingViews.swift` | Call to action pinned above the keyboard or bottom edge |
@@ -79,10 +81,13 @@ Every `Text` in `Screens/` takes its font from a token, adding `.weight(…)` wh
 | `SheetHeader` | `Screens/LogViews.swift` | Sheet title row: kind icon in a tinted circle, title, subtitle |
 | `SavedConfirmationView` | `Screens/LogViews.swift` | "Saved" state that closes itself after about 1 s |
 | `.fittedSheet()` | `Screens/LogViews.swift` | Sheet sized to its content, with a drag indicator. Scrolls only when the content is taller than the screen (large text) |
+| `LogTimeRow` | `Screens/LogViews.swift` (private) | "Now, 12:00" in Log bottle and Log diaper; opens a wheel from the birth date to now. Left alone, the event gets the moment of saving |
 | `DiaperGlyph` / `NightSleepToggle` | `Screens/LogViews.swift` | Diaper option dot / switch between night sleep and nap |
-| `TimeField` | `Screens/EditEventViews.swift` | Date and time row in Stockholm time, to the minute |
+| `TimeField` | `Screens/EditEventViews.swift` | Date and time row, to the minute; stops at the limits it is given |
+| `BottlePresets` / `EditSectionTitle` | `Screens/EditEventViews.swift` | Preset amounts, the selected one filled in the kind's tint / title above a group ("Amount", "Sides") |
+| `SleepFields` / `NoteSection` | `Screens/EditEventViews.swift` | Summary, two times and the Night switch, shared by Edit sleep and Log past sleep / note row that opens a field |
 | `.deleteConfirmation()` | `Screens/EditEventViews.swift` | "Delete this event?" alert |
-| `SegmentEditor` | `Screens/SegmentEditorView.swift` | Breastfeed segments (side, start, end) with live validation |
+| `SegmentEditor` | `Screens/SegmentEditorView.swift` | Summary and one row per side ("Left 12:29–12:39 10 min"). Tap a row to edit side, start and end, swipe to remove it, "Add a side"; live validation. The copy says *side*, never *segment* |
 | `BreastStartButtons` | `Screens/BreastfeedViews.swift` | Suggested side first and filled, then the other side |
 | `DayStrip` | `Screens/SleepPlanViews.swift` | 24 h strip: logged sleep solid, predictions dashed, a now cursor |
 | `SoundsRow` / `SoundPlayButton` | `Screens/SoundsViews.swift` | Compact sound row and round play/pause in the sleep tint |
@@ -117,13 +122,14 @@ Today (scroll; QuickActionBar pinned to the bottom safe area)
 ├─ DevelopmentLine ────────────────────── push: Development (Now / Coming up / Earlier, leap marks)
 ├─ SleepCard ─ tap ────────────────────── sheet (.large): SleepPlanSheet | running: RunningSleepView
 ├─ StatusList (read only)
-├─ DaySwitcher ‹ › + TimelineList ─ tap ─ sheet: EditEventSheet; long-press → Delete; running row → drawer
+├─ DaySwitcher ‹ › + TimelineList ─ tap ─ sheet: EditEventSheet (bottle and diaper: Time first); long-press → Delete; running row → drawer
 └─ QuickActionBar
-    Sleep: one tap starts (or opens the running drawer); long-press: Start now / Started 10m ago / Log past sleep
+    Sleep: one tap starts (or opens the running drawer); long-press: Start now / Started 10m ago / Log past sleep → PastSleepView (Edit sleep's layout, no Delete)
     Feed → FeedSheet (breast start → running session in the same sheet) · Bottle → BottleView
+    Bottle and Diaper have a Time row: now, or any time back to the birth date
     Diaper → DiaperView (one tap saves) · Vitamin D: one tap logs
 ```
-Only one sheet is open at a time (`TodayView.swift:140-157`). Live Activity and reminder taps deep-link to Today for that baby; a baby monitor notification opens MonitorSheet.
+Only one sheet is open at a time (`TodayView.swift:103-129`). Live Activity and reminder taps deep-link to Today for that baby; a baby monitor notification opens MonitorSheet.
 
 ## 5. Voice and tone
 
