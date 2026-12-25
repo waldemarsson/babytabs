@@ -39,6 +39,11 @@ struct Palette: Equatable {
     let onFill: Color
     let sleepNight: Color
     let sleepNap: Color
+    /// The Sleep card while the baby sleeps, and the secondary text on it.
+    let sleepCard: Color
+    let onSleepCard: Color
+    /// Time awake in the Sleep card's bar.
+    let awake: Color
     let diaperPee: Color
     let diaperPoop: Color
 
@@ -50,6 +55,14 @@ struct Palette: Equatable {
     /// A running session's filled row or button.
     func runningFill(_ kind: EventKind) -> Color { isDim ? UltraDim.amber.opacity(0.16) : kind.tint }
 
+    /// A running row's second line: 0.85 keeps 4.5:1 on both themes' fills.
+    var onFillSecondary: Color { onFill.opacity(0.85) }
+
+    /// A timeline dot and its icon: night sleep is darker than a nap; Ultra-Dim's dots are all dark.
+    func timelineDot(_ kind: EventKind, isNight: Bool) -> (fill: Color, icon: Color) {
+        isDim ? (surfaceNested, tint(kind)) : (isNight ? sleepNight : tint(kind), bg)
+    }
+
     static let standard = Palette(
         isDim: false, bg: Theme.Colors.bg, surface: Theme.Colors.surface, surfaceAlt: Theme.Colors.surfaceAlt,
         surfaceNested: Theme.Colors.surfaceAlt, divider: Theme.Colors.divider, textPrimary: Theme.Colors.textPrimary,
@@ -57,7 +70,8 @@ struct Palette: Equatable {
         textDisabled: Theme.Colors.textDisabled, sage: Theme.Colors.sage, onSage: Theme.Colors.sageTextOn,
         peach: Theme.Colors.peach, warning: Theme.Colors.warning, warningBg: Theme.Colors.warningBg,
         danger: Theme.Colors.danger, onFill: Theme.Colors.bg, sleepNight: Theme.Colors.sleepNight,
-        sleepNap: Theme.Colors.sleep, diaperPee: Theme.Colors.diaperPee, diaperPoop: Theme.Colors.diaperPoop)
+        sleepNap: Theme.Colors.sleep, sleepCard: Theme.Colors.sleepCard, onSleepCard: Theme.Colors.onSleepCard,
+        awake: Theme.Colors.awake, diaperPee: Theme.Colors.diaperPee, diaperPoop: Theme.Colors.diaperPoop)
 
     static let ultraDim = Palette(
         isDim: true, bg: .black, surface: UltraDim.fill, surfaceAlt: UltraDim.fill,
@@ -66,6 +80,7 @@ struct Palette: Equatable {
         textDisabled: UltraDim.amberFaint.opacity(0.5), sage: UltraDim.amberDim, onSage: .black,
         peach: UltraDim.amber, warning: UltraDim.amber, warningBg: UltraDim.amber.opacity(0.1),
         danger: UltraDim.amber, onFill: UltraDim.amber, sleepNight: UltraDim.amberDeep, sleepNap: UltraDim.amber,
+        sleepCard: UltraDim.fillElevated, onSleepCard: UltraDim.amberDim, awake: UltraDim.amberFaint,
         diaperPee: UltraDim.amber, diaperPoop: UltraDim.amberDeep)
 
     /// Whether Night Mode is on at `now` for `window` (the selected baby's night).

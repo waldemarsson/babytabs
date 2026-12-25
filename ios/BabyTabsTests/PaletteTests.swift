@@ -73,12 +73,51 @@ import UIKit
         #expect(Self.ratio(Self.resolve(Self.dim.diaperPee), Self.resolve(Self.dim.diaperPoop)) >= 3)
     }
 
+    /// SWF-174 AC22: the dimmest text is readable on every surface and still dimmer than the next level.
+    @Test func tertiaryTextMeetsAA() {
+        let s = Palette.standard
+        for surface in [s.bg, s.surface, s.surfaceAlt] {
+            let tertiary = Self.contrast(s.textTertiary, on: surface)
+            #expect(tertiary >= 4.5, "textTertiary: \(tertiary)")
+            #expect(tertiary < Self.contrast(s.textSecondary, on: surface))
+        }
+    }
+
+    /// SWF-174 AC22: every text on Today's Sleep card, rows and timeline, on what it is drawn on.
+    @Test(arguments: [false, true])
+    func todaysTextMeetsAA(dim: Bool) {
+        let p = dim ? Palette.ultraDim : .standard
+        func check(_ text: [Color], on background: RGB, _ name: String) {
+            for color in text {
+                let value = Self.ratio(Self.resolve(color, over: background), background)
+                #expect(value >= 4.5, "\(name), dim \(p.isDim): \(value)")
+            }
+        }
+        let card = Self.resolve(p.surfaceAlt)
+        check([p.textPrimary, p.textSecondary, p.tint(.sleep)], on: card, "card")
+        check([p.textPrimary, p.onSleepCard], on: Self.resolve(p.sleepCard), "asleep card")
+        check([p.textPrimary, p.textSecondary], on: Self.resolve(p.bg), "timeline")
+        check([p.warning, p.textPrimary], on: Self.resolve(p.warningBg, over: card), "late row")
+        for kind in [EventKind.breastfeed, .bottle] {
+            check([p.onFill, p.onFillSecondary], on: Self.resolve(p.runningFill(kind), over: card), "running row")
+        }
+    }
+
+    @Test func timelineDots() {
+        let s = Palette.standard
+        #expect(s.timelineDot(.sleep, isNight: true).fill == Theme.Colors.sleepNight)
+        #expect(s.timelineDot(.sleep, isNight: false).fill == Theme.Colors.sleep)
+        #expect(Self.dim.timelineDot(.sleep, isNight: true).fill == UltraDim.fillElevated)
+        #expect(Self.dim.timelineDot(.bottle, isNight: false).icon == UltraDim.amberDim)
+    }
+
     /// No blue light: every Ultra-Dim color is warm (red ≥ green ≥ blue).
     @Test func ultraDimColorsAreWarm() {
         let colors = [
             Self.dim.textPrimary, Self.dim.textSecondary, Self.dim.sage, Self.dim.peach, Self.dim.danger,
             Self.dim.sleepNight, Self.dim.sleepNap, Self.dim.diaperPee, Self.dim.diaperPoop, Self.dim.surface,
-            Self.dim.surfaceNested, Self.dim.tint(.diaper), Self.dim.tint(.vitaminD),
+            Self.dim.surfaceNested, Self.dim.sleepCard, Self.dim.onSleepCard, Self.dim.awake, Self.dim.tint(.diaper),
+            Self.dim.tint(.vitaminD),
         ]
         for color in colors {
             let c = Self.resolve(color)
