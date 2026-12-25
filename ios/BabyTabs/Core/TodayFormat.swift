@@ -907,7 +907,7 @@ nonisolated struct TodayFormat: Sendable {
         }
         if let wake = prediction.expectedWake {
             parts.append(t("Expected wake \(Self.clockTime(wake.pointEstimate))."))
-        } else if let nap = prediction.nextNap {
+        } else if let nap = prediction.nextNap ?? prediction.remainingNaps.first {
             parts.append("\(t("Nap \(nextNapNumber(daySleep))")) \(Self.clockTime(nap.pointEstimate)).")
         }
         if let bed = prediction.projectedBedtime {

@@ -232,6 +232,13 @@ private let nap = PredictedNap(
         #expect(
             sv.sleepPlanDayLabel(awake, daySleep: slept)
                 == "Sovit 12 h 15 min sedan läggdags. Tupplur 3 12:45. Läggdags 19:30.")
+        // No sleep logged for hours: the naps still ahead are only in `remainingNaps`.
+        var overdue = awake
+        overdue.nextNap = nil
+        overdue.remainingNaps = [nap]
+        #expect(
+            en.sleepPlanDayLabel(overdue, daySleep: slept)
+                == "Slept 12h 15m since bedtime. Nap 3 12:45. Bedtime 19:30.")
         var asleep = awake
         asleep.state = .asleep
         asleep.nextNap = nil

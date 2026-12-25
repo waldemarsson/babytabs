@@ -68,7 +68,7 @@ final class SleepPlanDayScreenshots: LocalUITestCase {
 
     /// A count that doesn't fit today's wake windows shows the calm note.
     func testAdjustedNote() {
-        let app = launch("awake", at: "15:00", locale: "en")
+        let app = launch("awake", at: "12:30", locale: "en")
         openPlan(app)
         let naps = app.segmentedControls["sleepPlanNapCount"]
         scrollTo(naps, in: app)
