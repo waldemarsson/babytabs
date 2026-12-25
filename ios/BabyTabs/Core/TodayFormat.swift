@@ -7,12 +7,14 @@ nonisolated struct TileStatus: Equatable, Sendable {
     var meta: String?
 }
 
-/// One row of Today's status block.
+/// One row of Today's status block: what happened last over its details, and the day's total on the right.
 nonisolated struct StatusRow: Equatable, Sendable {
     var kind: TrackedKind
-    /// What happened last and when; nil on a past day, which shows only totals.
-    var status: TileStatus?
-    /// The day's total over what it counts ("3h 10m" over "3 naps"); nil with nothing counted.
+    /// "Fed 45 min ago"; the kind's name with nothing logged, and on a past day, which shows only totals.
+    var title: String
+    /// "Bottle, 120 ml".
+    var detail: String?
+    /// The day's count over what it adds up to ("2 feeds" over "120 ml, 18 min"); nil with nothing counted.
     var total: TileStatus?
     /// The icon's kind: feed is a breastfeed or a bottle.
     var icon: EventKind
@@ -20,18 +22,32 @@ nonisolated struct StatusRow: Equatable, Sendable {
     var running = false
     /// Today's vitamin D dose is late.
     var warning = false
-
-    /// VoiceOver says the kind's name from the icon only when the row has a status: a past day's
-    /// row already shows the name as its text.
-    var speaksKindName: Bool { status != nil }
 }
 
-/// The Sleep card's top line (SWF-78): icon, "Asleep"/"Awake", the bold elapsed time, "since 21:02".
-nonisolated struct SleepCardHeader: Equatable, Sendable {
-    var symbol: String
-    var status: String
-    var elapsed: String?
-    var since: String?
+/// One of the Sleep card's two columns: "Next nap" over "12:35–12:55" over "in about 35 min".
+nonisolated struct SleepColumn: Equatable, Sendable {
+    var label: String
+    var value: String
+    var detail: String
+    /// The next nap or bedtime: its label is in the sleep color.
+    var isNextSleep = false
+}
+
+/// A timeline row as it reads now, so the list redraws exactly when a text in it changes.
+nonisolated struct TimelineRow: Equatable, Sendable, Identifiable {
+    var id: String
+    var time: String
+    var kind: EventKind
+    /// A night sleep, or a group with nothing but night sleep.
+    var isNight = false
+    /// What happened: "Nap, 1h 15m".
+    var text: String
+    var subline: String?
+    var isRunning = false
+    /// Who logged it; nil for a group.
+    var initial: String?
+    /// A sleep group's sleeps, newest first; empty for a single event.
+    var parts: [TimelineRow] = []
 }
 
 /// What a pressed section of the Sleep card's track says: its length, and its clock range.
@@ -122,14 +138,6 @@ nonisolated struct TodayFormat: Sendable {
         return String(format: "%02d:%02d", time.hour!, time.minute!)
     }
 
-    /// Device-local by design: the greeting follows the reader's own hour.
-    func greeting(_ now: Date, calendar: Calendar = .current) -> String {
-        let hour = calendar.component(.hour, from: now)
-        if hour < 12 { return t("Good morning") }
-        if hour < 18 { return t("Good afternoon") }
-        return t("Good evening")
-    }
-
     // MARK: Feeds and diapers
 
     func diaperType(_ type: DiaperType, size: DiaperSize?) -> String {
@@ -150,15 +158,29 @@ nonisolated struct TodayFormat: Sendable {
         left >= right ? (t("L"), left, t("R"), right) : (t("R"), right, t("L"), left)
     }
 
-    /// The Feed tile's value for a finished feed; the icon names the method.
-    func feedSummary(_ detail: EventDetail) -> String {
-        guard case .breastfeed(_, let left, let right) = detail else { return t("Bottle") }
-        return sides(left: left, right: right)
+    /// "Bottle, 120 ml", "Breast, right 12 min" or "Breast, left 10 min, right 8 min".
+    func feedDescription(_ detail: EventDetail) -> String {
+        switch detail {
+        case .breastfeed(let minutes, let left, let right):
+            named(t("Breast"), breastSides(left: left, right: right) ?? duration(Double(minutes) * 60))
+        case .bottle(let amountMl): named(t("Bottle"), t("\(amountMl) ml"))
+        case .sleep, .diaper, .vitaminD: ""
+        }
     }
 
-    private func sides(left: Int, right: Int) -> String {
-        let (first, firstMinutes, second, secondMinutes) = sortedBreastSides(left: left, right: right)
-        return "\(first)\(firstMinutes)/\(second)\(secondMinutes)"
+    /// The sides that were fed on, "left 10 min, right 8 min"; nil before either has a minute.
+    private func breastSides(left: Int, right: Int) -> String? {
+        let sides = [(BreastSide.left, left), (.right, right)].filter { $0.1 > 0 }
+            .map { "\(sideLabel($0.0).lowercased()) \(duration(Double($0.1) * 60))" }
+        return sides.isEmpty ? nil : sides.joined(separator: ", ")
+    }
+
+    private func named(_ name: String, _ detail: String) -> String { "\(name), \(detail)" }
+
+    /// `diaperType` as Today says it, where "Both" would leave open both of what.
+    func diaperDescription(_ type: DiaperType, size: DiaperSize?) -> String {
+        guard type == .both else { return diaperType(type, size: size) }
+        return size == .large ? t("Pee and poop, large") : t("Pee and poop, small")
     }
 
     func sideLabel(_ side: BreastSide) -> String {
@@ -206,10 +228,10 @@ nonisolated struct TodayFormat: Sendable {
 
     func startSide(_ side: BreastSide) -> String { side == .left ? t("Start Left") : t("Start Right") }
 
-    /// The confirmation's line, the same as the finished entry's timeline row.
+    /// The confirmation's line: "18 min · L10/R8".
     func savedBreastfeed(durationMinutes: Int, leftMinutes: Int, rightMinutes: Int) -> String {
-        eventDescription(
-            .breastfeed(durationMinutes: durationMinutes, leftMinutes: leftMinutes, rightMinutes: rightMinutes))
+        let (first, firstMinutes, second, secondMinutes) = sortedBreastSides(left: leftMinutes, right: rightMinutes)
+        return t("\(duration(Double(durationMinutes) * 60)) · \(first)\(firstMinutes)/\(second)\(secondMinutes)")
     }
 
     // MARK: Edit breastfeeding
@@ -255,18 +277,24 @@ nonisolated struct TodayFormat: Sendable {
         minutes <= 0 ? t("—") : duration(Double(minutes) * 60)
     }
 
-    /// Breast minutes and bottle millilitres share a line but are never added.
-    func feedTotal(_ totals: DailyTotals) -> String {
-        let breast = totals.breastfeedMinutes > 0 ? duration(Double(totals.breastfeedMinutes) * 60) : nil
+    /// "120 ml, 18 min": bottle millilitres and breast minutes share a line but are never added. nil
+    /// before either has any.
+    func feedTotal(_ totals: DailyTotals) -> String? {
         let bottle = totals.bottleMl > 0 ? t("\(totals.bottleMl) ml") : nil
-        if let breast, let bottle { return t("\(breast) · \(bottle)") }
-        return breast ?? bottle ?? t("—")
+        let breast = totals.breastfeedMinutes > 0 ? duration(Double(totals.breastfeedMinutes) * 60) : nil
+        let parts = [bottle, breast].compactMap { $0 }
+        return parts.isEmpty ? nil : parts.joined(separator: ", ")
     }
 
+    /// "3 pee, 1 poop", and ", 1 dry" when there are dry ones.
     func diaperBreakdown(_ counts: DiaperCounts) -> String {
-        counts.empty > 0
-            ? t("\(counts.pee) pee · \(counts.poop) poop · \(counts.empty) dry")
-            : t("\(counts.pee) pee · \(counts.poop) poop")
+        let wet = t("\(counts.pee) pee, \(counts.poop) poop")
+        guard counts.empty > 0 else { return wet }
+        return "\(wet), \(counts.empty == 1 ? t("1 dry") : t("\(counts.empty) dry"))"
+    }
+
+    func changes(_ count: Int) -> String {
+        count == 1 ? t("1 change") : t("\(count) changes")
     }
 
     func naps(_ count: Int) -> String {
@@ -340,21 +368,86 @@ nonisolated struct TodayFormat: Sendable {
 
     // MARK: Timeline
 
-    /// The row's substance (the icon names the kind).
-    func eventDescription(_ detail: EventDetail) -> String {
-        switch detail {
-        case .sleep(let minutes):
-            return duration(Double(minutes) * 60)
-        case .bottle(let amountMl):
-            return t("\(amountMl) ml")
-        case .breastfeed(let minutes, let left, let right):
-            let (first, firstMinutes, second, secondMinutes) = sortedBreastSides(left: left, right: right)
-            return t("\(duration(Double(minutes) * 60)) · \(first)\(firstMinutes)/\(second)\(secondMinutes)")
-        case .diaper(let type, let size):
-            return diaperType(type, size: size)
-        case .vitaminD(let drops):
-            return t("\(drops) drops")
+    /// The day's rows, newest first, close sleeps grouped. Running rows count up to `now`. `predicted` is
+    /// the prediction's state, so night or nap is what the Sleep card counts. `today` is the calendar's.
+    func timelineRows(
+        _ model: TodayViewModel, now: Date, today: String, predicted: SleepPredictionState?, nightWindow: NightWindow
+    ) -> [TimelineRow] {
+        let events = model.events.map { event in
+            var event = event
+            event.detail = liveDetail(event, active: model.activeBreastfeed, now: now)
+            return event
         }
+        func isNight(_ event: TimelineEvent) -> Bool {
+            event.detail.kind == .sleep
+                && TodayRules.isNight(event, now: now, predicted: predicted, nightWindow: nightWindow)
+        }
+        func row(_ event: TimelineEvent) -> TimelineRow {
+            let night = isNight(event)
+            let hasLength = event.detail.kind == .sleep || event.detail.kind == .breastfeed
+            let running = hasLength && event.endedAt == nil
+            let text = timelineText(event.detail, isNight: night)
+            let sublines = [
+                bothSides(event.detail),
+                timelineSubline(at: event.at, endedAt: hasLength ? event.endedAt : nil, day: model.day, today: today),
+            ].compactMap { $0 }
+            return TimelineRow(
+                id: event.id, time: Self.clockTime(event.at), kind: event.detail.kind, isNight: night,
+                text: running ? t("\(text) so far") : text,
+                subline: sublines.isEmpty ? nil : sublines.joined(separator: " · "),
+                isRunning: running, initial: event.loggedByInitial)
+        }
+        return TodayRules.groupTimelineEvents(events).map { item in
+            switch item {
+            case .event(let event): return row(event)
+            case .sleepGroup(let group):
+                let nights = group.events.filter(isNight).count
+                let name =
+                    nights == group.events.count ? t("Night sleep") : nights == 0 ? t("Nap") : t("Sleep")
+                let length = duration(Double(group.totalMinutes) * 60)
+                return TimelineRow(
+                    id: group.id, time: Self.clockTime(group.at), kind: .sleep, isNight: nights == group.events.count,
+                    text: named(name, t("\(length) in \(group.events.count) parts")),
+                    subline: timelineSubline(at: group.at, endedAt: group.endedAt, day: model.day, today: today),
+                    parts: group.events.map(row))
+            }
+        }
+    }
+
+    /// What happened: "Night sleep, 11h", "Breast, right 12 min", "Diaper, pee and poop, large".
+    private func timelineText(_ detail: EventDetail, isNight: Bool) -> String {
+        switch detail {
+        case .sleep(let minutes): named(isNight ? t("Night sleep") : t("Nap"), duration(Double(minutes) * 60))
+        case .breastfeed(let minutes, let left, let right) where left > 0 && right > 0:
+            // The sides are on the second line.
+            named(t("Breast"), duration(Double(minutes) * 60))
+        case .bottle, .breastfeed: feedDescription(detail)
+        case .diaper(let type, let size): named(t("Diaper"), diaperDescription(type, size: size).lowercased())
+        case .vitaminD(let drops): named(t("Vitamin D"), t("\(drops) drops"))
+        }
+    }
+
+    private func bothSides(_ detail: EventDetail) -> String? {
+        guard case .breastfeed(_, let left, let right) = detail, left > 0, right > 0 else { return nil }
+        return breastSides(left: left, right: right)
+    }
+
+    /// A running sleep or breastfeed as of `now`; the rest as read.
+    private func liveDetail(_ event: TimelineEvent, active: ActiveBreastfeed?, now: Date) -> EventDetail {
+        func minutes(since start: Date) -> Int { max(0, Int((now.timeIntervalSince(start) / 60).rounded())) }
+        guard event.endedAt == nil else { return event.detail }
+        if case .sleep = event.detail { return .sleep(durationMinutes: minutes(since: event.at)) }
+        guard case .breastfeed = event.detail, let active, active.eventId == event.id else { return event.detail }
+        let open = active.currentSideStartedAt.map(minutes(since:)) ?? 0
+        let left = active.leftMinutes + (active.currentSide == .left ? open : 0)
+        let right = active.rightMinutes + (active.currentSide == .right ? open : 0)
+        return .breastfeed(durationMinutes: left + right, leftMinutes: left, rightMinutes: right)
+    }
+
+    /// The line in an empty timeline's place.
+    func emptyTimeline(isToday: Bool, everLogged: Bool) -> String {
+        guard isToday else { return t("Nothing logged this day") }
+        return everLogged ? t("Nothing logged yet today") : t("What you log shows up here, newest first.")
     }
 
     /// "14:00–15:30" for a finished sleep/breastfeed, "14:00 –" while it runs, a bare "14:00" for
@@ -393,10 +486,6 @@ nonisolated struct TodayFormat: Sendable {
             parts.append(next == today ? t("into today") : t("into next day"))
         }
         return parts.isEmpty ? nil : parts.joined(separator: " · ")
-    }
-
-    func sleepGroupDescription(totalMinutes: Int, count: Int) -> String {
-        t("\(duration(Double(totalMinutes) * 60)) · \(count) sleeps")
     }
 
     /// The date switcher's label: "Tonight", "Today, Dec 4", "Yesterday, Dec 3", "Tue, Dec 1".
@@ -494,43 +583,57 @@ nonisolated struct TodayFormat: Sendable {
         t("\(sideLabel(active.currentSide)) · \(activeFeedStatus(active, now: now))")
     }
 
-    // MARK: Tiles
+    // MARK: Status texts
 
-    /// A running breastfeed's side wins over the last finished feed.
-    func feedTile(active: ActiveBreastfeed?, lastFeed: LastFeed?, now: Date) -> TileStatus {
+    /// "Fed 45 min ago" over "Bottle, 120 ml"; a running breastfeed wins over the last finished feed.
+    func feedStatus(active: ActiveBreastfeed?, lastFeed: LastFeed?, now: Date) -> TileStatus {
         if let active {
-            return TileStatus(value: sideLabel(active.currentSide), meta: activeFeedStatus(active, now: now))
+            guard !active.isPaused, let start = active.currentSideStartedAt else {
+                return TileStatus(value: t("Feeding paused"), meta: sideLabel(active.currentSide))
+            }
+            return TileStatus(
+                value: t("Feeding now"), meta: named(sideLabel(active.currentSide), elapsedSince(start, now: now)))
         }
-        if let lastFeed {
-            return TileStatus(value: feedSummary(lastFeed.detail), meta: relativeTime(lastFeed.at, now: now))
-        }
-        return TileStatus(value: t("Not yet"))
+        guard let lastFeed else { return TileStatus(value: t("Feed"), meta: t("Nothing logged yet")) }
+        return TileStatus(
+            value: isJustNow(lastFeed.at, now: now)
+                ? t("Fed just now") : t("Fed \(elapsedSince(lastFeed.at, now: now)) ago"),
+            meta: feedDescription(lastFeed.detail))
     }
 
-    func diaperTile(_ last: DiaperSummary?, now: Date) -> TileStatus {
-        guard let last else { return TileStatus(value: t("Not yet")) }
-        return TileStatus(value: diaperType(last.diaperType, size: last.size), meta: relativeTime(last.at, now: now))
+    func diaperStatus(_ last: DiaperSummary?, now: Date) -> TileStatus {
+        guard let last else { return TileStatus(value: t("Diaper"), meta: t("Nothing logged yet")) }
+        return TileStatus(
+            value: isJustNow(last.at, now: now)
+                ? t("Changed just now") : t("Changed \(elapsedSince(last.at, now: now)) ago"),
+            meta: diaperDescription(last.diaperType, size: last.size))
     }
 
-    /// Taken: who gave it and when (just the time without a name); else "Not given" (plus "Missed yesterday" when appropriate).
-    func vitaminDTile(_ dose: VitaminDSummary?, pending: Bool = false, missedYesterday: Bool = false) -> TileStatus {
-        if pending { return TileStatus(value: t("Logging…")) }
-        guard let dose else {
-            return TileStatus(value: t("Not given"), meta: missedYesterday ? t("Missed yesterday") : nil)
+    /// Where the length would read "0 min".
+    private func isJustNow(_ at: Date, now: Date) -> Bool { now.timeIntervalSince(at) < 30 }
+
+    /// "Given 12:10 by Ada". `givenLastNight` is yesterday's dose, while a night goes on past midnight.
+    func vitaminDStatus(
+        _ dose: VitaminDSummary?, pending: Bool = false, missedYesterday: Bool = false, givenLastNight: Date? = nil
+    ) -> String {
+        if pending { return t("Logging…") }
+        if let dose {
+            let at = Self.clockTime(dose.at)
+            guard let name = dose.loggedByName, !name.isEmpty else { return t("Given \(at)") }
+            return t("Given \(at) by \(name)")
         }
-        let at = Self.clockTime(dose.at)
-        guard let name = dose.loggedByName, !name.isEmpty else { return TileStatus(value: at) }
-        return TileStatus(value: name, meta: at)
+        if let givenLastNight { return t("Given yesterday \(Self.clockTime(givenLastNight))") }
+        return missedYesterday ? t("Not given yet today, missed yesterday") : t("Not given yet today")
     }
 
     // MARK: Status list
 
     /// Today's status block (SWF-57): one row per kind, what happened last and the day's total. A
-    /// past day keeps only the kinds with a total, without the "now" status.
+    /// past day keeps only the kinds with a total, by name.
     func statusRows(
         _ model: TodayViewModel, preferences: HouseholdPreferences?, isToday: Bool, now: Date,
         nightWindow: NightWindow, vitaminDLate: Bool = false, missedVitaminDYesterday: Bool = false,
-        vitaminDPending: Bool = false
+        vitaminDYesterday: Date? = nil, vitaminDPending: Bool = false
     ) -> [StatusRow] {
         // Past-day totals never tick: they are computed as of the fetch.
         let totals = TodayRules.buildDailyTotals(
@@ -540,74 +643,101 @@ nonisolated struct TodayFormat: Sendable {
             isToday
             ? RunningSessions(sleep: model.runningSleepStartedAt != nil, feed: model.activeBreastfeed != nil)
             : RunningSessions(sleep: false, feed: false)
+        let isTonight = isToday && model.day.isTonight
+        // The count, over what it adds up to or, during the night, what it counts from.
+        func total(_ count: String, _ sum: String?) -> TileStatus {
+            TileStatus(value: count, meta: isTonight ? t("since bedtime") : sum)
+        }
         return TodayRules.statusRowKinds(preferences, running: running, totalKinds: totalKinds, isToday: isToday).map {
             kind in
             switch kind {
             case .sleep:
                 // A past day's totals only: today's sleep is on the Sleep card (SWF-78).
                 return StatusRow(
-                    kind: kind,
-                    total: totalKinds.contains(.sleep)
-                        ? TileStatus(value: sleepTotal(minutes: totals.sleepMinutes), meta: sleepMeta(totals))
-                        : nil,
-                    icon: .sleep
-                )
+                    kind: kind, title: t("Sleep"),
+                    total: TileStatus(value: sleepTotal(minutes: totals.sleepMinutes), meta: sleepMeta(totals)),
+                    icon: .sleep)
             case .feed:
                 // A past day's feeds are the whole day's, in the breastfeed color as the summary had.
                 let breast = !isToday || model.activeBreastfeed != nil || model.lastFeed?.detail.kind == .breastfeed
+                let status =
+                    isToday ? feedStatus(active: model.activeBreastfeed, lastFeed: model.lastFeed, now: now) : nil
                 return StatusRow(
-                    kind: kind,
-                    status: isToday
-                        ? feedTile(active: model.activeBreastfeed, lastFeed: model.lastFeed, now: now) : nil,
-                    total: totalKinds.contains(.feed)
-                        ? TileStatus(value: feedTotal(totals), meta: feeds(totals.feedCount)) : nil,
-                    icon: breast ? .breastfeed : .bottle, running: running.feed
-                )
+                    kind: kind, title: status?.value ?? t("Feed"), detail: status?.meta,
+                    total: totalKinds.contains(.feed) ? total(feeds(totals.feedCount), feedTotal(totals)) : nil,
+                    icon: breast ? .breastfeed : .bottle, running: running.feed)
             case .diaper:
+                let status = isToday ? diaperStatus(model.lastDiaper, now: now) : nil
                 return StatusRow(
-                    kind: kind,
-                    status: isToday ? diaperTile(model.lastDiaper, now: now) : nil,
+                    kind: kind, title: status?.value ?? t("Diaper"), detail: status?.meta,
                     total: totalKinds.contains(.diapers)
-                        ? TileStatus(value: String(model.diaperCounts.total), meta: diaperBreakdown(model.diaperCounts))
-                        : nil,
-                    icon: .diaper
-                )
+                        ? total(changes(model.diaperCounts.total), diaperBreakdown(model.diaperCounts)) : nil,
+                    icon: .diaper)
             case .vitaminD:
+                // Before midnight the evening's dose is still today's.
+                let isPastMidnight = isTonight && AppTimeZone.appDateString(at: now) == model.day.date
                 return StatusRow(
-                    kind: kind,
-                    status: vitaminDTile(
-                        model.vitaminD, pending: vitaminDPending, missedYesterday: missedVitaminDYesterday),
-                    icon: .vitaminD, warning: model.vitaminD == nil && vitaminDLate
-                )
+                    kind: kind, title: t("Vitamin D"),
+                    detail: vitaminDStatus(
+                        model.vitaminD, pending: vitaminDPending, missedYesterday: missedVitaminDYesterday,
+                        givenLastNight: isPastMidnight ? vitaminDYesterday : nil),
+                    icon: .vitaminD, warning: model.vitaminD == nil && vitaminDLate)
             }
         }
     }
 
     // MARK: Sleep card
 
-    /// Running sleep: "Asleep" and its length; else "Awake" and the time since; else "Not yet".
-    func sleepCardHeader(runningSince: Date?, awakeSince: Date?, now: Date) -> SleepCardHeader {
-        if let runningSince { return header("moon.fill", t("Asleep"), since: runningSince, now: now) }
-        if let awakeSince { return header("sun.max.fill", t("Awake"), since: awakeSince, now: now) }
-        return SleepCardHeader(symbol: "moon.zzz", status: t("Not yet"))
+    /// The Sleep card's columns: awake, the next sleep and then the time awake; asleep, the time asleep and
+    /// then the usual wake time. Only the first of the two facts without a `track`, and none before the
+    /// first sleep. Never says a time has been missed.
+    func sleepColumns(runningSince: Date?, awakeSince: Date?, track: SleepTrack?, now: Date) -> [SleepColumn] {
+        if let runningSince {
+            let asleep = stretch(t("Asleep"), since: runningSince, now: now)
+            guard let track else { return [asleep] }
+            return [asleep, wakeColumn(t("Usually wakes"), track.point, now: now)]
+        }
+        guard let awakeSince else { return [] }
+        let awake = stretch(t("Awake"), since: awakeSince, now: now)
+        guard let track else { return [awake] }
+        switch track.target {
+        case .wake: return [wakeColumn(t("Morning wake"), track.point, now: now), awake]
+        case .nap: return [nextSleep(t("Next nap"), track), awake]
+        case .bedtime: return [nextSleep(t("Bedtime"), track), awake]
+        }
     }
 
-    private func header(_ symbol: String, _ status: String, since: Date, now: Date) -> SleepCardHeader {
-        SleepCardHeader(
-            symbol: symbol, status: status, elapsed: elapsedSince(since, now: now),
-            since: t("since \(Self.clockTime(since))"))
+    private func stretch(_ label: String, since: Date, now: Date) -> SleepColumn {
+        SleepColumn(
+            label: label, value: elapsedSince(since, now: now), detail: t("since \(Self.clockTime(since))"))
     }
 
-    /// Under the track, right: "Wake 07:10–08:10 · In 9h 23m".
-    func sleepTrackLabel(_ track: SleepTrack) -> String {
-        let target =
-            switch track.target {
-            case .wake: t("Wake")
-            case .nap: t("Next nap")
-            case .bedtime: t("Bedtime")
+    private func nextSleep(_ label: String, _ track: SleepTrack) -> SleepColumn {
+        let detail =
+            switch track.phase {
+            case .beforeWindow: inAbout(track.windowStart, now: track.now)
+            case .windowOpen: t("a good time now")
+            case .pastWindow: t("still a good time")
             }
-        return
-            "\(target) \(timeWindow(track.windowStart, track.windowEnd)) · \(windowStatus(track.windowStart, track.windowEnd, now: track.now))"
+        return SleepColumn(
+            label: label, value: timeWindow(track.windowStart, track.windowEnd), detail: detail, isNextSleep: true)
+    }
+
+    private func wakeColumn(_ label: String, _ at: Date, now: Date) -> SleepColumn {
+        SleepColumn(
+            label: label, value: Self.clockTime(at), detail: now < at ? inAbout(at, now: now) : t("any time now"))
+    }
+
+    /// "in about 35 min": to 5 minutes, since the prediction knows no better, and never below 5.
+    private func inAbout(_ at: Date, now: Date) -> String {
+        let minutes = max(5, (at.timeIntervalSince(now) / 300).rounded() * 5)
+        return t("in about \(duration(minutes * 60))")
+    }
+
+    /// The first day's hint; the second sentence only when naps are predicted.
+    func firstSleepHint(_ babyName: String, predictsNaps: Bool) -> String {
+        let start = t("Tap Sleep below when \(babyName) falls asleep.")
+        return predictsNaps ? "\(start) \(t("The next nap time then shows up here."))" : start
     }
 
     /// The bubble over a pressed section: "Slept 45 min" over "21:02–21:47".
@@ -990,15 +1120,6 @@ nonisolated struct TodayFormat: Sendable {
 
     /// The next nap or bedtime is well past and nothing was logged (SWF-59 D3): a fact, not a time.
     func noSleepSince(_ wake: Date) -> String { t("No sleep logged since \(Self.clockTime(wake))") }
-
-    /// Calm on purpose (spec D2): never "overdue", only where the window stands.
-    func windowStatus(_ start: Date, _ end: Date, now: Date) -> String {
-        // No-break spaces keep "Om 2 h 04 min" whole when the track label wraps (Swedish, large text).
-        if now < start {
-            return t("In \(duration(start.timeIntervalSince(now)))").replacingOccurrences(of: " ", with: "\u{00A0}")
-        }
-        return now <= end ? t("Window open") : t("Past typical window")
-    }
 
     /// One line on why the plan looks the way it does: the most specific reason present.
     func sleepReason(_ reasons: [SleepAdjustmentReason]) -> String {

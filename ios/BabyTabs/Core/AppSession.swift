@@ -440,6 +440,15 @@ final class AppSession {
         }
     }
 
+    /// Whether the baby has any timeline event, whatever its day.
+    func hasLoggedEvents(babyId: UUID) throws(FlowError) -> Bool {
+        do {
+            return try store.hasTimelineEvents(babyId: babyId)
+        } catch {
+            throw FlowError.general(error)
+        }
+    }
+
     /// The events that start on the calendar's `date`.
     func loadEvents(babyId: UUID, date: String) async throws(FlowError) -> [EventResponse] {
         do {

@@ -60,6 +60,21 @@ struct BabyDaySurfacesTests {
             return (stats ?? []).map { "\($0.label) \($0.value)" }
         }
 
+        func timeline(_ format: TodayFormat) throws -> [String] {
+            format.timelineRows(
+                try model(), now: clock.now, today: AppTimeZone.appDateString(at: clock.now),
+                predicted: today.sleepPrediction?.state, nightWindow: today.nightWindow
+            ).map(\.text)
+        }
+
+        func vitaminD(_ format: TodayFormat) throws -> String? {
+            format.statusRows(
+                try model(), preferences: today.preferences, isToday: today.followsToday, now: clock.now,
+                nightWindow: today.nightWindow, missedVitaminDYesterday: today.missedVitaminDYesterday,
+                vitaminDYesterday: today.vitaminDYesterday
+            ).first { $0.kind == .vitaminD }?.detail
+        }
+
         func label(_ format: TodayFormat) -> String {
             format.dayLabel(
                 today.selectedDate, current: today.currentDay,
@@ -169,15 +184,15 @@ struct BabyDaySurfacesTests {
         #expect(try env.card(sv) == ["I natt 11 h", "1 tupplur 1 h 15 min", "Sedan läggdags 12 h 15 min"])
         let events = try env.model().events
         #expect(events.map(\.at) == [nap.start, wholeNight.start])
-        #expect(events.map { en.eventDescription($0.detail) } == ["1h 15m", "11h"])
+        #expect(try env.timeline(en) == ["Nap, 1h 15m", "Night sleep, 11h"])
+        #expect(try env.timeline(sv) == ["Tupplur, 1 h 15 min", "Nattsömn, 11 h"])
     }
 
     @Test func tonightStartsWithBedtime() async throws {
         let first = SleepFixture.sleep("2026-11-19", "19:30", "24:30")
         let env = try Env(at: at("01:30"), sleeps: [first, SleepInterval(start: at("00:50"), end: nil)])
         await env.today.start()
-        let layout = TodayRules.toTodayScreenLayout(try env.model(), isToday: true)
-        #expect(layout.showTimeline && !layout.showEmptyCard && !layout.showEmptyDayLine)
+        #expect(try !env.model().events.isEmpty)
         env.clock.set(at("03:00"))
         await env.today.refresh()
         #expect(env.label(en) == "Tonight" && env.label(sv) == "I natt")
@@ -212,20 +227,22 @@ struct BabyDaySurfacesTests {
                 babyId: env.baby.id, pee: true, poop: false, size: .small, changedAt: at(time, "2026-11-19"))
         }
 
-        func feedAndDiapers() throws -> [String?] {
+        func feedAndDiapers() throws -> [String] {
             en.statusRows(
                 try env.model(), preferences: env.today.preferences, isToday: env.today.followsToday,
                 now: at("12:00"), nightWindow: .default
             )
-            .filter { $0.kind != .vitaminD && $0.kind != .sleep }.map(\.total?.value)
+            .filter { $0.kind != .vitaminD && $0.kind != .sleep }.map {
+                "\($0.total?.value ?? "") / \($0.total?.meta ?? "")"
+            }
         }
         await env.today.start()
-        #expect(try feedAndDiapers() == ["20 min", "2"])
+        #expect(try feedAndDiapers() == ["1 feed / 20 min", "2 changes / 2 pee, 0 poop"])
         #expect(try env.model().events.count == 4)
         let minutes = try await breastMinutes(env)
         #expect(minutes["2026-11-20"] == 20 && minutes["2026-11-19"] == 30)
         await env.today.showPreviousDay()
-        #expect(try feedAndDiapers() == ["30 min", "1"])
+        #expect(try feedAndDiapers() == ["1 feed / 30 min", "1 change / 1 pee, 0 poop"])
         #expect(try env.model().events.count == 2)
     }
 
@@ -253,6 +270,7 @@ struct BabyDaySurfacesTests {
         #expect(env.today.currentDay.date == "2026-11-21" && env.today.currentDay.isTonight)
         #expect(try env.model().vitaminD?.at == at("08:00"))
         #expect(!env.today.missedVitaminDYesterday)
+        #expect(try env.vitaminD(en) == "Given 08:00 by Alex")
         // Its row is on the day it was given.
         #expect(!(try env.model().events.contains { $0.detail.kind == .vitaminD }))
         await env.today.showPreviousDay()
@@ -266,12 +284,57 @@ struct BabyDaySurfacesTests {
         #expect(env.label(en) == "Tonight")
         #expect(try env.model().vitaminD == nil)
         #expect(!env.today.missedVitaminDYesterday)
+        // While the night goes on, yesterday's dose is still the latest news (SWF-174 AC11).
+        #expect(try env.vitaminD(en) == "Given yesterday 08:00")
+        #expect(try env.vitaminD(sv) == "Given igår 08:00")
+        env.clock.set(at("07:00", "2026-11-21"))
+        await env.today.toggleSleep()
+        #expect(env.label(en) == "Today, Nov 21")
+        #expect(try env.vitaminD(en) == "Not given yet today")
         // The 21st had a bottle and no dose, so on the 22nd it was missed.
         env.clock.set(at("12:00", "2026-11-21"))
         _ = try env.local.store.logBottle(babyId: env.baby.id, amountMl: 90)
         env.clock.set(at("12:00", "2026-11-22"))
         await env.today.refresh()
         #expect(env.today.missedVitaminDYesterday)
+    }
+
+    // MARK: SWF-174
+
+    /// AC18: the timeline's night and nap are the card's, also when a parent marked them by hand and while
+    /// the running sleep is what the prediction says it is.
+    @Test func rowsAreNightOrNapAsTheCardCounts() async throws {
+        let markedNap = SleepInterval(start: at("22:30", "2026-11-19"), end: at("23:30", "2026-11-19"), kind: .nap)
+        let markedNight = SleepInterval(start: at("19:00", "2026-11-19"), end: at("21:00", "2026-11-19"), kind: .night)
+        let env = try Env(
+            at: at("10:40"),
+            sleeps: SleepFixture.regularDays(before: "2026-11-19", count: 14) + [
+                markedNight, markedNap, SleepInterval(start: at("00:00"), end: at("07:00")),
+                SleepInterval(start: at("10:00"), end: nil),
+            ])
+        await env.today.start()
+        #expect(env.today.sleepPrediction?.state == .asleep)
+        #expect(try env.timeline(en) == ["Nap, 40 min so far", "Night sleep, 7h", "Nap, 1h", "Night sleep, 2h"])
+        #expect(try env.card(en) == ["Last night 9h", "2 naps 1h 40m", "Since bedtime 10h 40m"])
+
+        // Started before the window opens, yet night by the prediction.
+        let evening = try Env(
+            at: at("21:00"), sleeps: SleepFixture.regularDays(before: "2026-11-20", count: 14) + [nap])
+        try evening.add(SleepInterval(start: at("19:30"), end: nil))
+        await evening.today.start()
+        #expect(evening.today.sleepPrediction?.state == .nightSleep)
+        #expect(try evening.timeline(en) == ["Night sleep, 1h 30m so far"])
+        #expect(try evening.card(en).first == "Tonight 1h 30m")
+    }
+
+    /// AC21: an empty day after something was logged isn't a first day.
+    @Test func knowsWhetherAnythingWasEverLogged() async throws {
+        let env = try Env(at: at("12:00"))
+        await env.today.start()
+        #expect(try env.model().events.isEmpty && !env.today.hasLoggedEvents)
+        _ = try env.local.store.logBottle(babyId: env.baby.id, amountMl: 90, fedAt: at("12:00", "2026-11-10"))
+        await env.today.refresh()
+        #expect(try env.model().events.isEmpty && env.today.hasLoggedEvents)
     }
 
     // MARK: AC9
