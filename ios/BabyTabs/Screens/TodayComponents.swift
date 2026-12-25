@@ -86,7 +86,7 @@ private struct StatusListRow: View {
             .accessibilityIdentifier("status-\(row.kind)")
             .accessibilityHint(row.warning ? Text("Still not given this afternoon.") : Text(verbatim: ""))
             .padding(.horizontal, 12)
-            .padding(.vertical, 7)
+            .padding(.vertical, 5)
             .frame(maxWidth: .infinity, alignment: .leading)
             .background(row.running ? palette.runningFill(row.icon) : row.warning ? palette.warningBg : .clear)
     }
