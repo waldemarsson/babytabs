@@ -58,4 +58,42 @@ private func weight(_ measuredOn: String, _ grams: Int) -> Weight {
         #expect(WeightRules.grams("0") == nil)
         #expect(WeightRules.grams("00") == nil)
     }
+
+    @Test func aDateOutsideThisYearHasItsYear() {
+        #expect(ChartDate.short("2026-07-01", today: "2026-12-05", language: "en") == "Jul 1")
+        #expect(ChartDate.short("2026-07-01", today: "2027-01-02", language: "en") == "Jul 1, 2026")
+        #expect(ChartDate.short("2026-07-01", today: "2027-01-02", language: "sv") == "1 juli 2026")
+    }
+
+    // MARK: The latest change
+
+    @Test func changeIsTheLatestAgainstTheOneBefore() throws {
+        let up = try #require(
+            WeightChange([weight("2026-10-14", 3800), weight("2026-11-11", 4650), weight("2026-12-02", 5200)]))
+        #expect(up.deltaGrams == 550 && up.days == 21 && up.weeks == 3)
+        #expect(up.gramsPerWeek == 180)
+        let down = try #require(WeightChange([weight("2026-07-01", 3800), weight("2026-07-06", 3720)]))
+        #expect(down.deltaGrams == -80 && down.days == 5 && down.weeks == nil && down.gramsPerWeek == nil)
+        let same = try #require(WeightChange([weight("2026-07-01", 3800), weight("2026-07-22", 3800)]))
+        #expect(same.deltaGrams == 0 && same.weeks == 3 && same.gramsPerWeek == nil)
+    }
+
+    /// Whole weeks and a rate from 14 days on, the rate from the exact days.
+    @Test func weeksStartAtFourteenDays() throws {
+        let days13 = try #require(WeightChange([weight("2026-07-01", 3800), weight("2026-07-14", 4060)]))
+        #expect(days13.days == 13 && days13.weeks == nil && days13.gramsPerWeek == nil)
+        let days14 = try #require(WeightChange([weight("2026-07-01", 3800), weight("2026-07-15", 4060)]))
+        #expect(days14.weeks == 2 && days14.gramsPerWeek == 130)
+        // 20 days: "2 weeks", but 260 g over 20 days is 91 g a week, not 130.
+        let days20 = try #require(WeightChange([weight("2026-07-01", 3800), weight("2026-07-21", 4060)]))
+        #expect(days20.weeks == 2 && days20.gramsPerWeek == 90)
+        // 10 g in 4 weeks rounds to nothing a week.
+        #expect(WeightChange([weight("2026-07-01", 3800), weight("2026-07-29", 3810)])?.gramsPerWeek == nil)
+    }
+
+    @Test func noChangeForASingleWeightOrTwoOnOneDate() {
+        #expect(WeightChange([]) == nil)
+        #expect(WeightChange([weight("2026-07-01", 3800)]) == nil)
+        #expect(WeightChange([weight("2026-07-01", 3800), weight("2026-07-01", 3900)]) == nil)
+    }
 }

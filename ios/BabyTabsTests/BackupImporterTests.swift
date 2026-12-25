@@ -91,7 +91,8 @@ struct BackupImportRoundTripTests {
         let sleep = try store.sleepHistory(babyId: juniper, endDate: "2026-12-07", days: .seven, rule: rule)
         #expect(sleep.map(\.date) == (1...7).map { String(format: "2026-12-%02d", $0) })
         #expect(sleep.map(\.totalMinutes) == [405, 585, 585, 585, 585, 585, 585])
-        let breast = try store.breastfeedingHistory(babyId: juniper, endDate: "2026-12-07", days: .ninety, rule: rule)
+        let feeds = try store.finishedBreastfeeds(babyId: juniper, since: "2026-09-01")
+        let breast = BreastfeedingStats(feeds: feeds, rule: rule, days: 90).days
         #expect(breast.filter { $0.totalMinutes > 0 }.map(\.totalMinutes) == Array(repeating: 23, count: 7))
         let month = try store.sleepHistory(babyId: juniper, endDate: "2026-12-07", days: .thirty, rule: rule)
         #expect(month.reduce(0) { $0 + $1.totalMinutes } == sleep.reduce(0) { $0 + $1.totalMinutes })

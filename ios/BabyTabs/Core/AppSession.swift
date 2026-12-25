@@ -640,11 +640,11 @@ final class AppSession {
         }
     }
 
-    func breastfeedingHistory(babyId: UUID, endDate: String, days: HistoryDays, rule: BabyDays) async throws(FlowError)
-        -> [DailyDuration]
-    {
+    /// The finished breastfeeds of the baby's last `days` days, for Trends.
+    func finishedBreastfeeds(babyId: UUID, days: Int, now: Date) async throws(FlowError) -> [FinishedBreastfeed] {
         do {
-            return try store.breastfeedingHistory(babyId: babyId, endDate: endDate, days: days, rule: rule)
+            let since = try AppTimeZone.addDays(-days, to: AppTimeZone.appDateString(at: now))
+            return try store.finishedBreastfeeds(babyId: babyId, since: since)
         } catch {
             throw FlowError.general(error)
         }

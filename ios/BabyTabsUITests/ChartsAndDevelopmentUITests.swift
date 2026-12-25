@@ -1,14 +1,33 @@
 import XCTest
 
-/// R7: weight rows edit and delete on Trends, and the Sleep and Breastfeeding charts render;
+/// R7: Trends opens on Sleep, a pattern row shows its details, Breastfeeding renders, and weight rows
+/// edit and delete;
 /// R10: the Development screen's leap action changes the leap's status.
 @MainActor
 final class ChartsAndDevelopmentUITests: LocalUITestCase {
     func testWeightEditDeleteHistoryTabsAndLeapMark() {
-        let app = launch(locale: "en", mode: .seedSample)
+        let app = launch(
+            locale: "en", mode: .seedSample, extraArguments: ["-babytabs-now", "2026-12-09T14:30:00+01:00"])
         waitForHome(app, baby: "Freja")
 
+        // Trends opens on Sleep, at 14 days; Breastfeeding has its own range.
         app.buttons["trendsButton"].tap()
+        let pattern = app.descendants(matching: .any)["sleepPatternChart"]
+        XCTAssertTrue(pattern.waitForExistence(timeout: 10), "R7: Trends didn't open on Sleep")
+        XCTAssertTrue(app.buttons["range-14"].isSelected, "R7: Sleep didn't start at 14 days")
+        app.buttons["range-90"].tap()
+        // The latest row, at the bottom of the plot: today, with its nap.
+        pattern.coordinate(withNormalizedOffset: CGVector(dx: 0.6, dy: 0.93)).tap()
+        let detail = app.staticTexts["patternDetail"]
+        expectation(for: NSPredicate(format: "label CONTAINS %@", "1 nap"), evaluatedWith: detail)
+        waitForExpectations(timeout: 10)
+        selectTrendsTab(app, 1)
+        XCTAssertTrue(
+            app.descendants(matching: .any)["historyChart"].waitForExistence(timeout: 10), "R7: no breastfeeding chart")
+        XCTAssertTrue(app.buttons["range-14"].isSelected, "R7: Breastfeeding shares Sleep's range")
+
+        // Weight is last.
+        selectTrendsTab(app, 2)
         let weightRows = app.buttons.matching(identifier: "weightRow")
         XCTAssertTrue(weightRows.firstMatch.waitForExistence(timeout: 10), "R7: no weight list")
         XCTAssertEqual(weightRows.count, 3)
@@ -41,13 +60,6 @@ final class ChartsAndDevelopmentUITests: LocalUITestCase {
         expectation(for: NSPredicate(format: "count == 2"), evaluatedWith: weightRows)
         waitForExpectations(timeout: 10)
 
-        // Sleep and Breastfeeding tabs.
-        app.segmentedControls["chartsTabs"].buttons.element(boundBy: 1).tap()
-        XCTAssertTrue(
-            app.descendants(matching: .any)["historyChart"].waitForExistence(timeout: 10), "R7: no sleep chart")
-        app.segmentedControls["chartsTabs"].buttons.element(boundBy: 2).tap()
-        XCTAssertTrue(
-            app.descendants(matching: .any)["historyChart"].waitForExistence(timeout: 10), "R7: no breastfeeding chart")
         goBack(app)
 
         // R10: Development → leap 2's action moves its status on.

@@ -128,6 +128,11 @@ class LocalUITestCase: XCTestCase {
         XCTAssertEqual(babyName.label, baby)
     }
 
+    /// Trends' pages in order: 0 Sleep, 1 Breastfeeding, 2 Weight.
+    func selectTrendsTab(_ app: XCUIApplication, _ index: Int) {
+        app.segmentedControls["chartsTabs"].buttons.element(boundBy: index).tap()
+    }
+
     func openSettings(_ app: XCUIApplication) {
         let accountButton = app.buttons["accountButton"]
         XCTAssertTrue(accountButton.waitForExistence(timeout: 10))

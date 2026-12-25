@@ -13,7 +13,7 @@ releases, the two-iPhone QA checklist, backup import, and troubleshooting, see
 | Target / package | Location | Responsibility |
 |---|---|---|
 | `BabyTabs` | `ios/BabyTabs/` | SwiftUI app (`com.narvallabs.babytabs`): screens, `LocalStore`, CloudKit sync/sharing, reminders, sound player, baby monitor (§ 4), Live Activity controller, String Catalog (`Localizable.xcstrings`), and themes (`Theme/`, including Ultra-Dim Night Mode `\.palette`). |
-| `BabyTabsCore` | `ios/Packages/BabyTabsCore/` | Foundation-only Swift package (plus CryptoKit for `MonitorKey`) with no Simulator dependency (`swift test` on macOS): domain value types, validation and edit rules, `AppTimeZone`, `BabyDays` (§ 3), `LeapSchedule`, `DevelopmentNotes`, `DailyDurationChartScale`, `WeightChartScale`, `BreastfeedSegments`, `BreastRecommendation`, `NightSleepRule`, `SleepPredictionEngine`, `ReminderPlanner`, `NoiseGenerator`, the baby monitor rules (`MonitorSoundTrigger`, `MonitorSensitivity`, `MonitorMessage`, `MonitorMessageError`, `MonitorStationStatus`, `MonitorBattery`, `MonitorSession`, `MonitorBatteryWarning`, `MonitorKey`, `MonitorAudioOutbox`, `MonitorAlarmTone`), `BackupDocument`, and `TodayViewModel`. |
+| `BabyTabsCore` | `ios/Packages/BabyTabsCore/` | Foundation-only Swift package (plus CryptoKit for `MonitorKey`) with no Simulator dependency (`swift test` on macOS): domain value types, validation and edit rules, `AppTimeZone`, `BabyDays` (§ 3), `LeapSchedule`, `DevelopmentNotes`, `DailyDurationChartScale`, `WeightChartScale`, `SleepPatternStats`, `BreastfeedingStats`, `BreastfeedSegments`, `BreastRecommendation`, `NightSleepRule`, `SleepPredictionEngine`, `ReminderPlanner`, `NoiseGenerator`, the baby monitor rules (`MonitorSoundTrigger`, `MonitorSensitivity`, `MonitorMessage`, `MonitorMessageError`, `MonitorStationStatus`, `MonitorBattery`, `MonitorSession`, `MonitorBatteryWarning`, `MonitorKey`, `MonitorAudioOutbox`, `MonitorAlarmTone`), `BackupDocument`, and `TodayViewModel`. |
 | `BabyTabsWidgets` | `ios/BabyTabsWidgets/` | Widget extension (`com.narvallabs.babytabs.widgets`): sleep Live Activity, Dynamic Island, and Watch Smart Stack UI. |
 | `LiveActivityShared` | `ios/LiveActivityShared/` | Shared between the app and widget extension: `AppGroup`, `SleepActivityAttributes`, and `StopSleepLiveActivityIntent`. |
 | `BabyTabsTests` | `ios/BabyTabsTests/` | Unit tests needing the app host (SwiftData, `LocalStore`, CloudKit mapper/conflict/sync/sharing, String Catalog formatters, theme tokens, `StorePerformanceTests`, backup import). |
@@ -73,8 +73,14 @@ releases, the two-iPhone QA checklist, backup import, and troubleshooting, see
     opens. During the evening the current day has tomorrow's date, and Trends still ends on the
     calendar's.
   - Vitamin D stays on the calendar day (dose given, late, missed yesterday), and the Sleep plan strip
-    and Trends' pattern rows are still drawn 00–24.
-  - Trends leaves out running and soft-deleted sleeps, and averages only finished days.
+    is still drawn 00–24.
+  - Trends' pattern has a row per baby day, on one shared axis from the earliest bedtime
+    (`SleepPatternStats.axis`), so a night is never split.
+  - Trends leaves out running and soft-deleted sleeps and running feeds, and averages only finished
+    days: nights over the days with a night logged (a day with naps only had its night forgotten), naps
+    over every day with sleep, feeds over the days with a feed. Total is the night and nap averages added up.
+  - Trends' sentences compare the range with as many days before it (`PeriodChange`), and only when both
+    have a night (or a feed) logged on at least half their days.
 - **One active sleep per baby.** `LocalStore.startSleep` rejects starting another sleep while any
   non-deleted sleep for that baby has `endTime == nil`. Completed manual sleeps reject durations
   over 24 hours, future end times, and overlaps with another sleep.

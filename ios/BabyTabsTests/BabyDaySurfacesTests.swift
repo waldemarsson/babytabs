@@ -105,11 +105,8 @@ struct BabyDaySurfacesTests {
             let clock = env.clock.now
             let charts = ChartsModel(
                 session: env.local.session, babyId: env.baby.id, birthDate: env.baby.birthDate, clock: { clock })
-            await charts.loadHistory(.sleep)
-            guard case .ready(let stats) = charts.sleepStats(.totals) else {
-                throw TestFailure(message: "\(charts.sleepStats(.totals))")
-            }
-            return stats
+            await charts.load(.sleep)
+            return try #require(charts.sleep.stats)
         }
         let detail = "Nov 20 · 11h 41m · 10h\u{00A0}26m night · 1 nap 1h\u{00A0}15m"
         let stats = try await trends()
@@ -234,10 +231,8 @@ struct BabyDaySurfacesTests {
         let now = env.clock.now
         let charts = ChartsModel(
             session: env.local.session, babyId: env.baby.id, birthDate: env.baby.birthDate, clock: { now })
-        await charts.loadHistory(.breastfeeding)
-        guard case .ready(let days) = charts.history(.breastfeeding) else {
-            throw TestFailure(message: "\(charts.history(.breastfeeding))")
-        }
+        await charts.load(.breastfeeding)
+        let days = try #require(charts.breastfeeding.stats).days
         return Dictionary(uniqueKeysWithValues: days.map { ($0.date, $0.totalMinutes) })
     }
 

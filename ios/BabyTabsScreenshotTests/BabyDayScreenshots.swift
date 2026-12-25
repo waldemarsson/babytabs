@@ -29,7 +29,6 @@ final class BabyDayScreenshots: LocalUITestCase {
             shot(app, "ac13-sleep-plan-\(locale)")
             dismissSheet(app)
             app.buttons["trendsButton"].tap()
-            app.segmentedControls["chartsTabs"].buttons.element(boundBy: 1).tap()
             XCTAssertTrue(
                 app.descendants(matching: .any)["sleepPatternChart"].waitForExistence(timeout: 10), "no pattern chart")
             scrollTo(app.staticTexts["sleepTodaySoFar"], in: app)

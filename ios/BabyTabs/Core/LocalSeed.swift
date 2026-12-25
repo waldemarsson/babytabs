@@ -9,7 +9,7 @@ enum LocalSeed {
     static let seedSampleArg = "-babytabs-seed-sample"
     static let seedEmptyBabyArg = "-babytabs-seed-empty-baby"
     /// `-babytabs-seed-sleep-history <awake|awakeRecent|asleep|asleepRecent|bothAsleepRecent|pastWindow|evening|nightWaking|splitNight|unloggedNight|twoBabies|pattern>`:
-    /// three weeks of regular sleep (`pattern`: five irregular ones) plus today's logs for one
+    /// three weeks of regular sleep (`pattern`: 100 irregular days, with breastfeeds) plus today's logs for one
     /// nap-prediction state. Pair with `-babytabs-now`; `asleepRecent` (a sleep started 18 minutes
     /// before now) and `awakeRecent` (a nap ending 100 minutes before now) run on the real clock,
     /// which Live Activities and SpringBoard widgets use (SWF-73, SWF-75).
@@ -102,14 +102,14 @@ enum LocalSeed {
                 ))
         }
         let naps = [(9 * 60, 10 * 60 + 15), (12 * 60 + 45, 14 * 60), (16 * 60 + 30, 17 * 60)]
-        // pattern (Sleep charts, SWF-70): five weeks, bedtimes that drift, nights split by one or two
-        // logged wakings, and nothing at all on the day 9 days back.
+        // pattern (Trends): 100 days, bedtimes that drift and are 20 minutes earlier the last two weeks,
+        // nights split by one or two logged wakings, and no sleep at all on the day 9 days back.
         let pattern = scenario == "pattern"
-        for offset in stride(from: pattern ? 35 : 21, through: 1, by: -1) {
+        for offset in stride(from: pattern ? 100 : 21, through: 1, by: -1) {
             if pattern && offset == 9 { continue }
             guard let day = try? AppTimeZone.addDays(-offset, to: today),
                 let next = try? AppTimeZone.addDays(1, to: day),
-                let bed = at(day, 19 * 60 + 30 + (pattern ? offset * 17 % 50 - 25 : 0)),
+                let bed = at(day, 19 * 60 + 30 + (pattern ? offset * 17 % 50 - (offset > 14 ? 25 : 45) : 0)),
                 // nightWaking: last night's sleep ended at 02:00 (run it with a clock after that).
                 // splitNight: it ended at 00:30, and the baby sleeps again since 00:50.
                 let wake = at(
@@ -134,6 +134,31 @@ enum LocalSeed {
                         babyId: baby.id, type: LocalEventType.sleep.rawValue, startTime: start, endTime: end,
                         createdAt: start, updatedAt: end, loggedByName: "Alex", dataJSON: "{}"
                     ))
+            }
+        }
+        if pattern {
+            // Six feeds a day with a pause between the sides, 2 minutes shorter each the last two weeks.
+            for offset in 0...100 {
+                guard let day = try? AppTimeZone.addDays(-offset, to: today) else { continue }
+                for (index, minute) in [7 * 60, 10 * 60 + 30, 12 * 60 + 15, 14 * 60 + 15, 17 * 60 + 20, 19 * 60]
+                    .enumerated()
+                {
+                    guard let start = at(day, minute), start.addingTimeInterval(30 * 60) < now else { continue }
+                    let first = 10 + (offset + index) % 4 + (offset > 14 ? 2 : 0)
+                    let pause = start.addingTimeInterval(Double(first) * 60)
+                    let end = pause.addingTimeInterval(Double(3 + 5 + (offset * 3 + index) % 4) * 60)
+                    let segments = [
+                        BreastSegment(side: index % 2 == 0 ? .left : .right, startedAt: start, endedAt: pause),
+                        BreastSegment(
+                            side: index % 2 == 0 ? .right : .left, startedAt: pause.addingTimeInterval(3 * 60),
+                            endedAt: end),
+                    ]
+                    store.context.insert(
+                        StoredEvent(
+                            babyId: baby.id, type: LocalEventType.breast.rawValue, startTime: start, endTime: end,
+                            createdAt: start, updatedAt: end, loggedByName: "Alex",
+                            dataJSON: LocalEventJSON.encode(BreastFeedPayload(segments: segments))))
+                }
             }
         }
         switch scenario {

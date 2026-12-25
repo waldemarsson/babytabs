@@ -34,7 +34,7 @@ public struct BabyDays: Sendable {
     public let now: Date
     private let predicted: SleepPredictionState?
     private let waitsForBedtime: Bool
-    private let window: NightWindow
+    let window: NightWindow
     let zone: TimeZone
     /// The first night sleep's start, by the evening its night opens on.
     private let bedtimes: [Int: Date]
