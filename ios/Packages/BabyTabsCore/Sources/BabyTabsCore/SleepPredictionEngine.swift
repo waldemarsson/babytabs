@@ -81,8 +81,8 @@ public struct SleepPrediction: Sendable, Equatable {
     /// `pastWindowGrace` ago and no sleep was logged since this wake (SWF-59).
     public var noSleepSince: Date? = nil
     /// The earliest moment after `generatedAt` at which predicting again with no new logs gives a
-    /// different answer (a window passing its grace, a later window ending, the night window's
-    /// start or end, the 24 h staleness). Today re-runs the engine once `now` passes it.
+    /// different answer (a window opening before the mark its start rounds up to, one passing its
+    /// grace, a later window ending, the night window's start or end, the 24 h staleness). Today re-runs the engine once `now` passes it.
     public var recomputeAt: Date? = nil
     /// Naps for today's day: logged since the morning wake (a running nap included) plus the
     /// predicted ones; `nil` at night and with insufficient data.
@@ -222,8 +222,19 @@ public enum SleepPredictionEngine {
     static let pastWindowGrace: TimeInterval = 60 * 60
 
     /// `zone` sets the clock the circadian windows, the night rule and the age's "today" use;
-    /// `nightWindow` is the baby's night (SWF-114).
+    /// `nightWindow` is the baby's night (SWF-114). Every predicted time is on a 5-minute mark.
     public static func predict(
+        birthDate: String, dueDate: String?, sleeps: [SleepInterval], now: Date, zone: TimeZone = AppTimeZone.current,
+        overrides: SleepPlanOverrides = .auto, nightWindow: NightWindow = .default
+    ) -> SleepPrediction {
+        predictExact(
+            birthDate: birthDate, dueDate: dueDate, sleeps: sleeps, now: now, zone: zone, overrides: overrides,
+            nightWindow: nightWindow
+        ).onFiveMinutes()
+    }
+
+    /// `predict` before rounding, for the back-test.
+    static func predictExact(
         birthDate: String, dueDate: String?, sleeps: [SleepInterval], now: Date, zone: TimeZone = AppTimeZone.current,
         overrides: SleepPlanOverrides = .auto, nightWindow: NightWindow = .default
     ) -> SleepPrediction {

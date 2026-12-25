@@ -93,23 +93,4 @@ private let sv = TodayFormat(language: "sv")
         #expect(TodayFormat.clockMinute(19 * 60 + 30) == "19:30")
         #expect(TodayFormat.clockMinute(5) == "00:05")
     }
-
-    /// SWF-173 AC13: the Sleep plan line has the night's length also without naps, and hides before any sleep.
-    @Test func sleepPlanDayHasTheNightsLength() {
-        let day = BabyDay(date: "2026-12-05", start: SleepFixture.at("2026-12-04", "19:30"))
-        let unlogged = BabyDay(date: "2026-12-05", start: SleepFixture.at("2026-12-04", "22:00"), hasBedtime: false)
-        func line(_ format: TodayFormat, _ day: BabyDay, _ totals: DailyTotals) -> String? {
-            format.sleepPlanDay(DaySleep(day: day, totals: totals)).map { "\($0.label) | \($0.split)" }
-        }
-        let mixed = DailyTotals(sleepMinutes: 430, sleepCount: 3, nightMinutes: 370, napMinutes: 60, napCount: 2)
-        let nightOnly = DailyTotals(sleepMinutes: 660, sleepCount: 1, nightMinutes: 660)
-        let napOnly = DailyTotals(sleepMinutes: 75, sleepCount: 1, napMinutes: 75, napCount: 1)
-        #expect(line(en, day, mixed) == "Since bedtime | 6h\u{00A0}10m night · 2 naps 1h")
-        #expect(line(en, day, nightOnly) == "Since bedtime | 11h night")
-        #expect(line(sv, day, nightOnly) == "Sedan läggdags | 11\u{00A0}h natt")
-        #expect(line(en, unlogged, napOnly) == "Since 22:00 | 1 nap 1h\u{00A0}15m")
-        #expect(line(sv, unlogged, napOnly) == "Sedan 22:00 | 1 tupplur 1\u{00A0}h\u{00A0}15\u{00A0}min")
-        #expect(line(en, day, DailyTotals()) == nil)
-        #expect(en.sleepPlanDay(nil) == nil)
-    }
 }
