@@ -231,26 +231,6 @@ struct AppTimeZoneIdTests {
 }
 
 struct AppTimeZoneSplitTests {
-    @Test func overlapWithDayHandlesSpringForward23HourDay() throws {
-        // 2026-03-29 in Stockholm is 23 hours: 2026-03-28T23:00:00Z .. 2026-03-29T22:00:00Z
-        let overlap = try AppTimeZone.overlapWithDay(
-            "2026-03-29",
-            start: instant("2026-03-28T22:00:00Z"),
-            end: instant("2026-03-30T00:00:00Z")
-        )
-        #expect(overlap == 23 * 3600)
-    }
-
-    @Test func overlapWithDayHandlesFallBack25HourDay() throws {
-        // 2026-10-25 in Stockholm is 25 hours: 2026-10-24T22:00:00Z .. 2026-10-25T23:00:00Z
-        let overlap = try AppTimeZone.overlapWithDay(
-            "2026-10-25",
-            start: instant("2026-10-24T20:00:00Z"),
-            end: instant("2026-10-26T00:00:00Z")
-        )
-        #expect(overlap == 25 * 3600)
-    }
-
     @Test func splitByDaySplitsOvernightAcrossDSTBoundaries() throws {
         // Spring forward: 2026-03-28 23:30 CET (22:30Z) to 2026-03-29 03:30 CEST (01:30Z) = 3 hours total:
         // 30m on 2026-03-28 (22:30Z..23:00Z) and 150m on 2026-03-29 (23:00Z..01:30Z)

@@ -148,7 +148,7 @@ struct SleepWidgetTests {
         #expect(dates.contains { abs($0.timeIntervalSince(nextNap.windowEnd.addingTimeInterval(1))) < 0.5 })
     }
 
-    @Test func asleepNapUpdatesTodayTotalAndFlipsToNightAt2200() {
+    @Test func aRunningSleepTicksOnThroughMidnightAndFlipsToNightAt2200() {
         let activeId = UUID(uuidString: "00000000-0000-0000-0000-0000000000aa")!
         let sleeps =
             SleepFixture.regularDays(before: Self.day, count: 14) + [
@@ -169,14 +169,13 @@ struct SleepWidgetTests {
         let snaps = Self.snapshots(from: entries)
         #expect(entries.count <= SleepWidgetTimelineBuilder.maxEntries)
 
-        // Running sleep starts as active nap or night depending on prediction, and ticks upward
-        // before midnight, then resets to only post-midnight minutes on the new day.
+        // The running sleep ticks upward, through midnight too (SWF-173).
         let nextDay = try! AppTimeZone.addDays(1, to: Self.day)
         let midnight = SleepFixture.at(nextDay, "00:00")
         let first = snaps.first!
         #expect(first.stopEventId == activeId)
         let beforeMidnight = snaps.last { $0.date < midnight }!
-        #expect(beforeMidnight.todaySleepMinutes > first.todaySleepMinutes)
+        #expect(beforeMidnight.daySleepMinutes > first.daySleepMinutes)
 
         // After 22:00:01 the unmarked running sleep must be night sleep.
         let afterTen = snaps.first { $0.date >= SleepFixture.at(Self.day, "22:00").addingTimeInterval(1) }!
@@ -186,12 +185,46 @@ struct SleepWidgetTests {
             Issue.record("Expected asleep status after 22:00, got \(afterTen.status)")
         }
 
-        // Midnight is included and resets today's total to only post-midnight minutes.
-        let atMidnight = snaps.first { abs($0.date.timeIntervalSince(midnight)) < 0.5 }
-        #expect(atMidnight != nil)
-        #expect(atMidnight?.todaySleepMinutes == 0)
-        let afterMidnight = snaps.last { $0.date >= midnight.addingTimeInterval(5 * 60) }!
-        #expect(afterMidnight.todaySleepMinutes == Int((afterMidnight.date.timeIntervalSince(midnight) / 60).rounded()))
+        // Midnight changes nothing: still tonight, counted from 21:40.
+        let afterMidnight = snaps.last!
+        #expect(afterMidnight.date > midnight && afterMidnight.day.isTonight)
+        #expect(afterMidnight.day.date == nextDay && afterMidnight.day.start == SleepFixture.at(Self.day, "21:40"))
+        let slept = afterMidnight.date.timeIntervalSince(SleepFixture.at(Self.day, "21:40"))
+        #expect(afterMidnight.daySleepMinutes == Int((slept / 60).rounded()))
+    }
+
+    /// AC10: without the prediction, the running nap starts the new day just past 22:00.
+    @Test func theDayChangesWhenARunningNapBecomesNight() {
+        let baby = Self.babyInput(
+            sleeps: [
+                SleepFixture.sleep("2026-12-10", "19:30", "30:30"), SleepFixture.sleep(Self.day, "09:00", "10:15"),
+                SleepFixture.sleep(Self.day, "21:40", nil),
+            ], activeSleepEventId: UUID())
+        let snaps = Self.snapshots(
+            from: SleepWidgetTimelineBuilder.buildTimeline(
+                tracksSleep: true, babies: [baby], configuredBabyId: nil, selectedBabyId: nil,
+                showsNapPrediction: false, now: SleepFixture.at(Self.day, "21:50"), zone: Self.stockholm))
+        let opens = SleepFixture.at(Self.day, "22:00")
+        let before = snaps.last { $0.date < opens }!
+        #expect(!before.day.isTonight && before.day.date == Self.day)
+        #expect(before.daySleepMinutes == 660 + 75 + 19)
+        let after = snaps.first { $0.date > opens }!
+        #expect(after.date.timeIntervalSince(opens) <= 1)
+        #expect(after.day.isTonight && after.day.date == "2026-12-12" && after.daySleepMinutes == 20)
+    }
+
+    /// AC10 and 14: awake at the window's end, tonight becomes today, with the whole night in it.
+    @Test func tonightBecomesTodayAtTheWindowEnd() {
+        let baby = Self.babyInput(sleeps: [SleepFixture.sleep("2026-12-10", "19:30", "28:30")])
+        let snaps = Self.snapshots(
+            from: SleepWidgetTimelineBuilder.buildTimeline(
+                tracksSleep: true, babies: [baby], configuredBabyId: nil, selectedBabyId: nil,
+                showsNapPrediction: false, now: SleepFixture.at(Self.day, "05:10"), zone: Self.stockholm))
+        let ends = SleepFixture.at(Self.day, "06:00")
+        #expect(snaps.last { $0.date < ends }?.day.isTonight == true)
+        let after = snaps.first { $0.date > ends }!
+        #expect(after.date.timeIntervalSince(ends) <= 1 && !after.day.isTonight)
+        #expect(after.day.date == Self.day && after.daySleepMinutes == 540)
     }
 
     @Test func nightWakingTransitionsAtTheWindowEnd() {
@@ -274,7 +307,7 @@ struct SleepWidgetTests {
         #expect(snap.phase == nil)
         #expect(snap.track == nil)
         #expect(snap.noSleepSince == nil)
-        #expect(snap.todaySleepMinutes > 0)
+        #expect(snap.daySleepMinutes > 0)
         if case .awake(let since, _) = snap.status {
             #expect(since == SleepFixture.at(Self.day, "10:15"))
         } else {
@@ -302,11 +335,10 @@ struct SleepWidgetTests {
         )
         let nySnap = Self.snapshots(from: nyEntries).first!
         #expect(nySnap.timeZone == Self.newYork)
-        let nextDay = try! AppTimeZone.addDays(1, to: Self.day)
-        let nyMidnight = SleepFixture.at(nextDay, "00:00", in: Self.newYork)
-        #expect(nyEntries.contains { abs($0.date.timeIntervalSince(nyMidnight)) < 0.5 })
+        // Still up at 23:00 in New York, so the day goes on there.
+        #expect(nySnap.day.date == Self.day && nySnap.day.end == nil)
 
-        // Stockholm is 6 hours ahead (05:00 next day), so midnight is NOT in the next 3 hours there.
+        // Stockholm is 6 hours ahead: 05:00 the next day, and its window ends at 06:00.
         let sthlmEntries = SleepWidgetTimelineBuilder.buildTimeline(
             tracksSleep: true,
             babies: [baby],
@@ -318,6 +350,8 @@ struct SleepWidgetTests {
         )
         let sthlmSnap = Self.snapshots(from: sthlmEntries).first!
         #expect(sthlmSnap.timeZone == Self.stockholm)
+        let ends = SleepFixture.at(try! AppTimeZone.addDays(1, to: Self.day), "06:00")
+        #expect(sthlmEntries.contains { abs($0.date.timeIntervalSince(ends) - 1) < 0.5 })
     }
 
     @Test func timelineWithNoSleepLoggedIsNotYet() {
@@ -335,6 +369,6 @@ struct SleepWidgetTests {
         let snap = Self.snapshots(from: entries).first!
         #expect(snap.status == .notYet)
         #expect(snap.window == nil)
-        #expect(snap.todaySleepMinutes == 0)
+        #expect(snap.daySleepMinutes == 0)
     }
 }

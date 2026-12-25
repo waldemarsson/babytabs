@@ -2,7 +2,7 @@ import Foundation
 
 /// What the running sleep is, as the Live Activity names it (SWF-73).
 public enum SleepLiveActivityKind: Sendable, Equatable {
-    /// `ordinal`: today's daytime naps up to and including this one, 1-based.
+    /// `ordinal`: the current day's naps up to and including this one, 1-based.
     case nap(ordinal: Int)
     case night
 }
@@ -95,22 +95,18 @@ public enum SleepLiveActivityPlanner {
                     ? .night
                     : .nap(
                         ordinal: napOrdinal(
-                            baby.sleeps, running: running.startedAt, now: now, window: baby.nightWindow, zone: zone)),
+                            BabyDays(
+                                sleeps: baby.sleeps, now: now, predicted: baby.prediction?.state,
+                                window: baby.nightWindow, zone: zone), running: running.startedAt)),
                 expectedWake: wake, multipleBabies: babies.count > 1)
         }
     }
 
-    /// Naps on the running sleep's app day that started no later than it, itself included.
-    static func napOrdinal(
-        _ sleeps: [SleepInterval], running: Date, now: Date, window: NightWindow = .default, zone: TimeZone
-    ) -> Int {
-        let day = AppTimeZone.appDateString(at: running, in: zone)
-        let earlier = sleeps.filter { sleep in
-            sleep.start < running && AppTimeZone.appDateString(at: sleep.start, in: zone) == day
-                && NightSleepRule.effectiveKind(
-                    start: sleep.start, end: sleep.end ?? now, kind: sleep.kind, window: window, zone: zone) == .nap
-        }
-        return earlier.count + 1
+    /// Naps on the running sleep's day (`BabyDays`) that started no later than it, itself included: the
+    /// Sleep card's nap count.
+    static func napOrdinal(_ days: BabyDays, running: Date) -> Int {
+        guard let day = days.day(days.date(of: running)) else { return 1 }
+        return days.sleeps.count { $0.start < running && day.contains($0.start) && !days.isNight($0) } + 1
     }
 
     /// Starts what is missing, updates what runs, ends what no longer has a running sleep (and any

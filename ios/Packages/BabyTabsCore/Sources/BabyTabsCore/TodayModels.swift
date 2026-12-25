@@ -16,8 +16,8 @@ public enum DiaperSize: String, Codable, Sendable {
     case small, large
 }
 
-/// `GET /babies/{babyId}/today?date=`. Only `diaperCounts` and `vitaminD` are scoped to `date`;
-/// the last sleep, feed and diaper are the latest ever, whatever the date.
+/// `diaperCounts` covers the baby's day (`BabyDays`) and `vitaminD` a calendar date; the last sleep,
+/// feed and diaper are the latest ever, whatever the date.
 public struct TodayResponse: Decodable, Sendable, Equatable {
     public var lastSleep: SleepSummary?
     public var lastFeed: FeedSummary?
@@ -157,9 +157,9 @@ public struct EventResponse: Decodable, Sendable, Equatable {
     public var endTime: Date?
     public var detail: Detail
     public var loggedByName: String?
-    /// Minutes of a sleep or breastfeed inside the requested day (a running one clipped to the
-    /// server's now); `nil` for the instant kinds.
-    public var dayMinutes: Int?
+    /// A breastfeed's fed time before rounding, pauses excluded (a running one up to the read), so a
+    /// day's total rounds once; `nil` for the other kinds.
+    public var fedSeconds: TimeInterval?
     public var notes: String? = nil
     /// A breastfeed's segments, oldest first, read from its `detail`; `nil` for the other kinds.
     public var segments: [BreastSegment]? = nil
@@ -209,14 +209,15 @@ public struct EventResponse: Decodable, Sendable, Equatable {
 
     public init(
         id: String, startTime: Date, endTime: Date? = nil, detail: Detail, loggedByName: String? = nil,
-        dayMinutes: Int? = nil, notes: String? = nil, segments: [BreastSegment]? = nil, sleepKind: SleepKind? = nil
+        fedSeconds: TimeInterval? = nil, notes: String? = nil, segments: [BreastSegment]? = nil,
+        sleepKind: SleepKind? = nil
     ) {
         self.id = id
         self.startTime = startTime
         self.endTime = endTime
         self.detail = detail
         self.loggedByName = loggedByName
-        self.dayMinutes = dayMinutes
+        self.fedSeconds = fedSeconds
         self.notes = notes
         self.segments = segments
         self.sleepKind = sleepKind
@@ -224,7 +225,7 @@ public struct EventResponse: Decodable, Sendable, Equatable {
 }
 
 extension EventResponse {
-    private enum CodingKeys: String, CodingKey { case id, startTime, endTime, detail, loggedByName, dayMinutes, notes }
+    private enum CodingKeys: String, CodingKey { case id, startTime, endTime, detail, loggedByName, fedSeconds, notes }
     private enum SegmentsKey: String, CodingKey { case segments }
 
     // Written out only to lift `segments` from `detail`; in an extension so the memberwise
@@ -236,7 +237,7 @@ extension EventResponse {
         endTime = try c.decodeIfPresent(Date.self, forKey: .endTime)
         detail = try c.decode(Detail.self, forKey: .detail)
         loggedByName = try c.decodeIfPresent(String.self, forKey: .loggedByName)
-        dayMinutes = try c.decodeIfPresent(Int.self, forKey: .dayMinutes)
+        fedSeconds = try c.decodeIfPresent(TimeInterval.self, forKey: .fedSeconds)
         notes = try c.decodeIfPresent(String.self, forKey: .notes)
         segments = try c.nestedContainer(keyedBy: SegmentsKey.self, forKey: .detail).decodeIfPresent(
             [BreastSegment].self, forKey: .segments)

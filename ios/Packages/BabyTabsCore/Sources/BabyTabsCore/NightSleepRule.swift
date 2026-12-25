@@ -48,6 +48,18 @@ public struct NightWindow: Equatable, Hashable, Sendable {
     public func contains(minute: Double) -> Bool {
         minute >= Double(startMinute) || minute < Double(endMinute)
     }
+
+    /// The next time the window opens and the next time it ends, after `now`.
+    func nextEdges(after now: Date, in zone: TimeZone) -> [Date] {
+        let hours = SleepPredictionEngine.hours(now)
+        return [startMinute, endMinute].compactMap { minute in
+            [0.0, 1440].map {
+                SleepPredictionEngine.date(
+                    SleepPredictionEngine.clock(Double(minute) + $0, dayOf: hours, in: zone))
+            }
+            .first { $0 > now }
+        }
+    }
 }
 
 /// The one place that decides whether a sleep is night sleep or a nap. The prediction engine,
@@ -77,6 +89,16 @@ public enum NightSleepRule {
         case .asleep: return .nap
         default: return isNight(start: start, end: end, window: window, zone: zone) ? .night : .nap
         }
+    }
+
+    /// `effectiveKind` for a logged sleep as of `now`; `predicted` applies only while it runs.
+    public static func kind(
+        of sleep: SleepInterval, now: Date, predicted: SleepPredictionState?, window: NightWindow = .default,
+        zone: TimeZone = AppTimeZone.current
+    ) -> SleepKind {
+        effectiveKind(
+            start: sleep.start, end: sleep.end ?? max(now, sleep.start), kind: sleep.kind,
+            predicted: sleep.end == nil ? predicted : nil, window: window, zone: zone)
     }
 
     /// The window's start (engine hours) opening the night the sleep overlaps, or nil for a nap. The

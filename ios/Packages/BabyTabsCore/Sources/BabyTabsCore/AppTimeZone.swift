@@ -121,16 +121,6 @@ public enum AppTimeZone {
         return (startOfDay(parts, calendar), startOfDay(addDays(1, to: parts), calendar))
     }
 
-    /// How much of `[start, end)` falls inside a calendar date; never negative.
-    public static func overlapWithDay(_ date: String, start: Date, end: Date, in zone: TimeZone = current) throws
-        -> TimeInterval
-    {
-        let (dayStart, dayEnd) = try dayRange(date, in: zone)
-        let clippedStart = max(start, dayStart)
-        let clippedEnd = min(end, dayEnd)
-        return clippedEnd > clippedStart ? clippedEnd.timeIntervalSince(clippedStart) : 0
-    }
-
     /// Splits `[start, end)` at every midnight it crosses, oldest first.
     public static func splitByDay(start: Date, end: Date, in zone: TimeZone = current)
         -> [(date: String, duration: TimeInterval)]

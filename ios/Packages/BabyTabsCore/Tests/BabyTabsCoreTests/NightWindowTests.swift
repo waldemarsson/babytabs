@@ -109,36 +109,35 @@ extension NightSleepRuleTests {
 }
 
 extension BuildDailyTotalsTests {
-    private func sleep(_ start: Date, _ end: Date?, dayMinutes: Int? = nil) -> TimelineEvent {
+    private func sleep(_ start: Date, _ end: Date?) -> TimelineEvent {
         let minutes = Int(((end ?? start).timeIntervalSince(start) / 60).rounded())
         return TimelineEvent(
             id: UUID().uuidString, at: start, endedAt: end, detail: .sleep(durationMinutes: minutes),
-            loggedByInitial: "A", dayMinutes: dayMinutes)
+            loggedByInitial: "A")
     }
 
     /// AC1 (Today): the 06:10–08:00 piece counts as night minutes, not a nap, under 19:00–08:00.
     @Test func aBackToSleepPieceCountsAsNightUnderACustomWindow() {
         let events = [
-            sleep(F.at("2026-11-19", "19:30"), F.at("2026-11-20", "05:45"), dayMinutes: 345),
+            sleep(F.at("2026-11-19", "19:30"), F.at("2026-11-20", "05:45")),
             sleep(F.at("2026-11-20", "06:10"), F.at("2026-11-20", "08:00")),
             sleep(F.at("2026-11-20", "11:00"), F.at("2026-11-20", "12:00")),
         ]
         let now = F.at("2026-11-20", "13:00")
-        let custom = TodayRules.buildDailyTotals(events, now: now, fetchedAt: now, nightWindow: early)
-        #expect(custom.nightMinutes == 345 + 110 && custom.napMinutes == 60 && custom.napCount == 1)
-        let standard = TodayRules.buildDailyTotals(events, now: now, fetchedAt: now)
-        #expect(standard.nightMinutes == 345 && standard.napMinutes == 170 && standard.napCount == 2)
+        let custom = TodayRules.buildDailyTotals(events, now: now, nightWindow: early)
+        #expect(custom.nightMinutes == 615 + 110 && custom.napMinutes == 60 && custom.napCount == 1)
+        let standard = TodayRules.buildDailyTotals(events, now: now)
+        #expect(standard.nightMinutes == 615 && standard.napMinutes == 170 && standard.napCount == 2)
     }
 
     /// A running sleep started before the custom start turns night once 19:00 passes.
     @Test func aRunningSleepTurnsNightAtTheCustomStart() {
-        let fetched = F.at("2026-11-20", "18:30")
-        let events = [sleep(F.at("2026-11-20", "18:30"), nil, dayMinutes: 0)]
+        let events = [sleep(F.at("2026-11-20", "18:30"), nil)]
         let before = TodayRules.buildDailyTotals(
-            events, now: F.at("2026-11-20", "18:55"), fetchedAt: fetched, nightWindow: early)
+            events, now: F.at("2026-11-20", "18:55"), nightWindow: early)
         #expect(before.napCount == 1 && before.nightMinutes == 0)
         let after = TodayRules.buildDailyTotals(
-            events, now: F.at("2026-11-20", "19:05"), fetchedAt: fetched, nightWindow: early)
+            events, now: F.at("2026-11-20", "19:05"), nightWindow: early)
         #expect(after.napCount == 0 && after.nightMinutes == 35)
     }
 }
@@ -152,17 +151,16 @@ extension SleepPatternStatsTests {
             F.sleep("2026-12-04", "12:00", "13:00"),
         ]
         let s = SleepPatternStats(
-            sleeps: sleeps, endDate: "2026-12-05", days: 7, now: F.at("2026-12-05", "18:00"), ageDays: 200,
-            nightWindow: early)
+            rule: BabyDays(sleeps: sleeps, now: F.at("2026-12-05", "18:00"), window: early), days: 7, ageDays: 200)
         let day = try #require(s.days.first { $0.date == "2026-12-04" })
         #expect(day.napCount == 1 && day.napMinutes == 60)
-        #expect(day.nightMinutes == 345 + 110)
+        #expect(day.nightMinutes == 615 + 110)
         let nights = try #require(s.summary?.nights)
         #expect(nights.count == 1 && nights.wakingsPerNight == 1)
         #expect(nights.medianWakeMinute == 8 * 60)
 
         let standard = SleepPatternStats(
-            sleeps: sleeps, endDate: "2026-12-05", days: 7, now: F.at("2026-12-05", "18:00"), ageDays: 200)
+            rule: BabyDays(sleeps: sleeps, now: F.at("2026-12-05", "18:00")), days: 7, ageDays: 200)
         #expect(standard.days.first { $0.date == "2026-12-04" }?.napCount == 2)
     }
 }
