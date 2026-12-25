@@ -196,9 +196,6 @@ final class CloudSyncManager: CloudSyncTransportDelegate {
         }
     }
 
-    /// Waits until the changes made so far have been sent, or have failed to.
-    func finishSending() async { await sendTask?.value }
-
     func enqueue(_ models: [any PersistentModel]) {
         guard isActive else { return }
         var saves: [CloudScope: [CKRecord.ID]] = [:]

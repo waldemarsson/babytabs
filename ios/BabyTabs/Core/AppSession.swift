@@ -124,8 +124,8 @@ final class AppSession {
         await startSync()
     }
 
-    /// Launch, the window and a cold-launch Live Activity or widget button all wait for the same start-up, so a
-    /// second caller can't sync before the account check resolves (SWF-85 F1).
+    /// Launch and the window wait for the same start-up, so a second caller can't sync before the
+    /// account check resolves (SWF-85 F1).
     private func startSync() async {
         guard let sync else { return }
         let task = syncStart ?? Task { await sync.start() }
@@ -238,16 +238,15 @@ final class AppSession {
         await finishOutsideWrite()
     }
 
-    /// A button outside the app may have launched it in the background: every surface is up to date, and
-    /// the upload has been tried, before iOS can suspend it. The widget reloads even when nothing
-    /// changed, because it was showing something stale.
+    /// A button outside the app may have launched it in the background: every surface is up to date before
+    /// iOS can suspend it. The widget reloads even when nothing changed, because it was showing something
+    /// stale. It redraws only once this returns, so nothing here waits for iCloud: the upload holds
+    /// background time of its own (`CloudSyncManager.localChanged`, or `start` on a cold launch).
     private func finishOutsideWrite() async {
         syncGeneration += 1
         widgetReloader.reloadSleepWidgets()
         await liveActivities?.settle()
         await reminders?.settle()
-        await startSync()
-        await sync?.finishSending()
     }
 
     /// The baby a tap asked Today to show, once.

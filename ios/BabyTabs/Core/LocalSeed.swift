@@ -8,7 +8,7 @@ enum LocalSeed {
     static let resetStoreArg = "-babytabs-reset-store"
     static let seedSampleArg = "-babytabs-seed-sample"
     static let seedEmptyBabyArg = "-babytabs-seed-empty-baby"
-    /// `-babytabs-seed-sleep-history <awake|awakeRecent|asleep|asleepRecent|pastWindow|evening|nightWaking|twoBabies|pattern>`:
+    /// `-babytabs-seed-sleep-history <awake|awakeRecent|asleep|asleepRecent|bothAsleepRecent|pastWindow|evening|nightWaking|twoBabies|pattern>`:
     /// three weeks of regular sleep (`pattern`: five irregular ones) plus today's logs for one
     /// nap-prediction state. Pair with `-babytabs-now`; `asleepRecent` (a sleep started 18 minutes
     /// before now) and `awakeRecent` (a nap ending 100 minutes before now) run on the real clock,
@@ -134,12 +134,23 @@ enum LocalSeed {
         }
         switch scenario {
         case "asleep": sleep(today, 9 * 60, nil)
-        case "asleepRecent":
+        case "asleepRecent", "bothAsleepRecent":
+            var babyIds = [baby.id]
+            if scenario == "bothAsleepRecent" {
+                let earlier = LocalStore(container: container, profile: profile, now: { now.addingTimeInterval(-3600) })
+                if let rowan = try? earlier.addBaby(
+                    name: "Rowan", birthDate: birthDate, dueDate: nil, avatarColor: .peach)
+                {
+                    babyIds.append(rowan.id)
+                }
+            }
             let start = now.addingTimeInterval(-18 * 60)
-            store.context.insert(
-                StoredEvent(
-                    babyId: baby.id, type: LocalEventType.sleep.rawValue, startTime: start, endTime: nil,
-                    createdAt: start, updatedAt: start, loggedByName: "Alex", dataJSON: "{}"))
+            for id in babyIds {
+                store.context.insert(
+                    StoredEvent(
+                        babyId: id, type: LocalEventType.sleep.rawValue, startTime: start, endTime: nil,
+                        createdAt: start, updatedAt: start, loggedByName: "Alex", dataJSON: "{}"))
+            }
         case "awakeRecent":
             let end = now.addingTimeInterval(-100 * 60)
             let start = end.addingTimeInterval(-75 * 60)

@@ -71,8 +71,9 @@ struct SleepLiveActivityView: View {
         }
     }
 
+    /// iOS cuts the card off at 160 pt.
     private var lockScreen: some View {
-        VStack(alignment: .leading, spacing: 10) {
+        VStack(alignment: .leading, spacing: 8) {
             HStack(spacing: 10) {
                 SleepIcon()
                     .font(.system(size: 18, weight: .semibold))
@@ -91,7 +92,8 @@ struct SleepLiveActivityView: View {
             StopSleepButton(context: context)
         }
         .foregroundStyle(.white)
-        .padding(14)
+        .padding(.horizontal, 14)
+        .padding(.vertical, 12)
     }
 }
 

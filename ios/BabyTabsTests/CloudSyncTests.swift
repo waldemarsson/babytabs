@@ -635,7 +635,7 @@ struct CloudSyncPromptnessTests {
         taken = 0
         _ = try env.store.logVitaminD(babyId: baby.id)
         #expect(taken == 1 && held == 1, "asked for as the dose is logged, not once iOS runs the send")
-        await manager.finishSending()
+        await turns()
         #expect(held == 0)
     }
 
@@ -702,7 +702,7 @@ struct CloudSyncPromptnessTests {
         }
         var manager = await launch(.available)
         let sleep = try env.store.startSleep(babyId: baby.id)
-        await manager.finishSending()
+        await turns()
         let zone = try #require(try env.store.activeHousehold()).zoneName
         let sentEnd = { cloud.value("endTime", record: "event-\(sleep.id)", zone: zone) as? Date }
 
@@ -724,13 +724,16 @@ struct CloudSyncPromptnessTests {
             transports: [.private: InMemoryCloudTransport(cloud: cloud, peer: "Alex", scope: .private)],
             accountStatus: { .available })
         let session = AppSession(store: env.store, profile: env.profile, sync: sync)
-        // Nothing has called `start()`: iOS launched the app for this tap.
+        // iOS launched the app for this tap: `didFinishLaunching` starts the session alongside it.
+        let launch = Task { await session.start() }
         await session.toggleSleepFromWidget(babyId: baby.id.uuidString, stopEventId: nil)
+        await launch.value
         let zone = try #require(try env.store.activeHousehold()).zoneName
         let sleepId = try #require(try env.store.today(babyId: baby.id).lastSleep?.eventId)
         #expect(cloud.value("startTime", record: "event-\(sleepId)", zone: zone) != nil)
 
         await session.toggleSleepFromWidget(babyId: baby.id.uuidString, stopEventId: sleepId)
+        await turns()
         #expect(cloud.value("endTime", record: "event-\(sleepId)", zone: zone) != nil)
     }
 
@@ -744,7 +747,7 @@ struct CloudSyncPromptnessTests {
             store: env.store, transports: [.private: transport], accountStatus: { .available })
         await before.start()
         let sleep = try env.store.startSleep(babyId: baby.id)
-        await before.finishSending()
+        await turns()
         let id = try #require(UUID(uuidString: sleep.id))
         let event = try #require(
             try env.store.context.fetch(FetchDescriptor<StoredEvent>(predicate: #Predicate { $0.id == id })).first)
