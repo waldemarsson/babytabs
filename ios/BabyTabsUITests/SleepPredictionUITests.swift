@@ -27,6 +27,18 @@ final class SleepPredictionUITests: LocalUITestCase {
         for id in ["sleepPlanNap-0", "sleepPlanNap-1", "sleepPlanBedtime"] {
             XCTAssertTrue(app.descendants(matching: .any)[id].exists, "R6: Sleep plan has no \(id)")
         }
+        // SWF-180: the morning nap is the day's first; the reasons are a page away, and back.
+        let nap = app.descendants(matching: .any)["sleepPlanNap-0"]
+        XCTAssertTrue(nap.label.hasPrefix("Nap 2"), "P2: the next nap reads \(nap.label)")
+        let why = app.buttons["sleepPlanWhy"]
+        scrollTo(why, in: app)
+        why.tap()
+        XCTAssertTrue(app.staticTexts["sleepPlanReason"].waitForExistence(timeout: 10), "P2: no page on why")
+        for id in ["sleepPlanConfidence", "sleepPlanSampleDays", "sleepPlanAccuracy"] {
+            XCTAssertTrue(app.descendants(matching: .any)[id].exists, "P2: the page has no \(id)")
+        }
+        goBack(app)
+        XCTAssertTrue(sheet.waitForExistence(timeout: 10), "P2: no way back to the plan")
         // SWF-72: the day strip, and a nap count that survives closing and reopening the plan.
         XCTAssertTrue(app.descendants(matching: .any)["sleepPlanDayStrip"].exists, "P1: no day strip")
         var naps = app.segmentedControls["sleepPlanNapCount"]
