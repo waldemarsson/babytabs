@@ -61,7 +61,7 @@ struct SleepCard: View {
     }
 
     private func sideBySide(_ font: Font) -> some View {
-        HStack(alignment: .top, spacing: 8) {
+        HStack(alignment: .top, spacing: 16) {
             ForEach(columns, id: \.label) {
                 column($0, font: font).fixedSize().frame(maxWidth: .infinity, alignment: .leading)
             }

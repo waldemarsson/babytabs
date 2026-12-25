@@ -24,8 +24,8 @@ enum LogSheet: String, Identifiable {
 }
 
 /// The hub in direction D (SWF-24/25): header, the Sleep card (SWF-78, SWF-174), the read-only status
-/// list (SWF-57), rail timeline and development line, and the quick-action bar pinned to the bottom. A past day's status list shows
-/// only its totals, and the bar logs for today from anywhere.
+/// list (SWF-57), rail timeline and development line, and the quick-action bar pinned to the bottom.
+/// A past day's status list shows only its totals, and the bar logs for today from anywhere.
 struct TodayView: View {
     let session: AppSession
 
@@ -733,19 +733,16 @@ private struct DevelopmentLine: View {
                 Image(systemName: "sparkles")
                     .font(Theme.Fonts.rowTime)
                     .foregroundStyle(palette.sage)
-                if let note = content.note {
-                    Text(verbatim: "\(format.noteLabel(note.note)) · \(format.noteName(note.note))")
-                        .font(Theme.Fonts.tileValue)
-                        .foregroundStyle(palette.textPrimary)
-                        .layoutPriority(1)
-                }
-                if let leap = content.leap {
-                    Text(
-                        verbatim:
-                            "\(content.note == nil ? "" : "· ")\(format.leapNumbered(leap.number)) · \(format.leapTiming(daysUntilStart: leap.daysUntilStart))"
-                    )
-                    .font(Theme.Fonts.row)
-                    .foregroundStyle(palette.textSecondary)
+                // The leap goes below the note when both don't fit on one line.
+                ViewThatFits(in: .horizontal) {
+                    HStack(spacing: 8) {
+                        note
+                        leap(separator: content.note == nil ? "" : "· ")
+                    }
+                    VStack(alignment: .leading, spacing: 1) {
+                        note
+                        leap(separator: "")
+                    }
                 }
                 Spacer(minLength: 0)
                 Image(systemName: "chevron.right")
@@ -753,7 +750,6 @@ private struct DevelopmentLine: View {
                     .foregroundStyle(palette.textSecondary)
                     .accessibilityHidden(true)
             }
-            .lineLimit(1)
             .padding(.horizontal, 12)
             .padding(.vertical, 10)
             .background(palette.surfaceAlt, in: .rect(cornerRadius: Theme.Radius.card))
@@ -763,5 +759,26 @@ private struct DevelopmentLine: View {
         .accessibilityElement(children: .combine)
         .accessibilityHint(Text(verbatim: format.t("development.blockAria")))
         .accessibilityIdentifier("developmentCard")
+    }
+
+    @ViewBuilder
+    private var note: some View {
+        if let note = content.note {
+            Text(verbatim: "\(format.noteLabel(note.note)) · \(format.noteName(note.note))")
+                .font(Theme.Fonts.tileValue)
+                .foregroundStyle(palette.textPrimary)
+        }
+    }
+
+    @ViewBuilder
+    private func leap(separator: String) -> some View {
+        if let leap = content.leap {
+            Text(
+                verbatim:
+                    "\(separator)\(format.leapNumbered(leap.number)) · \(format.leapTiming(daysUntilStart: leap.daysUntilStart))"
+            )
+            .font(Theme.Fonts.row)
+            .foregroundStyle(palette.textSecondary)
+        }
     }
 }

@@ -79,7 +79,7 @@ Every `Text` in `Screens/` takes its font from a token, adding `.weight(…)` wh
 | `StatusList` | `Screens/TodayComponents.swift` | Read-only card with one two-line row per kind: what happened last in words, the day's count and total on the right |
 | `TimelineList` | `Screens/TodayComponents.swift` | Day's events on a rail, newest first: colored dot, words, who logged it. Tap edits, long-press deletes, nearby sleeps grouped |
 | `QuickActionBar` | `Screens/TodayComponents.swift` | Glass capsule with one button per kind. Sleep and vitamin D log in one tap; Sleep long-press menu |
-| `DaySwitcher` / `DevelopmentLine` | `Screens/TodayView.swift` (private) | Day header with ‹ ›; one-line development note below the timeline that opens Development |
+| `DaySwitcher` / `DevelopmentLine` | `Screens/TodayView.swift` (private) | Day header with ‹ ›; development note below the timeline that opens Development (the leap wraps to a second line) |
 | `SheetHeader` | `Screens/LogViews.swift` | Sheet title row: kind icon in a tinted circle, title, subtitle |
 | `SavedConfirmationView` | `Screens/LogViews.swift` | "Saved" state that closes itself after about 1 s |
 | `.fittedSheet()` | `Screens/LogViews.swift` | Sheet sized to its content, with a drag indicator. Scrolls only when the content is taller than the screen (large text) |
@@ -142,7 +142,7 @@ Today (scroll; QuickActionBar pinned to the bottom safe area)
     Bottle and Diaper have a Time row: now, or any time back to the birth date
     Diaper → DiaperView (one tap saves) · Vitamin D: one tap logs
 ```
-Only one sheet is open at a time (`TodayView.swift:103-131`). Reminder taps deep-link to Today for that baby; Live Activity and sleep widget taps outside their button do too, with the running-sleep drawer open while a sleep runs; a baby monitor notification opens MonitorSheet.
+Only one sheet is open at a time (`TodayView.swift:102-130`). Reminder taps deep-link to Today for that baby; Live Activity and sleep widget taps outside their button do too, with the running-sleep drawer open while a sleep runs; a baby monitor notification opens MonitorSheet.
 
 ## 5. Voice and tone
 
