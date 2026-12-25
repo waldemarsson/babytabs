@@ -700,18 +700,24 @@ struct CloudSyncPromptnessTests {
             await manager.start()
             return manager
         }
-        var manager = await launch(.available)
-        let sleep = try env.store.startSleep(babyId: baby.id)
-        await turns()
+        let sleep: EventResponse
+        do {
+            // Gone after this block, like the terminated app: only a live manager sends.
+            let online = await launch(.available)
+            sleep = try env.store.startSleep(babyId: baby.id)
+            await turns()
+            #expect(online.status == .available)
+        }
         let zone = try #require(try env.store.activeHousehold()).zoneName
         let sentEnd = { cloud.value("endTime", record: "event-\(sleep.id)", zone: zone) as? Date }
 
-        manager = await launch(.temporarilyUnavailable)
+        let signedOut = await launch(.temporarilyUnavailable)
         let stopped = try env.store.stopSleep(eventId: #require(UUID(uuidString: sleep.id)))
         await turns()
+        #expect(signedOut.status == .temporarilyUnavailable)
         #expect(sentEnd() == nil)
 
-        manager = await launch(.available)
+        _ = await launch(.available)
         #expect(sentEnd() == stopped.endTime)
     }
 
