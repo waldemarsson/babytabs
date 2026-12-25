@@ -6,7 +6,7 @@ import XCTest
 final class SettingsHouseholdUITests: LocalUITestCase {
     func testSyncTrackingNapPredictionAndDeleteHousehold() {
         let app = launch(sleep: "awake", at: "10:30")
-        sleepWindowLabel(app, contains: "Next nap")
+        sleepColumns(app, contain: "Next nap")
 
         openSettings(app)
         app.buttons["settingsHouseholdRow"].tap()
