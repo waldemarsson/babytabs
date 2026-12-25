@@ -452,6 +452,6 @@ struct DayStrip: View {
             }
             .font(Theme.Fonts.meta)
             // Five clock times in a row: larger ones would run into each other.
-            .dynamicTypeSize(...DynamicTypeSize.accessibility1)
+            .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
     }
 }
