@@ -40,12 +40,16 @@ import Testing
 
     // MARK: Connection alarm
 
-    @Test func eightSecondsWithoutContactAlarmsUntilContactReturns() {
+    @Test func fifteenSecondsWithoutContactAlarmsUntilContactReturns() {
         var session = Self.connected()
-        session.tick(at: 107.9)
+        session.tick(at: 103.9)
         #expect(session.state == .quiet)
+        session.tick(at: 104)
+        #expect(session.state == .reconnecting)
+        session.tick(at: 114.9)
+        #expect(session.state == .reconnecting)
         #expect(session.alarm == nil)
-        session.tick(at: 108)
+        session.tick(at: 115)
         #expect(session.state == .lost)
         #expect(session.alarm == .connectionLost)
         session.tick(at: 500)
@@ -53,7 +57,7 @@ import Testing
         _ = session.receive(.heartbeat, at: 501)
         #expect(session.state == .quiet)
         #expect(session.alarm == nil)
-        session.tick(at: 509)
+        session.tick(at: 516)
         #expect(session.alarm == .connectionLost, "a second loss alarms again")
     }
 
@@ -61,17 +65,17 @@ import Testing
     func everyStationMessageCountsAsContact(message: MonitorMessage) {
         var session = Self.connected()
         _ = session.receive(message, at: 107)
-        session.tick(at: 114.9)
+        session.tick(at: 121.9)
         #expect(session.alarm == nil)
-        session.tick(at: 115)
+        session.tick(at: 122)
         #expect(session.alarm == .connectionLost)
     }
 
     @Test func aStationThatNeverAnswersAlarms() {
         var session = MonitorSession(at: 0)
-        session.tick(at: 7)
-        #expect(session.state == .connecting)
-        session.tick(at: 8)
+        session.tick(at: 14)
+        #expect(session.state == .connecting, "nothing to reconnect to yet")
+        session.tick(at: 15)
         #expect(session.state == .lost)
         #expect(session.alarm == .connectionLost)
     }
@@ -79,9 +83,9 @@ import Testing
     /// Reconnecting to a station that still holds the old connection must not silence the alarm.
     @Test func helloAndBusyWhileReconnectingKeepTheAlarm() {
         var session = Self.connected()
-        session.tick(at: 108)
-        _ = session.receive(.hello, at: 109)
-        _ = session.receive(.busy, at: 109)
+        session.tick(at: 115)
+        _ = session.receive(.hello, at: 116)
+        _ = session.receive(.busy, at: 116)
         #expect(session.state == .lost)
         #expect(session.alarm == .connectionLost)
     }
@@ -144,14 +148,13 @@ import Testing
 
     @Test func timeJumpingBackwardsNeitherAlarmsNorHoldsAnAlarmBack() {
         var session = Self.connected()
-        _ = session.receive(Self.status(paused: true), at: 100)
         session.tick(at: 103)
         session.tick(at: -5_000)
         #expect(session.state == .quiet)
         #expect(session.alarm == nil)
-        session.tick(at: -4_995.1)
+        session.tick(at: -4_988.1)
         #expect(session.alarm == nil)
-        session.tick(at: -4_995)
+        session.tick(at: -4_988)
         #expect(session.alarm == .connectionLost)
     }
 
@@ -220,7 +223,7 @@ import Testing
         _ = session.receive(Self.status(20, paused: true), at: 102)
         _ = session.receive(.heartbeat, at: 110)
         #expect(session.alarm == .microphonePaused)
-        session.tick(at: 118)
+        session.tick(at: 125)
         #expect(session.alarm == .connectionLost)
         #expect(session.isMuted)
         #expect(!MonitorSession(at: 200).isMuted)
