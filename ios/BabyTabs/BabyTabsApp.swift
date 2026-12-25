@@ -26,7 +26,7 @@ struct BabyTabsApp: App {
     }
 
     /// Shared with `AppDelegate`, which builds it first when iOS launches the app in the background
-    /// for the Live Activity's Stop sleep button before any scene exists.
+    /// for a Live Activity or widget button before any scene exists.
     static func makeBootstrap() -> AppBootstrap {
         AppBootstrap(
             defaults: SharedStorage.sharedDefaults(),
@@ -140,7 +140,9 @@ struct BabyTabsApp: App {
                     ShareAcceptance.handler = { metadata in Task { await sync.acceptShare(metadata) } }
                 }
                 .onOpenURL { url in
-                    if let babyId = SleepLiveActivityDeepLink.babyId(from: url) { session.openBaby(babyId) }
+                    if let babyId = SleepLiveActivityDeepLink.babyId(from: url) {
+                        session.openBaby(babyId, showsRunningSleep: true)
+                    }
                 }
         case .failed(let failure):
             StorageRecoveryView(failure: failure, retryCount: bootstrap.retryCount, onRetry: bootstrap.retry)
@@ -195,6 +197,9 @@ final class AppDelegate: NSObject, UIApplicationDelegate {
         UNUserNotificationCenter.current().delegate = AppLaunch.router
         if AppLaunch.bootstrap == nil { AppLaunch.bootstrap = BabyTabsApp.makeBootstrap() }
         StopSleepLiveActivityIntent.handler = { eventId in await AppLaunch.stopSleep(eventId: eventId) }
+        ToggleSleepWidgetIntent.handler = { babyId, stopEventId in
+            await AppLaunch.toggleSleep(babyId: babyId, stopEventId: stopEventId)
+        }
         // A silent push launches the app without a scene: sync and reminders start here, not in a view.
         AppLaunch.start(AppLaunch.bootstrap)
         // CKSyncEngine's database subscriptions wake the app with silent pushes.

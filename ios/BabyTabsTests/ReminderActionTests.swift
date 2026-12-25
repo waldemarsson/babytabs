@@ -95,7 +95,9 @@ struct ReminderActionTests {
         let t = try ReminderTestEnv()
         await t.session.handleReminder(.open(babyId: t.baby.id))
         #expect(t.env.defaults.string(forKey: TodayStore.selectedBabyKey) == t.baby.id.uuidString)
-        #expect(t.session.takeOpenBabyRequest() == t.baby.id)
+        #expect(
+            t.session.takeOpenBabyRequest() == OpenBabyRequest(babyId: t.baby.id, showsRunningSleep: false),
+            "a reminder opens plain Today")
         #expect(t.session.takeOpenBabyRequest() == nil)
     }
 

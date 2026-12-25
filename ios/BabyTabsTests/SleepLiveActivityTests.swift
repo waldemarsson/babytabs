@@ -22,13 +22,25 @@ final class FakeSleepLiveActivityClient: SleepLiveActivityClient {
     private(set) var requests = 0, updates = 0
     private(set) var ended: [String] = []
     private var nextId = 0
+    /// Ended by iOS but still on the Lock Screen.
+    private(set) var expired: Set<String> = []
+    /// Suspends `end` this many turns, like ActivityKit's own round trip.
+    var endDelay = 0
 
     var states: [SleepActivityAttributes.ContentState] { order.compactMap { running[$0]?.state } }
+    /// Every card on the Lock Screen, ended ones included.
+    var cards: [String] { order }
 
     func activeActivities() -> [SleepLiveActivitySnapshot] {
+        visibleActivities().filter { !$0.isExpired }
+    }
+
+    func visibleActivities() -> [SleepLiveActivitySnapshot] {
         order.compactMap { id in
             running[id].map {
-                SleepLiveActivitySnapshot(id: id, eventId: UUID(uuidString: $0.attributes.eventId)!, state: $0.state)
+                SleepLiveActivitySnapshot(
+                    id: id, eventId: UUID(uuidString: $0.attributes.eventId)!, state: $0.state,
+                    isExpired: expired.contains(id))
             }
         }
     }
@@ -49,14 +61,14 @@ final class FakeSleepLiveActivityClient: SleepLiveActivityClient {
 
     func end(activityId: String) async {
         ended.append(activityId)
-        expire(activityId)
+        for _ in 0..<endDelay { await Task.yield() }
+        running[activityId] = nil
+        expired.remove(activityId)
+        order.removeAll { $0 == activityId }
     }
 
-    /// ActivityKit's 8-hour limit, or the user swiping it away.
-    func expire(_ id: String) {
-        running[id] = nil
-        order.removeAll { $0 == id }
-    }
+    /// ActivityKit's 8-hour limit: ended, but iOS keeps showing the card for up to 4 more hours.
+    func expire(_ id: String) { expired.insert(id) }
 }
 
 /// A session with Live Activities on a fake client, a movable clock and two weeks of regular sleep
@@ -325,6 +337,27 @@ struct SleepLiveActivityTests {
         #expect(again.eventId.uuidString.lowercased() == sleep.id.lowercased())
         #expect(again.state.startedAt == SleepFixture.at(LiveActivityTestEnv.day, "21:02"))
         #expect(again.state.subtitle == "Night sleep · since 21:02")
+        #expect(t.client.cards == [again.id], "the expired card went as the fresh one came")
+    }
+
+    @Test func anExpiredCardStaysWhileIOSRefusesAFreshOne() async throws {
+        let t = try LiveActivityTestEnv(at: "21:02")
+        _ = try await t.startSleep()
+        let card = try #require(t.client.cards.first)
+        t.client.expire(card)
+        t.client.requestError = CocoaError(.featureUnsupported)  // in the background
+        t.controller.setNeedsRefresh()
+        await t.settle()
+        #expect(t.client.cards == [card], "the running sleep keeps its Stop button")
+    }
+
+    @Test func anExpiredCardGoesOnceItsSleepIsNoLongerRunning() async throws {
+        let t = try LiveActivityTestEnv(sync: true)
+        let sleep = try await t.startSleep()
+        t.client.expire(try #require(t.client.cards.first))
+        let stoppedAt = t.clock.now.addingTimeInterval(600)
+        try await t.remote({ $0.endTime = stoppedAt }, eventId: sleep.id)
+        #expect(t.client.cards.isEmpty)
     }
 
     @Test func twoBabiesAsleepGetOneActivityEachNamedOnTheWatch() async throws {
@@ -344,8 +377,8 @@ struct SleepLiveActivityTests {
         let t = try LiveActivityTestEnv()
         let url = SleepLiveActivityDeepLink.url(babyId: t.baby.id)
         let babyId = try #require(SleepLiveActivityDeepLink.babyId(from: url))
-        t.session.openBaby(babyId)
-        #expect(t.session.takeOpenBabyRequest() == t.baby.id)
+        t.session.openBaby(babyId, showsRunningSleep: true)
+        #expect(t.session.takeOpenBabyRequest() == OpenBabyRequest(babyId: t.baby.id, showsRunningSleep: true))
         #expect(t.env.defaults.string(forKey: TodayStore.selectedBabyKey) == t.baby.id.uuidString)
     }
 }
@@ -390,6 +423,45 @@ struct SleepLiveActivityIntentTests {
         #expect(t.client.ended.count == 1)
         let last = try #require(try t.store.today(babyId: t.baby.id).lastSleep)
         #expect(last.endedAt == stoppedAt, "the other caregiver's stop stands")
+    }
+
+    @Test func stopOnAnExpiredCardStopsTheSleepAndRemovesTheCard() async throws {
+        let t = try LiveActivityTestEnv(at: "21:02")
+        let rowan = try t.env.seedBaby(name: "Rowan", birthDate: "2026-06-01")
+        let sleep = try await t.startSleep()
+        _ = try await t.startSleep(rowan)
+        let elsaCard = try #require(t.client.cards.first)
+        let rowanCard = try #require(t.client.cards.last)
+        t.client.expire(elsaCard)
+        t.clock.now = SleepFixture.at(LiveActivityTestEnv.day, "30:00")
+
+        await t.session.stopSleepFromLiveActivity(eventId: sleep.id)
+        let end = try #require(try t.store.today(babyId: t.baby.id).lastSleep?.endedAt)
+        #expect(end == t.clock.now)
+        #expect(t.client.cards == [rowanCard], "the other baby's card stays")
+
+        // A second tap, with the card back as iOS may briefly show it: the first stop stands.
+        t.clock.now = t.clock.now.addingTimeInterval(60)
+        await t.session.stopSleepFromLiveActivity(eventId: sleep.id)
+        #expect(try t.store.today(babyId: t.baby.id).lastSleep?.endedAt == end)
+        #expect(t.client.cards == [rowanCard])
+    }
+
+    @Test func stopOnAnExpiredCardOfAStoppedSleepKeepsTheFirstStop() async throws {
+        let t = try LiveActivityTestEnv()
+        let sleep = try await t.startSleep()
+        t.client.expire(try #require(t.client.cards.first))
+        let stoppedAt = t.clock.now.addingTimeInterval(300)
+        let context = ModelContext(t.env.container)
+        let id = try #require(UUID(uuidString: sleep.id))
+        let event = try #require(
+            try context.fetch(FetchDescriptor<StoredEvent>(predicate: #Predicate { $0.id == id })).first)
+        event.endTime = stoppedAt
+        try context.save()
+
+        await t.session.stopSleepFromLiveActivity(eventId: sleep.id)
+        #expect(t.client.cards.isEmpty)
+        #expect(try t.store.today(babyId: t.baby.id).lastSleep?.endedAt == stoppedAt)
     }
 
     @Test func aDeletedSleepStillEndsItsActivity() async throws {

@@ -114,9 +114,11 @@ public enum SleepLiveActivityPlanner {
     }
 
     /// Starts what is missing, updates what runs, ends what no longer has a running sleep (and any
-    /// duplicate for the same sleep).
+    /// duplicate for the same sleep). `expired`: iOS ended it after 8 hours but still shows it. One whose
+    /// sleep still runs stays until its replacement in `start` is up, which iOS may refuse.
     public static func reconcile(
-        desired: [SleepLiveActivityDesired], active: [(activityId: String, eventId: UUID)]
+        desired: [SleepLiveActivityDesired], active: [(activityId: String, eventId: UUID)],
+        expired: [(activityId: String, eventId: UUID)] = []
     ) -> SleepLiveActivityChanges {
         var changes = SleepLiveActivityChanges()
         var claimed: Set<UUID> = []
@@ -129,6 +131,7 @@ public enum SleepLiveActivityPlanner {
                 changes.end.append(activity.activityId)
             }
         }
+        changes.end += expired.filter { wanted[$0.eventId] == nil || claimed.contains($0.eventId) }.map(\.activityId)
         changes.start = desired.filter { !claimed.contains($0.eventId) }
         return changes
     }
