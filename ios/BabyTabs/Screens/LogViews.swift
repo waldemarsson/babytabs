@@ -458,6 +458,7 @@ struct PastSleepView: View {
                     setKind: { model.kind = $0 })
                 NoteSection(note: $model.note, identifier: "pastSleepNoteField")
             }
+            .listSectionSpacing(.compact)
             .paletteNavigationTitle(
                 Text("Log past sleep"), subtitle: Text(verbatim: store.selectedBaby?.name ?? ""), inline: true
             )
@@ -518,7 +519,8 @@ private struct LogTimeRow: View {
                 if open {
                     DatePicker(
                         "Time",
-                        selection: Binding(get: { picked ?? now }, set: { picked = EventDraft.minute($0) }),
+                        selection: Binding(
+                            get: { picked ?? EventDraft.minute(now) }, set: { picked = EventDraft.minute($0) }),
                         in: InstantRules.pickable(birthDate: birthDate, now: now),
                         displayedComponents: [.date, .hourAndMinute]
                     )

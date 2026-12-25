@@ -34,6 +34,7 @@ struct SegmentEditor: View {
                 change(BreastfeedSegments.adding(to: rows))
             }
             .fontWeight(.semibold)
+            .foregroundStyle(palette.sage)
             .accessibilityIdentifier("addSideButton")
             .id(Self.addRowId)
         } header: {

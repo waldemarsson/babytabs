@@ -45,6 +45,7 @@ struct EditEventSheet: View {
                         .accessibilityIdentifier("deleteEventButton")
                     }
                 }
+                .listSectionSpacing(.compact)
                 // A new side scrolls into view, with Add a side under it.
                 .onChange(of: sideCount) { old, new in
                     guard new > old else { return }
@@ -348,7 +349,9 @@ struct TimeField: View {
     var body: some View {
         DatePicker(
             label,
-            selection: Binding(get: { value }, set: { change(EventDraft.minute($0)) }),
+            // On the minute both ways: a value with seconds would come back changed from the first
+            // turn, and moving the wheel to it stops the turn short.
+            selection: Binding(get: { EventDraft.minute(value) }, set: { change(EventDraft.minute($0)) }),
             in: range,
             displayedComponents: [.date, .hourAndMinute]
         )

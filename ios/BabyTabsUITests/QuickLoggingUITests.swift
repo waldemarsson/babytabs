@@ -11,13 +11,34 @@ final class QuickLoggingUITests: LocalUITestCase {
         waitForHome(app, baby: "Freja")
         let rows = app.buttons.matching(identifier: "timelineRow")
 
-        // Bottle preset, saved.
+        // Bottle preset with a picked time (SWF-172), saved.
         app.buttons["quickAction-bottle"].tap()
         let preset90 = app.buttons["preset-90"]
         XCTAssertTrue(preset90.waitForExistence(timeout: 10), "R4: no bottle sheet")
         preset90.tap()
+        let time = app.buttons["logTimeRow"]
+        XCTAssertTrue(time.label.contains("Now, 12:4"), "R4: the time row isn't Now: \(time.label)")
+        time.tap()
+        pickHour("11", in: app)
+        expectation(for: NSPredicate(format: "label CONTAINS %@", "11:40"), evaluatedWith: time)
+        waitForExpectations(timeout: 10)
+        let hourWheel = app.pickerWheels.element(boundBy: app.pickerWheels.count - 2)
+        XCTAssertEqual((hourWheel.value as? String)?.prefix(2), "11", "R4: the wheel left the picked hour")
         app.buttons["saveButton"].tap()
         XCTAssertTrue(rows.firstMatch.waitForExistence(timeout: 10), "R4: bottle not logged")
+        XCTAssertTrue(rows.firstMatch.label.contains("11:40"), "R4: picked time lost: \(rows.firstMatch.label)")
+
+        // Only its time changes in the edit sheet.
+        rows.firstMatch.tap()
+        let save = app.buttons["editSaveButton"]
+        XCTAssertTrue(save.waitForExistence(timeout: 10), "R4: no edit sheet")
+        XCTAssertFalse(save.isEnabled, "R4: Save is on before anything changed")
+        openClock("editTimePicker", in: app)
+        pickHour("10", in: app)
+        dismissSheet(app)
+        save.tap()
+        expectation(for: NSPredicate(format: "label CONTAINS %@", "10:40"), evaluatedWith: rows.firstMatch)
+        waitForExpectations(timeout: 10)
 
         // Edit it from the timeline: another preset and a note.
         rows.firstMatch.tap()
@@ -66,17 +87,31 @@ final class QuickLoggingUITests: LocalUITestCase {
         let savePast = app.buttons["savePastSleepButton"]
         XCTAssertTrue(savePast.waitForExistence(timeout: 10), "AC1: no Log past sleep sheet")
         XCTAssertTrue(
-            app.descendants(matching: .any)["pastSleepPreview"].label.contains("30 min"), "AC1: no 30 min preview")
+            app.descendants(matching: .any)["sleepSummary"].label.contains("30 min"), "AC1: no 30 min on top")
         type("In the pram", into: app.textFields["pastSleepNoteField"])
         savePast.tap()
         let sleepRow = app.descendants(matching: .any)["sleepStatToday"]
         expectation(for: NSPredicate(format: "label CONTAINS %@", "30 min"), evaluatedWith: sleepRow)
         expectation(for: NSPredicate(format: "count == 2"), evaluatedWith: rows)
         waitForExpectations(timeout: 10)
-        // The bottle, logged at the clock's now, sorts above the sleep that ended then.
-        rows.element(boundBy: 1).tap()
+        // The bottle, moved to 10:40, sorts below the sleep.
+        rows.firstMatch.tap()
         let note = app.textFields["noteField"]
         XCTAssertTrue(note.waitForExistence(timeout: 10), "AC1: no edit sheet for the past sleep")
         XCTAssertEqual(note.value as? String, "In the pram", "AC1: past sleep lost its note")
+    }
+
+    /// Taps a compact picker's time, next to its date.
+    private func openClock(_ picker: String, in app: XCUIApplication) {
+        app.datePickers[picker].buttons.matching(NSPredicate(format: "label MATCHES %@", "[0-9]{2}:[0-9]{2}"))
+            .firstMatch.tap()
+    }
+
+    /// Turns the open time wheel's hour; 24 hours, so there is no AM/PM wheel (SWF-172 AC9).
+    private func pickHour(_ hour: String, in app: XCUIApplication) {
+        let wheels = app.pickerWheels
+        XCTAssertTrue(wheels.firstMatch.waitForExistence(timeout: 10), "R4: no time wheels")
+        // Minutes last; the log sheet's wheel starts with the day.
+        wheels.element(boundBy: wheels.count - 2).adjust(toPickerWheelValue: hour)
     }
 }
