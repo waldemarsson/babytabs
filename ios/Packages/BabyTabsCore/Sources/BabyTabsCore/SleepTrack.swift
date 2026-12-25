@@ -21,15 +21,21 @@ public struct SleepTrack: Sendable, Equatable {
     public let now: Date
     public let windowStart: Date
     public let windowEnd: Date
+    /// The prediction's single best time inside the window.
+    public let point: Date
     public let target: SleepTrackTarget
     /// A sleep runs: the passed section reads "Slept", not "Awake".
     public let asleep: Bool
 
-    public init(start: Date, now: Date, windowStart: Date, windowEnd: Date, target: SleepTrackTarget, asleep: Bool) {
+    public init(
+        start: Date, now: Date, windowStart: Date, windowEnd: Date, point: Date? = nil, target: SleepTrackTarget,
+        asleep: Bool
+    ) {
         self.start = start
         self.now = now
         self.windowStart = windowStart
         self.windowEnd = windowEnd
+        self.point = point ?? windowStart
         self.target = target
         self.asleep = asleep
     }
@@ -42,25 +48,48 @@ public struct SleepTrack: Sendable, Equatable {
         guard let prediction, prediction.state != .insufficientData, prediction.noSleepSince == nil,
             let start = prediction.stretchStart ?? runningSince ?? awakeSince
         else { return nil }
-        let target: (SleepTrackTarget, Date, Date)?
+        let target: (SleepTrackTarget, PredictedTimeWindow)?
         switch prediction.state {
         case .asleep, .nightSleep:
-            target = prediction.expectedWake.map { (.wake, $0.windowStart, $0.windowEnd) }
+            target = prediction.expectedWake.map { (.wake, $0) }
         case .awake:
             if let nap = prediction.nextNap {
-                target = (.nap, nap.windowStart, nap.windowEnd)
+                target = (
+                    .nap,
+                    PredictedTimeWindow(
+                        windowStart: nap.windowStart, pointEstimate: nap.pointEstimate, windowEnd: nap.windowEnd)
+                )
             } else if let bed = prediction.projectedBedtime {
-                target = (.bedtime, bed.windowStart, bed.windowEnd)
+                target = (.bedtime, bed)
             } else {
-                target = prediction.expectedWake.map { (.wake, $0.windowStart, $0.windowEnd) }
+                target = prediction.expectedWake.map { (.wake, $0) }
             }
         case .insufficientData:
             target = nil
         }
-        guard let (kind, from, to) = target else { return nil }
+        guard let (kind, window) = target else { return nil }
         return SleepTrack(
-            start: start, now: now, windowStart: from, windowEnd: to, target: kind,
-            asleep: prediction.state != .awake)
+            start: start, now: now, windowStart: window.windowStart, windowEnd: window.windowEnd,
+            point: window.pointEstimate, target: kind, asleep: prediction.state != .awake)
+    }
+
+    /// The Sleep card's bar. It starts where the card says the stretch does ("since 00:50"), not where the
+    /// engine joined a short waking to it, and a nap or bedtime more than the prediction's grace past its
+    /// window is gone at once, without waiting for the next prediction.
+    public static func forCard(_ prediction: SleepPrediction?, runningSince: Date?, awakeSince: Date?, now: Date)
+        -> SleepTrack?
+    {
+        guard let track = make(prediction, runningSince: runningSince, awakeSince: awakeSince, now: now) else {
+            return nil
+        }
+        if track.target != .wake,
+            now > track.windowEnd.addingTimeInterval(SleepPredictionEngine.pastWindowGrace)
+        {
+            return nil
+        }
+        return SleepTrack(
+            start: runningSince ?? awakeSince ?? track.start, now: now, windowStart: track.windowStart,
+            windowEnd: track.windowEnd, point: track.point, target: track.target, asleep: track.asleep)
     }
 
     /// Where `date` falls between the start and the window's end; a span that isn't positive is full.
