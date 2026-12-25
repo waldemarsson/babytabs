@@ -5,11 +5,14 @@ import XCTest
 /// 19:30–06:30).
 @MainActor
 final class SleepPlanDayScreenshots: LocalUITestCase {
-    private func launch(_ scenario: String, at time: String, locale: String, extra: [String] = []) -> XCUIApplication {
+    private func launch(
+        _ scenario: String, at time: String, locale: String, nightMode: Bool = false, extra: [String] = []
+    ) -> XCUIApplication {
         let app = launch(
             locale: locale, mode: .keepStore,
             extraArguments: [
                 "-babytabs-now", "2026-11-20T\(time):00+01:00", "-babytabs-seed-sleep-history", scenario,
+                "-babytabs-night-mode", nightMode ? "YES" : "NO",
             ] + extra)
         waitForHome(app)
         return app
@@ -65,11 +68,11 @@ final class SleepPlanDayScreenshots: LocalUITestCase {
 
     /// A count that doesn't fit today's wake windows shows the calm note.
     func testAdjustedNote() {
-        let app = launch("awake", at: "07:30", locale: "en")
+        let app = launch("awake", at: "15:00", locale: "en")
         openPlan(app)
         let naps = app.segmentedControls["sleepPlanNapCount"]
         scrollTo(naps, in: app)
-        naps.buttons["1"].tap()
+        naps.buttons["4"].tap()
         let note = app.staticTexts["sleepPlanNapCountAdjusted"]
         XCTAssertTrue(note.waitForExistence(timeout: 10), "no adjusted note")
         shot(app, "plan-adjusted-en")
@@ -105,7 +108,7 @@ final class SleepPlanDayScreenshots: LocalUITestCase {
 
     /// Night mode, and the sheet at an accessibility text size.
     func testUltraDimAndLargeText() {
-        let dim = launch("awake", at: "12:00", locale: "en", extra: ["-babytabs-night-mode", "YES"])
+        let dim = launch("awake", at: "12:00", locale: "en", nightMode: true)
         openPlan(dim)
         shot(dim, "plan-awake-night-mode")
         dim.terminate()
