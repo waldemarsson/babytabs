@@ -537,6 +537,7 @@ private struct SleepPatternChart: View {
             day.blocks.enumerated().map { j, block in Cell(id: i * 1000 + j, row: days.count - 1 - i, block: block) }
         }
         let labelledRows = WeightChartScale.thinned(days.count, max: 8).map { days.count - 1 - $0 }
+        let hours = Array(stride(from: stats.axis.lowerBound, to: stats.axis.upperBound, by: 6))
         let selectedRow = days.firstIndex { $0.date == selected }.map { days.count - 1 - $0 }
         VStack(alignment: .leading, spacing: 8) {
             Chart {
@@ -559,14 +560,11 @@ private struct SleepPatternChart: View {
             .chartXScale(domain: stats.axis)
             .chartYScale(domain: -0.5...(Double(days.count) - 0.5))
             .chartXAxis {
-                AxisMarks(values: Array(stride(from: stats.axis.lowerBound, through: stats.axis.upperBound, by: 6))) {
-                    value in
+                AxisMarks(values: hours) { _ in
                     AxisGridLine(stroke: StrokeStyle(lineWidth: 1)).foregroundStyle(palette.divider)
-                    AxisValueLabel(anchor: .top, collisionResolution: .disabled) {
-                        if let hour = value.as(Double.self) {
-                            Text(verbatim: TodayFormat.clockMinute(Int(hour) * 60)).axisLabel(palette)
-                        }
-                    }
+                    // Reserves the row: Swift Charts puts these labels beside their lines, so the overlay
+                    // draws them centred on them.
+                    AxisValueLabel { Text(verbatim: " ").axisLabel(palette) }
                 }
             }
             .chartYAxis {
@@ -581,6 +579,16 @@ private struct SleepPatternChart: View {
             }
             .chartOverlay { proxy in
                 GeometryReader { geometry in
+                    if let plotFrame = proxy.plotFrame {
+                        let plot = geometry[plotFrame]
+                        ForEach(hours, id: \.self) { hour in
+                            if let x = proxy.position(forX: hour) {
+                                Text(verbatim: TodayFormat.clockMinute(Int(hour) * 60)).axisLabel(palette).fixedSize()
+                                    .position(x: plot.minX + x, y: plot.maxY + 12)
+                                    .accessibilityHidden(true)
+                            }
+                        }
+                    }
                     Rectangle().fill(.clear).contentShape(.rect)
                         .onTapGesture { location in
                             guard let plot = proxy.plotFrame,

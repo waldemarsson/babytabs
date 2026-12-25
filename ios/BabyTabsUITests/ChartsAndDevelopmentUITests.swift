@@ -16,8 +16,8 @@ final class ChartsAndDevelopmentUITests: LocalUITestCase {
         XCTAssertTrue(pattern.waitForExistence(timeout: 10), "R7: Trends didn't open on Sleep")
         XCTAssertTrue(app.buttons["range-14"].isSelected, "R7: Sleep didn't start at 14 days")
         app.buttons["range-90"].tap()
-        // The latest row, at the bottom of the plot: today, with its nap.
-        pattern.coordinate(withNormalizedOffset: CGVector(dx: 0.6, dy: 0.93)).tap()
+        // Under the last row, the nearest one is today, with its nap.
+        pattern.coordinate(withNormalizedOffset: CGVector(dx: 0.6, dy: 0.98)).tap()
         let detail = app.staticTexts["patternDetail"]
         expectation(for: NSPredicate(format: "label CONTAINS %@", "1 nap"), evaluatedWith: detail)
         waitForExpectations(timeout: 10)
