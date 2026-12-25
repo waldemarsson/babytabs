@@ -140,7 +140,9 @@ struct BabyTabsApp: App {
                     ShareAcceptance.handler = { metadata in Task { await sync.acceptShare(metadata) } }
                 }
                 .onOpenURL { url in
-                    if let babyId = SleepLiveActivityDeepLink.babyId(from: url) { session.openBaby(babyId) }
+                    if let babyId = SleepLiveActivityDeepLink.babyId(from: url) {
+                        session.openBaby(babyId, showsRunningSleep: true)
+                    }
                 }
         case .failed(let failure):
             StorageRecoveryView(failure: failure, retryCount: bootstrap.retryCount, onRetry: bootstrap.retry)

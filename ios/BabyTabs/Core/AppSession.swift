@@ -19,6 +19,13 @@ final class NoOpWidgetReloader: WidgetTimelineReloader {
     func reloadSleepWidgets() {}
 }
 
+/// A tap outside the app that opens Today on a baby (`AppSession.openBaby`).
+struct OpenBabyRequest: Equatable {
+    let babyId: UUID
+    /// With a sleep running, its drawer opens too, Stop ready.
+    let showsRunningSleep: Bool
+}
+
 /// Local root state machine backed by `LocalStore` and `LocalProfileStore`.
 @Observable
 final class AppSession {
@@ -27,8 +34,8 @@ final class AppSession {
     /// Bumped whenever synced changes land, a reminder button logged something or the app's time
     /// zone changed, so the visible screen reloads.
     private(set) var syncGeneration = 0
-    /// Set by a tapped reminder; Today selects that baby (`takeOpenBabyRequest`).
-    private(set) var openBabyRequest: UUID?
+    /// Set by a tapped reminder, Live Activity or widget; Today selects that baby (`takeOpenBabyRequest`).
+    private(set) var openBabyRequest: OpenBabyRequest?
     /// Set by a tapped baby monitor notification (`takeOpenMonitorRequest`).
     private(set) var openMonitorRequest = false
     /// The one sync start-up every caller waits for (`startSync`).
@@ -198,10 +205,11 @@ final class AppSession {
         profile.setReminders(settings)
     }
 
-    /// A tapped reminder or Live Activity (`babytabs://sleep/<baby id>`): Today selects that baby.
-    func openBaby(_ babyId: UUID) {
+    /// A tapped reminder, or a Live Activity or sleep widget tapped outside its button
+    /// (`babytabs://sleep/<baby id>`), which also shows the running sleep: Today selects that baby.
+    func openBaby(_ babyId: UUID, showsRunningSleep: Bool = false) {
         profile.defaults.set(babyId.uuidString, forKey: TodayStore.selectedBabyKey)
-        openBabyRequest = babyId
+        openBabyRequest = OpenBabyRequest(babyId: babyId, showsRunningSleep: showsRunningSleep)
         widgetReloader.reloadSleepWidgets()
     }
 
@@ -242,8 +250,8 @@ final class AppSession {
         await sync?.finishSending()
     }
 
-    /// The baby a tapped reminder asked Today to show, once.
-    func takeOpenBabyRequest() -> UUID? {
+    /// The baby a tap asked Today to show, once.
+    func takeOpenBabyRequest() -> OpenBabyRequest? {
         defer { openBabyRequest = nil }
         return openBabyRequest
     }

@@ -377,8 +377,8 @@ struct SleepLiveActivityTests {
         let t = try LiveActivityTestEnv()
         let url = SleepLiveActivityDeepLink.url(babyId: t.baby.id)
         let babyId = try #require(SleepLiveActivityDeepLink.babyId(from: url))
-        t.session.openBaby(babyId)
-        #expect(t.session.takeOpenBabyRequest() == t.baby.id)
+        t.session.openBaby(babyId, showsRunningSleep: true)
+        #expect(t.session.takeOpenBabyRequest() == OpenBabyRequest(babyId: t.baby.id, showsRunningSleep: true))
         #expect(t.env.defaults.string(forKey: TodayStore.selectedBabyKey) == t.baby.id.uuidString)
     }
 }

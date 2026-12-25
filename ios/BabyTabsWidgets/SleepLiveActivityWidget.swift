@@ -162,8 +162,7 @@ struct StopSleepButton: View {
             Text(context.state.stopButtonTitle)
                 .font(.footnote.weight(.semibold))
                 .foregroundStyle(Theme.Colors.bg)
-                .frame(maxWidth: .infinity)
-                .padding(.vertical, 9)
+                .frame(maxWidth: .infinity, minHeight: 44)
                 .background(Theme.Colors.sleep, in: .capsule)
         }
         .buttonStyle(.plain)

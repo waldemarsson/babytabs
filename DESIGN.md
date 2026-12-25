@@ -123,7 +123,7 @@ Today (scroll; QuickActionBar pinned to the bottom safe area)
     Feed → FeedSheet (breast start → running session in the same sheet) · Bottle → BottleView
     Diaper → DiaperView (one tap saves) · Vitamin D: one tap logs
 ```
-Only one sheet is open at a time (`TodayView.swift:140-157`). Live Activity and reminder taps deep-link to Today for that baby; a baby monitor notification opens MonitorSheet.
+Only one sheet is open at a time (`TodayView.swift:140-157`). Reminder taps deep-link to Today for that baby; Live Activity and sleep widget taps outside their button do too, with the running-sleep drawer open while a sleep runs; a baby monitor notification opens MonitorSheet.
 
 ## 5. Voice and tone
 
