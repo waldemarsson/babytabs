@@ -31,7 +31,6 @@ final class EditTimeScreenshots: LocalUITestCase {
         shot(app, name("log-bottle-now"))
         app.buttons["logTimeRow"].tap()
         pickHour("11", in: app)
-        settle()
         let hour = app.pickerWheels.element(boundBy: 1).value as? String ?? ""
         XCTAssertTrue(hour.contains("11"), "the wheel left the picked time: \(hour)")
         XCTAssertTrue(app.buttons["logTimeRow"].label.contains("11:30"), app.buttons["logTimeRow"].label)
@@ -169,7 +168,7 @@ final class EditTimeScreenshots: LocalUITestCase {
     }
 
     /// A tap's fade and the wheel's spin run on past the accessibility tree; the picture has to show the end.
-    private func settle() { _ = XCTWaiter.wait(for: [expectation(description: "settle")], timeout: 1.5) }
+    private func settle() { _ = XCTWaiter.wait(for: [XCTestExpectation(description: "settle")], timeout: 1.5) }
 
     private func row(_ text: String, in app: XCUIApplication) -> XCUIElement {
         app.buttons.matching(identifier: "timelineRow").matching(NSPredicate(format: "label CONTAINS %@", text))
@@ -194,5 +193,6 @@ final class EditTimeScreenshots: LocalUITestCase {
     private func pickHour(_ hour: String, in app: XCUIApplication) {
         XCTAssertTrue(app.pickerWheels.firstMatch.waitForExistence(timeout: 10), "no time wheels")
         app.pickerWheels.element(boundBy: app.pickerWheels.count - 2).adjust(toPickerWheelValue: hour)
+        settle()
     }
 }
