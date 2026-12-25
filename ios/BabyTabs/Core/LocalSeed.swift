@@ -8,7 +8,7 @@ enum LocalSeed {
     static let resetStoreArg = "-babytabs-reset-store"
     static let seedSampleArg = "-babytabs-seed-sample"
     static let seedEmptyBabyArg = "-babytabs-seed-empty-baby"
-    /// `-babytabs-seed-sleep-history <awake|awakeRecent|asleep|asleepRecent|bothAsleepRecent|pastWindow|evening|nightWaking|twoBabies|pattern>`:
+    /// `-babytabs-seed-sleep-history <awake|awakeRecent|asleep|asleepRecent|bothAsleepRecent|pastWindow|evening|nightWaking|splitNight|unloggedNight|twoBabies|pattern>`:
     /// three weeks of regular sleep (`pattern`: five irregular ones) plus today's logs for one
     /// nap-prediction state. Pair with `-babytabs-now`; `asleepRecent` (a sleep started 18 minutes
     /// before now) and `awakeRecent` (a nap ending 100 minutes before now) run on the real clock,
@@ -111,12 +111,16 @@ enum LocalSeed {
                 let next = try? AppTimeZone.addDays(1, to: day),
                 let bed = at(day, 19 * 60 + 30 + (pattern ? offset * 17 % 50 - 25 : 0)),
                 // nightWaking: last night's sleep ended at 02:00 (run it with a clock after that).
+                // splitNight: it ended at 00:30, and the baby sleeps again since 00:50.
                 let wake = at(
                     next,
-                    offset == 1 && scenario == "nightWaking" ? 2 * 60 : 6 * 60 + 30 - (pattern ? offset % 4 * 10 : 0))
+                    offset == 1 && scenario == "nightWaking"
+                        ? 2 * 60
+                        : offset == 1 && scenario == "splitNight"
+                            ? 30 : 6 * 60 + 30 - (pattern ? offset % 4 * 10 : 0))
             else { continue }
             for nap in naps { sleep(day, nap.0, nap.1) }
-            if pattern && offset == 10 { continue }
+            if (pattern && offset == 10) || (scenario == "unloggedNight" && offset == 1) { continue }
             var pieces = [(bed, wake)]
             if pattern, offset % 2 == 0, let up = at(next, 40), let down = at(next, 60) {
                 pieces = [(bed, up), (down, wake)]
@@ -159,6 +163,7 @@ enum LocalSeed {
                     babyId: baby.id, type: LocalEventType.sleep.rawValue, startTime: start, endTime: end,
                     createdAt: start, updatedAt: end, loggedByName: "Alex", dataJSON: "{}"))
         case "nightWaking": break
+        case "splitNight": sleep(today, 50, nil)
         case "twoBabies":
             // A second baby with no sleep logged, added earlier so Freja stays the default (newest).
             sleep(today, 9 * 60, 10 * 60 + 15)

@@ -71,7 +71,7 @@ Every `Text` in `Screens/` takes its font from a token, adding `.weight(…)` wh
 | `ErrorText` | `Screens/Components.swift` | Message of a `FlowError`, in `danger` |
 | `.clearRow()` `.fieldBackground()` | `Screens/Components.swift` | List row without a card; text field on `surface` |
 | `BottomAction` | `Screens/OnboardingViews.swift` | Call to action pinned above the keyboard or bottom edge |
-| `SleepCard` (+`SleepTrackView`) | `Screens/SleepCard.swift` | Today: current stretch, track to the predicted window, 3 stats; press-and-hold explains |
+| `SleepCard` (+`SleepTrackView`) | `Screens/SleepCard.swift` | Today: current stretch, track to the predicted window, 3 stats (Last night · naps · Since bedtime; while the night goes on Tonight · Wakings · Longest stretch); press-and-hold explains |
 | `StatusList` | `Screens/TodayComponents.swift` | Read-only card with one row per kind: last event, time since, day total in the kind's color |
 | `TimelineList` | `Screens/TodayComponents.swift` | Day's events on a rail, newest first. Tap edits, long-press deletes, nearby sleeps grouped |
 | `QuickActionBar` | `Screens/TodayComponents.swift` | Glass capsule with one button per kind. Sleep and vitamin D log in one tap; Sleep long-press menu |
