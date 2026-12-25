@@ -95,7 +95,9 @@ final class MonitorScreensTests {
         audio.onEvent(.interrupted)
         #expect(parent.condition == .paused)
         audio.onEvent(.mayResume)
-        pass(8)
+        pass(4)
+        #expect(parent.condition == .reconnecting && !parent.condition.isListening)
+        pass(11)
         #expect(parent.condition == .lost && !parent.condition.isListening)
         parent.householdLeft()
         #expect(parent.condition == .ended && monitor.lostHousehold)
@@ -119,6 +121,12 @@ final class MonitorScreensTests {
         #expect(en.monitorPill(.live, muted: false) == "Live" && sv.monitorPill(.lost, muted: true) == "Bruten")
         #expect(en.monitorPill(.listeningNow, muted: true) == "Live", "Listen now plays through a mute")
         #expect(en.monitorPill(.connecting, muted: false) == nil)
+        #expect(
+            en.monitorBanner(.reconnecting, battery: battery, muted: false) == "Trying to reconnect · Nursery 84%")
+        #expect(
+            sv.monitorBanner(.reconnecting, battery: battery, muted: false)
+                == "Försöker ansluta igen · Barnrummet 84\u{a0}%")
+        #expect(en.monitorPill(.reconnecting, muted: false) == nil, "nothing red before the alarm")
     }
 
     @Test func sheetCopy() throws {
@@ -127,6 +135,8 @@ final class MonitorScreensTests {
         #expect(
             sv.monitorConnection(.lost, battery: battery) == "Försöker ansluta igen · batteri i barnrummet 84\u{a0}%")
         #expect(en.monitorConnection(.ended, battery: battery) == "Not connected")
+        #expect(en.monitorConnection(.reconnecting, battery: battery) == "Trying to reconnect · nursery battery 84%")
+        #expect(sv.monitorHeadline(.reconnecting) == "Försöker ansluta igen")
         #expect(en.monitorHeadline(.quiet) == "Quiet · Waiting for sound")
         #expect(sv.monitorHeadline(.lost) == "Ingen kontakt med babystationen")
         #expect(en.monitorEndTitle(.busy) == "The baby station is in use")

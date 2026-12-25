@@ -356,7 +356,8 @@ struct ParentStationView: View {
             case .quiet, .live, .listeningNow:
                 RoomLevelMeter(level: parent.level, sensitivity: parent.sensitivity, showsTriggerLabel: true)
                 trigger
-            case .lost: explanation("You can't hear the room right now. BabyTabs is trying to reconnect.")
+            case .lost, .reconnecting:
+                explanation("You can't hear the room right now. BabyTabs is trying to reconnect.")
             case .microphonePaused: explanation("Open BabyTabs on the iPhone in the nursery to start it again.")
             case .paused: explanation("Listening starts again by itself when a call or alarm ends.")
             case .connecting, .ended: EmptyView()

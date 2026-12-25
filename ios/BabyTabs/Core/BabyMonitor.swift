@@ -7,7 +7,7 @@ import UIKit
 nonisolated enum MonitorTiming {
     /// Slightly under `MonitorMessage.heartbeatInterval`, so a one-second tick that comes a little early still sends.
     static let heartbeat = MonitorMessage.heartbeatInterval - 0.5
-    /// A baby station lets go of a silent connection, as the parent alarms after the same time.
+    /// A baby station lets go of a silent connection, as long as the parent waits before it alarms.
     static let silence = MonitorSession.alarmDelay
     /// Between attempts to get the microphone or speaker back from iOS.
     static let audioRetry: TimeInterval = 5

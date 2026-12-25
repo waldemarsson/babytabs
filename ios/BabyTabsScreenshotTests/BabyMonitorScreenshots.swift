@@ -84,7 +84,13 @@ final class BabyMonitorScreenshots: LocalUITestCase {
     func testLostAndDismissed() {
         let app = start("lost")
         listen(app)
-        wait(app, for: "dismissAlarm", timeout: 25)
+        waitForReconnecting(app)
+        shot(app, "parent-reconnecting-en")
+        dismissSheet(app)
+        wait(app, for: "monitorBanner")
+        shot(app, "banner-reconnecting-en")
+        app.buttons["monitorBanner"].tap()
+        wait(app, for: "dismissAlarm", timeout: 30)
         // Sliding in at the same moment; wait for it rather than catch it halfway.
         _ = notification.waitForExistence(timeout: 5)
         shot(app, "ac6-parent-lost-en")
@@ -92,6 +98,24 @@ final class BabyMonitorScreenshots: LocalUITestCase {
         dismissSheet(app)
         wait(app, for: "monitorBanner")
         shot(app, "ac6-banner-lost-en")
+    }
+
+    /// SWF-179: its own launch, as the state lasts only until the alarm.
+    func testReconnectingInTheSleepDrawerSwedish() {
+        let app = start("lost", locale: "sv")
+        listen(app)
+        waitForReconnecting(app)
+        dismissSheet(app)
+        app.buttons["quickAction-sleep"].tap()
+        wait(app, for: "monitorRow")
+        shot(app, "drawer-reconnecting-sv")
+        XCTAssertTrue(app.buttons["monitorRow"].label.contains("Försöker ansluta igen"), "no longer reconnecting")
+    }
+
+    private func waitForReconnecting(_ app: XCUIApplication) {
+        let state = app.staticTexts.matching(identifier: "monitorState")
+            .matching(NSPredicate(format: "label IN %@", ["Trying to reconnect", "Försöker ansluta igen"]))
+        XCTAssertTrue(state.firstMatch.waitForExistence(timeout: 15), "never reconnecting")
     }
 
     func testEnded() {
@@ -196,7 +220,7 @@ final class BabyMonitorScreenshots: LocalUITestCase {
     func testLostSwedishLargeText() {
         let app = start("lost", locale: "sv", large: true, notifications: "denied")
         listen(app)
-        wait(app, for: "dismissAlarm", timeout: 25)
+        wait(app, for: "dismissAlarm", timeout: 30)
         shot(app, "ac8-parent-lost-sv-xxxl")
         let from = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.75))
         from.press(forDuration: 0.05, thenDragTo: from.withOffset(CGVector(dx: 0, dy: -400)))

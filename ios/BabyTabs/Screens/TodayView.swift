@@ -445,6 +445,9 @@ struct TodayView: View {
     private var monitorButton: some View {
         let condition = monitor.parent?.condition
         let isActive = condition != nil || monitor.station != nil
+        let dot =
+            condition == .reconnecting
+            ? palette.warning : condition?.isListening == false ? palette.danger : palette.sage
         let button = Button(action: openMonitor) {
             Image(systemName: "mic")
                 .font(.body.weight(.semibold))
@@ -459,7 +462,7 @@ struct TodayView: View {
                     .overlay { Circle().strokeBorder(palette.tint(.sleep).opacity(0.6)) }
                     .overlay(alignment: .topTrailing) {
                         Circle()
-                            .fill(condition?.isListening == false ? palette.danger : palette.sage)
+                            .fill(dot)
                             .frame(width: 9, height: 9)
                             .padding(2)
                     }
