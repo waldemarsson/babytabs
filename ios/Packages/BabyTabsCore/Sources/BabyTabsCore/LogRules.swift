@@ -52,6 +52,17 @@ public enum BottleRules {
     }
 }
 
+/// A bottle or diaper happens at one instant, from the birth date to now.
+public enum InstantRules {
+    /// What the time picker offers. `time` (an edited event's own) widens it: an imported event from
+    /// before the birth date shows its real time instead of the nearest allowed one.
+    public static func pickable(birthDate: String, now: Date, including time: Date? = nil) -> ClosedRange<Date> {
+        let birth = (try? AppTimeZone.dayRange(birthDate).start) ?? .distantPast
+        let time = time ?? now
+        return min(birth, now, time)...max(now, time)
+    }
+}
+
 public enum DiaperRules {
     /// The trimmed note while the field is open; blank sends `null`.
     public static func note(_ text: String, open: Bool) -> String? {

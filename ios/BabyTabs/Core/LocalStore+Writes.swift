@@ -177,9 +177,12 @@ extension LocalStore {
 
     /// A sleep that already ended, logged in one step. Rejected when it is empty, ends in the
     /// future, starts before the birth date, runs over 24 h, or overlaps another of the baby's sleeps
-    /// (running ones included); touching end-to-start is fine.
+    /// (running ones included); touching end-to-start is fine. `kind` is the parent's night/nap call,
+    /// `nil` = automatic.
     @discardableResult
-    func logCompletedSleep(babyId: UUID, startTime: Date, endTime: Date, notes: String?) throws -> EventResponse {
+    func logCompletedSleep(
+        babyId: UUID, startTime: Date, endTime: Date, notes: String?, kind: SleepKind? = nil
+    ) throws -> EventResponse {
         let baby = try requireBaby(id: babyId)
         let timestamp = now()
         guard endTime > startTime else {
@@ -211,7 +214,7 @@ extension LocalStore {
             createdAt: timestamp,
             updatedAt: timestamp,
             loggedByName: caregiverName(),
-            dataJSON: "{}"
+            dataJSON: kind.map { LocalEventJSON.encode(SleepPayload(kind: $0)) } ?? "{}"
         )
         let trimmed = notes?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
         event.notes = trimmed.isEmpty ? nil : trimmed
@@ -360,7 +363,7 @@ extension LocalStore {
         let baby = try requireBaby(id: babyId)
         let currentNow = now()
         if let fedAt {
-            try validateWithinBabysDays(field: "fedAt", at: fedAt, birthDate: baby.birthDate, now: currentNow)
+            try Self.validateInstant(fedAt, birthDate: baby.birthDate, now: currentNow)
         }
         let timestamp = fedAt ?? currentNow
         let event = StoredEvent(
@@ -387,7 +390,7 @@ extension LocalStore {
         let baby = try requireBaby(id: babyId)
         let currentNow = now()
         if let changedAt {
-            try validateWithinBabysDays(field: "changedAt", at: changedAt, birthDate: baby.birthDate, now: currentNow)
+            try Self.validateInstant(changedAt, birthDate: baby.birthDate, now: currentNow)
         }
         let timestamp = changedAt ?? currentNow
         let event = StoredEvent(
@@ -519,6 +522,10 @@ extension LocalStore {
         }
 
         let currentNow = now()
+        // Before anything is written, so a rejected time leaves the rest of the edit out too.
+        if eventType == .bottle || eventType == .diaper, let time = patch.startTime {
+            try Self.validateInstant(time, birthDate: baby.birthDate, now: currentNow)
+        }
         switch eventType {
         case .bottle:
             if let amountMl = patch.amountMl {
@@ -527,6 +534,7 @@ extension LocalStore {
                 }
                 event.dataJSON = LocalEventJSON.encode(BottleFeedPayload(amountMl: amountMl))
             }
+            if let time = patch.startTime { Self.move(event, to: time) }
         case .breast:
             if let segments = patch.segments {
                 guard event.endTime != nil else {
@@ -560,6 +568,7 @@ extension LocalStore {
                 event.dataJSON = LocalEventJSON.encode(
                     DiaperPayload(pee: updatedPee, poop: updatedPoop, size: updatedSize))
             }
+            if let time = patch.startTime { Self.move(event, to: time) }
         case .sleep:
             if event.endTime == nil && patch.endTime != nil {
                 throw LocalStoreError.validation(
@@ -762,6 +771,23 @@ extension LocalStore {
         }
     }
 
+    /// A bottle or diaper's time, to the second: `validateWithinBabysDays` lets later today through.
+    /// The field name `time` picks `FlowError`'s copy.
+    private static func validateInstant(_ time: Date, birthDate: String, now: Date) throws {
+        if time > now {
+            throw LocalStoreError.validation(field: "time", message: "time must not be in the future.")
+        }
+        if AppTimeZone.appDateString(at: time) < birthDate {
+            throw LocalStoreError.validation(field: "time", message: "time must not be before the birth date.")
+        }
+    }
+
+    /// An instant's end equals its start.
+    private static func move(_ event: StoredEvent, to time: Date) {
+        event.startTime = time
+        event.endTime = time
+    }
+
     private static func validateSegments(_ segments: [BreastSegment], birthDate: String, now: Date) throws {
         if segments.isEmpty {
             throw LocalStoreError.validation(
@@ -788,12 +814,14 @@ extension LocalStore {
             }
         }
         let today = AppTimeZone.appDateString(at: now)
-        for (i, segment) in segments.enumerated() {
+        for segment in segments {
             for at in [segment.startedAt, segment.endedAt!] {
                 let day = AppTimeZone.appDateString(at: at)
-                if day < birthDate || day > today {
-                    throw LocalStoreError.validation(
-                        field: "segments", message: "segments[\(i)] must fall between the baby's birth date and today.")
+                if day > today {
+                    throw LocalStoreError.validation(field: "time", message: "time must not be in the future.")
+                }
+                if day < birthDate {
+                    throw LocalStoreError.validation(field: "time", message: "time must not be before the birth date.")
                 }
             }
         }
@@ -803,7 +831,6 @@ extension LocalStore {
         if type != .sleep, patch.sleepKind != nil { return "sleepKind" }
         switch type {
         case .diaper:
-            if patch.startTime != nil { return "startTime" }
             if patch.endTime != nil { return "endTime" }
             if patch.amountMl != nil { return "amountMl" }
             if patch.measuredOn != nil { return "measuredOn" }
@@ -811,7 +838,6 @@ extension LocalStore {
             if patch.segments != nil { return "segments" }
             return nil
         case .bottle:
-            if patch.startTime != nil { return "startTime" }
             if patch.endTime != nil { return "endTime" }
             if patch.pee != nil { return "pee" }
             if patch.poop != nil { return "poop" }

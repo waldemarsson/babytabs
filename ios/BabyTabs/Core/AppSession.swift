@@ -441,11 +441,12 @@ final class AppSession {
         return sleep
     }
 
-    func logCompletedSleep(babyId: UUID, startTime: Date, endTime: Date, notes: String?) async throws(FlowError)
-        -> EventResponse
+    func logCompletedSleep(babyId: UUID, startTime: Date, endTime: Date, notes: String?, kind: SleepKind? = nil)
+        async throws(FlowError) -> EventResponse
     {
         do {
-            return try store.logCompletedSleep(babyId: babyId, startTime: startTime, endTime: endTime, notes: notes)
+            return try store.logCompletedSleep(
+                babyId: babyId, startTime: startTime, endTime: endTime, notes: notes, kind: kind)
         } catch {
             throw FlowError.logCompletedSleep(error)
         }
@@ -483,18 +484,22 @@ final class AppSession {
         }
     }
 
-    func logBottle(babyId: UUID, amountMl: Int) async throws(FlowError) -> EventResponse {
+    /// `at`: a picked time; `nil` is the moment of saving.
+    func logBottle(babyId: UUID, amountMl: Int, at: Date? = nil) async throws(FlowError) -> EventResponse {
         do {
-            return try store.logBottle(babyId: babyId, amountMl: amountMl)
+            return try store.logBottle(babyId: babyId, amountMl: amountMl, fedAt: at)
         } catch {
             throw FlowError.logBottle(error)
         }
     }
 
-    func logDiaper(babyId: UUID, _ option: DiaperOption, notes: String?) async throws(FlowError) -> EventResponse {
+    func logDiaper(babyId: UUID, _ option: DiaperOption, notes: String?, at: Date? = nil) async throws(FlowError)
+        -> EventResponse
+    {
         let req = DiaperRequest(option: option, notes: notes)
         do {
-            return try store.logDiaper(babyId: babyId, pee: req.pee, poop: req.poop, size: req.size, notes: req.notes)
+            return try store.logDiaper(
+                babyId: babyId, pee: req.pee, poop: req.poop, size: req.size, changedAt: at, notes: req.notes)
         } catch {
             throw FlowError.general(error)
         }

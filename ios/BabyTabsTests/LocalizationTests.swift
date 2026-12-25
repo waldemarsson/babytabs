@@ -28,6 +28,15 @@ import Testing
         #expect(en.subtracting(sv).sorted() == [])
     }
 
+    /// SWF-172 AC5: breastfeeding is split in sides; "segment" is the code's word.
+    @Test(arguments: ["en", "sv"])
+    func noCopySaysSegment(language: String) throws {
+        let path = try #require(Bundle.main.path(forResource: language, ofType: "lproj"))
+        let table = try #require(
+            NSDictionary(contentsOfFile: path + "/Localizable.strings") as? [String: String])
+        #expect(table.values.filter { $0.localizedCaseInsensitiveContains("segment") } == [])
+    }
+
     @Test func widgetExtensionHasCompleteEnglishAndSwedishTables() throws {
         let widgets = try #require(Self.widgets, "BabyTabsWidgets.appex in PlugIns")
         let en = try keys("en", in: widgets)

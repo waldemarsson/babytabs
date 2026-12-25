@@ -435,6 +435,59 @@ struct LocalStoreWritesTests {
         #expect(try store.weights(babyId: baby.id).map(\.id) == [w2.id])
     }
 
+    /// SWF-172 AC3: now and the birth date are in, one minute later and the day before are out, when
+    /// logging and when editing. A rejected time leaves the rest of the edit unsaved.
+    @Test func bottleAndDiaperTimesStayBetweenBirthDateAndNow() throws {
+        let now = instant("2026-07-15T10:00:00Z")
+        let (store, _) = try makeStore(now: now)
+        _ = try store.createHousehold()
+        let baby = try store.addBaby(name: "Astrid", birthDate: "2026-06-01", avatarColor: .sage)
+        let birth = try AppTimeZone.dayRange("2026-06-01").start
+        let future = LocalStoreError.validation(field: "time", message: "time must not be in the future.")
+        let before = LocalStoreError.validation(field: "time", message: "time must not be before the birth date.")
+
+        let bottle = try #require(UUID(uuidString: store.logBottle(babyId: baby.id, amountMl: 90).id))
+        let diaper = try #require(
+            UUID(uuidString: store.logDiaper(babyId: baby.id, pee: true, poop: false, size: .small).id))
+        let writes: [(Date) throws -> EventResponse] = [
+            { try store.logBottle(babyId: baby.id, amountMl: 90, fedAt: $0) },
+            { try store.logDiaper(babyId: baby.id, pee: true, poop: false, size: .small, changedAt: $0) },
+            { try store.editEvent(eventId: bottle, patch: EventEditPatch(startTime: $0)) },
+            { try store.editEvent(eventId: diaper, patch: EventEditPatch(startTime: $0)) },
+        ]
+        for write in writes {
+            for allowed in [now, birth] {
+                let saved = try write(allowed)
+                #expect(saved.startTime == allowed && saved.endTime == allowed)
+            }
+            #expect(throws: future) { try write(now.addingTimeInterval(60)) }
+            #expect(throws: before) { try write(birth.addingTimeInterval(-60)) }
+            #expect(throws: before) { try write(birth.addingTimeInterval(-86_400)) }
+        }
+
+        #expect(throws: future) {
+            try store.editEvent(
+                eventId: bottle, patch: EventEditPatch(startTime: now.addingTimeInterval(60), amountMl: 120))
+        }
+        let kept = try store.editEvent(eventId: bottle, patch: EventEditPatch(notes: "Warm"))
+        #expect(kept.detail == .bottle(amountMl: 90) && kept.startTime == birth)
+    }
+
+    /// An imported event from before the birth date can still get a note or an amount.
+    @Test func eventBeforeTheBirthDateKeepsItsOtherFieldsEditable() throws {
+        let (store, _) = try makeStore(now: instant("2026-07-15T10:00:00Z"))
+        _ = try store.createHousehold()
+        let baby = try store.addBaby(name: "Astrid", birthDate: "2026-06-01", avatarColor: .sage)
+        let at = instant("2026-05-20T10:00:00Z")
+        let imported = StoredEvent(
+            babyId: baby.id, type: LocalEventType.bottle.rawValue, startTime: at, endTime: at, createdAt: at,
+            updatedAt: at, dataJSON: LocalEventJSON.encode(BottleFeedPayload(amountMl: 60)))
+        store.context.insert(imported)
+        try store.context.save()
+        let edited = try store.editEvent(eventId: imported.id, patch: EventEditPatch(notes: "Old", amountMl: 90))
+        #expect(edited.detail == .bottle(amountMl: 90) && edited.notes == "Old" && edited.startTime == at)
+    }
+
     @Test func bottleDiaperEventPatchAndLeapMarkRules() throws {
         let (store, _) = try makeStore(now: instant("2026-07-15T10:00:00Z"))
         _ = try store.createHousehold()
@@ -447,9 +500,9 @@ struct LocalStoreWritesTests {
         let editedBottle = try store.editEvent(eventId: bottleId, patch: EventEditPatch(notes: "", amountMl: 120))
         #expect(editedBottle.detail == .bottle(amountMl: 120))
         #expect(editedBottle.notes == nil)
-        // Illegal field for bottle
+        // Illegal field for bottle: its end follows its start
         #expect(throws: LocalStoreError.self) {
-            try store.editEvent(eventId: bottleId, patch: EventEditPatch(startTime: instant("2026-07-15T09:00:00Z")))
+            try store.editEvent(eventId: bottleId, patch: EventEditPatch(endTime: instant("2026-07-15T09:00:00Z")))
         }
 
         // Diaper validation: size required when pee||poop, forbidden when empty
