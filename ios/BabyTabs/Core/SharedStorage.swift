@@ -1,4 +1,3 @@
-import CoreFoundation
 import Foundation
 import SwiftData
 
@@ -14,8 +13,8 @@ nonisolated enum SharedStorage {
     static let defaultsSentinelKey = "babytabs-defaults-migrated-v1"
     static let keyPrefix = "babytabs-"
     static let selectedBabyKey = "babytabs-selected-baby"
-    static let widgetPendingSyncKey = "babytabs-widget-pending-sync-events"
-    static let widgetWriteNotification = "com.narvallabs.babytabs.widget-write"
+    /// Named for the widget extension, which wrote it before SWF-169: an update still finds its queue.
+    static let pendingSyncKey = "babytabs-widget-pending-sync-events"
     static let sleepWidgetKind = "SleepStatusWidget"
     /// The group container is missing: the entitlement or the provisioning profile lacks the group.
     static let missingContainer = StorageOpenError(
@@ -146,36 +145,25 @@ nonisolated enum SharedStorage {
         UserDefaults(suiteName: AppGroup.identifier) ?? .standard
     }
 
-    /// Records a widget-written sleep event UUID (deduplicated) so `AppSession` uploads it on wake,
-    /// including already-synced (`ckSystemFields != nil`) stopped sleeps.
-    static func enqueueWidgetPendingSync(eventId: UUID, defaults: UserDefaults) {
+    /// Remembers, across launches, an uploaded event that changed while sync wasn't active, so
+    /// `CloudSyncManager` sends the change once it is. Each event once.
+    static func enqueuePendingSync(eventId: UUID, defaults: UserDefaults?) {
         let key = eventId.uuidString.lowercased()
-        var pending = defaults.stringArray(forKey: widgetPendingSyncKey) ?? []
+        var pending = defaults?.stringArray(forKey: pendingSyncKey) ?? []
         if !pending.contains(key) {
             pending.append(key)
-            defaults.set(pending, forKey: widgetPendingSyncKey)
+            defaults?.set(pending, forKey: pendingSyncKey)
         }
     }
 
-    /// Reads and clears queued widget-written event UUIDs in order.
-    static func drainWidgetPendingSync(defaults: UserDefaults) -> [UUID] {
-        guard let raw = defaults.stringArray(forKey: widgetPendingSyncKey), !raw.isEmpty else {
+    /// Reads and clears the queue, in order.
+    static func drainPendingSync(defaults: UserDefaults?) -> [UUID] {
+        guard let defaults, let raw = defaults.stringArray(forKey: pendingSyncKey), !raw.isEmpty else {
             return []
         }
-        defaults.removeObject(forKey: widgetPendingSyncKey)
+        defaults.removeObject(forKey: pendingSyncKey)
         var seen: Set<UUID> = []
         return raw.compactMap(UUID.init(uuidString:)).filter { seen.insert($0).inserted }
-    }
-
-    /// Signals the main app across processes that the widget wrote to the shared store.
-    static func postWidgetWriteNotification() {
-        CFNotificationCenterPostNotification(
-            CFNotificationCenterGetDarwinNotifyCenter(),
-            CFNotificationName(widgetWriteNotification as CFString),
-            nil,
-            nil,
-            true
-        )
     }
 
     #if DEBUG

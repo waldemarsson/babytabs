@@ -94,6 +94,12 @@ enum AppLaunch {
         await bootstrap?.session?.stopSleepFromLiveActivity(eventId: eventId)
     }
 
+    /// The widget's Start / Stop sleep button; with the store failed to open, the widget shows what is there.
+    static func toggleSleep(babyId: String, stopEventId: String?) async {
+        guard let session = bootstrap?.session else { return WidgetKitReloader().reloadSleepWidgets() }
+        await session.toggleSleepFromWidget(babyId: babyId, stopEventId: stopEventId)
+    }
+
     /// Idempotent: `didFinishLaunching` calls it, and so does the window after a storage retry.
     static func start(_ bootstrap: AppBootstrap?, router: NotificationRouter = router) {
         guard let bootstrap else { return }

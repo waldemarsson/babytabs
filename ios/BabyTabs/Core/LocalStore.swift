@@ -11,7 +11,7 @@ final class LocalStore {
     /// Each is called after every local write with the models it inserted or changed: sync pushes
     /// them, reminders reschedule.
     private var localChangeObservers: [([any PersistentModel]) -> Void] = []
-    private let defaults: UserDefaults?
+    let defaults: UserDefaults?
     private var memorySelectedHouseholdId: UUID?
 
     static let selectedHouseholdKey = "babytabs-selected-household"

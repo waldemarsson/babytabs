@@ -574,9 +574,223 @@ struct CloudSyncCoalescingTests {
         b.manager.willFetchChanges(scope: .shared)
         b.manager.leaveSharedHousehold()
         #expect(b.remoteChanges == before)
-        b.manager.didFinishFetchChanges(scope: .shared)
+        await b.manager.didFinishFetchChanges(scope: .shared)
         #expect(b.remoteChanges == before, "the private fetch is still running")
-        b.manager.didFinishFetchChanges(scope: .private)
+        await b.manager.didFinishFetchChanges(scope: .private)
         #expect(b.remoteChanges - before == 1)
+    }
+}
+
+/// SWF-169 AC8/AC9: a local change goes out at once, and an incoming one is on the Lock Screen before
+/// the sync that brought it is over.
+@MainActor
+@Suite(.timeLimit(.minutes(1)))
+struct CloudSyncPromptnessTests {
+    private func turns() async { for _ in 0..<200 { await Task.yield() } }
+
+    @Test func aLocalChangeIsSentWithoutASyncBeingAskedFor() async throws {
+        let (cloud, a, _, baby) = try await sharedPair()
+        let zone = try a.activeHousehold().zoneName
+        let sleep = try a.store.startSleep(babyId: baby.id)
+        await turns()
+        #expect(cloud.value("startTime", record: "event-\(sleep.id)", zone: zone) != nil, "start")
+
+        a.advance(600)
+        _ = try a.store.stopSleep(eventId: #require(UUID(uuidString: sleep.id)))
+        await turns()
+        #expect(cloud.value("endTime", record: "event-\(sleep.id)", zone: zone) as? Date == a.clock.now, "stop")
+
+        try a.store.deleteEvent(eventId: #require(UUID(uuidString: sleep.id)))
+        await turns()
+        #expect(cloud.value("deletedAt", record: "event-\(sleep.id)", zone: zone) != nil, "delete")
+    }
+
+    @Test func changesInARowShareASend() async throws {
+        let (cloud, a, _, baby) = try await sharedPair()
+        await turns()
+        let before = a.privateTransport.sends
+        for amount in [60, 90, 120] { _ = try a.store.logBottle(babyId: baby.id, amountMl: amount) }
+        await turns()
+        #expect(a.privateTransport.sends == before + 1)
+        let zone = try a.activeHousehold().zoneName
+        #expect(cloud.recordCount(zone: zone) == 5, "household, baby and three bottles")
+    }
+
+    @Test func aSendHoldsBackgroundTimeUntilItIsOver() async throws {
+        let cloud = InMemoryCloud()
+        let env = try LocalTestEnv()
+        let baby = try env.seedBaby()
+        var held = 0
+        var taken = 0
+        let manager = CloudSyncManager(
+            store: env.store,
+            transports: [.private: InMemoryCloudTransport(cloud: cloud, peer: "Alex", scope: .private)],
+            backgroundTime: {
+                held += 1
+                taken += 1
+                return { held -= 1 }
+            }, accountStatus: { .available })
+        await manager.start()
+        #expect(taken > 0 && held == 0, "start-up")
+        taken = 0
+        _ = try env.store.logVitaminD(babyId: baby.id)
+        #expect(taken == 1 && held == 1, "asked for as the dose is logged, not once iOS runs the send")
+        await manager.finishSending()
+        #expect(held == 0)
+    }
+
+    /// The other caregiver edited the same sleep and their push hasn't arrived: the first send conflicts.
+    @Test func aStopThatConflictsIsMergedAndSentAgain() async throws {
+        let (cloud, a, b, baby) = try await sharedPair()
+        let zone = try a.activeHousehold().zoneName
+        let sleep = try a.store.startSleep(babyId: baby.id)
+        let id = try #require(UUID(uuidString: sleep.id))
+        await a.sync()
+        await b.sync()
+        b.advance(60)
+        _ = try b.store.editEvent(eventId: id, patch: EventEditPatch(notes: "Changed by Sam"))
+        await turns()
+        a.advance(600)
+        _ = try a.store.stopSleep(eventId: id)
+        await turns()
+        #expect(cloud.value("endTime", record: "event-\(sleep.id)", zone: zone) as? Date == a.clock.now)
+    }
+
+    @Test func aRecordThatKeepsConflictingIsNotSentInALoop() async throws {
+        let (cloud, a, _, baby) = try await sharedPair()
+        let sleep = try a.store.startSleep(babyId: baby.id)
+        await a.sync()
+        let before = a.privateTransport.sends
+        cloud.alwaysConflicts = true
+        a.advance(600)
+        _ = try a.store.stopSleep(eventId: #require(UUID(uuidString: sleep.id)))
+        await turns()
+        #expect(a.privateTransport.sends == before + 2, "the stop, then its merge once")
+    }
+
+    @Test func bothParentsStoppingLeavesNeitherPhoneAsleep() async throws {
+        let (_, a, b, baby) = try await sharedPair()
+        let sleep = try a.store.startSleep(babyId: baby.id)
+        let id = try #require(UUID(uuidString: sleep.id))
+        await a.sync()
+        await b.sync()
+        a.offline = true
+        a.advance(600)
+        b.advance(660)
+        _ = try a.store.stopSleep(eventId: id)
+        _ = try b.store.stopSleep(eventId: id)
+        await turns()
+        a.offline = false
+        await a.sync()
+        await b.sync()
+        let ends = try [a, b].map { try $0.store.today(babyId: baby.id, date: "2026-07-15").lastSleep?.endedAt }
+        #expect(ends[0] != nil && ends[0] == ends[1])
+    }
+
+    /// Uploaded once, then changed with iCloud out of reach, and the app terminated before it came back.
+    @Test func aStopWithoutAnAccountIsSentByALaterLaunch() async throws {
+        let cloud = InMemoryCloud()
+        let env = try LocalTestEnv()
+        let baby = try env.seedBaby()
+        let transports: [CloudScope: any CloudSyncTransport] = [
+            .private: InMemoryCloudTransport(cloud: cloud, peer: "Alex", scope: .private)
+        ]
+        func launch(_ status: CKAccountStatus) async -> CloudSyncManager {
+            let manager = CloudSyncManager(store: env.store, transports: transports, accountStatus: { status })
+            await manager.start()
+            return manager
+        }
+        var manager = await launch(.available)
+        let sleep = try env.store.startSleep(babyId: baby.id)
+        await manager.finishSending()
+        let zone = try #require(try env.store.activeHousehold()).zoneName
+        let sentEnd = { cloud.value("endTime", record: "event-\(sleep.id)", zone: zone) as? Date }
+
+        manager = await launch(.temporarilyUnavailable)
+        let stopped = try env.store.stopSleep(eventId: #require(UUID(uuidString: sleep.id)))
+        await turns()
+        #expect(sentEnd() == nil)
+
+        manager = await launch(.available)
+        #expect(sentEnd() == stopped.endTime)
+    }
+
+    @Test func aWidgetTapUploadsDuringTheTapEvenOnAColdLaunch() async throws {
+        let cloud = InMemoryCloud()
+        let env = try LocalTestEnv()
+        let baby = try env.seedBaby()
+        let sync = CloudSyncManager(
+            store: env.store,
+            transports: [.private: InMemoryCloudTransport(cloud: cloud, peer: "Alex", scope: .private)],
+            accountStatus: { .available })
+        let session = AppSession(store: env.store, profile: env.profile, sync: sync)
+        // Nothing has called `start()`: iOS launched the app for this tap.
+        await session.toggleSleepFromWidget(babyId: baby.id.uuidString, stopEventId: nil)
+        let zone = try #require(try env.store.activeHousehold()).zoneName
+        let sleepId = try #require(try env.store.today(babyId: baby.id).lastSleep?.eventId)
+        #expect(cloud.value("startTime", record: "event-\(sleepId)", zone: zone) != nil)
+
+        await session.toggleSleepFromWidget(babyId: baby.id.uuidString, stopEventId: sleepId)
+        #expect(cloud.value("endTime", record: "event-\(sleepId)", zone: zone) != nil)
+    }
+
+    /// The previous version's widget wrote to the store itself and queued the sleep for the app.
+    @Test func whatThePreviousVersionsWidgetQueuedIsSentAfterTheUpdate() async throws {
+        let cloud = InMemoryCloud()
+        let env = try LocalTestEnv()
+        let baby = try env.seedBaby()
+        let transport = InMemoryCloudTransport(cloud: cloud, peer: "Alex", scope: .private)
+        let before = CloudSyncManager(
+            store: env.store, transports: [.private: transport], accountStatus: { .available })
+        await before.start()
+        let sleep = try env.store.startSleep(babyId: baby.id)
+        await before.finishSending()
+        let id = try #require(UUID(uuidString: sleep.id))
+        let event = try #require(
+            try env.store.context.fetch(FetchDescriptor<StoredEvent>(predicate: #Predicate { $0.id == id })).first)
+        event.endTime = event.startTime.addingTimeInterval(600)
+        try env.store.context.save()
+        env.defaults.set([sleep.id], forKey: "babytabs-widget-pending-sync-events")
+
+        let sync = CloudSyncManager(
+            store: env.store, transports: [.private: transport], accountStatus: { .available })
+        await AppSession(store: env.store, profile: env.profile, sync: sync).start()
+        let zone = try #require(try env.store.activeHousehold()).zoneName
+        #expect(cloud.value("endTime", record: "event-\(sleep.id)", zone: zone) as? Date == event.endTime)
+        #expect(env.defaults.stringArray(forKey: "babytabs-widget-pending-sync-events") == nil)
+    }
+
+    @Test func aRemindersStartSleepAndVitaminDAreSent() async throws {
+        let (cloud, a, _, baby) = try await sharedPair()
+        let session = AppSession(store: a.store, profile: a.env.profile, sync: a.manager)
+        let zone = try a.activeHousehold().zoneName
+        let before = cloud.recordCount(zone: zone)
+        await session.handleReminder(.startSleep(babyId: baby.id))
+        await session.handleReminder(.logVitaminD(babyId: baby.id))
+        await turns()
+        #expect(cloud.recordCount(zone: zone) == before + 2)
+    }
+
+    @Test func aRemoteStopHasRemovedTheCardWhenTheFetchEnds() async throws {
+        let (_, a, b, baby) = try await sharedPair()
+        let client = FakeSleepLiveActivityClient()
+        let reloader = FakeWidgetReloader()
+        let session = AppSession(
+            store: a.store, profile: a.env.profile, sync: a.manager, liveActivity: client, widgetReloader: reloader)
+        let sleep = try await session.startSleep(babyId: baby.id)
+        await session.liveActivities?.settle()
+        #expect(client.cards.count == 1)
+        await a.sync()
+        await b.sync()
+        b.advance(600)
+        _ = try b.store.stopSleep(eventId: #require(UUID(uuidString: sleep.id)))
+        await b.sync()
+
+        client.endDelay = 20
+        reloader.reset()
+        // What a silent push runs: the engine's own fetch, not `syncNow`.
+        try await a.privateTransport.fetchChanges()
+        #expect(client.cards.isEmpty)
+        #expect(reloader.reloads > 0)
     }
 }

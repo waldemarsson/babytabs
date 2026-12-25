@@ -1,11 +1,8 @@
 import BabyTabsCore
-import CoreFoundation
 import Foundation
 import OSLog
 import Observation
-import SwiftData
 import WidgetKit
-import os
 
 /// Reloads Home Screen, Lock Screen and StandBy sleep widgets; replaced with a no-op in tests.
 protocol WidgetTimelineReloader: AnyObject {
@@ -20,45 +17,6 @@ final class WidgetKitReloader: WidgetTimelineReloader {
 
 final class NoOpWidgetReloader: WidgetTimelineReloader {
     func reloadSleepWidgets() {}
-}
-
-/// Bridges the Darwin notify center callback safely onto `@MainActor` without leaving a dangling
-/// pointer if `AppSession` deallocates while a notification fires.
-private nonisolated final class WidgetWriteObserverToken: Sendable {
-    private let state: OSAllocatedUnfairLock<(@Sendable () -> Void)?>
-    private let name = SharedStorage.widgetWriteNotification
-
-    init() {
-        self.state = OSAllocatedUnfairLock(initialState: nil)
-        let pointer = Unmanaged.passUnretained(self).toOpaque()
-        CFNotificationCenterAddObserver(
-            CFNotificationCenterGetDarwinNotifyCenter(),
-            pointer,
-            { _, observer, _, _, _ in
-                guard let observer else { return }
-                let token = Unmanaged<WidgetWriteObserverToken>.fromOpaque(observer).takeUnretainedValue()
-                let handler = token.state.withLock { $0 }
-                handler?()
-            },
-            name as CFString,
-            nil,
-            .deliverImmediately
-        )
-    }
-
-    func setHandler(_ handler: @escaping @Sendable () -> Void) {
-        state.withLock { $0 = handler }
-    }
-
-    func invalidate() {
-        state.withLock { $0 = nil }
-        CFNotificationCenterRemoveObserver(
-            CFNotificationCenterGetDarwinNotifyCenter(),
-            Unmanaged.passUnretained(self).toOpaque(),
-            CFNotificationName(name as CFString),
-            nil
-        )
-    }
 }
 
 /// Local root state machine backed by `LocalStore` and `LocalProfileStore`.
@@ -114,8 +72,8 @@ final class AppSession {
         self.widgetReloader = widgetReloader
         reminders = notifications.map { ReminderScheduler(center: $0, store: store, profile: profile) }
         liveActivities = liveActivity.map { SleepLiveActivityController(client: $0, store: store, profile: profile) }
-        widgetWriteObserver = WidgetWriteObserverToken()
         sync?.onRemoteChange = { [weak self] in self?.remoteChanged() }
+        sync?.finishRemoteChange = { [weak self] in await self?.liveActivities?.settle() }
         store.observeLocalChanges { [weak self] _ in self?.inputsChanged() }
         profile.onReminderInputsChange = { [weak self] in self?.inputsChanged() }
         profile.language.onChange = { [weak self] in self?.inputsChanged() }
@@ -131,19 +89,9 @@ final class AppSession {
                 self.timeZoneChanged()
             }
         }
-        widgetWriteObserver.setHandler { [weak self] in
-            Task { @MainActor [weak self] in
-                await self?.reconcileWidgetWrites()
-            }
-        }
     }
 
     @ObservationIgnored private var timeZoneObserver: (any NSObjectProtocol)?
-    @ObservationIgnored nonisolated private let widgetWriteObserver: WidgetWriteObserverToken
-
-    deinit {
-        widgetWriteObserver.invalidate()
-    }
 
     /// Reminders, sleep Live Activities, and sleep widgets follow every write, synced change,
     /// activation and settings change.
@@ -167,10 +115,9 @@ final class AppSession {
         refreshRoute()
         inputsChanged()
         await startSync()
-        await reconcileWidgetWrites()
     }
 
-    /// Launch, the window and a cold-launch Live Activity stop all wait for the same start-up, so a
+    /// Launch, the window and a cold-launch Live Activity or widget button all wait for the same start-up, so a
     /// second caller can't sync before the account check resolves (SWF-85 F1).
     private func startSync() async {
         guard let sync else { return }
@@ -179,47 +126,11 @@ final class AppSession {
         await task.value
     }
 
-    /// Back in the foreground: sync catches up, widget writes reconcile, and reminders follow the clock.
+    /// Back in the foreground: sync catches up, and reminders follow the clock.
     func becameActive() async {
         inputsChanged()
         await monitor.becameActive()
-        await reconcileWidgetWrites()
         await sync?.resume()
-    }
-
-    /// Reconciles sleep events written directly by `BabyTabsWidgets` via `ToggleSleepWidgetIntent`:
-    /// rolls back SwiftData's in-memory cache so WAL commits are visible, refreshes Live Activities
-    /// and reminders, stops noise if a running sleep stopped, and enqueues + uploads every drained
-    /// UUID (including already-uploaded stopped sleeps that `enqueueUnsynced()` skips).
-    @discardableResult
-    func reconcileWidgetWrites() async -> [UUID] {
-        let pendingIds = SharedStorage.drainWidgetPendingSync(defaults: profile.defaults)
-        guard !pendingIds.isEmpty else { return [] }
-        store.context.rollback()
-        refreshRoute()
-        syncGeneration += 1
-        inputsChanged()
-
-        var stoppedAny = false
-        for eventId in pendingIds {
-            var descriptor = FetchDescriptor<StoredEvent>(predicate: #Predicate { $0.id == eventId })
-            descriptor.fetchLimit = 1
-            if let event = try? store.context.fetch(descriptor).first,
-                event.type == LocalEventType.sleep.rawValue,
-                event.endTime != nil
-            {
-                stoppedAny = true
-                break
-            }
-        }
-        if stoppedAny { noise.sleepStopped() }
-
-        await liveActivities?.settle()
-        await reminders?.settle()
-        await startSync()
-        for eventId in pendingIds { sync?.enqueue(eventId: eventId) }
-        await sync?.syncNow()
-        return pendingIds
     }
 
     /// Whether the active household was shared by another caregiver (vs. owned by this user).
@@ -297,25 +208,38 @@ final class AppSession {
     // MARK: - Live Activities
 
     /// The Live Activity's Stop sleep button (SWF-73). A sleep already stopped or deleted (another
-    /// caregiver got there first) still ends its activity. It may run in the background, so the
-    /// reminder and activity refreshes and the upload finish before it returns. On a cold launch the
-    /// stop lands before sync is active, so it is queued again once the account check resolves.
+    /// caregiver got there first) still ends its activity.
     func stopSleepFromLiveActivity(eventId: String) async {
-        var stopped: UUID?
         do {
-            stopped = UUID(uuidString: try await stopSleep(eventId: eventId).id)
+            _ = try await stopSleep(eventId: eventId)
         } catch .sleepGone, .sleepAlreadyStopped {
         } catch {
             SleepLiveActivityController.log.error("Stop sleep failed: \(String(describing: error))")
+            widgetReloader.reloadSleepWidgets()
             return
         }
         if let id = UUID(uuidString: eventId) { await liveActivities?.end(eventId: id) }
+        await finishOutsideWrite()
+    }
+
+    /// Start / Stop sleep on a Home Screen or StandBy widget (SWF-75). A Start with a sleep already
+    /// running, or for a baby deleted since, changes nothing.
+    func toggleSleepFromWidget(babyId: String, stopEventId: String?) async {
+        if let stopEventId { return await stopSleepFromLiveActivity(eventId: stopEventId) }
+        if let id = UUID(uuidString: babyId) { _ = try? await startSleep(babyId: id) }
+        await finishOutsideWrite()
+    }
+
+    /// A button outside the app may have launched it in the background: every surface is up to date, and
+    /// the upload has been tried, before iOS can suspend it. The widget reloads even when nothing
+    /// changed, because it was showing something stale.
+    private func finishOutsideWrite() async {
         syncGeneration += 1
+        widgetReloader.reloadSleepWidgets()
         await liveActivities?.settle()
         await reminders?.settle()
         await startSync()
-        if let stopped { sync?.enqueue(eventId: stopped) }
-        await sync?.syncNow()
+        await sync?.finishSending()
     }
 
     /// The baby a tapped reminder asked Today to show, once.

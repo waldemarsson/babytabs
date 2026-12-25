@@ -1,74 +1,10 @@
-import ActivityKit
 import AppIntents
 import BabyTabsCore
 import Foundation
-import WidgetKit
 
-/// Executes widget sleep start/stop actions and multi-baby entity lookups against the shared App Group
-/// store. Parameterized so unit tests exercise the real write, idempotency, and fallback logic in memory.
+/// The widget's baby lookups against the shared App Group store. Parameterized so unit tests run them in
+/// memory.
 enum SleepWidgetActions {
-    enum ToggleResult: Equatable {
-        case started(UUID)
-        case stopped(UUID)
-        case noOp
-        case failed
-    }
-
-    @discardableResult
-    static func toggle(
-        babyId: String,
-        stopEventId: String?,
-        store: LocalStore,
-        defaults: UserDefaults,
-        endLiveActivity: (UUID) async -> Void,
-        postNotification: () -> Void,
-        reload: () -> Void
-    ) async -> ToggleResult {
-        defer { reload() }
-
-        let result: ToggleResult
-        if let stopRaw = stopEventId {
-            guard let eventUUID = UUID(uuidString: stopRaw) else { return .failed }
-            do {
-                _ = try store.stopSleep(eventId: eventUUID)
-                SharedStorage.enqueueWidgetPendingSync(eventId: eventUUID, defaults: defaults)
-                await endLiveActivity(eventUUID)
-                postNotification()
-                result = .stopped(eventUUID)
-            } catch LocalStoreError.conflict(.sleepAlreadyStopped), LocalStoreError.notFound {
-                await endLiveActivity(eventUUID)
-                result = .noOp
-            } catch {
-                result = .failed
-            }
-        } else {
-            guard let babyUUID = UUID(uuidString: babyId) else { return .failed }
-            do {
-                let response = try store.startSleep(babyId: babyUUID)
-                guard let eventUUID = UUID(uuidString: response.id) else { return .failed }
-                SharedStorage.enqueueWidgetPendingSync(eventId: eventUUID, defaults: defaults)
-                postNotification()
-                result = .started(eventUUID)
-            } catch LocalStoreError.conflict(.activeSleepExists), LocalStoreError.notFound {
-                result = .noOp
-            } catch {
-                result = .failed
-            }
-        }
-        return result
-    }
-
-    static func endMatchingLiveActivity(eventId: UUID) async {
-        for activity in Activity<SleepActivityAttributes>.activities
-        where UUID(uuidString: activity.attributes.eventId) == eventId {
-            await activity.end(nil, dismissalPolicy: .immediate)
-        }
-    }
-
-    static func reloadSleepWidgets() {
-        WidgetCenter.shared.reloadTimelines(ofKind: SharedStorage.sleepWidgetKind)
-    }
-
     static func suggestedBabies(store: LocalStore?) -> [WidgetBabyEntity] {
         var items: [WidgetBabyEntity] = [.followSelected]
         if let household = try? store?.household() {
@@ -100,10 +36,10 @@ enum SleepWidgetActions {
     }
 }
 
-/// Interactive Start / Stop sleep button on Home Screen and StandBy widgets (SWF-75 D2).
-/// Deliberately a standard `AppIntent` (not `LiveActivityIntent`) so WidgetKit executes it directly
-/// in the widget extension process for immediate response.
-struct ToggleSleepWidgetIntent: AppIntent {
+/// Start / Stop sleep on Home Screen and StandBy widgets (SWF-75). A `LiveActivityIntent` runs in the
+/// app's process, launched in the background if needed: only there can the Lock Screen card be ended
+/// and the change sent to the other caregiver (SWF-169 D1).
+struct ToggleSleepWidgetIntent: LiveActivityIntent {
     static let title: LocalizedStringResource = "Toggle sleep"
     static let isDiscoverable = false
 
@@ -117,26 +53,16 @@ struct ToggleSleepWidgetIntent: AppIntent {
         self.stopEventId = stopEventId?.uuidString
     }
 
+    /// Set by `AppDelegate`, like `StopSleepLiveActivityIntent.handler`; `nil` in the widget extension.
+    @MainActor static var handler: (@MainActor (_ babyId: String, _ stopEventId: String?) async -> Void)?
+
     func perform() async throws -> some IntentResult {
-        await Self.run(babyId: babyId, stopEventId: stopEventId)
+        await Self.toggle(babyId: babyId, stopEventId: stopEventId)
         return .result()
     }
 
-    @MainActor private static func run(babyId: String, stopEventId: String?) async {
-        let defaults = SharedStorage.widgetDefaults()
-        guard let store = SleepWidgetActions.openWidgetLocalStore(defaults: defaults) else {
-            SleepWidgetActions.reloadSleepWidgets()
-            return
-        }
-        _ = await SleepWidgetActions.toggle(
-            babyId: babyId,
-            stopEventId: stopEventId,
-            store: store,
-            defaults: defaults,
-            endLiveActivity: { await SleepWidgetActions.endMatchingLiveActivity(eventId: $0) },
-            postNotification: { SharedStorage.postWidgetWriteNotification() },
-            reload: { SleepWidgetActions.reloadSleepWidgets() }
-        )
+    @MainActor private static func toggle(babyId: String, stopEventId: String?) async {
+        await handler?(babyId, stopEventId)
     }
 }
 

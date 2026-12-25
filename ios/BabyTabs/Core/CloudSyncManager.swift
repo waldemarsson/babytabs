@@ -24,11 +24,12 @@ protocol CloudSyncTransportDelegate: AnyObject {
     func didDeleteZone(_ zoneID: CKRecordZone.ID, scope: CloudScope)
     func didSend(saved: [CKRecord], failed: [(record: CKRecord, error: CKError)], scope: CloudScope)
     func accountChanged() async
-    /// A fetch or send cycle's bounds: the batches between them announce one remote change.
+    /// A fetch or send cycle's bounds: the batches between them announce one remote change. The cycle
+    /// isn't over until the finish returns: after a silent push iOS may then suspend the app.
     func willFetchChanges(scope: CloudScope)
-    func didFinishFetchChanges(scope: CloudScope)
+    func didFinishFetchChanges(scope: CloudScope) async
     func willSendChanges(scope: CloudScope)
-    func didFinishSendChanges(scope: CloudScope)
+    func didFinishSendChanges(scope: CloudScope) async
 }
 
 /// Syncs the local SwiftData store with CloudKit: a private database for the household this user
@@ -55,6 +56,15 @@ final class CloudSyncManager: CloudSyncTransportDelegate {
     /// Remote data landed: the visible screen should reload. Once per fetch or send cycle, `syncNow`
     /// or accepted share, however many batches it took (SWF-113).
     @ObservationIgnored var onRemoteChange: () -> Void = {}
+    /// Waits for what `onRemoteChange` started outside the app (the Lock Screen card).
+    @ObservationIgnored var finishRemoteChange: () async -> Void = {}
+    /// Asks iOS for time to finish in the background; returns the call that gives it back.
+    @ObservationIgnored private let backgroundTime: () -> () -> Void
+    @ObservationIgnored private var sendTask: Task<Void, Never>?
+    @ObservationIgnored private var sendAgain = false
+    /// One immediate re-send per local change; a record that keeps conflicting is left to the engine's
+    /// schedule, never a loop.
+    @ObservationIgnored private var mayResendConflict = false
     @ObservationIgnored private var activeFetches: Set<CloudScope> = []
     @ObservationIgnored private var activeSends: Set<CloudScope> = []
     @ObservationIgnored private var coalesceDepth = 0
@@ -67,21 +77,26 @@ final class CloudSyncManager: CloudSyncTransportDelegate {
         transports: [CloudScope: any CloudSyncTransport],
         container: CKContainer? = nil,
         shareDatabase: (any CloudShareDatabase)? = nil,
+        backgroundTime: @escaping () -> () -> Void = { {} },
         accountStatus: @escaping () async throws -> CKAccountStatus
     ) {
         self.store = store
         self.transports = transports
         self.container = container
         self.shareDatabase = shareDatabase ?? container?.privateCloudDatabase
+        self.backgroundTime = backgroundTime
         self.accountStatus = accountStatus
         for transport in transports.values { transport.delegate = self }
+        // From the start, not `start()`: a Stop that launched the app can land before it.
+        store.observeLocalChanges { [weak self] models in self?.localChanged(models) }
     }
 
     private var isActive: Bool { status == .available || status == .quotaExceeded }
 
     func start() async {
-        store.observeLocalChanges { [weak self] models in self?.enqueue(models) }
+        let done = backgroundTime()
         await refreshAccountStatus()
+        done()
     }
 
     func refreshAccountStatus() async {
@@ -104,6 +119,7 @@ final class CloudSyncManager: CloudSyncTransportDelegate {
             // Also starts both engines (and their push subscriptions) and pulls what other
             // devices changed, even when nothing local is waiting to upload.
             enqueueUnsynced()
+            for id in SharedStorage.drainPendingSync(defaults: store.defaults) { enqueue(eventId: id) }
             await syncNow()
         }
     }
@@ -138,6 +154,50 @@ final class CloudSyncManager: CloudSyncTransportDelegate {
     }
 
     // MARK: Local → CloudKit
+
+    /// Every log, edit and delete goes out now, not when the engine's own schedule gets to it: the
+    /// phone may be locked a second later (SWF-169).
+    private func localChanged(_ models: [any PersistentModel]) {
+        guard isActive else {
+            // `enqueueUnsynced` finds what was never uploaded, but not a change to what was.
+            for case let event as StoredEvent in models where event.ckSystemFields != nil {
+                SharedStorage.enqueuePendingSync(eventId: event.id, defaults: store.defaults)
+            }
+            return
+        }
+        enqueue(models)
+        mayResendConflict = true
+        sendSoon()
+    }
+
+    /// Sends what is queued without anyone waiting. Changes made in the same turn share a send, and
+    /// those made during one share the next. A failed send stays queued in the engine, which retries.
+    private func sendSoon() {
+        guard sendTask == nil else {
+            sendAgain = true
+            return
+        }
+        let done = backgroundTime()
+        sendTask = Task {
+            repeat {
+                sendAgain = false
+                for scope in CloudScope.allCases {
+                    do {
+                        try await transports[scope]?.sendChanges()
+                    } catch {
+                        Self.log.error(
+                            "Send \(scope.rawValue, privacy: .public) failed: \(Self.diagnostics(for: error), privacy: .public)"
+                        )
+                    }
+                }
+            } while sendAgain
+            sendTask = nil
+            done()
+        }
+    }
+
+    /// Waits until the changes made so far have been sent, or have failed to.
+    func finishSending() async { await sendTask?.value }
 
     func enqueue(_ models: [any PersistentModel]) {
         guard isActive else { return }
@@ -185,9 +245,8 @@ final class CloudSyncManager: CloudSyncTransportDelegate {
         for (scope, ids) in saves { transports[scope]?.enqueue(saves: ids) }
     }
 
-    /// One event written while sync wasn't active yet: `enqueue` dropped it then, and
-    /// `enqueueUnsynced` skips events already uploaded once (a running sleep stopped on a cold launch).
-    func enqueue(eventId: UUID) {
+    /// One event from the pending queue (`localChanged`).
+    private func enqueue(eventId: UUID) {
         var descriptor = FetchDescriptor<StoredEvent>(predicate: #Predicate { $0.id == eventId })
         descriptor.fetchLimit = 1
         guard let event = try? store.context.fetch(descriptor).first else { return }
@@ -271,6 +330,11 @@ final class CloudSyncManager: CloudSyncTransportDelegate {
                 if let server = error.serverRecord {
                     reconcile(server: server, scope: scope, localPending: true, events: events)
                     merged = true
+                    // This device's change still has to get there, on top of the other caregiver's.
+                    if mayResendConflict, transports[scope]?.isPending(id) == true {
+                        mayResendConflict = false
+                        sendSoon()
+                    }
                 }
             case .zoneNotFound, .userDeletedZone:
                 if scope == .private {
@@ -318,16 +382,18 @@ final class CloudSyncManager: CloudSyncTransportDelegate {
 
     func willFetchChanges(scope: CloudScope) { activeFetches.insert(scope) }
 
-    func didFinishFetchChanges(scope: CloudScope) {
+    func didFinishFetchChanges(scope: CloudScope) async {
         activeFetches.remove(scope)
         flushRemoteChangeIfIdle()
+        await finishRemoteChange()
     }
 
     func willSendChanges(scope: CloudScope) { activeSends.insert(scope) }
 
-    func didFinishSendChanges(scope: CloudScope) {
+    func didFinishSendChanges(scope: CloudScope) async {
         activeSends.remove(scope)
         flushRemoteChangeIfIdle()
+        await finishRemoteChange()
     }
 
     // MARK: Remote change coalescing
@@ -346,12 +412,13 @@ final class CloudSyncManager: CloudSyncTransportDelegate {
 
     /// Everything `body` changes is announced once, when it returns.
     private func coalescingRemoteChanges(_ body: () async -> Void) async {
+        let done = backgroundTime()
         coalesceDepth += 1
-        defer {
-            coalesceDepth -= 1
-            flushRemoteChangeIfIdle()
-        }
         await body()
+        coalesceDepth -= 1
+        flushRemoteChangeIfIdle()
+        await finishRemoteChange()
+        done()
     }
 
     /// Applies the server copy; if this device also changed the record, applies the deterministic
@@ -591,6 +658,7 @@ extension CloudSyncManager {
                     database: container.sharedCloudDatabase, scope: .shared, stateDirectory: stateDirectory),
             ],
             container: container,
+            backgroundTime: BackgroundTime.begin,
             accountStatus: { try await container.accountStatus() }
         )
     }

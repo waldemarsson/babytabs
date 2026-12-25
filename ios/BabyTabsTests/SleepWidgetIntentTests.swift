@@ -1,7 +1,6 @@
+import AppIntents
 import BabyTabsCore
-import CloudKit
 import Foundation
-import SwiftData
 import Testing
 
 @testable import BabyTabs
@@ -14,163 +13,79 @@ final class FakeWidgetReloader: WidgetTimelineReloader {
 }
 
 @MainActor
-@Suite(.timeLimit(.minutes(1)))
+@Suite(.timeLimit(.minutes(1)), .serialized)
 struct SleepWidgetIntentTests {
     private let fixedNow = APIDate.parse("2026-12-11T10:00:00Z")!
 
-    @Test func toggleStartsStopsAndIsIdempotentOnDoubleTapAndStaleState() async throws {
-        let env = try LocalTestEnv(now: { fixedNow })
-        let baby = try env.seedBaby(name: "Freja", birthDate: "2026-06-01")
-        var endedActivities: [UUID] = []
-        var notifications = 0
-        var reloads = 0
-
-        // Start sleep.
-        let started = await SleepWidgetActions.toggle(
-            babyId: baby.id.uuidString,
-            stopEventId: nil,
-            store: env.store,
-            defaults: env.defaults,
-            endLiveActivity: { endedActivities.append($0) },
-            postNotification: { notifications += 1 },
-            reload: { reloads += 1 }
-        )
-        guard case .started(let eventId) = started else {
-            Issue.record("Expected started, got \(started)")
-            return
-        }
-        #expect(try env.store.today(babyId: baby.id).lastSleep?.isActive == true)
-        #expect(notifications == 1)
-        #expect(reloads == 1)
-        #expect(SharedStorage.drainWidgetPendingSync(defaults: env.defaults) == [eventId])
-
-        // Double-tap start sleep while already asleep -> idempotent no-op, reloads widget.
-        let duplicateStart = await SleepWidgetActions.toggle(
-            babyId: baby.id.uuidString,
-            stopEventId: nil,
-            store: env.store,
-            defaults: env.defaults,
-            endLiveActivity: { endedActivities.append($0) },
-            postNotification: { notifications += 1 },
-            reload: { reloads += 1 }
-        )
-        #expect(duplicateStart == .noOp)
-        #expect(notifications == 1)
-        #expect(reloads == 2)
-
-        // Stop sleep.
-        let stopped = await SleepWidgetActions.toggle(
-            babyId: baby.id.uuidString,
-            stopEventId: eventId.uuidString,
-            store: env.store,
-            defaults: env.defaults,
-            endLiveActivity: { endedActivities.append($0) },
-            postNotification: { notifications += 1 },
-            reload: { reloads += 1 }
-        )
-        #expect(stopped == .stopped(eventId))
-        #expect(try env.store.today(babyId: baby.id).lastSleep?.isActive == false)
-        #expect(endedActivities == [eventId])
-        #expect(notifications == 2)
-        #expect(reloads == 3)
-        #expect(SharedStorage.drainWidgetPendingSync(defaults: env.defaults) == [eventId])
-
-        // Double-tap stop sleep after already stopped -> idempotent no-op, still ends Live Activity.
-        let duplicateStop = await SleepWidgetActions.toggle(
-            babyId: baby.id.uuidString,
-            stopEventId: eventId.uuidString,
-            store: env.store,
-            defaults: env.defaults,
-            endLiveActivity: { endedActivities.append($0) },
-            postNotification: { notifications += 1 },
-            reload: { reloads += 1 }
-        )
-        #expect(duplicateStop == .noOp)
-        #expect(endedActivities == [eventId, eventId])
-        #expect(notifications == 2)
-        #expect(reloads == 4)
-
-        // Stale stop on nonexistent event -> idempotent no-op, still ends Live Activity.
-        let missingId = UUID()
-        let missingStop = await SleepWidgetActions.toggle(
-            babyId: baby.id.uuidString,
-            stopEventId: missingId.uuidString,
-            store: env.store,
-            defaults: env.defaults,
-            endLiveActivity: { endedActivities.append($0) },
-            postNotification: { notifications += 1 },
-            reload: { reloads += 1 }
-        )
-        #expect(missingStop == .noOp)
-        #expect(endedActivities.last == missingId)
+    /// Only a `LiveActivityIntent` runs in the app's process, where the card can be ended and the change sent.
+    @Test func theWidgetsButtonRunsInTheApp() {
+        let intent: any AppIntent = ToggleSleepWidgetIntent(babyId: UUID())
+        #expect(intent is any LiveActivityIntent)
     }
 
-    @Test func reconcileWidgetWritesUploadsAlreadySyncedStoppedSleepToCloud() async throws {
-        let dir = FileManager.default.temporaryDirectory
-            .appending(path: "babytabs-widget-cloud-\(UUID().uuidString)", directoryHint: .isDirectory)
-        try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
-        defer { try? FileManager.default.removeItem(at: dir) }
-        let storeURL = dir.appending(path: SharedStorage.storeName)
+    @Test func theWidgetsButtonStartsAndStopsOnceHoweverOftenItIsTapped() async throws {
+        let t = try LiveActivityTestEnv()
+        let rowan = try t.env.seedBaby(name: "Rowan", birthDate: "2026-06-01")
+        _ = try await t.startSleep(rowan)
+        let rowanCard = try #require(t.client.cards.first)
+        let running = { try t.store.today(babyId: t.baby.id).lastSleep }
 
-        let cloud = InMemoryCloud()
-        let defaults = UserDefaults(suiteName: "babytabs-cloud-widget-\(UUID().uuidString)")!
-        let profile = LocalProfileStore(defaults: defaults)
-        profile.setName("Sam")
+        await t.session.toggleSleepFromWidget(babyId: t.baby.id.uuidString, stopEventId: nil)
+        let sleepId = try #require(try running()?.eventId)
+        #expect(try running()?.isActive == true)
+        #expect(t.client.cards.count == 2)
 
-        let mainContainer = try LocalModelContainer.make(url: storeURL)
-        let mainStore = LocalStore(container: mainContainer, profile: profile, now: { fixedNow })
-        let privateTransport = InMemoryCloudTransport(cloud: cloud, peer: "Sam", scope: .private)
-        let sharedTransport = InMemoryCloudTransport(cloud: cloud, peer: "Sam", scope: .shared)
-        let manager = CloudSyncManager(
-            store: mainStore,
-            transports: [.private: privateTransport, .shared: sharedTransport],
-            accountStatus: { .available }
-        )
+        // A second tap before the widget redrew.
+        t.clock.now += 5
+        await t.session.toggleSleepFromWidget(babyId: t.baby.id.uuidString, stopEventId: nil)
+        #expect(try running()?.eventId == sleepId)
+        #expect(t.client.cards.count == 2)
+
+        t.clock.now += 600
+        await t.session.toggleSleepFromWidget(babyId: t.baby.id.uuidString, stopEventId: sleepId)
+        let end = t.clock.now
+        #expect(try running()?.endedAt == end)
+        #expect(t.client.cards == [rowanCard], "only the stopped sleep's card goes")
+
+        t.clock.now += 5
+        await t.session.toggleSleepFromWidget(babyId: t.baby.id.uuidString, stopEventId: sleepId)
+        #expect(try running()?.endedAt == end, "the first stop stands")
+        #expect(t.client.cards == [rowanCard])
+    }
+
+    @Test func aTapThatChangesNothingStillReloadsTheWidget() async throws {
+        let env = try LocalTestEnv(now: { fixedNow })
         let reloader = FakeWidgetReloader()
-        let session = AppSession(store: mainStore, profile: profile, sync: manager, widgetReloader: reloader)
-        await session.start()
+        let session = AppSession(store: env.store, profile: env.profile, widgetReloader: reloader)
+        await session.toggleSleepFromWidget(babyId: UUID().uuidString, stopEventId: nil)
+        #expect(reloader.reloads == 1, "a removed baby")
+        await session.toggleSleepFromWidget(babyId: UUID().uuidString, stopEventId: UUID().uuidString)
+        #expect(reloader.reloads == 2, "a deleted sleep")
+    }
 
-        let household = try mainStore.createHousehold()
-        let baby = try mainStore.addBaby(name: "Freja", birthDate: "2026-06-01", avatarColor: .sage)
-        let started = try mainStore.startSleep(babyId: baby.id)
-        let eventUUID = try #require(UUID(uuidString: started.id))
-        await manager.syncNow()
+    @Test func theIntentRunsTheAppsHandler() async throws {
+        let saved = ToggleSleepWidgetIntent.handler
+        defer { ToggleSleepWidgetIntent.handler = saved }
+        let baby = UUID()
+        let sleep = UUID()
+        var taps: [[String?]] = []
+        ToggleSleepWidgetIntent.handler = { taps.append([$0, $1]) }
+        _ = try await ToggleSleepWidgetIntent(babyId: baby).perform()
+        _ = try await ToggleSleepWidgetIntent(babyId: baby, stopEventId: sleep).perform()
+        #expect(taps == [[baby.uuidString, nil], [baby.uuidString, sleep.uuidString]])
+    }
 
-        // Confirm the running sleep has already been uploaded (ckSystemFields != nil).
-        var descriptor = FetchDescriptor<StoredEvent>(predicate: #Predicate { $0.id == eventUUID })
-        descriptor.fetchLimit = 1
-        let uploaded = try #require(try mainStore.context.fetch(descriptor).first)
-        #expect(uploaded.ckSystemFields != nil)
-        #expect(
-            cloud.value(
-                "endTime", record: "event-\(started.id)", zone: "household-\(household.id.uuidString.lowercased())")
-                == nil)
-
-        // Widget stops that already-synced sleep in a separate ModelContainer.
-        let stopTime = fixedNow.addingTimeInterval(35 * 60)
-        let widgetContainer = try LocalModelContainer.make(url: storeURL)
-        let widgetStore = LocalStore(container: widgetContainer, profile: profile, now: { stopTime })
-        let toggleResult = await SleepWidgetActions.toggle(
-            babyId: baby.id.uuidString,
-            stopEventId: eventUUID.uuidString,
-            store: widgetStore,
-            defaults: defaults,
-            endLiveActivity: { _ in },
-            postNotification: {},
-            reload: {}
-        )
-        #expect(toggleResult == .stopped(eventUUID))
-
-        // Main app reconciles -> rolls back, enqueues eventId explicitly, and uploads endTime.
-        let drained = await session.reconcileWidgetWrites()
-        #expect(drained == [eventUUID])
-        let uploadedEnd =
-            cloud.value(
-                "endTime",
-                record: "event-\(started.id)",
-                zone: "household-\(household.id.uuidString.lowercased())"
-            ) as? Date
-        #expect(uploadedEnd != nil)
+    @Test func withTheStoreFailedToOpenATapChangesNothing() async {
+        let saved = AppLaunch.bootstrap
+        defer { AppLaunch.bootstrap = saved }
+        AppLaunch.bootstrap = AppBootstrap(
+            defaults: UserDefaults(suiteName: "widget-\(UUID().uuidString)")!,
+            openContainer: { .failure(StorageOpenError(category: .unknown, diagnosticCode: "")) },
+            makeSession: { container, profile in
+                AppSession(store: LocalStore(container: container, profile: profile), profile: profile)
+            }, onFailure: { _ in })
+        await AppLaunch.toggleSleep(babyId: UUID().uuidString, stopEventId: UUID().uuidString)
+        #expect(AppLaunch.bootstrap?.session == nil)
     }
 
     @Test func appSessionAndTodayStoreReloadWidgetsOnRelevantChanges() async throws {
