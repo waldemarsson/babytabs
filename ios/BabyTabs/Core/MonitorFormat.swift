@@ -7,6 +7,8 @@ nonisolated enum MonitorCondition: Equatable {
     case ended, lost
     /// This iPhone's audio was taken, e.g. by a call.
     case paused
+    /// Contact has been gone for a moment, too short for the alarm; the room isn't heard.
+    case reconnecting
     case connecting, microphonePaused, listeningNow, live, quiet
 
     /// Sound can reach this iPhone.
@@ -23,6 +25,7 @@ extension ParentStation {
         switch state {
         case .ended: .ended
         case .lost: .lost
+        case .reconnecting: .reconnecting
         case _ where isPaused: .paused
         case .connecting: .connecting
         case _ where station.isMicrophonePaused: .microphonePaused
@@ -69,7 +72,7 @@ nonisolated extension TodayFormat {
         let connection =
             switch condition {
             case .ended: t("Not connected")
-            case .lost: t("Trying to reconnect")
+            case .lost, .reconnecting: t("Trying to reconnect")
             case .connecting: t("Connecting")
             default: t("Connected")
             }
@@ -93,6 +96,7 @@ nonisolated extension TodayFormat {
         switch condition {
         case .ended: t("The baby monitor has ended")
         case .lost: t("No contact with the baby station")
+        case .reconnecting: t("Trying to reconnect")
         case .paused: t("Paused while something else uses the sound")
         case .connecting: t("Connecting")
         case .microphonePaused: t("The nursery microphone is paused")
@@ -119,7 +123,7 @@ nonisolated extension TodayFormat {
         switch condition {
         case .lost: t("Lost")
         case .paused, .microphonePaused: t("Paused")
-        case .connecting, .ended: nil
+        case .reconnecting, .connecting, .ended: nil
         case .listeningNow: t("Live")
         case .live, .quiet: muted ? t("Muted") : condition == .live ? t("Live") : t("On")
         }

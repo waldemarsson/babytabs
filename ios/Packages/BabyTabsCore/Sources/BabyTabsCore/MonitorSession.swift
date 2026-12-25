@@ -33,7 +33,10 @@ struct MonitorBatteryAlarm: Sendable {
 /// steady clock that keeps running while the iPhone sleeps.
 public struct MonitorSession: Sendable {
     public enum State: Equatable, Sendable {
-        case connecting, quiet, live, lost
+        case connecting, quiet, live
+        /// Contact has been gone for a moment: the room isn't heard, but it is too early to alarm.
+        case reconnecting
+        case lost
         case ended(EndReason)
     }
 
@@ -49,8 +52,12 @@ public struct MonitorSession: Sendable {
         case connectionLost, microphonePaused
     }
 
-    /// Without contact, or with the microphone paused, for this long: alarm.
-    public static let alarmDelay: TimeInterval = 8
+    /// Without contact for this long: look for the station. Two missed heartbeats, so a late one changes nothing.
+    public static let reconnectDelay: TimeInterval = 4
+    /// Without contact for this long: alarm.
+    public static let alarmDelay: TimeInterval = 15
+    /// With the microphone paused for this long: alarm. The connection works then, so nothing may heal by waiting.
+    public static let microphoneAlarmDelay: TimeInterval = 8
     /// Audio stops without a message, so the room counts as quiet when none has come for this long.
     public static let liveTimeout: TimeInterval = 1
 
@@ -79,13 +86,14 @@ public struct MonitorSession: Sendable {
         if let endReason { return .ended(endReason) }
         if sinceContact >= Self.alarmDelay { return .lost }
         if !hasConnected { return .connecting }
+        if sinceContact >= Self.reconnectDelay { return .reconnecting }
         return sinceAudio < Self.liveTimeout ? .live : .quiet
     }
 
     public var alarm: Alarm? {
         if endReason != nil { return nil }
         if state == .lost { return .connectionLost }
-        return sincePause >= Self.alarmDelay ? .microphonePaused : nil
+        return sincePause >= Self.microphoneAlarmDelay ? .microphonePaused : nil
     }
 
     /// Whether audio arriving now should be heard.

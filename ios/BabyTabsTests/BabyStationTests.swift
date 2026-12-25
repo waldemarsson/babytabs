@@ -142,7 +142,10 @@ final class BabyStationTests {
         network.onReady()
         let gone = connect()
         #expect(station.hasListener)
-        clock.time += 8
+        clock.time += 14
+        station.tick()
+        #expect(!gone.isClosed, "as long as the parent waits before it alarms")
+        clock.time += 1
         station.tick()
         #expect(gone.isClosed && !station.hasListener)
         #expect(connect().sent.contains(.heartbeat))

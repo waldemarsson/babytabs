@@ -111,8 +111,14 @@ no server, and sound is never stored or logged.
   the same parent iPhone reconnecting replaces its old connection, another one is told it is busy.
 - **Sound (`MonitorAudioBackend`).** Nothing is sent while the room is quiet. The parent confirms each
   piece it gets, so a slow network drops old sound instead of building up delay.
-- **Alarms (`MonitorNotifier`).** The parent alarms after 8 s without contact and keeps a "monitoring
-  stopped" notification scheduled ahead, which iOS delivers if BabyTabs is suspended or killed.
+- **Reconnecting (`ParentStation`).** After 4 s without contact, or at once when the connection closes, the
+  parent looks for the station: at its last address and with a new Bonjour search, side by side. A silent
+  connection stays open meanwhile, and whichever is heard first carries on. From 4 s the screens say
+  "Trying to reconnect". `MonitorLog` records why a connection ended and how long contact was gone.
+- **Alarms (`MonitorNotifier`).** The parent alarms after 15 s without contact, or after 8 s with the nursery
+  microphone paused. A tick that iOS held back lets waiting messages in before it decides. A "monitoring
+  stopped" notification is always scheduled 18 to 28 s after the last contact, which iOS delivers if BabyTabs
+  is suspended or killed.
 - **One audio session (`SharedAudioSession`).** Sounds and the monitor activate and release
   `AVAudioSession` only through it. The baby station blocks Sounds.
 - **Screens (`MonitorSheet`, `BabyStationView`, `MonitorBanner`).** They only show the monitor's state and

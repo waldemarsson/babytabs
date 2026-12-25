@@ -3,6 +3,7 @@ import CryptoKit
 import Foundation
 import Network
 import dnssd
+import os
 
 /// One encrypted connection between two iPhones of the household. Greets by itself: `ready` means the
 /// other side runs the same protocol version.
@@ -203,10 +204,15 @@ private final class BrowserActivity: MonitorActivity {
 /// `NWConnection` behind `MonitorLink`, with every callback on the main queue. Anything but the
 /// protocol's own messages, in its own order, closes it.
 final class TLSMonitorLink: MonitorLink {
+    /// iOS may still find a way through while it waits; after this long, whoever wants the link tries again.
+    static let waitingGrace: Duration = .seconds(2)
+
     var onEvent: (MonitorLinkEvent) -> Void = { _ in }
 
     private let connection: NWConnection
+    private var hasStarted = false
     private var hasGreeted = false
+    private var waiting: Task<Void, Never>?
     private var isClosed = false
 
     init(_ connection: NWConnection) {
@@ -219,10 +225,15 @@ final class TLSMonitorLink: MonitorLink {
                 guard let self else { return }
                 switch state {
                 case .ready:
+                    self.waiting?.cancel()
+                    self.waiting = nil
+                    guard !self.hasStarted else { return }
+                    self.hasStarted = true
                     self.send(.hello)
                     self.receiveHeader()
-                // Waiting too: whoever wants the link tries again, with a fresh look at the network.
-                case .waiting, .failed, .cancelled: self.finish(.closed)
+                case .waiting(let error): self.wait(error)
+                case .failed(let error): self.finish(.closed, "failed, \(Self.code(error))")
+                case .cancelled: self.finish(.closed, "cancelled")
                 default: break
                 }
             }
@@ -238,6 +249,7 @@ final class TLSMonitorLink: MonitorLink {
     func close() {
         guard !isClosed else { return }
         isClosed = true
+        waiting?.cancel()
         onEvent = { _ in }
         connection.stateUpdateHandler = nil
         // Before `ready` nothing can be sent, so waiting for the last message would keep it alive for good.
@@ -248,8 +260,28 @@ final class TLSMonitorLink: MonitorLink {
             completion: .contentProcessed { _ in connection.cancel() })
     }
 
-    private func finish(_ event: MonitorLinkEvent) {
+    private func wait(_ error: NWError) {
+        guard waiting == nil else { return }
+        waiting = Task { [weak self] in
+            try? await Task.sleep(for: Self.waitingGrace)
+            guard !Task.isCancelled else { return }
+            self?.finish(.closed, "waiting, \(Self.code(error))")
+        }
+    }
+
+    /// The error's number only: its description may name an endpoint.
+    private static func code(_ error: NWError) -> String {
+        switch error {
+        case .posix(let code): "posix \(code.rawValue)"
+        case .dns(let code): "dns \(code)"
+        case .tls(let status): "tls \(status)"
+        default: "other error"
+        }
+    }
+
+    private func finish(_ event: MonitorLinkEvent, _ reason: String) {
         guard !isClosed else { return }
+        MonitorLog.log.notice("Connection ended: \(reason, privacy: .public)")
         let report = onEvent
         // `incompatible`: our own hello is on its way, so the other iPhone can tell as well.
         close()
@@ -258,7 +290,9 @@ final class TLSMonitorLink: MonitorLink {
 
     private func receiveHeader() {
         receive(MonitorMessage.headerLength) { link, header in
-            guard let length = try? MonitorMessage.bodyLength(header: header) else { return link.finish(.closed) }
+            guard let length = try? MonitorMessage.bodyLength(header: header) else {
+                return link.finish(.closed, "closed, invalid message")
+            }
             link.receive(length) { link, body in link.received(body) }
         }
     }
@@ -272,22 +306,25 @@ final class TLSMonitorLink: MonitorLink {
                 hasGreeted = true
                 onEvent(.ready)
             } else {
-                return finish(.closed)
+                return finish(.closed, "closed, no hello")
             }
             if !isClosed { receiveHeader() }
         } catch .unsupportedVersion {
-            finish(.incompatible)
+            finish(.incompatible, "closed, other version")
         } catch {
-            finish(.closed)
+            finish(.closed, "closed, invalid message")
         }
     }
 
     private func receive(_ count: Int, then handle: @escaping @MainActor (TLSMonitorLink, Data) -> Void) {
-        connection.receive(minimumIncompleteLength: count, maximumLength: count) { [weak self] data, _, _, _ in
+        connection.receive(minimumIncompleteLength: count, maximumLength: count) { [weak self] data, _, _, error in
             MainActor.assumeIsolated {
                 guard let self, !self.isClosed else { return }
                 // Short or missing: the other side closed, or the connection broke.
-                guard let data, data.count == count else { return self.finish(.closed) }
+                guard let data, data.count == count else {
+                    return self.finish(
+                        .closed, error.map { "failed, \(Self.code($0))" } ?? "closed by the other iPhone")
+                }
                 handle(self, data)
             }
         }

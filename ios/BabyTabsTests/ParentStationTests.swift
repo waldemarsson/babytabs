@@ -118,11 +118,16 @@ final class ParentStationTests {
 
     // MARK: Losing contact (AC5)
 
-    @Test func eightSecondsWithoutContactAlarmsUntilReconnected() async throws {
+    @Test func fifteenSecondsWithoutContactAlarmsUntilReconnected() async throws {
         try await listening()
         pass(20, beats: true)
-        pass(7)
-        #expect(!audio.isAlarming && parent.state == .quiet)
+        pass(3)
+        #expect(parent.state == .quiet)
+        pass(1)
+        #expect(parent.state == .reconnecting)
+        pass(10)
+        await notifier.settle()
+        #expect(!audio.isAlarming && parent.state == .reconnecting && pending(MonitorNotifier.alarmId) == nil)
         pass(1)
         await notifier.settle()
         #expect(audio.isAlarming && parent.state == .lost && parent.alarm == .connectionLost)
@@ -145,7 +150,7 @@ final class ParentStationTests {
 
     @Test func dismissingSilencesThisAlarmOnly() async throws {
         try await listening()
-        pass(8)
+        pass(15)
         parent.dismissAlarm()
         await notifier.settle()
         #expect(!audio.isAlarming && parent.state == .lost && parent.alarm == .connectionLost)
@@ -155,7 +160,7 @@ final class ParentStationTests {
 
         try reappear().receive(.heartbeat)
         #expect(parent.state == .quiet)
-        pass(8)
+        pass(15)
         #expect(audio.isAlarming, "the next loss sounds again")
     }
 
@@ -172,17 +177,132 @@ final class ParentStationTests {
         #expect(center.pendingIds.contains(MonitorNotifier.backupId))
     }
 
-    @Test func aSilentConnectionIsReplacedToo() async throws {
+    @Test func aSilentConnectionStaysUntilTheStationAcceptsANewOne() async throws {
+        try await listening()
+        parent.setListenNow(true)
+        parent.setShowsLevels(true)
+        pass(3)
+        #expect(network.browsers.isEmpty)
+        pass(1)
+        #expect(!link.isClosed && network.browsers.count == 1, "looks without giving up the old connection")
+        let new = try reappear(status: status(70, paused: true))
+        #expect(
+            new.sent == [.listen(profile.monitorParentId), .sensitivity(.medium), .listenNow(true), .levels(true)])
+        #expect(!link.isClosed && parent.state == .reconnecting, "an answer isn't contact")
+        parent.setListenNow(false)
+        #expect(new.sent.last == .listenNow(false), "a change meanwhile reaches it too")
+
+        // The station closes the old connection before its acceptance arrives.
+        link.onEvent(.closed)
+        #expect(network.browsers.count == 1 && !new.isClosed, "no new search for a connection it replaced")
+        new.receive(.heartbeat)
+        #expect(parent.state == .quiet && parent.station.battery.percent == 70)
+        #expect(parent.station.isMicrophonePaused, "what changed during the gap is known")
+        pass(20, beats: true, on: new)
+        await notifier.settle()
+        #expect(network.browsers.count == 1 && network.browsers[0].isCancelled)
+        #expect(parent.alarm == .microphonePaused, "the only alarm: the connection's never came")
+    }
+
+    @Test func acceptanceClosesTheOldConnection() async throws {
+        try await listening()
+        pass(4)
+        let new = try reappear()
+        new.receive(.heartbeat)
+        #expect(link.isClosed && !new.isClosed && parent.state == .quiet)
+        pass(20, beats: true, on: new)
+        #expect(!audio.isAlarming)
+    }
+
+    @Test func theOldConnectionWinsWhenItIsHeardFirst() async throws {
         try await listening()
         pass(5)
-        #expect(!link.isClosed)
+        let new = try reappear()
+        #expect(!new.isClosed && !new.sent.isEmpty)
+        link.receive(.heartbeat)
+        #expect(new.isClosed && !link.isClosed && parent.state == .quiet)
+        // The station had already moved over, so it closes this one after all.
+        link.onEvent(.closed)
+        pass(2)
+        try reappear().receive(.heartbeat)
+        pass(20, beats: true, on: network.links.last)
+        #expect(!audio.isAlarming && parent.state == .quiet)
+    }
+
+    /// The last address and Bonjour's answer are tried side by side.
+    @Test func aRestartedStationIsFoundThoughItsOldAddressIsDead() async throws {
+        try await listening()
+        pass(4)
+        let first = try reappear("first")
+        first.receive(.heartbeat)
+        let known = network.links.count
+        first.onEvent(.closed)
+        #expect(network.links.count == known + 1 && network.browsers.count == 2, "both at once")
+        network.onBrowse([])
+        #expect(!network.links[known].isClosed, "Bonjour not knowing it yet doesn't end the try")
+        pass(2)
+        let second = try reappear("second")
+        #expect(second !== network.links[known] && second.sent.first == .listen(profile.monitorParentId))
+        second.receive(.heartbeat)
+        #expect(network.links[known].isClosed && parent.state == .quiet)
+    }
+
+    @Test func theLastAddressIsEnoughWithoutBonjour() async throws {
+        try await listening()
+        pass(4)
+        try reappear().receive(.heartbeat)
+        pass(4, beats: true, on: network.links.last)
+        network.links.last?.onEvent(.closed)
+        let again = try #require(network.links.last)
+        again.onEvent(.ready)
+        again.receive(.status(status()))
+        #expect(again.sent.first == .listen(profile.monitorParentId))
+    }
+
+    @Test func aNewConnectionThatFallsSilentIsTriedAgain() async throws {
+        try await listening()
+        pass(4)
+        let silent = try reappear()
+        pass(3)
+        #expect(!silent.isClosed)
         pass(1)
-        #expect(link.isClosed && network.browsers.count == 1)
+        #expect(silent.isClosed && !link.isClosed)
+        try reappear().receive(.heartbeat)
+        #expect(parent.state == .quiet)
+    }
+
+    @Test func attemptsStayTwoSecondsApart() async throws {
+        try await listening()
+        pass(4)
+        try reappear().onEvent(.closed)
+        try reappear()
+        pass(1)
+        #expect(network.links.last?.sent.contains(.listen(profile.monitorParentId)) == false)
+        pass(1)
+        #expect(network.links.last?.sent.contains(.listen(profile.monitorParentId)) == true)
+    }
+
+    enum Ending: CaseIterable { case stop, householdLeft, stationStopped }
+
+    @Test(arguments: Ending.allCases)
+    func endingWhileReconnectingEndsEverythingWithoutAnAlarm(ending: Ending) async throws {
+        try await listening()
+        pass(5)
+        let new = try reappear()
+        switch ending {
+        case .stop: parent.stop()
+        case .householdLeft: parent.householdLeft()
+        case .stationStopped: new.receive(.stopped)
+        }
+        pass(30)
+        await notifier.settle()
+        #expect(link.isClosed && new.isClosed && network.browsers.allSatisfy { $0.isCancelled })
+        #expect(!audio.isAlarming && center.pendingIds == (ending == .stop ? [] : [MonitorNotifier.endedId]))
     }
 
     @Test func reconnectsOnlyToTheSameBaby() async throws {
         try await listening()
-        pass(8)
+        pass(15)
         let other = MonitorStationStatus(
             babyId: UUID(), babyName: "Elsa", battery: MonitorBattery(percent: 80, isCharging: false),
             isMicrophonePaused: false)
@@ -193,7 +313,7 @@ final class ParentStationTests {
 
     @Test func busyWhileReconnectingKeepsTheAlarmAndTriesAgain() async throws {
         try await listening()
-        pass(8)
+        pass(15)
         try reappear("a").receive(.busy)
         #expect(audio.isAlarming && parent.state == .lost)
         try reappear("a")
@@ -206,10 +326,49 @@ final class ParentStationTests {
 
     @Test func aStationThatNowRunsAnotherVersionIsReported() async throws {
         try await listening()
-        pass(8)
+        pass(15)
         network.onBrowse([FakeMonitorNetwork.endpoint("updated")])
         network.links.last?.onEvent(.incompatible)
         #expect(parent.needsUpdate && audio.isAlarming)
+    }
+
+    // MARK: Short drops (SWF-179)
+
+    @Test func aStallThatEndsInTimeHealsOnTheSameConnection() async throws {
+        try await listening()
+        pass(7)
+        link.receive(.heartbeat)
+        pass(8, beats: true)
+        await notifier.settle()
+        #expect(!link.isClosed && !audio.isAlarming && parent.state == .quiet)
+        #expect(network.browsers.allSatisfy { $0.isCancelled }, "looking stops")
+        #expect(pending(MonitorNotifier.alarmId) == nil)
+    }
+
+    @Test func aClosedConnectionIsReplacedAsSoonAsTheStationAnswers() async throws {
+        try await listening()
+        pass(4, beats: true)
+        link.onEvent(.closed)
+        let new = try reappear()
+        #expect(new.sent.first == .listen(profile.monitorParentId), "without waiting for a tick")
+    }
+
+    @Test func aLateTickLetsWaitingMessagesInFirst() async throws {
+        try await listening()
+        pass(3, beats: true)
+        clock.time += 20
+        parent.tick()
+        #expect(!audio.isAlarming && parent.state == .quiet, "messages may be waiting")
+        link.receive(.heartbeat)
+        pass(1)
+        #expect(!audio.isAlarming && parent.state == .quiet)
+
+        clock.time += 20
+        parent.tick()
+        #expect(!audio.isAlarming)
+        clock.time += 20
+        parent.tick()
+        #expect(audio.isAlarming && parent.state == .lost, "nothing came, however late the next tick is")
     }
 
     // MARK: Backup notification (AC6)
@@ -231,9 +390,30 @@ final class ParentStationTests {
         #expect(last.content.title == "Monitoring has stopped")
     }
 
+    /// However contact and the backup's schedule line up, the alarm comes first and the backup then never does.
+    @Test(arguments: 1...12)
+    func theBackupStaysBehindTheAlarm(seconds: Int) async throws {
+        try await listening()
+        var scheduledAt = clock.time
+        var last = try #require(pending(MonitorNotifier.backupId))
+        for _ in 0..<seconds {
+            pass(1, beats: true)
+            await notifier.settle()
+            let request = try #require(pending(MonitorNotifier.backupId))
+            if request !== last { (last, scheduledAt) = (request, clock.time) }
+        }
+        let heardAt = clock.time
+        let fires = scheduledAt + (try #require(delay(MonitorNotifier.backupId)))
+        #expect(fires <= heardAt + 30, "if the app dies now")
+        while !audio.isAlarming, clock.time < heardAt + 30 { pass(1) }
+        #expect(clock.time == heardAt + 15 && clock.time < fires)
+        await notifier.settle()
+        #expect(pending(MonitorNotifier.backupId) == nil)
+    }
+
     @Test func stoppingOnPurposeCancelsEverything() async throws {
         try await listening()
-        pass(8)
+        pass(15)
         parent.stop()
         await notifier.settle()
         #expect(center.pending.isEmpty && audio.role == nil && link.isClosed)
@@ -284,7 +464,7 @@ final class ParentStationTests {
         #expect(audio.isAlarming && parent.alarm == .microphonePaused)
         link.receive(.status(status()))
         #expect(!audio.isAlarming)
-        pass(8)
+        pass(15)
         #expect(audio.isAlarming && parent.alarm == .connectionLost)
     }
 
@@ -296,7 +476,7 @@ final class ParentStationTests {
         #expect(pending(MonitorNotifier.alarmId)?.content.title == "The nursery microphone is paused")
         #expect(pending(MonitorNotifier.backupId) != nil, "contact lasts, so the backup stays")
         parent.dismissAlarm()
-        pass(8)
+        pass(15)
         #expect(audio.isAlarming && parent.alarm == .connectionLost)
     }
 
@@ -335,13 +515,13 @@ final class ParentStationTests {
         #expect(pending(MonitorNotifier.backupId) != nil)
         pass(3, beats: true)
         #expect(parent.state == .quiet && !audio.isAlarming, "a long call isn't a lost connection")
-        pass(8)
+        pass(15)
         #expect(audio.isAlarming)
     }
 
     @Test func aCallDuringALostConnectionBringsNoBackup() async throws {
         try await listening()
-        pass(9)
+        pass(16)
         #expect(parent.alarm == .connectionLost)
         audio.onEvent(.interrupted)
         audio.onEvent(.mayResume)
@@ -379,7 +559,7 @@ final class ParentStationTests {
         #expect(parent.hasLowVolume)
         await eventually("denied notifications unreported") { self.parent.isNotificationsDenied }
         #expect(parent.state == .quiet, "monitoring runs without them")
-        pass(8)
+        pass(15)
         #expect(audio.isAlarming)
         audio.outputVolume = 0.3
         pass(1)

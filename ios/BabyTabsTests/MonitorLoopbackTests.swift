@@ -199,6 +199,60 @@ final class MonitorLoopbackTests {
         #expect(LocalProfileStore(defaults: env.defaults).monitorSensitivity == .high, "remembered")
     }
 
+    // MARK: Taking over (SWF-179)
+
+    /// Over the real connection: the station is heard on the new one, and closes the old one itself.
+    @Test func aSilentParentConnectionIsTakenOverWithoutAnAlarm() async throws {
+        await startStation()
+        let env = try parentEnv()
+        env.finder.start()
+        await eventually("no station found") { env.finder.stations.first?.status != nil }
+        let found = try #require(env.finder.stations.first)
+        let old = SilencedLink(try #require(env.finder.take(found)))
+        env.finder.stop()
+        let parent = try env.parent(found)
+        try parent.start(on: old)
+        parent.setListenNow(true)
+        await eventually("not listening") { parent.state == .quiet }
+
+        old.isSilent = true
+        for _ in 0..<4 {
+            clock.time += 1
+            parent.tick()
+        }
+        #expect(parent.state == .reconnecting && !old.isClosed)
+        await eventually("the new connection never took over") { parent.state == .quiet }
+        #expect(old.isClosed && station.hasListener && !env.audio.isAlarming)
+        await eventually("Listen now didn't carry over") {
+            self.audio.hear(0, seconds: 0.1)
+            return !env.audio.played.isEmpty
+        }
+    }
+
+    /// Lets nothing through from the other side once silent, like a stalled network.
+    @MainActor
+    private final class SilencedLink: MonitorLink {
+        var onEvent: (MonitorLinkEvent) -> Void = { _ in }
+        var isSilent = false
+        private(set) var isClosed = false
+        private let link: any MonitorLink
+
+        init(_ link: any MonitorLink) {
+            self.link = link
+            link.onEvent = { [weak self] event in
+                if let self, !isSilent { onEvent(event) }
+            }
+        }
+
+        func start() { link.start() }
+        func send(_ message: MonitorMessage) { link.send(message) }
+        func close() {
+            isClosed = true
+            onEvent = { _ in }
+            link.close()
+        }
+    }
+
     @MainActor
     private final class ParentEnv {
         let audio = FakeMonitorAudio()
@@ -307,14 +361,46 @@ final class MonitorLoopbackTests {
             to: .hostPort(host: "127.0.0.1", port: try #require(mute.port)),
             using: BonjourMonitorNetwork.parameters(key: key))
 
+        let startedAt = ContinuousClock.now
         let link = RecordingLink(TLSMonitorLink(refused))
         await eventually("the refusal was never reported") { link.events == [.closed] }
+        #expect(ContinuousClock.now - startedAt >= TLSMonitorLink.waitingGrace, "it may still get through")
         await eventually("still open after a refusal", within: .seconds(2)) { refused.state == .cancelled }
 
         let look = RecordingLink(TLSMonitorLink(unanswered))
         await eventually("never tried") { unanswered.state == .preparing }
         look.link.close()
         await eventually("still open after giving up", within: .seconds(2)) { unanswered.state == .cancelled }
+    }
+
+    @Test func aWaitingConnectionThatGetsThroughInTimeCarriesOn() async throws {
+        // A port that refuses until the station takes it.
+        let probe = try NWListener(using: .tcp)
+        probe.newConnectionHandler = { _ in }
+        probe.start(queue: .main)
+        await eventually("no port") { probe.port.map { $0.rawValue != 0 } ?? false }
+        let port = try #require(probe.port)
+        probe.cancel()
+        await eventually("the port is still taken") { probe.state == .cancelled }
+
+        let connection = NWConnection(
+            to: .hostPort(host: "127.0.0.1", port: port), using: BonjourMonitorNetwork.parameters(key: key))
+        let link = RecordingLink(TLSMonitorLink(connection))
+        await eventually("never refused") { if case .waiting = connection.state { true } else { false } }
+
+        let parameters = BonjourMonitorNetwork.parameters(key: key)
+        parameters.requiredLocalEndpoint = .hostPort(host: "127.0.0.1", port: port)
+        parameters.allowLocalEndpointReuse = true
+        var accepted: [RecordingLink] = []
+        let listener = ListenerActivity(
+            try NWListener(using: parameters), onReady: { _ in connection.restart() }, onFailure: { _ in },
+            onLink: { accepted.append(RecordingLink($0)) })
+        defer { listener.cancel() }
+        await eventually("never got through") { link.events == [.ready] }
+        try await Task.sleep(for: TLSMonitorLink.waitingGrace + .milliseconds(200))
+        #expect(link.events == [.ready], "the grace period ended with the wait")
+        accepted.first?.link.send(.heartbeat)
+        await eventually("nothing arrives") { link.messages == [.heartbeat] }
     }
 
     @Test func stoppingTheStationTellsTheParent() async throws {

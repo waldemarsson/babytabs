@@ -17,7 +17,7 @@ final class StationFinder {
         var needsUpdate = false
     }
 
-    /// How long a silent or failed look waits before the next one.
+    /// Between the starts of two looks at the same address.
     static let retryDelay: TimeInterval = 2
     static let answerTimeout: TimeInterval = 8
 
@@ -30,7 +30,7 @@ final class StationFinder {
     private struct Look {
         var link: (any MonitorLink)?
         var isReady = false
-        var changedAt: TimeInterval
+        var startedAt: TimeInterval
     }
 
     @ObservationIgnored private let network: any MonitorNetwork
@@ -38,6 +38,8 @@ final class StationFinder {
     @ObservationIgnored private let now: () -> TimeInterval
     @ObservationIgnored private var browser: (any MonitorActivity)?
     @ObservationIgnored private var looks: [NWEndpoint: Look] = [:]
+    /// Where the last station that was taken answered. A new search tries it at once: Bonjour starts cold.
+    @ObservationIgnored private var lastTaken: NWEndpoint?
     @ObservationIgnored private var isRunning = false
     @ObservationIgnored private var beatAt: TimeInterval = 0
 
@@ -50,6 +52,10 @@ final class StationFinder {
     func start() {
         guard !isRunning else { return }
         isRunning = true
+        if let lastTaken {
+            stations = [Station(id: lastTaken)]
+            connect(to: lastTaken)
+        }
         browse()
     }
 
@@ -73,6 +79,7 @@ final class StationFinder {
     func take(_ station: Station) -> (any MonitorLink)? {
         guard let link = openLink(to: station) else { return nil }
         looks[station.id] = nil
+        lastTaken = station.id
         return link
     }
 
@@ -86,11 +93,11 @@ final class StationFinder {
         for (endpoint, look) in looks {
             if let link = look.link, look.isReady {
                 if beats { link.send(.heartbeat) }
-            } else if look.link == nil, time - look.changedAt >= Self.retryDelay, !needsUpdate(endpoint) {
+            } else if look.link == nil, time - look.startedAt >= Self.retryDelay, !needsUpdate(endpoint) {
                 connect(to: endpoint)
-            } else if let link = look.link, time - look.changedAt >= Self.answerTimeout {
+            } else if let link = look.link, time - look.startedAt >= Self.answerTimeout {
                 link.close()
-                looks[endpoint] = Look(changedAt: time)
+                looks[endpoint]?.link = nil
             }
         }
     }
@@ -116,6 +123,8 @@ final class StationFinder {
 
     private func found(_ endpoints: [NWEndpoint]) {
         isDenied = false
+        // Bonjour may not have heard of the last station yet, or have lost it in the same drop.
+        let endpoints = endpoints + [lastTaken].compactMap { $0 }.filter { !endpoints.contains($0) }
         for (endpoint, look) in looks where !endpoints.contains(endpoint) {
             look.link?.close()
             looks[endpoint] = nil
@@ -130,7 +139,7 @@ final class StationFinder {
 
     private func connect(to endpoint: NWEndpoint) {
         let link = network.connect(to: endpoint, key: key)
-        looks[endpoint] = Look(link: link, changedAt: now())
+        looks[endpoint] = Look(link: link, startedAt: now())
         link.onEvent = { [weak self] in self?.handle($0, from: endpoint) }
         link.start()
     }
@@ -146,12 +155,17 @@ final class StationFinder {
             )
         case .message: break
         case .incompatible:
-            looks[endpoint] = Look(changedAt: now())
+            ended(endpoint)
             update(endpoint) { $0.needsUpdate = true }
         case .closed:
-            looks[endpoint] = Look(changedAt: now())
+            ended(endpoint)
             update(endpoint) { $0.status = nil }
         }
+    }
+
+    private func ended(_ endpoint: NWEndpoint) {
+        looks[endpoint]?.link = nil
+        looks[endpoint]?.isReady = false
     }
 
     private func update(_ endpoint: NWEndpoint, _ change: (inout Station) -> Void) {
