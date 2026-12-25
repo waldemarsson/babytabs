@@ -122,6 +122,7 @@ final class WidgetScreenshots: LocalUITestCase {
         stop.tap()
         XCTAssertTrue(start.waitForExistence(timeout: 15), "the widget did not switch to Start sleep")
         XCTAssertNotEqual(app.state, .runningForeground, "Stop opened the app")
+        sleep(1)  // the widget cross-fades
         shot(springboard, "swf169-widget-after-stop")
         XCTAssertFalse(lockScreenShowsCard(), "the card is still on the Lock Screen")
         shot(springboard, "swf169-widget-after-stop-lockscreen")
