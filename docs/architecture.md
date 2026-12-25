@@ -129,13 +129,17 @@ no server, and sound is never stored or logged.
   `main` that touches UI-reachable paths, and by hand on any branch. Runs don't cancel each other.
 - **Automatic reruns (`.github/workflows/rerun-macos-jobs.yml`, `scripts/rerun-macos-jobs.py`).** A job that
   never got a macOS runner is cancelled with zero steps and the annotation `The job was not acquired by Runner
-  of type hosted even after multiple attempts`. A sweep every 10 minutes (GitHub may start it late) reruns
-  only that job, at least 5, 10, 20, 40 and 80 minutes after each cancellation. Reruns by hand count toward the
-  five; after the fifth, the sweep's job summary says it gave up. It never reruns a run with a newer run on the
-  same branch, a closed PR, an outdated commit, or a run where a job failed, timed out or was cancelled for
-  another reason, and leaves runs older than two days alone. It can write to Actions, so it runs only the script
-  from `main`, never PR code. If GitHub changes the annotation text, nothing is rerun until `NOT_ACQUIRED` in the
-  script is updated. GitHub disables schedules after 60 days without repository activity.
+  of type hosted even after multiple attempts`. When a `CI` or `iOS full` run ends red, `workflow_run` starts
+  one Linux job that reruns only that macOS job, 5, 10, 20, 40 and 80 minutes after each cancellation. It
+  keeps running until no run waits for a rerun or a runner (at most 5 h 45 min), so it needs no further event. Only
+  one such job runs at a time and it handles every run; a start that has to wait may show as cancelled in the
+  Actions list. A schedule and a manual start do the same as a backup; GitHub often drops scheduled starts and
+  disables them after 60 days without repository activity. Reruns by hand count toward the five; after the
+  fifth, the job summary says it gave up. It never reruns a run with a newer run on the same branch, a closed
+  PR, an outdated commit, a deleted branch, or a run where a job failed, timed out or was cancelled for another
+  reason, and leaves runs older than two days alone. It checks all of this again right before each rerun, and
+  that the workflow is still enabled. It can write to Actions, so it runs only the script from `main`, never PR
+  code. If GitHub changes the annotation text, nothing is rerun until `NOT_ACQUIRED` in the script is updated.
 - **Release.** Xcode Cloud archives `main` and builds TestFlight Internal Testing builds using
   `ios/ci_scripts/ci_post_clone.sh` (which sets `DEVELOPMENT_TEAM` from `APPLE_TEAM_ID`). See
   [`docs/cloudkit-setup.md`](./cloudkit-setup.md#xcode-cloud-testflight-builds).
