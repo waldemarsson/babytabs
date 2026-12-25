@@ -99,6 +99,8 @@ public struct EventDraft: Equatable, Identifiable, Sendable {
     public let original: EventResponse
     private let initialFields: Fields
     public var fields: Fields
+    /// When a bottle or diaper happened; the other kinds keep their times in `fields`.
+    public var time: Date
     public var note: String
     /// A sleep's night/nap call; starts as stored (`nil` = automatic).
     public var sleepKind: SleepKind?
@@ -126,6 +128,7 @@ public struct EventDraft: Equatable, Identifiable, Sendable {
         }
         original = event
         initialFields = fields
+        time = event.startTime
         note = event.notes ?? ""
         sleepKind = event.sleepKind
     }
@@ -142,6 +145,12 @@ public struct EventDraft: Equatable, Identifiable, Sendable {
         let note = note.trimmingCharacters(in: .whitespacesAndNewlines)
         // "" clears a note; that is the one field where empty means something.
         if note != (original.notes ?? "") { edit.notes = note }
+        switch fields {
+        case .bottle, .diaper:
+            // Compared by the minute: the picker drops the seconds, which isn't a change.
+            if Self.minute(time) != Self.minute(original.startTime) { edit.startTime = time }
+        case .sleep, .breastfeed: break
+        }
         switch (fields, initialFields) {
         case (.bottle(let preset, let customOpen, let customText), _):
             guard let amount = BottleRules.amount(preset: preset, customOpen: customOpen, customText: customText) else {

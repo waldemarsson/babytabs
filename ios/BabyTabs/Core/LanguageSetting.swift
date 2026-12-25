@@ -15,6 +15,14 @@ final class LanguageSetting {
     @ObservationIgnored var onChange: (() -> Void)?
     @ObservationIgnored private let defaults: UserDefaults
 
+    /// The app language's locale for time pickers: 24 hours whatever the iPhone's region or 12/24-hour
+    /// setting, as every clock time in the app.
+    nonisolated static func pickerLocale(_ locale: Locale) -> Locale {
+        var components = Locale.Components(identifier: locale.language.languageCode == "sv" ? "sv_SE" : "en_GB")
+        components.hourCycle = .zeroToTwentyThree
+        return Locale(components: components)
+    }
+
     var locale: Locale { Locale(identifier: Self.localeTags[code]!) }
 
     init(defaults: UserDefaults = .standard) {

@@ -185,6 +185,8 @@ final class PastSleepModel {
     var fellAsleep: Date
     var wokeUp: Date
     var note = ""
+    /// The Night sleep switch once flipped; `nil` = automatic.
+    var kind: SleepKind?
     private(set) var pending = false
     private(set) var error: FlowError?
     private(set) var saved: RunningSleepModel.SavedSleep?
@@ -212,10 +214,11 @@ final class PastSleepModel {
         do throws(FlowError) {
             let event = try await store.session.logCompletedSleep(
                 babyId: baby.id, startTime: Self.onTheMinute(fellAsleep), endTime: Self.onTheMinute(wokeUp),
-                notes: note)
+                notes: note, kind: kind)
             store.clearTileError()
             if case .sleep(let minutes, _) = event.detail, let end = event.endTime {
-                saved = RunningSleepModel.SavedSleep(minutes: minutes, startedAt: event.startTime, endedAt: end)
+                saved = RunningSleepModel.SavedSleep(
+                    minutes: minutes, startedAt: event.startTime, endedAt: end, kind: event.sleepKind)
             }
         } catch {
             self.error = error

@@ -66,7 +66,7 @@ private let busyDay = model {
                     kind: .feed, status: TileStatus(value: "L12/R8", meta: "48 min ago"),
                     total: TileStatus(value: "20 min · 120 ml", meta: "2 feeds"), icon: .breastfeed),
                 StatusRow(
-                    kind: .diaper, status: TileStatus(value: "Large Poop", meta: "2h ago"),
+                    kind: .diaper, status: TileStatus(value: "Poop, large", meta: "2h ago"),
                     total: TileStatus(value: "2", meta: "1 pee · 1 poop"), icon: .diaper),
                 StatusRow(
                     kind: .vitaminD, status: TileStatus(value: "Ada", meta: "08:30"), total: nil, icon: .vitaminD),

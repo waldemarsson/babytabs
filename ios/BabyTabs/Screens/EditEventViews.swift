@@ -1,15 +1,15 @@
 import BabyTabsCore
 import SwiftUI
 
-// I6: the edit sheet a completed timeline row opens (handoff Round 4 "Edit event"): Cancel, title
-// and Save in the toolbar, the kind's fields, Note, and Delete event at the bottom, tinted in the
-// event's kind color (SWF-27 D5).
+// I6: the edit sheet a completed timeline row opens: Cancel, title and Save in the toolbar, the time
+// first, then the kind's fields, Note and Delete (SWF-172).
 
 struct EditEventSheet: View {
     @Environment(\.palette) private var palette
     let format: TodayFormat
     /// The baby's night, for the Night sleep switch's automatic call (SWF-114).
     let nightWindow: NightWindow
+    private let birthDate: String
 
     @State private var model: EventEditModel
     @State private var confirmingDelete = false
@@ -19,6 +19,7 @@ struct EditEventSheet: View {
     init(store: TodayStore, draft: EventDraft, format: TodayFormat) {
         self.format = format
         self.nightWindow = store.nightWindow
+        self.birthDate = store.selectedBaby?.birthDate ?? ""
         _model = State(initialValue: EventEditModel(store: store, draft: draft))
     }
 
@@ -31,25 +32,21 @@ struct EditEventSheet: View {
                         ErrorText(error: model.error).clearRow()
                     }
                     fields
-                    Section("Note") {
-                        TextField(text: $model.draft.note) { Text("Note") }
-                            .accessibilityIdentifier("noteField")
-                    }
+                    NoteSection(note: $model.draft.note, identifier: "noteField")
                     Section {
                         Button(role: .destructive) {
                             confirmingDelete = true
                         } label: {
-                            PendingLabel(
-                                title: "Delete event", pending: model.pending == .delete, tint: palette.danger)
+                            PendingLabel(title: "Delete", pending: model.pending == .delete, tint: palette.danger)
+                                .fontWeight(.semibold)
+                                .frame(maxWidth: .infinity)
                         }
                         .foregroundStyle(palette.danger)
                         .accessibilityIdentifier("deleteEventButton")
                     }
                 }
-                // GroupedList tints in sage; the edit sheet's controls take the event's kind.
-                .tint(palette.tint(kind))
-                // A new segment scrolls into view, with Add segment and the summary under it.
-                .onChange(of: segmentCount) { old, new in
+                // A new side scrolls into view, with Add a side under it.
+                .onChange(of: sideCount) { old, new in
                     guard new > old else { return }
                     withAnimation(reduceMotion ? nil : .default) {
                         proxy.scrollTo(SegmentEditor.addRowId, anchor: .center)
@@ -66,14 +63,14 @@ struct EditEventSheet: View {
                     Button {
                         Task { await model.save() }
                     } label: {
-                        PendingLabel(title: "Save", pending: model.pending == .save, tint: palette.tint(kind))
+                        PendingLabel(title: "Save", pending: model.pending == .save, tint: palette.sage)
                     }
                     .disabled(!model.canSave)
                     .accessibilityIdentifier("editSaveButton")
                 }
             }
         }
-        .tint(palette.tint(kind))
+        .tint(palette.sage)
         .disabled(model.pending != nil)
         .interactiveDismissDisabled(model.pending != nil)
         .presentationBackground(palette.bg)
@@ -83,25 +80,17 @@ struct EditEventSheet: View {
         .deleteConfirmation(isPresented: $confirmingDelete) { Task { await model.delete() } }
     }
 
-    private var kind: EventKind {
-        switch model.draft.fields {
-        case .bottle: .bottle
-        case .diaper: .diaper
-        case .sleep: .sleep
-        case .breastfeed: .breastfeed
-        }
-    }
-
-    private var segmentCount: Int {
+    private var sideCount: Int {
         if case .breastfeed(let rows) = model.draft.fields { rows.count } else { 0 }
     }
 
     private var title: Text {
         switch model.draft.fields {
-        case .bottle: Text("Edit bottle")
-        case .diaper: Text("Edit diaper")
-        case .sleep: Text("Edit sleep")
-        case .breastfeed: Text("Edit breastfeed")
+        case .bottle: Text("Bottle")
+        case .diaper: Text("Diaper")
+        case .sleep: Text("Sleep")
+        // "Breastfeeding" is the running feed's "Ammar" in Swedish.
+        case .breastfeed: Text("Breastfeeding (Charts)")
         }
     }
 
@@ -109,31 +98,85 @@ struct EditEventSheet: View {
     private var fields: some View {
         switch model.draft.fields {
         case .bottle(let preset, let customOpen, let customText):
+            timeSection
             BottleFields(preset: preset, customOpen: customOpen, customText: customText) {
                 model.draft.fields = .bottle(preset: $0, customOpen: $1, customText: $2)
             }
         case .diaper(let selected):
+            timeSection
             DiaperFields(selected: selected, format: format) { model.draft.fields = .diaper($0) }
         case .sleep(let start, let end):
-            Section {
-                TimeField(label: "Start time", value: start, identifier: "editStartPicker") {
-                    model.draft.fields = .sleep(start: $0, end: end)
-                }
-                TimeField(label: "End time", value: end, identifier: "editEndPicker") {
-                    model.draft.fields = .sleep(start: start, end: $0)
-                }
-                NightSleepToggle(
-                    isOn: Binding(
-                        get: {
-                            NightSleepRule.effectiveKind(
-                                start: start, end: end, kind: model.draft.sleepKind, window: nightWindow) == .night
-                        },
-                        set: { model.draft.sleepKind = $0 ? .night : .nap }
-                    ))
-            }
+            SleepFields(
+                start: start, end: end, kind: model.draft.sleepKind, nightWindow: nightWindow, format: format,
+                identifiers: ("editStartPicker", "editEndPicker"),
+                setTimes: { model.draft.fields = .sleep(start: $0, end: $1) },
+                setKind: { model.draft.sleepKind = $0 })
         case .breastfeed(let rows):
             SegmentEditor(rows: rows, error: model.draft.segmentError, format: format) {
                 model.draft.fields = .breastfeed($0)
+            }
+        }
+    }
+
+    private var timeSection: some View {
+        Section {
+            TimeField(
+                label: "Time", value: model.draft.time, identifier: "editTimePicker",
+                range: InstantRules.pickable(
+                    birthDate: birthDate, now: AppClock.now(), including: model.draft.original.startTime)
+            ) {
+                model.draft.time = $0
+            }
+        }
+    }
+}
+
+/// Edit sleep and Log past sleep: the kind and length on top, which follow the times and the switch
+/// under them.
+struct SleepFields: View {
+    let start: Date
+    let end: Date
+    /// The parent's night/nap call; `nil` = automatic.
+    let kind: SleepKind?
+    let nightWindow: NightWindow
+    let format: TodayFormat
+    let identifiers: (start: String, end: String)
+    let setTimes: (Date, Date) -> Void
+    let setKind: (SleepKind) -> Void
+
+    var body: some View {
+        let summary = format.sleepSummary(startedAt: start, endedAt: end, kind: kind, nightWindow: nightWindow)
+        Section {
+            SummaryRow(caption: summary.meta, value: summary.value)
+                .accessibilityIdentifier("sleepSummary")
+        }
+        Section {
+            TimeField(label: "Fell asleep", value: start, identifier: identifiers.start) { setTimes($0, end) }
+            TimeField(label: "Woke up", value: end, identifier: identifiers.end) { setTimes(start, $0) }
+            NightSleepToggle(
+                isOn: Binding(
+                    get: {
+                        NightSleepRule.effectiveKind(start: start, end: end, kind: kind, window: nightWindow) == .night
+                    },
+                    set: { setKind($0 ? .night : .nap) }
+                ))
+        }
+    }
+}
+
+/// The note as one row: its name, and the text or "Add" on the right.
+struct NoteSection: View {
+    @Environment(\.palette) private var palette
+    @Binding var note: String
+    let identifier: String
+
+    var body: some View {
+        Section {
+            HStack(spacing: 16) {
+                Text("Note").accessibilityHidden(true)
+                TextField(text: $note, prompt: Text("Add").foregroundStyle(palette.textSecondary)) { Text("Note") }
+                    .multilineTextAlignment(.trailing)
+                    .accessibilityIdentifier(identifier)
             }
         }
     }
@@ -161,32 +204,32 @@ private struct BottleFields: View {
     @FocusState private var customFocused: Bool
 
     var body: some View {
-        LazyVGrid(columns: [GridItem(.flexible(), spacing: 10), GridItem(.flexible())], spacing: 10) {
-            ForEach(BottleRules.presets, id: \.self) { amount in
-                let selected = preset == amount && !customOpen
-                Button {
-                    change(amount, false, "")
-                } label: {
-                    Text("\(amount) ml")
-                        .font(Theme.Fonts.cardTitle)
-                        .foregroundStyle(selected ? palette.bg : palette.textPrimary)
-                        .frame(maxWidth: .infinity)
-                        .padding(.vertical, 18)
-                        .background(
-                            selected ? palette.tint(.bottle) : palette.surface,
-                            in: .rect(cornerRadius: Theme.Radius.card)
-                        )
-                        .contentShape(.rect)
-                }
-                // Borderless: each preset takes its own tap, not the whole row.
-                .buttonStyle(.borderless)
-                .accessibilityAddTraits(selected ? .isSelected : [])
-                .accessibilityIdentifier("preset-\(amount)")
-            }
-        }
-        .clearRow(edgeToEdge: true)
         Section {
-            if customOpen {
+            VStack(spacing: 8) {
+                BottlePresets(selected: customOpen ? nil : preset) { change($0, false, "") }
+                if !customOpen {
+                    Button {
+                        change(nil, true, "")
+                        customFocused = true
+                    } label: {
+                        Text("Other amount")
+                            .font(Theme.Fonts.cardTitle)
+                            .foregroundStyle(palette.textPrimary)
+                            .frame(maxWidth: .infinity)
+                            .padding(.vertical, 13)
+                            .background(palette.surface, in: .rect(cornerRadius: Theme.Radius.card))
+                            .contentShape(.rect)
+                    }
+                    .buttonStyle(.borderless)
+                    .accessibilityIdentifier("customAmountButton")
+                }
+            }
+            .clearRow(edgeToEdge: true)
+        } header: {
+            EditSectionTitle("Amount")
+        }
+        if customOpen {
+            Section {
                 TextField(
                     text: Binding(get: { customText }, set: { change(nil, true, BottleRules.sanitize($0)) }),
                     prompt: Text("Amount (ml)")
@@ -194,14 +237,55 @@ private struct BottleFields: View {
                 .keyboardType(.numberPad)
                 .focused($customFocused)
                 .accessibilityIdentifier("customAmountField")
-            } else {
-                Button("Custom amount") {
-                    change(nil, true, "")
-                    customFocused = true
-                }
-                .accessibilityIdentifier("customAmountButton")
             }
         }
+    }
+}
+
+/// The preset amounts in one row, the selected one in bottle amber: Log bottle and Edit bottle.
+struct BottlePresets: View {
+    @Environment(\.palette) private var palette
+    let selected: Int?
+    let select: (Int) -> Void
+
+    var body: some View {
+        HStack(spacing: 8) {
+            ForEach(BottleRules.presets, id: \.self) { amount in
+                let isSelected = amount == selected
+                Button {
+                    select(amount)
+                } label: {
+                    Text("\(amount) ml")
+                        .font(Theme.Fonts.cardTitle)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.8)
+                        .foregroundStyle(isSelected ? palette.bg : palette.textPrimary)
+                        .frame(maxWidth: .infinity)
+                        .padding(.vertical, 18)
+                        .background(
+                            isSelected ? palette.tint(.bottle) : palette.surface,
+                            in: .rect(cornerRadius: Theme.Radius.card)
+                        )
+                        .contentShape(.rect)
+                }
+                // Borderless: in a list each preset takes its own tap, not the whole row.
+                .buttonStyle(.borderless)
+                .accessibilityAddTraits(isSelected ? .isSelected : [])
+                .accessibilityIdentifier("preset-\(amount)")
+            }
+        }
+    }
+}
+
+/// A section title in the edit sheets: "Amount", "Sides".
+struct EditSectionTitle: View {
+    @Environment(\.palette) private var palette
+    let title: LocalizedStringKey
+
+    init(_ title: LocalizedStringKey) { self.title = title }
+
+    var body: some View {
+        Text(title).font(Theme.Fonts.cardTitle).foregroundStyle(palette.textPrimary)
     }
 }
 
@@ -213,53 +297,62 @@ private struct DiaperFields: View {
     let change: (DiaperOption) -> Void
 
     var body: some View {
-        LazyVGrid(columns: [GridItem(.flexible(), spacing: 10), GridItem(.flexible())], spacing: 10) {
-            ForEach(DiaperOption.all, id: \.self) { option in
-                let isSelected = option == selected
-                Button {
-                    change(option)
-                } label: {
-                    VStack(spacing: 10) {
-                        DiaperGlyph(type: option.type).frame(width: 26, height: 26)
-                        Text(verbatim: format.diaperType(option.type, size: option.size))
-                            .font(Theme.Fonts.body)
-                            .foregroundStyle(palette.textPrimary)
-                    }
-                    .frame(maxWidth: .infinity)
-                    .padding(.vertical, 16)
-                    .background(
-                        isSelected ? palette.badge(.diaper) : palette.surface,
-                        in: .rect(cornerRadius: Theme.Radius.card)
-                    )
-                    .overlay(
-                        RoundedRectangle(cornerRadius: Theme.Radius.card).strokeBorder(
-                            isSelected ? palette.tint(.diaper) : .clear, lineWidth: 1.5)
-                    )
-                    .contentShape(.rect)
-                }
-                .buttonStyle(.borderless)
-                .accessibilityAddTraits(isSelected ? .isSelected : [])
-                .accessibilityIdentifier("diaper-\(option.type.rawValue)-\(option.size?.rawValue ?? "none")")
+        let sized = DiaperOption.all.filter { $0.type != .empty }
+        VStack(spacing: 8) {
+            LazyVGrid(columns: [GridItem(.flexible(), spacing: 8), GridItem(.flexible())], spacing: 8) {
+                ForEach(sized, id: \.self) { button($0) }
             }
+            button(DiaperOption(type: .empty))
         }
         .clearRow(edgeToEdge: true)
     }
+
+    private func button(_ option: DiaperOption) -> some View {
+        let isSelected = option == selected
+        return Button {
+            change(option)
+        } label: {
+            HStack(spacing: 8) {
+                DiaperGlyph(type: option.type)
+                    .frame(width: 24, height: 24)
+                    // The dots keep their own dark ground on the filled option.
+                    .background(isSelected ? palette.bg : .clear, in: .circle)
+                Text(verbatim: format.diaperType(option.type, size: option.size))
+                    .font(Theme.Fonts.cardTitle)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.8)
+                    .foregroundStyle(isSelected ? palette.bg : palette.textPrimary)
+            }
+            .frame(maxWidth: .infinity)
+            .padding(.vertical, 18)
+            .background(
+                isSelected ? palette.tint(.diaper) : palette.surface, in: .rect(cornerRadius: Theme.Radius.card)
+            )
+            .contentShape(.rect)
+        }
+        .buttonStyle(.borderless)
+        .accessibilityAddTraits(isSelected ? .isSelected : [])
+        .accessibilityIdentifier("diaper-\(option.type.rawValue)-\(option.size?.rawValue ?? "none")")
+    }
 }
 
-/// A Stockholm date and time row, picked to the minute. No bounds: the server's rules answer (D4).
+/// A date and time row in the app's zone, picked to the minute. No bounds by default: the store's rules
+/// answer (D4). Bottles and diapers pass the ones their picker stops at.
 struct TimeField: View {
     let label: LocalizedStringKey
     let value: Date
     let identifier: String
+    var range: ClosedRange<Date> = .distantPast ... .distantFuture
     let change: (Date) -> Void
 
     var body: some View {
         DatePicker(
             label,
             selection: Binding(get: { value }, set: { change(EventDraft.minute($0)) }),
+            in: range,
             displayedComponents: [.date, .hourAndMinute]
         )
-        .environment(\.timeZone, AppTimeZone.current)
+        .appTimePicker()
         .accessibilityIdentifier(identifier)
     }
 }

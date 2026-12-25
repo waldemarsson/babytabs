@@ -118,15 +118,15 @@ nonisolated struct TodayFormat: Sendable {
     // MARK: Feeds and diapers
 
     func diaperType(_ type: DiaperType, size: DiaperSize?) -> String {
-        // Whole phrases rather than "\(size) \(type)": Swedish reorders and lowercases the size.
+        // Whole phrases rather than "\(type), \(size)": Swedish may need to inflect the size.
         switch (type, size ?? .small) {
-        case (.empty, _): t("Empty")
-        case (.pee, .small): t("Small Pee")
-        case (.pee, .large): t("Large Pee")
-        case (.poop, .small): t("Small Poop")
-        case (.poop, .large): t("Large Poop")
-        case (.both, .small): t("Small Both")
-        case (.both, .large): t("Large Both")
+        case (.empty, _): t("Dry")
+        case (.pee, .small): t("Pee, small")
+        case (.pee, .large): t("Pee, large")
+        case (.poop, .small): t("Poop, small")
+        case (.poop, .large): t("Poop, large")
+        case (.both, .small): t("Both, small")
+        case (.both, .large): t("Both, large")
         }
     }
 
@@ -197,25 +197,41 @@ nonisolated struct TodayFormat: Sendable {
             .breastfeed(durationMinutes: durationMinutes, leftMinutes: leftMinutes, rightMinutes: rightMinutes))
     }
 
-    // MARK: Breastfeed segment editor
+    // MARK: Edit breastfeeding
 
-    /// The first broken rule, naming its 1-based row.
+    /// The first rule the sides break, naming the 1-based row.
     func segmentError(_ error: SegmentValidationError) -> String {
         let position = (error.index ?? 0) + 1
         return switch error.rule {
-        case .empty: t("A session needs at least one segment. Delete the event instead.")
-        case .overMax: t("A session can have at most \(BreastfeedSegments.maxSegments) segments.")
-        case .incomplete: t("Segment \(position) needs both a start and an end.")
-        case .endsBeforeStart: t("Segment \(position) ends before it starts.")
-        case .overlapping: t("Segment \(position) starts before the previous one ends.")
+        case .empty: t("A session needs at least one side. Delete the event instead.")
+        case .overMax: t("A session can have at most \(BreastfeedSegments.maxSegments) sides.")
+        case .incomplete: t("Side \(position) needs both a start and an end.")
+        case .endsBeforeStart: t("Side \(position) ends before it starts.")
+        case .overlapping: t("Side \(position) starts before the previous one ends.")
         }
     }
 
-    /// "14:05–14:35 · 25 min · L10/R15": the window, the fed total (gaps excluded), left then right.
-    func segmentSummary(_ summary: SegmentSummary) -> String {
-        let window = summary.startedAt.flatMap { start in summary.endedAt.map { range(start, $0) } } ?? ""
-        let total = duration(Double(summary.totalMinutes) * 60)
-        return t("\(window) · \(total) · \(t("L"))\(summary.leftMinutes)/\(t("R"))\(summary.rightMinutes)")
+    /// "Today, 14:05–14:35"; nil while no side is complete.
+    func feedWindow(_ summary: SegmentSummary, now: Date) -> String? {
+        guard let start = summary.startedAt, let end = summary.endedAt else { return nil }
+        return dayText(start, now: now, range(start, end))
+    }
+
+    /// The fed length, pauses excluded; a dash while no side is complete.
+    func breastfeedLength(_ summary: SegmentSummary) -> String {
+        summary.startedAt == nil ? t("—") : duration(Double(summary.totalMinutes) * 60)
+    }
+
+    /// "L10/R15", left first like the running drawer's tiles.
+    func sideTotals(_ summary: SegmentSummary) -> String {
+        "\(t("L"))\(summary.leftMinutes)/\(t("R"))\(summary.rightMinutes)"
+    }
+
+    /// A side's "12:29–12:39" and "10 min"; a dash and no length until both times are set.
+    func sideTimes(_ side: EditableSegment) -> TileStatus {
+        guard let start = side.startedAt else { return TileStatus(value: t("—")) }
+        guard let end = side.endedAt else { return TileStatus(value: range(start, nil)) }
+        return TileStatus(value: range(start, end), meta: end < start ? nil : elapsedSince(start, now: end))
     }
 
     // MARK: Summary card
@@ -234,7 +250,7 @@ nonisolated struct TodayFormat: Sendable {
 
     func diaperBreakdown(_ counts: DiaperCounts) -> String {
         counts.empty > 0
-            ? t("\(counts.pee) pee · \(counts.poop) poop · \(counts.empty) empty")
+            ? t("\(counts.pee) pee · \(counts.poop) poop · \(counts.empty) dry")
             : t("\(counts.pee) pee · \(counts.poop) poop")
     }
 
@@ -379,6 +395,15 @@ nonisolated struct TodayFormat: Sendable {
         }
         style = style.weekday(.abbreviated)
         return day.formatted(style)
+    }
+
+    /// A time with its day: "Today, …", "Yesterday, …" or "Tue, Dec 1, …".
+    private func dayText(_ at: Date, now: Date, _ text: String) -> String {
+        let (today, yesterday) = AppTimeZone.timelineDates(now: now)
+        let day = AppTimeZone.appDateString(at: at)
+        if day == today { return t("Today, \(text)") }
+        if day == yesterday { return t("Yesterday, \(text)") }
+        return "\(dayLabel(day, today: today)), \(text)"
     }
 
     // MARK: Settings
@@ -724,19 +749,39 @@ nonisolated struct TodayFormat: Sendable {
             ? t("Night sleep logged") : t("Nap logged")
     }
 
-    /// The past-sleep sheet's preview: "30 min · a nap, 12:10–12:40"; nil until the end is after
-    /// the start.
-    func pastSleepPreview(startedAt: Date, endedAt: Date, nightWindow: NightWindow) -> String? {
-        guard endedAt > startedAt else { return nil }
-        let length = duration(endedAt.timeIntervalSince(startedAt))
-        let times = range(startedAt, endedAt)
-        return NightSleepRule.isNight(start: startedAt, end: endedAt, window: nightWindow)
-            ? t("\(length) · night sleep, \(times)") : t("\(length) · a nap, \(times)")
+    /// The top of Edit sleep and Log past sleep: "45 min" under "Nap" or "Night sleep"; a dash until
+    /// the end is after the start.
+    func sleepSummary(startedAt: Date, endedAt: Date, kind: SleepKind?, nightWindow: NightWindow) -> TileStatus {
+        let isNight =
+            NightSleepRule.effectiveKind(start: startedAt, end: endedAt, kind: kind, window: nightWindow) == .night
+        return TileStatus(
+            value: endedAt > startedAt ? elapsedSince(startedAt, now: endedAt) : t("—"),
+            meta: isNight ? t("Night sleep") : t("Nap"))
     }
 
-    func savedBottle(_ amountMl: Int) -> String { t("\(amountMl) ml · just now") }
+    /// The Time row of the bottle and diaper sheets: "Now, 12:00", or the `picked` time as "11:00",
+    /// with its day when that isn't today.
+    func logTime(_ picked: Date?, now: Date) -> String {
+        picked.map { pickedTime($0, now: now) } ?? t("Now, \(Self.clockTime(now))")
+    }
 
-    func savedDiaper(_ option: DiaperOption) -> String { t("\(diaperType(option.type, size: option.size)) · just now") }
+    private func pickedTime(_ at: Date, now: Date) -> String {
+        let clock = Self.clockTime(at)
+        let isToday = AppTimeZone.appDateString(at: at) == AppTimeZone.appDateString(at: now)
+        return isToday ? clock : dayText(at, now: now, clock)
+    }
+
+    /// "120 ml · just now", or "120 ml · 11:00" with a picked time.
+    func savedBottle(_ amountMl: Int, at: Date? = nil, now: Date) -> String {
+        guard let at else { return t("\(amountMl) ml · just now") }
+        return "\(t("\(amountMl) ml")) · \(pickedTime(at, now: now))"
+    }
+
+    func savedDiaper(_ option: DiaperOption, at: Date? = nil, now: Date) -> String {
+        let name = diaperType(option.type, size: option.size)
+        guard let at else { return t("\(name) · just now") }
+        return "\(name) · \(pickedTime(at, now: now))"
+    }
 
     // MARK: Nap prediction
 

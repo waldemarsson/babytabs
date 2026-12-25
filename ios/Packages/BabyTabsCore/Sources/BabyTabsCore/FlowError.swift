@@ -5,6 +5,8 @@ public enum FlowError: Error, Equatable {
     case birthDateFuture, dueDateRange
     case sleepAlreadyRunning, sleepAlreadyStopped, sleepGone
     case startInFuture, startBeforeBirth, amountTooSmall
+    /// A bottle, diaper or breastfeeding side outside the birth date…now.
+    case timeInFuture, timeBeforeBirth
     /// A past sleep's own rules: ends after it starts, not in the future, at most 24 h, no overlap.
     case endBeforeStart, endInFuture, sleepTooLong, sleepOverlaps
     /// Today's vitamin D dose was already logged: Today refreshes to the taken state, nothing shown.
@@ -101,7 +103,7 @@ public enum FlowError: Error, Equatable {
     public static func editEvent(_ error: any Error) -> FlowError {
         switch error as? LocalStoreError {
         case .validation(let field, _) where field == "startTime": editSleepStart(error)
-        case .validation(_, let message): .rejected(message)
+        case .validation("endTime", let message) where message.contains("greater"): .endBeforeStart
         case .notFound: .eventGone
         default: general(error)
         }
@@ -131,6 +133,8 @@ public enum FlowError: Error, Equatable {
 
     public static func general(_ error: any Error) -> FlowError {
         switch error as? LocalStoreError {
+        case .validation(let field, let message) where field == "time":
+            message.localizedCaseInsensitiveContains("future") ? .timeInFuture : .timeBeforeBirth
         case .validation(_, let message): .rejected(message)
         default: .failed
         }

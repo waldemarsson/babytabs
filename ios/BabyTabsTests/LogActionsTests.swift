@@ -77,7 +77,22 @@ struct LogActionsTests {
                 == .init(minutes: 30, startedAt: baseNow.addingTimeInterval(-30 * 60), endedAt: baseNow))
         #expect(todayStore.dayEvents.count == 1)
         #expect(todayStore.dayEvents.first?.notes == "In the pram")
+        // SWF-172 AC7: the untouched switch leaves the kind automatic.
+        #expect(todayStore.dayEvents.first?.sleepKind == nil)
         _ = baby
+    }
+
+    /// SWF-172 AC7: the flipped Night sleep switch is saved, and names the confirmation.
+    @Test func pastSleepSavesTheFlippedKind() async throws {
+        let env = try LocalTestEnv(now: { baseNow })
+        _ = try env.seedBaby(birthDate: "2026-06-01")
+        let todayStore = TodayStore(session: env.session, defaults: env.defaults, clock: { baseNow })
+        await todayStore.start()
+        let model = PastSleepModel(store: todayStore, clock: { baseNow })
+        model.kind = .night
+        await model.save()
+        #expect(model.saved?.kind == .night)
+        #expect(todayStore.dayEvents.first?.sleepKind == .night)
     }
 
     /// AC3: `Started 10m ago` starts a running sleep ten minutes back.
@@ -195,6 +210,28 @@ struct LogActionsTests {
         }
         #expect(diaperSave.saved == option)
         #expect(todayStore.dayEvents.count == 2)
+        // SWF-172 AC1: without a picked time both are saved at the moment of saving.
+        #expect(todayStore.dayEvents.allSatisfy { $0.startTime == baseNow && $0.endTime == baseNow })
+    }
+
+    /// SWF-172 AC1: a picked time is the event's time; a rejected one shows the localized error.
+    @Test func pickedTimeIsSavedOrRejected() async throws {
+        let env = try LocalTestEnv(now: { baseNow })
+        let baby = try env.seedBaby(birthDate: "2026-06-01")
+        let picked = baseNow.addingTimeInterval(-3600)
+        let bottle = try await env.session.logBottle(babyId: baby.id, amountMl: 90, at: picked)
+        #expect(bottle.startTime == picked && bottle.endTime == picked)
+        let option = DiaperOption(type: .pee, size: .small)
+        let diaper = try await env.session.logDiaper(babyId: baby.id, option, notes: nil, at: picked)
+        #expect(diaper.startTime == picked && diaper.endTime == picked)
+
+        let future = baseNow.addingTimeInterval(60)
+        await #expect(throws: FlowError.timeInFuture) {
+            try await env.session.logBottle(babyId: baby.id, amountMl: 90, at: future)
+        }
+        await #expect(throws: FlowError.timeInFuture) {
+            try await env.session.logDiaper(babyId: baby.id, option, notes: nil, at: future)
+        }
     }
 
     @Test func bottleDiaperAndWeightRulesSanitizeInputs() {

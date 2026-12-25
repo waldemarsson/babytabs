@@ -20,6 +20,14 @@ struct LanguageSettingTests {
         #expect(relaunched.locale.identifier == "en-US")
     }
 
+    /// SWF-172 AC9: time pickers use 24 hours in both languages.
+    @Test(arguments: ["en-US", "sv-SE"])
+    func pickerLocaleIsAlways24Hours(tag: String) {
+        let locale = LanguageSetting.pickerLocale(Locale(identifier: tag))
+        #expect(locale.hourCycle == .zeroToTwentyThree)
+        #expect(locale.language.languageCode?.identifier == String(tag.prefix(2)))
+    }
+
     @Test(arguments: ["de", "", "EN", "sv-SE"])
     func setLanguageIgnoresUnsupportedCodes(code: String) {
         let setting = LanguageSetting(defaults: defaults)

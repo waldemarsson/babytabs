@@ -133,8 +133,7 @@ struct RemindersSection: View {
                 .font(Theme.Fonts.meta)
                 .foregroundStyle(palette.textSecondary)
         }
-        .environment(\.timeZone, AppTimeZone.current)
-        .environment(\.locale, Locale(identifier: session.profile.language.code == "sv" ? "sv_SE" : "en_GB"))
+        .appTimePicker()
         .accessibilityIdentifier("reminderVitaminDTime")
     }
 
