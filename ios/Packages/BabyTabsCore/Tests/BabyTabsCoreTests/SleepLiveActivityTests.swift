@@ -128,6 +128,17 @@ struct SleepLiveActivityReconcileTests {
         #expect(changes.end == ["a1"])
         #expect(changes.start.isEmpty && changes.update.isEmpty)
     }
+
+    @Test func anExpiredCardGoesUnlessItsRunningSleepHasNoOther() {
+        let replaced = UUID()
+        let alone = UUID()
+        let changes = SleepLiveActivityPlanner.reconcile(
+            desired: [want(replaced), want(alone)], active: [("a1", replaced)],
+            expired: [("e1", replaced), ("e2", alone), ("e3", UUID())])
+        #expect(changes.end == ["e1", "e3"])
+        #expect(changes.update.map(\.activityId) == ["a1"])
+        #expect(changes.start == [want(alone)])
+    }
 }
 
 struct SleepLiveActivityWakeTrackTests {

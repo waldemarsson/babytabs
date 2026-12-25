@@ -3,17 +3,20 @@ import BabyTabsCore
 import Foundation
 import OSLog
 
-/// One of this app's running sleep Live Activities.
+/// One of this app's sleep Live Activities on the Lock Screen.
 struct SleepLiveActivitySnapshot: Equatable {
     let id: String
     let eventId: UUID
     let state: SleepActivityAttributes.ContentState
+    /// iOS ends one after 8 hours and shows it, with a working Stop button, for up to 4 more.
+    var isExpired = false
 }
 
 /// The parts of ActivityKit the controller uses, so tests and smoke UI tests can replace it.
 protocol SleepLiveActivityClient: AnyObject {
     var areActivitiesEnabled: Bool { get }
-    func activeActivities() -> [SleepLiveActivitySnapshot]
+    /// Every one the Lock Screen can show, expired ones included.
+    func visibleActivities() -> [SleepLiveActivitySnapshot]
     func request(attributes: SleepActivityAttributes, state: SleepActivityAttributes.ContentState) throws
     func update(activityId: String, state: SleepActivityAttributes.ContentState) async
     /// Ends with `.immediate` dismissal (D3): a stopped sleep never lingers on the Lock Screen.
@@ -24,13 +27,14 @@ protocol SleepLiveActivityClient: AnyObject {
 nonisolated final class ActivityKitSleepClient: SleepLiveActivityClient {
     var areActivitiesEnabled: Bool { ActivityAuthorizationInfo().areActivitiesEnabled }
 
-    func activeActivities() -> [SleepLiveActivitySnapshot] {
-        // An activity past ActivityKit's 8-hour limit has ended: the planner starts a fresh one.
+    func visibleActivities() -> [SleepLiveActivitySnapshot] {
         Activity<SleepActivityAttributes>.activities
-            .filter { $0.activityState == .active || $0.activityState == .stale }
+            .filter { $0.activityState != .dismissed }
             .compactMap { activity in
                 UUID(uuidString: activity.attributes.eventId).map {
-                    SleepLiveActivitySnapshot(id: activity.id, eventId: $0, state: activity.content.state)
+                    SleepLiveActivitySnapshot(
+                        id: activity.id, eventId: $0, state: activity.content.state,
+                        isExpired: activity.activityState == .ended)
                 }
             }
     }
@@ -55,7 +59,7 @@ nonisolated final class ActivityKitSleepClient: SleepLiveActivityClient {
 /// No Live Activities: unit tests and smoke UI tests (`-babytabs-disable-live-activity`).
 final class NoOpSleepLiveActivityClient: SleepLiveActivityClient {
     var areActivitiesEnabled: Bool { false }
-    func activeActivities() -> [SleepLiveActivitySnapshot] { [] }
+    func visibleActivities() -> [SleepLiveActivitySnapshot] { [] }
     func request(attributes: SleepActivityAttributes, state: SleepActivityAttributes.ContentState) throws {}
     func update(activityId: String, state: SleepActivityAttributes.ContentState) async {}
     func end(activityId: String) async {}
@@ -100,14 +104,15 @@ final class SleepLiveActivityController {
     }
 
     func refresh() async {
-        let active = client.activeActivities()
+        let visible = client.visibleActivities()
         let changes = SleepLiveActivityPlanner.reconcile(
-            desired: desired(), active: active.map { ($0.id, $0.eventId) })
+            desired: desired(), active: visible.filter { !$0.isExpired }.map { ($0.id, $0.eventId) },
+            expired: visible.filter(\.isExpired).map { ($0.id, $0.eventId) })
         let format = TodayFormat(language: profile.language.code)
         for id in changes.end { await client.end(activityId: id) }
         for (id, want) in changes.update {
             let state = format.liveActivityState(want)
-            if active.first(where: { $0.id == id })?.state != state {
+            if visible.first(where: { $0.id == id })?.state != state {
                 await client.update(activityId: id, state: state)
             }
         }
@@ -117,6 +122,9 @@ final class SleepLiveActivityController {
                 eventId: want.eventId.uuidString, babyId: want.babyId.uuidString)
             do {
                 try client.request(attributes: attributes, state: format.liveActivityState(want))
+                for old in visible where old.isExpired && old.eventId == want.eventId {
+                    await client.end(activityId: old.id)
+                }
             } catch {
                 // In the background (a reminder's Start sleep, a synced start) iOS refuses; the next
                 // activation starts it. The sleep itself is already saved.
@@ -127,7 +135,7 @@ final class SleepLiveActivityController {
 
     /// Ends the sleep's activity now, whatever the store says (the Stop sleep button).
     func end(eventId: UUID) async {
-        for activity in client.activeActivities() where activity.eventId == eventId {
+        for activity in client.visibleActivities() where activity.eventId == eventId {
             await client.end(activityId: activity.id)
         }
     }
