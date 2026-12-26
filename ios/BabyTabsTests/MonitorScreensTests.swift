@@ -283,6 +283,17 @@ final class MonitorScreensTests {
         await eventually("closing it ends the search") { self.monitor.isIdle }
     }
 
+    @Test func aSessionThatEndsOnScreenSaysWhy() async throws {
+        let (parent, link) = try startParent()
+        link.receive(.heartbeat)
+        try showRoom(TodayStore(session: session), .monitor)
+        await eventually("the parent's screen") { parent.showsLevels }
+        link.receive(.stopped)
+        await eventually("the reason takes its place") { !parent.showsLevels }
+        #expect(monitor.parent === parent)
+        clearScreen()
+    }
+
     @Test func closingRoomKeepsAnEndedSessionUntilItIsRead() async throws {
         let (parent, link) = try startParent()
         link.receive(.stopped)

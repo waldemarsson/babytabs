@@ -46,12 +46,10 @@ final class BabyMonitorScreenshots: LocalUITestCase {
         XCUIApplication(bundleIdentifier: "com.apple.springboard").otherElements["NotificationShortLookView"]
     }
 
-    /// It says the same as the strip and covers it, and a tap would land on it.
+    /// It says the same as the strip and covers it, and a tap would land on it. iOS shows it for about 5 s, and
+    /// SpringBoard's element doesn't reliably exist meanwhile, so this waits by the clock.
     private func waitForNotificationToLeave() {
-        guard notification.waitForExistence(timeout: 5) else { return }
-        XCTAssertTrue(notification.waitForNonExistence(timeout: 20), "the notification stayed")
-        // Gone from the hierarchy before it has slid away.
-        RunLoop.current.run(until: Date().addingTimeInterval(1))
+        RunLoop.current.run(until: Date().addingTimeInterval(9))
     }
 
     private func startStation(_ app: XCUIApplication) {

@@ -90,11 +90,12 @@ final class DemoMonitorNetwork: MonitorNetwork {
     }
 
     private func answer(_ message: MonitorMessage) -> [MonitorMessage] {
+        // Not even when the sheet opens and asks for levels: any answer is contact.
+        if scenario == .lost, hasListener { return [] }
         switch message {
         case .listen:
             hasListener = true
             return scenario == .busy ? [.busy] : [.heartbeat]
-        case .heartbeat where scenario == .lost && hasListener: return []
         case .heartbeat where scenario == .stopped && hasListener:
             beats += 1
             return beats < 4 ? [.heartbeat] : [.stopped]
