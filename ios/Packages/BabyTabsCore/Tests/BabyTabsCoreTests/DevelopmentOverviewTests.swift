@@ -72,6 +72,30 @@ private func ids(_ rows: [DevelopmentRow]) -> [String] { rows.map(\.id) }
         #expect(!model.allDone)
     }
 
+    @Test func comingUpShowsTheFourNearestUntilAllAreAskedFor() {
+        // Day 71 is week 10; leap 3 opens with week 11.
+        #expect(ids(overview(71).comingUp(showsAll: false)) == ["week11", "leap3", "week12", "week13"])
+        // No leap opens in the four weeks after week 12.
+        #expect(ids(overview(85).comingUp(showsAll: false)) == ["week13", "week14", "week15", "week16"])
+        #expect(overview(71).comingUp(showsAll: true) == overview(71).upcoming)
+    }
+
+    @Test func comingUpWithFourOrFewerLeftShowsThemAll() {
+        // Month 20 starts on day 609 and is followed by four, month 21 by three.
+        let four = overview(609)
+        #expect(ids(four.comingUp(showsAll: false)) == ["month21", "month22", "month23", "month24"])
+        #expect(four.comingUp(showsAll: false) == four.upcoming)
+        #expect(ids(overview(640).comingUp(showsAll: false)) == ["month22", "month23", "month24"])
+    }
+
+    @Test func aLeapStartsInTheNoteOfItsWeekOrMonth() {
+        #expect(
+            (1...10).map { DevelopmentNotes.atStart(ofLeap: $0)?.key } == [
+                "week4", "week8", "week11", "week18", "week26", "week36", "week46", "month12", "month14", "month17",
+            ])
+        #expect(DevelopmentNotes.atStart(ofLeap: 11) == nil)
+    }
+
     @Test func nothingBuiltIsNotAllDone() {
         #expect(!DevelopmentOverview(notes: [], leaps: []).allDone)
     }

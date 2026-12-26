@@ -127,8 +127,7 @@ final class UltraDimScreenshots: LocalUITestCase {
         let devCard = app.buttons["developmentCard"]
         XCTAssertTrue(devCard.waitForExistence(timeout: 10), "no development card")
         devCard.tap()
-        XCTAssertTrue(
-            app.staticTexts["developmentDisclaimer"].waitForExistence(timeout: 10), "no Development")
+        XCTAssertTrue(app.staticTexts["nowSection"].waitForExistence(timeout: 10), "no Development")
         shot(app, "dim-development")
         app.swipeUp()
         shot(app, "dim-development-2")

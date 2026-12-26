@@ -62,17 +62,40 @@ final class ChartsAndDevelopmentUITests: LocalUITestCase {
 
         goBack(app)
 
-        // R10: Development → leap 2's action moves its status on.
+        // R10: Development opens on this week, with the four nearest rows until Show all.
         let devCard = app.buttons["developmentCard"]
         XCTAssertTrue(devCard.waitForExistence(timeout: 10), "R10: no development card")
         devCard.tap()
-        let status = app.staticTexts["leapStatus-2"]
-        let actionButton = app.buttons["leapAction-2"]
-        scrollTo(actionButton, in: app)
-        XCTAssertTrue(actionButton.waitForExistence(timeout: 10), "R10: no leap 2 action")
-        let before = status.label
-        actionButton.tap()
-        expectation(for: NSPredicate(format: "label != %@", before), evaluatedWith: status)
+        let heading = app.staticTexts["nowSection"]
+        XCTAssertTrue(heading.waitForExistence(timeout: 10), "R10: no Now")
+        XCTAssertEqual(heading.label, "Now, week 10")
+        let showAll = app.buttons["showAllButton"]
+        scrollTo(showAll, in: app)
+        showAll.tap()
+        expectation(for: NSPredicate(format: "exists == false"), evaluatedWith: showAll)
         waitForExpectations(timeout: 10)
+
+        // Leap 2 has passed: its row in Earlier opens the card without marking it, and closes it again.
+        let row = app.descendants(matching: .any)["leapRow-2"].firstMatch
+        let actionButton = app.buttons["leapAction-2"]
+        scrollTo(row, in: app)
+        XCTAssertTrue(row.label.contains("Passed"), "R10: leap 2 isn't in Earlier: \(row.label)")
+        row.tap()
+        XCTAssertTrue(actionButton.waitForExistence(timeout: 10), "R10: the row didn't open")
+        XCTAssertEqual(actionButton.label, "Mark as started", "R10: opening the row marked the leap")
+        row.tap()
+        expectation(for: NSPredicate(format: "exists == false"), evaluatedWith: actionButton)
+        waitForExpectations(timeout: 10)
+        row.tap()
+        XCTAssertTrue(actionButton.waitForExistence(timeout: 10), "R10: the row didn't open again")
+
+        // The action moves it to Now, with its new state.
+        scrollTo(actionButton, in: app)
+        actionButton.tap()
+        expectation(for: NSPredicate(format: "exists == false"), evaluatedWith: row)
+        waitForExpectations(timeout: 10)
+        let status = app.staticTexts["leapStatus-2"]
+        for _ in 0..<12 where !(status.exists && status.isHittable) { app.swipeDown() }
+        XCTAssertEqual(status.label, "In progress", "R10: leap 2 isn't in Now")
     }
 }

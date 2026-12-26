@@ -90,6 +90,12 @@ public enum DevelopmentNotes {
         }
     }
 
+    /// The entry a leap starts in: its label is the leap's week, or its month once the entries are monthly.
+    public static func atStart(ofLeap number: Int) -> DevelopmentNote? {
+        guard let window = LeapSchedule.windows.first(where: { $0.number == number }) else { return nil }
+        return all.last { $0.fromDay <= window.startDay }
+    }
+
     /// The single entry Today shows, or nil before the first anchor and after the last.
     public static func current(_ states: [NoteState]) -> NoteState? {
         states.first { $0.status == .current }

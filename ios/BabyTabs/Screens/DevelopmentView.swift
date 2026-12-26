@@ -1,18 +1,19 @@
 import BabyTabsCore
 import SwiftUI
 
-/// The Development screen (PWA `routes/development/+page.svelte`): the selected baby's week notes
-/// and leaps as one timeline — Now, Coming up, Earlier — with the leap marks.
+/// The Development screen (SWF-184): this week first, then what comes next and what has been. The
+/// selected baby's notes and leaps are one timeline, and the leaps carry the caregivers' marks.
 struct DevelopmentView: View {
     @Environment(\.palette) private var palette
     @State private var store: DevelopmentStore
+    @State private var showsAll = false
+    /// The leaps outside Now whose row is open.
+    @State private var openLeaps: Set<Int> = []
     let format: DevelopmentFormat
-    let addDueDate: () -> Void
 
-    init(session: AppSession, babyId: UUID, format: DevelopmentFormat, addDueDate: @escaping () -> Void) {
-        _store = State(initialValue: DevelopmentStore(session: session, babyId: babyId))
+    init(session: AppSession, babyId: UUID, format: DevelopmentFormat) {
+        _store = State(initialValue: DevelopmentStore(session: session, babyId: babyId, clock: AppClock.now))
         self.format = format
-        self.addDueDate = addDueDate
     }
 
     var body: some View {
@@ -36,35 +37,6 @@ struct DevelopmentView: View {
 
     @ViewBuilder
     private func content(_ baby: Baby, _ overview: DevelopmentOverview) -> some View {
-        // Without a due date the timeline is knowingly approximate for a baby born early: say so
-        // and offer the fix.
-        Section {
-            if baby.dueDate == nil {
-                VStack(alignment: .leading, spacing: 8) {
-                    Text(verbatim: format.t("leaps.overview.birthDateFallback"))
-                        .font(Theme.Fonts.secondary)
-                        .foregroundStyle(palette.textSecondary)
-                    Button(format.t("leaps.overview.addDueDate"), action: addDueDate)
-                        .buttonStyle(.borderless)
-                        .font(Theme.Fonts.secondary.weight(.semibold))
-                        .accessibilityIdentifier("developmentAddDueDateButton")
-                }
-                .padding(.vertical, 4)
-                .accessibilityElement(children: .contain)
-                .accessibilityIdentifier("birthDateFallback")
-            }
-        } header: {
-            Text(verbatim: format.t("development.overview.disclaimer"))
-                .textCase(nil)
-                .accessibilityIdentifier("developmentDisclaimer")
-        } footer: {
-            if store.markFailed {
-                Text(verbatim: format.t("leaps.actions.saveError"))
-                    .foregroundStyle(palette.danger)
-                    .accessibilityIdentifier("markError")
-            }
-        }
-
         if overview.allDone {
             Section {
                 VStack(alignment: .leading, spacing: 4) {
@@ -88,15 +60,33 @@ struct DevelopmentView: View {
                 }
                 ForEach(overview.running, id: \.number) { leapCard($0) }
             } header: {
-                header("development.overview.now", id: "nowSection")
+                header(format.nowHeading(overview.current?.note), id: "nowSection")
             }
         }
 
         if !overview.upcoming.isEmpty {
+            let rows = overview.comingUp(showsAll: showsAll)
             Section {
-                ForEach(overview.upcoming, id: \.id) { row($0) }
+                ForEach(rows, id: \.id) { row($0) }
+                if rows.count < overview.upcoming.count {
+                    Button(format.t("development.overview.showAll")) { showsAll = true }
+                        .foregroundStyle(palette.sage)
+                        .accessibilityIdentifier("showAllButton")
+                }
             } header: {
-                header("development.overview.upcoming", id: "upcomingSection")
+                header(format.t("development.overview.upcoming"), id: "upcomingSection")
+            }
+        }
+
+        // Without a due date the weeks are knowingly approximate for a baby born early: offer the fix.
+        if baby.dueDate == nil {
+            Section {
+                NavigationLink(value: TodayDestination.editBaby(baby.id)) {
+                    SettingLabel(
+                        title: Text(verbatim: format.t("leaps.overview.addDueDate")).font(Theme.Fonts.body),
+                        detail: Text(verbatim: format.t("development.overview.dueDateHint")))
+                }
+                .accessibilityIdentifier("developmentAddDueDateButton")
             }
         }
 
@@ -105,19 +95,24 @@ struct DevelopmentView: View {
             ForEach(overview.past, id: \.id) { row($0) }
         } header: {
             if !overview.past.isEmpty {
-                header("development.overview.past", id: "pastSection")
+                header(format.t("development.overview.past"), id: "pastSection")
             }
         } footer: {
-            Text(
-                verbatim:
-                    "\(format.t("development.overview.sourceNote")) \(format.t("development.overview.sourceOwnWords"))"
-            )
-            .accessibilityIdentifier("sourceNote")
+            VStack(alignment: .leading, spacing: 8) {
+                Text(verbatim: format.t("development.overview.disclaimer"))
+                    .accessibilityIdentifier("developmentDisclaimer")
+                Text(
+                    verbatim:
+                        "\(format.t("development.overview.sourceNote")) \(format.t("development.overview.sourceOwnWords"))"
+                )
+                .accessibilityIdentifier("sourceNote")
+            }
+            .foregroundStyle(palette.textSecondary)
         }
     }
 
-    private func header(_ key: String, id: String) -> some View {
-        Text(verbatim: format.t(key))
+    private func header(_ title: String, id: String) -> some View {
+        Text(verbatim: title)
             .accessibilityAddTraits(.isHeader)
             .accessibilityIdentifier(id)
     }
@@ -125,58 +120,83 @@ struct DevelopmentView: View {
     @ViewBuilder
     private func row(_ row: DevelopmentRow) -> some View {
         switch row {
-        case .note(let state): noteLine(state)
-        case .leap(let state): leapCard(state)
+        case .note(let state):
+            line(format.noteName(state.note), detail: format.noteLabel(state.note))
+                .accessibilityIdentifier("noteRow-\(state.note.key)")
+        case .leap(let state): leapRow(state)
         }
+    }
+
+    /// One line, not a card: 52 notes in full would bury the leaps and the one current entry.
+    private func line(_ title: String, detail: String) -> some View {
+        HStack(alignment: .firstTextBaseline, spacing: 12) {
+            Text(verbatim: title)
+                .font(Theme.Fonts.body)
+                .foregroundStyle(palette.textPrimary)
+            Spacer(minLength: 0)
+            Text(verbatim: detail)
+                .font(Theme.Fonts.row)
+                .foregroundStyle(palette.textSecondary)
+                .layoutPriority(1)
+        }
+        .accessibilityElement(children: .combine)
     }
 
     private func noteCard(_ state: NoteState) -> some View {
         VStack(alignment: .leading, spacing: 6) {
-            kicker(format.noteLabel(state.note))
             Text(verbatim: format.noteName(state.note))
-                .font(Theme.Fonts.cardTitle)
-                .foregroundStyle(palette.textPrimary)
+                .font(Theme.Fonts.hero)
             Text(verbatim: format.noteBody(state.note))
-                .font(Theme.Fonts.secondary)
-                .foregroundStyle(palette.textSecondary)
+                .font(Theme.Fonts.row)
         }
+        .foregroundStyle(palette.textPrimary)
         .padding(.vertical, 6)
         .accessibilityElement(children: .combine)
         .accessibilityIdentifier("currentNote-\(state.note.key)")
     }
 
-    /// One line, not a card: 52 notes in full would bury the leaps and the one current entry.
-    private func noteLine(_ state: NoteState) -> some View {
-        HStack(alignment: .firstTextBaseline, spacing: 10) {
-            Text(verbatim: format.noteLabel(state.note))
-                .font(Theme.Fonts.micro)
-                .textCase(.uppercase)
-                .foregroundStyle(palette.sage)
-            Text(verbatim: format.noteName(state.note))
-                .font(Theme.Fonts.secondary)
-                .foregroundStyle(palette.textPrimary)
-                .lineLimit(1)
+    /// A leap outside Now: one row in the timeline that opens the rest of its card under it.
+    private func leapRow(_ leap: LeapState) -> some View {
+        DisclosureGroup(
+            isExpanded: Binding(
+                get: { openLeaps.contains(leap.number) },
+                set: { if $0 { openLeaps.insert(leap.number) } else { openLeaps.remove(leap.number) } })
+        ) {
+            leapDetails(leap)
+                .listRowSeparator(.hidden, edges: .top)
+        } label: {
+            line(
+                "\(format.leapNumbered(leap.number)) · \(format.leapName(leap.number))", detail: format.status(leap)
+            )
+            .accessibilityIdentifier("leapRow-\(leap.number)")
         }
-        .accessibilityElement(children: .combine)
-        .accessibilityIdentifier("noteRow-\(state.note.key)")
+        .tint(palette.textSecondary)
     }
 
+    /// A leap in Now, always open.
     private func leapCard(_ leap: LeapState) -> some View {
         VStack(alignment: .leading, spacing: 6) {
             HStack {
-                kicker(format.leapNumbered(leap.number))
+                Text(verbatim: format.leapNumbered(leap.number))
+                    .textCase(.uppercase)
                 Spacer()
-                Text(verbatim: format.status(leap.status))
-                    .font(Theme.Fonts.micro)
-                    .foregroundStyle(
-                        leap.status == .ongoing || leap.status == .inProgress
-                            ? palette.sage : palette.textTertiary
-                    )
+                Text(verbatim: format.status(leap))
                     .accessibilityIdentifier("leapStatus-\(leap.number)")
             }
+            .font(Theme.Fonts.micro)
+            .foregroundStyle(palette.sage)
             Text(verbatim: format.leapName(leap.number))
                 .font(Theme.Fonts.cardTitle)
                 .foregroundStyle(palette.textPrimary)
+            leapDetails(leap)
+        }
+        .padding(.vertical, 6)
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("leapCard-\(leap.number)")
+    }
+
+    private func leapDetails(_ leap: LeapState) -> some View {
+        VStack(alignment: .leading, spacing: 6) {
             Text(verbatim: format.range(leap))
                 .font(Theme.Fonts.caption)
                 .foregroundStyle(palette.textSecondary)
@@ -207,19 +227,16 @@ struct DevelopmentView: View {
                 // Borderless: the action takes the tap, not the whole row.
                 .buttonStyle(.borderless)
                 .font(Theme.Fonts.secondary.weight(.semibold))
+                .foregroundStyle(palette.sage)
                 .padding(.top, 2)
                 .disabled(store.pendingLeap != nil)
                 .accessibilityIdentifier("leapAction-\(leap.number)")
+            if store.failedLeap == leap.number {
+                Text(verbatim: format.t("leaps.actions.saveError"))
+                    .font(Theme.Fonts.caption)
+                    .foregroundStyle(palette.danger)
+                    .accessibilityIdentifier("markError-\(leap.number)")
+            }
         }
-        .padding(.vertical, 6)
-        .accessibilityElement(children: .contain)
-        .accessibilityIdentifier("leapCard-\(leap.number)")
-    }
-
-    private func kicker(_ text: String) -> some View {
-        Text(verbatim: text)
-            .font(Theme.Fonts.micro)
-            .textCase(.uppercase)
-            .foregroundStyle(palette.sage)
     }
 }

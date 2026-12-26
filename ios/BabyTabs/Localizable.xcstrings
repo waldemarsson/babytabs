@@ -11073,6 +11073,22 @@
         }
       }
     },
+    "development.overview.dueDateHint": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Weeks fit better for a baby born early or late"
+          }
+        },
+        "sv": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Veckorna stämmer bättre för barn som kom tidigt eller sent"
+          }
+        }
+      }
+    },
     "development.overview.now": {
       "localizations": {
         "en": {
@@ -11089,6 +11105,38 @@
         }
       }
     },
+    "development.overview.nowMonth %lld": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Now, month %lld"
+          }
+        },
+        "sv": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nu, månad %lld"
+          }
+        }
+      }
+    },
+    "development.overview.nowWeek %lld": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Now, week %lld"
+          }
+        },
+        "sv": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nu, vecka %lld"
+          }
+        }
+      }
+    },
     "development.overview.past": {
       "localizations": {
         "en": {
@@ -11101,6 +11149,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "Tidigare"
+          }
+        }
+      }
+    },
+    "development.overview.showAll": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Show all"
+          }
+        },
+        "sv": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Visa alla"
           }
         }
       }
@@ -11969,22 +12033,6 @@
         }
       }
     },
-    "leaps.overview.birthDateFallback": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Dates are based on the birth date. Add a due date for a closer fit."
-          }
-        },
-        "sv": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Datumen utgår från födelsedatumet. Lägg till beräknat födelsedatum för bättre träff."
-          }
-        }
-      }
-    },
     "leaps.overview.dateRange %@ %@": {
       "localizations": {
         "en": {
@@ -12109,22 +12157,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Passerat"
-          }
-        }
-      }
-    },
-    "leaps.status.upcoming": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Coming up"
-          }
-        },
-        "sv": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "På väg"
           }
         }
       }
