@@ -7,39 +7,51 @@ struct SettingsHomeView: View {
     @Environment(\.palette) private var palette
     let store: SettingsStore
     let format: TodayFormat
+    @State private var importResult: ImportBackupResult?
 
+    private static let importRowId = "importBackupRow"
     private var session: AppSession { store.session }
 
     var body: some View {
-        GroupedList {
-            Section {
-                ForEach(session.household?.babies ?? [], id: \.id) { babyRow($0) }
-                NavigationLink(value: TodayDestination.addBaby) {
-                    Text("Add baby").foregroundStyle(palette.sage)
+        ScrollViewReader { proxy in
+            GroupedList {
+                Section {
+                    ForEach(session.household?.babies ?? [], id: \.id) { babyRow($0) }
+                    NavigationLink(value: TodayDestination.addBaby) {
+                        Text("Add baby").foregroundStyle(palette.sage)
+                    }
+                    .accessibilityIdentifier("addBabyCard")
+                    row(
+                        .settingsCaregivers, title: "Caregivers",
+                        value: store.caregivers.map(\.name).joined(separator: ", "), id: "settingsCaregiversRow")
+                    row(.settingsTracking, title: "What we track", id: "settingsTrackingRow")
+                    row(
+                        .settingsAccount, title: "Your name and language", value: session.caregiverName,
+                        id: "settingsAccountRow")
                 }
-                .accessibilityIdentifier("addBabyCard")
-                row(
-                    .settingsCaregivers, title: "Caregivers",
-                    value: store.caregivers.map(\.name).joined(separator: ", "), id: "settingsCaregiversRow")
-                row(.settingsTracking, title: "What we track", id: "settingsTrackingRow")
-                row(
-                    .settingsAccount, title: "Your name and language", value: session.caregiverName,
-                    id: "settingsAccountRow")
+                RemindersSection(session: session)
+                Section("Display") {
+                    row(
+                        .settingsNightMode, title: "Night mode", detail: "Black screen, amber text",
+                        value: format.nightModeName(session.profile.nightMode.mode), id: "settingsNightModeRow")
+                    row(
+                        .settingsTimeZone, title: "Time zone",
+                        value: format.timeZoneChoice(followsDevice: session.profile.followsDeviceTimeZone),
+                        id: "settingsTimeZoneRow")
+                }
+                Section {
+                    ImportBackupButton(
+                        session: session, title: "Import a backup", result: $importResult, isRow: true
+                    )
+                    .id(Self.importRowId)
+                } footer: {
+                    Text("Import a BabyTabs backup (JSON). Anything already here is kept.")
+                }
             }
-            RemindersSection(session: session)
-            Section("Display") {
-                row(
-                    .settingsNightMode, title: "Night mode", detail: "Black screen, amber text",
-                    value: format.nightModeName(session.profile.nightMode.mode), id: "settingsNightModeRow")
-                row(
-                    .settingsTimeZone, title: "Time zone",
-                    value: format.timeZoneChoice(followsDevice: session.profile.followsDeviceTimeZone),
-                    id: "settingsTimeZoneRow")
-            }
-            Section {
-                ImportBackupButton(session: session, title: "Import a backup", isRow: true)
-            } footer: {
-                Text("Import a BabyTabs backup (JSON). Anything already here is kept.")
+            // Imported babies push the row down, so the page follows it.
+            .onChange(of: importResult) { _, result in
+                guard result != nil else { return }
+                proxy.scrollTo(Self.importRowId, anchor: .center)
             }
         }
         .paletteNavigationTitle(Text("Settings"))

@@ -38,9 +38,14 @@ final class ImportBackupUITests: LocalUITestCase {
         XCTAssertTrue(value(app, "importPreviewNew").hasSuffix("59"))
         app.buttons["confirmImportButton"].tap()
         let done = app.staticTexts["importBackupDone"]
-        XCTAssertTrue(done.waitForExistence(timeout: 10))
+        waitUntilVisible(done)
         XCTAssertEqual(done.label, "Records imported: 59")
         shot(app, "ac4-step5-settings-imported")
+
+        // Its row leaves the screen, and with it the hierarchy, but the result stays.
+        while done.exists, !app.buttons["babyCard-Freja"].isHittable { app.swipeDown() }
+        scrollTo(done, in: app)
+        XCTAssertTrue(done.exists, "the result was lost when its row left the screen")
 
         // The same file again: everything is already here, nothing is added.
         importButton.tap()
@@ -49,7 +54,13 @@ final class ImportBackupUITests: LocalUITestCase {
         XCTAssertTrue(app.staticTexts["importPreviewExisting"].exists)
         shot(app, "ac4-step6-reimport-preview")
         app.buttons["confirmImportButton"].tap()
-        XCTAssertTrue(done.waitForExistence(timeout: 10))
+        waitUntilVisible(done)
         XCTAssertEqual(done.label, "Records imported: 0")
+    }
+
+    /// Without scrolling: the page has to bring the result into view itself.
+    private func waitUntilVisible(_ result: XCUIElement) {
+        expectation(for: NSPredicate(format: "exists == true AND isHittable == true"), evaluatedWith: result)
+        waitForExpectations(timeout: 10)
     }
 }
