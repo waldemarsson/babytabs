@@ -174,9 +174,7 @@ struct SleepWidgetTimelineProvider: AppIntentTimelineProvider {
             phase: .beforeWindow,
             track: track,
             noSleepSince: nil,
-            day: BabyDay(
-                date: AppTimeZone.appDateString(at: now, in: zone), start: now.addingTimeInterval(-18 * 3600)),
-            daySleepMinutes: 735,
+            daySleepMinutes: 465,
             timeZone: zone,
             date: now
         )

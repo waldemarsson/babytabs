@@ -21,9 +21,7 @@ private func event(_ id: String, _ at: String, _ detail: EventDetail, endedAt: S
         id: id, at: d(at), endedAt: endedAt.map(d) ?? d(at), detail: detail, loggedByInitial: "A")
 }
 
-private let today = BabyDay(date: "2026-07-31", start: d("2026-07-30T17:30:00Z"))
-private let unloggedNight = BabyDay(date: "2026-07-31", start: d("2026-07-30T20:00:00Z"), hasBedtime: false)
-private let tonight = BabyDay(date: "2026-08-01", start: d("2026-07-31T17:30:00Z"), isTonight: true)
+private let today = try! BabyDay("2026-07-31")
 
 private func model(_ change: (inout TodayViewModel) -> Void = { _ in }) -> TodayViewModel {
     var m = TodayViewModel(diaperCounts: .zero, events: [], fetchedAt: now, day: today)
@@ -87,31 +85,30 @@ private let busyDay = model {
             ])
     }
 
-    /// AC10, AC11: during the night the totals count from bedtime, and after midnight the dose of the day
-    /// before is still news.
-    @Test func theNightCountsFromBedtime() {
+    /// SWF-187 AC8, 11: at 03:00 the second line is what it is by day, and the dose is the new day's.
+    @Test func atNightTheRowsReadAsByDay() {
         let night = model {
             $0 = busyDay
-            $0.day = tonight
-            $0.diaperCounts = DiaperCounts(total: 1, pee: 1, poop: 0, empty: 0)
-            $0.events = [event("b1", "2026-07-31T18:00:00Z", .bottle(amountMl: 120))]
+            $0.day = try! BabyDay("2026-08-01")
+            $0.diaperCounts = DiaperCounts(total: 4, pee: 3, poop: 1, empty: 0)
+            $0.events = [
+                event("b1", "2026-07-31T22:20:00Z", .bottle(amountMl: 120)),
+                event(
+                    "f1", "2026-08-01T00:10:00Z", .breastfeed(durationMinutes: 18, leftMinutes: 18, rightMinutes: 0),
+                    endedAt: "2026-08-01T00:28:00Z"),
+            ]
             $0.vitaminD = nil
         }
-        func rows(_ format: TodayFormat, at time: String) -> [StatusRow] {
+        func rows(_ format: TodayFormat) -> [StatusRow] {
             format.statusRows(
-                night, preferences: allPrefs, isToday: true, now: d(time), nightWindow: .default,
-                vitaminDYesterday: d("2026-07-31T07:20:00Z"))
+                night, preferences: allPrefs, isToday: true, now: d("2026-08-01T01:00:00Z"), nightWindow: .default)
         }
-        let after = rows(en, at: "2026-08-01T01:00:00Z")  // 03:00
-        #expect(after[0].total == TileStatus(value: "1 feed", meta: "since bedtime"))
-        #expect(after[1].total == TileStatus(value: "1 change", meta: "since bedtime"))
-        #expect(after[2].detail == "Given yesterday 09:20")
-        let swedish = rows(sv, at: "2026-08-01T01:00:00Z")
-        #expect(swedish[0].total == TileStatus(value: "1 matning", meta: "sedan läggdags"))
-        #expect(swedish[1].total == TileStatus(value: "1 byte", meta: "sedan läggdags"))
-        #expect(swedish[2].detail == "Given igår 09:20")
-        // Before midnight "yesterday" is another day.
-        #expect(rows(en, at: "2026-07-31T21:00:00Z")[2].detail == "Not given yet today")
+        #expect(rows(en)[0].total == TileStatus(value: "2 feeds", meta: "120 ml, 18 min"))
+        #expect(rows(en)[1].total == TileStatus(value: "4 changes", meta: "3 pee, 1 poop"))
+        #expect(rows(en)[2].detail == "Not given yet today")
+        #expect(rows(sv)[0].total == TileStatus(value: "2 matningar", meta: "120 ml, 18 min"))
+        #expect(rows(sv)[1].total == TileStatus(value: "4 byten", meta: "3 kiss, 1 bajs"))
+        #expect(rows(sv)[2].detail == "Inte given idag än")
     }
 
     /// AC12: no two rows read the same.
@@ -232,7 +229,7 @@ private let busyDay = model {
         #expect(
             english.map(\.text) == [
                 "Diaper, pee and poop, large", "Bottle, 120 ml", "Vitamin D, 5 drops", "Breast, right 12 min",
-                "Breast, 18 min", "Nap, 1h 15m", "Night sleep, 11h",
+                "Breast, 18 min", "Nap, 1h 15m", "Night sleep, 6h 30m",
             ])
         #expect(
             english.map(\.subline) == [
@@ -246,7 +243,7 @@ private let busyDay = model {
         #expect(
             swedish.map(\.text) == [
                 "Blöja, kiss och bajs, stor", "Flaska, 120 ml", "D-vitamin, 5 droppar", "Bröst, höger 12 min",
-                "Bröst, 18 min", "Tupplur, 1 h 15 min", "Nattsömn, 11 h",
+                "Bröst, 18 min", "Tupplur, 1 h 15 min", "Nattsömn, 6 h 30 min",
             ])
         #expect(swedish[4].subline?.hasPrefix("vänster 10 min, höger 8 min · ") == true)
     }
@@ -285,14 +282,14 @@ private let busyDay = model {
             sleep("n1", "2026-07-30T17:30:00Z", "2026-07-30T22:30:00Z"),
         ]
         let night = rows(nights)
-        #expect(night.map(\.text) == ["Night sleep, 10h 40m in 2 parts"])
+        #expect(night.map(\.text) == ["Night sleep, 6h 10m in 2 parts"])
         #expect(night[0].isNight && night[0].initial == nil && night[0].time == "19:30")
-        #expect(night[0].parts.map(\.text) == ["Night sleep, 5h 40m", "Night sleep, 5h"])
-        #expect(rows(nights, format: sv)[0].text == "Nattsömn, 10 h 40 min i 2 delar")
+        #expect(night[0].parts.map(\.text) == ["Night sleep, 5h 40m", "Night sleep, 30 min"])
+        #expect(rows(nights, format: sv)[0].text == "Nattsömn, 6 h 10 min i 2 delar")
 
         let mixed = [
-            sleep("s2", "2026-07-30T17:40:00Z", "2026-07-31T03:20:00Z"),
-            sleep("s1", "2026-07-30T16:30:00Z", "2026-07-30T17:30:00Z"),
+            sleep("s2", "2026-07-31T01:40:00Z", "2026-07-31T11:20:00Z"),
+            sleep("s1", "2026-07-31T00:30:00Z", "2026-07-31T01:30:00Z", kind: .nap),
         ]
         #expect(rows(mixed)[0].text == "Sleep, 10h 40m in 2 parts")
         #expect(!rows(mixed)[0].isNight)
@@ -312,11 +309,11 @@ private let busyDay = model {
     /// AC18: marked by hand, or by a changed night window, which also redraws the list.
     @Test func nightOrNapFollowsTheMarkAndTheWindow() throws {
         let marked = [
-            sleep("nap", "2026-07-30T21:00:00Z", "2026-07-30T22:00:00Z", kind: .nap),
-            sleep("night", "2026-07-30T16:00:00Z", "2026-07-30T17:00:00Z", kind: .night),
+            sleep("nap", "2026-07-30T22:30:00Z", "2026-07-30T23:30:00Z", kind: .nap),
+            sleep("night", "2026-07-31T10:00:00Z", "2026-07-31T11:00:00Z", kind: .night),
         ]
         #expect(rows(marked).map(\.text) == ["Nap, 1h", "Night sleep, 1h"])
-        let evening = [sleep("s", "2026-07-30T18:00:00Z", "2026-07-30T19:00:00Z")]  // 20:00–21:00
+        let evening = [sleep("s", "2026-07-31T18:00:00Z", "2026-07-31T19:00:00Z")]  // 20:00–21:00
         let early = try #require(NightWindow(startMinute: 19 * 60, endMinute: 6 * 60))
         #expect(rows(evening)[0].text == "Nap, 1h")
         #expect(rows(evening, window: early)[0].text == "Night sleep, 1h")
@@ -470,46 +467,19 @@ private let busyDay = model {
 
     private func rows(_ stats: [SleepStat]) -> [String] { stats.map { "\($0.label) \($0.value)" } }
 
-    @Test func statsShowLastNightNapsAndSinceBedtime() {
-        // SWF-173 AC1: 19:30–06:30 and a nap 09:00–10:15.
-        let totals = DailyTotals(
-            sleepMinutes: 735, sleepCount: 2, nightMinutes: 660, napMinutes: 75, napCount: 1, longestStretchMinutes: 660
-        )
-        #expect(
-            rows(en.sleepStats(totals, day: today, awake: true))
-                == ["Last night 11h", "1 nap 1h 15m", "Since bedtime 12h 15m"])
-        #expect(
-            rows(sv.sleepStats(totals, day: today, awake: true))
-                == ["I natt 11 h", "1 tupplur 1 h 15 min", "Sedan läggdags 12 h 15 min"])
-        let nightOnly = DailyTotals(sleepMinutes: 400, sleepCount: 1, nightMinutes: 400)
-        #expect(
-            rows(sv.sleepStats(nightOnly, day: today, awake: true))
-                == ["I natt 6 h 40 min", "0 tupplurar —", "Sedan läggdags 6 h 40 min"])
-        // AC5: no night logged.
+    @Test func statsShowNightNapsAndToday() {
+        // SWF-187 AC1: 19:30–06:30 and a nap 09:00–10:15.
+        let totals = DailyTotals(sleepMinutes: 465, sleepCount: 2, nightMinutes: 390, napMinutes: 75, napCount: 1)
+        #expect(rows(en.sleepStats(totals)) == ["Night 6h 30m", "1 nap 1h 15m", "Today 7h 45m"])
+        #expect(rows(sv.sleepStats(totals)) == ["Natt 6 h 30 min", "1 tupplur 1 h 15 min", "Idag 7 h 45 min"])
+        #expect(en.sleepStats(totals).map(\.kind.rawValue) == ["Night", "Naps", "Total"])
+        let nightOnly = DailyTotals(sleepMinutes: 90, sleepCount: 1, nightMinutes: 90)
+        #expect(rows(en.sleepStats(nightOnly)) == ["Night 1h 30m", "0 naps —", "Today 1h 30m"])
+        #expect(rows(sv.sleepStats(nightOnly)) == ["Natt 1 h 30 min", "0 tupplurar —", "Idag 1 h 30 min"])
+        // AC4: no night logged.
         let napsOnly = DailyTotals(sleepMinutes: 75, sleepCount: 1, napMinutes: 75, napCount: 1)
-        #expect(
-            rows(en.sleepStats(napsOnly, day: unloggedNight, awake: true))
-                == ["Last night —", "1 nap 1h 15m", "Since 22:00 1h 15m"])
-        #expect(
-            rows(sv.sleepStats(napsOnly, day: unloggedNight, awake: true))
-                == ["I natt —", "1 tupplur 1 h 15 min", "Sedan 22:00 1 h 15 min"])
-    }
-
-    @Test func statsShowTheNightWhileItGoesOn() {
-        // AC2: 19:30–00:30, then asleep from 00:50 until now, 03:00.
-        let totals = DailyTotals(sleepMinutes: 430, sleepCount: 2, nightMinutes: 430, longestStretchMinutes: 300)
-        #expect(
-            rows(en.sleepStats(totals, day: tonight, awake: false))
-                == ["Tonight 7h 10m", "Waking 1", "Longest stretch 5h"])
-        #expect(
-            rows(sv.sleepStats(totals, day: tonight, awake: false))
-                == ["I natt 7 h 10 min", "Uppvak 1", "Längsta passet 5 h"])
-        // AC3: awake now is a waking too.
-        #expect(en.sleepStats(totals, day: tonight, awake: true)[1].label == "Wakings")
-        #expect(en.sleepStats(totals, day: tonight, awake: true)[1].value == "2")
-        #expect(sv.sleepStats(totals, day: tonight, awake: true)[1].label == "Uppvak")
-        #expect(
-            en.sleepStats(totals, day: tonight, awake: false).map(\.kind.rawValue) == ["Night", "Wakings", "Stretch"])
+        #expect(rows(en.sleepStats(napsOnly)) == ["Night —", "1 nap 1h 15m", "Today 1h 15m"])
+        #expect(rows(sv.sleepStats(napsOnly)) == ["Natt —", "1 tupplur 1 h 15 min", "Idag 1 h 15 min"])
     }
 
     @Test func aRunningSleepTicksInTheStatsAndNoTotalsHideThem() {

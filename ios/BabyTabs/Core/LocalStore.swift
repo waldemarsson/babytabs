@@ -87,9 +87,9 @@ final class LocalStore {
         return BreastRecommendation.recommend(segments: try lastCompletedBreastData(babyId: babyId)?.segments)
     }
 
-    /// The dose on the calendar's `date` (today without one), the diapers of `day` when given, and the
-    /// latest of each kind whatever the date.
-    func today(babyId: UUID, date: String? = nil, day: BabyDay? = nil) throws -> TodayResponse {
+    /// The dose and the diapers on the calendar's `date` (today without one), and the latest of each kind
+    /// whatever the date.
+    func today(babyId: UUID, date: String? = nil) throws -> TodayResponse {
         _ = try requireBaby(id: babyId)
         let appDate = date ?? AppTimeZone.appDateString(at: now())
         let (dayStart, dayEnd) = try validDayRange(appDate, field: "date")
@@ -103,9 +103,7 @@ final class LocalStore {
             }
         let latestDiaper = try latestEvent(babyId: babyId, types: [.diaper])
 
-        let diapersOnDate = try activeEvents(
-            babyId: babyId, types: [.diaper], from: day?.start ?? dayStart,
-            to: day.map { $0.end ?? .distantFuture } ?? dayEnd)
+        let diapersOnDate = try activeEvents(babyId: babyId, types: [.diaper], from: dayStart, to: dayEnd)
         let vitaminDOnDate = try activeEvents(babyId: babyId, types: [.vitamind], from: dayStart, to: dayEnd)
             .max(by: { $0.startTime < $1.startTime })
 
@@ -137,15 +135,18 @@ final class LocalStore {
 
     // MARK: - Per-day Timeline
 
-    /// The events that start on the baby's `day`, newest first.
-    func events(babyId: UUID, day: BabyDay) throws -> [EventResponse] {
-        try events(babyId: babyId, from: day.start, to: day.end ?? .distantFuture)
-    }
-
-    /// The events that start on the calendar's `date`, newest first.
+    /// The events on the calendar's `date`, newest first: a sleep on every day it has time in, the rest on the
+    /// day they start.
     func events(babyId: UUID, date: String) throws -> [EventResponse] {
+        _ = try requireBaby(id: babyId)
         let (dayStart, dayEnd) = try validDayRange(date, field: "date")
-        return try events(babyId: babyId, from: dayStart, to: dayEnd)
+        let currentNow = now()
+        let others = Self.timelineTypes.filter { $0 != .sleep }
+        return
+            (try activeEvents(babyId: babyId, types: others, from: dayStart, to: dayEnd)
+            + sleeps(babyId: babyId, overlapping: dayStart, dayEnd))
+            .sorted { $0.startTime > $1.startTime }
+            .map { mapEventResponse($0, now: currentNow) }
     }
 
     /// Whether the baby has any timeline event, whatever its day.
@@ -155,57 +156,31 @@ final class LocalStore {
 
     private static let timelineTypes = LocalEventType.timelineKinds.compactMap(LocalEventType.init(rawValue:))
 
-    private func events(babyId: UUID, from: Date, to: Date) throws -> [EventResponse] {
-        _ = try requireBaby(id: babyId)
-        let currentNow = now()
-        return try activeEvents(
-            babyId: babyId, types: Self.timelineTypes, from: from, to: to
-        )
-        .sorted { $0.startTime > $1.startTime }
-        .map { mapEventResponse($0, now: currentNow) }
-    }
-
     // MARK: - The Baby's Days
 
-    /// The day rule (`BabyDays`) for the current day, for the past day `date`, or for every day since
-    /// `date` with `throughNow`. Only their sleeps are read. `predicted` is the prediction's state
-    /// while a sleep runs.
-    func babyDays(
-        babyId: UUID, date: String? = nil, throughNow: Bool = false, now: Date, predicted: SleepPredictionState? = nil
-    ) throws -> BabyDays {
+    /// The day rule (`BabyDays`) with every sleep that has time on the calendar's `date` or later.
+    /// `predicted` is the prediction's state while a sleep runs.
+    func babyDays(babyId: UUID, since date: String, now: Date, predicted: SleepPredictionState? = nil) throws
+        -> BabyDays
+    {
         let window = mapBaby(try requireBaby(id: babyId)).nightWindow
-        var from = now
-        var to = Date.distantFuture
-        if let date {
-            // A day's bedtime is on the evening before, and its end on its own or the morning after.
-            let day = try validDayRange(date, field: "date")
-            from = day.start.addingTimeInterval(-2 * Self.daySeconds)
-            if !throughNow { to = day.end.addingTimeInterval(Self.daySeconds) }
-        }
-        if date == nil || throughNow {
-            let running = try latestEvent(babyId: babyId, types: [.sleep]).flatMap {
-                $0.endTime == nil ? $0.startTime : nil
-            }
-            from = min(from, min(now, running ?? now).addingTimeInterval(-BabyDays.currentDayLookback))
-        }
-        let sleeps = try activeEvents(babyId: babyId, types: [.sleep], from: from, to: to)
+        let sleeps = try sleeps(babyId: babyId, overlapping: validDayRange(date, field: "date").start, .distantFuture)
             .map { SleepInterval(start: $0.startTime, end: $0.endTime, kind: SleepPayload.kind(fromJSON: $0.dataJSON)) }
-        return BabyDays(
-            sleeps: sleeps, now: now, predicted: predicted,
-            waitsForBedtime: TodayRules.tracks(try household()?.preferences, .sleep), window: window)
+        return BabyDays(sleeps: sleeps, now: now, predicted: predicted, window: window)
     }
 
     // MARK: - 7 / 30 / 90-day Histories
 
-    /// Finished sleeps' minutes per baby day; `rule` covers the days.
-    func sleepHistory(babyId: UUID, endDate: String, days: HistoryDays, rule: BabyDays) throws -> [DailyDuration] {
+    /// Finished sleeps' minutes per calendar day, split at midnight.
+    func sleepHistory(babyId: UUID, endDate: String, days: HistoryDays) throws -> [DailyDuration] {
         _ = try requireBaby(id: babyId)
         let (startDate, from, to) = try historyBounds(endDate: endDate, days: days)
         var rawMinutesByDate: [String: Double] = [:]
-        for sleep in try activeEvents(babyId: babyId, types: [.sleep], from: from, to: to) {
+        for sleep in try sleeps(babyId: babyId, overlapping: from, to) {
             guard let endTime = sleep.endTime else { continue }
-            rawMinutesByDate[rule.date(of: sleep.startTime), default: 0] +=
-                endTime.timeIntervalSince(sleep.startTime) / 60
+            for part in AppTimeZone.splitByDay(start: sleep.startTime, end: endTime) {
+                rawMinutesByDate[part.date, default: 0] += part.duration / 60
+            }
         }
         return try denseHistory(startDate: startDate, days: days.rawValue, rawMinutesByDate: rawMinutesByDate)
     }
@@ -235,11 +210,10 @@ final class LocalStore {
             .map { SleepInterval(start: $0.startTime, end: $0.endTime, kind: SleepPayload.kind(fromJSON: $0.dataJSON)) }
     }
 
-    /// The finished breastfeeds of the baby's day `date` and every later one.
+    /// The finished breastfeeds that start on `date` or later.
     func finishedBreastfeeds(babyId: UUID, since date: String) throws -> [FinishedBreastfeed] {
         _ = try requireBaby(id: babyId)
-        // A baby day starts on the evening before.
-        let from = try validDayRange(date, field: "date").start.addingTimeInterval(-Self.daySeconds)
+        let from = try validDayRange(date, field: "date").start
         return try activeEvents(babyId: babyId, types: [.breast], from: from).filter { $0.endTime != nil }
             .compactMap { feed in
                 LocalEventJSON.decode(BreastFeedPayload.self, from: feed.dataJSON)
@@ -314,6 +288,18 @@ final class LocalStore {
                 }))
     }
 
+    /// Live sleeps with time in `[from, to)`, running ones included, however long ago they started.
+    private func sleeps(babyId: UUID, overlapping from: Date, _ to: Date) throws -> [StoredEvent] {
+        let sleep = LocalEventType.sleep.rawValue
+        let unended = Date.distantFuture
+        return try context.fetch(
+            FetchDescriptor<StoredEvent>(
+                predicate: #Predicate {
+                    $0.babyId == babyId && $0.deletedAt == nil && $0.type == sleep && $0.startTime < to
+                        && ($0.startTime >= from || ($0.endTime ?? unended) > from)
+                }))
+    }
+
     /// The live event of `types` with the latest start, running or not.
     func latestEvent(babyId: UUID, types: [LocalEventType]) throws -> StoredEvent? {
         let types = types.map(\.rawValue)
@@ -354,8 +340,7 @@ final class LocalStore {
         }
     }
 
-    /// The reads for the baby days `endDate - days + 1 ... endDate`: a day either side of the calendar's,
-    /// since a baby day starts on the evening before and can end on the morning after.
+    /// The calendar days `endDate - days + 1 ... endDate`.
     private func historyBounds(endDate: String, days: HistoryDays) throws -> (startDate: String, from: Date, to: Date) {
         let (_, rangeEnd) = try validDayRange(endDate, field: "endDate")
         let startDate: String
@@ -365,9 +350,7 @@ final class LocalStore {
             throw LocalStoreError.validation(field: "endDate", message: "endDate must be a valid YYYY-MM-DD date.")
         }
         let (rangeStart, _) = try validDayRange(startDate, field: "endDate")
-        return (
-            startDate, rangeStart.addingTimeInterval(-Self.daySeconds), rangeEnd.addingTimeInterval(Self.daySeconds)
-        )
+        return (startDate, rangeStart, rangeEnd)
     }
 
     private func denseHistory(startDate: String, days: Int, rawMinutesByDate: [String: Double]) throws

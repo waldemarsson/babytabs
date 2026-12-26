@@ -1,7 +1,7 @@
 import BabyTabsCore
 import SwiftUI
 
-/// The Sleep plan: the day so far in three figures and a strip from evening to evening, the rest of
+/// The Sleep plan: the day so far in three figures and a strip from midnight to midnight, the rest of
 /// today, the parent's steer (SWF-72), and a page on why the times are what they are.
 struct SleepPlanSheet: View {
     let prediction: SleepPrediction
@@ -9,7 +9,7 @@ struct SleepPlanSheet: View {
     /// The strip, the plan preference and What-if.
     let store: TodayStore
     let now: Date
-    /// The current day's sleep so far, from the Today screen.
+    /// Today's sleep so far, from the Today screen.
     var daySleep: DaySleep?
     /// A leap under way or close, while development is tracked (SWF-71).
     var leapNote: SleepPlanLeapNote?
@@ -380,7 +380,7 @@ private struct SleepPlanWhyView: View {
     }
 }
 
-/// The current day from evening to evening (`SleepPlanStrip`): solid logged sleeps, dashed translucent
+/// Today from midnight (`SleepPlanStrip`): solid logged sleeps, dashed translucent
 /// predictions, the now cursor. Fixed height at every text size; the clock labels sit under it.
 struct DayStrip: View {
     let strip: SleepPlanStrip

@@ -170,8 +170,9 @@ private func breastfeed(isActive: Bool, left: Int = 10, right: Int = 0, side: Br
             ])
     }
 
-    /// SWF-173: a night is one whole row, never a day's share of it.
-    @Test func aNightIsOneWholeRow() {
+    /// SWF-187: a night's row keeps the whole sleep, so edit, delete and night or nap see all of it; the
+    /// day's part is only counted.
+    @Test func aNightsRowKeepsTheWholeSleep() {
         let night = event {
             $0.id = "night"
             $0.startTime = d("2026-07-29T20:00:00Z")

@@ -119,13 +119,9 @@ nonisolated struct SleepWidgetCopy: Sendable {
         t("No sleep since \(Self.clockTime(wake, in: zone))")
     }
 
-    /// "Since bedtime 12h 15m", "Tonight 7h 10m" while the night goes on, "Since 22:00 1h 15m" for a day
-    /// without a logged night.
+    /// "Today 7h 45m".
     func dayTotal(_ snapshot: SleepWidgetSnapshot) -> String {
-        let length = duration(TimeInterval(snapshot.daySleepMinutes) * 60)
-        if snapshot.day.isTonight { return t("Tonight \(length)") }
-        guard !snapshot.day.hasBedtime else { return t("Since bedtime \(length)") }
-        return t("Since \(Self.clockTime(snapshot.day.start, in: snapshot.timeZone)) \(length)")
+        t("Today \(duration(TimeInterval(snapshot.daySleepMinutes) * 60))")
     }
 
     func actionTitle(isAsleep: Bool) -> String {
