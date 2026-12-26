@@ -1,6 +1,6 @@
 import Foundation
 
-/// One block on the Sleep plan's 24-hour strip, in clock minutes of today (0…1440).
+/// One block on the Sleep plan's strip, in clock minutes from the strip's start.
 public struct DayBlock: Sendable, Equatable {
     public let startMinute: Int
     public let endMinute: Int
@@ -15,109 +15,71 @@ public struct DayBlock: Sendable, Equatable {
     }
 }
 
-/// Today's sleep as the strip draws it (SWF-72): logged sleeps solid, predictions dashed.
-public enum SleepDayMap {
-    public static func blocks(
-        sleeps: [SleepInterval], prediction: SleepPrediction?, now: Date, nightWindow: NightWindow = .default,
-        zone: TimeZone = AppTimeZone.current
-    ) -> [DayBlock] {
-        let (dayStart, dayEnd) = todayRange(now, zone)
-        var out: [DayBlock] = []
-        func add(_ start: Date, _ end: Date, _ kind: SleepKind, predicted: Bool) {
-            // Only what overlaps today; a sleep under a minute keeps a zero-width block (drawn 3 pt wide).
-            guard end > start, end > dayStart, start < dayEnd else { return }
-            let from = minute(start, dayStart, dayEnd, zone)
-            out.append(
-                DayBlock(
-                    startMinute: from, endMinute: max(from, minute(end, dayStart, dayEnd, zone)), kind: kind,
-                    predicted: predicted))
+/// The current day as the Sleep plan draws it (SWF-180): from the whole hour at or before the day's start,
+/// so the night is in one piece, for 24 hours, or on to the hour after now or bedtime. Logged sleeps are
+/// solid, predictions dashed. Positions follow the clock, so a time change moves nothing.
+public struct SleepPlanStrip: Sendable, Equatable {
+    /// The clock minute (0..<1440) at the left edge.
+    public let startMinute: Int
+    public let length: Int
+    /// Now, in minutes from the start.
+    public let now: Int
+    public let blocks: [DayBlock]
+
+    public init(
+        sleeps: [SleepInterval], day: BabyDay, prediction: SleepPrediction?, now: Date,
+        nightWindow: NightWindow = .default, zone: TimeZone = AppTimeZone.current
+    ) {
+        let start = Self.wallMinute(day.start, zone) / 60 * 60
+        let bedtime = prediction?.projectedBedtime?.pointEstimate
+        let length = [now, bedtime].compactMap { $0 }
+            .map { (Self.wallMinute($0, zone) / 60 + 1) * 60 - start }
+            .reduce(1440, max)
+        func minute(_ date: Date) -> Int { min(length, max(0, Self.wallMinute(date, zone) - start)) }
+
+        var blocks: [DayBlock] = []
+        func add(_ from: Int, _ to: Int, _ kind: SleepKind, predicted: Bool) {
+            // The hour that repeats in autumn can end a sleep on an earlier clock time.
+            blocks.append(DayBlock(startMinute: from, endMinute: max(from, to), kind: kind, predicted: predicted))
         }
-        for sleep in sleeps where sleep.start <= now && sleep.start < dayEnd {
-            let end = min(sleep.end ?? now, now)
-            // Skip earlier days before the night rule runs: the history holds weeks of sleeps.
-            guard end > sleep.start, end > dayStart else { continue }
-            let kind = NightSleepRule.effectiveKind(
-                start: sleep.start, end: end, kind: sleep.kind,
-                predicted: sleep.end == nil ? prediction?.state : nil, window: nightWindow, zone: zone)
-            add(sleep.start, end, kind, predicted: false)
+        for sleep in sleeps where day.contains(sleep.start) && sleep.start < now {
+            let kind = NightSleepRule.kind(
+                of: sleep, now: now, predicted: prediction?.state, window: nightWindow, zone: zone)
+            add(minute(sleep.start), minute(min(sleep.end ?? now, now)), kind, predicted: false)
         }
         if let prediction {
-            switch prediction.state {
-            case .asleep, .nightSleep:
-                if let wake = prediction.expectedWake?.pointEstimate {
-                    add(now, wake, prediction.state == .asleep ? .nap : .night, predicted: true)
-                }
-            case .awake, .insufficientData:
-                break
+            // Awake in the night too: it goes on until the morning wake.
+            if let wake = prediction.expectedWake?.pointEstimate, wake > now {
+                add(minute(now), minute(wake), prediction.state == .asleep ? .nap : .night, predicted: true)
             }
             for nap in [prediction.nextNap].compactMap({ $0 }) + prediction.remainingNaps {
-                let end = nap.pointEstimate.addingTimeInterval(Double(nap.durationMedianMinutes) * 60)
-                add(max(now, nap.pointEstimate), end, .nap, predicted: true)
+                let end = nap.pointEstimate.addingTimeInterval(Double(nap.usualMinutes) * 60)
+                if end > now { add(minute(max(now, nap.pointEstimate)), minute(end), .nap, predicted: true) }
             }
-            if let bed = prediction.projectedBedtime?.pointEstimate {
-                add(max(now, bed), dayEnd, .night, predicted: true)
-            }
+            if let bedtime { add(minute(max(now, bedtime)), length, .night, predicted: true) }
         }
-        return out.sorted { ($0.startMinute, $0.predicted ? 1 : 0) < ($1.startMinute, $1.predicted ? 1 : 0) }
+        startMinute = start % 1440
+        self.length = length
+        self.now = minute(now)
+        self.blocks = blocks.sorted { ($0.startMinute, $0.predicted ? 1 : 0) < ($1.startMinute, $1.predicted ? 1 : 0) }
     }
 
-    /// The clock minute of `date` on today's strip, clamped to 0…1440. Clock minutes, so a 23 h
-    /// or 25 h day still spans 00:00–24:00.
-    public static func minute(_ date: Date, now: Date, zone: TimeZone = AppTimeZone.current) -> Int {
-        let (dayStart, dayEnd) = todayRange(now, zone)
-        return minute(date, dayStart, dayEnd, zone)
+    /// A clock label every 6 hours: its place on the strip and the clock minute it shows.
+    public var labels: [(minute: Int, clock: Int)] {
+        stride(from: 0, through: length, by: 360).map { ($0, (startMinute + $0) % 1440) }
     }
 
-    private static func minute(_ date: Date, _ dayStart: Date, _ dayEnd: Date, _ zone: TimeZone) -> Int {
-        if date <= dayStart { return 0 }
-        if date >= dayEnd { return 1440 }
-        return Int(SleepPredictionEngine.minuteOfDay(SleepPredictionEngine.hours(date), in: zone))
+    /// The block that reads "Night": the widest piece of logged night sleep.
+    public var nightLabelIndex: Int? {
+        blocks.indices.filter { blocks[$0].kind == .night && !blocks[$0].predicted }
+            .max { width(blocks[$0]) < width(blocks[$1]) }
     }
 
-    private static func todayRange(_ now: Date, _ zone: TimeZone) -> (start: Date, end: Date) {
-        (try? AppTimeZone.dayRange(AppTimeZone.appDateString(at: now, in: zone), in: zone)) ?? (now, now)
-    }
-}
+    private func width(_ block: DayBlock) -> Int { block.endMinute - block.startMinute }
 
-/// One plan's headline for Compare: the next nap (awake) or wake (asleep), naps still ahead, bedtime.
-public struct SleepPlanSummary: Sendable, Equatable {
-    public let next: Date?
-    public let nextIsWake: Bool
-    public let moreNaps: Int
-    public let bedtime: Date?
-
-    public init(next: Date?, nextIsWake: Bool, moreNaps: Int, bedtime: Date?) {
-        self.next = next
-        self.nextIsWake = nextIsWake
-        self.moreNaps = moreNaps
-        self.bedtime = bedtime
-    }
-}
-
-/// Compare (SWF-72 D6): one alternative to the effective plan, previewed without changing it.
-public enum SleepPlanCompare {
-    /// Auto with A planned naps → A − 1 (when it's still ≥ 1 and ≥ the naps done); a fixed count →
-    /// Auto. `nil` when there's nothing to compare: at night, insufficient data or `noSleepSince`.
-    public static func alternative(to effective: SleepPlanOverrides, prediction: SleepPrediction)
-        -> SleepPlanOverrides?
-    {
-        guard prediction.state == .awake || prediction.state == .asleep, prediction.noSleepSince == nil,
-            let planned = prediction.plannedNapsToday
-        else { return nil }
-        guard effective.napCount == nil else { return SleepPlanOverrides(bedtimeMinute: effective.bedtimeMinute) }
-        let ahead = (prediction.nextNap == nil ? 0 : 1) + prediction.remainingNaps.count
-        let done = planned - ahead
-        let fewer = planned - 1
-        guard fewer >= max(1, done), SleepPlanOverrides.napCounts.contains(fewer) else { return nil }
-        return SleepPlanOverrides(napCount: fewer, bedtimeMinute: effective.bedtimeMinute)
-    }
-
-    public static func summary(_ prediction: SleepPrediction) -> SleepPlanSummary {
-        let asleep = prediction.state == .asleep
-        return SleepPlanSummary(
-            next: asleep ? prediction.expectedWake?.pointEstimate : prediction.nextNap?.pointEstimate,
-            nextIsWake: asleep, moreNaps: (prediction.nextNap == nil ? 0 : 1) + prediction.remainingNaps.count,
-            bedtime: prediction.projectedBedtime?.pointEstimate)
+    /// Minutes on `zone`'s clock since 1 Jan 2001.
+    private static func wallMinute(_ date: Date, _ zone: TimeZone) -> Int {
+        Int(((date.timeIntervalSinceReferenceDate + Double(zone.secondsFromGMT(for: date))) / 60).rounded(.down))
     }
 }
 
@@ -127,7 +89,7 @@ public struct SleepWhatIf: Sendable, Equatable {
     public let napMinutes: Int
     public let nextNap: PredictedNap?
     public let bedtime: PredictedTimeWindow?
-    /// New bedtime minus the current plan's, in minutes; 0 within 5 min ("unchanged").
+    /// New bedtime minus the current plan's, in minutes; 0 is "unchanged".
     public let bedtimeShiftMinutes: Int?
 
     public static let offsets = [0, 15, 30]
@@ -164,6 +126,6 @@ public struct SleepWhatIf: Sendable, Equatable {
         return SleepWhatIf(
             wakes: wakes, napMinutes: Int((wakes.timeIntervalSince(running.start) / 60).rounded()),
             nextNap: after.nextNap, bedtime: after.projectedBedtime,
-            bedtimeShiftMinutes: shift.map { abs($0) <= 5 ? 0 : $0 })
+            bedtimeShiftMinutes: shift)
     }
 }
