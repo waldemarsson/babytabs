@@ -25,6 +25,9 @@ public enum DevelopmentRow: Equatable, Sendable {
 /// The Development screen's sections (PWA `routes/development/+page.svelte`), from the two
 /// catalogues already resolved for one baby on one day.
 public struct DevelopmentOverview: Equatable, Sendable {
+    /// How many rows Coming up shows before "Show all".
+    public static let nearestCount = 4
+
     /// The note current today: Now's full card.
     public let current: NoteState?
     /// Ongoing or marked in progress: Now's leap cards.
@@ -49,6 +52,11 @@ public struct DevelopmentOverview: Equatable, Sendable {
         upcoming = Self.stableSorted(upcomingRows) { $0.on < $1.on }
         past = Self.stableSorted(pastRows) { $0.on > $1.on }
         allDone = !notes.isEmpty && current == nil && upcomingRows.isEmpty && running.isEmpty
+    }
+
+    /// Coming up as shown: the nearest rows, or all of them after "Show all".
+    public func comingUp(showsAll: Bool) -> [DevelopmentRow] {
+        showsAll ? upcoming : Array(upcoming.prefix(Self.nearestCount))
     }
 
     /// Like the PWA's `Array.sort` (stable): on a shared date the note stays before the leap.

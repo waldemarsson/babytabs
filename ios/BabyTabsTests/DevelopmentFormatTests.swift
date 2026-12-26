@@ -9,6 +9,7 @@ import Testing
 @Suite struct DevelopmentFormatTests {
     let en = DevelopmentFormat(language: "en")
     let sv = DevelopmentFormat(language: "sv")
+    private let fixedNow = APIDate.parse("2026-07-30T10:00:00Z")!
 
     @Test func leapTimingCoversEveryCase() {
         #expect(en.leapTiming(daysUntilStart: 5) == "Starts in 5 days")
@@ -46,5 +47,59 @@ import Testing
         #expect(DevelopmentStore.nextMark(after: .ongoing) == .inProgress)
         #expect(DevelopmentStore.nextMark(after: .inProgress) == .completed)
         #expect(DevelopmentStore.nextMark(after: .completed) == nil)
+    }
+
+    @Test func theHeadingSaysWhichWeekOrMonthItIs() {
+        let week = DevelopmentNotes.all[10]
+        let month = DevelopmentNotes.all[41]
+        #expect(en.nowHeading(week) == "Now, week 10")
+        #expect(sv.nowHeading(week) == "Nu, vecka 10")
+        #expect(en.nowHeading(month) == "Now, month 14")
+        #expect(sv.nowHeading(month) == "Nu, månad 14")
+        // A leap without a note.
+        #expect(en.nowHeading(nil) == "Now")
+        #expect(sv.nowHeading(nil) == "Nu")
+    }
+
+    @Test func aLeapsRightSideFollowsItsStatus() {
+        func leap(_ number: Int, _ status: LeapStatus) -> LeapState {
+            LeapState(number: number, status: status, startsOn: "2026-07-29", endsOn: nil, daysUntilStart: 0)
+        }
+        let cases: [(LeapState, en: String, sv: String)] = [
+            (leap(4, .upcoming), "Week 18", "Vecka 18"),
+            (leap(8, .upcoming), "Month 12", "Månad 12"),
+            (leap(4, .ongoing), "Happening now", "Pågår nu"),
+            (leap(4, .inProgress), "In progress", "Pågår"),
+            (leap(4, .past), "Passed", "Passerat"),
+            (leap(4, .completed), "Done", "Klart"),
+        ]
+        for (state, english, swedish) in cases {
+            #expect(en.status(state) == english)
+            #expect(sv.status(state) == swedish)
+        }
+    }
+
+    /// SWF-184 AC5: the error belongs to the leap whose button was tapped, until the next try.
+    @Test @MainActor func aFailedMarkNamesItsLeap() async throws {
+        let env = try LocalTestEnv(now: { fixedNow })
+        let baby = try env.seedBaby()
+        let store = DevelopmentStore(session: env.session, babyId: baby.id, clock: { fixedNow })
+        await store.load()
+        // The store refuses a leap that doesn't exist.
+        await store.cycle(
+            LeapState(number: 11, status: .past, startsOn: "2026-07-29", endsOn: nil, daysUntilStart: 0))
+        #expect(store.failedLeap == 11)
+        #expect(store.records.isEmpty)
+
+        let leap = try #require(store.overview?.upcoming.compactMap(\.leap).first)
+        await store.cycle(leap)
+        #expect(store.failedLeap == nil)
+        #expect(store.overview?.running.map(\.number).contains(leap.number) == true)
+    }
+}
+
+extension DevelopmentRow {
+    fileprivate var leap: LeapState? {
+        if case .leap(let state) = self { state } else { nil }
     }
 }

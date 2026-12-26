@@ -16,8 +16,8 @@ final class DevelopmentStore {
     private(set) var records: [LeapMarkRecord] = []
     /// The leap whose mark change is running; every action is disabled meanwhile.
     private(set) var pendingLeap: Int?
-    /// The last mark change failed: `leaps.actions.saveError`.
-    private(set) var markFailed = false
+    /// The leap whose last mark change failed: `leaps.actions.saveError` next to its button.
+    private(set) var failedLeap: Int?
 
     @ObservationIgnored let session: AppSession
     @ObservationIgnored let babyId: UUID
@@ -66,7 +66,7 @@ final class DevelopmentStore {
     func cycle(_ leap: LeapState) async {
         guard pendingLeap == nil else { return }
         pendingLeap = leap.number
-        markFailed = false
+        failedLeap = nil
         do throws(FlowError) {
             if let mark = Self.nextMark(after: leap.status) {
                 try await session.setLeapMark(babyId: babyId, leapNumber: leap.number, mark: mark)
@@ -75,7 +75,7 @@ final class DevelopmentStore {
             }
             records = try await session.leapMarks(babyId: babyId)
         } catch {
-            markFailed = error.message != nil
+            if error.message != nil { failedLeap = leap.number }
         }
         pendingLeap = nil
     }

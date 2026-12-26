@@ -272,10 +272,7 @@ struct TodayView: View {
         case .development:
             if let baby = store.selectedBaby {
                 DevelopmentView(
-                    session: session, babyId: baby.id, format: DevelopmentFormat(language: format.language)
-                ) {
-                    path.append(.editBaby(baby.id))
-                }
+                    session: session, babyId: baby.id, format: DevelopmentFormat(language: format.language))
             }
         case .settings: SettingsHomeView(store: settings, format: format)
         case .settingsAccount: AccountView(session: session)

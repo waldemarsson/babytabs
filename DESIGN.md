@@ -171,7 +171,10 @@ Today (scroll; QuickActionBar with Room pinned to the bottom safe area)
 │                                         first day: link → PastSleepView
 ├─ StatusList (read only)
 ├─ DaySwitcher ‹ › + TimelineList ─ tap ─ sheet: EditEventSheet (bottle and diaper: Time first); long-press → Delete; running row → drawer
-├─ DevelopmentLine ────────────────────── push: Development (Now / Coming up / Earlier, leap marks)
+├─ DevelopmentLine ────────────────────── push: Development
+│                                         ├─ "Now, week 10": the note, and a leap going on as a full card
+│                                         ├─ Coming up: the 4 nearest, then Show all · Earlier: newest first. A leap is one row that opens its card in place
+│                                         └─ Add a due date (only without one) → the baby's page
 └─ QuickActionBar
     Sleep: one tap starts (or opens the running drawer); long-press: Start now / Started 10m ago / Log past sleep → PastSleepView (Edit sleep's layout, no Delete)
     Feed → FeedSheet (start a side → running session in the same sheet → Log bottle; an amount saves)

@@ -35,6 +35,13 @@ nonisolated struct DevelopmentFormat: Sendable {
     func noteName(_ note: DevelopmentNote) -> String { t("development.notes.\(note.key).name") }
     func noteBody(_ note: DevelopmentNote) -> String { t("development.notes.\(note.key).body") }
 
+    /// Now's heading: "Now, week 10", or "Now" when only a leap is going on.
+    func nowHeading(_ note: DevelopmentNote?) -> String {
+        guard let note else { return t("development.overview.now") }
+        return note.unit == .week
+            ? t("development.overview.nowWeek %lld", note.value) : t("development.overview.nowMonth %lld", note.value)
+    }
+
     // MARK: Leaps
 
     func leapNumbered(_ number: Int) -> String { t("leaps.numbered %lld", number) }
@@ -42,9 +49,10 @@ nonisolated struct DevelopmentFormat: Sendable {
     func leapDescription(_ number: Int) -> String { t("leaps.catalogue.leap\(number).description") }
     func leapDetail(_ number: Int) -> String { t("leaps.catalogue.leap\(number).detail") }
 
-    func status(_ status: LeapStatus) -> String {
-        switch status {
-        case .upcoming: t("leaps.status.upcoming")
+    /// The right side of a leap: when it starts while it is still to come, otherwise where it stands.
+    func status(_ leap: LeapState) -> String {
+        switch leap.status {
+        case .upcoming: DevelopmentNotes.atStart(ofLeap: leap.number).map(noteLabel) ?? ""
         case .ongoing: t("leaps.status.ongoing")
         case .past: t("leaps.status.past")
         case .inProgress: t("leaps.status.inProgress")
