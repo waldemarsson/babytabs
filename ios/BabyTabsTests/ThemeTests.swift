@@ -20,6 +20,10 @@ struct ThemeTests {
         ("textDisabled", C.textDisabled, "#565b60"),
         ("sage", C.sage, "#8fb8a8"),
         ("sageTextOn", C.sageTextOn, "#12201a"),
+        ("monitorSound", C.monitorSound, "#24443a"),
+        ("onMonitorSound", C.onMonitorSound, "#c4ddd3"),
+        ("monitorLost", C.monitorLost, "#5a2f2a"),
+        ("onMonitorLost", C.onMonitorLost, "#f0d3ce"),
         ("peach", C.peach, "#e3a072"),
         ("danger", C.danger, "#c9776b"),
         ("warning", C.warning, "#d6a94a"),
@@ -102,6 +106,13 @@ struct DiaperSymbolTests {
     @Test func diaperSymbolLoadsAsATemplate() throws {
         let image = try #require(UIImage(named: "diaper"))
         #expect(image.isSymbolImage)
+    }
+}
+
+/// SWF-176: the strip's own symbol; SF Symbols has no baby monitor.
+struct BabyMonitorSymbolTests {
+    @Test func babyMonitorSymbolLoadsAsATemplate() throws {
+        #expect(try #require(UIImage(named: "babymonitor")).isSymbolImage)
     }
 }
 

@@ -111,60 +111,120 @@ final class MonitorScreensTests {
         pass(4)
         #expect(parent.condition == .reconnecting && !parent.condition.isListening)
         pass(11)
-        #expect(parent.condition == .lost && !parent.condition.isListening)
+        #expect(parent.condition == .lost(since: parent.lostSince) && !parent.condition.isListening)
         parent.householdLeft()
-        #expect(parent.condition == .ended && monitor.lostHousehold)
+        #expect(parent.condition == .ended(.household) && monitor.lostHousehold)
     }
 
-    @Test func bannerShowsStatusBatteryAndMute() {
-        let battery = MonitorBattery(percent: 84, isCharging: false)
+    /// SWF-176 AC2, AC3: every state in both languages, with the battery known, charging and unknown.
+    @Test func everyStateOfTheStrip() throws {
+        let since = try #require(APIDate.parse("2026-11-20T12:18:00Z"))
+        typealias Row = (MonitorCondition, Bool, MonitorStatus.Tone, String, String, String, String)
+        let withBattery: [Row] = [
+            (.quiet, false, .quiet, "Listening to Freja", "Quiet", "Lyssnar på Freja", "Tyst"),
+            (.quiet, true, .quiet, "Listening to Freja", "Quiet, muted", "Lyssnar på Freja", "Tyst, ljudet av"),
+            (.live, false, .sound, "Sound in Freja's room", "Playing live", "Ljud i Frejas rum", "Spelar direkt"),
+            (.live, true, .sound, "Sound in Freja's room", "Muted", "Ljud i Frejas rum", "Ljudet av"),
+            (.listeningNow, false, .sound, "Listening to Freja", "Playing live", "Lyssnar på Freja", "Spelar direkt"),
+            (.listeningNow, true, .sound, "Listening to Freja", "Playing live", "Lyssnar på Freja", "Spelar direkt"),
+        ]
+        let batteries: [(MonitorBattery, String, String)] = [
+            (
+                MonitorBattery(percent: 84, isCharging: false), ", 84% battery in the room",
+                ", 84\u{a0}% batteri i rummet"
+            ),
+            (
+                MonitorBattery(percent: 84, isCharging: true), ", 84% battery in the room, charging",
+                ", 84\u{a0}% batteri i rummet, laddar"
+            ),
+            (MonitorBattery(percent: nil, isCharging: false), "", ""),
+        ]
+        let withoutBattery: [Row] = [
+            (
+                .connecting, false, .quiet, "Connecting to Freja's room", "You can't hear the room yet",
+                "Ansluter till Frejas rum", "Du hör inte rummet än"
+            ),
+            (
+                .reconnecting, false, .reconnecting, "Reconnecting to Freja's room",
+                "You can't hear the room right now",
+                "Ansluter igen till Frejas rum", "Du hör inte rummet just nu"
+            ),
+            (
+                .lost(since: since), true, .notHeard, "Lost contact with Freja's room",
+                "Since 13:18. Check the other iPhone", "Ingen kontakt med Frejas rum",
+                "Sedan 13:18. Kolla den andra iPhonen"
+            ),
+            (
+                .paused, false, .notHeard, "Listening is paused", "Something else is using the sound",
+                "Lyssningen är pausad", "Något annat använder ljudet"
+            ),
+            (
+                .microphonePaused, false, .notHeard, "The microphone in Freja's room is paused",
+                "Open BabyTabs on the other iPhone", "Mikrofonen i Frejas rum är pausad",
+                "Öppna BabyTabs på den andra iPhonen"
+            ),
+            (
+                .ended(.stopped), false, .notHeard, "The baby monitor has ended",
+                "It was stopped on the iPhone in the room", "Babyvakten är avslutad",
+                "Den stoppades på iPhonen i rummet"
+            ),
+            (
+                .ended(.busy), false, .notHeard, "Another iPhone is already listening", "Stop it there first",
+                "En annan iPhone lyssnar redan", "Avsluta där först"
+            ),
+        ]
+        for (battery, english, swedish) in batteries {
+            let rows = withBattery.map { ($0.0, $0.1, $0.2, $0.3, $0.4 + english, $0.5, $0.6 + swedish) }
+            for (condition, muted, tone, title, detail, titleSv, detailSv) in rows + withoutBattery {
+                #expect(
+                    en.monitorStatus(condition, babyName: "Freja", battery: battery, muted: muted)
+                        == MonitorStatus(tone: tone, title: title, detail: detail))
+                #expect(
+                    sv.monitorStatus(condition, babyName: "Freja", battery: battery, muted: muted)
+                        == MonitorStatus(tone: tone, title: titleSv, detail: detailSv))
+                // AC8: red exactly when Room's dot is.
+                let room = RoomStatus(isPlaying: false, remaining: nil, condition: condition, station: nil)
+                #expect((tone == .notHeard) == (room.trouble == .notHeard), "\(condition)")
+                #expect((tone == .reconnecting) == (room.trouble == .reconnecting), "\(condition)")
+            }
+        }
+    }
+
+    @Test func roomsButtonSaysWhatTheStripSays() throws {
+        #expect(en.monitorStatus(monitor) == nil, "a strip without a monitor")
+        let (parent, link) = try startParent()
+        link.receive(.heartbeat)
+        parent.setMuted(true)
         #expect(
-            en.monitorBanner(.quiet, battery: battery, muted: false) == "Quiet · Nursery 84% · Auto-alerts on sound")
-        #expect(
-            sv.monitorBanner(.quiet, battery: battery, muted: false) == "Tyst · Barnrummet 84\u{a0}% · Hörs vid ljud")
-        #expect(
-            en.monitorBanner(.live, battery: battery, muted: true) == "Sound in the room · Nursery 84% · Alerts muted")
-        #expect(
-            en.monitorBanner(.lost, battery: MonitorBattery(percent: nil, isCharging: false), muted: false)
-                == "No contact with the baby station")
-        #expect(
-            en.monitorBanner(.quiet, battery: MonitorBattery(percent: 40, isCharging: true), muted: true)
-                == "Quiet · Nursery 40%, charging · Alerts muted")
-        #expect(en.monitorPill(.quiet, muted: false) == "On" && en.monitorPill(.quiet, muted: true) == "Muted")
-        #expect(en.monitorPill(.live, muted: false) == "Live" && sv.monitorPill(.lost, muted: true) == "Bruten")
-        #expect(en.monitorPill(.listeningNow, muted: true) == "Live", "Listen now plays through a mute")
-        #expect(en.monitorPill(.connecting, muted: false) == nil)
-        #expect(
-            en.monitorBanner(.reconnecting, battery: battery, muted: false) == "Trying to reconnect · Nursery 84%")
-        #expect(
-            sv.monitorBanner(.reconnecting, battery: battery, muted: false)
-                == "Försöker ansluta igen · Barnrummet 84\u{a0}%")
-        #expect(en.monitorPill(.reconnecting, muted: false) == nil, "nothing red before the alarm")
+            en.roomValue(player: session.noise, monitor: monitor)
+                == "Listening to Elsa, Quiet, muted, 84% battery in the room")
     }
 
     @Test func sheetCopy() throws {
         let battery = MonitorBattery(percent: 84, isCharging: false)
-        #expect(en.monitorConnection(.quiet, battery: battery) == "Connected · nursery battery 84%")
+        #expect(en.monitorConnection(.quiet, battery: battery) == "Connected, 84% battery in the room")
+        #expect(sv.monitorConnection(.quiet, battery: battery) == "Ansluten, 84\u{a0}% batteri i rummet")
         #expect(
-            sv.monitorConnection(.lost, battery: battery) == "Försöker ansluta igen · batteri i barnrummet 84\u{a0}%")
-        #expect(en.monitorConnection(.ended, battery: battery) == "Not connected")
-        #expect(en.monitorConnection(.reconnecting, battery: battery) == "Trying to reconnect · nursery battery 84%")
-        #expect(sv.monitorHeadline(.reconnecting) == "Försöker ansluta igen")
-        #expect(en.monitorHeadline(.quiet) == "Quiet · Waiting for sound")
-        #expect(sv.monitorHeadline(.lost) == "Ingen kontakt med babystationen")
-        #expect(en.monitorEndTitle(.busy) == "The baby station is in use")
-        #expect(sv.monitorEndTitle(.stopped) == "Babyvakten är avslutad")
-        #expect(en.stationReady(status()) == "Elsa's room ready · 84% battery")
-        #expect(sv.stationReady(status()) == "Elsas rum är redo · 84\u{a0}% batteri")
-        #expect(en.stationReady(status(nil)) == "Elsa's room ready")
-        #expect(en.stationRoom(isLoud: false, sensitivity: .medium) == "Quiet · Medium sensitivity")
-        #expect(en.stationBattery(battery) == "84% · Plug in for overnight")
-        #expect(en.stationBattery(MonitorBattery(percent: 84, isCharging: true)) == "84% · Charging")
+            sv.monitorConnection(.reconnecting, battery: battery)
+                == "Försöker ansluta igen, 84\u{a0}% batteri i rummet")
+        #expect(en.monitorConnection(.ended(.stopped), battery: battery) == "Not connected")
+        #expect(en.monitorHeadline(.quiet, babyName: "Elsa") == "Quiet right now")
+        #expect(sv.monitorHeadline(.live, babyName: "Elsa") == "Ljud just nu")
+        #expect(sv.monitorHeadline(.lost(since: .now), babyName: "Elsa") == "Ingen kontakt med Elsas rum")
+        #expect(
+            en.stationReady(battery) == "Ready, 84% battery" && sv.stationReady(battery) == "Redo, 84\u{a0}% batteri")
+        #expect(en.stationReady(MonitorBattery(percent: nil, isCharging: false)) == "Ready")
+        #expect(MonitorSensitivity.allCases.map(en.monitorSensitivity) == ["Loud sounds", "Normal", "Small sounds"])
+        #expect(MonitorSensitivity.allCases.map(sv.monitorSensitivity) == ["Höga ljud", "Normalt", "Små ljud"])
+        #expect(MonitorSensitivity.allCases.map(\.thresholdDBFS) == [-30, -40, -50])
+        #expect(en.stationBattery(battery) == "84%, not charging")
+        #expect(sv.stationBattery(MonitorBattery(percent: 84, isCharging: true)) == "84\u{a0}%, laddar")
+        #expect(en.stationBattery(MonitorBattery(percent: nil, isCharging: false)) == "Plug in the charger")
 
         let now = try #require(APIDate.parse("2026-11-20T21:15:00Z"))
-        #expect(en.lastTrigger(now.addingTimeInterval(-18 * 60), now: now) == "Last trigger 18 min ago")
-        #expect(sv.lastTrigger(now.addingTimeInterval(-18 * 60), now: now) == "Senaste ljud 18 min sedan")
-        #expect(en.lastTrigger(now.addingTimeInterval(20), now: now) == "Last trigger just now")
+        #expect(en.lastSound(now.addingTimeInterval(-18 * 60), now: now) == "Last sound 18 min ago")
+        #expect(sv.lastSound(now.addingTimeInterval(-18 * 60), now: now) == "Senaste ljud 18 min sedan")
+        #expect(en.lastSound(now.addingTimeInterval(20), now: now) == "Last sound just now")
     }
 
     /// Lit bars reach past the mark exactly when the station would count the sound.
@@ -175,7 +235,7 @@ final class MonitorScreensTests {
         for level in -100...0 {
             #expect(
                 (Double(MonitorLevelScale.litBars(level)) > mark)
-                    == MonitorLevelScale.isAboveTrigger(level, sensitivity))
+                    == MonitorLevelScale.isAboveLine(level, sensitivity))
         }
         #expect(MonitorLevelScale.litBars(-100) == 0 && MonitorLevelScale.litBars(0) == MonitorLevelScale.bars)
     }
@@ -338,12 +398,27 @@ final class MonitorScreensTests {
         link.onEvent(.ready)
         audio.hear(0.5, seconds: 1)
         #expect(monitor.station?.isSending == false, "nobody listens")
-        #expect(en.stationStatus(monitor.station!) == "Waiting for the parent station · 62%")
+        #expect(
+            en.monitorStatus(monitor)
+                == MonitorStatus(
+                    tone: .quiet, title: "This iPhone is listening in Elsa's room",
+                    detail: "Waiting for your partner's iPhone, 62% battery"))
         link.receive(.listen(UUID()), .sensitivity(.high))
         audio.hear(0.5, seconds: 1)
         #expect(monitor.station?.isSending == true && monitor.station?.sensitivity == .high)
-        #expect(en.stationStatus(monitor.station!) == "Parent connected · 62%")
+        #expect(
+            sv.monitorStatus(monitor)
+                == MonitorStatus(
+                    tone: .quiet, title: "Den här iPhonen lyssnar i Elsas rum",
+                    detail: "Din partner är ansluten, 62\u{a0}% batteri"))
         audio.hear(0, seconds: 9)
         #expect(monitor.station?.isSending == false)
+        audio.refuses = true
+        audio.onEvent(.interrupted)
+        #expect(en.monitorStatus(monitor)?.tone == .notHeard)
+        #expect(en.monitorStatus(monitor)?.detail == "The microphone is paused, 62% battery")
+        #expect(RoomStatus(player: session.noise, monitor: monitor).trouble == .notHeard)
+        network.onAdvertiseFailure(.denied)
+        #expect(en.monitorStatus(monitor)?.detail == "The other iPhone can't find it, 62% battery")
     }
 }
