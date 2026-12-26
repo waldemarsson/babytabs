@@ -9,7 +9,7 @@ Visual direction "D" (B′ × C′) won the mockup exploration in `Mockups/` (se
 - **iPhone only**: `TARGETED_DEVICE_FAMILY = 1` on every target. Portrait plus both landscape orientations on iPhone (`INFOPLIST_KEY_UISupportedInterfaceOrientations_iPhone`).
 - **Dark only**: `INFOPLIST_KEY_UIUserInterfaceStyle = Dark` and `.preferredColorScheme(.dark)` (`BabyTabs/BabyTabsApp.swift:81`). There is no light palette (`Theme.swift:3`).
 - **Night theme**: Ultra-Dim Night Mode (black, amber text), on now or on a schedule, per iPhone (`Theme/Palette.swift`). The schedule follows the selected baby's night window unless the iPhone sets its own times (SWF-114).
-- **Languages**: `en` is the catalog source, and `en` and `sv` each have 749 keys (`BabyTabs/Localizable.xcstrings`). **Swedish is the default** until the user picks (`Core/LanguageSetting.swift`, `defaultCode = "sv"`). The language is picked in onboarding and under Settings › Account and applies at once through `\.locale`.
+- **Languages**: `en` is the catalog source, and `en` and `sv` each have 755 keys (`BabyTabs/Localizable.xcstrings`). **Swedish is the default** until the user picks (`Core/LanguageSetting.swift`, `defaultCode = "sv"`). The language is picked in onboarding and under Settings › Account and applies at once through `\.locale`.
 - **Time**: days and clock times are in `Europe/Stockholm` unless *Follow device timezone* is on (`docs/architecture.md` §3). Always 24-hour, whatever the iPhone's region or 12/24-hour setting; every time picker gets that from `.appTimePicker()`.
 - **Widget extension** (`BabyTabsWidgets/SleepLiveActivityWidget.swift`): only the sleep Live Activity, on the Lock Screen, in the Dynamic Island and in the Watch Smart Stack (`.small`). No Home Screen widgets.
 
@@ -40,6 +40,8 @@ All tokens are in `BabyTabs/Theme/Theme.swift`, which imports only SwiftUI so th
 | Bottle | `bottle` | `#ebc46b` | `waterbottle` |
 | Diaper | `diaper` | `#61c4c2` | custom `diaper.symbolset` |
 | Vitamin D | `vitaminD` | `#e885a8` | `sun.max` |
+
+The bar names kinds, not events, so three of its icons differ: Sleep is `moon` (`moon.fill` while one runs), Feed is the custom `feed.symbolset` (a bottle beside a spoon) in the breastfeed tint, and Room is the custom `crib.symbolset`. A logged breastfeed or bottle keeps its own icon.
 
 **Ultra-Dim** (`UltraDim`, `Palette.swift`): `amber #e0a060` (also `amberDim` @70% and `amberFaint` @35%), `amberDeep #7a532c` (the second tone of a pair, 3:1 from `amber`), `fill #0f0d0a`, `fillElevated #1a1510` (nested in a `fill` card), `bg` pure black. In this mode every kind tint becomes `amberDim`; two-tone pairs (night vs nap, pee vs poop) use `amberDeep` vs `amber`. `amberDim` text and black-on-`amberDim` buttons measure ≥ 4.7:1 (WCAG AA, `BabyTabsTests/PaletteTests.swift`).
 **`Palette`** (`\.palette`, `Palette.swift`) switches between `.standard` and `.ultraDim` and covers the whole app: Today, every sheet and pushed screen, onboarding and storage recovery (SWF-115). Screens read colors only from it (`tint(kind)`, `badge(kind)`, `surfaceNested`, `onSage`, `peach`, `sleepNight`/`sleepNap`, `diaperPee`/`diaperPoop`); only `EventKind.tint`, `AvatarColor.color`, widgets, Live Activities and the Debug widget gallery read `Theme.Colors`. Timeline dots are `fillElevated` with an `amberDim` icon, never a filled amber circle, and the Sleep card stays dark asleep too (`Palette.timelineDot`, `sleepCard`). Pushed screens set their title with `.paletteNavigationTitle(_:)`, which in Ultra-Dim draws an inline amber title on a black bar. System controls (date picker internals, segmented picker, share sheet, file importer, alerts, menus) stay system dark with `.tint`.
@@ -78,22 +80,26 @@ Every `Text` in `Screens/` takes its font from a token, adding `.weight(…)` wh
 | `SleepCard` (+`SleepTrackView`, `FirstSleepCard`) | `Screens/SleepCard.swift` | Today's sleep in two equal columns: next nap or bedtime and time awake; asleep, time asleep and usual wake. Bar to the predicted window (press-and-hold explains) and 3 stats (Last night · naps · Since bedtime; while the night goes on Tonight · Wakings · Longest stretch). See "Today" below |
 | `StatusList` | `Screens/TodayComponents.swift` | Read-only card with one two-line row per kind: what happened last in words, the day's count and total on the right |
 | `TimelineList` | `Screens/TodayComponents.swift` | Day's events on a rail, newest first: colored dot, words, who logged it. Tap edits, long-press deletes, nearby sleeps grouped |
-| `QuickActionBar` | `Screens/TodayComponents.swift` | Glass capsule with one button per kind. Sleep and vitamin D log in one tap; Sleep long-press menu |
+| `QuickActionBar` | `Screens/TodayComponents.swift` | Glass capsule with an icon over its name for Sleep, Feed, Diaper and Vitamin D. A running kind is filled in its tint. Sleep and vitamin D log in one tap; Sleep long-press menu. See "Bar and Room" below |
+| `RoomButton` | `Screens/TodayComponents.swift` | Round button right of the bar: lit while a sound or the monitor runs, the sound timer's minutes as its label, a dot for trouble |
 | `DaySwitcher` / `DevelopmentLine` | `Screens/TodayView.swift` (private) | Day header with ‹ ›; development note below the timeline that opens Development (the leap wraps to a second line) |
-| `SheetHeader` | `Screens/LogViews.swift` | Sheet title row: kind icon in a tinted circle, title, subtitle |
+| `SheetTitle` | `Screens/LogViews.swift` | Title of a sheet from the bar, in words only: "Freja is asleep" over "40 min, usually wakes around 13:55" |
+| `SheetHeader` | `Screens/LogViews.swift` | Title row of the monitor's screens: icon in a tinted circle, title, subtitle |
 | `SavedConfirmationView` | `Screens/LogViews.swift` | "Saved" state that closes itself after about 1 s |
 | `.fittedSheet()` | `Screens/LogViews.swift` | Sheet sized to its content, with a drag indicator. Scrolls only when the content is taller than the screen (large text) |
-| `LogTimeRow` | `Screens/LogViews.swift` (private) | "Now, 12:00" in Log bottle and Log diaper; opens a wheel from the birth date to now. Left alone, the event gets the moment of saving |
+| `LogTimeRow` | `Screens/LogViews.swift` (private) | "Now, 12:00" in Feed (for the bottle) and Diaper; opens a wheel from the birth date to now. Left alone, the event gets the moment of saving |
 | `DiaperGlyph` / `NightSleepToggle` | `Screens/LogViews.swift` | Diaper option dot / switch between night sleep and nap |
 | `TimeField` | `Screens/EditEventViews.swift` | Date and time row, to the minute; stops at the limits it is given |
-| `BottlePresets` / `EditSectionTitle` | `Screens/EditEventViews.swift` | Preset amounts, the selected one filled in the kind's tint / title above a group ("Amount", "Sides") |
+| `DiaperOptions` / `NoteRow` | `Screens/EditEventViews.swift` | The seven diaper choices, small and large side by side and Dry full width / "Note … Add" on one line; Log diaper and Edit |
+| `BottlePresets` / `EditSectionTitle` | `Screens/EditEventViews.swift` | Preset amounts (in Feed a tap saves, in Edit it selects) / title above a group ("Amount", "Sides") |
 | `SleepFields` / `NoteSection` | `Screens/EditEventViews.swift` | Summary, two times and the Night switch, shared by Edit sleep and Log past sleep / note row that opens a field |
 | `.deleteConfirmation()` | `Screens/EditEventViews.swift` | "Delete this event?" alert |
 | `SegmentEditor` | `Screens/SegmentEditorView.swift` | Summary and one row per side ("Left 12:29–12:39 10 min"). Tap a row to edit side, start and end, swipe to remove it, "Add a side"; live validation. The copy says *side*, never *segment* |
-| `BreastStartButtons` | `Screens/BreastfeedViews.swift` | Suggested side first and filled, then the other side |
+| `BreastStartButtons` | `Screens/BreastfeedViews.swift` | Suggested side first and filled, with the reason under it ("Last was left"), then the other side. Same place and height while the suggestion loads |
 | `DayStrip` | `Screens/SleepPlanViews.swift` | 24 h strip: logged sleep solid, predictions dashed, a now cursor |
-| `SoundsRow` / `SoundPlayButton` | `Screens/SoundsViews.swift` | Compact sound row and round play/pause in the sleep tint |
-| `MonitorBanner` / `MonitorRow` | `Screens/MonitorComponents.swift` | Baby monitor status on Today (absent when nothing runs) and in the running-sleep drawer; both open the monitor |
+| `SoundsCard` | `Screens/SoundsViews.swift` | Room's sounds: status, speaker, play/pause, sound, timer, volume, stop with sleep. Off, saying why, on the baby station |
+| `SoundsRow` / `SoundPlayButton` | `Screens/SoundsViews.swift` | Compact sound row (opens Room) and round play/pause in the sleep tint |
+| `MonitorBanner` / `MonitorRow` | `Screens/MonitorComponents.swift` | Baby monitor status on Today (absent when nothing runs) / the same in the running-sleep drawer, and in Room while it runs; both open the monitor |
 | `RoomLevelMeter` | `Screens/MonitorComponents.swift` | Room level with the trigger mark of the chosen sensitivity |
 | `MonitorNotice` | `Screens/MonitorComponents.swift` | Calm warning or refused permission, with a Settings link when that helps |
 | `BabyFormFields` | `Screens/AddBabyView.swift` | Name, birth date, due date, avatar color (onboarding and Settings) |
@@ -110,27 +116,32 @@ Every `Text` in `Screens/` takes its font from a token, adding `.weight(…)` wh
 - **Night vs nap**: a night sleep's dot is `sleepNight`, a nap's `sleep`, by the same rule as the card's totals. Pieces inside an opened group have smaller dots, not faded text.
 - **Height**: the timeline starts at 530 pt or higher on an iPhone 17 (`TodayLayoutUITests`).
 
+### Bar and Room (SWF-175)
+- **One tap** starts a sleep, gives vitamin D, or opens Feed or Diaper. In those sheets one more tap saves: an amount, a diaper, a side. Only "Other amount" has a Save.
+- **Running**: the button fills in its tint with `bg` text. Sleep then reads "Asleep"; Feed keeps its name. Vitamin D fades and gets a check mark once given.
+- **Off kinds** leave the bar and the rest closes up around the centre, at most 72 pt per button. A running sleep or feed keeps its button. Room always stays.
+- **Room** lights up in `sleepCard` with a `sleep` outline. Its dot is for trouble only: `warning` while reconnecting, `danger` when the room can't be heard. Working well has no dot.
+- **Labels** are always there, and stop growing at `xxLarge` text like a tab bar's.
+- **The search** for a baby station, and with it iOS's local network question, starts with "Listen to Freja", never by opening Room.
+
 ## 4. Screen and navigation map
 
 There is no tab bar. Today is the hub: one `NavigationStack` with a hidden nav bar (`Screens/TodayView.swift`). `RootView` switches on `session.screen`.
 ```
 Launch spinner → [no name] NameView (name + language) → [no baby] AddBabyView (+ Import backup) → Today
 StorageRecoveryView replaces the app if the store fails to open (Retry only)
-Today (scroll; QuickActionBar pinned to the bottom safe area)
+Today (scroll; QuickActionBar with Room pinned to the bottom safe area)
 ├─ Header: baby name (Menu to switch babies when there are 2+), age; glass buttons:
-│   ├─ Baby monitor (microphone) ─────── sheet: MonitorSheet (role picker → parent station, or start baby station)
-│   │                                         └─ baby station → full screen: BabyStationView (always Ultra-Dim)
-│   ├─ Sounds (waveform) ─────────────── sheet: SoundsSheet (off while this iPhone is the baby station)
 │   ├─ Trends (chart icon) ───────────── push: Trends [Weight | Sleep | Breastfeeding segmented]
 │   │                                         ├─ + (Weight tab) → sheet LogWeightView
 │   │                                         └─ tap a weight → sheet EditWeightView
-│   └─ Account (person icon) ─────────── push: Settings
+│   └─ Settings (sliders icon) ───────── push: Settings
 │        ├─ identity · Account (name, language) · Household · Babies (list → Add/Edit baby, night window)
 │        ├─ Reminders section (nap, bedtime, vitamin D)
 │        └─ Display & time (Ultra-Dim now / on a schedule following the baby's night window or own from/to, Follow device timezone)
 │        Household: iCloud sync status, Invite (system CKShare sheet), What we track,
 │                   Import backup, Delete or Leave household (alerts)
-├─ MonitorBanner (only while monitoring) ─ sheet: MonitorSheet, or BabyStationView on the baby station
+├─ MonitorBanner (only while monitoring) ─ sheet: RoomSheet at the parent station, or BabyStationView on the baby station
 ├─ SleepCard ─ tap ────────────────────── sheet (.large): SleepPlanSheet | no prediction: RunningSleepView while asleep, else nothing
 │                                         first day: link → PastSleepView
 ├─ StatusList (read only)
@@ -138,11 +149,13 @@ Today (scroll; QuickActionBar pinned to the bottom safe area)
 ├─ DevelopmentLine ────────────────────── push: Development (Now / Coming up / Earlier, leap marks)
 └─ QuickActionBar
     Sleep: one tap starts (or opens the running drawer); long-press: Start now / Started 10m ago / Log past sleep → PastSleepView (Edit sleep's layout, no Delete)
-    Feed → FeedSheet (breast start → running session in the same sheet) · Bottle → BottleView
-    Bottle and Diaper have a Time row: now, or any time back to the birth date
+    Feed → FeedSheet (start a side → running session in the same sheet → Log bottle; an amount saves)
     Diaper → DiaperView (one tap saves) · Vitamin D: one tap logs
+    Feed's bottle and Diaper have a Time row: now, or any time back to the birth date
+    Room → RoomSheet: Sounds · Listen to Freja → search → parent station · Leave this iPhone with Freja → start screen
+        └─ baby station → full screen: BabyStationView (always Ultra-Dim). While the monitor runs, one row opens it
 ```
-Only one sheet is open at a time (`TodayView.swift:102-130`). Reminder taps deep-link to Today for that baby; Live Activity and sleep widget taps outside their button do too, with the running-sleep drawer open while a sleep runs; a baby monitor notification opens MonitorSheet.
+Only one sheet is open at a time (`TodayView.swift:102-130`). Reminder taps deep-link to Today for that baby; Live Activity and sleep widget taps outside their button do too, with the running-sleep drawer open while a sleep runs; a baby monitor notification opens the parent station in RoomSheet.
 
 ## 5. Voice and tone
 
