@@ -33,7 +33,7 @@ struct SleepLiveActivityWidget: Widget {
                                 .font(.title3.weight(.bold))
                                 .frame(maxWidth: 100, alignment: .trailing)
                         }
-                        WakeProgress(state: context.state)
+                        WakeLine(state: context.state)
                         StopSleepButton(context: context, height: 36)
                     }
                     .padding(.horizontal, 4)
@@ -89,7 +89,7 @@ struct SleepLiveActivityView: View {
                     .font(.title2.weight(.bold))
                     .frame(maxWidth: 110, alignment: .trailing)
             }
-            WakeProgress(state: context.state)
+            WakeLine(state: context.state)
             StopSleepButton(context: context)
         }
         .foregroundStyle(.white)
@@ -116,43 +116,17 @@ struct ElapsedTimer: View {
     }
 }
 
-/// From the sleep's start to the end of the expected wake window, with the window as a band. Past
-/// the window it stays full and calm: no warning color.
-struct WakeProgress: View {
+/// "Wake 15:00–15:30". Nothing without a prediction.
+struct WakeLine: View {
     let state: SleepActivityAttributes.ContentState
 
     var body: some View {
-        if let end = state.expectedWakeEnd, let start = state.expectedWakeStart,
-            let point = state.expectedWakePoint,
-            let fraction = SleepLiveActivityWakeTrack.windowStartFraction(
-                startedAt: state.startedAt,
-                window: PredictedTimeWindow(windowStart: start, pointEstimate: point, windowEnd: end))
-        {
-            VStack(spacing: 4) {
-                ProgressView(
-                    timerInterval: state.startedAt...end, countsDown: false, label: { EmptyView() },
-                    currentValueLabel: { EmptyView() }
-                )
-                .progressViewStyle(.linear)
-                .tint(Theme.Colors.sleep)
-                .overlay(alignment: .leading) {
-                    GeometryReader { geo in
-                        Capsule()
-                            .fill(Theme.Colors.sleep.opacity(0.35))
-                            .frame(width: geo.size.width * (1 - fraction))
-                            .offset(x: geo.size.width * fraction)
-                    }
-                    .frame(height: 4)
-                    .allowsHitTesting(false)
-                }
-                HStack {
-                    Text(state.startClockLabel)
-                    Spacer()
-                    if let label = state.wakeWindowLabel { Text(label) }
-                }
-                .font(.caption2.monospacedDigit())
+        if let label = state.wakeWindowLabel {
+            Text(label)
+                .font(.caption.monospacedDigit())
                 .foregroundStyle(Theme.Colors.textSecondary)
-            }
+                .lineLimit(1)
+                .frame(maxWidth: .infinity, alignment: .leading)
         }
     }
 }

@@ -141,25 +141,6 @@ struct SleepLiveActivityReconcileTests {
     }
 }
 
-struct SleepLiveActivityWakeTrackTests {
-    @Test func theBandStartsWhereTheWindowOpens() {
-        let start = F.at(today, "14:00")
-        #expect(
-            SleepLiveActivityWakeTrack.windowStartFraction(startedAt: start, window: window("15:00", "16:00")) == 0.5)
-    }
-
-    @Test func aWindowOpenedBeforeTheSleepCoversTheWholeBar() {
-        let start = F.at(today, "15:30")
-        #expect(SleepLiveActivityWakeTrack.windowStartFraction(startedAt: start, window: window("15:00", "16:00")) == 0)
-    }
-
-    @Test func aWindowEndedBeforeTheSleepHasNoBar() {
-        let start = F.at(today, "16:30")
-        #expect(
-            SleepLiveActivityWakeTrack.windowStartFraction(startedAt: start, window: window("15:00", "16:00")) == nil)
-    }
-}
-
 struct SleepLiveActivityDeepLinkTests {
     @Test func roundTripsTheBabyId() throws {
         let id = UUID()

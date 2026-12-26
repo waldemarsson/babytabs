@@ -137,7 +137,7 @@ import UIKit
         let colors = [
             Self.dim.textPrimary, Self.dim.textSecondary, Self.dim.sage, Self.dim.peach, Self.dim.danger,
             Self.dim.sleepNight, Self.dim.sleepNap, Self.dim.diaperPee, Self.dim.diaperPoop, Self.dim.surface,
-            Self.dim.surfaceNested, Self.dim.sleepCard, Self.dim.onSleepCard, Self.dim.awake, Self.dim.tint(.diaper),
+            Self.dim.surfaceNested, Self.dim.sleepCard, Self.dim.onSleepCard, Self.dim.tint(.diaper),
             Self.dim.tint(.vitaminD),
         ]
         for color in colors {

@@ -17,8 +17,8 @@ final class SleepPlanScreenshots: LocalUITestCase {
         }
     }
 
-    /// SWF-59 AC7: no sleep since 10:15 and it's 21:40: no track on the Sleep card (SWF-78), the notice
-    /// in the Sleep plan.
+    /// SWF-59 AC7: no sleep since 10:15 and it's 21:40: no next sleep on the Sleep card (SWF-78),
+    /// the notice in the Sleep plan.
     func testNoSleepNotice() {
         for locale in ["en", "sv"] {
             let app = launch(sleep: "awake", at: "21:40", locale: locale)
@@ -26,7 +26,6 @@ final class SleepPlanScreenshots: LocalUITestCase {
             XCTAssertTrue(header.waitForExistence(timeout: 10), "no Sleep card header")
             let since = locale == "en" ? "since 10:15" : "sedan 10:15"
             XCTAssertTrue(header.label.contains(since), header.label)
-            XCTAssertFalse(app.descendants(matching: .any)["sleepTrack"].exists, "a track under noSleepSince")
             shot(app, "swf59-ac7-notice-\(locale)")
             sleepCard(app).tap()
             XCTAssertTrue(

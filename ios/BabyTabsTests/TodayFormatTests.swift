@@ -676,7 +676,6 @@ private let minute: TimeInterval = 60
             ])
         #expect(example.stats.map(\.value) == ["2h 40m", "—", "2h 40m"])
         #expect(example.stats.map(\.label) == ["Night", "0 naps", "Today"])
-        #expect(abs(example.track.nowFraction - 0.38) < 0.01)
     }
 
     @Test func timeZoneChoices() {

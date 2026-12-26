@@ -305,11 +305,6 @@ struct SleepStatusWidgetView: View {
                         }
                     }
 
-                    if let track = snapshot.track {
-                        SleepWidgetProgressBar(track: track, isFullColor: isFullColor)
-                            .padding(.top, 2)
-                    }
-
                     Spacer(minLength: 0)
 
                     if snapshot.daySleepMinutes > 0 {
@@ -425,34 +420,5 @@ struct SleepStatusWidgetView: View {
         case .windowOpen, .pastWindow:
             return copy.phaseLabel(phase, window: window, now: snapshot.date)
         }
-    }
-}
-
-/// Calm linear progress bar with the predicted window band highlighted.
-private struct SleepWidgetProgressBar: View {
-    let track: SleepTrack
-    let isFullColor: Bool
-
-    var body: some View {
-        GeometryReader { geo in
-            let width = geo.size.width
-            let windowX = width * track.windowStartFraction
-            let windowWidth = max(4, width * (1 - track.windowStartFraction))
-            let doneWidth = max(0, width * track.nowFraction)
-
-            ZStack(alignment: .leading) {
-                Capsule()
-                    .fill(isFullColor ? .white.opacity(0.14) : .primary.opacity(0.14))
-                Capsule()
-                    .fill((isFullColor ? Theme.Colors.sleep : .primary).opacity(0.35))
-                    .frame(width: windowWidth)
-                    .offset(x: windowX)
-                Capsule()
-                    .fill(isFullColor ? Theme.Colors.sleep : .primary)
-                    .frame(width: doneWidth)
-                    .widgetAccentable()
-            }
-        }
-        .frame(height: 6)
     }
 }

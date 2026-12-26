@@ -430,41 +430,6 @@ private let busyDay = model {
         }
     }
 
-    @Test func calloutsNameEachSection() {
-        let night = SleepTrack(
-            start: at("21:02", day: "2026-07-30"), now: at("21:47", day: "2026-07-30"), windowStart: at("07:10"),
-            windowEnd: at("08:10"), target: .wake, asleep: true)
-        #expect(en.sleepTrackCallout(night, .done) == SleepCallout(title: "Slept 45 min", range: "21:02–21:47"))
-        #expect(sv.sleepTrackCallout(night, .done) == SleepCallout(title: "Sovit 45 min", range: "21:02–21:47"))
-        #expect(
-            en.sleepTrackCallout(night, .wait) == SleepCallout(title: "9h 23m to the window", range: "21:47–07:10"))
-        #expect(
-            sv.sleepTrackCallout(night, .wait) == SleepCallout(title: "9 h 23 min till fönstret", range: "21:47–07:10"))
-        #expect(en.sleepTrackCallout(night, .window) == SleepCallout(title: "Wake window · 1h", range: "07:10–08:10"))
-        #expect(
-            sv.sleepTrackCallout(night, .window)
-                == SleepCallout(title: "Uppvakningsfönster · 1 h", range: "07:10–08:10"))
-
-        let nap = track(.nap, asleep: false, start: "14:50", now: "16:05", from: "16:55", to: "17:25")
-        #expect(en.sleepTrackCallout(nap, .done) == SleepCallout(title: "Awake 1h 15m", range: "14:50–16:05"))
-        #expect(sv.sleepTrackCallout(nap, .done) == SleepCallout(title: "Vaken 1 h 15 min", range: "14:50–16:05"))
-        #expect(en.sleepTrackCallout(nap, .window) == SleepCallout(title: "Nap window · 30 min", range: "16:55–17:25"))
-        #expect(
-            sv.sleepTrackCallout(nap, .window) == SleepCallout(title: "Tupplursfönster · 30 min", range: "16:55–17:25"))
-
-        let bed = track(.bedtime, asleep: false, start: "17:00", now: "18:00", from: "19:00", to: "19:30")
-        #expect(
-            en.sleepTrackCallout(bed, .window) == SleepCallout(title: "Bedtime window · 30 min", range: "19:00–19:30"))
-        #expect(
-            sv.sleepTrackCallout(bed, .window) == SleepCallout(title: "Läggdagsfönster · 30 min", range: "19:00–19:30"))
-    }
-
-    @Test func voiceOverReadsEveryActiveSection() {
-        let open = track(.nap, asleep: false, start: "14:50", now: "17:00", from: "16:55", to: "17:25")
-        #expect(
-            en.sleepTrackSummary(open) == "Awake 2h 10m, 14:50–17:00. Nap window · 30 min, 16:55–17:25")
-    }
-
     private func rows(_ stats: [SleepStat]) -> [String] { stats.map { "\($0.label) \($0.value)" } }
 
     @Test func statsShowNightNapsAndToday() {

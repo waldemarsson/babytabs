@@ -134,17 +134,6 @@ public enum SleepLiveActivityPlanner {
     }
 }
 
-/// Where the expected-wake band starts on the Live Activity's progress bar, which runs from the
-/// sleep's start to the window's end.
-public enum SleepLiveActivityWakeTrack {
-    /// `nil` when the window ends before the sleep started (no bar); else clamped to 0…1.
-    public static func windowStartFraction(startedAt: Date, window: PredictedTimeWindow) -> Double? {
-        let span = window.windowEnd.timeIntervalSince(startedAt)
-        guard span > 0 else { return nil }
-        return min(1, max(0, window.windowStart.timeIntervalSince(startedAt) / span))
-    }
-}
-
 /// `babytabs://sleep/<baby id>`: a tap on the Live Activity opens Today on that baby.
 public enum SleepLiveActivityDeepLink {
     public static let scheme = "babytabs"

@@ -1,7 +1,6 @@
 import XCTest
 
-/// R5/R6: the Sleep card above the status list (SWF-78), the Sleep plan it opens (a press on its track
-/// doesn't), and its columns following a sleep started, marked night (SWF-71) and stopped from the
+/// R5/R6: the Sleep card above the status list (SWF-78), the Sleep plan it opens, and its columns following a sleep started, marked night (SWF-71) and stopped from the
 /// quick-action bar; the plan's day strip and nap count (SWF-72); the sleep drawer's Sounds row, the Sounds
 /// sheet, Room's Sounds and stop-with-sleep (SWF-74); then the baby monitor (SWF-156).
 @MainActor
@@ -20,12 +19,14 @@ final class SleepPredictionUITests: LocalUITestCase {
             development.frame.minY, timeline.frame.maxY, "C2: Development isn't below the timeline")
         XCTAssertFalse(app.descendants(matching: .any)["status-sleep"].exists, "C1: Today still has a Sleep row")
 
-        // C3: holding the track shows its bubble and opens nothing; a quick tap on the card does.
+        // SWF-188: no bar on the card; a tap between its columns and its figures, where the bar was, opens the plan.
         let sheet = app.descendants(matching: .any)["sleepPlanSheet"]
-        app.descendants(matching: .any)["sleepTrack"].press(forDuration: 1.0)
-        XCTAssertTrue(app.buttons["quickAction-sleep"].isHittable, "C3: pressing the track covered Today")
-        XCTAssertFalse(sheet.exists, "C3: pressing the track opened the Sleep plan")
-        line.tap()
+        XCTAssertFalse(app.descendants(matching: .any)["sleepTrack"].exists, "AC1: the card still has its bar")
+        let header = app.descendants(matching: .any)["sleepCardHeader"].frame
+        let stats = app.descendants(matching: .any)["sleepCardStats"].frame
+        line.coordinate(withNormalizedOffset: .zero)
+            .withOffset(CGVector(dx: line.frame.width / 2, dy: (header.maxY + stats.minY) / 2 - line.frame.minY))
+            .tap()
         XCTAssertTrue(sheet.waitForExistence(timeout: 10), "R6: no Sleep plan")
         for id in ["sleepPlanNap-0", "sleepPlanNap-1", "sleepPlanBedtime"] {
             XCTAssertTrue(app.descendants(matching: .any)[id].exists, "R6: Sleep plan has no \(id)")

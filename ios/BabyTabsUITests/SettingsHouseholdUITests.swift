@@ -29,14 +29,13 @@ final class SettingsHouseholdUITests: LocalUITestCase {
         goBack(app)
         goBack(app)
 
-        // Today: only the Sleep card is left, without its track.
+        // Today: only the Sleep card is left.
         _ = sleepCard(app)
         expectation(
             for: NSPredicate(format: "exists == false"), evaluatedWith: app.descendants(matching: .any)["status-feed"])
         waitForExpectations(timeout: 10)
         XCTAssertFalse(app.descendants(matching: .any)["status-diaper"].exists, "R9: diaper row still shown")
         XCTAssertFalse(app.descendants(matching: .any)["status-vitaminD"].exists, "R9: vitamin D row still shown")
-        XCTAssertFalse(app.descendants(matching: .any)["sleepTrack"].exists, "R9: track shown without a prediction")
         XCTAssertTrue(app.descendants(matching: .any)["sleepCardStats"].exists, "R9: Sleep card lost its stats")
         // SWF-175 AC6: the bar closes up around Sleep, and Room stays beside it.
         for kind in ["feed", "diaper", "vitaminD"] {

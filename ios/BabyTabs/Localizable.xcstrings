@@ -353,22 +353,6 @@
         }
       }
     },
-    "%@ to the window": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%@ to the window"
-          }
-        },
-        "sv": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%@ till fönstret"
-          }
-        }
-      }
-    },
     "%@ · %@": {
       "localizations": {
         "en": {
@@ -1889,22 +1873,6 @@
         }
       }
     },
-    "Awake %@": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Awake %@"
-          }
-        },
-        "sv": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Vaken %@"
-          }
-        }
-      }
-    },
     "Babies": {
       "localizations": {
         "en": {
@@ -2189,22 +2157,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Nedvarvning inför läggdags"
-          }
-        }
-      }
-    },
-    "Bedtime window · %@": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Bedtime window · %@"
-          }
-        },
-        "sv": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Läggdagsfönster · %@"
           }
         }
       }
@@ -5057,22 +5009,6 @@
         }
       }
     },
-    "Nap window · %@": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Nap window · %@"
-          }
-        },
-        "sv": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Tupplursfönster · %@"
-          }
-        }
-      }
-    },
     "Naps": {
       "localizations": {
         "en": {
@@ -7009,22 +6945,6 @@
         }
       }
     },
-    "Slept %@": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Slept %@"
-          }
-        },
-        "sv": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Sovit %@"
-          }
-        }
-      }
-    },
     "Slept %@ today.": {
       "localizations": {
         "en": {
@@ -8573,22 +8493,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Vaknar"
-          }
-        }
-      }
-    },
-    "Wake window · %@": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Wake window · %@"
-          }
-        },
-        "sv": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Uppvakningsfönster · %@"
           }
         }
       }
