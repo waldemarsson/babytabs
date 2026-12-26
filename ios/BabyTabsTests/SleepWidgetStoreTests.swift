@@ -57,16 +57,16 @@ struct SleepWidgetStoreTests {
         #expect(try widgetStore.household()?.babies.first?.id == baby.id)
     }
 
-    @Test func pendingSyncQueueDeduplicatesAndClearsOnDrain() {
+    @Test func pendingSyncQueueDeduplicatesAndReadsOlderVersionsEventIds() {
         let defaults = UserDefaults(suiteName: "babytabs-pending-\(UUID().uuidString)")!
-        let first = UUID()
-        let second = UUID()
+        let older = UUID().uuidString.lowercased()
+        defaults.set([older], forKey: SharedStorage.pendingSyncKey)
 
-        SharedStorage.enqueuePendingSync(eventId: first, defaults: defaults)
-        SharedStorage.enqueuePendingSync(eventId: second, defaults: defaults)
-        SharedStorage.enqueuePendingSync(eventId: first, defaults: defaults)
+        SharedStorage.enqueuePendingSync(["baby-1", "event-\(older)", "baby-1"], defaults: defaults)
+        SharedStorage.enqueuePendingSync(["household-1", "baby-1"], defaults: defaults)
+        #expect(SharedStorage.pendingSync(defaults: defaults) == ["event-\(older)", "baby-1", "household-1"])
 
-        #expect(SharedStorage.drainPendingSync(defaults: defaults) == [first, second])
-        #expect(SharedStorage.drainPendingSync(defaults: defaults).isEmpty)
+        SharedStorage.setPendingSync([], defaults: defaults)
+        #expect(defaults.object(forKey: SharedStorage.pendingSyncKey) == nil)
     }
 }

@@ -803,3 +803,283 @@ struct CloudSyncPromptnessTests {
         #expect(reloader.reloads > 0)
     }
 }
+
+/// Changes to what had already been uploaded, made while sync isn't active (SWF-186).
+@MainActor
+struct CloudSyncWaitingChangesTests {
+    /// `change` while `status` keeps `peer` out of iCloud, then iCloud is back.
+    private func away(
+        _ peer: SyncPeer, _ status: CKAccountStatus = .noAccount, _ change: () throws -> Void
+    ) async throws {
+        try await signedOut(peer, status, change)
+        peer.account = .available
+        await peer.manager.resume()
+        #expect(peer.manager.isActive)
+    }
+
+    private func signedOut(
+        _ peer: SyncPeer, _ status: CKAccountStatus = .noAccount, _ change: () throws -> Void
+    ) async throws {
+        peer.account = status
+        await peer.manager.resume()
+        #expect(!peer.manager.isActive)
+        try change()
+    }
+
+    private func rename(_ baby: Baby, to name: String, on store: LocalStore) throws {
+        _ = try store.updateBaby(
+            id: baby.id, name: name, birthDate: baby.birthDate, dueDate: nil, avatarColor: .peach)
+    }
+
+    private func babyName(_ peer: SyncPeer) throws -> String? { try peer.store.household()?.babies.first?.name }
+
+    private func liveMarks(_ peer: SyncPeer) throws -> [Int: String] {
+        let marks = try peer.store.context.fetch(FetchDescriptor<StoredLeapMark>()).filter { $0.deletedAt == nil }
+        return Dictionary(uniqueKeysWithValues: marks.map { ($0.leapNumber, $0.mark) })
+    }
+
+    private func queue(_ peer: SyncPeer) -> [String]? {
+        peer.env.defaults.stringArray(forKey: SharedStorage.pendingSyncKey)
+    }
+
+    @Test(arguments: [CKAccountStatus.noAccount, .restricted, .temporarilyUnavailable])
+    func aChangedBabyArrives(_ status: CKAccountStatus) async throws {
+        let (_, a, b, baby) = try await sharedPair()
+        a.advance(60)
+        try await away(a, status) { try rename(baby, to: "Renamed", on: a.store) }
+        await b.sync()
+        #expect(try babyName(b) == "Renamed")
+        #expect(!a.manager.hasUnsentChanges)
+        #expect(queue(a) == nil)
+
+        // And survives the other parent's next edit of the same baby.
+        b.advance(120)
+        _ = try b.store.updateBaby(
+            id: baby.id, name: "Renamed", birthDate: baby.birthDate, dueDate: "2026-06-10", avatarColor: .sage)
+        await b.sync()
+        await a.sync()
+        #expect(try babyName(a) == "Renamed")
+    }
+
+    @Test func changedTrackingArrives() async throws {
+        let (_, a, b, _) = try await sharedPair()
+        a.advance(60)
+        try await away(a) {
+            var preferences = try #require(try a.store.household()?.preferences)
+            preferences.trackDiaper = false
+            _ = try a.store.updatePreferences(preferences)
+        }
+        await b.sync()
+        #expect(try b.store.household()?.preferences?.trackDiaper == false)
+    }
+
+    @Test func changedAndClearedLeapMarksArrive() async throws {
+        let (_, a, b, baby) = try await sharedPair()
+        for leap in 1...2 { _ = try a.store.setLeapMark(babyId: baby.id, leapNumber: leap, mark: .inProgress) }
+        await a.sync()
+        await b.sync()
+        a.advance(60)
+        try await away(a) {
+            _ = try a.store.setLeapMark(babyId: baby.id, leapNumber: 1, mark: .completed)
+            _ = try a.store.clearLeapMark(babyId: baby.id, leapNumber: 2)
+        }
+        await b.sync()
+        #expect(try liveMarks(b) == [1: LeapMark.completed.rawValue])
+    }
+
+    @Test func aRemovedBabyGoesWithItsLogs() async throws {
+        let (_, a, b, baby) = try await sharedPair()
+        for peer in [a, b] {
+            _ = try peer.store.logDiaper(babyId: baby.id, pee: true, poop: false, size: .small)
+            await peer.sync()
+        }
+        await a.sync()
+        #expect(try liveEvents(b, type: .diaper).count == 2)
+        a.advance(60)
+        try await away(a) { try a.store.removeBaby(id: baby.id) }
+        await b.sync()
+        #expect(try b.store.household()?.babies.isEmpty == true)
+        #expect(try liveEvents(b, type: .diaper).isEmpty)
+    }
+
+    @Test func aDeletedHouseholdIsDeletedForEveryone() async throws {
+        let (cloud, a, b, baby) = try await sharedPair()
+        let zone = try a.activeHousehold().zoneName
+        _ = try a.store.logDiaper(babyId: baby.id, pee: true, poop: false, size: .small)
+        await a.sync()
+        a.advance(60)
+        try await away(a) { try a.store.deleteHousehold() }
+        await b.sync()
+        #expect(!cloud.hasZone(zone))
+        #expect(try b.store.household() == nil)
+        #expect(!a.manager.hasUnsentChanges)
+        #expect(queue(a) == nil)
+    }
+
+    /// The other parent's change is fetched while the delete still waits.
+    @Test func aDeletedHouseholdDoesNotComeBack() async throws {
+        let (cloud, a, b, _) = try await sharedPair()
+        let zone = try a.activeHousehold().zoneName
+        try await signedOut(a) { try a.store.deleteHousehold() }
+        b.advance(60)
+        var preferences = try #require(try b.store.household()?.preferences)
+        preferences.trackDiaper = false
+        _ = try b.store.updatePreferences(preferences)
+        await b.sync()
+        try await a.privateTransport.fetchChanges()
+        #expect(try a.store.household() == nil)
+        a.account = .available
+        await a.manager.resume()
+        #expect(!cloud.hasZone(zone))
+        #expect(try a.store.household() == nil)
+    }
+
+    /// Terminated between the change and signing in.
+    @Test func changesSurviveARelaunch() async throws {
+        let cloud = InMemoryCloud()
+        let env = try LocalTestEnv()
+        let baby = try env.seedBaby()
+        let transports: [CloudScope: any CloudSyncTransport] = [
+            .private: InMemoryCloudTransport(cloud: cloud, peer: "Alex", scope: .private)
+        ]
+        func launch(_ status: CKAccountStatus) async -> CloudSyncManager {
+            let manager = CloudSyncManager(store: env.store, transports: transports, accountStatus: { status })
+            await manager.start()
+            return manager
+        }
+        // Each manager is gone after its block, like the terminated app.
+        do { _ = await launch(.available) }
+        let zone = try #require(try env.store.activeHousehold()).zoneName
+        let record = CloudRecordMapper.recordName(baby: baby.id)
+        do {
+            let signedOut = await launch(.noAccount)
+            try rename(baby, to: "Renamed", on: env.store)
+            #expect(!signedOut.isActive)
+        }
+        #expect(cloud.value("name", record: record, zone: zone) as? String == baby.name)
+        _ = await launch(.available)
+        #expect(cloud.value("name", record: record, zone: zone) as? String == "Renamed")
+    }
+
+    /// Changed while iOS is still answering whether there is an account.
+    @Test func aChangeDuringLaunchArrives() async throws {
+        let cloud = InMemoryCloud()
+        let env = try LocalTestEnv()
+        let baby = try env.seedBaby()
+        let transports: [CloudScope: any CloudSyncTransport] = [
+            .private: InMemoryCloudTransport(cloud: cloud, peer: "Alex", scope: .private)
+        ]
+        do {
+            let first = CloudSyncManager(store: env.store, transports: transports, accountStatus: { .available })
+            await first.start()
+        }
+        let zone = try #require(try env.store.activeHousehold()).zoneName
+        let next = CloudSyncManager(
+            store: env.store, transports: transports,
+            accountStatus: {
+                try rename(baby, to: "Renamed", on: env.store)
+                return .available
+            })
+        #expect(next.status == .starting)
+        await next.start()
+        let record = CloudRecordMapper.recordName(baby: baby.id)
+        #expect(cloud.value("name", record: record, zone: zone) as? String == "Renamed")
+    }
+
+    @Test(arguments: [true, false])
+    func whenBothChangedTheBabyTheLatestEditWins(aIsLatest: Bool) async throws {
+        let (_, a, b, baby) = try await sharedPair()
+        a.advance(aIsLatest ? 120 : 60)
+        b.advance(aIsLatest ? 60 : 120)
+        try await signedOut(a) { try rename(baby, to: "From A", on: a.store) }
+        try rename(baby, to: "From B", on: b.store)
+        await b.sync()
+        a.account = .available
+        await a.manager.resume()
+        await a.sync()
+        await b.sync()
+        for peer in [a, b] { #expect(try babyName(peer) == (aIsLatest ? "From A" : "From B")) }
+        #expect(queue(a) == nil)
+    }
+
+    @Test(arguments: [true, false])
+    func whenBothChangedALeapTheLatestMarkWins(aIsLatest: Bool) async throws {
+        let (_, a, b, baby) = try await sharedPair()
+        _ = try a.store.setLeapMark(babyId: baby.id, leapNumber: 1, mark: .inProgress)
+        await a.sync()
+        await b.sync()
+        a.advance(aIsLatest ? 120 : 60)
+        b.advance(aIsLatest ? 60 : 120)
+        try await signedOut(a) { _ = try a.store.setLeapMark(babyId: baby.id, leapNumber: 1, mark: .completed) }
+        _ = try b.store.clearLeapMark(babyId: baby.id, leapNumber: 1)
+        await b.sync()
+        a.account = .available
+        await a.manager.resume()
+        await a.sync()
+        await b.sync()
+        for peer in [a, b] { #expect(try liveMarks(peer) == (aIsLatest ? [1: LeapMark.completed.rawValue] : [:])) }
+    }
+
+    /// iCloud is temporarily unavailable, but the engine still delivers a fetch.
+    @Test func aFetchWhileAwayDoesNotOverwriteAWaitingChange() async throws {
+        let (_, a, b, baby) = try await sharedPair()
+        b.advance(60)
+        try rename(baby, to: "From B", on: b.store)
+        await b.sync()
+        a.advance(120)
+        try await signedOut(a, .temporarilyUnavailable) { try rename(baby, to: "From A", on: a.store) }
+        try await a.privateTransport.fetchChanges()
+        #expect(try babyName(a) == "From A")
+        a.account = .available
+        await a.manager.resume()
+        await b.sync()
+        #expect(try babyName(b) == "From A")
+    }
+
+    @Test func aWaitingChangeIsNotUpToDate() async throws {
+        let (_, a, b, baby) = try await sharedPair()
+        a.advance(60)
+        a.offline = true
+        try await away(a) { try rename(baby, to: "Renamed", on: a.store) }
+        #expect(a.manager.status == .available)
+        #expect(a.manager.hasUnsentChanges)
+        a.offline = false
+        await a.sync()
+        #expect(!a.manager.hasUnsentChanges)
+        await b.sync()
+        #expect(try babyName(b) == "Renamed")
+    }
+
+    /// `CKSyncEngine` clears what it held when the account changes, also after the app already saw the
+    /// account and handed the changes over.
+    @Test func theEngineForgettingItsQueueLosesNothing() async throws {
+        let (_, a, b, baby) = try await sharedPair()
+        a.advance(60)
+        a.offline = true
+        try await away(a) { try rename(baby, to: "Renamed", on: a.store) }
+        a.privateTransport.forgetPendingChanges()
+        #expect(!a.privateTransport.hasPendingChanges)
+        a.manager.pendingChangesChanged()
+        #expect(a.manager.hasUnsentChanges, "nothing in the engine, but the change is still waiting")
+        await a.manager.accountChanged()
+        a.offline = false
+        await a.sync()
+        await b.sync()
+        #expect(try babyName(b) == "Renamed")
+        #expect(queue(a) == nil)
+    }
+
+    /// A dose keeps its row but takes the other parent's event id when theirs was earlier.
+    @Test func aWaitingVitaminDLeavesTheQueue() async throws {
+        let (_, a, b, baby) = try await sharedPair()
+        let dose = try a.store.logVitaminD(babyId: baby.id)
+        await a.sync()
+        await b.sync()
+        a.advance(60)
+        try await away(a) { try a.store.deleteEvent(eventId: #require(UUID(uuidString: dose.id))) }
+        await b.sync()
+        #expect(try liveEvents(b, type: .vitamind).isEmpty)
+        #expect(queue(a) == nil)
+        #expect(!a.manager.hasUnsentChanges)
+    }
+}
