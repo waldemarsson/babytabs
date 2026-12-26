@@ -11,7 +11,6 @@ struct AddBabyView: View {
     @State private var name = ""
     @State private var birthDate = OnboardingRules.today()
     @State private var dueDate: String?
-    @State private var avatarColor = AvatarColor.sage
     @State private var saving = false
     @State private var error: FlowError?
 
@@ -20,19 +19,29 @@ struct AddBabyView: View {
             ScreenHeader(title: "Add your baby", subtitle: Text("You can add more babies later."))
                 .padding(.top, 12)
                 .clearRow()
-            BabyFormFields(
-                today: today, name: $name, birthDate: $birthDate, dueDate: $dueDate, avatarColor: $avatarColor)
+            Section("Name") {
+                TextField("Baby's name", text: $name)
+                    .autocorrectionDisabled()
+                    .accessibilityIdentifier("babyNameField")
+            }
+            Section {
+                BabyDateRows(today: today, birthDate: $birthDate, dueDate: $dueDate)
+            }
             ErrorText(error: error).clearRow()
         }
         .safeAreaInset(edge: .bottom) {
             BottomAction {
                 VStack(spacing: 12) {
-                    Button(action: save) { PendingLabel(title: "Add baby", pending: saving) }
-                        .buttonStyle(PrimaryButtonStyle())
-                        .disabled(newBaby == nil)
-                        .accessibilityIdentifier("addBabyButton")
+                    Button(action: save) {
+                        PendingLabel(title: Self.addTitle(name: name), pending: saving)
+                            .lineLimit(1)
+                            .padding(.horizontal, 16)
+                    }
+                    .buttonStyle(PrimaryButtonStyle())
+                    .disabled(newBaby == nil)
+                    .accessibilityIdentifier("addBabyButton")
                     // Moving from the NAS server: bring the babies and their history instead.
-                    ImportBackupButton(session: session)
+                    ImportBackupButton(session: session, title: "I have a backup to import")
                         .frame(maxWidth: .infinity)
                 }
             }
@@ -40,9 +49,14 @@ struct AddBabyView: View {
         .disabled(saving)
     }
 
+    /// "Add Freja" once a name is typed.
+    static func addTitle(name: String) -> LocalizedStringKey {
+        OnboardingRules.trimmedName(name).map { "Add \($0)" } ?? "Add baby"
+    }
+
+    /// Sage until someone picks another color on the baby's page in Settings.
     private var newBaby: NewBaby? {
-        OnboardingRules.newBaby(
-            name: name, birthDate: birthDate, dueDate: dueDate, avatarColor: avatarColor, today: today)
+        OnboardingRules.newBaby(name: name, birthDate: birthDate, dueDate: dueDate, avatarColor: .sage, today: today)
     }
 
     private func save() {
@@ -60,103 +74,54 @@ struct AddBabyView: View {
     }
 }
 
-/// The PWA's `BabyForm.svelte` fields, shared by onboarding's Add your baby and Settings' Add and
-/// Edit baby: avatar preview, name, birth date, optional due date and avatar color, with the
-/// field-level date errors.
-struct BabyFormFields: View {
+/// The birth date and optional due date rows, each with its error below it: shared by onboarding's Add
+/// your baby and Settings' Add baby and baby page.
+struct BabyDateRows: View {
     let today: String
-    @Binding var name: String
     @Binding var birthDate: String
     @Binding var dueDate: String?
-    @Binding var avatarColor: AvatarColor
     @Environment(\.palette) private var palette
 
     var body: some View {
-        avatar.clearRow()
-        Section("Baby's name") {
-            TextField("Baby's name", text: $name)
-                .autocorrectionDisabled()
-                .accessibilityIdentifier("babyNameField")
+        dateField("Birth date", date: $birthDate, in: OnboardingRules.birthDateRange(today: today))
+            .accessibilityIdentifier("birthDatePicker")
+        if let message = OnboardingRules.birthDateError(birthDate, today: today)?.message {
+            fieldError(message)
         }
-        Section {
-            dateField("Birth date", date: $birthDate, in: OnboardingRules.birthDateRange(today: today))
-                .accessibilityIdentifier("birthDatePicker")
-        } footer: {
-            if let message = OnboardingRules.birthDateError(birthDate, today: today)?.message {
-                fieldError(message)
-            }
-        }
-        Section {
-            if dueDate != nil {
-                dateField(
-                    "Due date", date: Binding(get: { dueDate ?? birthDate }, set: { dueDate = $0 }), in: dueDateRange
-                )
+        if dueDate != nil {
+            dateField("Due date", date: Binding(get: { dueDate ?? birthDate }, set: { dueDate = $0 }), in: dueDateRange)
                 .accessibilityIdentifier("dueDatePicker")
-                Button("Remove due date", role: .destructive) { dueDate = nil }
-                    .foregroundStyle(palette.danger)
-                    .accessibilityIdentifier("removeDueDateButton")
-            } else {
-                // Seeded from the birth date: a due date is always near it.
-                Button {
-                    dueDate = birthDate
-                } label: {
-                    Label("Add a due date", systemImage: "plus")
-                }
-                .accessibilityIdentifier("addDueDateButton")
-            }
-        } header: {
-            Text("Due date (optional)")
-        } footer: {
             if let message = OnboardingRules.dueDateError(dueDate, birthDate: birthDate)?.message {
                 fieldError(message)
-            } else if dueDate == nil {
-                Text("Only needed if your baby arrived early or late. Used to time development leaps.")
             }
+            Button("Remove due date", role: .destructive) { dueDate = nil }
+                .foregroundStyle(palette.danger)
+                .accessibilityIdentifier("removeDueDateButton")
+        } else {
+            // Seeded from the birth date: a due date is always near it.
+            Button {
+                dueDate = birthDate
+            } label: {
+                HStack {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text("Due date").foregroundStyle(palette.textPrimary)
+                        Text("Only if born early or late")
+                            .font(Theme.Fonts.caption)
+                            .foregroundStyle(palette.textSecondary)
+                    }
+                    Spacer(minLength: 8)
+                    Text("Add").foregroundStyle(palette.textSecondary)
+                }
+                .contentShape(.rect)
+            }
+            .accessibilityIdentifier("addDueDateButton")
         }
-        Section("Avatar color") { swatches }
     }
 
     /// Wider than the birth-date range: a baby born early has a due date still ahead.
     private var dueDateRange: ClosedRange<String> {
         OnboardingRules.birthDateRange(today: today)
             .lowerBound...String(format: "%04d-12-31", (Int(today.prefix(4)) ?? 0) + 1)
-    }
-
-    private var avatar: some View {
-        Text(verbatim: name.trimmingCharacters(in: .whitespaces).first.map { String($0).uppercased() } ?? "?")
-            .font(.title.weight(.heavy))
-            .foregroundStyle(palette.bg)
-            .frame(width: 68, height: 68)
-            .background(palette.isDim ? palette.sage : avatarColor.color, in: .circle)
-            .frame(maxWidth: .infinity)
-            .accessibilityHidden(true)
-    }
-
-    private var swatches: some View {
-        HStack(spacing: 14) {
-            ForEach(AvatarColor.allCases, id: \.self) { color in
-                Button {
-                    avatarColor = color
-                } label: {
-                    Circle()
-                        // Ultra-Dim keeps the four colors apart, dimmed, with an amber ring for the pick.
-                        .fill(color.color.opacity(palette.isDim ? 0.4 : 1))
-                        .frame(width: 34, height: 34)
-                        .padding(3)
-                        .overlay(
-                            Circle().strokeBorder(
-                                avatarColor == color
-                                    ? (palette.isDim ? UltraDim.amber : color.color.opacity(0.45)) : .clear,
-                                lineWidth: 3))
-                }
-                // Borderless: each swatch takes its own tap, not the whole row.
-                .buttonStyle(.borderless)
-                .accessibilityLabel(Text(color.name))
-                .accessibilityAddTraits(avatarColor == color ? .isSelected : [])
-                .accessibilityIdentifier("swatch-\(color.rawValue)")
-            }
-        }
-        .padding(.vertical, 4)
     }
 
     private func dateField(_ title: LocalizedStringKey, date: Binding<String>, in range: ClosedRange<String>)
@@ -176,6 +141,7 @@ struct BabyFormFields: View {
 
     private func fieldError(_ message: LocalizedStringKey) -> some View {
         Text(message)
+            .font(Theme.Fonts.caption)
             .foregroundStyle(palette.danger)
             .accessibilityIdentifier("fieldError")
     }

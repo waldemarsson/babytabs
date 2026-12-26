@@ -48,10 +48,10 @@ final class LocalProfileStore {
     let language: LanguageSetting
     @ObservationIgnored let defaults: UserDefaults
 
-    init(defaults: UserDefaults = .standard) {
+    init(defaults: UserDefaults = .standard, preferredLanguages: [String] = Locale.preferredLanguages) {
         self.defaults = defaults
-        self.language = LanguageSetting(defaults: defaults)
-        self.name = Self.normalizedName(defaults.string(forKey: Self.nameStorageKey))
+        self.language = LanguageSetting(defaults: defaults, preferredLanguages: preferredLanguages)
+        self.name = Self.savedName(in: defaults)
         self.showsNapPrediction = defaults.object(forKey: Self.napPredictionStorageKey) as? Bool ?? true
         self.followsDeviceTimeZone = defaults.bool(forKey: Self.followDeviceTimeZoneKey)
         let from = defaults.object(forKey: Self.nightModeFromStorageKey) as? Int
@@ -166,6 +166,11 @@ final class LocalProfileStore {
             if let value { defaults.set(value, forKey: key) } else { defaults.removeObject(forKey: key) }
         }
         onReminderInputsChange()
+    }
+
+    /// The caregiver's name, once onboarding saved one.
+    static func savedName(in defaults: UserDefaults) -> String? {
+        normalizedName(defaults.string(forKey: nameStorageKey))
     }
 
     private static func normalizedName(_ raw: String?) -> String? {

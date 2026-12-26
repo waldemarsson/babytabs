@@ -1,14 +1,12 @@
 import Foundation
 import Observation
 
-/// The app's UI language, applied at the root as `\.locale`. Mirrors the PWA's i18n state: Swedish
-/// until someone chooses, unsupported codes ignored (like `adoptServerLocale`). From I2 the
-/// account's `language` drives `setLanguage`.
+/// The app's UI language, applied at the root as `\.locale`. Until someone chooses, a new iPhone gets the
+/// first language in its own list that the app has (SWF-182). Unsupported codes are ignored.
 @Observable
 final class LanguageSetting {
     nonisolated static let supported = ["en", "sv"]
     static let storageKey = "babytabs-locale"
-    private static let defaultCode = "sv"
     private static let localeTags = ["en": "en-US", "sv": "sv-SE"]
 
     private(set) var code: String
@@ -25,10 +23,25 @@ final class LanguageSetting {
 
     var locale: Locale { Locale(identifier: Self.localeTags[code]!) }
 
-    init(defaults: UserDefaults = .standard) {
+    /// `preferredLanguages`: the iPhone's language list, in order.
+    init(defaults: UserDefaults = .standard, preferredLanguages: [String] = Locale.preferredLanguages) {
         self.defaults = defaults
         let stored = defaults.string(forKey: Self.storageKey)
-        code = stored.flatMap { Self.supported.contains($0) ? $0 : nil } ?? Self.defaultCode
+        if let stored, Self.supported.contains(stored) {
+            code = stored
+        } else if LocalProfileStore.savedName(in: defaults) != nil {
+            // Set up before SWF-182, when the app was Swedish until someone chose: an update changes nothing.
+            code = "sv"
+        } else {
+            code = Self.code(for: preferredLanguages)
+        }
+    }
+
+    /// The first of the iPhone's languages the app has, whatever its region; English without any.
+    private static func code(for preferredLanguages: [String]) -> String {
+        preferredLanguages.lazy
+            .compactMap { Locale.Language(identifier: $0).languageCode?.identifier }
+            .first(where: supported.contains) ?? "en"
     }
 
     func setLanguage(_ code: String) {

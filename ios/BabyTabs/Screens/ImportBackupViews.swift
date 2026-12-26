@@ -6,6 +6,7 @@ import UniformTypeIdentifiers
 /// import. Used in Settings → Household and on onboarding's Add your baby.
 struct ImportBackupButton: View {
     let session: AppSession
+    var title: LocalizedStringKey = "Import backup"
     @Environment(\.palette) private var palette
 
     private struct Pending: Identifiable {
@@ -24,8 +25,10 @@ struct ImportBackupButton: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
             Button(action: pick) {
-                PendingLabel(title: "Import backup", pending: reading, tint: palette.sage)
+                PendingLabel(title: title, pending: reading, tint: palette.sage)
             }
+            // Onboarding shows it outside a `GroupedList`, which would tint it.
+            .tint(palette.sage)
             .disabled(reading)
             .accessibilityIdentifier("importBackupButton")
             if let error {

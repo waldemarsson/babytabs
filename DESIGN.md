@@ -9,7 +9,7 @@ Visual direction "D" (B′ × C′) won the mockup exploration in `Mockups/` (se
 - **iPhone only**: `TARGETED_DEVICE_FAMILY = 1` on every target. Portrait plus both landscape orientations on iPhone (`INFOPLIST_KEY_UISupportedInterfaceOrientations_iPhone`).
 - **Dark only**: `INFOPLIST_KEY_UIUserInterfaceStyle = Dark` and `.preferredColorScheme(.dark)` (`BabyTabs/BabyTabsApp.swift:81`). There is no light palette (`Theme.swift:3`).
 - **Night theme**: Ultra-Dim Night Mode (black, amber text), on now or on a schedule, per iPhone (`Theme/Palette.swift`). The schedule follows the selected baby's night window unless the iPhone sets its own times (SWF-114).
-- **Languages**: `en` is the catalog source, and `en` and `sv` each have 780 keys (`BabyTabs/Localizable.xcstrings`). **Swedish is the default** until the user picks (`Core/LanguageSetting.swift`, `defaultCode = "sv"`). The language is picked in onboarding and under Settings › Account and applies at once through `\.locale`.
+- **Languages**: `en` is the catalog source, and `en` and `sv` each have 779 keys (`BabyTabs/Localizable.xcstrings`). **A new iPhone starts in the first language of its own list that the app has**, English without any; an app set up before that rule without a saved language stays Swedish (`Core/LanguageSetting.swift`, SWF-182). Widgets follow the same rule. Continue on Welcome saves the language; it is changed there and under Settings › Account and applies at once through `\.locale`.
 - **Time**: days and clock times are in `Europe/Stockholm` unless *Follow device timezone* is on (`docs/architecture.md` §3). Always 24-hour, whatever the iPhone's region or 12/24-hour setting; every time picker gets that from `.appTimePicker()`.
 - **Widget extension** (`BabyTabsWidgets/SleepLiveActivityWidget.swift`): only the sleep Live Activity, on the Lock Screen, in the Dynamic Island and in the Watch Smart Stack (`.small`). No Home Screen widgets.
 
@@ -63,7 +63,7 @@ Every `Text` in `Screens/` takes its font from a token, adding `.weight(…)` wh
 ### Literals left on purpose (counted with `rg` over `BabyTabs/Screens/`)
 - **Radius**: `Theme.Radius` is used 39 times. The 13 literals are micro elements (2–10 pt: chart bars, legend swatches, DayStrip, the Sleep track callout, the Reminders icon badge) and the Debug widget gallery's bezel (18/22).
 - **Spacing**: no literal screen or sheet side margin is left. Inner paddings of cards and pills stay literal (about 150 `spacing:` values and about 110 paddings).
-- **Fonts**: the 17 `.font(.system(size:))` and 13 raw text styles left are on fixed-frame icons, `InitialAvatar` and the avatar initial in `AddBabyView`; chart axis labels stay 10 pt (`axisLabel()`).
+- **Fonts**: the 17 `.font(.system(size:))` and 12 raw text styles left are on fixed-frame icons and `InitialAvatar`; chart axis labels stay 10 pt (`axisLabel()`).
 - **Widget**: `SleepLiveActivityWidget`, `SleepStatusWidgetView` and the Debug widget gallery read `Theme.Colors` directly; `Theme/Theme.swift` is a member of `BabyTabsWidgets` (`project.pbxproj`, `membershipExceptions`).
 
 ## 3. Component inventory
@@ -106,7 +106,8 @@ Every `Text` in `Screens/` takes its font from a token, adding `.weight(…)` wh
 | `RoomLevelMeter` | `Screens/MonitorComponents.swift` | Room level as bars, with the line where sound starts to count |
 | `MonitorNotice` | `Screens/MonitorComponents.swift` | Calm warning or refused permission, with a Settings link when that helps |
 | `HeadlineView` / `TrendsTiles` | `Screens/ChartsViews.swift` (private) | Trends: the sentence a page starts with, neutral in words and color / its figures, three across |
-| `BabyFormFields` | `Screens/AddBabyView.swift` | Name, birth date, due date, avatar color (onboarding and Settings) |
+| `BabyDateRows` | `Screens/AddBabyView.swift` | Birth date and optional due date rows ("Only if born early or late" · Add), errors below each (onboarding and Settings) |
+| `BabyColorRow` | `Screens/SettingsBabyViews.swift` (private) | Four color dots, the chosen one ringed; only in Settings, a new baby is sage |
 | `InitialAvatar` | `Screens/SettingsViews.swift` | Round avatar with an initial, `?` without a name |
 | `ImportBackupButton` | `Screens/ImportBackupViews.swift` | Pick a JSON backup, preview counts, import |
 
@@ -139,7 +140,7 @@ Every `Text` in `Screens/` takes its font from a token, adding `.weight(…)` wh
 
 There is no tab bar. Today is the hub: one `NavigationStack` with a hidden nav bar (`Screens/TodayView.swift`). `RootView` switches on `session.screen`.
 ```
-Launch spinner → [no name] NameView (name + language) → [no baby] AddBabyView (+ Import backup) → Today
+Launch spinner → [no name] NameView (name + language) → [no baby] AddBabyView (name, birth date, due date; + import a backup) → Today
 StorageRecoveryView replaces the app if the store fails to open (Retry only)
 Today (scroll; QuickActionBar with Room pinned to the bottom safe area)
 ├─ Header: baby name (Menu to switch babies when there are 2+), age; glass buttons:
@@ -148,7 +149,7 @@ Today (scroll; QuickActionBar with Room pinned to the bottom safe area)
 │   │                                         ├─ + (Weight page) → sheet LogWeightView
 │   │                                         └─ tap a weight → sheet EditWeightView
 │   └─ Settings (sliders icon) ───────── push: Settings
-│        ├─ identity · Account (name, language) · Household · Babies (list → Add/Edit baby, night window)
+│        ├─ identity · Account (name, language) · Household · Babies (list → Add baby, or the baby's page: name, dates, color, Night, Remove)
 │        ├─ Reminders section (nap, bedtime, vitamin D)
 │        └─ Display & time (Ultra-Dim now / on a schedule following the baby's night window or own from/to, Follow device timezone)
 │        Household: iCloud sync status, Invite (system CKShare sheet), What we track,
@@ -176,14 +177,13 @@ Only one sheet is open at a time (`TodayView.swift:102-130`). Reminder taps deep
 - The user is a parent at night. Reminders suggest, they don't nag ("when it suits you"). Development notes are warm, observational and normalizing, and cite 1177 (the Swedish public health guide) for ranges.
 - It says "your partner" in onboarding, but "caregivers" in Settings and sharing.
 - Swedish is a full peer of English, not a literal translation. Layouts must fit Swedish at large text sizes (`Legend` wraps for this, `Screens/ChartsViews.swift:511`).
-- Examples (en): "Bedtime is usually around %1$@–%2$@. Time to dim the lights." · "%@ daily vitamin D, when it suits you." · "This appears next to things you log, so your partner knows who did what." · "Comparing is the least useful thing available." (12-month note)
+- Examples (en): "Bedtime is usually around %1$@–%2$@. Time to dim the lights." · "%@ daily vitamin D, when it suits you." · "Your name shows next to what you log, so your partner knows who did what." · "Comparing is the least useful thing available." (12-month note)
 
 ## 6. Known UX debt (all evidenced)
 
 - **Stale copy**: about 41 non-interpolated catalog keys from the retired server/PWA are not referenced in Swift ("Sign in to BabyTabs", "Rotate code", "BabyTabs runs on your home network…"). This was found by heuristic `rg`, so verify before deleting. Settings › Household still shows "Moving from the BabyTabs server?…" (`Screens/SettingsViews.swift:281`).
 - **No motion language**: there are no animation tokens. The one animation checks Reduce Motion (§2).
 - **Leftover iPad config**: the app is iPhone-only, but iPad orientation keys remain in `project.pbxproj`. iPhone landscape is allowed but has not been designed for.
-- **Default language is `sv`** regardless of device locale; English-speaking first-time users see Swedish until they pick in onboarding (`Core/LanguageSetting.swift`).
 
 ## Related
 - `docs/architecture.md` covers the modules and domain rules. `AGENTS.md` covers the test charter and SwiftUI gotchas: `clearRow`, custom symbols, `\.palette`.

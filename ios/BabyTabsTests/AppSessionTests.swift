@@ -1,5 +1,6 @@
 import BabyTabsCore
 import Foundation
+import SwiftUI
 import Testing
 
 @testable import BabyTabs
@@ -23,6 +24,27 @@ struct AppSessionTests {
         #expect(env.session.language.code == "sv")
         #expect(env.session.household != nil)
         #expect(env.session.screen == .addBaby)
+    }
+
+    /// SWF-182 AC2: Continue saves the language shown, so the iPhone's own no longer matters.
+    @Test func continueSavesTheLanguageShown() async throws {
+        let env = try LocalTestEnv(caregiverName: nil, now: { fixedNow })
+        let defaults = UserDefaults(suiteName: "babytabs-test-\(UUID().uuidString)")!
+        let profile = LocalProfileStore(defaults: defaults, preferredLanguages: ["de"])
+        let session = AppSession(
+            store: LocalStore(container: env.container, profile: profile, now: { fixedNow }), profile: profile)
+        #expect(session.language.code == "en")
+        try await session.saveProfile(name: "Alex", language: session.language.code)
+        #expect(LocalProfileStore(defaults: defaults, preferredLanguages: ["sv"]).language.code == "en")
+    }
+
+    /// SWF-182 AC7.
+    @Test func addButtonNamesTheBabyOnceTyped() {
+        #expect(AddBabyView.addTitle(name: "") == "Add baby")
+        #expect(AddBabyView.addTitle(name: "  ") == "Add baby")
+        // Keys with arguments never compare equal; their descriptions show both.
+        let named: LocalizedStringKey = "Add \("Freja")"
+        #expect(String(describing: AddBabyView.addTitle(name: " Freja ")) == String(describing: named))
     }
 
     @Test func addingFirstBabyRoutesToHomeAndPersistsAcrossNewSession() async throws {

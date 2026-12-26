@@ -141,7 +141,7 @@ struct LocalModelsTests {
         let defaults = UserDefaults(suiteName: suite)!
         defer { defaults.removePersistentDomain(forName: suite) }
 
-        let store = LocalProfileStore(defaults: defaults)
+        let store = LocalProfileStore(defaults: defaults, preferredLanguages: ["sv-SE"])
         #expect(store.name == nil)
         #expect(store.language.code == "sv")
 
