@@ -63,7 +63,7 @@ final class CKSyncEngineTransport: CloudSyncTransport, CKSyncEngineDelegate {
         try await engine.fetchChanges()
     }
 
-    /// Transient zone-save failures go back in the queue (the same codes `CloudSyncManager.didSend`
+    /// Transient zone save and delete failures go back in the queue (the same codes `CloudSyncManager.didSend`
     /// retries for records); anything else would fail the same way forever.
     nonisolated static func retriesZoneSave(after error: CKError) -> Bool {
         switch error.code {
@@ -108,6 +108,16 @@ final class CKSyncEngineTransport: CloudSyncTransport, CKSyncEngineDelegate {
                 )
                 if retry { syncEngine.state.add(pendingDatabaseChanges: [.saveZone(failure.zone)]) }
             }
+            var deletedZones = sent.deletedZoneIDs
+            for (zoneID, error) in sent.failedZoneDeletes {
+                // Anything that would fail the same way again (the zone is already gone) is over.
+                if Self.retriesZoneSave(after: error) {
+                    syncEngine.state.add(pendingDatabaseChanges: [.deleteZone(zoneID)])
+                } else {
+                    deletedZones.append(zoneID)
+                }
+            }
+            delegate?.didSend(deletedZones: deletedZones, scope: scope)
         case .didFetchRecordZoneChanges(let fetched):
             // A shared zone this caregiver lost access to can fail the fetch instead of arriving
             // as a database deletion.

@@ -177,6 +177,14 @@ final class InMemoryCloudTransport: CloudSyncTransport {
         !pendingSaves.isEmpty || !pendingZoneSaves.isEmpty || !pendingZoneDeletes.isEmpty || !pendingDeletes.isEmpty
     }
 
+    /// What `CKSyncEngine` does when the account changes.
+    func forgetPendingChanges() {
+        pendingSaves = []
+        pendingZoneSaves = []
+        pendingZoneDeletes = []
+        pendingDeletes = []
+    }
+
     func sendChanges() async throws {
         guard !offline else { return }
         sends += 1
@@ -185,9 +193,11 @@ final class InMemoryCloudTransport: CloudSyncTransport {
         for zone in pendingZoneSaves { cloud.saveZone(zone, by: peer) }
         for zone in pendingZoneDeletes { cloud.reject(cloud.deleteZone(zone, by: peer, scope: scope)) }
         for id in pendingDeletes { cloud.reject(cloud.deleteRecord(id, by: peer, scope: scope)) }
+        let deletedZones = pendingZoneDeletes
         pendingZoneSaves = []
         pendingZoneDeletes = []
         pendingDeletes = []
+        if !deletedZones.isEmpty { delegate?.didSend(deletedZones: deletedZones, scope: scope) }
 
         let ids = pendingSaves
         pendingSaves = []

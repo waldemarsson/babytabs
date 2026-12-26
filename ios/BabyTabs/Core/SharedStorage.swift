@@ -145,25 +145,29 @@ nonisolated enum SharedStorage {
         UserDefaults(suiteName: AppGroup.identifier) ?? .standard
     }
 
-    /// Remembers, across launches, an uploaded event that changed while sync wasn't active, so
-    /// `CloudSyncManager` sends the change once it is. Each event once.
-    static func enqueuePendingSync(eventId: UUID, defaults: UserDefaults?) {
-        let key = eventId.uuidString.lowercased()
-        var pending = defaults?.stringArray(forKey: pendingSyncKey) ?? []
-        if !pending.contains(key) {
-            pending.append(key)
-            defaults?.set(pending, forKey: pendingSyncKey)
+    /// The CloudKit record names of what had been uploaded and then changed while sync wasn't active,
+    /// kept across launches until iCloud has the change (`CloudSyncManager`). Before SWF-186 the queue
+    /// held bare event ids; they read as the event's record name.
+    static func pendingSync(defaults: UserDefaults?) -> [String] {
+        (defaults?.stringArray(forKey: pendingSyncKey) ?? []).map {
+            UUID(uuidString: $0) == nil ? $0 : "event-\($0.lowercased())"
         }
     }
 
-    /// Reads and clears the queue, in order.
-    static func drainPendingSync(defaults: UserDefaults?) -> [UUID] {
-        guard let defaults, let raw = defaults.stringArray(forKey: pendingSyncKey), !raw.isEmpty else {
-            return []
+    /// Adds to the queue, each name once, in one write however many there are.
+    static func enqueuePendingSync(_ recordNames: [String], defaults: UserDefaults?) {
+        let pending = pendingSync(defaults: defaults)
+        var seen = Set(pending)
+        let added = recordNames.filter { seen.insert($0).inserted }
+        if !added.isEmpty { setPendingSync(pending + added, defaults: defaults) }
+    }
+
+    static func setPendingSync(_ recordNames: [String], defaults: UserDefaults?) {
+        if recordNames.isEmpty {
+            defaults?.removeObject(forKey: pendingSyncKey)
+        } else {
+            defaults?.set(recordNames, forKey: pendingSyncKey)
         }
-        defaults.removeObject(forKey: pendingSyncKey)
-        var seen: Set<UUID> = []
-        return raw.compactMap(UUID.init(uuidString:)).filter { seen.insert($0).inserted }
     }
 
     #if DEBUG

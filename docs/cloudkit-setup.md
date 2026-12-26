@@ -32,7 +32,9 @@ household's record zone. There is no BabyTabs server.
   clears their local copy. The owner's *Delete household* deletes the zone. CloudKit can't move
   ownership, so every caregiver loses access at once (the alert says so).
 - **Without iCloud** (signed out, restricted, storage full) the app works fully offline. Settings
-  shows the sync state, and pending changes upload when iCloud is back.
+  shows the sync state, and pending changes upload when iCloud is back. What changed since its last
+  upload, deletions included, waits in the shared settings (`SharedStorage.pendingSyncKey`) until
+  iCloud confirms it.
 - **Conflicts** resolve the same way on every device (`CloudConflictResolver`): the earliest
   vitamin D dose of the day wins, the latest leap mark wins, breastfeed segments from both sides
   are merged, and everything else is last-edit-wins.
@@ -162,7 +164,8 @@ upload a fresh build before then or testers can't open the app.
 10. **Owner delete:** A → *Delete household*. The alert warns that caregivers lose access; after
     confirming, B loses the household on next sync.
 11. **Signed out:** sign out of iCloud on B. The app still logs locally, and Settings shows *Sign in
-    to iCloud to sync & share* with *Invite a caregiver* disabled.
+    to iCloud to sync & share* with *Invite a caregiver* disabled. Rename the baby on B, then sign in
+    again and open BabyTabs: **A** shows the new name, and B's Settings ends on *Up to date*.
 12. **Reminders follow the other phone:** on A, Settings → Reminders, *Nap* and *Vitamin D*
     on (allow notifications), with B on the same household. Lock A. **B** starts a sleep: A's nap
     heads-up never fires (or its banner disappears). **B** logs vitamin D: A gets no vitamin D

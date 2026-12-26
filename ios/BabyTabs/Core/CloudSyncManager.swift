@@ -24,6 +24,7 @@ protocol CloudSyncTransportDelegate: AnyObject {
     func didFetch(records: [CKRecord], deletions: [CKRecord.ID], scope: CloudScope)
     func didDeleteZone(_ zoneID: CKRecordZone.ID, scope: CloudScope)
     func didSend(saved: [CKRecord], failed: [(record: CKRecord, error: CKError)], scope: CloudScope)
+    func didSend(deletedZones: [CKRecordZone.ID], scope: CloudScope)
     func accountChanged() async
     /// What waits to be sent may have changed outside a send.
     func pendingChangesChanged()
@@ -130,7 +131,7 @@ final class CloudSyncManager: CloudSyncTransportDelegate {
             // Also starts both engines (and their push subscriptions) and pulls what other
             // devices changed, even when nothing local is waiting to upload.
             enqueueUnsynced()
-            for id in SharedStorage.drainPendingSync(defaults: store.defaults) { enqueue(eventId: id) }
+            enqueueWaiting()
             await syncNow()
         }
     }
@@ -165,7 +166,10 @@ final class CloudSyncManager: CloudSyncTransportDelegate {
 
     func pendingChangesChanged() {
         // Never asks while inactive: that would create the engines without an account.
-        let waiting = isActive && transports.values.contains(where: \.hasPendingChanges)
+        let waiting =
+            isActive
+            && (transports.values.contains(where: \.hasPendingChanges)
+                || !SharedStorage.pendingSync(defaults: store.defaults).isEmpty)
         if waiting != hasUnsentChanges { hasUnsentChanges = waiting }
     }
 
@@ -188,9 +192,7 @@ final class CloudSyncManager: CloudSyncTransportDelegate {
     private func localChanged(_ models: [any PersistentModel]) {
         guard isActive else {
             // `enqueueUnsynced` finds what was never uploaded, but not a change to what was.
-            for case let event as StoredEvent in models where event.ckSystemFields != nil {
-                SharedStorage.enqueuePendingSync(eventId: event.id, defaults: store.defaults)
-            }
+            SharedStorage.enqueuePendingSync(models.compactMap(Self.uploadedRecordName), defaults: store.defaults)
             return
         }
         enqueue(models)
@@ -272,12 +274,65 @@ final class CloudSyncManager: CloudSyncTransportDelegate {
         pendingChangesChanged()
     }
 
-    /// One event from the pending queue (`localChanged`).
-    private func enqueue(eventId: UUID) {
-        var descriptor = FetchDescriptor<StoredEvent>(predicate: #Predicate { $0.id == eventId })
-        descriptor.fetchLimit = 1
-        guard let event = try? store.context.fetch(descriptor).first else { return }
-        enqueue([event])
+    /// The record name of a model iCloud already has a version of.
+    private static func uploadedRecordName(_ model: any PersistentModel) -> String? {
+        switch model {
+        case let household as StoredHousehold where household.ckSystemFields != nil:
+            CloudRecordMapper.recordName(household: household.id)
+        case let baby as StoredBaby where baby.ckSystemFields != nil:
+            CloudRecordMapper.recordName(baby: baby.id)
+        case let event as StoredEvent where event.ckSystemFields != nil:
+            CloudRecordMapper.recordName(for: event)
+        case let mark as StoredLeapMark where mark.ckSystemFields != nil:
+            CloudRecordMapper.recordName(leapMarkBaby: mark.babyId, leapNumber: mark.leapNumber)
+        default: nil
+        }
+    }
+
+    /// Hands what changed while sync wasn't active (`localChanged`) to the engines. It stays in the queue
+    /// until iCloud has it: an engine forgets what it holds when the account changes.
+    private func enqueueWaiting() {
+        enqueue(waitingModels())
+    }
+
+    /// The models in the queue, babies before their logs. Drops names that no longer lead anywhere: what
+    /// was purged, and everything in a deleted household, which goes with its zone.
+    @discardableResult
+    private func waitingModels() -> [any PersistentModel] {
+        let names = SharedStorage.pendingSync(defaults: store.defaults)
+        guard !names.isEmpty else { return [] }
+        let wanted = Set(names)
+        let context = store.context
+        var models: [any PersistentModel] = []
+        do {
+            let households = try context.fetch(FetchDescriptor<StoredHousehold>())
+            models += households.filter { wanted.contains(CloudRecordMapper.recordName(household: $0.id)) }
+            let live = Set(households.filter { $0.deletedAt == nil }.map(\.id))
+            let babies = try context.fetch(FetchDescriptor<StoredBaby>()).filter { live.contains($0.householdId) }
+            models += babies.filter { wanted.contains(CloudRecordMapper.recordName(baby: $0.id)) }
+            let babyIds = Set(babies.map(\.id))
+            models += try context.fetch(FetchDescriptor<StoredLeapMark>()).filter {
+                babyIds.contains($0.babyId)
+                    && wanted.contains(
+                        CloudRecordMapper.recordName(leapMarkBaby: $0.babyId, leapNumber: $0.leapNumber))
+            }
+            let events = try CloudRecordMapper.EventLookup(recordNames: names, context: context)
+            models += names.compactMap { events[$0] }.filter { babyIds.contains($0.babyId) }
+        } catch {
+            Self.log.error("Reading waiting changes failed: \(error.localizedDescription, privacy: .public)")
+            return []
+        }
+        SharedStorage.setPendingSync(models.compactMap(Self.uploadedRecordName), defaults: store.defaults)
+        return models
+    }
+
+    /// iCloud has these, or never will. While inactive a name stays: its model may have changed again
+    /// after the send began.
+    private func stopWaiting(for recordNames: [String]) {
+        let names = SharedStorage.pendingSync(defaults: store.defaults)
+        guard isActive, !names.isEmpty else { return }
+        let done = Set(recordNames)
+        SharedStorage.setPendingSync(names.filter { !done.contains($0) }, defaults: store.defaults)
     }
 
     /// Everything never uploaded (data from before sync, or written while signed out).
@@ -332,9 +387,12 @@ final class CloudSyncManager: CloudSyncTransportDelegate {
 
     func didFetch(records: [CKRecord], deletions: [CKRecord.ID], scope: CloudScope) {
         let events = eventLookup(records.map(\.recordID) + deletions)
+        let waiting = Set(SharedStorage.pendingSync(defaults: store.defaults))
         for record in records {
+            let id = record.recordID
             reconcile(
-                server: record, scope: scope, localPending: transports[scope]?.isPending(record.recordID) ?? false,
+                server: record, scope: scope,
+                localPending: waiting.contains(id.recordName) || transports[scope]?.isPending(id) ?? false,
                 events: events)
         }
         for id in deletions { deleteLocal(id, events: events) }
@@ -400,8 +458,20 @@ final class CloudSyncManager: CloudSyncTransportDelegate {
         }
         if !saved.isEmpty { isUnreachable = false }
         save()
+        stopWaiting(
+            for: saved.map(\.recordID.recordName)
+                + failed.map(\.record.recordID).filter { transports[scope]?.isPending($0) != true }.map(\.recordName))
         pendingChangesChanged()
         if merged { noteRemoteChange() }
+    }
+
+    func didSend(deletedZones: [CKRecordZone.ID], scope: CloudScope) {
+        let zones = Set(deletedZones.map(\.zoneName))
+        let households = (try? store.context.fetch(FetchDescriptor<StoredHousehold>())) ?? []
+        stopWaiting(
+            for: households.filter { $0.zoneScope == scope.rawValue && zones.contains($0.zoneName) }
+                .map { CloudRecordMapper.recordName(household: $0.id) })
+        pendingChangesChanged()
     }
 
     func didDeleteZone(_ zoneID: CKRecordZone.ID, scope: CloudScope) {
@@ -409,7 +479,13 @@ final class CloudSyncManager: CloudSyncTransportDelegate {
     }
 
     func accountChanged() async {
+        let wasActive = isActive
         await refreshAccountStatus()
+        if wasActive && isActive {
+            // `resume` saw the account first, and the engine has just forgotten what it was handed then.
+            enqueueUnsynced()
+            enqueueWaiting()
+        }
     }
 
     func willFetchChanges(scope: CloudScope) { activeFetches.insert(scope) }
@@ -459,6 +535,8 @@ final class CloudSyncManager: CloudSyncTransportDelegate {
     private func reconcile(
         server: CKRecord, scope: CloudScope, localPending: Bool, events: CloudRecordMapper.EventLookup?
     ) {
+        // The zone's delete is on its way; the other caregiver's change must not bring the household back.
+        if scope == .private, isDeletedHousehold(server.recordID) { return }
         guard localPending, let local = recordToSave(server.recordID, events: events) else {
             apply(server, scope: scope, events: events)
             return
@@ -594,9 +672,19 @@ final class CloudSyncManager: CloudSyncTransportDelegate {
         }
         if store.selectedHouseholdId == id { store.selectedHouseholdId = nil }
         save()
+        waitingModels()
     }
 
     // MARK: Lookup
+
+    private func isDeletedHousehold(_ id: CKRecord.ID) -> Bool {
+        guard let householdId = CloudRecordMapper.uuid(fromRecordName: id.recordName, prefix: "household-") else {
+            return false
+        }
+        return ((try? store.context.fetch(FetchDescriptor<StoredHousehold>())) ?? []).contains {
+            $0.id == householdId && $0.deletedAt != nil
+        }
+    }
 
     private func location(householdId: UUID) -> (CloudScope, CKRecordZone.ID)? {
         guard
