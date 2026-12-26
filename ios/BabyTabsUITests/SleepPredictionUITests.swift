@@ -15,9 +15,8 @@ final class SleepPredictionUITests: LocalUITestCase {
         XCTAssertLessThanOrEqual(line.frame.maxY, list.frame.minY, "R5: card \(line.frame) list \(list.frame)")
         let development = app.descendants(matching: .any)["developmentCard"]
         XCTAssertTrue(development.waitForExistence(timeout: 10), "C2: no Development line")
-        let timeline = app.descendants(matching: .any)["timeline"]
-        XCTAssertGreaterThanOrEqual(
-            development.frame.minY, timeline.frame.maxY, "C2: Development isn't below the timeline")
+        XCTAssertLessThanOrEqual(
+            development.frame.maxY, line.frame.minY, "C2: Development isn't above the Sleep card")
         XCTAssertFalse(app.descendants(matching: .any)["status-sleep"].exists, "C1: Today still has a Sleep row")
 
         // C3: holding the track shows its bubble and opens nothing; a quick tap on the card does.
