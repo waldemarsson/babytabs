@@ -27,38 +27,37 @@ struct SleepPlanBlocksCacheTests {
         return (env, baby, store)
     }
 
-    @Test("repeated redraws in the same minute reuse the strip, and it matches SleepDayMap")
+    @Test("repeated redraws in the same minute reuse the strip, and it matches SleepPlanStrip")
     func reusesWithinAMinute() async throws {
         let now = SleepFixture.at(today, "09:30")
         let (_, _, store) = try await started(now: now)
         let plan = try #require(store.sleepPrediction)
-        let first = store.sleepPlanBlocks(plan, now: now, zone: zone)
+        let first = store.sleepPlanStrip(plan, now: now, zone: zone)
         #expect(
             first
-                == SleepDayMap.blocks(
-                    sleeps: store.predictionSleeps, prediction: plan, now: now, nightWindow: store.nightWindow,
+                == SleepPlanStrip(
+                    sleeps: store.predictionSleeps, day: store.currentDay, prediction: plan, now: now,
+                    nightWindow: store.nightWindow,
                     zone: zone))
-        #expect(first.contains { !$0.predicted }, "last night's sleep is on the strip")
+        #expect(first.blocks.contains { !$0.predicted }, "last night's sleep is on the strip")
         for second in [0, 10, 59] {
-            #expect(store.sleepPlanBlocks(plan, now: now.addingTimeInterval(Double(second)), zone: zone) == first)
+            #expect(store.sleepPlanStrip(plan, now: now.addingTimeInterval(Double(second)), zone: zone) == first)
         }
-        #expect(store.sleepPlanBlocksComputations == 1)
+        #expect(store.sleepPlanStripComputations == 1)
     }
 
-    @Test("Compare: two plans build twice on the first render and never again in that minute")
-    func compareDoesNotThrash() async throws {
+    @Test("Auto's count while another number is picked: predicted once per prediction, not per redraw")
+    func autoCountIsPredictedOnce() async throws {
         let now = SleepFixture.at(today, "09:30")
         let (_, _, store) = try await started(now: now)
-        let plan = try #require(store.sleepPrediction)
-        let alternative = try #require(store.previewPlan(.init(napCount: 2)))
-        #expect(alternative != plan)
-        // One body: day card + primary row + alternative row.
-        for _ in 0..<3 {
-            _ = store.sleepPlanBlocks(plan, now: now, zone: zone)
-            _ = store.sleepPlanBlocks(plan, now: now, zone: zone)
-            _ = store.sleepPlanBlocks(alternative, now: now, zone: zone)
-        }
-        #expect(store.sleepPlanBlocksComputations == 2)
+        // On Auto the plan itself has the count.
+        #expect(store.autoNapCount == 3 && store.autoNapCountComputations == 0)
+        await store.setPlanOverrides(.init(napCount: 2))
+        #expect(store.sleepPrediction?.plannedNapsToday == 2)
+        for _ in 0..<3 { #expect(store.autoNapCount == 3) }
+        #expect(store.autoNapCountComputations == 1)
+        await store.setPlanOverrides(.init(napCount: 4))
+        #expect(store.autoNapCount == 3 && store.autoNapCountComputations == 2)
     }
 
     @Test("the minute, the zone, the sleeps, the prediction and the night window each rebuild the strip")
@@ -66,27 +65,28 @@ struct SleepPlanBlocksCacheTests {
         let now = SleepFixture.at(today, "09:30")
         let (env, baby, store) = try await started(now: now)
         let plan = try #require(store.sleepPrediction)
-        _ = store.sleepPlanBlocks(plan, now: now, zone: zone)
-        #expect(store.sleepPlanBlocksComputations == 1)
+        _ = store.sleepPlanStrip(plan, now: now, zone: zone)
+        #expect(store.sleepPlanStripComputations == 1)
 
         // The next clock minute.
-        _ = store.sleepPlanBlocks(plan, now: now.addingTimeInterval(60), zone: zone)
-        #expect(store.sleepPlanBlocksComputations == 2)
+        _ = store.sleepPlanStrip(plan, now: now.addingTimeInterval(60), zone: zone)
+        #expect(store.sleepPlanStripComputations == 2)
 
         // "Follow device timezone" switches the zone.
         let tokyo = TimeZone(secondsFromGMT: 9 * 3600)!
-        _ = store.sleepPlanBlocks(plan, now: now.addingTimeInterval(60), zone: tokyo)
-        #expect(store.sleepPlanBlocksComputations == 3)
+        _ = store.sleepPlanStrip(plan, now: now.addingTimeInterval(60), zone: tokyo)
+        #expect(store.sleepPlanStripComputations == 3)
 
         // A different prediction (a plan override) for the same minute.
-        let alternative = try #require(store.previewPlan(.init(napCount: 2)))
-        _ = store.sleepPlanBlocks(alternative, now: now.addingTimeInterval(60), zone: tokyo)
-        #expect(store.sleepPlanBlocksComputations == 4)
+        var alternative = plan
+        alternative.plannedNapsToday = 2
+        _ = store.sleepPlanStrip(alternative, now: now.addingTimeInterval(60), zone: tokyo)
+        #expect(store.sleepPlanStripComputations == 4)
 
         // The sleeps are re-read (a refresh replaces `predictionSleeps`), even with the same plan.
         await store.refresh()
-        _ = store.sleepPlanBlocks(plan, now: now.addingTimeInterval(60), zone: tokyo)
-        #expect(store.sleepPlanBlocksComputations == 5)
+        _ = store.sleepPlanStrip(plan, now: now.addingTimeInterval(60), zone: tokyo)
+        #expect(store.sleepPlanStripComputations == 5)
 
         // The baby's night window changes.
         let window = try #require(NightWindow(startMinute: 19 * 60, endMinute: 8 * 60))
@@ -97,9 +97,9 @@ struct SleepPlanBlocksCacheTests {
                 nightWindow: window))
         await store.refresh()
         let windowed = try #require(store.sleepPrediction)
-        let before = store.sleepPlanBlocksComputations
-        _ = store.sleepPlanBlocks(windowed, now: now.addingTimeInterval(60), zone: tokyo)
-        #expect(store.sleepPlanBlocksComputations == before + 1)
+        let before = store.sleepPlanStripComputations
+        _ = store.sleepPlanStrip(windowed, now: now.addingTimeInterval(60), zone: tokyo)
+        #expect(store.sleepPlanStripComputations == before + 1)
         #expect(store.nightWindow == window)
     }
 }

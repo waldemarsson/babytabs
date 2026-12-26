@@ -108,8 +108,8 @@ struct BabyDaySurfacesTests {
         // The Sleep plan.
         let model = try env.model()
         let totals = TodayRules.buildDailyTotals(model.events, now: at("12:00"))
-        let plan = try #require(en.sleepPlanDay(DaySleep(day: model.day, totals: totals)))
-        #expect(plan.label == "Since bedtime" && plan.split == "10h\u{00A0}26m night · 1 nap 1h\u{00A0}15m")
+        let plan = en.sleepPlanStats(DaySleep(day: model.day, totals: totals)).map { "\($0.label) \($0.value)" }
+        #expect(try plan == env.card(en))
 
         // The medium widget.
         #expect(try widgetLine(env, "en") == "Since bedtime 11h 41m")
@@ -126,12 +126,13 @@ struct BabyDaySurfacesTests {
             }
             return stats
         }
-        let detail = "Nov 20 · 11h 41m · 10h\u{00A0}26m night · 1 nap 1h\u{00A0}15m"
+        let split = "10h\u{00A0}26m night · 1 nap 1h\u{00A0}15m"
+        let detail = "Nov 20 · 11h 41m · \(split)"
         let stats = try await trends()
         let bar = try #require(stats.days.last)
         #expect(bar.date == "2026-11-20" && bar.nightMinutes == 626 && bar.totalMinutes == 701)
         #expect(en.patternDayDetail(bar) == detail)
-        #expect(en.sinceBedtime(stats) == "Since bedtime: \(plan.split)")
+        #expect(en.sinceBedtime(stats) == "Since bedtime: \(split)")
 
         // The same day opened the day after.
         env.clock.set(at("12:00", "2026-11-21"))
@@ -143,7 +144,7 @@ struct BabyDaySurfacesTests {
                 try env.model(), preferences: env.today.preferences, isToday: false, now: at("12:00", "2026-11-21"),
                 nightWindow: .default
             ).first { $0.kind == .sleep })
-        #expect(row.total == TileStatus(value: "11h 41m", meta: plan.split))
+        #expect(row.total == TileStatus(value: "11h 41m", meta: split))
         let later = try #require(try await trends().days.first { $0.date == "2026-11-20" })
         #expect(en.patternDayDetail(later) == detail)
     }

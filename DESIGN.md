@@ -9,7 +9,7 @@ Visual direction "D" (B′ × C′) won the mockup exploration in `Mockups/` (se
 - **iPhone only**: `TARGETED_DEVICE_FAMILY = 1` on every target. Portrait plus both landscape orientations on iPhone (`INFOPLIST_KEY_UISupportedInterfaceOrientations_iPhone`).
 - **Dark only**: `INFOPLIST_KEY_UIUserInterfaceStyle = Dark` and `.preferredColorScheme(.dark)` (`BabyTabs/BabyTabsApp.swift:81`). There is no light palette (`Theme.swift:3`).
 - **Night theme**: Ultra-Dim Night Mode (black, amber text), on now or on a schedule, per iPhone (`Theme/Palette.swift`). The schedule follows the selected baby's night window unless the iPhone sets its own times (SWF-114).
-- **Languages**: `en` is the catalog source, and `en` and `sv` each have 755 keys (`BabyTabs/Localizable.xcstrings`). **Swedish is the default** until the user picks (`Core/LanguageSetting.swift`, `defaultCode = "sv"`). The language is picked in onboarding and under Settings › Account and applies at once through `\.locale`.
+- **Languages**: `en` is the catalog source, and `en` and `sv` each have 752 keys (`BabyTabs/Localizable.xcstrings`). **Swedish is the default** until the user picks (`Core/LanguageSetting.swift`, `defaultCode = "sv"`). The language is picked in onboarding and under Settings › Account and applies at once through `\.locale`.
 - **Time**: days and clock times are in `Europe/Stockholm` unless *Follow device timezone* is on (`docs/architecture.md` §3). Always 24-hour, whatever the iPhone's region or 12/24-hour setting; every time picker gets that from `.appTimePicker()`.
 - **Widget extension** (`BabyTabsWidgets/SleepLiveActivityWidget.swift`): only the sleep Live Activity, on the Lock Screen, in the Dynamic Island and in the Watch Smart Stack (`.small`). No Home Screen widgets.
 
@@ -96,7 +96,7 @@ Every `Text` in `Screens/` takes its font from a token, adding `.weight(…)` wh
 | `.deleteConfirmation()` | `Screens/EditEventViews.swift` | "Delete this event?" alert |
 | `SegmentEditor` | `Screens/SegmentEditorView.swift` | Summary and one row per side ("Left 12:29–12:39 10 min"). Tap a row to edit side, start and end, swipe to remove it, "Add a side"; live validation. The copy says *side*, never *segment* |
 | `BreastStartButtons` | `Screens/BreastfeedViews.swift` | Suggested side first and filled, with the reason under it ("Last was left"), then the other side. Same place and height while the suggestion loads |
-| `DayStrip` | `Screens/SleepPlanViews.swift` | 24 h strip: logged sleep solid, predictions dashed, a now cursor |
+| `DayStrip` | `Screens/SleepPlanViews.swift` | The baby's day from the whole hour its night began, 24 h or until the coming bedtime: logged sleep solid, expected dashed, a now line, the night labelled when it fits, a clock time every 6 h |
 | `SoundsCard` | `Screens/SoundsViews.swift` | Room's sounds: status, speaker, play/pause, sound, timer, volume, stop with sleep. Off, saying why, on the baby station |
 | `SoundsRow` / `SoundPlayButton` | `Screens/SoundsViews.swift` | Compact sound row (opens Room) and round play/pause in the sleep tint |
 | `MonitorBanner` / `MonitorRow` | `Screens/MonitorComponents.swift` | Baby monitor status on Today (absent when nothing runs) / the same in the running-sleep drawer, and in Room while it runs; both open the monitor |
@@ -143,6 +143,7 @@ Today (scroll; QuickActionBar with Room pinned to the bottom safe area)
 │                   Import backup, Delete or Leave household (alerts)
 ├─ MonitorBanner (only while monitoring) ─ sheet: RoomSheet at the parent station, or BabyStationView on the baby station
 ├─ SleepCard ─ tap ────────────────────── sheet (.large): SleepPlanSheet | no prediction: RunningSleepView while asleep, else nothing
+│                                         Why these times? → push in the sheet: SleepPlanWhyView
 │                                         first day: link → PastSleepView
 ├─ StatusList (read only)
 ├─ DaySwitcher ‹ › + TimelineList ─ tap ─ sheet: EditEventSheet (bottle and diaper: Time first); long-press → Delete; running row → drawer

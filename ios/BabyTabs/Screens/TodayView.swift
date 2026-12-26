@@ -128,18 +128,12 @@ struct TodayView: View {
         }
         .sheet(isPresented: $showingSleepPlan) {
             if let prediction = store.sleepPrediction {
-                ScrollView {
-                    SleepPlanSheet(
-                        prediction: prediction, format: format, store: store, now: now, daySleep: daySleep,
-                        leapNote: SleepPlanLeapNote(store.developmentCard(today: AppTimeZone.appDateString(at: now)))
-                    ) {
-                        showingSleepPlan = false
-                    }
-                    .padding(.horizontal, Theme.Spacing.screenHorizontal)
-                    .padding(.top, 28)
-                    .padding(.bottom, 12)
+                SleepPlanSheet(
+                    prediction: prediction, format: format, store: store, now: now, daySleep: daySleep,
+                    leapNote: SleepPlanLeapNote(store.developmentCard(today: AppTimeZone.appDateString(at: now)))
+                ) {
+                    showingSleepPlan = false
                 }
-                // Taller than the screen with the day card and controls (SWF-72): it scrolls.
                 .presentationDetents([.large])
                 .presentationDragIndicator(.visible)
                 .presentationBackground(palette.bg)
@@ -232,11 +226,11 @@ struct TodayView: View {
         // Today shows minutes, not seconds: re-render on each wall-clock minute (palette, the
         // day) and just after the prediction's window passes (SWF-71). Only while in front:
         // white noise keeps the app running all night in the background (SWF-113).
-        .task(id: "\(scenePhase == .active)-\(store.sleepPrediction?.recomputeAt?.timeIntervalSince1970 ?? 0)") {
+        .task(id: "\(scenePhase == .active)-\(store.sleepPrediction?.refreshAt?.timeIntervalSince1970 ?? 0)") {
             guard scenePhase == .active, !AppClock.isUITest else { return }
             while true {
                 let next = ActiveClockSchedule.nextTodayTick(
-                    after: AppClock.now(), recomputeAt: store.sleepPrediction?.recomputeAt)
+                    after: AppClock.now(), recomputeAt: store.sleepPrediction?.refreshAt)
                 do { try await Task.sleep(for: .seconds(next.timeIntervalSince(AppClock.now()))) } catch { return }
                 now = AppClock.now()
                 await store.recomputePredictionIfDue()
@@ -489,7 +483,8 @@ struct TodayView: View {
         return DaySleep(
             day: model.day,
             totals: TodayRules.buildDailyTotals(
-                model.events, now: now, predicted: store.sleepPrediction?.state, nightWindow: store.nightWindow))
+                model.events, now: now, predicted: store.sleepPrediction?.state, nightWindow: store.nightWindow),
+            asleepSince: model.runningSleepStartedAt)
     }
 
     @ViewBuilder

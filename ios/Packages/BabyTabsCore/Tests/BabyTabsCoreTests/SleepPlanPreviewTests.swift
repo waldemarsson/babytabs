@@ -22,163 +22,277 @@ private func m(_ hhmm: String) -> Int {
 
 private let history = F.regularDays(before: today, count: 21)
 
-@Suite struct SleepDayMapTests {
-    @Test("awake: last night from 00:00, today's naps solid, predictions dashed")
-    func awake() throws {
-        let sleeps = history + [F.sleep(today, "09:00", "10:15"), F.sleep(today, "12:45", "14:00")]
-        let now = F.at(today, "14:30")
+private func strip(_ sleeps: [SleepInterval], at now: Date, _ prediction: SleepPrediction? = nil) -> SleepPlanStrip {
+    let day = BabyDays(sleeps: sleeps, now: now, predicted: prediction?.state, zone: zone).current
+    return SleepPlanStrip(sleeps: sleeps, day: day, prediction: prediction, now: now, zone: zone)
+}
+
+/// A prediction that only expects `bedtime` (and `wake`).
+private func plan(_ state: SleepPredictionState, bedtime: Date? = nil, wake: Date? = nil, now: Date) -> SleepPrediction
+{
+    let window = { (at: Date) in PredictedTimeWindow(windowStart: at, pointEstimate: at, windowEnd: at) }
+    return SleepPrediction(
+        state: state, confidence: .high, sampleDays: 21, adjustmentReasons: [], expectedWake: wake.map(window),
+        remainingNaps: [], projectedBedtime: bedtime.map(window), generatedAt: now)
+}
+
+/// SWF-180: the strip from evening to evening. Block minutes count from the strip's start.
+@Suite struct SleepPlanStripTests {
+    private let yesterday = "2026-11-19"
+
+    @Test("the example: from 19:00 on to the hour after bedtime, one night, dashed naps and bedtime")
+    func example() throws {
+        let sleeps = history + [F.sleep(today, "09:00", "10:15")]
+        let now = F.at(today, "12:00")
         let p = predict(sleeps, at: now)
-        let blocks = SleepDayMap.blocks(sleeps: sleeps, prediction: p, now: now, zone: zone)
-        let logged = blocks.filter { !$0.predicted }
+        let s = strip(sleeps, at: now, p)
+        #expect(s.startMinute == m("19:00"))
+        // Bedtime around 19:30: the strip runs on to 20:00.
+        #expect(s.length == 25 * 60)
+        #expect(s.now == 17 * 60)
+        #expect(s.labels.map(\.clock) == [m("19:00"), m("01:00"), m("07:00"), m("13:00"), m("19:00")])
+        #expect(s.labels.map(\.minute) == [0, 360, 720, 1080, 1440])
         #expect(
-            logged == [
-                DayBlock(startMinute: 0, endMinute: m("06:30"), kind: .night, predicted: false),
-                DayBlock(startMinute: m("09:00"), endMinute: m("10:15"), kind: .nap, predicted: false),
-                DayBlock(startMinute: m("12:45"), endMinute: m("14:00"), kind: .nap, predicted: false),
+            s.blocks.filter { !$0.predicted } == [
+                DayBlock(startMinute: 30, endMinute: 11 * 60 + 30, kind: .night, predicted: false),
+                DayBlock(startMinute: 14 * 60, endMinute: 15 * 60 + 15, kind: .nap, predicted: false),
             ])
-        let predicted = blocks.filter(\.predicted)
-        let next = try #require(p.nextNap)
-        #expect(predicted.first?.startMinute == SleepDayMap.minute(next.pointEstimate, now: now, zone: zone))
-        #expect(predicted.first?.kind == .nap)
-        #expect(predicted.last?.kind == .night)
-        #expect(predicted.last?.endMinute == 1440)
-        #expect(blocks.map(\.startMinute) == blocks.map(\.startMinute).sorted())
+        #expect(s.nightLabelIndex == 0)
+        let naps = [try #require(p.nextNap)] + p.remainingNaps
+        let expected = s.blocks.filter(\.predicted)
+        #expect(expected.map(\.kind) == naps.map { _ in .nap } + [.night])
+        for (block, nap) in zip(expected, naps) {
+            #expect(block.startMinute == Int(nap.pointEstimate.timeIntervalSince(F.at(yesterday, "19:00")) / 60))
+            #expect(block.endMinute - block.startMinute == nap.usualMinutes)
+        }
+        #expect(expected.last?.endMinute == s.length)
     }
 
-    @Test("asleep: the running nap is solid to now, its expected wake dashed")
-    func asleep() throws {
+    @Test("24 hours when neither now nor bedtime is later")
+    func aDay() {
+        let now = F.at(today, "12:00")
+        let s = strip(history, at: now, plan(.awake, bedtime: F.at(today, "18:40"), now: now))
+        #expect(s.length == 1440)
+        #expect(s.blocks.last == DayBlock(startMinute: 1420, endMinute: 1440, kind: .night, predicted: true))
+        // On the hour, the strip still leaves room to see it.
+        #expect(strip(history, at: now, plan(.awake, bedtime: F.at(today, "19:00"), now: now)).length == 1500)
+    }
+
+    @Test("a night with wakings is a block a piece, and only the widest is labelled")
+    func splitNight() {
+        let sleeps = [
+            SleepInterval(start: F.at(yesterday, "19:30"), end: F.at(today, "00:30")),
+            SleepInterval(start: F.at(today, "00:50"), end: F.at(today, "03:10")),
+            SleepInterval(start: F.at(today, "03:30"), end: F.at(today, "06:30")),
+        ]
+        let s = strip(sleeps, at: F.at(today, "08:00"))
+        #expect(s.blocks.map(\.startMinute) == [30, 350, 510])
+        #expect(s.blocks.map(\.endMinute) == [330, 490, 690])
+        #expect(s.blocks.allSatisfy { $0.kind == .night && !$0.predicted })
+        #expect(s.nightLabelIndex == 0)
+    }
+
+    @Test("no night logged: the strip starts with the night window, and nothing is labelled")
+    func unloggedNight() {
+        let sleeps = F.regularDays(before: yesterday, count: 5) + [F.sleep(today, "09:00", "10:15")]
+        let s = strip(sleeps, at: F.at(today, "12:00"))
+        #expect(s.startMinute == m("22:00") && s.length == 1440)
+        #expect(s.blocks == [DayBlock(startMinute: 660, endMinute: 735, kind: .nap, predicted: false)])
+        #expect(s.nightLabelIndex == nil)
+    }
+
+    @Test("a bedtime at 00:40, expected and logged")
+    func lateBedtime() {
+        let now = F.at(today, "23:30")
+        let expected = strip(history, at: now, plan(.awake, bedtime: F.at(today, "24:40"), now: now))
+        #expect(expected.startMinute == m("19:00") && expected.length == 30 * 60)
+        #expect(expected.labels.last?.clock == m("01:00"))
+        #expect(expected.blocks.last == DayBlock(startMinute: 1780, endMinute: 1800, kind: .night, predicted: true))
+
+        let logged = strip([F.sleep(today, "00:40", "07:00")], at: F.at(today, "10:00"))
+        #expect(logged.startMinute == 0 && logged.length == 1440)
+        #expect(logged.blocks == [DayBlock(startMinute: 40, endMinute: 420, kind: .night, predicted: false)])
+    }
+
+    @Test("still up at 22:30: the day that began last evening runs on to 23:00")
+    func stillUp() {
+        let sleeps = history + F.typicalNaps.map { F.sleep(today, $0.0, $0.1) }
+        let now = F.at(today, "22:30")
+        let s = strip(sleeps, at: now, predict(sleeps, at: now))
+        #expect(s.startMinute == m("19:00") && s.length == 28 * 60 && s.now == 27 * 60 + 30)
+        #expect(s.blocks.count == 4 && s.blocks.allSatisfy { !$0.predicted })
+    }
+
+    @Test("03:00 in the night, asleep or awake: solid to now or to the waking, dashed to the morning wake")
+    func inTheNight() {
+        let now = F.at(today, "03:00")
+        let before = F.regularDays(before: yesterday, count: 14)
+        let wake = F.at(today, "06:30")
+        let dashed = DayBlock(startMinute: 480, endMinute: 690, kind: .night, predicted: true)
+        let asleep = strip(
+            before + [SleepInterval(start: F.at(yesterday, "19:30"), end: nil)], at: now,
+            plan(.nightSleep, wake: wake, now: now))
+        #expect(asleep.blocks == [DayBlock(startMinute: 30, endMinute: 480, kind: .night, predicted: false), dashed])
+        let awake = strip(
+            before + [SleepInterval(start: F.at(yesterday, "19:30"), end: F.at(today, "02:00"))], at: now,
+            plan(.awake, wake: wake, now: now))
+        #expect(awake.blocks == [DayBlock(startMinute: 30, endMinute: 420, kind: .night, predicted: false), dashed])
+        #expect(asleep.length == 1440 && awake.length == 1440)
+    }
+
+    @Test("a running nap: solid up to now, dashed to the expected wake")
+    func runningNap() throws {
         let sleeps = history + [F.sleep(today, "09:00", nil)]
         let now = F.at(today, "09:40")
         let p = predict(sleeps, at: now)
-        let blocks = SleepDayMap.blocks(sleeps: sleeps, prediction: p, now: now, zone: zone)
-        #expect(blocks.contains(DayBlock(startMinute: m("09:00"), endMinute: m("09:40"), kind: .nap, predicted: false)))
-        let wake = try #require(p.expectedWake)
+        let wake = try #require(p.expectedWake).pointEstimate
+        let s = strip(sleeps, at: now, p)
+        #expect(s.blocks[1] == DayBlock(startMinute: 840, endMinute: 880, kind: .nap, predicted: false))
         #expect(
-            blocks.contains(
-                DayBlock(
-                    startMinute: m("09:40"), endMinute: SleepDayMap.minute(wake.pointEstimate, now: now, zone: zone),
-                    kind: .nap, predicted: true)))
+            s.blocks[2]
+                == DayBlock(
+                    startMinute: 880, endMinute: 880 + Int(wake.timeIntervalSince(now) / 60), kind: .nap,
+                    predicted: true))
     }
 
-    @Test("a night crossing midnight and one marked night show in the night colour")
-    func nights() {
-        let yesterday = try! AppTimeZone.addDays(-1, to: today)
+    @Test("a time change moves nothing", arguments: ["2026-03-29", "2026-10-25"])
+    func timeChange(day: String) throws {
+        let before = try AppTimeZone.addDays(-1, to: day)
         let sleeps = [
-            SleepInterval(start: F.at(yesterday, "19:30"), end: F.at(today, "06:30")),
-            SleepInterval(start: F.at(today, "17:00"), end: F.at(today, "17:30"), kind: .night),
+            SleepInterval(start: F.at(before, "19:30"), end: F.at(day, "06:30")), F.sleep(day, "09:00", "10:15"),
         ]
-        let now = F.at(today, "18:00")
-        let blocks = SleepDayMap.blocks(sleeps: sleeps, prediction: nil, now: now, zone: zone)
+        let now = F.at(day, "12:00")
+        let s = strip(sleeps, at: now, plan(.awake, bedtime: F.at(day, "19:35"), now: now))
+        #expect(s.startMinute == m("19:00") && s.length == 1500 && s.now == 1020)
         #expect(
-            blocks == [
-                DayBlock(startMinute: 0, endMinute: m("06:30"), kind: .night, predicted: false),
-                DayBlock(startMinute: m("17:00"), endMinute: m("17:30"), kind: .night, predicted: false),
+            s.blocks == [
+                DayBlock(startMinute: 30, endMinute: 690, kind: .night, predicted: false),
+                DayBlock(startMinute: 840, endMinute: 915, kind: .nap, predicted: false),
+                DayBlock(startMinute: 1475, endMinute: 1500, kind: .night, predicted: true),
             ])
     }
 
-    @Test("no sleeps today: only what's predicted")
-    func noSleepsToday() {
-        let sleeps = F.regularDays(before: try! AppTimeZone.addDays(-1, to: today), count: 5)
-        let now = F.at(today, "10:00")
-        #expect(SleepDayMap.blocks(sleeps: sleeps, prediction: nil, now: now, zone: zone).isEmpty)
-    }
-
-    @Test("noSleepSince: logged sleeps and whatever is still ahead")
-    func noSleepSince() {
-        let sleeps = history + [F.sleep(today, "09:00", "10:15")]
-        let now = F.at(today, "17:45")
-        let p = predict(sleeps, at: now)
-        #expect(p.noSleepSince != nil)
-        let blocks = SleepDayMap.blocks(sleeps: sleeps, prediction: p, now: now, zone: zone)
-        #expect(blocks.filter(\.predicted).allSatisfy { $0.endMinute > m("17:45") })
-        #expect(blocks.filter { !$0.predicted }.count == 2)
-    }
-
-    @Test("a DST day still spans the clock 00:00–24:00", arguments: ["2026-03-29", "2026-10-25"])
-    func dst(day: String) {
-        let sleeps = [SleepInterval(start: F.at(day, "13:00"), end: F.at(day, "14:00"))]
-        let blocks = SleepDayMap.blocks(sleeps: sleeps, prediction: nil, now: F.at(day, "15:00"), zone: zone)
-        #expect(blocks == [DayBlock(startMinute: m("13:00"), endMinute: m("14:00"), kind: .nap, predicted: false)])
-    }
-
-    @Test("only sleeps overlapping today up to now: edges excluded, sub-minute kept as zero width")
-    func todayOnly() throws {
-        let (dayStart, _) = try AppTimeZone.dayRange(today, in: zone)
-        let yesterday = try AppTimeZone.addDays(-1, to: today)
+    @Test("only the day's own sleeps: not the nap before bedtime, nor one that starts after now")
+    func ownSleeps() {
         let sleeps = [
-            SleepInterval(start: F.at(yesterday, "20:00"), end: dayStart),  // ends exactly at 00:00
+            F.sleep(yesterday, "19:00", "19:20"),
+            SleepInterval(start: F.at(yesterday, "19:30"), end: F.at(today, "06:30")),
             SleepInterval(start: F.at(today, "09:00"), end: F.at(today, "09:00").addingTimeInterval(20)),
-            SleepInterval(start: F.at(today, "11:00"), end: F.at(today, "11:30")),  // starts after now
+            F.sleep(today, "11:00", "11:30"),
         ]
-        let blocks = SleepDayMap.blocks(sleeps: sleeps, prediction: nil, now: F.at(today, "10:00"), zone: zone)
-        #expect(blocks == [DayBlock(startMinute: m("09:00"), endMinute: m("09:00"), kind: .nap, predicted: false)])
-    }
-
-    @Test("a sleep running past midnight is clamped to 24:00 and tomorrow's is left out")
-    func endOfDay() throws {
-        let (_, dayEnd) = try AppTimeZone.dayRange(today, in: zone)
-        let tomorrow = try AppTimeZone.addDays(1, to: today)
-        let sleeps = [
-            SleepInterval(start: F.at(today, "23:00"), end: F.at(tomorrow, "01:00")),
-            SleepInterval(start: dayEnd, end: F.at(tomorrow, "02:00")),  // starts exactly at tomorrow
-        ]
-        let now = F.at(tomorrow, "03:00")
-        // `now` is tomorrow: the strip is tomorrow's, so only the overnight part after 00:00 shows.
-        let blocks = SleepDayMap.blocks(sleeps: sleeps, prediction: nil, now: now, zone: zone)
-        #expect(blocks.map(\.startMinute) == [0, 0])
-        #expect(blocks.map(\.endMinute).sorted() == [m("01:00"), m("02:00")])
-        let todays = SleepDayMap.blocks(sleeps: sleeps, prediction: nil, now: F.at(today, "23:59"), zone: zone)
-        #expect(todays == [DayBlock(startMinute: m("23:00"), endMinute: m("23:59"), kind: .night, predicted: false)])
+        // A sleep under a minute keeps a zero-width block (drawn 3 pt wide).
+        #expect(strip(sleeps, at: F.at(today, "10:00")).blocks.map(\.startMinute) == [30, 840])
     }
 }
 
-@Suite struct SleepPlanCompareTests {
-    @Test("auto with A naps compares A − 1; a fixed count compares auto, keeping the bedtime hint")
-    func alternatives() {
-        let now = F.at(today, "07:00")
-        let auto = predict(history, at: now)
-        #expect(auto.plannedNapsToday == 3)
-        #expect(SleepPlanCompare.alternative(to: .auto, prediction: auto) == .init(napCount: 2))
-        let hinted = SleepPlanOverrides(napCount: 2, bedtimeMinute: 19 * 60)
-        #expect(
-            SleepPlanCompare.alternative(to: hinted, prediction: predict(history, at: now, hinted))
-                == .init(bedtimeMinute: 19 * 60))
+/// SWF-180: predicted times on 5-minute marks.
+@Suite struct SleepPredictionRoundingTests {
+    private func at(_ clock: String, _ seconds: Double = 0) -> Date { F.at(today, clock).addingTimeInterval(seconds) }
+
+    private func rounded(
+        nap: (String, String, String)? = nil, wake: (Date, Date, Date)? = nil, recomputeAt: Date? = nil, now: Date
+    ) -> SleepPrediction {
+        SleepPrediction(
+            state: wake == nil ? .awake : .asleep, confidence: .high, sampleDays: 21, adjustmentReasons: [],
+            nextNap: nap.map {
+                PredictedNap(
+                    windowStart: at($0.0), pointEstimate: at($0.1), windowEnd: at($0.2), durationMinMinutes: 33,
+                    durationMedianMinutes: 73, durationMaxMinutes: 81)
+            },
+            expectedWake: wake.map { PredictedTimeWindow(windowStart: $0.0, pointEstimate: $0.1, windowEnd: $0.2) },
+            remainingNaps: [], generatedAt: now, recomputeAt: recomputeAt
+        ).onFiveMinutes()
     }
 
-    @Test("no alternative when A − 1 is below the naps done or below 1")
-    func noAlternative() {
-        let sleeps =
-            history + [
-                F.sleep(today, "09:00", "10:15"), F.sleep(today, "12:45", "14:00"), F.sleep(today, "16:30", "17:00"),
+    @Test("to the nearest mark, and a nap's usual length too")
+    func nearest() throws {
+        let nap = try #require(rounded(nap: ("12:33", "12:42", "12:58"), now: at("12:00")).nextNap)
+        #expect(nap.windowStart == at("12:35") && nap.pointEstimate == at("12:40") && nap.windowEnd == at("13:00"))
+        #expect(nap.durationMedianMinutes == 73 && nap.usualMinutes == 75)
+    }
+
+    @Test("an open window stays open; before it opens, its rounded start holds until predicting again")
+    func openWindow() throws {
+        let window = ("12:33", "12:42", "12:58")
+        let before = rounded(nap: window, recomputeAt: at("13:58"), now: at("12:32"))
+        #expect(before.nextNap?.windowStart == at("12:35"))
+        #expect(before.recomputeAt == at("12:33"))
+        let open = rounded(nap: window, recomputeAt: at("13:58"), now: at("12:33", 1))
+        #expect(open.nextNap?.windowStart == at("12:30"))
+        #expect(open.recomputeAt == at("13:58"))
+        // Also once its nearest mark has passed: the start never moves back.
+        #expect(rounded(nap: window, now: at("12:50")).nextNap?.windowStart == at("12:30"))
+        // A start that rounds down needs no extra run.
+        #expect(
+            rounded(nap: ("12:32", "12:42", "12:58"), recomputeAt: at("13:58"), now: at("12:00")).recomputeAt
+                == at("13:58"))
+    }
+
+    @Test("the expected wake is never earlier than now, nor after its window's end")
+    func wakeAtNow() throws {
+        let now = at("13:56")
+        // The engine moves a passed start and wake to now.
+        let late = try #require(rounded(wake: (now, now, now), now: now).expectedWake)
+        #expect(late.windowStart == at("13:55") && late.pointEstimate == at("14:00") && late.windowEnd == at("14:00"))
+        // 13:57 is ahead, but its nearest mark has passed.
+        let soon = try #require(rounded(wake: (now, at("13:57"), at("14:11")), now: now).expectedWake)
+        #expect(soon.pointEstimate == at("14:00") && soon.windowEnd == at("14:10"))
+        let onTheMark = try #require(
+            rounded(wake: (at("13:55"), at("13:55"), at("13:55")), now: at("13:55")).expectedWake)
+        #expect(onTheMark.pointEstimate == at("13:55"))
+    }
+
+    @Test("Today predicts again once the expected wake has passed")
+    func refreshAfterTheWake() {
+        let p = rounded(wake: (at("13:40"), at("13:53"), at("14:10")), recomputeAt: at("22:00"), now: at("13:20"))
+        #expect(p.recomputeAt == at("22:00") && p.refreshAt == at("13:55"))
+    }
+
+    @Test("awake: the times shown hold until recomputeAt, so every surface shows the same ones")
+    func holdsUntilRecompute() throws {
+        let shown = { (p: SleepPrediction) in
+            [
+                p.nextNap?.windowStart, p.nextNap?.windowEnd, p.projectedBedtime?.windowStart,
+                p.projectedBedtime?.windowEnd,
             ]
-        let p = predict(sleeps, at: F.at(today, "17:15"))
-        #expect(p.plannedNapsToday == 3)
-        #expect(SleepPlanCompare.alternative(to: .auto, prediction: p) == nil)
+        }
+        let sleeps = history + [F.sleep(today, "09:00", "10:17")]
+        var now = at("10:20")
+        while now < at("16:00") {
+            let p = predict(sleeps, at: now)
+            let next = try #require(p.recomputeAt)
+            #expect(shown(predict(sleeps, at: next.addingTimeInterval(-1))) == shown(p), "\(now)")
+            now = next.addingTimeInterval(1)
+        }
     }
 
-    @Test("hidden at night, with insufficient data and under noSleepSince")
-    func hidden() {
-        let night = predict(history + [F.sleep(today, "19:30", nil)], at: F.at(today, "21:00"))
-        #expect(SleepPlanCompare.alternative(to: .init(napCount: 2), prediction: night) == nil)
-        #expect(SleepPlanCompare.alternative(to: .auto, prediction: predict([], at: F.at(today, "10:00"))) == nil)
-        let stale = predict(history + [F.sleep(today, "09:00", "10:15")], at: F.at(today, "17:45"))
-        #expect(SleepPlanCompare.alternative(to: .init(napCount: 2), prediction: stale) == nil)
-    }
-
-    @Test("summary: next nap (awake) or wake (asleep), naps still ahead, bedtime")
-    func summaries() {
-        let awake = predict(history, at: F.at(today, "07:00"))
-        #expect(
-            SleepPlanCompare.summary(awake)
-                == SleepPlanSummary(
-                    next: awake.nextNap?.pointEstimate, nextIsWake: false, moreNaps: 3,
-                    bedtime: awake.projectedBedtime?.pointEstimate))
-        let asleep = predict(history + [F.sleep(today, "09:00", nil)], at: F.at(today, "09:30"))
-        #expect(
-            SleepPlanCompare.summary(asleep)
-                == SleepPlanSummary(
-                    next: asleep.expectedWake?.pointEstimate, nextIsWake: true, moreNaps: 2,
-                    bedtime: asleep.projectedBedtime?.pointEstimate))
+    @Test("through a day, asleep and awake: on a mark, an open window is open, no wake before now")
+    func throughADay() {
+        func onMark(_ date: Date) -> Bool {
+            date.timeIntervalSinceReferenceDate.truncatingRemainder(dividingBy: 300) == 0
+        }
+        let nap = [F.sleep(today, "09:00", "10:17")]
+        for minute in stride(from: 6 * 60 + 40, through: 26 * 60, by: 23) {
+            let now = at(String(format: "%02d:%02d", minute / 60, minute % 60), 13)
+            for sleeps in [
+                history + nap, history + [F.sleep(today, "06:35", nil)],
+                history + nap + [F.sleep(today, "19:41", nil)],
+            ] {
+                let exact = SleepPredictionEngine.predictExact(
+                    birthDate: birth, dueDate: nil, sleeps: sleeps, now: now, zone: zone)
+                let p = predict(sleeps, at: now)
+                let starts = { (p: SleepPrediction) -> [Date] in
+                    [p.expectedWake?.windowStart, p.nextNap?.windowStart, p.projectedBedtime?.windowStart]
+                        .compactMap { $0 } + p.remainingNaps.map(\.windowStart)
+                }
+                #expect(starts(p).allSatisfy(onMark), "\(now)")
+                for (raw, mark) in zip(starts(exact), starts(p)) where raw <= now { #expect(mark <= now, "\(now)") }
+                if let wake = p.expectedWake {
+                    #expect(wake.pointEstimate >= now && wake.windowEnd >= wake.pointEstimate, "\(now)")
+                    #expect(onMark(wake.pointEstimate) && onMark(wake.windowEnd))
+                }
+            }
+        }
     }
 }
 
@@ -207,7 +321,7 @@ private let history = F.regularDays(before: today, count: 21)
             let shift = Int(
                 (expected.projectedBedtime!.pointEstimate.timeIntervalSince(current.projectedBedtime!.pointEstimate)
                     / 60).rounded())
-            #expect(p.bedtimeShiftMinutes == (abs(shift) <= 5 ? 0 : shift))
+            #expect(p.bedtimeShiftMinutes == shift)
         }
     }
 

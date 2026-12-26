@@ -75,6 +75,8 @@ nonisolated struct SleepStat: Equatable, Sendable {
 nonisolated struct DaySleep: Equatable, Sendable {
     var day: BabyDay
     var totals: DailyTotals
+    /// When the running sleep started; nil while awake.
+    var asleepSince: Date?
 }
 
 /// One line of the Sleep plan sheet.
@@ -83,7 +85,6 @@ nonisolated struct SleepPlanLine: Equatable, Sendable {
     var title: String
     var value = ""
     var detail: String?
-    var symbol: String
 }
 
 /// The Today formatters of `frontend/src/lib/format.ts`, in one UI language. Copy comes from the
@@ -909,12 +910,6 @@ nonisolated struct TodayFormat: Sendable {
         }
     }
 
-    /// The Sleep plan's line for the current day: "Since bedtime" and the split, nil before any sleep.
-    func sleepPlanDay(_ sleep: DaySleep?) -> (label: String, split: String)? {
-        guard let sleep, sleep.totals.sleepCount > 0 else { return nil }
-        return (sinceLabel(sleep.day), sleepSplit(sleep.totals))
-    }
-
     /// The night and the naps with both lengths: "11h night · 1 nap 1h 15m", "11h night", "1 nap 1h 15m".
     private func sleepSplit(_ totals: DailyTotals) -> String {
         if totals.sleepCount > totals.napCount, totals.napCount > 0 { return sleepMeta(totals) }
@@ -997,53 +992,63 @@ nonisolated struct TodayFormat: Sendable {
         return from == to ? from : "\(from)–\(to)"
     }
 
-    /// The P25–P75 nap length.
-    func napLength(_ nap: PredictedNap) -> String {
-        let low = duration(Double(nap.durationMinMinutes) * 60)
-        let high = duration(Double(nap.durationMaxMinutes) * 60)
-        return low == high ? low : "\(low)–\(high)"
+    /// The Sleep plan's three figures, the Sleep card's own.
+    func sleepPlanStats(_ sleep: DaySleep) -> [SleepStat] {
+        sleepStats(sleep.totals, day: sleep.day, awake: sleep.asleepSince == nil)
+    }
+
+    /// Over the plan's rows: "Tonight" while they are about the night going on, else "Rest of today".
+    func sleepPlanHeading(_ prediction: SleepPrediction) -> String {
+        prediction.expectedWake != nil && prediction.state != .asleep ? t("Tonight") : t("Rest of today")
     }
 
     /// The Sleep plan's lines, top to bottom: a no-sleep notice, the wake, the naps, "No more naps
-    /// today" when nothing else is left, then bedtime.
-    func sleepPlanLines(_ prediction: SleepPrediction) -> [SleepPlanLine] {
+    /// today" when nothing else is left, then bedtime. The naps are numbered on from the day's count.
+    func sleepPlanLines(_ prediction: SleepPrediction, daySleep: DaySleep?) -> [SleepPlanLine] {
         var lines: [SleepPlanLine] = []
         if let since = prediction.noSleepSince {
-            lines.append(SleepPlanLine(id: "sleepPlanNoSleepSince", title: noSleepSince(since), symbol: "moon.zzz"))
+            lines.append(SleepPlanLine(id: "sleepPlanNoSleepSince", title: noSleepSince(since)))
         }
         // Night sleep and a night waking both lead with the morning wake.
         if let wake = prediction.expectedWake {
+            let asleep = prediction.state != .awake
+            let since = asleep ? daySleep?.asleepSince ?? prediction.stretchStart : nil
             lines.append(
                 SleepPlanLine(
-                    id: "sleepPlanWake", title: prediction.state == .asleep ? t("Expected wake") : t("Morning wake"),
-                    value: timeWindow(wake.windowStart, wake.windowEnd), symbol: "sun.horizon"))
+                    id: "sleepPlanWake", title: asleep ? t("Wakes") : t("Morning wake"),
+                    value: t("around \(Self.clockTime(wake.pointEstimate))"),
+                    detail: since.map { t("Asleep since \(Self.clockTime($0))") }))
         }
-        let naps = (prediction.nextNap.map { [$0] } ?? []) + prediction.remainingNaps
+        let naps = [prediction.nextNap].compactMap { $0 } + prediction.remainingNaps
+        let first = nextNapNumber(daySleep)
         for (index, nap) in naps.enumerated() {
-            lines.append(
-                SleepPlanLine(
-                    id: "sleepPlanNap-\(index)",
-                    title: index == 0 && prediction.nextNap != nil ? t("Next nap") : t("Later nap"),
-                    value: timeWindow(nap.windowStart, nap.windowEnd), detail: t("Length \(napLength(nap))"),
-                    symbol: "moon.zzz"))
+            lines.append(napLine(nap, number: first + index, id: "sleepPlanNap-\(index)"))
         }
         if naps.isEmpty && prediction.state == .awake && prediction.expectedWake == nil
             && prediction.noSleepSince == nil
         {
-            lines.append(SleepPlanLine(id: "sleepPlanNoNaps", title: t("No more naps today"), symbol: "moon.zzz"))
+            lines.append(SleepPlanLine(id: "sleepPlanNoNaps", title: t("No more naps today")))
         }
         if let bed = prediction.projectedBedtime {
             lines.append(
                 SleepPlanLine(
-                    id: "sleepPlanBedtime", title: t("Bedtime"), value: timeWindow(bed.windowStart, bed.windowEnd),
-                    symbol: "bed.double"))
+                    id: "sleepPlanBedtime", title: t("Bedtime"), value: timeWindow(bed.windowStart, bed.windowEnd)))
         }
         return lines
     }
 
+    /// The number the next nap gets: one past the day's naps, a running one included.
+    private func nextNapNumber(_ daySleep: DaySleep?) -> Int { (daySleep?.totals.napCount ?? 0) + 1 }
+
+    private func napLine(_ nap: PredictedNap, number: Int, id: String) -> SleepPlanLine {
+        SleepPlanLine(
+            id: id, title: t("Nap \(number)"), value: timeWindow(nap.windowStart, nap.windowEnd),
+            detail: t("About \(duration(Double(nap.usualMinutes) * 60))"))
+    }
+
     // MARK: Sleep plan day and controls (SWF-72)
 
-    /// The day strip as one VoiceOver sentence: "Slept 7h 10m since bedtime. Next nap 14:45. Bedtime 19:30."
+    /// The day strip as one VoiceOver sentence: "Slept 7h 10m since bedtime. Nap 2 14:45. Bedtime 19:30."
     func sleepPlanDayLabel(_ prediction: SleepPrediction, daySleep: DaySleep?) -> String {
         var parts: [String] = []
         if let daySleep, daySleep.totals.sleepMinutes > 0 {
@@ -1053,10 +1058,10 @@ nonisolated struct TodayFormat: Sendable {
                     ? t("Slept \(length) since bedtime.")
                     : t("Slept \(length) since \(Self.clockTime(daySleep.day.start))."))
         }
-        if prediction.state == .asleep || prediction.state == .nightSleep, let wake = prediction.expectedWake {
+        if let wake = prediction.expectedWake {
             parts.append(t("Expected wake \(Self.clockTime(wake.pointEstimate))."))
-        } else if let nap = prediction.nextNap {
-            parts.append(t("Next nap \(Self.clockTime(nap.pointEstimate))."))
+        } else if let nap = prediction.nextNap ?? prediction.remainingNaps.first {
+            parts.append("\(t("Nap \(nextNapNumber(daySleep))")) \(Self.clockTime(nap.pointEstimate)).")
         }
         if let bed = prediction.projectedBedtime {
             parts.append(t("Bedtime \(Self.clockTime(bed.pointEstimate))."))
@@ -1064,44 +1069,27 @@ nonisolated struct TodayFormat: Sendable {
         return parts.joined(separator: " ")
     }
 
-    /// A Compare row's title: "Auto (3)" or "2 naps".
-    func comparePlanTitle(_ overrides: SleepPlanOverrides, planned: Int?) -> String {
-        guard let count = overrides.napCount else { return planned.map { t("Auto (\($0))") } ?? t("Auto") }
-        return count == 1 ? t("1 nap") : t("\(count) naps")
+    /// The nap picker's first choice: "Auto (3)", or "Auto" when there is no count (at night).
+    func autoNapCount(_ count: Int?) -> String {
+        count.map { t("Auto (\($0))") } ?? t("Auto")
     }
 
-    /// "next nap ~14:45 · 2 more naps · bed 19:30".
-    func comparePlanSummary(_ summary: SleepPlanSummary) -> String {
-        var parts: [String] = []
-        if let next = summary.next {
-            let time = Self.clockTime(next)
-            parts.append(summary.nextIsWake ? t("wake ~\(time)") : t("next nap ~\(time)"))
-        }
-        let more: String =
-            switch summary.moreNaps {
-            case 0: t("no more naps")
-            case 1: t("1 more nap")
-            default: t("\(summary.moreNaps) more naps")
-            }
-        parts.append(more)
-        if let bed = summary.bedtime { parts.append(t("bed \(Self.clockTime(bed))")) }
-        return parts.joined(separator: " · ")
+    /// A What-if choice: "now" or "in 15 min".
+    func whatIfOffset(_ minutes: Int) -> String {
+        minutes == 0 ? t("now") : t("in \(minutes) min")
     }
 
     /// What-if's rows: when the nap would end, the next nap (or none) and bedtime's shift.
-    func whatIfLines(_ preview: SleepWhatIf) -> [SleepPlanLine] {
+    func whatIfLines(_ preview: SleepWhatIf, daySleep: DaySleep?) -> [SleepPlanLine] {
         var lines = [
             SleepPlanLine(
                 id: "sleepPlanWhatIfWake", title: t("Wakes"), value: Self.clockTime(preview.wakes),
-                detail: t("\(duration(Double(preview.napMinutes) * 60)) nap"), symbol: "sun.horizon")
+                detail: t("\(duration(Double(preview.napMinutes) * 60)) nap"))
         ]
         if let nap = preview.nextNap {
-            lines.append(
-                SleepPlanLine(
-                    id: "sleepPlanWhatIfNap", title: t("Next nap"), value: timeWindow(nap.windowStart, nap.windowEnd),
-                    detail: t("Length \(napLength(nap))"), symbol: "moon.zzz"))
+            lines.append(napLine(nap, number: nextNapNumber(daySleep), id: "sleepPlanWhatIfNap"))
         } else {
-            lines.append(SleepPlanLine(id: "sleepPlanWhatIfNap", title: t("No more naps today"), symbol: "moon.zzz"))
+            lines.append(SleepPlanLine(id: "sleepPlanWhatIfNap", title: t("No more naps today")))
         }
         if let bed = preview.bedtime {
             let shift = preview.bedtimeShiftMinutes
@@ -1115,8 +1103,7 @@ nonisolated struct TodayFormat: Sendable {
             lines.append(
                 SleepPlanLine(
                     id: "sleepPlanWhatIfBedtime", title: t("Bedtime"),
-                    value: timeWindow(bed.windowStart, bed.windowEnd),
-                    detail: detail, symbol: "bed.double"))
+                    value: timeWindow(bed.windowStart, bed.windowEnd), detail: detail))
         }
         return lines
     }
@@ -1136,9 +1123,9 @@ nonisolated struct TodayFormat: Sendable {
             : t("\(wanted) naps don't fit today's wake windows, so the plan shows \(shown).")
     }
 
-    /// The Target bedtime menu's value: the chosen time, or "Auto · 19:45" with today's bedtime.
+    /// The Bedtime menu's value: the chosen time, or "Auto, 19:45" with today's bedtime.
     func bedtimeTargetValue(_ minute: Int?, auto: Date?) -> String {
-        minute.map(Self.clockMinute) ?? auto.map { t("Auto · \(Self.clockTime($0))") } ?? t("Auto")
+        minute.map(Self.clockMinute) ?? auto.map { t("Auto, \(Self.clockTime($0))") } ?? t("Auto")
     }
 
     /// The next nap or bedtime is well past and nothing was logged (SWF-59 D3): a fact, not a time.
@@ -1173,6 +1160,15 @@ nonisolated struct TodayFormat: Sendable {
 
     func sampleDays(_ days: Int) -> String {
         days == 1 ? t("1 day of logs") : t("\(days) days of logs")
+    }
+
+    /// Under "Why these times?": "Based on 20 days of logs. Usually within 7 min.", the second sentence
+    /// once there is an accuracy figure.
+    func sleepPlanBasis(_ prediction: SleepPrediction) -> String {
+        let days = prediction.sampleDays
+        let basis = days == 1 ? t("Based on 1 day of logs.") : t("Based on \(days) days of logs.")
+        guard let minutes = prediction.rollingMaeMinutes else { return basis }
+        return "\(basis) \(t("Usually within \(minutes) min."))"
     }
 
     /// The rolling mean error of recent start predictions; shown from 7 days of logs.

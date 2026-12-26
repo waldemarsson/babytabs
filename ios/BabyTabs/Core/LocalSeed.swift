@@ -8,7 +8,7 @@ enum LocalSeed {
     static let resetStoreArg = "-babytabs-reset-store"
     static let seedSampleArg = "-babytabs-seed-sample"
     static let seedEmptyBabyArg = "-babytabs-seed-empty-baby"
-    /// `-babytabs-seed-sleep-history <awake|awakeRecent|asleep|asleepRecent|bothAsleepRecent|pastWindow|evening|nightWaking|splitNight|unloggedNight|twoBabies|pattern>`:
+    /// `-babytabs-seed-sleep-history <awake|awakeRecent|asleep|secondNap|asleepRecent|bothAsleepRecent|pastWindow|evening|nightWaking|splitNight|unloggedNight|twoBabies|pattern>`:
     /// three weeks of regular sleep (`pattern`: five irregular ones) plus today's logs for one
     /// nap-prediction state. Pair with `-babytabs-now`; `asleepRecent` (a sleep started 18 minutes
     /// before now) and `awakeRecent` (a nap ending 100 minutes before now) run on the real clock,
@@ -138,6 +138,9 @@ enum LocalSeed {
         }
         switch scenario {
         case "asleep": sleep(today, 9 * 60, nil)
+        case "secondNap":
+            sleep(today, 9 * 60, 10 * 60 + 15)
+            sleep(today, 12 * 60 + 40, nil)
         case "asleepRecent", "bothAsleepRecent":
             var babyIds = [baby.id]
             if scenario == "bothAsleepRecent" {
