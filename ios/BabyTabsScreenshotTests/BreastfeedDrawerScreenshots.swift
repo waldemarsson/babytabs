@@ -5,13 +5,17 @@ import XCTest
 @MainActor
 final class BreastfeedDrawerScreenshots: LocalUITestCase {
     func testBreastfeedDrawerScreenshots() {
+        // On the real clock the night schedule would dim these at night.
+        let dayColors = ["-babytabs-night-mode", "NO"]
         func ago(_ minutes: Double) -> [String] {
-            ["-babytabs-now", ISO8601DateFormatter().string(from: Date().addingTimeInterval(-minutes * 60))]
+            dayColors + [
+                "-babytabs-now", ISO8601DateFormatter().string(from: Date().addingTimeInterval(-minutes * 60)),
+            ]
         }
         for locale in ["en", "sv"] {
             let started = launch(locale: locale, mode: .seedEmptyBaby, extraArguments: ago(13))
             waitForHome(started)
-            started.buttons["quickAction-breastfeed"].tap()
+            started.buttons["quickAction-feed"].tap()
             XCTAssertTrue(started.buttons["startLeftButton"].waitForExistence(timeout: 10))
             started.buttons["startLeftButton"].tap()
             XCTAssertTrue(started.buttons["switchSideButton"].waitForExistence(timeout: 10))
@@ -25,7 +29,8 @@ final class BreastfeedDrawerScreenshots: LocalUITestCase {
             XCTAssertTrue(switched.descendants(matching: .any)["sideTile-right"].waitForExistence(timeout: 10))
             switched.terminate()
 
-            let app = launch(locale: locale, mode: .keepStore, extraArguments: ["-babytabs-saved-delay", "30"])
+            let app = launch(
+                locale: locale, mode: .keepStore, extraArguments: dayColors + ["-babytabs-saved-delay", "30"])
             waitForHome(app)
             app.buttons["runningBreastfeedRow"].tap()
             XCTAssertTrue(app.buttons["pauseButton"].waitForExistence(timeout: 10))

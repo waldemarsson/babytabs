@@ -19,13 +19,20 @@ final class BabyMonitorScreenshots: LocalUITestCase {
         return app
     }
 
-    private func openPicker(_ app: XCUIApplication) {
-        app.buttons["monitorButton"].tap()
-        XCTAssertTrue(app.descendants(matching: .any)["monitorSheet"].waitForExistence(timeout: 10))
+    private func openSearch(_ app: XCUIApplication) {
+        app.buttons["roomButton"].tap()
+        wait(app, for: "listenToBaby")
+        app.buttons["listenToBaby"].tap()
+    }
+
+    private func openStart(_ app: XCUIApplication) {
+        app.buttons["roomButton"].tap()
+        wait(app, for: "leaveWithBaby")
+        app.buttons["leaveWithBaby"].tap()
     }
 
     private func listen(_ app: XCUIApplication) {
-        openPicker(app)
+        openSearch(app)
         let station = app.buttons["listenToStation"]
         XCTAssertTrue(station.waitForExistence(timeout: 10))
         station.tap()
@@ -40,9 +47,7 @@ final class BabyMonitorScreenshots: LocalUITestCase {
     }
 
     private func startStation(_ app: XCUIApplication) {
-        openPicker(app)
-        scrollTo(app.buttons["becomeBabyStation"], in: app)
-        app.buttons["becomeBabyStation"].tap()
+        openStart(app)
         scrollTo(app.buttons["startBabyStation"], in: app)
         app.buttons["startBabyStation"].tap()
         wait(app, for: "stopBabyStation")
@@ -50,7 +55,7 @@ final class BabyMonitorScreenshots: LocalUITestCase {
 
     func testParentFlow() {
         let app = start()
-        openPicker(app)
+        openSearch(app)
         wait(app, for: "listenToStation")
         shot(app, "ac1-picker-ready-en")
         app.buttons["listenToStation"].tap()
@@ -167,13 +172,12 @@ final class BabyMonitorScreenshots: LocalUITestCase {
             ("none", "searchingForStation"), ("update", "stationNeedsUpdate"), ("denied", "monitorNetworkDenied"),
         ] {
             let app = start(scenario)
-            openPicker(app)
+            openSearch(app)
             wait(app, for: id)
             shot(app, "edge-picker-\(scenario)-en")
         }
         let app = start(extra: ["-babytabs-monitor-microphone", "denied"])
-        openPicker(app)
-        app.buttons["becomeBabyStation"].tap()
+        openStart(app)
         app.buttons["startBabyStation"].tap()
         wait(app, for: "monitorMicrophoneDenied")
         shot(app, "edge-microphone-denied-en")
@@ -181,8 +185,7 @@ final class BabyMonitorScreenshots: LocalUITestCase {
 
     func testStation() {
         let app = start()
-        openPicker(app)
-        app.buttons["becomeBabyStation"].tap()
+        openStart(app)
         wait(app, for: "startBabyStation")
         shot(app, "station-start-en")
         app.buttons["startBabyStation"].tap()
@@ -191,8 +194,8 @@ final class BabyMonitorScreenshots: LocalUITestCase {
         app.buttons["closeBabyStation"].tap()
         wait(app, for: "monitorBanner")
         shot(app, "station-banner-en")
-        app.buttons["soundsButton"].tap()
-        wait(app, for: "soundsBlocked")
+        app.buttons["roomButton"].tap()
+        wait(app, for: "soundPlayStatus")
         shot(app, "ac7-sounds-blocked-en")
         dismissSheet(app)
         app.buttons["quickAction-sleep"].tap()
@@ -202,7 +205,7 @@ final class BabyMonitorScreenshots: LocalUITestCase {
 
     func testSwedishLargeText() {
         let app = start(locale: "sv", large: true)
-        openPicker(app)
+        openSearch(app)
         wait(app, for: "listenToStation")
         shot(app, "ac8-picker-sv-xxxl")
         app.buttons["listenToStation"].tap()
@@ -236,7 +239,7 @@ final class BabyMonitorScreenshots: LocalUITestCase {
 
     func testUltraDimAndSwedish() {
         var app = start(nightMode: true)
-        openPicker(app)
+        openSearch(app)
         wait(app, for: "listenToStation")
         shot(app, "ac8-picker-dim")
         app.buttons["listenToStation"].tap()
@@ -250,7 +253,7 @@ final class BabyMonitorScreenshots: LocalUITestCase {
         wait(app, for: "roomLevel")
         shot(app, "ac8-parent-sv")
         app.buttons["stopMonitoring"].tap()
-        app.buttons["becomeBabyStation"].tap()
+        app.buttons["leaveWithBaby"].tap()
         wait(app, for: "startBabyStation")
         shot(app, "ac8-station-start-sv")
         app.buttons["startBabyStation"].tap()
@@ -258,7 +261,7 @@ final class BabyMonitorScreenshots: LocalUITestCase {
         shot(app, "ac8-station-sv")
     }
 
-    /// AC8: four buttons beside a long name, one baby and then the baby menu.
+    /// AC8: the two buttons beside a long name, one baby and then the baby menu.
     func testLongName() {
         let app = launch(locale: "sv", mode: .reset)
         type("Alex", into: app.textFields["nameField"])
@@ -266,9 +269,9 @@ final class BabyMonitorScreenshots: LocalUITestCase {
         type("Maximiliana-Josefina", into: app.textFields["babyNameField"])
         shot(app, "long-name-form")
         app.buttons["addBabyButton"].tap()
-        wait(app, for: "monitorButton")
+        wait(app, for: "accountButton")
         shot(app, "ac8-long-name-sv")
-        for id in ["monitorButton", "soundsButton", "trendsButton", "accountButton"] {
+        for id in ["trendsButton", "accountButton"] {
             XCTAssertTrue(app.buttons[id].isHittable, "\(id) is off screen")
         }
     }
@@ -282,7 +285,7 @@ final class BabyMonitorScreenshots: LocalUITestCase {
         let app = launch(
             mode: .keepStore,
             extraArguments: ["-babytabs-monitor-port", port, "-babytabs-fake-notification-auth", "granted"])
-        openPicker(app)
+        openSearch(app)
         wait(app, for: "listenToStation")
         shot(app, "ac1-two-simulators-picker")
         app.buttons["listenToStation"].tap()

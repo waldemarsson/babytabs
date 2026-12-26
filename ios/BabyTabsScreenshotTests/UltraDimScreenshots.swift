@@ -29,7 +29,7 @@ final class UltraDimScreenshots: LocalUITestCase {
         waitForHome(app)
         shot(app, "dim-today")
 
-        app.buttons["quickAction-breastfeed"].tap()
+        app.buttons["quickAction-feed"].tap()
         XCTAssertTrue(app.buttons["startLeftButton"].waitForExistence(timeout: 10), "no feed sheet")
         shot(app, "dim-feed-start")
         app.buttons["startLeftButton"].tap()
@@ -41,12 +41,10 @@ final class UltraDimScreenshots: LocalUITestCase {
         app.buttons["finishButton"].tap()
         dismissSheet(app)
 
-        app.buttons["quickAction-bottle"].tap()
-        let preset = app.buttons["preset-90"]
-        XCTAssertTrue(preset.waitForExistence(timeout: 10), "no bottle sheet")
-        preset.tap()
-        shot(app, "dim-bottle-preset")
-        app.buttons["customAmountButton"].tap()
+        app.buttons["quickAction-feed"].tap()
+        let other = app.buttons["customAmountButton"]
+        XCTAssertTrue(other.waitForExistence(timeout: 10), "no feed sheet")
+        other.tap()
         XCTAssertTrue(app.textFields["customAmountField"].waitForExistence(timeout: 10), "no custom amount")
         shot(app, "dim-bottle-custom")
         dismissSheet(app)

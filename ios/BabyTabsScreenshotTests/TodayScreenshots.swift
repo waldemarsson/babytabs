@@ -77,7 +77,7 @@ final class TodayScreenshots: LocalUITestCase {
             waitForExpectations(timeout: 10)
             XCTAssertTrue(sample.descendants(matching: .any)["timeline"].waitForExistence(timeout: 10))
             shot(sample, "swf174-past-day-\(locale)")
-            sample.buttons["quickAction-breastfeed"].tap()
+            sample.buttons["quickAction-feed"].tap()
             let start = sample.buttons["startRightButton"]
             XCTAssertTrue(start.waitForExistence(timeout: 10), "no breastfeed sheet")
             start.tap()
@@ -119,9 +119,8 @@ final class TodayScreenshots: LocalUITestCase {
                 value("quickAction-sleep", "value == ''", app)
                 app.buttons["quickAction-diaper"].tap()
                 app.buttons["diaper-pee-small"].tap()
-                app.buttons["quickAction-bottle"].tap()
+                app.buttons["quickAction-feed"].tap()
                 app.buttons["preset-120"].tap()
-                app.buttons["saveButton"].tap()
                 expectation(
                     for: NSPredicate(format: "count == 3"),
                     evaluatedWith: app.buttons.matching(identifier: "timelineRow"))
