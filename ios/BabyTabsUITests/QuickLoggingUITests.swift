@@ -11,11 +11,10 @@ final class QuickLoggingUITests: LocalUITestCase {
         waitForHome(app, baby: "Freja")
         let rows = app.buttons.matching(identifier: "timelineRow")
 
-        // Bottle preset with a picked time (SWF-172), saved.
-        app.buttons["quickAction-bottle"].tap()
+        // A bottle with a picked time (SWF-172): the tap on its amount saves (SWF-175).
+        app.buttons["quickAction-feed"].tap()
         let preset90 = app.buttons["preset-90"]
-        XCTAssertTrue(preset90.waitForExistence(timeout: 10), "R4: no bottle sheet")
-        preset90.tap()
+        XCTAssertTrue(preset90.waitForExistence(timeout: 10), "R4: no feed sheet")
         let time = app.buttons["logTimeRow"]
         XCTAssertTrue(time.label.contains("Now, 12:4"), "R4: the time row isn't Now: \(time.label)")
         time.tap()
@@ -24,7 +23,7 @@ final class QuickLoggingUITests: LocalUITestCase {
         waitForExpectations(timeout: 10)
         let hourWheel = app.pickerWheels.element(boundBy: app.pickerWheels.count - 2)
         XCTAssertEqual((hourWheel.value as? String)?.prefix(2), "11", "R4: the wheel left the picked hour")
-        app.buttons["saveButton"].tap()
+        preset90.tap()
         XCTAssertTrue(rows.firstMatch.waitForExistence(timeout: 10), "R4: bottle not logged")
         XCTAssertTrue(rows.firstMatch.label.contains("11:40"), "R4: picked time lost: \(rows.firstMatch.label)")
 
@@ -50,6 +49,19 @@ final class QuickLoggingUITests: LocalUITestCase {
         expectation(for: NSPredicate(format: "label CONTAINS %@", "120"), evaluatedWith: rows.firstMatch)
         waitForExpectations(timeout: 10)
 
+        // Other amount: a number and Save. Deleted again, so the counts below start from one row.
+        app.buttons["quickAction-feed"].tap()
+        let other = app.buttons["customAmountButton"]
+        XCTAssertTrue(other.waitForExistence(timeout: 10), "R4: no Other amount")
+        other.tap()
+        XCTAssertFalse(app.buttons["saveButton"].isEnabled, "R4: Save is on without an amount")
+        type("75", into: app.textFields["customAmountField"])
+        app.buttons["saveButton"].tap()
+        expectation(for: NSPredicate(format: "count == 2"), evaluatedWith: rows)
+        expectation(for: NSPredicate(format: "label CONTAINS %@", "75"), evaluatedWith: rows.firstMatch)
+        waitForExpectations(timeout: 10)
+        deleteNewest(app, leaving: 1)
+
         // A diaper option logs at once and closes the sheet.
         app.buttons["quickAction-diaper"].tap()
         let peeSmall = app.buttons["diaper-pee-small"]
@@ -62,13 +74,7 @@ final class QuickLoggingUITests: LocalUITestCase {
         waitForExpectations(timeout: 10)
 
         // Delete the newest (the diaper) behind a confirmation.
-        rows.firstMatch.tap()
-        let deleteButton = app.buttons["deleteEventButton"]
-        scrollTo(deleteButton, in: app)
-        deleteButton.tap()
-        app.alerts.buttons["confirmDeleteButton"].firstMatch.tap()
-        expectation(for: NSPredicate(format: "count == 1"), evaluatedWith: rows)
-        waitForExpectations(timeout: 10)
+        deleteNewest(app, leaving: 1)
 
         // Vitamin D in one tap: its status row names who gave it, the button reads "Given today".
         let vitaminDRow = app.descendants(matching: .any)["status-vitaminD"]
@@ -99,6 +105,17 @@ final class QuickLoggingUITests: LocalUITestCase {
         let note = app.textFields["noteField"]
         XCTAssertTrue(note.waitForExistence(timeout: 10), "AC1: no edit sheet for the past sleep")
         XCTAssertEqual(note.value as? String, "In the pram", "AC1: past sleep lost its note")
+    }
+
+    private func deleteNewest(_ app: XCUIApplication, leaving count: Int) {
+        let rows = app.buttons.matching(identifier: "timelineRow")
+        rows.firstMatch.tap()
+        let deleteButton = app.buttons["deleteEventButton"]
+        scrollTo(deleteButton, in: app)
+        deleteButton.tap()
+        app.alerts.buttons["confirmDeleteButton"].firstMatch.tap()
+        expectation(for: NSPredicate(format: "count == %d", count), evaluatedWith: rows)
+        waitForExpectations(timeout: 10)
     }
 
     /// Taps a compact picker's time, next to its date.

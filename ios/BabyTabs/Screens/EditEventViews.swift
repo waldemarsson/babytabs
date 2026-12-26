@@ -105,7 +105,8 @@ struct EditEventSheet: View {
             }
         case .diaper(let selected):
             timeSection
-            DiaperFields(selected: selected, format: format) { model.draft.fields = .diaper($0) }
+            DiaperOptions(selected: selected, format: format) { model.draft.fields = .diaper($0) }
+                .clearRow(edgeToEdge: true)
         case .sleep(let start, let end):
             SleepFields(
                 start: start, end: end, kind: model.draft.sleepKind, nightWindow: nightWindow, format: format,
@@ -167,18 +168,27 @@ struct SleepFields: View {
 
 /// The note as one row: its name, and the text or "Add" on the right.
 struct NoteSection: View {
-    @Environment(\.palette) private var palette
     @Binding var note: String
     let identifier: String
 
     var body: some View {
         Section {
-            HStack(spacing: 16) {
-                Text("Note").accessibilityHidden(true)
-                TextField(text: $note, prompt: Text("Add").foregroundStyle(palette.textSecondary)) { Text("Note") }
-                    .multilineTextAlignment(.trailing)
-                    .accessibilityIdentifier(identifier)
-            }
+            NoteRow(note: $note, identifier: identifier)
+        }
+    }
+}
+
+struct NoteRow: View {
+    @Environment(\.palette) private var palette
+    @Binding var note: String
+    let identifier: String
+
+    var body: some View {
+        HStack(spacing: 16) {
+            Text("Note").accessibilityHidden(true)
+            TextField(text: $note, prompt: Text("Add").foregroundStyle(palette.textSecondary)) { Text("Note") }
+                .multilineTextAlignment(.trailing)
+                .accessibilityIdentifier(identifier)
         }
     }
 }
@@ -196,7 +206,6 @@ extension View {
 
 /// The bottle log sheet's presets, selected in bottle amber, and the custom amount.
 private struct BottleFields: View {
-    @Environment(\.palette) private var palette
     let preset: Int?
     let customOpen: Bool
     let customText: String
@@ -209,20 +218,10 @@ private struct BottleFields: View {
             VStack(spacing: 8) {
                 BottlePresets(selected: customOpen ? nil : preset) { change($0, false, "") }
                 if !customOpen {
-                    Button {
+                    OtherAmountButton {
                         change(nil, true, "")
                         customFocused = true
-                    } label: {
-                        Text("Other amount")
-                            .font(Theme.Fonts.cardTitle)
-                            .foregroundStyle(palette.textPrimary)
-                            .frame(maxWidth: .infinity)
-                            .padding(.vertical, 13)
-                            .background(palette.surface, in: .rect(cornerRadius: Theme.Radius.card))
-                            .contentShape(.rect)
                     }
-                    .buttonStyle(.borderless)
-                    .accessibilityIdentifier("customAmountButton")
                 }
             }
             .clearRow(edgeToEdge: true)
@@ -243,7 +242,27 @@ private struct BottleFields: View {
     }
 }
 
-/// The preset amounts in one row, the selected one in bottle amber: Log bottle and Edit bottle.
+/// Under the presets, across their width: opens the number field.
+struct OtherAmountButton: View {
+    @Environment(\.palette) private var palette
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            Text("Other amount")
+                .font(Theme.Fonts.cardTitle)
+                .foregroundStyle(palette.textPrimary)
+                .frame(maxWidth: .infinity)
+                .padding(.vertical, 13)
+                .background(palette.surface, in: .rect(cornerRadius: Theme.Radius.card))
+                .contentShape(.rect)
+        }
+        .buttonStyle(.borderless)
+        .accessibilityIdentifier("customAmountButton")
+    }
+}
+
+/// The preset amounts in one row, the selected one in bottle amber: Log feed and Edit bottle.
 struct BottlePresets: View {
     @Environment(\.palette) private var palette
     let selected: Int?
@@ -290,12 +309,13 @@ struct EditSectionTitle: View {
     }
 }
 
-/// The diaper sheet's seven options; the selected one in the diaper color.
-private struct DiaperFields: View {
+/// The seven options, small beside large and Dry across the full width; the selected one in the diaper color:
+/// Log diaper and Edit diaper.
+struct DiaperOptions: View {
     @Environment(\.palette) private var palette
-    let selected: DiaperOption
+    let selected: DiaperOption?
     let format: TodayFormat
-    let change: (DiaperOption) -> Void
+    let select: (DiaperOption) -> Void
 
     var body: some View {
         let sized = DiaperOption.all.filter { $0.type != .empty }
@@ -305,13 +325,12 @@ private struct DiaperFields: View {
             }
             button(DiaperOption(type: .empty))
         }
-        .clearRow(edgeToEdge: true)
     }
 
     private func button(_ option: DiaperOption) -> some View {
         let isSelected = option == selected
         return Button {
-            change(option)
+            select(option)
         } label: {
             HStack(spacing: 8) {
                 DiaperGlyph(type: option.type)

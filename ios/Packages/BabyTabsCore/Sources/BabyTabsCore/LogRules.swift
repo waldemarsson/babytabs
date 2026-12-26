@@ -64,10 +64,10 @@ public enum InstantRules {
 }
 
 public enum DiaperRules {
-    /// The trimmed note while the field is open; blank sends `null`.
-    public static func note(_ text: String, open: Bool) -> String? {
+    /// The trimmed note; blank sends `null`.
+    public static func note(_ text: String) -> String? {
         let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
-        return open && !trimmed.isEmpty ? trimmed : nil
+        return trimmed.isEmpty ? nil : trimmed
     }
 }
 

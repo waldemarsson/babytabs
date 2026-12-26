@@ -149,14 +149,14 @@ private func breastfeed(isActive: Bool, left: Int = 10, right: Int = 0, side: Br
 
     // TS: 'last feed › reports a running breastfeed as active instead of as a last feed'
     @Test func lastFeedReportsARunningBreastfeedAsActive() {
-        let model = build(
-            today { $0.lastFeed = breastfeed(isActive: true, side: .left, sideStart: "2026-07-30T12:05:00Z") })
+        let feed = breastfeed(isActive: true, side: .left, sideStart: "2026-07-30T12:05:00Z")
+        let model = build(today { $0.lastFeed = feed })
         #expect(model.lastFeed == nil)
         #expect(
             model.activeBreastfeed
                 == ActiveBreastfeed(
                     currentSide: .left, currentSideStartedAt: d("2026-07-30T12:05:00Z"), isPaused: false,
-                    leftMinutes: 10))
+                    leftMinutes: 10, startedAt: feed.at))
     }
 
     // TS: 'last feed › reports no active breastfeed when a running session has no current side'
@@ -643,48 +643,26 @@ private func breastfeed(isActive: Bool, left: Int = 10, right: Int = 0, side: Br
     }
 }
 
-/// The quick-action bar's buttons (SWF-25 AC9): the tile rule, with feed split into breastfeed and
-/// bottle.
-@Suite struct QuickActionKindsTests {
-    private let none = prefs {
-        $0.trackSleep = false
-        $0.trackFeed = false
-        $0.trackDiaper = false
-        $0.trackVitaminD = false
-    }
-
-    @Test func allFiveInTheBarsOrderWhenEverythingIsTracked() {
-        #expect(
-            TodayRules.quickActionKinds(allPrefs, running: nothingRunning) == [
-                .sleep, .breastfeed, .bottle, .diaper, .vitaminD,
-            ])
-    }
-
-    @Test func allFiveBeforePreferencesLoad() {
-        #expect(
-            TodayRules.quickActionKinds(nil, running: nothingRunning) == [
-                .sleep, .breastfeed, .bottle, .diaper, .vitaminD,
-            ])
-    }
-
-    @Test func feedOffDropsBreastfeedAndBottle() {
-        #expect(
-            TodayRules.quickActionKinds(prefs { $0.trackFeed = false }, running: nothingRunning) == [
-                .sleep, .diaper, .vitaminD,
-            ])
-    }
-
-    @Test func nothingTrackedHidesTheBar() {
-        #expect(TodayRules.quickActionKinds(none, running: nothingRunning).isEmpty)
-    }
-
-    /// A running session keeps the button that opens its drawer; bottle has no session to reach.
-    @Test func aRunningSessionKeepsItsButton() {
-        #expect(TodayRules.quickActionKinds(none, running: .init(sleep: true, feed: false)) == [.sleep])
-        #expect(
-            TodayRules.quickActionKinds(prefs { $0.trackFeed = false }, running: .init(sleep: false, feed: true)) == [
-                .sleep, .breastfeed, .diaper, .vitaminD,
-            ])
+/// The bar closes up around the kinds that are off, whatever runs (SWF-175 AC2, AC3, AC6).
+@Suite struct BarButtonsTests {
+    @Test func everyCombinationOfTrackedAndRunning() {
+        for bits in 0..<64 {
+            let on = { (bit: Int) in bits & (1 << bit) != 0 }
+            let preferences = prefs {
+                $0.trackSleep = on(0)
+                $0.trackFeed = on(1)
+                $0.trackDiaper = on(2)
+                $0.trackVitaminD = on(3)
+            }
+            var expected: [TrackedKind] = []
+            if on(0) || on(4) { expected.append(.sleep) }
+            if on(1) || on(5) { expected.append(.feed) }
+            if on(2) { expected.append(.diaper) }
+            if on(3) { expected.append(.vitaminD) }
+            #expect(
+                TodayRules.enabledTileKinds(preferences, running: .init(sleep: on(4), feed: on(5))) == expected,
+                "bits \(bits)")
+        }
     }
 }
 

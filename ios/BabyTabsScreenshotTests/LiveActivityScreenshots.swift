@@ -108,8 +108,8 @@ final class LiveActivityScreenshots: LocalUITestCase {
     func testATapBesideStopOpensTheRunningSleep() {
         let app = launchAsleep(seed: "bothAsleepRecent")
         let drawer = app.descendants(matching: .any)["runningDrawer"]
-        app.buttons["quickAction-bottle"].tap()
-        XCTAssertTrue(app.descendants(matching: .any)["logSheet"].waitForExistence(timeout: 10), "no bottle sheet")
+        app.buttons["quickAction-feed"].tap()
+        XCTAssertTrue(app.descendants(matching: .any)["logSheet"].waitForExistence(timeout: 10), "no feed sheet")
 
         XCUIDevice.shared.press(.home)
         showLockScreen()
@@ -120,8 +120,8 @@ final class LiveActivityScreenshots: LocalUITestCase {
         sleep(1)
         element("Rowan is sleeping").tap()
         XCTAssertTrue(drawer.waitForExistence(timeout: 15), "the card's tap opened no drawer")
-        XCTAssertTrue(drawer.staticTexts["Rowan is sleeping"].waitForExistence(timeout: 5), "wrong baby's drawer")
-        XCTAssertFalse(app.descendants(matching: .any)["logSheet"].exists, "the bottle sheet is still open")
+        XCTAssertTrue(drawer.staticTexts["Rowan is asleep"].waitForExistence(timeout: 5), "wrong baby's drawer")
+        XCTAssertFalse(app.descendants(matching: .any)["logSheet"].exists, "the feed sheet is still open")
         waitForHome(app, baby: "Rowan")
         shot(app, "swf169-card-tap-drawer")
 
@@ -132,7 +132,7 @@ final class LiveActivityScreenshots: LocalUITestCase {
         element("Freja is sleeping").tap()
         if !app.wait(for: .runningForeground, timeout: 3) { element("Freja is sleeping").tap() }
         XCTAssertTrue(drawer.waitForExistence(timeout: 20), "cold launch: no drawer")
-        XCTAssertTrue(drawer.staticTexts["Freja is sleeping"].waitForExistence(timeout: 5), "cold launch: wrong baby")
+        XCTAssertTrue(drawer.staticTexts["Freja is asleep"].waitForExistence(timeout: 5), "cold launch: wrong baby")
         shot(app, "swf169-card-tap-cold-launch")
         drawer.buttons["stopSleepButton"].firstMatch.tap()
 

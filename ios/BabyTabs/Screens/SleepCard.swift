@@ -141,8 +141,9 @@ struct FirstSleepCard: View {
         VStack(alignment: .leading, spacing: 4) {
             Text("Sleep").font(Theme.Fonts.rowTime).foregroundStyle(palette.textSecondary)
             Text("No sleep logged").font(Theme.Fonts.screenTitle).foregroundStyle(palette.textPrimary)
-            hint.font(Theme.Fonts.row).foregroundStyle(palette.textSecondary)
-                .accessibilityLabel(Text(verbatim: hintText))
+            Text(verbatim: format.firstSleepHint(babyName, predictsNaps: predictsNaps))
+                .font(Theme.Fonts.row)
+                .foregroundStyle(palette.textSecondary)
                 .accessibilityIdentifier("firstSleepHint")
             Button(action: logPastSleep) {
                 Text("Log a sleep that already ended")
@@ -160,16 +161,6 @@ struct FirstSleepCard: View {
         .background(palette.surfaceAlt, in: .rect(cornerRadius: Theme.Radius.card))
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("sleepCard")
-    }
-
-    private var hintText: String { format.firstSleepHint(babyName, predictsNaps: predictsNaps) }
-
-    /// The bar's buttons have no labels yet (SWF-175), so its moon stands next to the word "Sleep".
-    private var hint: Text {
-        guard let word = hintText.range(of: format.t("Sleep")) else { return Text(verbatim: hintText) }
-        let before = Text(verbatim: String(hintText[..<word.lowerBound]))
-        let after = Text(verbatim: String(hintText[word.lowerBound...]))
-        return Text("\(before)\(Image(systemName: EventKind.sleep.symbol)) \(after)")
     }
 }
 

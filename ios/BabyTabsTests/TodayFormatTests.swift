@@ -456,9 +456,22 @@ private let minute: TimeInterval = 60
 
     @Test func runningSleep() {
         #expect(en.sleepingTitle("Elsa") == "Elsa is sleeping")
-        #expect(en.sleepingSubtitle(d("2026-07-30T12:36:00Z"), now: now) == "Started 1h 24m ago")
+        #expect(en.sleepingSubtitle(d("2026-07-30T12:36:00Z"), prediction: nil, now: now) == "1h 24m")
         #expect(sv.sleepingTitle("Elsa") == "Elsa sover")
-        #expect(sv.sleepingSubtitle(d("2026-07-30T12:36:00Z"), now: now) == "Startade för 1 h 24 min sedan")
+        #expect(sv.sleepingSubtitle(d("2026-07-30T12:36:00Z"), prediction: nil, now: now) == "1 h 24 min")
+    }
+
+    @Test func runningSleepWithAPrediction() {
+        let start = d("2026-07-30T13:20:00Z")
+        let prediction = SleepPrediction(
+            state: .asleep, confidence: .high, sampleDays: 21, adjustmentReasons: [], nextNap: nil,
+            expectedWake: PredictedTimeWindow(
+                windowStart: d("2026-07-30T14:10:00Z"), pointEstimate: d("2026-07-30T14:25:00Z"),
+                windowEnd: d("2026-07-30T14:40:00Z")),
+            remainingNaps: [], projectedBedtime: nil, generatedAt: now)
+        #expect(
+            en.sleepingSubtitle(start, prediction: prediction, now: now) == "40 min, usually wakes around 16:25")
+        #expect(sv.sleepingSubtitle(start, prediction: prediction, now: now) == "40 min, brukar vakna runt 16:25")
     }
 
     @Test func runningBreastfeed() {
@@ -516,9 +529,11 @@ private let minute: TimeInterval = 60
     }
 
     @Test func totalHeader() {
-        #expect(en.breastfeedTotal(minutes: 0) == "Total 0 min")
-        #expect(en.breastfeedTotal(minutes: 84) == "Total 1h 24m")
-        #expect(sv.breastfeedTotal(minutes: 12) == "Totalt 12 min")
+        let start = d("2026-07-30T10:00:00Z")
+        #expect(en.breastfeedTotal(minutes: 12, startedAt: start) == "12 min in total, started 12:00")
+        #expect(sv.breastfeedTotal(minutes: 12, startedAt: start) == "12 min totalt, startade 12:00")
+        #expect(en.breastfeedTotal(minutes: 84, startedAt: nil) == "1h 24m in total")
+        #expect(sv.breastfeedTotal(minutes: 0, startedAt: nil) == "0 min totalt")
     }
 
     @Test func switchToTheOtherSide() {
@@ -529,16 +544,34 @@ private let minute: TimeInterval = 60
 
     // SWF-62: the side tiles' VoiceOver labels, moved down from TrackingUITests.
     @Test func sideTileLabels() {
-        #expect(en.sideTileLabel(.left, minutes: 0, paused: false, current: true) == "Left, 0 min, Feeding")
+        #expect(en.sideTileLabel(.left, minutes: 0, paused: false, current: true) == "Left, 0 min, Feeding now")
         #expect(en.sideTileLabel(.right, minutes: 3, paused: false, current: false) == "Right, 3 min, Switch to Right")
         #expect(en.sideTileLabel(.right, minutes: 0, paused: true, current: true) == "Right, 0 min, Paused")
         #expect(en.sideTileLabel(.left, minutes: 4, paused: true, current: false) == "Left, 4 min, Tap to resume")
-        #expect(sv.sideTileLabel(.left, minutes: 0, paused: false, current: true) == "Vänster, 0 min, Ammar")
+        #expect(sv.sideTileLabel(.left, minutes: 0, paused: false, current: true) == "Vänster, 0 min, Ammar nu")
     }
 
     @Test func startButtons() {
-        #expect(en.startSide(.left) == "Start Left")
-        #expect(sv.startSide(.right) == "Starta höger")
+        #expect(en.startSide(.left) == "Start left" && en.startSide(.right) == "Start right")
+        #expect(sv.startSide(.left) == "Starta vänster" && sv.startSide(.right) == "Starta höger")
+    }
+
+    @Test func suggestionReasons() {
+        let reasons: [(BreastSuggestion, String, String)] = [
+            (BreastSuggestion(side: .right, reason: .otherSideOnly), "Last was left", "Senast var vänster"),
+            (BreastSuggestion(side: .left, reason: .otherSideOnly), "Last was right", "Senast var höger"),
+            (BreastSuggestion(side: .right, reason: .shorter), "Shorter last time", "Kortare senast"),
+            (BreastSuggestion(side: .left, reason: .shorter), "Shorter last time", "Kortare senast"),
+            (
+                BreastSuggestion(side: .right, reason: .otherSideStarted), "Last started left",
+                "Började vänster senast"
+            ),
+            (BreastSuggestion(side: .left, reason: .otherSideStarted), "Last started right", "Började höger senast"),
+        ]
+        for (suggestion, english, swedish) in reasons {
+            #expect(en.suggestionReason(suggestion) == english)
+            #expect(sv.suggestionReason(suggestion) == swedish)
+        }
     }
 
     @Test func savedLine() {
