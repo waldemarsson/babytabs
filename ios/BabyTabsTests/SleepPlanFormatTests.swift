@@ -31,7 +31,7 @@ private let nap = PredictedNap(
         #expect(sv.sleepPlanLeapNote(.startsIn(leap: 5, days: 1)) == "Språng 5 börjar i morgon." + svTail)
     }
 
-    @Test("the Display & time footer names the zone times use (SWF-71 AC7)")
+    @Test("the Time zone footer names the zone times use (SWF-71 AC7)")
     func timeZoneFooter() {
         let tokyo = TimeZone(identifier: "Asia/Tokyo")!
         #expect(en.timeZoneFooter(followsDevice: false, device: tokyo) == "Times use Stockholm time.")

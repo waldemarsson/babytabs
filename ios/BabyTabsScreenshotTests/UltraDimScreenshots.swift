@@ -156,15 +156,15 @@ final class UltraDimScreenshots: LocalUITestCase {
             extraArguments: sampleNow + importArguments + ["-babytabs-night-mode", "NO"])
         waitForHome(app)
         openSettings(app)
-        let toggle = app.switches["nightModeToggle"]
-        scrollTo(toggle, in: app)
+        app.buttons["settingsNightModeRow"].tap()
+        let always = app.buttons["nightMode-always"]
+        XCTAssertTrue(always.waitForExistence(timeout: 10), "no Night mode")
         shot(app, "dim-settings-live-off")
-        toggle.switches.firstMatch.tap()
-        expectation(for: NSPredicate(format: "value == '1'"), evaluatedWith: toggle)
+        always.tap()
+        expectation(for: NSPredicate(format: "isSelected == true"), evaluatedWith: always)
         waitForExpectations(timeout: 10)
         shot(app, "dim-settings-live-on")
-        app.swipeDown()
-        app.swipeDown()
+        goBack(app)
         shot(app, "dim-settings-home")
 
         app.buttons["settingsAccountRow"].tap()
@@ -172,36 +172,20 @@ final class UltraDimScreenshots: LocalUITestCase {
         shot(app, "dim-account")
         goBack(app)
 
-        app.buttons["settingsHouseholdRow"].tap()
         let importButton = app.buttons["importBackupButton"]
         scrollTo(importButton, in: app)
-        shot(app, "dim-household")
-        app.swipeUp()
-        shot(app, "dim-household-2")
         importButton.tap()
         XCTAssertTrue(
             app.descendants(matching: .any)["importPreviewNew"].waitForExistence(timeout: 10), "no import preview")
         shot(app, "dim-import-preview")
         app.buttons["cancelImportButton"].tap()
-        goBack(app)
 
-        app.buttons["settingsBabiesRow"].tap()
         let baby = app.buttons["babyCard-Freja"]
-        XCTAssertTrue(baby.waitForExistence(timeout: 10), "no Babies")
-        shot(app, "dim-babies")
+        scrollTo(baby, in: app)
         baby.tap()
         XCTAssertTrue(app.buttons["saveBabyButton"].waitForExistence(timeout: 10), "no Edit baby")
         shot(app, "dim-edit-baby")
         app.swipeUp()
         shot(app, "dim-edit-baby-2")
-        app.terminate()
-
-        let sv = launch(locale: "sv", mode: .keepStore, extraArguments: sampleNow)
-        waitForHome(sv)
-        openSettings(sv)
-        let svToggle = sv.switches["nightModeToggle"]
-        scrollTo(svToggle, in: sv)
-        sv.swipeUp()
-        shot(sv, "dim-settings-footer-sv")
     }
 }

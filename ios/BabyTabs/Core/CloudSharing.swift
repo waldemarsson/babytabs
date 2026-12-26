@@ -2,21 +2,45 @@ import CloudKit
 import Foundation
 import OSLog
 
-/// Who a household is shared with, from its zone-wide `CKShare`.
+/// Everyone but this user in a household, from its zone-wide `CKShare`.
 nonisolated struct SharingSummary: Equatable, Sendable {
-    var ownerName: String?
-    var caregiverNames: [String]
+    struct Person: Equatable, Sendable {
+        enum Role: Sendable { case owner, member, invited }
 
-    init(ownerName: String? = nil, caregiverNames: [String] = []) {
-        self.ownerName = ownerName
-        self.caregiverNames = caregiverNames
+        /// nil when iCloud knows no name, email or phone number.
+        var name: String?
+        var role: Role
     }
 
-    init(share: CKShare) {
-        ownerName = Self.name(of: share.owner)
-        caregiverNames = share.participants
-            .filter { $0.role != .owner && $0.acceptanceStatus != .removed }
-            .compactMap(Self.name(of:))
+    var others: [Person] = []
+
+    init(others: [Person] = []) {
+        self.others = others
+    }
+
+    init(share: CKShare, isOwner: Bool) {
+        let me = share.currentUserParticipant ?? (isOwner ? share.owner : nil)
+        self.init(
+            others: share.participants
+                // CloudKit's `==` is "the same person", whatever their role.
+                .filter { $0 != me }
+                .compactMap { participant in
+                    Self.role(participant.role, participant.acceptanceStatus).map {
+                        Person(name: Self.name(of: participant), role: $0)
+                    }
+                })
+    }
+
+    /// nil for someone who was removed or left.
+    static func role(_ role: CKShare.ParticipantRole, _ acceptance: CKShare.ParticipantAcceptanceStatus)
+        -> Person.Role?
+    {
+        if role == .owner { return .owner }
+        return switch acceptance {
+        case .accepted: .member
+        case .removed: nil
+        default: .invited
+        }
     }
 
     private static func name(of participant: CKShare.Participant) -> String? {
@@ -26,6 +50,31 @@ nonisolated struct SharingSummary: Equatable, Sendable {
             if !name.isEmpty { return name }
         }
         return identity.lookupInfo?.emailAddress ?? identity.lookupInfo?.phoneNumber
+    }
+}
+
+/// One row of Settings › Caregivers (SWF-183).
+nonisolated struct Caregiver: Equatable, Sendable {
+    enum Role: Sendable { case you, owner, member, invited }
+
+    var name: String
+    var role: Role
+
+    /// You first, then the owner, then the rest. Without `sharing` (no iCloud, or still loading) only you.
+    static func list(you: String?, sharing: SharingSummary?) -> [Caregiver] {
+        let others = (sharing?.others ?? []).compactMap { person in
+            person.name.map { name in
+                let role: Role =
+                    switch person.role {
+                    case .owner: .owner
+                    case .member: .member
+                    case .invited: .invited
+                    }
+                return Caregiver(name: name, role: role)
+            }
+        }
+        return [Caregiver(name: you ?? "", role: .you)] + others.filter { $0.role == .owner }
+            + others.filter { $0.role != .owner }
     }
 }
 
@@ -41,11 +90,25 @@ extension CloudSyncManager {
     }
 
     /// Sync for this app run. Debug UI tests can fix the iCloud account status with
-    /// `-babytabs-sync-status noAccount`, because a test simulator's iCloud daemon may never answer.
+    /// `-babytabs-sync-status noAccount`, because a test simulator's iCloud daemon may never answer, and
+    /// captures can show a made-up shared household, as its `owner` or as someone who `joined`.
     static func make(store: LocalStore) -> CloudSyncManager {
         #if DEBUG
-        if UserDefaults.standard.string(forKey: "babytabs-sync-status") == "noAccount" {
+        switch UserDefaults.standard.string(forKey: "babytabs-sync-status") {
+        case "noAccount":
             return CloudSyncManager(store: store, transports: [:], accountStatus: { .noAccount })
+        case "owner":
+            let manager = CloudSyncManager(store: store, transports: [:], accountStatus: { .available })
+            manager.demoSharing = SharingSummary(others: [
+                .init(name: "Mika", role: .member), .init(name: "sam@example.com", role: .invited),
+            ])
+            return manager
+        case "joined":
+            let manager = CloudSyncManager(store: store, transports: [:], accountStatus: { .available })
+            manager.demoSharing = SharingSummary(others: [.init(name: "Mika", role: .owner)])
+            try? store.activeHousehold()?.zoneScope = CloudScope.shared.rawValue
+            return manager
+        default: break
         }
         #endif
         return live(store: store)
@@ -63,17 +126,21 @@ extension CloudSyncManager {
         await handleAcceptedShare(zoneID: metadata.share.recordID.zoneID)
     }
 
-    /// The active household's share, or an empty summary when it isn't shared.
-    func sharingSummary() async -> SharingSummary? {
-        guard let container, status == .available,
+    /// The active household's share, or an empty summary when it isn't shared; nil without iCloud. Throws
+    /// when iCloud can't be asked right now.
+    func sharingSummary() async throws -> SharingSummary? {
+        #if DEBUG
+        if let demoSharing { return demoSharing }
+        #endif
+        guard let container, isActive,
             let household = try? store.activeHousehold(),
             let scope = CloudScope(rawValue: household.zoneScope)
         else { return nil }
         let database = scope == .private ? container.privateCloudDatabase : container.sharedCloudDatabase
         let shareID = CKRecord.ID(
             recordName: CKRecordNameZoneWideShare, zoneID: CloudRecordMapper.zoneID(for: household))
-        guard let share = try? await database.record(for: shareID) as? CKShare else { return SharingSummary() }
-        return SharingSummary(share: share)
+        guard let share = try await database.fetchShare(shareID) else { return SharingSummary() }
+        return SharingSummary(share: share, isOwner: scope == .private)
     }
 
     /// The zone-wide share for the owner's household, created on first invite. Sharing the zone

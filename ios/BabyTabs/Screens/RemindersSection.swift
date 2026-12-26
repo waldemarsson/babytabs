@@ -2,67 +2,42 @@ import BabyTabsCore
 import SwiftUI
 import UIKit
 
-/// Calm local reminders (SWF-69) on Settings home, next to Night Mode: per iPhone. Sleep reminders
-/// need Sleep tracking and the nap prediction; the vitamin D one needs vitamin D tracking.
+/// Calm local reminders (SWF-69) on Settings home: per iPhone. Sleep reminders need Sleep and Nap times;
+/// the vitamin D one needs Vitamin D. Options show only while the reminder is on (SWF-183).
 struct RemindersSection: View {
     @Environment(\.palette) private var palette
     let session: AppSession
 
-    /// Gregorian in the app's zone (Stockholm, or the device's with "Follow device timezone"), read
-    /// fresh so a switch applies without relaunch.
-    private static var appCalendar: Calendar {
-        var calendar = Calendar(identifier: .gregorian)
-        calendar.timeZone = AppTimeZone.current
-        return calendar
-    }
-
     var body: some View {
         let settings = session.profile.reminders
         let preferences = session.household?.preferences
+        let refused = session.reminders?.isDenied == true
         let sleepOn = TodayRules.tracks(preferences, .sleep) && session.profile.showsNapPrediction
         let vitaminDOn = TodayRules.tracks(preferences, .vitaminD)
-        Section {
-            if session.reminders?.isDenied == true { deniedRow }
+        let nap = ReminderRowState(chosen: settings.napHeadsUp, possible: sleepOn, refused: refused)
+        let bedtime = ReminderRowState(chosen: settings.bedtime, possible: sleepOn, refused: refused)
+        let vitaminD = ReminderRowState(chosen: settings.vitaminD, possible: vitaminDOn, refused: refused)
+        Section("Reminders on this iPhone") {
+            if refused { deniedRow }
             toggle(
-                "Nap heads-up", symbol: "moon.zzz", tint: palette.tint(.sleep), \.napHeadsUp, id: "reminderNapToggle"
-            )
-            .disabled(!sleepOn)
-            HStack {
-                Text("Before the nap window")
-                    .font(Theme.Fonts.meta)
-                    .foregroundStyle(palette.textSecondary)
-                Spacer()
-                Picker(selection: binding(\.napLeadMinutes)) {
-                    ForEach(ReminderSettings.leadOptions, id: \.self) { Text("\($0) min").tag($0) }
-                } label: {
-                    Text("Before the nap window")
+                "Nap", nap, \.napHeadsUp, needs: "Needs Sleep and Nap times in What we track", id: "reminderNapToggle")
+            if nap == .on {
+                Picker("Remind me", selection: binding(\.napLeadMinutes)) {
+                    ForEach(ReminderSettings.leadOptions, id: \.self) { Text("\($0) min before").tag($0) }
                 }
-                .pickerStyle(.segmented)
-                .frame(width: 190)
+                .pickerStyle(.menu)
+                .tint(palette.textSecondary)
                 .accessibilityIdentifier("reminderNapLeadPicker")
             }
-            .disabled(!sleepOn || !settings.napHeadsUp)
             toggle(
-                "Bedtime wind-down", symbol: "bed.double", tint: palette.sleepNight, \.bedtime,
-                detail: "30 min before the bedtime window", id: "reminderBedtimeToggle"
-            )
-            .disabled(!sleepOn)
+                "Bedtime", bedtime, \.bedtime, needs: "Needs Sleep and Nap times in What we track",
+                detail: bedtime == .on ? Text("\(30) min before") : nil, id: "reminderBedtimeToggle")
             toggle(
-                "Vitamin D reminder", symbol: "sun.max", tint: palette.tint(.vitaminD), \.vitaminD,
-                id: "reminderVitaminDToggle"
-            )
-            .disabled(!vitaminDOn)
-            timeRow.disabled(!vitaminDOn || !settings.vitaminD)
-        } header: {
-            Text("Reminders")
-        } footer: {
-            VStack(alignment: .leading, spacing: 6) {
-                Text("Gentle, local notifications from this iPhone.")
-                if !sleepOn {
-                    Text("Turn on Sleep tracking and Nap prediction to use sleep reminders.")
-                        .accessibilityIdentifier("remindersSleepGated")
-                }
-                if !vitaminDOn { Text("Turn vitamin D tracking on to use the reminder.") }
+                "Vitamin D", vitaminD, \.vitaminD, needs: "Needs Vitamin D in What we track",
+                id: "reminderVitaminDToggle")
+            if vitaminD == .on {
+                MinuteRow(title: "Time", minute: binding(\.vitaminDMinute))
+                    .accessibilityIdentifier("reminderVitaminDTime")
             }
         }
         // Allowed or refused in iOS Settings meanwhile.
@@ -87,54 +62,14 @@ struct RemindersSection: View {
     }
 
     private func toggle(
-        _ title: LocalizedStringKey, symbol: String, tint: Color, _ key: WritableKeyPath<ReminderSettings, Bool>,
-        detail: LocalizedStringKey? = nil, id: String
+        _ title: LocalizedStringKey, _ state: ReminderRowState, _ key: WritableKeyPath<ReminderSettings, Bool>,
+        needs: LocalizedStringKey, detail: Text? = nil, id: String
     ) -> some View {
-        Toggle(isOn: binding(key)) {
-            HStack(spacing: 12) {
-                Image(systemName: symbol)
-                    .font(.system(size: 14, weight: .semibold))
-                    .foregroundStyle(tint)
-                    .frame(width: 28, height: 28)
-                    .background(tint.opacity(0.16), in: .rect(cornerRadius: 7))
-                    .accessibilityHidden(true)
-                VStack(alignment: .leading, spacing: 1) {
-                    Text(title)
-                    if let detail {
-                        Text(detail)
-                            .font(Theme.Fonts.meta)
-                            .foregroundStyle(palette.textSecondary)
-                    }
-                }
-            }
+        Toggle(isOn: Binding(get: { state == .on }, set: { binding(key).wrappedValue = $0 })) {
+            SettingLabel(title: Text(title), detail: state == .unavailable ? Text(needs) : detail)
         }
-        .tint(palette.sage)
+        .disabled(state == .unavailable)
         .accessibilityIdentifier(id)
-    }
-
-    private var timeRow: some View {
-        let calendar = Self.appCalendar
-        let today = AppClock.now()
-        return DatePicker(
-            selection: Binding(
-                get: {
-                    let minute = session.profile.reminders.vitaminDMinute
-                    return calendar.date(bySettingHour: minute / 60, minute: minute % 60, second: 0, of: today) ?? today
-                },
-                set: {
-                    let time = calendar.dateComponents([.hour, .minute], from: $0)
-                    var settings = session.profile.reminders
-                    settings.vitaminDMinute = (time.hour ?? 0) * 60 + (time.minute ?? 0)
-                    Task { await session.updateReminders(settings) }
-                }),
-            displayedComponents: .hourAndMinute
-        ) {
-            Text("Time")
-                .font(Theme.Fonts.meta)
-                .foregroundStyle(palette.textSecondary)
-        }
-        .appTimePicker()
-        .accessibilityIdentifier("reminderVitaminDTime")
     }
 
     private func binding<Value>(_ key: WritableKeyPath<ReminderSettings, Value>) -> Binding<Value> {

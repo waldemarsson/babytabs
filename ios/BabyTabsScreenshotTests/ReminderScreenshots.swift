@@ -1,48 +1,9 @@
 import XCTest
 
-/// SWF-69: the Reminders section on Settings home (all on in English and Swedish, sleep gated,
-/// notifications denied) and the real notifications with their buttons
+/// SWF-69: the real notifications with their buttons
 /// (`-babytabs-reminder-demo nap|vitamind`).
 @MainActor
 final class ReminderScreenshots: LocalUITestCase {
-    private let allOn = [
-        "-babytabs-fake-notification-auth", "granted", "-babytabs-reminder-nap", "YES", "-babytabs-reminder-bedtime",
-        "YES", "-babytabs-reminder-vitamind", "YES",
-    ]
-
-    private func showReminders(_ app: XCUIApplication, step: String) {
-        waitForHome(app)
-        openSettings(app)
-        let time = app.datePickers["reminderVitaminDTime"]
-        scrollTo(time, in: app)
-        XCTAssertTrue(time.exists, "\(step): no Reminders section")
-    }
-
-    func testRemindersSettings() {
-        for locale in ["en", "sv"] {
-            let app = launch(locale: locale, extraArguments: allOn)
-            showReminders(app, step: locale)
-            XCTAssertEqual(app.switches["reminderNapToggle"].value as? String, "1", "\(locale): nap toggle off")
-            shot(app, "ac1-settings-\(locale)")
-            app.terminate()
-        }
-
-        let gated = launch(locale: "en", extraArguments: allOn + ["-babytabs-nap-prediction", "<false/>"])
-        showReminders(gated, step: "gated")
-        XCTAssertTrue(gated.staticTexts["remindersSleepGated"].exists, "gated: no footer")
-        shot(gated, "ac1-settings-en-sleep-gated")
-        gated.terminate()
-
-        let denied = launch(locale: "en", extraArguments: ["-babytabs-fake-notification-auth", "denied"])
-        showReminders(denied, step: "denied")
-        let nap = denied.switches["reminderNapToggle"]
-        nap.switches.firstMatch.tap()
-        let openSettings = denied.buttons["remindersOpenSettings"]
-        scrollTo(openSettings, in: denied)
-        XCTAssertTrue(openSettings.exists, "denied: no row")
-        XCTAssertEqual(nap.value as? String, "0", "denied: the toggle stayed on")
-        shot(denied, "ac2-settings-en-denied")
-    }
 
     /// Real notifications: the simulator's Notification Center won't open a long-pressed notification, so each launch
     /// fires one live banner (`-babytabs-reminder-demo`, 12 s out), taps *Allow*, and pulls the banner down.

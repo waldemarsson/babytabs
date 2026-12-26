@@ -108,7 +108,7 @@ final class AppSession {
         widgetReloader.reloadSleepWidgets()
     }
 
-    /// The "Follow device timezone" switch flipped, or the device's zone changed while it is on.
+    /// The Time zone choice changed, or the device's zone changed while it is on.
     private func timeZoneChanged() {
         AppTimeZone.followsDevice = profile.followsDeviceTimeZone
         syncGeneration += 1

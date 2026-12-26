@@ -4,8 +4,8 @@ import Foundation
 import OSLog
 import Observation
 
-/// The Settings household screen's state: iCloud sync and sharing, tracking preferences, and
-/// deleting or leaving the household. The Babies list reads its household here too.
+/// The state behind Settings' Caregivers and What we track: iCloud sync and sharing, tracking
+/// preferences, and deleting or leaving the household.
 @Observable
 final class SettingsStore {
     private(set) var household: Household?
@@ -32,6 +32,9 @@ final class SettingsStore {
         "Leave this shared household? It disappears from this iPhone. The babies and everything logged stay with the other caregivers."
 
     var syncStatus: CloudSyncManager.Status? { session.sync?.status }
+    /// Only you until iCloud has said who else.
+    var caregivers: [Caregiver] { Caregiver.list(you: session.caregiverName, sharing: sharing) }
+    var hasInvited: Bool { sharing?.others.isEmpty == false }
     /// Shared with this user by another caregiver, so they can leave it but not delete it.
     var isParticipant: Bool { session.isSharedHousehold }
 
@@ -41,7 +44,10 @@ final class SettingsStore {
 
     func load() async {
         do throws(FlowError) {
-            household = try await session.loadHousehold()
+            let loaded = try await session.loadHousehold()
+            // Another household's caregivers.
+            if loaded.id != household?.id { sharing = nil }
+            household = loaded
             loadError = nil
         } catch {
             if household == nil { loadError = error.message == nil ? nil : error }
@@ -49,7 +55,19 @@ final class SettingsStore {
     }
 
     func loadSharing() async {
-        sharing = await session.sync?.sharingSummary()
+        do {
+            sharing = try await session.sync?.sharingSummary()
+        } catch {
+            // Offline: the names from last time are still right.
+            CloudSyncManager.shareLog.error(
+                "Loading caregivers failed: \(CloudSyncManager.diagnostics(for: error), privacy: .public)")
+        }
+    }
+
+    /// Back online with the page open: asks again instead of waiting for the next sync.
+    func retryIfUnreachable() async {
+        guard let sync = session.sync, sync.isUnreachable else { return }
+        await sync.syncNow()
     }
 
     func prepareInvite(title: String) async {

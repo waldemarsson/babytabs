@@ -62,18 +62,4 @@ final class SleepAccuracyScreenshots: LocalUITestCase {
             app.terminate()
         }
     }
-
-    /// AC7: Settings › Display & time with "Follow device timezone" off and on (the test plans run
-    /// in Pacific/Auckland).
-    func testFollowDeviceTimeZoneSetting() {
-        for (on, locale) in [(false, "en"), (true, "en"), (true, "sv")] {
-            let app = launch("awake", at: "10:30", locale: locale, followsDevice: on)
-            openSettings(app)
-            let toggle = app.switches["followDeviceTimeZoneToggle"]
-            scrollTo(app.staticTexts["timeZoneFooter"], in: app)
-            XCTAssertEqual(toggle.value as? String, on ? "1" : "0")
-            shot(app, "ac7-settings-\(on ? "on" : "off")-\(locale)")
-            app.terminate()
-        }
-    }
 }

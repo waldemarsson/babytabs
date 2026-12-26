@@ -143,6 +143,8 @@ final class InMemoryCloudTransport: CloudSyncTransport {
     let device = UUID().uuidString
     /// No network: sends and fetches do nothing, changes stay pending.
     var offline = false
+    /// Every fetch fails with this error.
+    var fetchError: CKError?
     /// Records per `didFetch` batch, like `CKSyncEngine` paging a large fetch; nil sends one batch.
     var fetchBatchSize: Int?
     /// Fails the next fetch after this many batches, like a dropped connection mid-fetch.
@@ -171,6 +173,9 @@ final class InMemoryCloudTransport: CloudSyncTransport {
     func enqueue(deleteZone: CKRecordZone.ID) { pendingZoneDeletes.append(deleteZone) }
     func enqueue(deletes: [CKRecord.ID]) { pendingDeletes += deletes }
     func isPending(_ id: CKRecord.ID) -> Bool { pendingSaves.contains(id) }
+    var hasPendingChanges: Bool {
+        !pendingSaves.isEmpty || !pendingZoneSaves.isEmpty || !pendingZoneDeletes.isEmpty || !pendingDeletes.isEmpty
+    }
 
     func sendChanges() async throws {
         guard !offline else { return }
@@ -203,6 +208,7 @@ final class InMemoryCloudTransport: CloudSyncTransport {
 
     func fetchChanges() async throws {
         guard !offline else { return }
+        if let fetchError { throw fetchError }
         delegate?.willFetchChanges(scope: scope)
         let changes = cloud.changes(for: peer, device: device, scope: scope)
         for zone in changes.removedZones { delegate?.didDeleteZone(zone, scope: scope) }

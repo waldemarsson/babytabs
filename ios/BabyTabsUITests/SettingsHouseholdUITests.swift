@@ -1,7 +1,7 @@
 import XCTest
 
-/// R9: Settings › Household: sync off on this iPhone, what we track and the nap prediction switch
-/// reaching Today, and deleting the household.
+/// R9: Settings › Caregivers: only you with sync off on this iPhone, and deleting the household. Settings ›
+/// What we track: its switches reach Today and the reminders.
 @MainActor
 final class SettingsHouseholdUITests: LocalUITestCase {
     func testSyncTrackingNapPredictionAndDeleteHousehold() {
@@ -9,7 +9,7 @@ final class SettingsHouseholdUITests: LocalUITestCase {
         sleepColumns(app, contain: "Next nap")
 
         openSettings(app)
-        app.buttons["settingsHouseholdRow"].tap()
+        app.buttons["settingsCaregiversRow"].tap()
         let syncStatus = app.descendants(matching: .any)["syncStatusRow"]
         XCTAssertTrue(syncStatus.waitForExistence(timeout: 10), "R9: no sync row")
         XCTAssertTrue(syncStatus.label.contains("Off on this iPhone"), syncStatus.label)
@@ -17,6 +17,11 @@ final class SettingsHouseholdUITests: LocalUITestCase {
         let invite = app.buttons["inviteCaregiversButton"]
         XCTAssertTrue(invite.exists)
         XCTAssertFalse(invite.isEnabled)
+        let caregivers = app.descendants(matching: .any).matching(identifier: "caregiverRow")
+        XCTAssertEqual(caregivers.allElementsBoundByIndex.map(\.label), ["Alex, You"], "R9: not only you")
+        goBack(app)
+
+        app.buttons["settingsTrackingRow"].tap()
 
         for toggle in ["trackFeedToggle", "trackDiaperToggle", "trackVitaminDToggle", "napPredictionToggle"] {
             setOff(toggle, in: app)
@@ -40,14 +45,21 @@ final class SettingsHouseholdUITests: LocalUITestCase {
         XCTAssertTrue(app.buttons["quickAction-sleep"].exists, "R9: Sleep left the bar")
         XCTAssertTrue(app.buttons["roomButton"].isHittable, "R9: no Room without the other buttons")
 
-        // Not tracking sleep disables the nap prediction switch (SWF-59: disabled, not hidden).
+        // Not tracking sleep hides Nap times, and the nap reminder says what it needs (SWF-183).
         openSettings(app)
-        app.buttons["settingsHouseholdRow"].tap()
+        app.buttons["settingsTrackingRow"].tap()
+        XCTAssertTrue(app.switches["napPredictionToggle"].waitForExistence(timeout: 10), "R9: no Nap times")
         setOff("trackSleepToggle", in: app)
-        let napPrediction = app.switches["napPredictionToggle"]
-        scrollTo(napPrediction, in: app)
-        XCTAssertTrue(napPrediction.exists, "R9: nap prediction switch hidden")
-        XCTAssertFalse(napPrediction.isEnabled, "R9: nap prediction switch enabled without sleep")
+        expectation(for: NSPredicate(format: "exists == false"), evaluatedWith: app.switches["napPredictionToggle"])
+        waitForExpectations(timeout: 10)
+        goBack(app)
+        let napReminder = app.switches["reminderNapToggle"]
+        scrollTo(napReminder, in: app)
+        XCTAssertFalse(napReminder.isEnabled, "R9: nap reminder enabled without sleep")
+        XCTAssertTrue(napReminder.label.contains("Needs Sleep and Nap times"), "R9: \(napReminder.label)")
+        let caregiversRow = app.buttons["settingsCaregiversRow"]
+        scrollTo(caregiversRow, in: app)
+        caregiversRow.tap()
 
         // The owner is warned that shared caregivers lose access too; then back to Add Baby.
         let deleteHousehold = app.buttons["deleteHouseholdButton"]

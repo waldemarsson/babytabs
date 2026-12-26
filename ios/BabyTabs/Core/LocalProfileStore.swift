@@ -33,7 +33,7 @@ final class LocalProfileStore {
     private(set) var showsNapPrediction: Bool
     private(set) var nightMode: NightModeSettings
     private(set) var reminders: ReminderSettings
-    /// "Follow device timezone" (SWF-71): days and clock times in this iPhone's zone, not Stockholm.
+    /// Time zone "Same as iPhone" (SWF-71): days and clock times in this iPhone's zone, not Stockholm.
     private(set) var followsDeviceTimeZone: Bool
     /// The sleep sound player's last sound, timer, volume and stop-with-sleep switch (SWF-74).
     private(set) var noise: NoiseSettings

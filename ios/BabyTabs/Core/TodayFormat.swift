@@ -71,6 +71,20 @@ nonisolated struct SleepStat: Equatable, Sendable {
     var value: String
 }
 
+/// What `SleepCard` draws on Settings › Night mode.
+nonisolated struct SleepCardExample: Equatable, Sendable {
+    var columns: [SleepColumn]
+    var track: SleepTrack
+    var stats: [SleepStat]
+}
+
+/// The iCloud sync row: a short `value` on the right when it works, else what is wrong under the name.
+nonisolated struct SyncStatusText: Equatable, Sendable {
+    var value: String?
+    var detail: String?
+    var isUpToDate = false
+}
+
 /// The current day and its sleep so far.
 nonisolated struct DaySleep: Equatable, Sendable {
     var day: BabyDay
@@ -138,7 +152,7 @@ nonisolated struct TodayFormat: Sendable {
         t("\(elapsedSince(at, now: now)) ago")
     }
 
-    /// Gregorian in the app's zone (Stockholm, or the device's with "Follow device timezone"), read
+    /// Gregorian in the app's zone (Stockholm, or the device's with "Same as iPhone"), read
     /// fresh so a switch applies without relaunch.
     private static var appCalendar: Calendar {
         var calendar = Calendar(identifier: .gregorian)
@@ -572,15 +586,6 @@ nonisolated struct TodayFormat: Sendable {
 
     // MARK: Settings
 
-    /// The Babies list's line (PWA `formatBirthDate` + `formatBabyAge`): "Born Jul 1, 2026 · 5mo 1w".
-    func born(birthDate: String, now: Date) -> String {
-        guard let day = Self.utcDate(birthDate) else { return birthDate }
-        let date = day.formatted(
-            Date.FormatStyle(locale: locale, calendar: Self.utc, timeZone: Self.utc.timeZone).month(.abbreviated).day()
-                .year())
-        return t("Born \(date) · \(babyAge(birthDate: birthDate, now: now))")
-    }
-
     /// A member's "Joined Jul 29, 2026", on the Stockholm calendar like every other day in the app.
     func joined(_ at: Date) -> String {
         let date = at.formatted(
@@ -944,7 +949,9 @@ nonisolated struct TodayFormat: Sendable {
             napMinutes: day.napMinutes, napCount: day.napCount)
     }
 
-    /// Settings › Display & time: which zone times use (SWF-71 AC7, D6).
+    func timeZoneChoice(followsDevice: Bool) -> String { followsDevice ? t("Same as iPhone") : "Stockholm" }
+
+    /// Settings › Time zone: which zone times use (SWF-71 AC7, D6).
     func timeZoneFooter(followsDevice: Bool, device: TimeZone) -> String {
         followsDevice
             ? t("Times use this iPhone's time zone (\(AppTimeZone.displayName(device))).")
@@ -1306,17 +1313,73 @@ nonisolated struct TodayFormat: Sendable {
 
     // MARK: Settings
 
-    /// The iCloud sync row's line; nil: sync is off on this iPhone.
-    func syncStatusDetail(_ status: CloudSyncManager.Status?) -> String {
-        switch status {
-        case nil: t("Off on this iPhone")
-        case .starting: t("Checking iCloud…")
-        case .available: t("On. Changes reach every caregiver within seconds.")
-        case .noAccount: t("Sign in to iCloud to sync & share")
-        case .restricted: t("iCloud is restricted on this iPhone. Everything is saved on this iPhone.")
-        case .temporarilyUnavailable: t("iCloud is unavailable right now. Everything is saved on this iPhone.")
-        case .quotaExceeded: t("iCloud storage is full. Everything is saved on this iPhone.")
+    /// The iCloud sync row; a nil `status`: sync is off on this iPhone. "Up to date" only when iCloud
+    /// works, was reached, and nothing waits to be sent.
+    func syncStatus(_ status: CloudSyncManager.Status?, sending: Bool, unreachable: Bool) -> SyncStatusText {
+        let unavailable = SyncStatusText(
+            detail: t("iCloud is unavailable right now. Everything is saved on this iPhone."))
+        return switch status {
+        case nil: SyncStatusText(detail: t("Off on this iPhone"))
+        case .starting: SyncStatusText(detail: t("Checking iCloud…"))
+        case .available:
+            if sending {
+                SyncStatusText(value: t("Sending changes"))
+            } else if unreachable {
+                unavailable
+            } else {
+                SyncStatusText(value: t("Up to date"), isUpToDate: true)
+            }
+        case .noAccount: SyncStatusText(detail: t("Sign in to iCloud to sync & share"))
+        case .restricted:
+            SyncStatusText(detail: t("iCloud is restricted on this iPhone. Everything is saved on this iPhone."))
+        case .temporarilyUnavailable: unavailable
+        case .quotaExceeded:
+            SyncStatusText(detail: t("iCloud storage is full. Everything is saved on this iPhone."))
         }
+    }
+
+    func caregiverRole(_ role: Caregiver.Role) -> String {
+        switch role {
+        case .you: t("You")
+        case .owner: t("Owner")
+        case .member: t("Shares this household")
+        case .invited: t("Invited")
+        }
+    }
+
+    func nightModeName(_ mode: NightModeSettings.Mode) -> String {
+        switch mode {
+        case .off: t("Off")
+        case .always: t("Always on")
+        case .atNight: t("At night")
+        }
+    }
+
+    /// "22:00 to 06:00".
+    func nightHours(_ window: NightWindow) -> String {
+        t("\(Self.clockMinute(window.startMinute)) to \(Self.clockMinute(window.endMinute))")
+    }
+
+    /// The Sleep card on Settings › Night mode: made up and always the same night, so it shows neither the
+    /// baby's sleep nor the time (SWF-183).
+    func nightModeExample() -> SleepCardExample {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = AppTimeZone.current
+        func at(_ hour: Int, _ minute: Int) -> Date {
+            calendar.date(from: DateComponents(year: 2026, month: 1, day: 15, hour: hour, minute: minute))!
+        }
+        let start = at(0, 50)
+        let now = at(3, 0)
+        let wake = at(6, 30)
+        let track = SleepTrack(
+            start: start, now: now, windowStart: wake, windowEnd: wake, target: .wake, asleep: true)
+        return SleepCardExample(
+            columns: sleepColumns(runningSince: start, awakeSince: nil, track: track, now: now), track: track,
+            stats: [
+                SleepStat(kind: .night, label: t("Tonight"), value: sleepTotal(minutes: 430)),
+                SleepStat(kind: .wakings, label: t("Waking"), value: "1"),
+                SleepStat(kind: .stretch, label: t("Longest stretch"), value: sleepTotal(minutes: 300)),
+            ])
     }
 
     // MARK: Sounds (SWF-74)

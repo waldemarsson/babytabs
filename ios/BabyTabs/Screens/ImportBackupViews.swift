@@ -3,10 +3,12 @@ import SwiftUI
 import UniformTypeIdentifiers
 
 /// "Import backup": pick the JSON `scripts/export-nas-sqlite.py` wrote, check the counts, then
-/// import. Used in Settings → Household and on onboarding's Add your baby.
+/// import. Used on Settings home and on onboarding's Add your baby.
 struct ImportBackupButton: View {
     let session: AppSession
-    var title: LocalizedStringKey = "Import backup"
+    let title: LocalizedStringKey
+    /// Drawn like the rows that open a page, instead of as a link.
+    var isRow = false
     @Environment(\.palette) private var palette
 
     private struct Pending: Identifiable {
@@ -25,7 +27,19 @@ struct ImportBackupButton: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
             Button(action: pick) {
-                PendingLabel(title: title, pending: reading, tint: palette.sage)
+                if isRow {
+                    HStack {
+                        PendingLabel(title: title, pending: reading, tint: palette.sage)
+                            .foregroundStyle(palette.textPrimary)
+                        Spacer()
+                        Image(systemName: "chevron.right")
+                            .font(Theme.Fonts.note.weight(.semibold))
+                            .foregroundStyle(palette.textTertiary)
+                            .accessibilityHidden(true)
+                    }
+                } else {
+                    PendingLabel(title: title, pending: reading, tint: palette.sage)
+                }
             }
             // Onboarding shows it outside a `GroupedList`, which would tint it.
             .tint(palette.sage)

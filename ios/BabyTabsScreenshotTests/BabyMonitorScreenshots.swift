@@ -136,7 +136,7 @@ final class BabyMonitorScreenshots: LocalUITestCase {
         wait(app, for: "roomLevel")
         dismissSheet(app)
         openSettings(app)
-        app.buttons["settingsHouseholdRow"].tap()
+        app.buttons["settingsCaregiversRow"].tap()
         let delete = app.buttons["deleteHouseholdButton"]
         scrollTo(delete, in: app)
         delete.tap()
