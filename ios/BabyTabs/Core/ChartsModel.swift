@@ -2,11 +2,11 @@ import BabyTabsCore
 import Foundation
 import Observation
 
-/// The Charts screen (PWA `routes/charts/{weight,breastfeeding,sleep}/+page.svelte`): the weight
-/// list and the two daily-duration histories for one baby.
+/// The Trends screen's three pages for one baby. Sleep and Breastfeeding each have one range that drives
+/// everything on the page; Weight shows every weight.
 @Observable
 final class ChartsModel {
-    enum Tab: Hashable, CaseIterable { case weight, breastfeeding, sleep }
+    enum Tab: Hashable, CaseIterable { case sleep, breastfeeding, weight }
 
     enum Weights: Equatable {
         case loading
@@ -14,27 +14,20 @@ final class ChartsModel {
         case failed(FlowError)
     }
 
-    enum History: Equatable {
+    enum Page<Stats: Equatable>: Equatable {
         case loading
-        case ready([DailyDuration])
-        /// Every day in range is zero.
-        case empty
-        case failed
-    }
-
-    /// The Sleep tab's two charts (SWF-70): the pattern raster and the daily totals.
-    enum SleepChart: Hashable { case pattern, totals }
-
-    enum SleepStats: Equatable {
-        case loading
-        case ready(SleepPatternStats)
+        case ready(Stats)
         /// Nothing logged in range.
         case empty
         case failed
     }
 
-    var tab = Tab.weight
+    var tab = Tab.sleep
     private(set) var weights = Weights.loading
+    private(set) var sleep = Page<SleepPatternStats>.loading
+    private(set) var breastfeeding = Page<BreastfeedingStats>.loading
+    private(set) var sleepRange = HistoryDays.fourteen
+    private(set) var breastfeedingRange = HistoryDays.fourteen
 
     @ObservationIgnored let session: AppSession
     @ObservationIgnored let babyId: UUID
@@ -48,61 +41,25 @@ final class ChartsModel {
         self.clock = clock
     }
 
-    /// The selected range per history tab; 30 days until changed (PWA `historyDays`).
-    func range(_ tab: Tab) -> HistoryDays { ranges[tab] ?? .thirty }
-
-    func history(_ tab: Tab) -> History { histories[tab] ?? .loading }
-
-    private(set) var patternRange = SleepPatternDays.fourteen
-
-    func sleepStats(_ chart: SleepChart) -> SleepStats { sleepStats[chart] ?? .loading }
-
-    func selectPatternRange(_ days: SleepPatternDays) async {
-        guard patternRange != days else { return }
-        patternRange = days
-        await loadSleep(.pattern)
-    }
-
-    /// A reload keeps the list on screen until the answer arrives.
-    func loadWeights() async {
-        do throws(FlowError) {
-            weights = .loaded(try await session.weights(babyId: babyId))
-        } catch {
-            weights = .failed(error)
-        }
-    }
-
-    /// Only the latest request's answer is shown, so a slow earlier range can't replace a newer one.
-    /// A reload keeps the chart on screen until that answer arrives; only a first load shows `.loading`.
-    func loadHistory(_ tab: Tab) async {
+    /// A reload keeps the page on screen until the answer arrives; only a first load shows `.loading`.
+    func load(_ tab: Tab) async {
         switch tab {
-        case .weight: return
-        case .sleep:
-            await loadSleep(.pattern)
-            await loadSleep(.totals)
-            return
-        case .breastfeeding: break
+        case .sleep: await loadSleep()
+        case .breastfeeding: await loadBreastfeeding()
+        case .weight: await loadWeights()
         }
-        let id = (requestIds[tab] ?? 0) + 1
-        requestIds[tab] = id
-        let days = range(tab)
-        let now = clock()
-        let result: History
-        do throws(FlowError) {
-            let rule = try await session.babyDays(baby: session.baby(id: babyId), days: days.rawValue, now: now)
-            let loaded = try await session.breastfeedingHistory(
-                babyId: babyId, endDate: rule.lastChartDate, days: days, rule: rule)
-            result = loaded.allSatisfy { $0.totalMinutes == 0 } ? .empty : .ready(loaded)
-        } catch {
-            result = .failed
-        }
-        if requestIds[tab] == id { histories[tab] = result }
     }
 
-    func selectRange(_ days: HistoryDays, for tab: Tab) async {
-        guard range(tab) != days else { return }
-        ranges[tab] = days
-        if tab == .sleep { await loadSleep(.totals) } else { await loadHistory(tab) }
+    func selectSleepRange(_ days: HistoryDays) async {
+        guard sleepRange != days else { return }
+        sleepRange = days
+        await loadSleep()
+    }
+
+    func selectBreastfeedingRange(_ days: HistoryDays) async {
+        guard breastfeedingRange != days else { return }
+        breastfeedingRange = days
+        await loadBreastfeeding()
     }
 
     /// The bar or day a chart keeps selected after new data: a reload (a sync, today's minutes
@@ -111,31 +68,54 @@ final class ChartsModel {
         selected.flatMap { dates.contains($0) ? $0 : nil }
     }
 
-    /// Fetches 6 days before the range too, so its first days get a full 7-day average.
-    private func loadSleep(_ chart: SleepChart) async {
-        let id = (sleepRequestIds[chart] ?? 0) + 1
-        sleepRequestIds[chart] = id
+    private func loadWeights() async {
+        do throws(FlowError) {
+            weights = .loaded(try await session.weights(babyId: babyId))
+        } catch {
+            weights = .failed(error)
+        }
+    }
+
+    // Only the latest request's answer is shown, so a slow earlier range can't replace a newer one. Both
+    // read twice the range: the sentence compares it with the days before.
+
+    private func loadSleep() async {
+        sleepRequest += 1
+        let id = sleepRequest
         let now = clock()
-        let days = chart == .pattern ? patternRange.rawValue : range(.sleep).rawValue
-        let result: SleepStats
+        let days = sleepRange.rawValue
+        let result: Page<SleepPatternStats>
         do throws(FlowError) {
             // Read fresh: the other caregiver may have changed the night window since this screen opened.
-            let baby = try await session.baby(id: babyId)
-            let rule = try await session.babyDays(baby: baby, days: days + 6, now: now)
+            let rule = try await session.babyDays(baby: session.baby(id: babyId), days: days * 2, now: now)
             let stats = SleepPatternStats(
                 rule: rule, days: days, ageDays: max(0, LeapSchedule.daysBetween(birthDate, rule.lastChartDate) ?? 0))
             result = stats.days.contains(where: \.isLogged) ? .ready(stats) : .empty
         } catch {
             result = .failed
         }
-        if sleepRequestIds[chart] == id { sleepStats[chart] = result }
+        if sleepRequest == id { sleep = result }
     }
 
-    private var ranges: [Tab: HistoryDays] = [:]
-    private var histories: [Tab: History] = [:]
-    private var sleepStats: [SleepChart: SleepStats] = [:]
-    @ObservationIgnored private var requestIds: [Tab: Int] = [:]
-    @ObservationIgnored private var sleepRequestIds: [SleepChart: Int] = [:]
+    private func loadBreastfeeding() async {
+        breastfeedingRequest += 1
+        let id = breastfeedingRequest
+        let now = clock()
+        let days = breastfeedingRange.rawValue
+        let result: Page<BreastfeedingStats>
+        do throws(FlowError) {
+            let rule = try await session.babyDays(baby: session.baby(id: babyId), days: days * 2, now: now)
+            let feeds = try await session.finishedBreastfeeds(babyId: babyId, days: days * 2, now: now)
+            let stats = BreastfeedingStats(feeds: feeds, rule: rule, days: days)
+            result = stats.days.contains { $0.totalMinutes > 0 } ? .ready(stats) : .empty
+        } catch {
+            result = .failed
+        }
+        if breastfeedingRequest == id { breastfeeding = result }
+    }
+
+    @ObservationIgnored private var sleepRequest = 0
+    @ObservationIgnored private var breastfeedingRequest = 0
 }
 
 /// Edit and delete state for an existing weight entry.

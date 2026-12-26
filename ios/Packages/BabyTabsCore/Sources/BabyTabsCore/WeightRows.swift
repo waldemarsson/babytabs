@@ -24,3 +24,29 @@ public struct WeightRow: Equatable, Sendable, Identifiable {
         self.deltaGrams = deltaGrams
     }
 }
+
+/// The latest weight against the one before it, for Trends' sentence.
+public struct WeightChange: Equatable, Sendable {
+    public let deltaGrams: Int
+    /// Calendar days between the two, at least 1.
+    public let days: Int
+
+    /// `nil` for a single weight, or two on one date.
+    public init?(_ weights: [Weight]) {
+        guard weights.count > 1, let latest = weights.last,
+            let days = LeapSchedule.daysBetween(weights[weights.count - 2].measuredOn, latest.measuredOn), days > 0
+        else { return nil }
+        deltaGrams = latest.grams - weights[weights.count - 2].grams
+        self.days = days
+    }
+
+    /// Whole weeks, from two weeks on; below that the change is told in days.
+    public var weeks: Int? { days >= 14 ? days / 7 : nil }
+
+    /// The size of the change per week to 10 g, from the exact days; `nil` under two weeks, or when it rounds to 0.
+    public var gramsPerWeek: Int? {
+        guard weeks != nil else { return nil }
+        let rate = Int((Double(abs(deltaGrams)) * 7 / Double(days) / 10).rounded()) * 10
+        return rate > 0 ? rate : nil
+    }
+}

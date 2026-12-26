@@ -145,14 +145,14 @@ private func instant(_ iso: String) -> Date {
         #expect(elapsed < .milliseconds(100), "took \(elapsed)")
     }
 
-    @Test("90-day sleep pattern over 96 days of sleeps: 2 builds under 100 ms")
+    @Test("90-day sleep pattern over 182 days of sleeps under 100 ms")
     func sleepPattern() {
         let sleeps = SyntheticBaby.generate(
-            .init(seed: 7, firstWake: (85, 95), wakeGrowthPerNap: 15), lastDay: today, days: 96)
-        #expect(sleeps.count >= 400, "\(sleeps.count)")
+            .init(seed: 7, firstWake: (85, 95), wakeGrowthPerNap: 15), lastDay: today, days: 182)
+        #expect(sleeps.count >= 760, "\(sleeps.count)")
         let now = F.at(today, "18:00")
-        let elapsed = median("90d SleepPatternStats x2 (\(sleeps.count) sleeps)") {
-            for _ in 0..<2 { _ = SleepPatternStats(rule: BabyDays(sleeps: sleeps, now: now), days: 90, ageDays: 120) }
+        let elapsed = median("90d SleepPatternStats (\(sleeps.count) sleeps)") {
+            _ = SleepPatternStats(rule: BabyDays(sleeps: sleeps, now: now), days: 90, ageDays: 120)
         }
         #expect(elapsed < .milliseconds(100), "took \(elapsed)")
     }

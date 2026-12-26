@@ -2,10 +2,9 @@ import BabyTabsCore
 import Charts
 import SwiftUI
 
-// The Charts screen (PWA `routes/charts/{weight,breastfeeding,sleep}`, `ChartsTabs.svelte`,
-// `WeightChart.svelte`, `DailyDurationChart.svelte`) and Log weight (`routes/charts/weight/new`).
-// Swift Charts draws; the domains, ticks and labels always come from the scale types, never from
-// Swift Charts' automatic ones, so the chart matches the PWA's for the same data.
+// The Trends screen and Log weight. Each page answers in a sentence first, then shows its range and
+// chart. Swift Charts draws; the domains, ticks and labels always come from the scale types, never
+// from Swift Charts' automatic ones.
 
 struct ChartsView: View {
     @Environment(\.palette) private var palette
@@ -31,17 +30,9 @@ struct ChartsView: View {
             VStack(alignment: .leading, spacing: 12) {
                 ChartsTabs(selection: $model.tab)
                 switch model.tab {
-                case .weight: weightTab
-                case .breastfeeding:
-                    HistoryCard(
-                        model: model, tab: .breastfeeding, format: format, title: "Breastfeeding (Charts)",
-                        tint: palette.tint(.breastfeed),
-                        chartLabel: "Breastfeeding minutes per day", error: "Could not load the breastfeeding history.",
-                        emptyTitle: "No breastfeeding sessions yet",
-                        emptySubtitle: "Completed sessions in this range will show up here as a daily chart.",
-                        yAxis: .minutes, yLabel: format.minutesTick
-                    )
-                case .sleep: SleepTab(model: model, format: format)
+                case .sleep: SleepPage(model: model, format: format)
+                case .breastfeeding: BreastfeedingPage(model: model, format: format)
+                case .weight: weightPage
                 }
             }
             .padding(.horizontal, Theme.Spacing.screenHorizontal)
@@ -59,35 +50,29 @@ struct ChartsView: View {
             }
         }
         // A sheet like the log sheets (SWF-27 D1); a weight logged there shows once it closes.
-        .sheet(isPresented: $loggingWeight, onDismiss: { Task { await model.loadWeights() } }) {
+        .sheet(isPresented: $loggingWeight, onDismiss: { Task { await model.load(.weight) } }) {
             LogWeightView(store: store, format: format, baby: baby)
                 .fittedSheet()
                 .environment(\.palette, palette)
                 .accessibilityElement(children: .contain)
                 .accessibilityIdentifier("logWeightSheet")
         }
-        .sheet(item: $editingWeight, onDismiss: { Task { await model.loadWeights() } }) { weight in
+        .sheet(item: $editingWeight, onDismiss: { Task { await model.load(.weight) } }) { weight in
             EditWeightView(session: store.session, format: format, baby: baby, weight: weight)
                 .fittedSheet()
                 .environment(\.palette, palette)
                 .accessibilityElement(children: .contain)
                 .accessibilityIdentifier("editWeightSheet")
         }
-        .onAppear { Task { await model.loadWeights() } }
-        .task(id: model.tab) { await model.loadHistory(model.tab) }
-        .onChange(of: store.session.syncGeneration) {
-            Task {
-                await model.loadWeights()
-                await model.loadHistory(model.tab)
-            }
-        }
-        .onChange(of: baby.nightWindow) { Task { await model.loadHistory(model.tab) } }
+        .task(id: model.tab) { await model.load(model.tab) }
+        .onChange(of: store.session.syncGeneration) { Task { await model.load(model.tab) } }
+        .onChange(of: baby.nightWindow) { Task { await model.load(model.tab) } }
     }
 
     // MARK: Weight
 
     @ViewBuilder
-    private var weightTab: some View {
+    private var weightPage: some View {
         switch model.weights {
         case .loading:
             ProgressView().tint(palette.sage).frame(maxWidth: .infinity).padding(.vertical, 24)
@@ -113,49 +98,55 @@ struct ChartsView: View {
             .accessibilityElement(children: .combine)
             .accessibilityIdentifier("weightEmptyCard")
         case .loaded(let weights):
-            WeightChart(scale: WeightChartScale(weights: weights, language: format.language))
-                .padding(16)
-                .background(palette.surface, in: .rect(cornerRadius: Theme.Radius.card))
-        }
-        if case .loaded(let weights) = model.weights, !weights.isEmpty {
-            VStack(spacing: 10) {
-                ForEach(WeightRow.build(weights)) { row in
-                    weightRow(row)
+            let today = AppTimeZone.appDateString(at: AppClock.now())
+            if let headline = format.weightHeadline(weights, today: today) { HeadlineView(headline: headline) }
+            WeightChart(scale: WeightChartScale(weights: weights, language: format.language), format: format)
+                .trendsCard(palette)
+            let rows = WeightRow.build(weights)
+            VStack(spacing: 0) {
+                ForEach(rows) { row in
+                    if row.id != rows.first?.id { palette.divider.frame(height: 1) }
+                    weightRow(row, today: today)
                 }
             }
+            .padding(.horizontal, 16)
+            .background(palette.surface, in: .rect(cornerRadius: Theme.Radius.card))
         }
     }
 
-    private func weightRow(_ row: WeightRow) -> some View {
+    private func weightRow(_ row: WeightRow, today: String) -> some View {
         Button {
             editingWeight = row.weight
         } label: {
             HStack(spacing: 10) {
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(verbatim: ChartDate.long(row.weight.measuredOn, language: format.language))
+                    Text(verbatim: ChartDate.short(row.weight.measuredOn, today: today, language: format.language))
                         .font(Theme.Fonts.row.weight(.semibold))
                         .foregroundStyle(palette.textPrimary)
-                    if let age = format.babyAge(birthDate: baby.birthDate, on: row.weight.measuredOn) {
+                    if let age = format.babyAgeOld(birthDate: baby.birthDate, on: row.weight.measuredOn) {
                         Text(verbatim: age)
                             .font(Theme.Fonts.rowTime)
                             .foregroundStyle(palette.textSecondary)
                     }
                 }
                 Spacer(minLength: 0)
-                Text(verbatim: format.grams(row.weight.grams))
-                    .font(Theme.Fonts.secondary)
+                VStack(alignment: .trailing, spacing: 2) {
+                    Text(verbatim: format.grams(row.weight.grams))
+                        .font(Theme.Fonts.row.weight(.semibold))
+                        .foregroundStyle(palette.textPrimary)
+                    Group {
+                        if let delta = row.deltaGrams {
+                            Text(verbatim: format.weightDelta(delta))
+                        } else {
+                            Text("First weight")
+                        }
+                    }
+                    .font(Theme.Fonts.rowTime)
                     .foregroundStyle(palette.textSecondary)
-                if let delta = row.deltaGrams {
-                    // Peach, not danger: a lighter reading is worth noticing but isn't an error.
-                    Text(verbatim: format.weightDelta(delta))
-                        .font(Theme.Fonts.secondary.weight(.bold))
-                        .foregroundStyle(delta < 0 ? palette.peach : palette.sage)
-                        .frame(minWidth: 64, alignment: .trailing)
                 }
+                .monospacedDigit()
             }
-            .padding(.horizontal, 16)
-            .padding(.vertical, 14)
-            .background(palette.surface, in: .rect(cornerRadius: Theme.Radius.card))
+            .padding(.vertical, 12)
             .contentShape(.rect)
         }
         .buttonStyle(.plain)
@@ -164,16 +155,16 @@ struct ChartsView: View {
     }
 }
 
-/// Weight / Sleep / Breastfeeding as a native segmented control (direction D, B′).
+/// Sleep / Breastfeeding / Weight as a native segmented control (direction D, B′).
 private struct ChartsTabs: View {
     @Binding var selection: ChartsModel.Tab
 
     var body: some View {
         Picker(selection: $selection) {
-            Text("Weight").tag(ChartsModel.Tab.weight).accessibilityIdentifier("chartsTab-weight")
             Text("Sleep").tag(ChartsModel.Tab.sleep).accessibilityIdentifier("chartsTab-sleep")
             Text("Breastfeeding (Charts)").tag(ChartsModel.Tab.breastfeeding).accessibilityIdentifier(
                 "chartsTab-breastfeeding")
+            Text("Weight").tag(ChartsModel.Tab.weight).accessibilityIdentifier("chartsTab-weight")
         } label: {
             Text("Chart type")
         }
@@ -182,16 +173,47 @@ private struct ChartsTabs: View {
     }
 }
 
+/// What a page has to say, before its chart.
+private struct HeadlineView: View {
+    @Environment(\.palette) private var palette
+    let headline: TrendsHeadline
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Text(verbatim: headline.title)
+                .font(Theme.Fonts.screenTitle)
+                .foregroundStyle(palette.textPrimary)
+            if let detail = headline.detail {
+                Text(verbatim: detail)
+                    .font(Theme.Fonts.row)
+                    .foregroundStyle(palette.textSecondary)
+            }
+        }
+        .fixedSize(horizontal: false, vertical: true)
+        .padding(.horizontal, 2)
+        .padding(.top, 4)
+        .accessibilityElement(children: .combine)
+        .accessibilityIdentifier("trendsHeadline")
+    }
+}
+
 /// The y-axis and x-axis labels' look (PWA `.y-label`/`.x-label`, 9.5 px tertiary).
 extension View {
     fileprivate func axisLabel(_ palette: Palette) -> some View {
         font(.system(size: 10)).foregroundStyle(palette.textTertiary)
+    }
+
+    fileprivate func trendsCard(_ palette: Palette) -> some View {
+        frame(maxWidth: .infinity, alignment: .leading)
+            .padding(16)
+            .background(palette.surface, in: .rect(cornerRadius: Theme.Radius.card))
     }
 }
 
 private struct WeightChart: View {
     @Environment(\.palette) private var palette
     let scale: WeightChartScale
+    let format: TodayFormat
 
     var body: some View {
         Chart {
@@ -235,7 +257,7 @@ private struct WeightChart: View {
                 AxisGridLine(stroke: StrokeStyle(lineWidth: 1)).foregroundStyle(palette.divider)
                 AxisValueLabel {
                     if let grams = value.as(Double.self) {
-                        Text(verbatim: TodayFormat.groupedGrams(Int(grams))).axisLabel(palette)
+                        Text(verbatim: format.kilograms(Int(grams))).axisLabel(palette)
                     }
                 }
             }
@@ -246,43 +268,39 @@ private struct WeightChart: View {
     }
 }
 
-/// A breastfeeding or sleep history card: title, 7/30/90 range pills, then its state.
-private struct HistoryCard: View {
+/// Minutes at the breast per day, and what a usual day and feed look like.
+private struct BreastfeedingPage: View {
     @Environment(\.palette) private var palette
     let model: ChartsModel
-    let tab: ChartsModel.Tab
     let format: TodayFormat
-    let title: LocalizedStringKey
-    let tint: Color
-    let chartLabel: LocalizedStringKey
-    let error: LocalizedStringKey
-    let emptyTitle: LocalizedStringKey
-    let emptySubtitle: LocalizedStringKey
-    let yAxis: DailyDurationChartScale.YAxis
-    let yLabel: (Double) -> String
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            Text(title)
-                .font(Theme.Fonts.cardTitle)
-                .foregroundStyle(palette.textPrimary)
-            HistoryRangePicker(
-                selection: Binding(
-                    get: { model.range(tab) }, set: { days in Task { await model.selectRange(days, for: tab) } }))
-            switch model.history(tab) {
+        if case .ready(let stats) = model.breastfeeding, let headline = format.breastfeedingHeadline(stats) {
+            HeadlineView(headline: headline)
+        }
+        HistoryRangePicker(
+            selection: Binding(
+                get: { model.breastfeedingRange },
+                set: { days in Task { await model.selectBreastfeedingRange(days) } }))
+        Group {
+            switch model.breastfeeding {
             case .loading: HistoryLoading()
-            case .failed: HistoryError(text: error)
-            case .empty: HistoryEmpty(title: emptyTitle, subtitle: emptySubtitle)
-            case .ready(let days):
+            case .failed: HistoryError(text: "Could not load the breastfeeding history.")
+            case .empty:
+                HistoryEmpty(
+                    title: "No breastfeeding sessions yet",
+                    subtitle: "Completed sessions in this range will show up here as a daily chart.")
+            case .ready(let stats):
                 DailyDurationChart(
-                    scale: DailyDurationChartScale(days: days, language: format.language, yAxis: yAxis), tint: tint,
-                    label: chartLabel, yLabel: yLabel,
-                    detail: { format.barDetail($0.label, minutes: $0.totalMinutes) }
-                )
+                    scale: DailyDurationChartScale(days: stats.days, language: format.language),
+                    tint: palette.tint(.breastfeed), label: "Breastfeeding minutes per day", yLabel: format.hourTick,
+                    detail: { format.barDetail($0.label, minutes: $0.totalMinutes) })
             }
         }
-        .padding(16)
-        .background(palette.surface, in: .rect(cornerRadius: Theme.Radius.card))
+        .trendsCard(palette)
+        if case .ready(let stats) = model.breastfeeding, let summary = stats.summary {
+            TrendsTiles(tiles: format.breastfeedingTiles(summary)).accessibilityIdentifier("breastfeedingTiles")
+        }
     }
 }
 
@@ -358,6 +376,7 @@ private struct HistoryRangePicker: View {
                 Group {
                     switch days {
                     case .seven: Text("7 days")
+                    case .fourteen: Text("14 days")
                     case .thirty: Text("30 days")
                     case .ninety: Text("90 days")
                     }
@@ -420,72 +439,46 @@ private struct HistoryEmpty: View {
     }
 }
 
-// MARK: Sleep (SWF-70)
+// MARK: Sleep
 
-/// The Sleep tab: when the baby sleeps (pattern), the range's averages (KPIs), and night vs naps
-/// per day (totals).
-private struct SleepTab: View {
+/// When the baby sleeps (pattern), the range's averages (tiles), and night vs naps per day (totals), all
+/// over the page's one range.
+private struct SleepPage: View {
     @Environment(\.palette) private var palette
     let model: ChartsModel
     let format: TodayFormat
 
     var body: some View {
-        card("Sleep pattern") {
-            Picker(
-                selection: Binding(
-                    get: { model.patternRange }, set: { days in Task { await model.selectPatternRange(days) } })
-            ) {
-                ForEach(SleepPatternDays.allCases, id: \.self) { days in
-                    Group {
-                        switch days {
-                        case .seven: Text("7 days")
-                        case .fourteen: Text("14 days")
-                        case .thirty: Text("30 days")
-                        }
-                    }
-                    .tag(days)
-                    .accessibilityIdentifier("patternRange-\(days.rawValue)")
-                }
-            } label: {
-                Text("Range")
+        if case .ready(let stats) = model.sleep, let headline = format.sleepHeadline(stats) {
+            HeadlineView(headline: headline)
+        }
+        HistoryRangePicker(
+            selection: Binding(
+                get: { model.sleepRange }, set: { days in Task { await model.selectSleepRange(days) } }))
+        Group {
+            switch model.sleep {
+            case .loading: HistoryLoading()
+            case .failed: HistoryError(text: "Could not load the sleep history.")
+            case .empty:
+                HistoryEmpty(
+                    title: "No sleep logged yet",
+                    subtitle: "Completed sleeps in this range will show up here as a daily chart.")
+            case .ready(let stats): SleepPatternChart(stats: stats, format: format)
             }
-            .pickerStyle(.segmented)
-            state(.pattern) { SleepPatternChart(stats: $0, format: format) }
         }
-        if case .ready(let stats) = model.sleepStats(.pattern), let summary = stats.summary {
-            SleepKPIStrip(summary: summary, typical: stats.typical, days: model.patternRange.rawValue, format: format)
-        }
-        card("Night and naps per day") {
-            HistoryRangePicker(
-                selection: Binding(
-                    get: { model.range(.sleep) }, set: { days in Task { await model.selectRange(days, for: .sleep) } }))
-            state(.totals) { SleepTotalsChart(stats: $0, format: format) }
-        }
-    }
-
-    private func card<Content: View>(_ title: LocalizedStringKey, @ViewBuilder content: () -> Content) -> some View {
-        VStack(alignment: .leading, spacing: 12) {
-            Text(title)
-                .font(Theme.Fonts.cardTitle)
-                .foregroundStyle(palette.textPrimary)
-            content()
-        }
-        .padding(16)
-        .background(palette.surface, in: .rect(cornerRadius: Theme.Radius.card))
-    }
-
-    @ViewBuilder
-    private func state<Content: View>(
-        _ chart: ChartsModel.SleepChart, @ViewBuilder ready: (SleepPatternStats) -> Content
-    ) -> some View {
-        switch model.sleepStats(chart) {
-        case .loading: HistoryLoading()
-        case .failed: HistoryError(text: "Could not load the sleep history.")
-        case .empty:
-            HistoryEmpty(
-                title: "No sleep logged yet",
-                subtitle: "Completed sleeps in this range will show up here as a daily chart.")
-        case .ready(let stats): ready(stats)
+        .trendsCard(palette)
+        if case .ready(let stats) = model.sleep {
+            if let summary = stats.summary {
+                TrendsTiles(tiles: format.sleepTiles(summary, typical: stats.typical))
+                    .accessibilityIdentifier("sleepTiles")
+            }
+            VStack(alignment: .leading, spacing: 12) {
+                Text("Night and naps per day")
+                    .font(Theme.Fonts.cardTitle)
+                    .foregroundStyle(palette.textPrimary)
+                SleepTotalsChart(stats: stats, format: format)
+            }
+            .trendsCard(palette)
         }
     }
 }
@@ -522,8 +515,8 @@ private struct Legend<Content: View>: View {
     }
 }
 
-/// One row per day, today at the bottom; every completed sleep at its time of day. A tap shows
-/// that day's split under the chart; a second tap on it, or a tap outside the rows, clears it.
+/// One row per night and the day after it, the latest at the bottom, on one shared axis. A tap shows the
+/// nearest row's split under the chart; a second tap on it clears it.
 private struct SleepPatternChart: View {
     @Environment(\.palette) private var palette
     let stats: SleepPatternStats
@@ -544,12 +537,13 @@ private struct SleepPatternChart: View {
             day.blocks.enumerated().map { j, block in Cell(id: i * 1000 + j, row: days.count - 1 - i, block: block) }
         }
         let labelledRows = WeightChartScale.thinned(days.count, max: 8).map { days.count - 1 - $0 }
+        let hours = Array(stride(from: stats.axis.lowerBound, to: stats.axis.upperBound, by: 6))
         let selectedRow = days.firstIndex { $0.date == selected }.map { days.count - 1 - $0 }
         VStack(alignment: .leading, spacing: 8) {
             Chart {
                 if let selectedRow {
                     RectangleMark(
-                        xStart: .value("Start", 0.0), xEnd: .value("End", 24.0),
+                        xStart: .value("Start", stats.axis.lowerBound), xEnd: .value("End", stats.axis.upperBound),
                         yStart: .value("Row", Double(selectedRow) - 0.5), yEnd: .value("Row", Double(selectedRow) + 0.5)
                     )
                     .foregroundStyle(palette.surfaceNested)
@@ -563,16 +557,14 @@ private struct SleepPatternChart: View {
                     .clipShape(.rect(cornerRadius: 2))
                 }
             }
-            .chartXScale(domain: 0...24)
+            .chartXScale(domain: stats.axis)
             .chartYScale(domain: -0.5...(Double(days.count) - 0.5))
             .chartXAxis {
-                AxisMarks(values: [0, 6, 12, 18, 24]) { value in
+                AxisMarks(values: hours) { _ in
                     AxisGridLine(stroke: StrokeStyle(lineWidth: 1)).foregroundStyle(palette.divider)
-                    AxisValueLabel {
-                        if let hour = value.as(Int.self) {
-                            Text(verbatim: String(format: "%02d", hour)).axisLabel(palette)
-                        }
-                    }
+                    // Reserves the row: Swift Charts puts these labels beside their lines, so the overlay
+                    // draws them centred on them.
+                    AxisValueLabel { Text(verbatim: " ").axisLabel(palette) }
                 }
             }
             .chartYAxis {
@@ -587,24 +579,36 @@ private struct SleepPatternChart: View {
             }
             .chartOverlay { proxy in
                 GeometryReader { geometry in
+                    if let plotFrame = proxy.plotFrame {
+                        let plot = geometry[plotFrame]
+                        ForEach(hours, id: \.self) { hour in
+                            if let x = proxy.position(forX: hour) {
+                                Text(verbatim: TodayFormat.clockMinute(Int(hour) * 60)).axisLabel(palette).fixedSize()
+                                    .position(x: plot.minX + x, y: plot.maxY + 12)
+                                    .accessibilityHidden(true)
+                            }
+                        }
+                    }
                     Rectangle().fill(.clear).contentShape(.rect)
                         .onTapGesture { location in
                             guard let plot = proxy.plotFrame,
                                 let y = proxy.value(atY: location.y - geometry[plot].origin.y, as: Double.self)
                             else { return }
-                            let index = days.count - 1 - Int(y.rounded())
-                            let date = days.indices.contains(index) ? days[index].date : nil
+                            let date = days[min(max(days.count - 1 - Int(y.rounded()), 0), days.count - 1)].date
                             selected = date == selected ? nil : date
                         }
                 }
             }
-            .frame(height: max(200, CGFloat(days.count) * 12 + 40))
+            .frame(height: min(max(200, CGFloat(days.count) * (days.count > 14 ? 12 : 17) + 24), 480))
             .accessibilityLabel(Text("Sleep pattern by time of day"))
             .accessibilityIdentifier("sleepPatternChart")
             Legend {
                 LegendSwatch(color: palette.sleepNight, label: Text("Night"))
                 LegendSwatch(color: palette.sleepNap, label: Text("Naps"))
             }
+            Text("Each row is one night and the day after it")
+                .font(Theme.Fonts.rowTime)
+                .foregroundStyle(palette.textSecondary)
             Text(verbatim: days.first { $0.date == selected }.map(format.patternDayDetail) ?? " ")
                 .font(Theme.Fonts.caption)
                 .foregroundStyle(palette.textSecondary)
@@ -615,84 +619,43 @@ private struct SleepPatternChart: View {
     }
 }
 
-/// "Last N days": six tiles over the range's completed, logged days.
-private struct SleepKPIStrip: View {
+/// The range's figures, three across; two at accessibility sizes, so values wrap instead of truncating.
+private struct TrendsTiles: View {
     @Environment(\.palette) private var palette
-    let summary: SleepPatternStats.Summary
-    let typical: SleepPatternStats.TypicalRange
-    let days: Int
-    let format: TodayFormat
-
     @Environment(\.dynamicTypeSize) private var typeSize
-
-    private struct Tile {
-        let label: LocalizedStringKey
-        let value: String
-        let detail: Text
-    }
+    let tiles: [TrendsTile]
 
     var body: some View {
-        let nights = summary.nights
-        let tiles = [
-            Tile(
-                label: "24h average", value: duration(summary.averageTotalMinutes),
-                detail: Text(verbatim: format.typicalHours(typical))),
-            Tile(
-                label: "Night", value: duration(summary.averageNightMinutes),
-                detail: Text(
-                    verbatim: format.napsShare(minutes: summary.averageNapMinutes, percent: summary.nightSharePercent))),
-            Tile(
-                label: "Wakings", value: nights.map { format.wakingsPerNight($0.wakingsPerNight) } ?? "—",
-                detail: Text("per night")),
-            Tile(
-                label: "Longest", value: nights.map { duration($0.longestStretchMinutes) } ?? "—",
-                detail: Text("overnight stretch")),
-            Tile(
-                label: "Bedtime", value: nights.map { TodayFormat.clockMinute($0.medianBedtimeMinute) } ?? "—",
-                detail: Text("median")),
-            Tile(
-                label: "Morning", value: nights.map { TodayFormat.clockMinute($0.medianWakeMinute) } ?? "—",
-                detail: Text("median wake")),
-        ]
-        // Three across; two at accessibility sizes, so values wrap instead of truncating.
         let columns = typeSize.isAccessibilitySize ? 2 : 3
-        VStack(alignment: .leading, spacing: 8) {
-            Text(verbatim: format.lastDays(days))
-                .font(Theme.Fonts.rowTime.weight(.semibold))
-                .foregroundStyle(palette.textSecondary)
-            Grid(horizontalSpacing: 8, verticalSpacing: 8) {
-                ForEach(Array(stride(from: 0, to: tiles.count, by: columns)), id: \.self) { start in
-                    GridRow {
-                        ForEach(start..<min(start + columns, tiles.count), id: \.self) { tile(tiles[$0]) }
-                    }
+        Grid(horizontalSpacing: 8, verticalSpacing: 8) {
+            ForEach(Array(stride(from: 0, to: tiles.count, by: columns)), id: \.self) { start in
+                GridRow {
+                    ForEach(start..<min(start + columns, tiles.count), id: \.self) { tile(tiles[$0]) }
                 }
             }
         }
         .accessibilityElement(children: .contain)
-        .accessibilityIdentifier("sleepKpis")
     }
 
-    private func duration(_ minutes: Int) -> String { format.duration(Double(minutes) * 60) }
-
-    private func tile(_ tile: Tile) -> some View {
+    private func tile(_ tile: TrendsTile) -> some View {
         VStack(alignment: .leading, spacing: 1) {
-            Text(tile.label)
+            Text(verbatim: tile.label)
                 .font(Theme.Fonts.caption)
                 .foregroundStyle(palette.textSecondary)
             Text(verbatim: tile.value)
                 .font(Theme.Fonts.row.weight(.bold))
                 .monospacedDigit()
-                .foregroundStyle(palette.tint(.sleep))
-            tile.detail
+                .foregroundStyle(palette.textPrimary)
+            Text(verbatim: tile.detail)
                 .font(Theme.Fonts.meta)
-                .foregroundStyle(palette.textTertiary)
+                .foregroundStyle(palette.textSecondary)
         }
         .fixedSize(horizontal: false, vertical: true)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(.horizontal, 10)
-        .padding(.vertical, 8)
+        .padding(.horizontal, 12)
+        .padding(.vertical, 10)
         .frame(maxHeight: .infinity, alignment: .top)
-        .background(palette.surfaceNested, in: .rect(cornerRadius: Theme.Radius.card))
+        .background(palette.surface, in: .rect(cornerRadius: Theme.Radius.card))
         .accessibilityElement(children: .combine)
     }
 }
@@ -712,7 +675,7 @@ private struct SleepTotalsChart: View {
         // The axis must also reach the band's top; only its ticks and labels are used.
         let scale = DailyDurationChartScale(
             days: days.map { DailyDuration(date: $0.date, totalMinutes: max($0.totalMinutes, Int(high))) },
-            language: format.language, yAxis: .hours)
+            language: format.language)
         let averages = days.compactMap { day in day.averageMinutes.map { (date: day.date, minutes: $0) } }
         VStack(alignment: .leading, spacing: 8) {
             Chart {
