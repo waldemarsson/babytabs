@@ -81,6 +81,8 @@ struct SettingsHomeView: View {
             }
         }
         .accessibilityIdentifier(id)
+        // A new row for a new value: the list keeps a row's height when names that arrive later wrap.
+        .id("\(id)-\(value ?? "")")
     }
 }
 
