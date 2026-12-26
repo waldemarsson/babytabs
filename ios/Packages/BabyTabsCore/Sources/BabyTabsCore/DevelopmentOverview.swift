@@ -74,13 +74,42 @@ public struct DevelopmentOverview: Equatable, Sendable {
 public struct DevelopmentCardContent: Equatable, Sendable {
     public let note: NoteState?
     public let leap: LeapState?
+    /// Every leap under way, also one `leap` doesn't show.
+    public let runningLeaps: Set<Int>
 
     public init?(birthDate: String, dueDate: String?, marks: [Int: LeapMark], today: String, trackDevelopment: Bool) {
         guard trackDevelopment else { return nil }
         let origin = LeapSchedule.origin(birthDate: birthDate, dueDate: dueDate)
         note = DevelopmentNotes.current(DevelopmentNotes.buildStates(origin: origin, today: today))
-        leap = LeapSchedule.cardLeap(LeapSchedule.buildStates(origin: origin, marks: marks, today: today))
+        let leaps = LeapSchedule.buildStates(origin: origin, marks: marks, today: today)
+        leap = LeapSchedule.cardLeap(leaps)
+        runningLeaps = Set(leaps.filter { $0.status == .ongoing || $0.status == .inProgress }.map(\.number))
         if note == nil, leap == nil { return nil }
+    }
+}
+
+/// What was on Today's development line when it was dismissed (SWF-189). It stays hidden while the same
+/// note is current, unless a leap gets under way that wasn't yet.
+public struct DevelopmentDismissal: Equatable, Sendable {
+    /// Nil after the last note, when only a leap was showing.
+    public let noteKey: String?
+    /// Compared instead of the leap on the line, so one that ends or is marked done brings nothing back.
+    public let leaps: Set<Int>
+
+    public init(noteKey: String?, leaps: Set<Int>) {
+        self.noteKey = noteKey
+        self.leaps = leaps
+    }
+
+    /// Dismissing `card`. Leaps already dismissed during the same note stay so: each returns only once.
+    public init(_ card: DevelopmentCardContent, after previous: DevelopmentDismissal?) {
+        let key = card.note?.note.key
+        let earlier = previous?.noteKey == key ? previous?.leaps ?? [] : []
+        self.init(noteKey: key, leaps: card.runningLeaps.union(earlier))
+    }
+
+    public func hides(_ card: DevelopmentCardContent) -> Bool {
+        card.note?.note.key == noteKey && card.runningLeaps.isSubset(of: leaps)
     }
 }
 

@@ -268,27 +268,49 @@ final class TodayStore {
     // MARK: Development card
 
     /// What the card needs beyond the household: the due date (only `GET /babies/{id}` carries it)
-    /// and the leap marks, for the baby they were read for.
+    /// and the leap marks, for the baby they were read for, with what was dismissed on this iPhone.
     struct DevelopmentInputs: Equatable {
         let babyId: UUID
         let dueDate: String?
         let marks: [Int: LeapMark]
+        var dismissal: DevelopmentDismissal?
     }
 
     private(set) var development: DevelopmentInputs?
 
+    /// The age in the header opens Development, and the line may show.
+    var tracksDevelopment: Bool { preferences?.trackDevelopment == true }
+
     /// Reads the selected baby's due date and marks, only while development is tracked. Failures
     /// are silent: leaps are a secondary surface, and the card then counts from the birth date.
     func loadDevelopment() async {
-        guard let baby = selectedBaby, preferences?.trackDevelopment == true else { return }
+        guard let baby = selectedBaby, tracksDevelopment else { return }
         let dueDate = (try? await session.baby(id: baby.id))?.dueDate
         let records = (try? await session.leapMarks(babyId: baby.id)) ?? []
         guard selectedBabyId == baby.id else { return }
         development = DevelopmentInputs(
             babyId: baby.id,
             dueDate: dueDate,
-            marks: Dictionary(records.map { ($0.leapNumber, $0.mark) }) { _, last in last }
+            marks: Dictionary(records.map { ($0.leapNumber, $0.mark) }) { _, last in last },
+            dismissal: session.profile.developmentDismissal(for: baby.id)
         )
+    }
+
+    /// The card as Today's line shows it: nil once dismissed (SWF-189). Also nil until the due date is read,
+    /// as counting from the birth date can give another week's note, which would flash past a dismissal.
+    func developmentLine(today: String) -> DevelopmentCardContent? {
+        guard let development, development.babyId == selectedBabyId, let card = developmentCard(today: today),
+            development.dismissal?.hides(card) != true
+        else { return nil }
+        return card
+    }
+
+    /// Hides `card`, the one on the line, for the selected baby on this iPhone.
+    func dismissDevelopment(_ card: DevelopmentCardContent) {
+        guard let development, development.babyId == selectedBabyId else { return }
+        let dismissal = DevelopmentDismissal(card, after: development.dismissal)
+        session.profile.setDevelopmentDismissal(dismissal, for: development.babyId)
+        self.development?.dismissal = dismissal
     }
 
     /// Today's development card for the selected baby on `today` (Stockholm), nil when tracking is
@@ -300,7 +322,7 @@ final class TodayStore {
         let inputs = development?.babyId == baby.id ? development : nil
         let key = DevelopmentCardKey(
             babyId: baby.id, birthDate: baby.birthDate, dueDate: inputs?.dueDate, marks: inputs?.marks ?? [:],
-            today: today, trackDevelopment: preferences?.trackDevelopment == true)
+            today: today, trackDevelopment: tracksDevelopment)
         if let cached = developmentCardCache, cached.key == key { return cached.card }
         developmentCardComputations += 1
         let card = DevelopmentCardContent(

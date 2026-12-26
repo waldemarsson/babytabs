@@ -23,8 +23,8 @@ enum LogSheet: String, Identifiable {
     }
 }
 
-/// The hub in direction D (SWF-24/25): header, the Sleep card (SWF-78, SWF-174), the read-only status
-/// list (SWF-57), rail timeline and development line, and the quick-action bar pinned to the bottom.
+/// The hub in direction D (SWF-24/25): header, development line, the Sleep card (SWF-78, SWF-174), the
+/// read-only status list (SWF-57) and rail timeline, and the quick-action bar pinned to the bottom.
 /// A past day's status list shows only its totals, and the bar logs for today from anywhere.
 struct TodayView: View {
     let session: AppSession
@@ -63,6 +63,8 @@ struct TodayView: View {
         TodayFormat(language: locale.language.languageCode?.identifier == "sv" ? "sv" : "en")
     }
 
+    private var developmentFormat: DevelopmentFormat { DevelopmentFormat(language: format.language) }
+
     private var monitor: BabyMonitor { session.monitor }
 
     var body: some View {
@@ -70,12 +72,13 @@ struct TodayView: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 10) {
                     if let baby = store.selectedBaby {
-                        header(baby)
+                        // Above what follows, which the age's tap area reaches into.
+                        header(baby).zIndex(1)
                         MonitorBanner(monitor: monitor, format: format, open: openMonitor)
-                        dayContent
-                        if let card = store.developmentCard(today: AppTimeZone.appDateString(at: now)) {
-                            DevelopmentLine(content: card, format: DevelopmentFormat(language: format.language))
+                        if let card = store.developmentLine(today: AppTimeZone.appDateString(at: now)) {
+                            DevelopmentLine(content: card, format: developmentFormat) { store.dismissDevelopment(card) }
                         }
+                        dayContent
                     } else if case .failed(let error) = store.content {
                         failure(error)
                     } else {
@@ -221,7 +224,7 @@ struct TodayView: View {
         .sensoryFeedback(trigger: store.sleepWrite) { _, write in write.failed ? .error : .success }
         .task { await store.start() }
         // The card's due date and marks, again whenever the baby or the tracking switch changes.
-        .task(id: "\(store.selectedBabyId?.uuidString ?? "")-\(store.preferences?.trackDevelopment == true)") {
+        .task(id: "\(store.selectedBabyId?.uuidString ?? "")-\(store.tracksDevelopment)") {
             await store.loadDevelopment()
         }
         // Today shows minutes, not seconds: re-render on each wall-clock minute (palette, the
@@ -271,8 +274,7 @@ struct TodayView: View {
             }
         case .development:
             if let baby = store.selectedBaby {
-                DevelopmentView(
-                    session: session, babyId: baby.id, format: DevelopmentFormat(language: format.language))
+                DevelopmentView(session: session, babyId: baby.id, format: developmentFormat)
             }
         case .settings: SettingsHomeView(store: settings, format: format)
         case .settingsAccount: AccountView(session: session)
@@ -374,11 +376,12 @@ struct TodayView: View {
             ViewThatFits(in: .horizontal) {
                 HStack(alignment: .firstTextBaseline, spacing: 6) {
                     babyName(baby)
-                    babyAge(baby)
+                    babyAge(baby, reachAbove: 13, reachBelow: 13)
                 }
                 VStack(alignment: .leading, spacing: 0) {
                     babyName(baby).minimumScaleFactor(0.75)
-                    babyAge(baby)
+                    // Only downwards: the name above has its own tap.
+                    babyAge(baby, reachAbove: 0, reachBelow: 28)
                 }
             }
             .lineLimit(1)
@@ -392,11 +395,32 @@ struct TodayView: View {
         }
     }
 
-    private func babyAge(_ baby: Baby) -> some View {
-        Text(verbatim: format.babyAge(birthDate: baby.birthDate, now: now))
-            .font(Theme.Fonts.rowTime)
-            .foregroundStyle(palette.textSecondary)
+    /// While development is tracked, a link to it (SWF-189). Its tap area reaches past the text without
+    /// making the header taller.
+    @ViewBuilder
+    private func babyAge(_ baby: Baby, reachAbove: CGFloat, reachBelow: CGFloat) -> some View {
+        let age = Text(verbatim: format.babyAge(birthDate: baby.birthDate, now: now)).font(Theme.Fonts.rowTime)
+        if store.tracksDevelopment {
+            NavigationLink(value: TodayDestination.development) {
+                HStack(spacing: 3) {
+                    age
+                    Image(systemName: "chevron.right")
+                        .font(Theme.Fonts.note.weight(.semibold))
+                        .accessibilityHidden(true)
+                }
+                .foregroundStyle(palette.sage)
+                .padding(.top, reachAbove)
+                .padding(.bottom, reachBelow)
+                .contentShape(.rect)
+            }
+            .buttonStyle(.plain)
+            .accessibilityHint(Text(verbatim: developmentFormat.t("development.blockAria")))
             .accessibilityIdentifier("babyAge")
+            .padding(.top, -reachAbove)
+            .padding(.bottom, -reachBelow)
+        } else {
+            age.foregroundStyle(palette.textSecondary).accessibilityIdentifier("babyAge")
+        }
     }
 
     @ViewBuilder
@@ -653,11 +677,13 @@ private struct DaySwitcher: View {
 }
 
 /// Today's development entry on one line (PWA `DevelopmentCard.svelte`): the week note and, when a
-/// leap qualifies, its timing; it truncates rather than wraps. Tapping opens Development.
+/// leap qualifies, its timing; it truncates rather than wraps. Tapping opens Development; ✕ hides it until
+/// the next note (SWF-189).
 private struct DevelopmentLine: View {
     let content: DevelopmentCardContent
     @Environment(\.palette) private var palette
     let format: DevelopmentFormat
+    let dismiss: () -> Void
 
     var body: some View {
         NavigationLink(value: TodayDestination.development) {
@@ -677,13 +703,11 @@ private struct DevelopmentLine: View {
                     }
                 }
                 Spacer(minLength: 0)
-                Image(systemName: "chevron.right")
-                    .font(.caption.weight(.semibold))
-                    .foregroundStyle(palette.textSecondary)
-                    .accessibilityHidden(true)
             }
-            .padding(.horizontal, 12)
+            .padding(.leading, 12)
+            .padding(.trailing, 44)
             .padding(.vertical, 10)
+            .frame(minHeight: 44)
             .background(palette.surfaceAlt, in: .rect(cornerRadius: Theme.Radius.card))
             .contentShape(.rect)
         }
@@ -691,6 +715,19 @@ private struct DevelopmentLine: View {
         .accessibilityElement(children: .combine)
         .accessibilityHint(Text(verbatim: format.t("development.blockAria")))
         .accessibilityIdentifier("developmentCard")
+        // Beside the link, not inside it, where it would share the link's tap.
+        .overlay(alignment: .trailing) {
+            Button(action: dismiss) {
+                Image(systemName: "xmark")
+                    .font(.caption.weight(.semibold))
+                    .foregroundStyle(palette.textSecondary)
+                    .frame(width: 44, height: 44)
+                    .contentShape(.rect)
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel(Text(verbatim: format.hideLine(content.note?.note)))
+            .accessibilityIdentifier("dismissDevelopment")
+        }
     }
 
     @ViewBuilder
