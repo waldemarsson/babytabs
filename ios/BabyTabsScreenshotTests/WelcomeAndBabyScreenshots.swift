@@ -19,7 +19,6 @@ final class WelcomeAndBabyScreenshots: LocalUITestCase {
     func testDueDateError() {
         let app = launch(mode: .seedSample, extraArguments: ["-babytabs-night-mode", "NO"])
         openSettings(app)
-        app.buttons["settingsBabiesRow"].tap()
         app.buttons["babyCard-Freja"].tap()
         app.buttons["addDueDateButton"].tap()
         app.datePickers["dueDatePicker"].buttons.firstMatch.tap()
@@ -66,7 +65,6 @@ final class WelcomeAndBabyScreenshots: LocalUITestCase {
                 ])
             waitForHome(app)
             openSettings(app)
-            app.buttons["settingsBabiesRow"].tap()
             app.buttons["babyCard-Freja"].tap()
             XCTAssertTrue(app.buttons["removeDueDateButton"].waitForExistence(timeout: 10), "\(locale): no baby's page")
             XCTAssertEqual(

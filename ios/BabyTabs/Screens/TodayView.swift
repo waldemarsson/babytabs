@@ -4,7 +4,8 @@ import SwiftUI
 /// The screens Today pushes.
 enum TodayDestination: Hashable {
     case charts, development
-    case settings, settingsAccount, settingsHousehold, settingsBabies, addBaby
+    case settings, settingsAccount, settingsCaregivers, settingsTracking, settingsNightMode, settingsTimeZone
+    case addBaby
     case editBaby(UUID)
 }
 
@@ -276,10 +277,13 @@ struct TodayView: View {
                     path.append(.editBaby(baby.id))
                 }
             }
-        case .settings: SettingsHomeView(session: session)
+        case .settings: SettingsHomeView(store: settings, format: format)
         case .settingsAccount: AccountView(session: session)
-        case .settingsHousehold: SettingsHouseholdView(store: settings, format: format)
-        case .settingsBabies: SettingsBabiesView(store: settings, format: format)
+        case .settingsCaregivers: SettingsCaregiversView(store: settings, format: format)
+        case .settingsTracking: SettingsTrackingView(store: settings)
+        case .settingsNightMode:
+            NightModeView(profile: session.profile, baby: session.selectedBaby, format: format)
+        case .settingsTimeZone: TimeZoneView(profile: session.profile, format: format)
         case .addBaby: SettingsBabyFormView(session: session, babyId: nil)
         case .editBaby(let id): SettingsBabyFormView(session: session, babyId: id)
         }

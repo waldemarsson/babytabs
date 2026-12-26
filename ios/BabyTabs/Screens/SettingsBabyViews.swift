@@ -1,58 +1,8 @@
 import BabyTabsCore
 import SwiftUI
 
-/// The household's babies, each opening its page, and "Add baby" (PWA
-/// `routes/settings/babies/+page.svelte`). Add is a pushed form rather than the PWA's inline card
-/// (spec A5).
-struct SettingsBabiesView: View {
-    @Environment(\.palette) private var palette
-    let store: SettingsStore
-    let format: TodayFormat
-
-    var body: some View {
-        GroupedList {
-            if let household = store.household {
-                Section {
-                    ForEach(household.babies, id: \.id) { baby in
-                        NavigationLink(value: TodayDestination.editBaby(baby.id)) { row(baby) }
-                            .accessibilityIdentifier("babyCard-\(baby.name)")
-                    }
-                    NavigationLink(value: TodayDestination.addBaby) {
-                        Label("Add baby", systemImage: "plus")
-                            .foregroundStyle(palette.sage)
-                    }
-                    .accessibilityIdentifier("addBabyCard")
-                }
-            } else if let error = store.loadError {
-                ErrorText(error: error).clearRow()
-            } else {
-                ProgressView().tint(palette.sage).frame(maxWidth: .infinity).padding(.top, 40).clearRow()
-            }
-        }
-        .paletteNavigationTitle(Text("Babies"))
-        // Again on every return from Add or a baby's page.
-        .onAppear { Task { await store.load() } }
-    }
-
-    private func row(_ baby: Baby) -> some View {
-        HStack(spacing: 14) {
-            InitialAvatar(name: baby.name, size: 40, color: palette.isDim ? palette.sage : baby.avatarColor.color)
-            VStack(alignment: .leading, spacing: 2) {
-                Text(verbatim: baby.name)
-                    .font(Theme.Fonts.body)
-                    .foregroundStyle(palette.textPrimary)
-                Text(verbatim: format.born(birthDate: baby.birthDate, now: .now))
-                    .font(Theme.Fonts.caption)
-                    .foregroundStyle(palette.textSecondary)
-            }
-            .lineLimit(1)
-        }
-        .padding(.vertical, 2)
-    }
-}
-
 /// Add baby (`babyId == nil`) and the baby's own page, titled with its saved name, with the onboarding
-/// form's rules plus color and night hours (SWF-114). Save and Remove return to the list.
+/// form's rules plus color and night hours (SWF-114). Save and Remove return to Settings home.
 struct SettingsBabyFormView: View {
     @Environment(\.palette) private var palette
     let session: AppSession

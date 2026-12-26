@@ -51,6 +51,10 @@ final class CKSyncEngineTransport: CloudSyncTransport, CKSyncEngineDelegate {
         engine.state.pendingRecordZoneChanges.contains(.saveRecord(id))
     }
 
+    var hasPendingChanges: Bool {
+        !engine.state.pendingRecordZoneChanges.isEmpty || !engine.state.pendingDatabaseChanges.isEmpty
+    }
+
     func sendChanges() async throws {
         try await engine.sendChanges()
     }
@@ -77,6 +81,7 @@ final class CKSyncEngineTransport: CloudSyncTransport, CKSyncEngineDelegate {
         switch event {
         case .stateUpdate(let update):
             saveState(update.stateSerialization)
+            delegate?.pendingChangesChanged()
         case .accountChange:
             await delegate?.accountChanged()
         case .fetchedDatabaseChanges(let changes):

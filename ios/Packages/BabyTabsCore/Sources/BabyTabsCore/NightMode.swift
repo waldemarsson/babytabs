@@ -25,6 +25,21 @@ public struct NightModeSettings: Equatable, Sendable {
         self.toMinute = toMinute
     }
 
+    /// The one choice Settings shows (SWF-183).
+    public enum Mode: CaseIterable, Sendable {
+        case off, always, atNight
+    }
+
+    /// Read from the two switches older versions saved, so nothing is migrated and going back works.
+    /// `manual` wins when both are on, as in `isActive`.
+    public var mode: Mode {
+        get { manual ? .always : scheduled ? .atNight : .off }
+        set {
+            manual = newValue == .always
+            scheduled = newValue == .atNight
+        }
+    }
+
     /// Whether times saved before SWF-114 (or `nil`: none saved) were a schedule someone chose. The
     /// old code saved 22:00–06:00 on any toggle, so only other times count as custom.
     public static func savedTimesAreCustom(fromMinute: Int?, toMinute: Int?) -> Bool {

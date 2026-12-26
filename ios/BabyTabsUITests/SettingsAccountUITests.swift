@@ -1,16 +1,18 @@
 import XCTest
 
-/// R8: Settings › Account (no email or log out; name and language survive a relaunch) and Babies
-/// add and remove, Settings home's Reminders section (SWF-69) and "Follow device timezone", which
-/// survives the relaunch too (SWF-71), and Freja's night window, which Ultra-Dim follows (SWF-114).
+/// R8: Settings home (SWF-183): your name and language survive a relaunch, babies are added and removed,
+/// reminders (SWF-69) show their options only while on, Time zone survives the relaunch too (SWF-71), and
+/// Night mode follows Freja's night window (SWF-114).
 @MainActor
 final class SettingsAccountUITests: LocalUITestCase {
     func testNameAndLanguageSurviveRelaunchAndBabiesAddRemove() {
-        let app = launch(locale: "en", mode: .seedSample)
+        let app = launch(
+            locale: "en", mode: .seedSample, extraArguments: ["-babytabs-fake-notification-auth", "granted"])
         waitForHome(app, baby: "Freja")
 
+        XCTAssertEqual(app.buttons["accountButton"].label, "Settings", "R8: the button isn't read as Settings")
         openSettings(app)
-        // SWF-114: Freja's night window 19:00–08:00 (checked after the relaunch, and on Ultra-Dim below).
+        // SWF-114: Freja's night window 19:00–08:00 (checked after the relaunch, and on Night mode below).
         setNightWindow(app, start: "19:00", end: "08:00")
         app.buttons["settingsAccountRow"].tap()
         XCTAssertTrue(app.textFields["accountNameField"].waitForExistence(timeout: 10), "R8: no account screen")
@@ -27,41 +29,51 @@ final class SettingsAccountUITests: LocalUITestCase {
             scrollTo(toggle, in: app)
             XCTAssertEqual(toggle.value as? String, "0", "R8 reminders: \(id) missing or on")
         }
-        XCTAssertTrue(app.segmentedControls["reminderNapLeadPicker"].exists, "R8 reminders: no nap lead picker")
-        XCTAssertTrue(app.datePickers["reminderVitaminDTime"].exists, "R8 reminders: no vitamin D time row")
+        // SWF-183: the options come with the reminder.
+        let vitaminDTime = app.datePickers["reminderVitaminDTime"]
+        XCTAssertFalse(app.buttons["reminderNapLeadPicker"].exists, "R8 reminders: nap options while off")
+        XCTAssertFalse(vitaminDTime.exists, "R8 reminders: vitamin D time while off")
+        app.switches["reminderVitaminDToggle"].switches.firstMatch.tap()
+        XCTAssertTrue(vitaminDTime.waitForExistence(timeout: 10), "R8 reminders: no vitamin D time while on")
 
-        // SWF-71: off by default with the Stockholm footer; on, the footer names this iPhone's zone.
-        let zoneToggle = app.switches["followDeviceTimeZoneToggle"]
-        scrollTo(zoneToggle, in: app)
-        XCTAssertEqual(zoneToggle.value as? String, "0", "T1: timezone switch missing or on")
+        // SWF-71: Stockholm by default, and the text under the choices names the one in use.
+        let zoneRow = app.buttons["settingsTimeZoneRow"]
+        scrollTo(zoneRow, in: app)
+        XCTAssertTrue(zoneRow.label.contains("Stockholm"), "T1: \(zoneRow.label)")
+        zoneRow.tap()
         let footer = app.staticTexts["timeZoneFooter"]
+        XCTAssertTrue(footer.waitForExistence(timeout: 10), "T1: no Time zone page")
         XCTAssertTrue(footer.label.contains("Stockholm"), "T1: \(footer.label)")
-        zoneToggle.switches.firstMatch.tap()
-        expectation(for: NSPredicate(format: "value == '1'"), evaluatedWith: zoneToggle)
+        app.buttons["timeZone-iPhone"].tap()
+        expectation(for: NSPredicate(format: "label CONTAINS 'iPhone'"), evaluatedWith: footer)
         waitForExpectations(timeout: 10)
-        XCTAssertTrue(footer.label.contains("iPhone"), "T1: footer didn't follow: \(footer.label)")
+        goBack(app)
 
-        // SWF-114: Ultra-Dim's schedule follows Freja's night window.
-        let schedule = app.switches["nightModeScheduleToggle"]
-        scrollTo(schedule, in: app)
-        schedule.switches.firstMatch.tap()
-        let follows = app.descendants(matching: .any)["nightModeFollowsBaby"]
-        scrollTo(follows, in: app)
+        // SWF-114: at night follows Freja's night window.
+        let nightModeRow = app.buttons["settingsNightModeRow"]
+        scrollTo(nightModeRow, in: app)
+        nightModeRow.tap()
+        let atNight = app.buttons["nightMode-atNight"]
+        XCTAssertTrue(atNight.waitForExistence(timeout: 10), "N1: no Night mode page")
+        let follows = app.switches["nightModeFollowsBaby"]
+        XCTAssertFalse(follows.exists, "N1: hours while night mode is off")
+        atNight.tap()
+        XCTAssertTrue(follows.waitForExistence(timeout: 10), "N1: no hours at night")
         XCTAssertTrue(
-            follows.label.contains("19:00–08:00"), "N1: Ultra-Dim doesn't follow the window: \(follows.label)")
+            follows.label.contains("19:00 till 08:00"), "N1: night mode doesn't follow the window: \(follows.label)")
 
         // Relaunch without the -babytabs-locale override: Swedish, the new name and the switch persist.
         app.terminate()
         let relaunched = launch(locale: nil, mode: .keepStore, followsDeviceTimeZone: nil)
         waitForHome(relaunched, baby: "Freja")
         openSettings(relaunched)
-        XCTAssertEqual(relaunched.staticTexts["settingsIdentityName"].label, "Sam", "R8: name lost on relaunch")
+        let accountRow = relaunched.buttons["settingsAccountRow"].label
+        XCTAssertTrue(accountRow.contains("Sam"), "R8: name lost on relaunch: \(accountRow)")
         XCTAssertTrue(relaunched.navigationBars["Inställningar"].exists, "R8: language lost on relaunch")
 
         // Babies: Freja's window survived the relaunch; reset it. Then add Milo, then remove Milo.
-        relaunched.buttons["settingsBabiesRow"].tap()
         let addBabyCard = relaunched.buttons["addBabyCard"]
-        XCTAssertTrue(addBabyCard.waitForExistence(timeout: 10), "R8: no babies screen")
+        XCTAssertTrue(addBabyCard.waitForExistence(timeout: 10), "R8: no Add baby")
         relaunched.buttons["babyCard-Freja"].tap()
         let start = relaunched.buttons["nightWindowStart"]
         scrollTo(start, in: relaunched)
@@ -95,21 +107,21 @@ final class SettingsAccountUITests: LocalUITestCase {
         XCTAssertTrue(relaunched.buttons["babyCard-Freja"].waitForExistence(timeout: 10))
         XCTAssertFalse(miloRow.exists, "R8: Milo not removed")
 
-        goBack(relaunched)
-        let relaunchedZone = relaunched.switches["followDeviceTimeZoneToggle"]
+        let relaunchedZone = relaunched.buttons["settingsTimeZoneRow"]
         scrollTo(relaunchedZone, in: relaunched)
-        XCTAssertEqual(relaunchedZone.value as? String, "1", "T1: timezone switch lost on relaunch")
-        XCTAssertTrue(relaunched.staticTexts["timeZoneFooter"].label.contains("tidszon"), "T1: footer not following")
-        let followsDefault = relaunched.descendants(matching: .any)["nightModeFollowsBaby"]
-        scrollTo(followsDefault, in: relaunched)
-        XCTAssertTrue(followsDefault.label.contains("22:00–06:00"), "N2: Ultra-Dim not back on the default")
+        XCTAssertTrue(relaunchedZone.label.contains("Samma som iPhone"), "T1: time zone lost on relaunch")
+        let relaunchedNightMode = relaunched.buttons["settingsNightModeRow"]
+        XCTAssertTrue(relaunchedNightMode.label.contains("På natten"), "N2: night mode lost on relaunch")
+        relaunchedNightMode.tap()
+        let followsDefault = relaunched.switches["nightModeFollowsBaby"]
+        XCTAssertTrue(followsDefault.waitForExistence(timeout: 10), "N2: no hours")
+        XCTAssertTrue(followsDefault.label.contains("22:00 till 06:00"), "N2: night mode not back on the default")
     }
 
-    /// Settings home (top) → Babies → Freja: picks the window from the menus and saves, back on Settings home.
+    /// Settings home (top) → Freja: picks the window from the menus and saves, back on Settings home.
     private func setNightWindow(_ app: XCUIApplication, start: String, end: String) {
-        app.buttons["settingsBabiesRow"].tap()
         let freja = app.buttons["babyCard-Freja"]
-        XCTAssertTrue(freja.waitForExistence(timeout: 10), "N1: no babies screen")
+        XCTAssertTrue(freja.waitForExistence(timeout: 10), "N1: no baby row")
         freja.tap()
         // A menu at the screen's bottom edge doesn't open.
         XCTAssertTrue(app.buttons["nightWindowStart"].waitForExistence(timeout: 10), "N1: no Night section")
@@ -124,7 +136,6 @@ final class SettingsAccountUITests: LocalUITestCase {
             XCTAssertTrue(picker.label.contains(time), "N1: \(id) shows \(picker.label)")
         }
         app.buttons["saveBabyButton"].tap()
-        XCTAssertTrue(freja.waitForExistence(timeout: 10), "N1: save didn't return to Babies")
-        goBack(app)
+        XCTAssertTrue(freja.waitForExistence(timeout: 10), "N1: save didn't return to Settings")
     }
 }

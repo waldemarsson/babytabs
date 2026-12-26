@@ -66,15 +66,4 @@ import Testing
         #expect(!sv.isEmpty)
         #expect(en.subtracting(sv).sorted() == [])
     }
-
-    @Test(
-        "Settings counts babies in the singular for one",
-        arguments: [
-            ("en", 0, "0 babies"), ("en", 1, "1 baby"), ("en", 2, "2 babies"),
-            ("sv", 0, "0 barn"), ("sv", 1, "1 barn"), ("sv", 2, "2 barn"),
-        ])
-    func babiesCount(language: String, count: Int, expected: String) throws {
-        let bundle = try #require(Bundle.main.path(forResource: language, ofType: "lproj").flatMap(Bundle.init(path:)))
-        #expect(String(localized: "\(count) babies", bundle: bundle) == expected)
-    }
 }

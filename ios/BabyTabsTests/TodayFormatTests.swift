@@ -637,13 +637,6 @@ private let minute: TimeInterval = 60
 }
 
 @Suite struct SettingsFormatTests {
-    @Test func bornLineInBothLanguages() {
-        // 2026-12-06 12:00 Stockholm: 5 months and 5 days after Jul 1.
-        let now = d("2026-12-06T11:00:00Z")
-        #expect(en.born(birthDate: "2026-07-01", now: now) == "Born Jul 1, 2026 · 5mo")
-        #expect(sv.born(birthDate: "2026-07-01", now: now) == "Född 1 juli 2026 · 5 mån")
-    }
-
     // 23:30 UTC on Jul 28 is already Jul 29 in Stockholm (and Jul 29 in Auckland would be wrong too).
     @Test func joinedUsesTheStockholmDay() {
         #expect(en.joined(d("2026-07-28T23:30:00Z")) == "Joined Jul 29, 2026")
@@ -651,21 +644,68 @@ private let minute: TimeInterval = 60
     }
 }
 
-// Settings › Household's iCloud row (SWF-62: moved down from SettingsAndDevelopmentUITests).
-@Suite struct SyncStatusDetailTests {
-    @Test func syncOffOnThisIPhone() {
-        #expect(en.syncStatusDetail(nil) == "Off on this iPhone")
-        #expect(sv.syncStatusDetail(nil) == "Av på den här iPhonen")
+/// SWF-183 AC15: "Up to date" only when iCloud works, was reached and nothing waits; every problem keeps
+/// its full text, under the name.
+@Suite struct SyncStatusTests {
+    private func en(_ status: CloudSyncManager.Status?, sending: Bool = false, unreachable: Bool = false)
+        -> SyncStatusText
+    {
+        TodayFormat(language: "en").syncStatus(status, sending: sending, unreachable: unreachable)
     }
 
-    @Test func noICloudAccountAsksToSignIn() {
-        #expect(en.syncStatusDetail(.noAccount) == "Sign in to iCloud to sync & share")
-        #expect(sv.syncStatusDetail(.noAccount) == "Logga in på iCloud för att synka och dela")
+    @Test func workingStates() {
+        #expect(en(.available) == SyncStatusText(value: "Up to date", isUpToDate: true))
+        #expect(en(.available, sending: true) == SyncStatusText(value: "Sending changes"))
+        #expect(en(.available, sending: true, unreachable: true) == SyncStatusText(value: "Sending changes"))
+        #expect(sv.syncStatus(.available, sending: false, unreachable: false).value == "Uppdaterad")
+        #expect(sv.syncStatus(.available, sending: true, unreachable: false).value == "Skickar ändringar")
     }
 
-    @Test func otherStates() {
-        #expect(en.syncStatusDetail(.starting) == "Checking iCloud…")
-        #expect(en.syncStatusDetail(.available) == "On. Changes reach every caregiver within seconds.")
-        #expect(en.syncStatusDetail(.quotaExceeded) == "iCloud storage is full. Everything is saved on this iPhone.")
+    @Test(
+        arguments: [
+            (nil, "Off on this iPhone"), (.starting, "Checking iCloud…"),
+            (.noAccount, "Sign in to iCloud to sync & share"),
+            (.restricted, "iCloud is restricted on this iPhone. Everything is saved on this iPhone."),
+            (.temporarilyUnavailable, "iCloud is unavailable right now. Everything is saved on this iPhone."),
+            (.quotaExceeded, "iCloud storage is full. Everything is saved on this iPhone."),
+        ] as [(CloudSyncManager.Status?, String)])
+    func problemsKeepTheirText(status: CloudSyncManager.Status?, text: String) {
+        #expect(en(status) == SyncStatusText(detail: text))
+        // Something waiting to be sent never hides the problem.
+        #expect(en(status, sending: true) == SyncStatusText(detail: text))
+    }
+
+    @Test func offlineIsNotUpToDate() {
+        #expect(
+            en(.available, unreachable: true)
+                == SyncStatusText(detail: "iCloud is unavailable right now. Everything is saved on this iPhone."))
+    }
+}
+
+/// SWF-183: the choices on Settings home and Night mode.
+@Suite struct SettingsChoiceTests {
+    @Test func nightModeNamesAndHours() {
+        #expect(NightModeSettings.Mode.allCases.map(en.nightModeName) == ["Off", "Always on", "At night"])
+        #expect(NightModeSettings.Mode.allCases.map(sv.nightModeName) == ["Av", "Alltid på", "På natten"])
+        #expect(en.nightHours(.default) == "22:00 to 06:00")
+        #expect(sv.nightHours(.default) == "22:00 till 06:00")
+    }
+
+    /// AC10: screen 29's example, whatever the day or the baby.
+    @Test func nightModeExampleMatchesTheMockup() {
+        let example = en.nightModeExample()
+        #expect(
+            example.columns == [
+                SleepColumn(label: "Asleep", value: "2h 10m", detail: "since 00:50"),
+                SleepColumn(label: "Usually wakes", value: "06:30", detail: "in about 3h 30m"),
+            ])
+        #expect(example.stats.map(\.value) == ["7h 10m", "1", "5h"])
+        #expect(example.stats.map(\.label) == ["Tonight", "Waking", "Longest stretch"])
+        #expect(abs(example.track.nowFraction - 0.38) < 0.01)
+    }
+
+    @Test func timeZoneChoices() {
+        #expect([false, true].map(en.timeZoneChoice) == ["Stockholm", "Same as iPhone"])
+        #expect([false, true].map(sv.timeZoneChoice) == ["Stockholm", "Samma som iPhone"])
     }
 }

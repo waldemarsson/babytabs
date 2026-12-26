@@ -1,6 +1,6 @@
 import XCTest
 
-/// R11: import a backup from Settings › Household, with a count preview first, twice.
+/// R11: import a backup from Settings home, with a count preview first, twice.
 @MainActor
 final class ImportBackupUITests: LocalUITestCase {
     /// The fixture `scripts/export-nas-sqlite.py` generated; the Debug-only `-babytabs-import-file`
@@ -27,13 +27,11 @@ final class ImportBackupUITests: LocalUITestCase {
         return row.label
     }
 
-    func testImportFromSettingsHouseholdIsIdempotent() {
+    func testImportFromSettingsIsIdempotent() {
         let app = launch(locale: "en", mode: .seedEmptyBaby, extraArguments: importArguments)
         waitForHome(app, baby: "Freja")
         openSettings(app)
-        app.buttons["settingsHouseholdRow"].tap()
 
-        XCTAssertTrue(app.switches["trackSleepToggle"].waitForExistence(timeout: 10))
         let importButton = app.buttons["importBackupButton"]
         scrollTo(importButton, in: app)
         importButton.tap()

@@ -202,7 +202,7 @@ final class ReminderScheduler {
         status == .authorized || status == .provisional || status == .ephemeral
     }
 
-    /// Gregorian in the app's zone (Stockholm, or the device's with "Follow device timezone"), read
+    /// Gregorian in the app's zone (Stockholm, or the device's with "Same as iPhone"), read
     /// fresh so a switch applies without relaunch.
     private static var appCalendar: Calendar {
         var calendar = Calendar(identifier: .gregorian)

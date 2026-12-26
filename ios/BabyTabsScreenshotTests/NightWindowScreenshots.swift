@@ -1,7 +1,6 @@
 import XCTest
 
-/// SWF-114: Edit baby's Night window (English and Swedish, default and customized) and Settings ›
-/// Display & time with Ultra-Dim following the baby, then on this iPhone's own times.
+/// SWF-114: the baby's Night window (English and Swedish, default and customized).
 @MainActor
 final class NightWindowScreenshots: LocalUITestCase {
     func testNightWindowSettings() {
@@ -9,7 +8,6 @@ final class NightWindowScreenshots: LocalUITestCase {
             let app = launch(locale: locale, mode: .seedSample)
             waitForHome(app, baby: "Freja")
             openSettings(app)
-            app.buttons["settingsBabiesRow"].tap()
             app.buttons["babyCard-Freja"].tap()
             XCTAssertTrue(app.buttons["nightWindowStart"].waitForExistence(timeout: 10), "\(locale): no section")
             app.swipeUp()
@@ -28,21 +26,7 @@ final class NightWindowScreenshots: LocalUITestCase {
             shot(app, "ac7-edit-baby-custom-\(locale)")
             app.buttons["saveBabyButton"].tap()
             XCTAssertTrue(app.buttons["babyCard-Freja"].waitForExistence(timeout: 10), "\(locale): not saved")
-            goBack(app)
 
-            let schedule = app.switches["nightModeScheduleToggle"]
-            scrollTo(schedule, in: app)
-            schedule.switches.firstMatch.tap()
-            let follows = app.descendants(matching: .any)["nightModeFollowsBaby"]
-            scrollTo(follows, in: app)
-            XCTAssertTrue(follows.label.contains("19:00–08:00"), "\(locale): \(follows.label)")
-            shot(app, "ac6-display-follows-\(locale)")
-            let custom = app.switches["nightModeCustomToggle"]
-            custom.switches.firstMatch.tap()
-            let from = app.datePickers["nightModeFrom"]
-            scrollTo(from, in: app)
-            XCTAssertTrue(from.exists, "\(locale): no From row on own times")
-            shot(app, "ac6-display-custom-\(locale)")
             app.terminate()
         }
     }

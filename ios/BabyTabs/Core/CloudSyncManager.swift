@@ -13,6 +13,7 @@ protocol CloudSyncTransport: AnyObject {
     func enqueue(deleteZone: CKRecordZone.ID)
     func enqueue(deletes: [CKRecord.ID])
     func isPending(_ id: CKRecord.ID) -> Bool
+    var hasPendingChanges: Bool { get }
     func sendChanges() async throws
     func fetchChanges() async throws
 }
@@ -24,6 +25,8 @@ protocol CloudSyncTransportDelegate: AnyObject {
     func didDeleteZone(_ zoneID: CKRecordZone.ID, scope: CloudScope)
     func didSend(saved: [CKRecord], failed: [(record: CKRecord, error: CKError)], scope: CloudScope)
     func accountChanged() async
+    /// What waits to be sent may have changed outside a send.
+    func pendingChangesChanged()
     /// A fetch or send cycle's bounds: the batches between them announce one remote change. The cycle
     /// isn't over until the finish returns: after a silent push iOS may then suspend the app.
     func willFetchChanges(scope: CloudScope)
@@ -42,11 +45,19 @@ final class CloudSyncManager: CloudSyncTransportDelegate {
     }
 
     private(set) var status = Status.starting
+    /// Something logged or changed here hasn't reached iCloud yet (SWF-183).
+    private(set) var hasUnsentChanges = false
+    /// The last sync couldn't reach iCloud: `status` is about the account and stays `available` offline.
+    private(set) var isUnreachable = false
     /// An accepted shared household waiting for the user to confirm switching to it.
     private(set) var pendingShareSwitch: UUID?
     /// The shared household was removed by its owner (stopped sharing or removed this caregiver).
     var sharedHouseholdRemoved = false
 
+    #if DEBUG
+    /// Captures only (`make`).
+    @ObservationIgnored var demoSharing: SharingSummary?
+    #endif
     @ObservationIgnored let store: LocalStore
     @ObservationIgnored let container: CKContainer?
     @ObservationIgnored private let transports: [CloudScope: any CloudSyncTransport]
@@ -91,7 +102,7 @@ final class CloudSyncManager: CloudSyncTransportDelegate {
         store.observeLocalChanges { [weak self] models in self?.localChanged(models) }
     }
 
-    private var isActive: Bool { status == .available || status == .quotaExceeded }
+    var isActive: Bool { status == .available || status == .quotaExceeded }
 
     func start() async {
         let done = backgroundTime()
@@ -127,18 +138,35 @@ final class CloudSyncManager: CloudSyncTransportDelegate {
     /// Sends pending changes and fetches remote ones on both databases.
     func syncNow() async {
         guard isActive else { return }
+        var unreachable = false
         await coalescingRemoteChanges {
             for scope in CloudScope.allCases {
                 do {
                     try await transports[scope]?.sendChanges()
                     try await transports[scope]?.fetchChanges()
                 } catch {
+                    if Self.isConnectionError(error) { unreachable = true }
                     Self.log.error(
                         "Sync \(scope.rawValue, privacy: .public) failed: \(Self.diagnostics(for: error), privacy: .public)"
                     )
                 }
             }
         }
+        isUnreachable = unreachable
+        pendingChangesChanged()
+    }
+
+    private static func isConnectionError(_ error: any Error) -> Bool {
+        switch (error as? CKError)?.code {
+        case .networkFailure, .networkUnavailable, .serviceUnavailable: true
+        default: false
+        }
+    }
+
+    func pendingChangesChanged() {
+        // Never asks while inactive: that would create the engines without an account.
+        let waiting = isActive && transports.values.contains(where: \.hasPendingChanges)
+        if waiting != hasUnsentChanges { hasUnsentChanges = waiting }
     }
 
     /// Back in the foreground: re-checks the account (it may have signed in or out in Settings)
@@ -192,6 +220,7 @@ final class CloudSyncManager: CloudSyncTransportDelegate {
                 }
             } while sendAgain
             sendTask = nil
+            pendingChangesChanged()
             done()
         }
     }
@@ -240,6 +269,7 @@ final class CloudSyncManager: CloudSyncTransportDelegate {
             }
         }
         for (scope, ids) in saves { transports[scope]?.enqueue(saves: ids) }
+        pendingChangesChanged()
     }
 
     /// One event from the pending queue (`localChanged`).
@@ -310,7 +340,10 @@ final class CloudSyncManager: CloudSyncTransportDelegate {
         for id in deletions { deleteLocal(id, events: events) }
         // Saved per batch, so a first sync never holds the whole household in memory.
         save()
-        if !records.isEmpty || !deletions.isEmpty { noteRemoteChange() }
+        if !records.isEmpty || !deletions.isEmpty {
+            isUnreachable = false
+            noteRemoteChange()
+        }
     }
 
     func didSend(saved: [CKRecord], failed: [(record: CKRecord, error: CKError)], scope: CloudScope) {
@@ -365,7 +398,9 @@ final class CloudSyncManager: CloudSyncTransportDelegate {
         } else if status == .quotaExceeded, !saved.isEmpty {
             status = .available
         }
+        if !saved.isEmpty { isUnreachable = false }
         save()
+        pendingChangesChanged()
         if merged { noteRemoteChange() }
     }
 
@@ -389,6 +424,7 @@ final class CloudSyncManager: CloudSyncTransportDelegate {
 
     func didFinishSendChanges(scope: CloudScope) async {
         activeSends.remove(scope)
+        pendingChangesChanged()
         flushRemoteChangeIfIdle()
         await finishRemoteChange()
     }

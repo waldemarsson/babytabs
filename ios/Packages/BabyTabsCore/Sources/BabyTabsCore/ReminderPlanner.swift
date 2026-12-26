@@ -29,6 +29,18 @@ public struct ReminderSettings: Sendable, Equatable {
     public var anyOn: Bool { napHeadsUp || bedtime || vitaminD }
 }
 
+/// How a reminder reads in Settings (SWF-183): its options show only while it is `on`.
+public enum ReminderRowState: Sendable {
+    case off, on
+    /// What it reminds about isn't tracked: the switch is disabled, off, and says what to turn on.
+    case unavailable
+
+    /// The saved choice comes back once the reminder is `possible` and notifications aren't `refused`.
+    public init(chosen: Bool, possible: Bool, refused: Bool) {
+        self = !possible ? .unavailable : chosen && !refused ? .on : .off
+    }
+}
+
 public enum ReminderKind: String, Sendable, CaseIterable {
     case nap, bedtime
     case vitaminD = "vitamind"

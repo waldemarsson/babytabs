@@ -83,7 +83,7 @@ The UI tests (`ios/BabyTabsUITests/`, `ios/BabyTabsScreenshotTests/`, sharing
 parallel clones a UI test's app launch can time out. Resolve `<UDID>` with `xcrun simctl list devices`
 rather than passing `name=…` when multiple simulators share a name. Every plan sets
 `TZ=Pacific/Auckland`, so a test that reads the device zone instead of `AppTimeZone.current`
-(`Europe/Stockholm` unless *Follow device timezone* is on) fails. Run the screenshot plan without
+(`Europe/Stockholm` unless *Time zone: Same as iPhone* is on) fails. Run the screenshot plan without
 `TEST_RUNNER_BABYTABS_SKIP_SCREENSHOTS=1` in the shell, or it captures nothing.
 
 CI tests in two tiers:

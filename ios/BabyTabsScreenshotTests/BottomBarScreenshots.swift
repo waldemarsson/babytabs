@@ -115,7 +115,7 @@ final class BottomBarScreenshots: LocalUITestCase {
             (["trackSleepToggle", "trackDiaperToggle"], "all-off"),
         ] {
             openSettings(app)
-            app.buttons["settingsHouseholdRow"].tap()
+            app.buttons["settingsTrackingRow"].tap()
             for id in toggles {
                 let toggle = app.switches[id]
                 XCTAssertTrue(toggle.waitForExistence(timeout: 10), "no \(id)")

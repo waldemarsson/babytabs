@@ -337,6 +337,22 @@
         }
       }
     },
+    "%@ to %@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ to %2$@"
+          }
+        },
+        "sv": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ till %2$@"
+          }
+        }
+      }
+    },
     "%@ to the window": {
       "localizations": {
         "en": {
@@ -609,34 +625,6 @@
         }
       }
     },
-    "%lld babies": {
-      "localizations": {
-        "en": {
-          "variations": {
-            "plural": {
-              "one": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "%lld baby"
-                }
-              },
-              "other": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "%lld babies"
-                }
-              }
-            }
-          }
-        },
-        "sv": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%lld barn"
-          }
-        }
-      }
-    },
     "%lld changes": {
       "localizations": {
         "en": {
@@ -761,6 +749,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "%lld min"
+          }
+        }
+      }
+    },
+    "%lld min before": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld min before"
+          }
+        },
+        "sv": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld min före"
           }
         }
       }
@@ -1309,22 +1313,6 @@
         }
       }
     },
-    "30 min before the bedtime window": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "30 min before the bedtime window"
-          }
-        },
-        "sv": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "30 min före läggdagsfönstret"
-          }
-        }
-      }
-    },
     "7 days": {
       "localizations": {
         "en": {
@@ -1533,22 +1521,6 @@
         }
       }
     },
-    "Account": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Account"
-          }
-        },
-        "sv": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Konto"
-          }
-        }
-      }
-    },
     "Accuracy": {
       "localizations": {
         "en": {
@@ -1721,6 +1693,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "Finns redan på iPhonen"
+          }
+        }
+      }
+    },
+    "Always on": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Always on"
+          }
+        },
+        "sv": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Alltid på"
           }
         }
       }
@@ -2221,22 +2209,6 @@
         }
       }
     },
-    "Before the nap window": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Before the nap window"
-          }
-        },
-        "sv": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Före tupplursfönstret"
-          }
-        }
-      }
-    },
     "Below the line": {
       "localizations": {
         "en": {
@@ -2285,18 +2257,34 @@
         }
       }
     },
-    "Black screen, warm amber text": {
+    "Black screen and amber text in the whole app. This iPhone only.": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Black screen, warm amber text"
+            "value": "Black screen and amber text in the whole app. This iPhone only."
           }
         },
         "sv": {
           "stringUnit": {
             "state": "translated",
-            "value": "Svart skärm, varm bärnstensfärgad text"
+            "value": "Svart skärm och bärnstensfärgad text i hela appen. Bara den här iPhonen."
+          }
+        }
+      }
+    },
+    "Black screen, amber text": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Black screen, amber text"
+          }
+        },
+        "sv": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Svart skärm, bärnstensfärgad text"
           }
         }
       }
@@ -2313,22 +2301,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Blå"
-          }
-        }
-      }
-    },
-    "Born %@ · %@": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Born %@ · %@"
-          }
-        },
-        "sv": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Född %@ · %@"
           }
         }
       }
@@ -2589,18 +2561,18 @@
         }
       }
     },
-    "Caregivers you invite see and log everything for every baby in this household.": {
+    "Caregivers": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Caregivers you invite see and log everything for every baby in this household."
+            "value": "Caregivers"
           }
         },
         "sv": {
           "stringUnit": {
             "state": "translated",
-            "value": "De du bjuder in ser och loggar allt för alla barn i hushållet."
+            "value": "Ni som loggar"
           }
         }
       }
@@ -3197,22 +3169,6 @@
         }
       }
     },
-    "Dims the whole app. Applies to this iPhone only.": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Dims the whole app. Applies to this iPhone only."
-          }
-        },
-        "sv": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Dämpar hela appen. Gäller bara den här iPhonen."
-          }
-        }
-      }
-    },
     "Dismiss alarm": {
       "localizations": {
         "en": {
@@ -3229,18 +3185,18 @@
         }
       }
     },
-    "Display & time": {
+    "Display": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Display & time"
+            "value": "Display"
           }
         },
         "sv": {
           "stringUnit": {
             "state": "translated",
-            "value": "Visning och tid"
+            "value": "Visning"
           }
         }
       }
@@ -3517,6 +3473,22 @@
         }
       }
     },
+    "Everyone here sees and logs everything for every baby in the household.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Everyone here sees and logs everything for every baby in the household."
+          }
+        },
+        "sv": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Alla här ser och loggar allt för alla barn i hushållet."
+          }
+        }
+      }
+    },
     "Expanded": {
       "localizations": {
         "en": {
@@ -3645,22 +3617,6 @@
         }
       }
     },
-    "Feeds": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Feeds"
-          }
-        },
-        "sv": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Matningar"
-          }
-        }
-      }
-    },
     "Feeds (Trends)": {
       "localizations": {
         "en": {
@@ -3741,54 +3697,6 @@
         }
       }
     },
-    "Follow device timezone": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Follow device timezone"
-          }
-        },
-        "sv": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Följ enhetens tidszon"
-          }
-        }
-      }
-    },
-    "Follows %@'s night window": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Follows %@'s night window"
-          }
-        },
-        "sv": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Följer nattfönstret för %@"
-          }
-        }
-      }
-    },
-    "Follows the night window": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Follows the night window"
-          }
-        },
-        "sv": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Följer nattfönstret"
-          }
-        }
-      }
-    },
     "Follows the usual pattern": {
       "localizations": {
         "en": {
@@ -3817,22 +3725,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Från"
-          }
-        }
-      }
-    },
-    "Gentle, local notifications from this iPhone.": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Gentle, local notifications from this iPhone."
-          }
-        },
-        "sv": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Lugna, lokala notiser från den här iPhonen."
           }
         }
       }
@@ -3901,22 +3793,6 @@
         }
       }
     },
-    "Hides the weekly note on Today and the development screen. Anything you have marked is kept.": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Hides the weekly note on Today and the development screen. Anything you have marked is kept."
-          }
-        },
-        "sv": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Döljer veckans notering på startsidan och utvecklingsskärmen. Det du har markerat sparas."
-          }
-        }
-      }
-    },
     "High": {
       "localizations": {
         "en": {
@@ -3933,18 +3809,50 @@
         }
       }
     },
-    "Household": {
+    "Highlight a late dose": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Household"
+            "value": "Highlight a late dose"
           }
         },
         "sv": {
           "stringUnit": {
             "state": "translated",
-            "value": "Hushåll"
+            "value": "Markera sen dos"
+          }
+        }
+      }
+    },
+    "Hours": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hours"
+          }
+        },
+        "sv": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tider"
+          }
+        }
+      }
+    },
+    "How it looks": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "How it looks"
+          }
+        },
+        "sv": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Så ser det ut"
           }
         }
       }
@@ -4013,6 +3921,22 @@
         }
       }
     },
+    "Import a backup": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Import a backup"
+          }
+        },
+        "sv": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Importera en säkerhetskopia"
+          }
+        }
+      }
+    },
     "Import backup": {
       "localizations": {
         "en": {
@@ -4045,18 +3969,34 @@
         }
       }
     },
-    "Invite caregivers": {
+    "Invite a caregiver": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Invite caregivers"
+            "value": "Invite a caregiver"
           }
         },
         "sv": {
           "stringUnit": {
             "state": "translated",
-            "value": "Bjud in fler"
+            "value": "Bjud in någon"
+          }
+        }
+      }
+    },
+    "Invited": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Invited"
+          }
+        },
+        "sv": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Inbjuden"
           }
         }
       }
@@ -4973,12 +4913,12 @@
         }
       }
     },
-    "Manage caregivers": {
+    "Manage sharing": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Manage caregivers"
+            "value": "Manage sharing"
           }
         },
         "sv": {
@@ -5133,22 +5073,6 @@
         }
       }
     },
-    "Nap heads-up": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Nap heads-up"
-          }
-        },
-        "sv": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Förvarning om tupplur"
-          }
-        }
-      }
-    },
     "Nap logged": {
       "localizations": {
         "en": {
@@ -5165,18 +5089,18 @@
         }
       }
     },
-    "Nap prediction": {
+    "Nap times": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Nap prediction"
+            "value": "Nap times"
           }
         },
         "sv": {
           "stringUnit": {
             "state": "translated",
-            "value": "Tupplursprognos"
+            "value": "Tupplurstider"
           }
         }
       }
@@ -5241,6 +5165,38 @@
           "stringUnit": {
             "state": "translated",
             "value": "Tupplurar per dag"
+          }
+        }
+      }
+    },
+    "Needs Sleep and Nap times in What we track": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Needs Sleep and Nap times in What we track"
+          }
+        },
+        "sv": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kräver Sömn och Tupplurstider i Vad vi spårar"
+          }
+        }
+      }
+    },
+    "Needs Vitamin D in What we track": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Needs Vitamin D in What we track"
+          }
+        },
+        "sv": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kräver D-vitamin i Vad vi spårar"
           }
         }
       }
@@ -5337,6 +5293,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "Natt och tupplurar per dygn"
+          }
+        }
+      }
+    },
+    "Night mode": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Night mode"
+          }
+        },
+        "sv": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nattläge"
           }
         }
       }
@@ -5837,6 +5809,22 @@
         }
       }
     },
+    "Off": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Off"
+          }
+        },
+        "sv": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Av"
+          }
+        }
+      }
+    },
     "Off on this iPhone": {
       "localizations": {
         "en": {
@@ -5869,22 +5857,6 @@
         }
       }
     },
-    "On a schedule": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "On a schedule"
-          }
-        },
-        "sv": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Enligt schema"
-          }
-        }
-      }
-    },
     "On that iPhone, open Room, choose Leave this iPhone with %@ and start listening. Both need the same Wi-Fi and household.": {
       "localizations": {
         "en": {
@@ -5913,22 +5885,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Öppna Rum på den andra iPhonen och välj Lyssna på %@"
-          }
-        }
-      }
-    },
-    "On. Changes reach every caregiver within seconds.": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "On. Changes reach every caregiver within seconds."
-          }
-        },
-        "sv": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "På. Ändringar når alla inom några sekunder."
           }
         }
       }
@@ -6013,18 +5969,18 @@
         }
       }
     },
-    "Own times on this iPhone": {
+    "Owner": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Own times on this iPhone"
+            "value": "Owner"
           }
         },
         "sv": {
           "stringUnit": {
             "state": "translated",
-            "value": "Egna tider på den här iPhonen"
+            "value": "Ägare"
           }
         }
       }
@@ -6461,18 +6417,34 @@
         }
       }
     },
-    "Reminders": {
+    "Remind me": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Reminders"
+            "value": "Remind me"
           }
         },
         "sv": {
           "stringUnit": {
             "state": "translated",
-            "value": "Påminnelser"
+            "value": "Påminn mig"
+          }
+        }
+      }
+    },
+    "Reminders on this iPhone": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Reminders on this iPhone"
+          }
+        },
+        "sv": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Påminnelser på den här iPhonen"
           }
         }
       }
@@ -6685,6 +6657,38 @@
         }
       }
     },
+    "Same as %@'s night": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Same as %@'s night"
+          }
+        },
+        "sv": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Samma som natten för %@"
+          }
+        }
+      }
+    },
+    "Same as iPhone": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Same as iPhone"
+          }
+        },
+        "sv": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Samma som iPhone"
+          }
+        }
+      }
+    },
     "Save": {
       "localizations": {
         "en": {
@@ -6697,6 +6701,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "Spara"
+          }
+        }
+      }
+    },
+    "Sending changes": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sending changes"
+          }
+        },
+        "sv": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Skickar ändringar"
           }
         }
       }
@@ -6765,34 +6785,18 @@
         }
       }
     },
-    "Shared by": {
+    "Shares this household": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Shared by"
+            "value": "Shares this household"
           }
         },
         "sv": {
           "stringUnit": {
             "state": "translated",
-            "value": "Delat av"
-          }
-        }
-      }
-    },
-    "Sharing": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Sharing"
-          }
-        },
-        "sv": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Delning"
+            "value": "Delar hushållet"
           }
         }
       }
@@ -6841,22 +6845,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Visa sömnplan"
-          }
-        }
-      }
-    },
-    "Shows when the next nap and bedtime are likely. Applies to this iPhone only.": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Shows when the next nap and bedtime are likely. Applies to this iPhone only."
-          }
-        },
-        "sv": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Visar när nästa tupplur och läggdags troligen blir. Gäller bara den här iPhonen."
           }
         }
       }
@@ -8061,6 +8049,22 @@
         }
       }
     },
+    "The weekly note on Today": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The weekly note on Today"
+          }
+        },
+        "sv": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Veckans notering på Idag"
+          }
+        }
+      }
+    },
     "This backup uses format %lld, which this version of BabyTabs can’t read. Update the app and try again.": {
       "localizations": {
         "en": {
@@ -8253,6 +8257,22 @@
         }
       }
     },
+    "Time zone": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Time zone"
+          }
+        },
+        "sv": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tidszon"
+          }
+        }
+      }
+    },
     "Timer": {
       "localizations": {
         "en": {
@@ -8413,22 +8433,6 @@
         }
       }
     },
-    "Turn off what you don’t log. Anything already logged stays in the timeline.": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Turn off what you don’t log. Anything already logged stays in the timeline."
-          }
-        },
-        "sv": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Stäng av det du inte loggar. Det som redan loggats finns kvar i tidslinjen."
-          }
-        }
-      }
-    },
     "Turn on Do Not Disturb": {
       "localizations": {
         "en": {
@@ -8445,34 +8449,18 @@
         }
       }
     },
-    "Turn on Sleep tracking and Nap prediction to use sleep reminders.": {
+    "Turning something off hides it. What you have logged stays.": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Turn on Sleep tracking and Nap prediction to use sleep reminders."
+            "value": "Turning something off hides it. What you have logged stays."
           }
         },
         "sv": {
           "stringUnit": {
             "state": "translated",
-            "value": "Slå på Sömn och Tupplursprognos för att använda sömnpåminnelser."
-          }
-        }
-      }
-    },
-    "Turn vitamin D tracking on to use the reminder.": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Turn vitamin D tracking on to use the reminder."
-          }
-        },
-        "sv": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Slå på spårning av D-vitamin för att använda påminnelsen."
+            "value": "Det du stänger av döljs. Det du har loggat finns kvar."
           }
         }
       }
@@ -8489,22 +8477,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Typiskt %1$lld–%2$lld h"
-          }
-        }
-      }
-    },
-    "Ultra-Dim Night Mode": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Ultra-Dim Night Mode"
-          }
-        },
-        "sv": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Ultradämpat nattläge"
           }
         }
       }
@@ -8537,6 +8509,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "%1$@ mer på %2$@, ungefär %3$@ i veckan"
+          }
+        }
+      }
+    },
+    "Up to date": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Up to date"
+          }
+        },
+        "sv": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Uppdaterad"
           }
         }
       }
@@ -8601,38 +8589,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "D-vitamindoser"
-          }
-        }
-      }
-    },
-    "Vitamin D on Today": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Vitamin D on Today"
-          }
-        },
-        "sv": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "D-vitamin på Idag"
-          }
-        }
-      }
-    },
-    "Vitamin D reminder": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Vitamin D reminder"
-          }
-        },
-        "sv": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Påminnelse om D-vitamin"
           }
         }
       }
@@ -8745,38 +8701,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Uppvak"
-          }
-        }
-      }
-    },
-    "Warn from": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Warn from"
-          }
-        },
-        "sv": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Varna från"
-          }
-        }
-      }
-    },
-    "Warn if the dose is late": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Warn if the dose is late"
-          }
-        },
-        "sv": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Varna om dosen är sen"
           }
         }
       }
@@ -8925,6 +8849,22 @@
         }
       }
     },
+    "When the next nap and bedtime are likely. This iPhone only": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "When the next nap and bedtime are likely. This iPhone only"
+          }
+        },
+        "sv": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "När nästa tupplur och läggdags troligen blir. Bara den här iPhonen"
+          }
+        }
+      }
+    },
     "White": {
       "localizations": {
         "en": {
@@ -9049,6 +8989,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "Igår, %@"
+          }
+        }
+      }
+    },
+    "You": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "You"
+          }
+        },
+        "sv": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Du"
           }
         }
       }
@@ -9225,6 +9181,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "Lagringsutrymmet på din iPhone verkar vara fullt. Frigör utrymme i Inställningar och försök igen."
+          }
+        }
+      }
+    },
+    "Your name and language": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Your name and language"
+          }
+        },
+        "sv": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ditt namn och språk"
           }
         }
       }

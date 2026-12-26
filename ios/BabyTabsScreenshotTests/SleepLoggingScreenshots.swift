@@ -93,12 +93,5 @@ final class SleepLoggingScreenshots: LocalUITestCase {
         app.buttons["calendarButton"].tap()
         XCTAssertTrue(app.datePickers["dayCalendar"].waitForExistence(timeout: 10))
         shot(app, "ac10-calendar-popover")
-        app.terminate()
-
-        let settings = launch("awake", at: "14:00", extra: ["-babytabs-night-mode-schedule", "YES"])
-        settings.buttons["accountButton"].tap()
-        let toggle = settings.switches["nightModeToggle"]
-        scrollTo(toggle, in: settings)
-        shot(settings, "ac9-settings-display")
     }
 }

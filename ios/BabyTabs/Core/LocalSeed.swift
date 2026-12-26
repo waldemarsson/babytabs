@@ -55,8 +55,11 @@ enum LocalSeed {
         defaults.removeObject(forKey: SharedStorage.pendingSyncKey)
         for key in LocalProfileStore.noiseKeys { defaults.removeObject(forKey: key) }
         defaults.removeObject(forKey: LocalProfileStore.monitorSensitivityKey)
-        // A schedule one test turned on would otherwise dim the next test's Today.
+        // What one test turned on would otherwise dim the next test's Today or remind it.
         for key in [
+            LocalProfileStore.reminderNapKey, LocalProfileStore.reminderNapLeadKey,
+            LocalProfileStore.reminderBedtimeKey, LocalProfileStore.reminderVitaminDKey,
+            LocalProfileStore.reminderVitaminDMinuteKey, LocalProfileStore.nightModeStorageKey,
             LocalProfileStore.nightModeScheduleStorageKey, LocalProfileStore.nightModeCustomStorageKey,
             LocalProfileStore.nightModeFromStorageKey, LocalProfileStore.nightModeToStorageKey,
         ] {
