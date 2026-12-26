@@ -96,21 +96,15 @@ extension ChartsModelTests {
         try await setWindow(env.session, baby, early)
 
         let charts = ChartsModel(session: env.session, babyId: baby.id, birthDate: baby.birthDate, clock: { now })
-        await charts.loadHistory(.sleep)
-        guard case .ready(let custom) = charts.sleepStats(.pattern) else {
-            Issue.record("pattern not ready: \(charts.sleepStats(.pattern))")
-            return
-        }
+        await charts.load(.sleep)
+        let custom = try #require(charts.sleep.stats)
         let day = try #require(custom.days.first { $0.date == "2026-07-29" })
         #expect(day.napCount == 0 && day.napMinutes == 0)
         #expect(custom.summary?.nights?.wakingsPerNight == 1)
 
         try await setWindow(env.session, baby, .default)
-        await charts.loadHistory(.sleep)
-        guard case .ready(let standard) = charts.sleepStats(.pattern) else {
-            Issue.record("pattern not ready after reset")
-            return
-        }
+        await charts.load(.sleep)
+        let standard = try #require(charts.sleep.stats)
         #expect(standard.days.first { $0.date == "2026-07-29" }?.napCount == 1)
     }
 }

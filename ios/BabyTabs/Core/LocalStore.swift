@@ -235,21 +235,16 @@ final class LocalStore {
             .map { SleepInterval(start: $0.startTime, end: $0.endTime, kind: SleepPayload.kind(fromJSON: $0.dataJSON)) }
     }
 
-    /// Finished feeds' minutes per baby day, pauses excluded; `rule` covers the days.
-    func breastfeedingHistory(babyId: UUID, endDate: String, days: HistoryDays, rule: BabyDays) throws
-        -> [DailyDuration]
-    {
+    /// The finished breastfeeds of the baby's day `date` and every later one.
+    func finishedBreastfeeds(babyId: UUID, since date: String) throws -> [FinishedBreastfeed] {
         _ = try requireBaby(id: babyId)
-        let (startDate, from, to) = try historyBounds(endDate: endDate, days: days)
-        var rawMinutesByDate: [String: Double] = [:]
-        for feed in try activeEvents(babyId: babyId, types: [.breast], from: from, to: to) where feed.endTime != nil {
-            guard let payload = LocalEventJSON.decode(BreastFeedPayload.self, from: feed.dataJSON) else { continue }
-            let seconds = payload.segments.reduce(0.0) { sum, segment in
-                sum + (segment.endedAt?.timeIntervalSince(segment.startedAt) ?? 0)
+        // A baby day starts on the evening before.
+        let from = try validDayRange(date, field: "date").start.addingTimeInterval(-Self.daySeconds)
+        return try activeEvents(babyId: babyId, types: [.breast], from: from).filter { $0.endTime != nil }
+            .compactMap { feed in
+                LocalEventJSON.decode(BreastFeedPayload.self, from: feed.dataJSON)
+                    .map { FinishedBreastfeed(startedAt: feed.startTime, segments: $0.segments) }
             }
-            rawMinutesByDate[rule.date(of: feed.startTime), default: 0] += seconds / 60
-        }
-        return try denseHistory(startDate: startDate, days: days.rawValue, rawMinutesByDate: rawMinutesByDate)
     }
 
     // MARK: - Weights & Leap Marks

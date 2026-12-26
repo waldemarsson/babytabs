@@ -3,10 +3,6 @@ import Foundation
 /// The breastfeeding and sleep bar charts' axes (PWA `lib/daily-duration-chart.ts`) in data space:
 /// one bar per day on a categorical x-axis, a zero-anchored y-axis and thinned date labels.
 public struct DailyDurationChartScale: Equatable, Sendable {
-    /// How the y-axis picks its step: `minutes` 1/2/5 × 10ⁿ ("20 min"), `hours` whole hours
-    /// ("4h"), half an hour for short naps.
-    public enum YAxis: Sendable { case minutes, hours }
-
     public struct Bar: Equatable, Sendable, Identifiable {
         public let date: String
         public let totalMinutes: Int
@@ -25,7 +21,7 @@ public struct DailyDurationChartScale: Equatable, Sendable {
     /// Headroom above the tallest bar.
     private static let paddingFraction = 0.15
     private static let maxXTicks = 6
-    /// `hours` steps in minutes, smallest first; past the last, whole multiples of it.
+    /// Y-axis steps in minutes: whole hours, half an hour for short days. Past the last, whole multiples of it.
     private static let hourStepsMinutes: [Double] = [30, 60, 120, 180, 240, 360, 480, 720]
 
     public private(set) var bars: [Bar] = []
@@ -34,12 +30,11 @@ public struct DailyDurationChartScale: Equatable, Sendable {
     public private(set) var xTicks: [Bar] = []
     public private(set) var yMax: Double = 0
 
-    public init(days: [DailyDuration], language: String, yAxis: YAxis = .minutes) {
+    public init(days: [DailyDuration], language: String) {
         guard let maxTotal = days.map(\.totalMinutes).max() else { return }
 
         let target = maxTotal <= 0 ? Self.minYMaxMinutes : Double(maxTotal) * (1 + Self.paddingFraction)
-        let step =
-            yAxis == .hours ? Self.hourStep(target) : WeightChartScale.niceStep(target, fallback: Self.minYMaxMinutes)
+        let step = Self.hourStep(target)
         yMax = (target / step).rounded(.up) * step
         var value = 0.0
         while value <= yMax + step / 1000 {
@@ -54,7 +49,7 @@ public struct DailyDurationChartScale: Equatable, Sendable {
         xTicks = WeightChartScale.thinned(bars.count, max: bars.count <= 7 ? 7 : Self.maxXTicks).map { bars[$0] }
     }
 
-    /// The smallest whole-hour step covering a quarter of the range.
+    /// The smallest step covering a quarter of the range.
     private static func hourStep(_ range: Double) -> Double {
         let rough = range / 4
         let largest = hourStepsMinutes.last!

@@ -35,7 +35,9 @@ final class SmokeUITests: LocalUITestCase {
         waitForHome(app)
 
         app.buttons["trendsButton"].tap()
-        XCTAssertTrue(app.buttons["weightRow"].firstMatch.waitForExistence(timeout: 30), "Trends didn't open")
+        XCTAssertTrue(
+            app.descendants(matching: .any)["sleepPatternChart"].waitForExistence(timeout: 30),
+            "Trends didn't open on Sleep")
         goBack(app)
 
         let development = app.buttons["developmentCard"]

@@ -46,7 +46,8 @@ struct RoomSheet: View {
                 }
             }
         }
-        .onDisappear { monitor.screenClosed() }
+        // Closing Room itself keeps an ended session: its screen, which says why, hasn't been open.
+        .onDisappear { if step != .room { monitor.screenClosed() } }
     }
 
     private func back() {

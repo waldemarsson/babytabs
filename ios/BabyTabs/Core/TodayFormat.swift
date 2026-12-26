@@ -87,6 +87,19 @@ nonisolated struct SleepPlanLine: Equatable, Sendable {
     var detail: String?
 }
 
+/// How a Trends page starts: the answer, and a line under it.
+nonisolated struct TrendsHeadline: Equatable, Sendable {
+    var title: String
+    var detail: String?
+}
+
+/// One figure under a Trends chart.
+nonisolated struct TrendsTile: Equatable, Sendable {
+    var label: String
+    var value: String
+    var detail: String
+}
+
 /// The Today formatters of `frontend/src/lib/format.ts`, in one UI language. Copy comes from the
 /// String Catalog's `en`/`sv` tables, so tests can check both whatever the device language is.
 nonisolated struct TodayFormat: Sendable {
@@ -349,12 +362,9 @@ nonisolated struct TodayFormat: Sendable {
         if totalDays == 0 { return t("Newborn") }
         if totalDays < 14 { return t("\(totalDays)d") }
 
-        // Calendar months; the remainder counts from the monthly anniversary.
+        // The remainder counts from the monthly anniversary.
         let b = utc.dateComponents([.year, .month, .day], from: birth)
-        let n = utc.dateComponents([.year, .month, .day], from: day)
-        var months = (n.year! - b.year!) * 12 + (n.month! - b.month!)
-        if n.day! < b.day! { months -= 1 }
-
+        let months = Self.fullMonths(from: birth, to: day)
         if months < 3 {
             let weeks = totalDays / 7
             let days = totalDays % 7
@@ -371,6 +381,28 @@ nonisolated struct TodayFormat: Sendable {
         let years = months / 12
         let rest = months % 12
         return rest == 0 ? t("\(years)y") : t("\(years)y \(rest)mo")
+    }
+
+    /// The age in Trends' weight list, rounded down: "5 days old" to two weeks, "9 weeks old" to three
+    /// months, "5 months old" to two years; the rest as `babyAge`.
+    func babyAgeOld(birthDate: String, on date: String) -> String? {
+        guard let birth = Self.utcDate(birthDate), let day = Self.utcDate(date), birth < day else {
+            return babyAge(birthDate: birthDate, on: date)
+        }
+        let days = Self.utc.dateComponents([.day], from: birth, to: day).day!
+        let months = Self.fullMonths(from: birth, to: day)
+        if days == 1 { return t("1 day old") }
+        if days < 14 { return t("\(days) days old") }
+        if months < 3 { return t("\(days / 7) weeks old") }
+        if months < 24 { return t("\(months) months old") }
+        return babyAge(birthDate: birthDate, on: date)
+    }
+
+    /// Whole calendar months between two UTC dates.
+    private static func fullMonths(from birth: Date, to day: Date) -> Int {
+        let b = utc.dateComponents([.year, .month, .day], from: birth)
+        let n = utc.dateComponents([.year, .month, .day], from: day)
+        return (n.year! - b.year!) * 12 + (n.month! - b.month!) - (n.day! < b.day! ? 1 : 0)
     }
 
     private static let utc: Calendar = {
@@ -857,10 +889,33 @@ nonisolated struct TodayFormat: Sendable {
         (grams > 0 ? "+" : grams < 0 ? "−" : "±") + self.grams(abs(grams))
     }
 
-    /// The breastfeeding y-axis: "20 min".
-    func minutesTick(_ minutes: Double) -> String { t("\(Int(minutes.rounded())) min") }
+    /// "5.2 kg", "4.65 kg": up to two decimals.
+    func kilograms(_ grams: Int) -> String {
+        t("\((Double(grams) / 1000).formatted(.number.precision(.fractionLength(0...2)).locale(locale))) kg")
+    }
 
-    /// The sleep y-axis (PWA `formatHourAxisLabel`): "4h" on whole hours, else a duration.
+    /// "5.2 kg on Dec 2", then "Up 550 g in 3 weeks, about 180 g a week"; nil without a weight.
+    func weightHeadline(_ weights: [Weight], today: String) -> TrendsHeadline? {
+        guard let latest = weights.last else { return nil }
+        let date = ChartDate.short(latest.measuredOn, today: today, language: language)
+        return TrendsHeadline(
+            title: t("\(kilograms(latest.grams)) on \(date)"), detail: WeightChange(weights).map(weightChange))
+    }
+
+    private func weightChange(_ change: WeightChange) -> String {
+        let length =
+            change.weeks.map { t("\($0) weeks") } ?? (change.days == 1 ? t("1 day") : t("\(change.days) days"))
+        if change.deltaGrams == 0 { return t("No change in \(length)") }
+        let size = grams(abs(change.deltaGrams))
+        let up = change.deltaGrams > 0
+        guard let rate = change.gramsPerWeek.map(grams) else {
+            return up ? t("Up \(size) in \(length)") : t("Down \(size) in \(length)")
+        }
+        return up
+            ? t("Up \(size) in \(length), about \(rate) a week") : t("Down \(size) in \(length), about \(rate) a week")
+    }
+
+    /// The y-axis of the bar charts (PWA `formatHourAxisLabel`): "4h" on whole hours, else a duration.
     func hourTick(_ minutes: Double) -> String {
         minutes.truncatingRemainder(dividingBy: 60) == 0 ? t("\(Int(minutes) / 60)h") : duration(minutes * 60)
     }
@@ -918,15 +973,87 @@ nonisolated struct TodayFormat: Sendable {
         return totals.napCount > 0 ? "\(naps(totals.napCount)) \(length)" : t("\(length) night")
     }
 
-    func lastDays(_ count: Int) -> String { t("Last \(count) days") }
+    /// "Nights are 20 min longer than the two weeks before", then "9h 42m on average". Nil while the only
+    /// night is the current day's, which isn't averaged yet.
+    func sleepHeadline(_ stats: SleepPatternStats) -> TrendsHeadline? {
+        guard let nights = stats.summary?.nights else {
+            return stats.hasNights
+                ? nil : TrendsHeadline(title: t("No nights logged in these \(stats.days.count) days"))
+        }
+        let average = duration(minutes: nights.averageMinutes)
+        guard let change = nights.change else { return TrendsHeadline(title: t("Nights are \(average) on average")) }
+        let before = periodBefore(stats.days.count)
+        let title =
+            switch change {
+            case .more(let minutes): t("Nights are \(duration(minutes: minutes)) longer than \(before)")
+            case .less(let minutes): t("Nights are \(duration(minutes: minutes)) shorter than \(before)")
+            case .same: t("Nights are about as long as \(before)")
+            }
+        return TrendsHeadline(title: title, detail: t("\(average) on average"))
+    }
+
+    /// "About 1h 55m a day", then "10 min less than the two weeks before"; nil before the first finished day.
+    func breastfeedingHeadline(_ stats: BreastfeedingStats) -> TrendsHeadline? {
+        guard let summary = stats.summary else { return nil }
+        let before = periodBefore(stats.days.count)
+        let detail: String? =
+            switch summary.change {
+            case .more(let minutes): t("\(duration(minutes: minutes)) more than \(before)")
+            case .less(let minutes): t("\(duration(minutes: minutes)) less than \(before)")
+            case .same: t("About the same as \(before)")
+            case nil: nil
+            }
+        return TrendsHeadline(title: t("About \(duration(minutes: summary.aboutMinutes)) a day"), detail: detail)
+    }
+
+    private func periodBefore(_ days: Int) -> String {
+        switch days {
+        case 7: t("the week before")
+        case 14: t("the two weeks before")
+        default: t("the \(days) days before")
+        }
+    }
+
+    func sleepTiles(_ summary: SleepPatternStats.Summary, typical: SleepPatternStats.TypicalRange) -> [TrendsTile] {
+        let nights = summary.nights
+        func value(_ minutes: Int?) -> String { minutes.map(duration(minutes:)) ?? "—" }
+        return [
+            TrendsTile(label: t("Night"), value: value(nights?.averageMinutes), detail: t("average")),
+            TrendsTile(label: t("Naps"), value: value(summary.averageNapMinutes), detail: t("a day")),
+            TrendsTile(label: t("Total"), value: value(summary.averageTotalMinutes), detail: typicalHours(typical)),
+            TrendsTile(label: t("Longest"), value: value(nights?.longestStretchMinutes), detail: t("without waking")),
+            TrendsTile(
+                label: t("Wakings"), value: nights.map { wakingsPerNight($0.wakingsPerNight) } ?? "—",
+                detail: t("a night")),
+            TrendsTile(
+                label: t("Bedtime"), value: nights.map { Self.clockMinute($0.medianBedtimeMinute) } ?? "—",
+                detail: t("usually")),
+            TrendsTile(
+                label: t("Morning"), value: nights.map { Self.clockMinute($0.medianWakeMinute) } ?? "—",
+                detail: t("usually")),
+            TrendsTile(
+                label: t("At night"), value: summary.nightSharePercent.map(percent) ?? "—", detail: t("of all sleep")),
+        ]
+    }
+
+    func breastfeedingTiles(_ summary: BreastfeedingStats.Summary) -> [TrendsTile] {
+        [
+            TrendsTile(label: t("Feeds (Trends)"), value: String(summary.feedsPerDay), detail: t("a day")),
+            TrendsTile(label: t("Length"), value: duration(minutes: summary.medianFeedMinutes), detail: t("usually")),
+            TrendsTile(
+                label: t("Sides"), value: "\(summary.leftPercent) / \(percent(100 - summary.leftPercent))",
+                detail: t("left / right")),
+        ]
+    }
+
+    private func duration(minutes: Int) -> String { duration(Double(minutes) * 60) }
+
+    /// "76%", "76 %" in Swedish.
+    private func percent(_ value: Int) -> String { value.formatted(.percent.locale(locale)) }
 
     func typicalHours(_ range: SleepPatternStats.TypicalRange) -> String { t("typical \(range.low)–\(range.high)h") }
 
     func typicalLegend(_ range: SleepPatternStats.TypicalRange) -> String { t("Typical \(range.low)–\(range.high)h") }
-
-    func napsShare(minutes: Int, percent: Int) -> String {
-        t("naps \(duration(Double(minutes) * 60)) · \(percent)%")
-    }
 
     func wakingsPerNight(_ value: Double) -> String {
         value.formatted(.number.precision(.fractionLength(1)).locale(locale))

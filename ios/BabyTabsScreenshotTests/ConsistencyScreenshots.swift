@@ -23,9 +23,9 @@ final class ConsistencyScreenshots: LocalUITestCase {
             app.buttons["trendsButton"].tap()
             let tabs = app.segmentedControls["chartsTabs"]
             XCTAssertTrue(tabs.waitForExistence(timeout: 10), "no Trends tabs")
-            shot(app, "trends-weight-\(locale)")
-            tabs.buttons.element(boundBy: 1).tap()
             shot(app, "trends-sleep-\(locale)")
+            selectTrendsTab(app, 2)
+            shot(app, "trends-weight-\(locale)")
             app.terminate()
         }
     }

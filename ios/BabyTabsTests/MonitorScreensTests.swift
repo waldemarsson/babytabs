@@ -223,6 +223,23 @@ final class MonitorScreensTests {
         await eventually("closing it ends the search") { self.monitor.isIdle }
     }
 
+    @Test func closingRoomKeepsAnEndedSessionUntilItIsRead() async throws {
+        let (parent, link) = try startParent()
+        link.receive(.stopped)
+        let store = TodayStore(session: session)
+        await store.start()
+        try showRoom(store, .room)
+        for _ in 0..<20 { await Task.yield() }
+        clearScreen()
+        // Long enough for the sheet to have gone.
+        try await Task.sleep(for: .milliseconds(300))
+        #expect(monitor.parent === parent, "closing Room from Sounds hid why the monitor stopped")
+        try showRoom(store, .monitor)
+        for _ in 0..<20 { await Task.yield() }
+        clearScreen()
+        await eventually("read and closed") { self.monitor.isIdle }
+    }
+
     /// AC6: from the tap, through Today, to the sheet.
     @Test func aTappedMonitorNotificationOpensTheParentSheet() async throws {
         let (parent, link) = try startParent()
