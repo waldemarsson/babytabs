@@ -1517,18 +1517,18 @@
         }
       }
     },
-    "Add a due date": {
+    "Add %@": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Add a due date"
+            "value": "Add %@"
           }
         },
         "sv": {
           "stringUnit": {
             "state": "translated",
-            "value": "Lägg till beräknat födelsedatum"
+            "value": "Lägg till %@"
           }
         }
       }
@@ -1849,22 +1849,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Hörs vid ljud"
-          }
-        }
-      }
-    },
-    "Avatar color": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Avatar color"
-          }
-        },
-        "sv": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Avatarfärg"
           }
         }
       }
@@ -2813,6 +2797,22 @@
         }
       }
     },
+    "Color": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Color"
+          }
+        },
+        "sv": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Färg"
+          }
+        }
+      }
+    },
     "Completed sessions in this range will show up here as a daily chart.": {
       "localizations": {
         "en": {
@@ -3341,22 +3341,6 @@
         }
       }
     },
-    "Due date (optional)": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Due date (optional)"
-          }
-        },
-        "sv": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Beräknat födelsedatum (valfritt)"
-          }
-        }
-      }
-    },
     "Due date must be within 60 days of the birth date.": {
       "localizations": {
         "en": {
@@ -3433,22 +3417,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Tidigare med"
-          }
-        }
-      }
-    },
-    "Edit baby": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Edit baby"
-          }
-        },
-        "sv": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Redigera barn"
           }
         }
       }
@@ -4041,6 +4009,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "Så fungerar det"
+          }
+        }
+      }
+    },
+    "I have a backup to import": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "I have a backup to import"
+          }
+        },
+        "sv": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Jag har en säkerhetskopia att importera"
           }
         }
       }
@@ -5501,22 +5485,6 @@
         }
       }
     },
-    "Night window": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Night window"
-          }
-        },
-        "sv": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Nattfönster"
-          }
-        }
-      }
-    },
     "Nights are %@ longer than %@": {
       "localizations": {
         "en": {
@@ -6077,18 +6045,18 @@
         }
       }
     },
-    "Only needed if your baby arrived early or late. Used to time development leaps.": {
+    "Only if born early or late": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Only needed if your baby arrived early or late. Used to time development leaps."
+            "value": "Only if born early or late"
           }
         },
         "sv": {
           "stringUnit": {
             "state": "translated",
-            "value": "Behövs bara om barnet kom tidigt eller sent. Används för att tajma utvecklingssprången."
+            "value": "Bara om barnet kom tidigt eller sent"
           }
         }
       }
@@ -6601,6 +6569,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "Ta bort"
+          }
+        }
+      }
+    },
+    "Remove %@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Remove %@"
+          }
+        },
+        "sv": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ta bort %@"
           }
         }
       }
@@ -7149,18 +7133,18 @@
         }
       }
     },
-    "Sleep that overlaps these hours counts as night. Shared with everyone in the household; earlier sleeps not marked by hand follow the new times.": {
+    "Sleep that overlaps these hours counts as night sleep. Everyone in the household sees the same. Earlier sleep follows new hours too, unless you marked it by hand.": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Sleep that overlaps these hours counts as night. Shared with everyone in the household; earlier sleeps not marked by hand follow the new times."
+            "value": "Sleep that overlaps these hours counts as night sleep. Everyone in the household sees the same. Earlier sleep follows new hours too, unless you marked it by hand."
           }
         },
         "sv": {
           "stringUnit": {
             "state": "translated",
-            "value": "Sömn som överlappar de här tiderna räknas som natt. Delas med alla i hushållet; tidigare sömn som inte markerats för hand följer de nya tiderna."
+            "value": "Sömn som överlappar de här tiderna räknas som nattsömn. Alla i hushållet ser samma sak. Tidigare sömn följer också nya tider, om du inte har markerat den för hand."
           }
         }
       }
@@ -8169,22 +8153,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Volymen på den här telefonen är låg. Höj den så att du hör rummet och eventuella larm."
-          }
-        }
-      }
-    },
-    "This appears next to things you log, so your partner knows who did what.": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "This appears next to things you log, so your partner knows who did what."
-          }
-        },
-        "sv": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Det här visas bredvid det du loggar, så att din partner ser vem som gjort vad."
           }
         }
       }
@@ -9321,6 +9289,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "Lagringsutrymmet på din iPhone verkar vara fullt. Frigör utrymme i Inställningar och försök igen."
+          }
+        }
+      }
+    },
+    "Your name shows next to what you log, so your partner knows who did what.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Your name shows next to what you log, so your partner knows who did what."
+          }
+        },
+        "sv": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ditt namn visas bredvid det du loggar, så att din partner ser vem som gjort vad."
           }
         }
       }

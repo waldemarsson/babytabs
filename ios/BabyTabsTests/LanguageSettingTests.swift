@@ -7,10 +7,40 @@ import Testing
 struct LanguageSettingTests {
     private let defaults = UserDefaults(suiteName: "language-\(UUID().uuidString)")!
 
-    @Test func defaultsToSwedishBeforeAnyChoice() {
-        let setting = LanguageSetting(defaults: defaults)
-        #expect(setting.code == "sv")
-        #expect(setting.locale.identifier == "sv-SE")
+    /// SWF-182 AC1: no name, no choice. The app, its widgets and storage recovery all read it this way.
+    @Test(arguments: [
+        (["sv"], "sv"), (["sv-FI"], "sv"), (["en-GB"], "en"), (["de", "sv"], "sv"),
+        (["de-DE", "sv-SE", "en-US"], "sv"),
+        (["de"], "en"), ([], "en"),
+    ])
+    func firstLaunchUsesTheFirstLanguageTheAppHas(preferred: [String], expected: String) {
+        #expect(LanguageSetting(defaults: defaults, preferredLanguages: preferred).code == expected)
+        #expect(LocalProfileStore(defaults: defaults, preferredLanguages: preferred).language.code == expected)
+        // Only a choice or Continue saves it.
+        #expect(defaults.string(forKey: LanguageSetting.storageKey) == nil)
+    }
+
+    /// SWF-182 AC2, AC3: what was saved stays, and an app set up without a language stays Swedish.
+    @Test(
+        arguments: [
+            ("sv", nil, "sv"), ("en", nil, "en"), ("sv", "Alex", "sv"), ("en", "Alex", "en"), (nil, "Alex", "sv"),
+            ("de", "Alex", "sv"), ("de", nil, "en"), (nil, "  ", "en"),
+        ] as [(String?, String?, String)])
+    func savedLanguageOrNameWinsOverTheIPhone(stored: String?, name: String?, expected: String) {
+        if let stored { defaults.set(stored, forKey: LanguageSetting.storageKey) }
+        if let name { defaults.set(name, forKey: LocalProfileStore.nameStorageKey) }
+        // The iPhone's language is never the expected one, except where it decides.
+        let preferred = stored == "en" ? ["sv"] : ["en"]
+        #expect(LanguageSetting(defaults: defaults, preferredLanguages: preferred).code == expected)
+    }
+
+    /// SWF-182 AC4: before setup the widget's copy is in the iPhone's language.
+    @Test(arguments: [(["sv-SE"], "Sover"), (["de"], "Asleep")])
+    func widgetCopyFollowsTheIPhoneBeforeSetup(preferred: [String], asleep: String) throws {
+        let widgets = try #require(
+            Bundle.main.builtInPlugInsURL.flatMap { Bundle(url: $0.appending(path: "BabyTabsWidgets.appex")) })
+        let language = LanguageSetting(defaults: defaults, preferredLanguages: preferred).code
+        #expect(SleepWidgetCopy(language: language, bundle: widgets).asleep == asleep)
     }
 
     @Test func setLanguageSwitchesAndPersists() {
@@ -36,11 +66,6 @@ struct LanguageSettingTests {
         #expect(setting.code == "en")
         #expect(LanguageSetting(defaults: defaults).code == "en")
     }
-
-    @Test func anUnsupportedStoredValueFallsBackToTheDefault() {
-        defaults.set("de", forKey: LanguageSetting.storageKey)
-        #expect(LanguageSetting(defaults: defaults).code == "sv")
-    }
 }
 
 /// The String Catalog compiles to per-language tables carrying the PWA's wording.
@@ -58,6 +83,9 @@ struct StringCatalogTests {
         ),
         ("sv", "Something went wrong", "Något gick fel"),
         ("sv", "Language", "Språk"),
+        // SWF-182 Add your baby and the baby's page
+        ("sv", "Add %@", "Lägg till %@"),
+        ("sv", "Remove %@", "Ta bort %@"),
         // SWF-64 storage recovery screen
         ("en", "Couldn’t open local storage", "Couldn’t open local storage"),
         ("sv", "Couldn’t open local storage", "Kunde inte öppna lokal lagring"),
