@@ -10,7 +10,7 @@ private typealias F = SleepFixture
 private func predict(_ sleeps: [SleepInterval], at now: Date, birthDate: String = birth, dueDate: String? = nil)
     -> SleepPrediction
 {
-    SleepPredictionEngine.predict(birthDate: birthDate, dueDate: dueDate, sleeps: sleeps, now: now)
+    SleepPredictionEngine.predictExact(birthDate: birthDate, dueDate: dueDate, sleeps: sleeps, now: now)
 }
 
 private func minutes(_ from: Date, _ to: Date) -> Double { to.timeIntervalSince(from) / 60 }

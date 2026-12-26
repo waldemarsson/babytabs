@@ -9,7 +9,7 @@ Visual direction "D" (B′ × C′) won the mockup exploration in `Mockups/` (se
 - **iPhone only**: `TARGETED_DEVICE_FAMILY = 1` on every target. Portrait plus both landscape orientations on iPhone (`INFOPLIST_KEY_UISupportedInterfaceOrientations_iPhone`).
 - **Dark only**: `INFOPLIST_KEY_UIUserInterfaceStyle = Dark` and `.preferredColorScheme(.dark)` (`BabyTabs/BabyTabsApp.swift:81`). There is no light palette (`Theme.swift:3`).
 - **Night theme**: Ultra-Dim Night Mode (black, amber text), on now or on a schedule, per iPhone (`Theme/Palette.swift`). The schedule follows the selected baby's night window unless the iPhone sets its own times (SWF-114).
-- **Languages**: `en` is the catalog source, and `en` and `sv` each have 748 keys (`BabyTabs/Localizable.xcstrings`). **A new iPhone starts in the first language of its own list that the app has**, English without any; an app set up before that rule without a saved language stays Swedish (`Core/LanguageSetting.swift`, SWF-182). Widgets follow the same rule. Continue on Welcome saves the language; it is changed there and under Settings › Account and applies at once through `\.locale`.
+- **Languages**: `en` is the catalog source, and `en` and `sv` each have 745 keys (`BabyTabs/Localizable.xcstrings`). **A new iPhone starts in the first language of its own list that the app has**, English without any; an app set up before that rule without a saved language stays Swedish (`Core/LanguageSetting.swift`, SWF-182). Widgets follow the same rule. Continue on Welcome saves the language; it is changed there and under Settings › Account and applies at once through `\.locale`.
 - **Time**: days and clock times are in `Europe/Stockholm` unless *Follow device timezone* is on (`docs/architecture.md` §3). Always 24-hour, whatever the iPhone's region or 12/24-hour setting; every time picker gets that from `.appTimePicker()`.
 - **Widget extension** (`BabyTabsWidgets/SleepLiveActivityWidget.swift`): only the sleep Live Activity, on the Lock Screen, in the Dynamic Island and in the Watch Smart Stack (`.small`). No Home Screen widgets.
 
@@ -91,7 +91,7 @@ Every `Text` in `Screens/` takes its font from a token, adding `.weight(…)` wh
 | `.deleteConfirmation()` | `Screens/EditEventViews.swift` | "Delete this event?" alert |
 | `SegmentEditor` | `Screens/SegmentEditorView.swift` | Summary and one row per side ("Left 12:29–12:39 10 min"). Tap a row to edit side, start and end, swipe to remove it, "Add a side"; live validation. The copy says *side*, never *segment* |
 | `BreastStartButtons` | `Screens/BreastfeedViews.swift` | Suggested side first and filled, then the other side |
-| `DayStrip` | `Screens/SleepPlanViews.swift` | 24 h strip: logged sleep solid, predictions dashed, a now cursor |
+| `DayStrip` | `Screens/SleepPlanViews.swift` | The baby's day from the whole hour its night began, 24 h or until the coming bedtime: logged sleep solid, expected dashed, a now line, the night labelled when it fits, a clock time every 6 h |
 | `SoundsRow` / `SoundPlayButton` | `Screens/SoundsViews.swift` | Compact sound row and round play/pause in the sleep tint |
 | `MonitorBanner` / `MonitorRow` | `Screens/MonitorComponents.swift` | Baby monitor status on Today (absent when nothing runs) and in the running-sleep drawer; both open the monitor |
 | `RoomLevelMeter` | `Screens/MonitorComponents.swift` | Room level with the trigger mark of the chosen sensitivity |
@@ -133,6 +133,7 @@ Today (scroll; QuickActionBar pinned to the bottom safe area)
 │                   Import backup, Delete or Leave household (alerts)
 ├─ MonitorBanner (only while monitoring) ─ sheet: MonitorSheet, or BabyStationView on the baby station
 ├─ SleepCard ─ tap ────────────────────── sheet (.large): SleepPlanSheet | no prediction: RunningSleepView while asleep, else nothing
+│                                         Why these times? → push in the sheet: SleepPlanWhyView
 │                                         first day: link → PastSleepView
 ├─ StatusList (read only)
 ├─ DaySwitcher ‹ › + TimelineList ─ tap ─ sheet: EditEventSheet (bottle and diaper: Time first); long-press → Delete; running row → drawer
