@@ -23,10 +23,9 @@ final class EditTimeScreenshots: LocalUITestCase {
         let name = { (step: String) in "\(prefix)-\(step)" }
 
         // The log sheets, untouched and with a picked time.
-        app.buttons["quickAction-bottle"].tap()
+        app.buttons["quickAction-feed"].tap()
         let preset = app.buttons["preset-120"]
-        XCTAssertTrue(preset.waitForExistence(timeout: 10), "no bottle sheet")
-        preset.tap()
+        XCTAssertTrue(preset.waitForExistence(timeout: 10), "no feed sheet")
         settle()
         shot(app, name("log-bottle-now"))
         app.buttons["logTimeRow"].tap()
@@ -35,7 +34,7 @@ final class EditTimeScreenshots: LocalUITestCase {
         XCTAssertTrue(hour.contains("11"), "the wheel left the picked time: \(hour)")
         XCTAssertTrue(app.buttons["logTimeRow"].label.contains("11:30"), app.buttons["logTimeRow"].label)
         shot(app, name("log-bottle-picked"))
-        app.buttons["saveButton"].tap()
+        preset.tap()
         XCTAssertTrue(app.staticTexts["savedSubtitle"].waitForExistence(timeout: 10), "bottle not saved")
         shot(app, name("log-bottle-saved"))
         app.buttons["backToTodayButton"].tap()
@@ -56,7 +55,7 @@ final class EditTimeScreenshots: LocalUITestCase {
         shot(app, name("edit-bottle-other"))
         app.buttons["editCancelButton"].tap()
 
-        open(locale == "sv" ? "Båda, stor" : "Both, large", in: app)
+        open(locale == "sv" ? "kiss och bajs, stor" : "pee and poop, large", in: app)
         shot(app, name("edit-diaper"))
         openClock("editTimePicker", in: app)
         pickHour("11", in: app)
@@ -64,7 +63,7 @@ final class EditTimeScreenshots: LocalUITestCase {
         dismissSheet(app)
         app.buttons["editCancelButton"].tap()
 
-        open(locale == "sv" ? "V10/H8" : "L10/R8", in: app)
+        open(locale == "sv" ? "vänster 10 min" : "left 10 min", in: app)
         shot(app, name("edit-breastfeeding"))
         app.buttons["side-1"].tap()
         XCTAssertTrue(app.datePickers["sideStart-1"].waitForExistence(timeout: 10), "no side editor")
@@ -95,7 +94,7 @@ final class EditTimeScreenshots: LocalUITestCase {
         let running = app.buttons["runningSleepRow"]
         XCTAssertTrue(running.waitForExistence(timeout: 10), "no running sleep")
         running.tap()
-        app.buttons["changeStartButton"].tap()
+        app.buttons["sleepStartedAt"].tap()
         XCTAssertTrue(app.pickerWheels.firstMatch.waitForExistence(timeout: 10), "no start editor")
         shot(app, name("change-start"))
     }
@@ -147,9 +146,9 @@ final class EditTimeScreenshots: LocalUITestCase {
         let app = launch(
             locale: "en", mode: .seedSample, extraArguments: ["-babytabs-now", "2026-12-09T14:30:00+01:00"])
         waitForHome(app)
-        app.buttons["quickAction-bottle"].tap()
+        app.buttons["quickAction-feed"].tap()
         let time = app.buttons["logTimeRow"]
-        XCTAssertTrue(time.waitForExistence(timeout: 10), "no bottle sheet")
+        XCTAssertTrue(time.waitForExistence(timeout: 10), "no feed sheet")
         time.tap()
         pickHour("11", in: app)
         let wheel = app.pickerWheels.element(boundBy: app.pickerWheels.count - 2)

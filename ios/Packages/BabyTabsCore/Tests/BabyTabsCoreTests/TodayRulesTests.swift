@@ -16,13 +16,12 @@ private let nothingRunning = RunningSessions(sleep: false, feed: false)
     @Test func aRunningSessionMarksItsKindOnly() {
         let both = RunningSessions(sleep: true, feed: true)
         #expect(TodayRules.quickActionMark(.sleep, running: both, vitaminDGiven: false) == .running)
-        #expect(TodayRules.quickActionMark(.breastfeed, running: both, vitaminDGiven: false) == .running)
-        #expect(TodayRules.quickActionMark(.bottle, running: both, vitaminDGiven: false) == QuickActionMark.none)
+        #expect(TodayRules.quickActionMark(.feed, running: both, vitaminDGiven: false) == .running)
         #expect(TodayRules.quickActionMark(.diaper, running: both, vitaminDGiven: false) == QuickActionMark.none)
         #expect(
             TodayRules.quickActionMark(.sleep, running: nothingRunning, vitaminDGiven: true) == QuickActionMark.none)
         #expect(
-            TodayRules.quickActionMark(.breastfeed, running: .init(sleep: true, feed: false), vitaminDGiven: false)
+            TodayRules.quickActionMark(.feed, running: .init(sleep: true, feed: false), vitaminDGiven: false)
                 == QuickActionMark.none)
     }
 

@@ -9,48 +9,52 @@ extension TodayStore {
     }
 }
 
-/// The breastfeed start buttons on Feed (PWA `routes/log/feed/+page.svelte`).
+/// The Feed sheet before a breastfeed runs: the two start buttons and the bottle. One thing is started or
+/// saved at a time.
 @Observable
-final class BreastStartModel {
-    private(set) var suggested = BreastSide.left
-    /// A failed recommendation shows no banner; Left still comes first.
-    private(set) var showsSuggestion = false
+final class LogFeedModel {
+    /// `nil` without an earlier feed, or when it couldn't be read; Left then comes first.
+    private(set) var suggestion: BreastSuggestion?
     private(set) var starting: BreastSide?
-    private(set) var error: FlowError?
+    private(set) var startError: FlowError?
     /// A session runs (just started here, or elsewhere): the screen opens it.
     private(set) var opensRunning = false
-    /// The buttons wait for the recommendation, so their order doesn't flip under a finger.
+    /// The start buttons wait for the suggestion, so their order doesn't flip under a finger.
     private(set) var loaded = false
+    /// The amount being saved.
+    private(set) var savingAmount: Int?
 
     @ObservationIgnored private let store: TodayStore
+    private let bottle = SaveModel<Int>()
 
     init(store: TodayStore) {
         self.store = store
     }
 
-    var order: [BreastSide] { BreastfeedRules.startOrder(suggested: showsSuggestion ? suggested : nil) }
+    var order: [BreastSide] { BreastfeedRules.startOrder(suggested: suggestion?.side) }
+    var savedAmount: Int? { bottle.saved }
+    var error: FlowError? { startError ?? bottle.error }
+    private var hasBottle: Bool { savingAmount != nil || bottle.saved != nil }
+    /// Every other button is off meanwhile.
+    var isBusy: Bool { starting != nil || opensRunning || hasBottle }
 
-    /// Re-reads Today first: Feed opened while a session runs redirects to it.
+    /// Re-reads Today first: Feed opened while a session runs switches to it, unless a bottle is being
+    /// saved or was just saved.
     func load() async {
         defer { loaded = true }
         await store.refresh()
         if store.activeBreastSession != nil {
-            opensRunning = true
+            if !hasBottle { opensRunning = true }
             return
         }
         guard let baby = store.selectedBaby else { return }
-        do throws(FlowError) {
-            suggested = try await store.session.breastRecommendation(babyId: baby.id) ?? .left
-            showsSuggestion = true
-        } catch {
-            showsSuggestion = false
-        }
+        suggestion = try? await store.session.breastRecommendation(babyId: baby.id)
     }
 
     func start(_ side: BreastSide) async {
-        guard starting == nil, !opensRunning, let baby = store.selectedBaby else { return }
+        guard !isBusy, let baby = store.selectedBaby else { return }
         starting = side
-        error = nil
+        startError = nil
         do throws(FlowError) {
             store.stashStartedBreastSession(try await store.session.startBreastfeed(babyId: baby.id, side: side))
             store.clearTileError()
@@ -59,10 +63,22 @@ final class BreastStartModel {
             // Started on another device meanwhile (D1): the running screen reads it from the server.
             opensRunning = true
         } catch {
-            self.error = error
+            startError = error
         }
         starting = nil
         if opensRunning { await store.refresh() }
+    }
+
+    /// `time` is when it was given; `nil` = now.
+    func logBottle(_ amount: Int, at time: Date?) async {
+        guard !isBusy else { return }
+        savingAmount = amount
+        startError = nil
+        await bottle.save(store) { session, baby throws(FlowError) in
+            _ = try await session.logBottle(babyId: baby, amountMl: amount, at: time)
+            return amount
+        }
+        savingAmount = nil
     }
 }
 

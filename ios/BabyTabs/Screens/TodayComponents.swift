@@ -3,7 +3,7 @@ import SwiftUI
 
 // Today's building blocks in direction D (SWF-24/25, `ios/Mockups/BabyTabsMockups/DirectionD.swift`):
 // a read-only status list (SWF-57), C′'s rail timeline and the glass quick-action
-// bar. Each kind keeps its color everywhere.
+// bar with Room beside it. Each kind keeps its color everywhere.
 
 extension EventKind {
     var symbol: String {
@@ -284,73 +284,73 @@ struct TimelineList: View, Equatable {
 
 // MARK: Quick-action bar
 
-/// C′'s bottom bar as one glass capsule: one button per kind. Sleep and vitamin D act in one tap;
-/// the others (and a running sleep) open their sheet. A running kind's glyph sits on a tinted circle.
+/// The labelled bar as one glass capsule, a button per kind, with Room beside it (SWF-175). Sleep and vitamin D
+/// act in one tap; Feed, Diaper and a running sleep open their sheet. A running kind is filled.
 struct QuickActionBar: View {
-    let kinds: [QuickActionKind]
+    let kinds: [TrackedKind]
     @Environment(\.palette) private var palette
     let running: RunningSessions
     let vitaminDGiven: Bool
     let pending: TodayStore.TileAction?
-    let action: (QuickActionKind) -> Void
+    let room: RoomButton
+    let action: (TrackedKind) -> Void
     /// The Sleep button's long-press menu (SWF-68), also offered as VoiceOver actions.
     let sleepMenu: (SleepMenuItem) -> Void
 
+    static let height: CGFloat = 68
+
     var body: some View {
-        let bar = HStack(spacing: 0) {
-            ForEach(kinds, id: \.self) { button($0) }
-        }
-        .padding(.horizontal, 8)
-        Group {
-            // Ultra-Dim: a flat near-black capsule, no glass at night.
-            if palette.isDim {
-                bar.background(palette.surface, in: .capsule)
-                    .overlay(Capsule().strokeBorder(UltraDim.amber.opacity(0.12)))
-            } else {
-                GlassEffectContainer { bar.glassEffect(.regular.interactive(), in: .capsule) }
+        HStack(spacing: 8) {
+            if !kinds.isEmpty {
+                HStack(spacing: 0) {
+                    ForEach(kinds, id: \.self) { button($0) }
+                }
+                .padding(5)
+                .frame(height: Self.height)
+                .barBackground(in: .capsule)
             }
+            room
         }
-        .padding(.horizontal, kinds.count > 3 ? 36 : 72)
+        // Like a tab bar, the labels stop growing where four no longer fit side by side.
+        .dynamicTypeSize(...DynamicTypeSize.xxLarge)
+        .frame(maxWidth: .infinity)
+        .padding(.horizontal, 14)
         .padding(.bottom, 4)
     }
 
-    private func button(_ kind: QuickActionKind) -> some View {
-        let (eventKind, name, id, busy): (EventKind, LocalizedStringKey, String, Bool) =
-            switch kind {
-            case .sleep: (.sleep, "Sleep", "sleep", pending == .sleep)
-            case .breastfeed: (.breastfeed, "Breastfeed", "breastfeed", false)
-            case .bottle: (.bottle, "Bottle", "bottle", false)
-            case .diaper: (.diaper, "Diaper", "diaper", false)
-            case .vitaminD: (.vitaminD, "Vitamin D", "vitaminD", pending == .vitaminD)
-            }
+    private func button(_ kind: TrackedKind) -> some View {
         let mark = TodayRules.quickActionMark(kind, running: running, vitaminDGiven: vitaminDGiven)
         let live = mark == .running
         let done = mark == .givenToday
+        let (image, tint, name, id): (Image, Color, LocalizedStringKey, String) =
+            switch kind {
+            case .sleep:
+                (
+                    Image(systemName: live ? "moon.fill" : "moon"), palette.tint(.sleep), live ? "Asleep" : "Sleep",
+                    "sleep"
+                )
+            case .feed: (Image("feed"), palette.tint(.breastfeed), "Feed", "feed")
+            case .diaper: (EventKind.diaper.image, palette.tint(.diaper), "Diaper", "diaper")
+            case .vitaminD: (EventKind.vitaminD.image, palette.tint(.vitaminD), "Vitamin D", "vitaminD")
+            }
+        let busy = kind == .sleep && pending == .sleep || kind == .vitaminD && pending == .vitaminD
         return Button {
             action(kind)
         } label: {
-            Group {
-                if busy {
-                    ProgressView().tint(palette.tint(eventKind))
-                } else {
-                    // A running kind sits on a solid circle in its tint, like the timeline's dots.
-                    eventKind.image
-                        .font(.system(size: 18, weight: .semibold))
-                        .foregroundStyle(live ? palette.bg : palette.tint(eventKind).opacity(done ? 0.4 : 1))
-                        .frame(width: 36, height: 36)
-                        .background(live ? palette.tint(eventKind) : .clear, in: .circle)
-                }
-            }
-            .frame(maxWidth: .infinity, minHeight: 48)
-            .overlay(alignment: .topTrailing) {
+            BarLabel(
+                image: image, title: Text(name), tint: live ? palette.bg : tint.opacity(done ? 0.4 : 1),
+                textColor: live ? palette.bg : done ? palette.textSecondary : palette.textPrimary, busy: busy
+            )
+            .overlay(alignment: .top) {
                 if done {
                     Image(systemName: "checkmark.circle.fill")
-                        .font(.system(size: 10))
-                        .foregroundStyle(palette.tint(eventKind))
-                        .padding(.top, 8)
-                        .padding(.trailing, 10)
+                        .font(.system(size: 11))
+                        .foregroundStyle(tint)
+                        .offset(x: 14, y: 6)
                 }
             }
+            .frame(maxWidth: 72, maxHeight: .infinity)
+            .background(live ? tint : .clear, in: .capsule)
             .contentShape(.rect)
         }
         .buttonStyle(.plain)
@@ -361,6 +361,108 @@ struct QuickActionBar: View {
         .accessibilityLabel(Text(name))
         .accessibilityValue(live ? Text("Running") : done ? Text("Given today") : Text(verbatim: ""))
         .accessibilityIdentifier("quickAction-\(id)")
+    }
+}
+
+/// Opens Room (SWF-175). Its own view: the sound timer moves every second, and only this follows it, not Today
+/// (SWF-113).
+struct RoomButton: View {
+    @Environment(\.palette) private var palette
+    let player: NoisePlayer
+    let monitor: BabyMonitor
+    let format: TodayFormat
+    let open: () -> Void
+
+    var body: some View {
+        let status = RoomStatus(player: player, monitor: monitor)
+        Button(action: open) {
+            BarLabel(
+                image: Image("crib"), title: Text(verbatim: format.roomLabel(status)), tint: palette.textPrimary,
+                textColor: palette.textPrimary
+            )
+            .frame(width: QuickActionBar.height, height: QuickActionBar.height)
+            .contentShape(.circle)
+        }
+        .buttonStyle(.plain)
+        .modifier(RoomBackground(isLit: status.isLit))
+        .overlay(alignment: .topTrailing) {
+            if let trouble = status.trouble {
+                Circle()
+                    .fill(trouble == .reconnecting ? palette.warning : palette.danger)
+                    .frame(width: 12, height: 12)
+                    .overlay { Circle().strokeBorder(palette.bg, lineWidth: 1.5) }
+                    .padding(5)
+            }
+        }
+        .accessibilityLabel(Text("Room"))
+        .accessibilityValue(Text(verbatim: format.roomValue(player: player, monitor: monitor)))
+        .accessibilityIdentifier("roomButton")
+    }
+}
+
+private struct RoomBackground: ViewModifier {
+    @Environment(\.palette) private var palette
+    let isLit: Bool
+
+    func body(content: Content) -> some View {
+        if isLit {
+            content
+                .background(palette.sleepCard, in: .circle)
+                .overlay { Circle().strokeBorder(palette.tint(.sleep)) }
+        } else {
+            content.barBackground(in: .circle)
+        }
+    }
+}
+
+/// An icon over its name, for the bar and Room.
+private struct BarLabel: View {
+    let image: Image
+    let title: Text
+    let tint: Color
+    let textColor: Color
+    var busy = false
+
+    var body: some View {
+        VStack(spacing: 3) {
+            Group {
+                if busy {
+                    ProgressView().tint(tint)
+                } else {
+                    image.font(.system(size: 20, weight: .medium)).foregroundStyle(tint)
+                }
+            }
+            .frame(height: 26)
+            title
+                .font(Theme.Fonts.meta.weight(.medium))
+                .monospacedDigit()
+                .foregroundStyle(textColor)
+                .lineLimit(1)
+                .minimumScaleFactor(0.8)
+        }
+        .padding(.horizontal, 4)
+    }
+}
+
+extension View {
+    /// Glass; in Ultra-Dim a flat near-black shape, no glass at night.
+    fileprivate func barBackground(in shape: some InsettableShape) -> some View {
+        modifier(BarBackground(shape: shape))
+    }
+}
+
+private struct BarBackground<S: InsettableShape>: ViewModifier {
+    @Environment(\.palette) private var palette
+    let shape: S
+
+    func body(content: Content) -> some View {
+        if palette.isDim {
+            content
+                .background(palette.surface, in: shape)
+                .overlay { shape.strokeBorder(UltraDim.amber.opacity(0.12)) }
+        } else {
+            content.glassEffect(.regular.interactive(), in: shape)
+        }
     }
 }
 

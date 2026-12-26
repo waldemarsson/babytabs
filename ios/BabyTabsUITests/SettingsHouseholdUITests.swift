@@ -33,6 +33,12 @@ final class SettingsHouseholdUITests: LocalUITestCase {
         XCTAssertFalse(app.descendants(matching: .any)["status-vitaminD"].exists, "R9: vitamin D row still shown")
         XCTAssertFalse(app.descendants(matching: .any)["sleepTrack"].exists, "R9: track shown without a prediction")
         XCTAssertTrue(app.descendants(matching: .any)["sleepCardStats"].exists, "R9: Sleep card lost its stats")
+        // SWF-175 AC6: the bar closes up around Sleep, and Room stays beside it.
+        for kind in ["feed", "diaper", "vitaminD"] {
+            XCTAssertFalse(app.buttons["quickAction-\(kind)"].exists, "R9: \(kind) is still on the bar")
+        }
+        XCTAssertTrue(app.buttons["quickAction-sleep"].exists, "R9: Sleep left the bar")
+        XCTAssertTrue(app.buttons["roomButton"].isHittable, "R9: no Room without the other buttons")
 
         // Not tracking sleep disables the nap prediction switch (SWF-59: disabled, not hidden).
         openSettings(app)

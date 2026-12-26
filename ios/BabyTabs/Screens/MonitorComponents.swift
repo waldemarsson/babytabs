@@ -178,7 +178,7 @@ struct MonitorBanner: View {
     }
 }
 
-/// The running sleep drawer's way to the monitor, next to Sounds.
+/// The way to the monitor on the running sleep drawer, and on Room while it runs.
 struct MonitorRow: View {
     @Environment(\.palette) private var palette
     let monitor: BabyMonitor

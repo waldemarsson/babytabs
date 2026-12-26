@@ -240,9 +240,8 @@ struct LogActionsTests {
         #expect(BottleRules.amount(preset: 60, customOpen: true, customText: "0") == nil)
         #expect(BottleRules.amount(preset: 60, customOpen: true, customText: "110") == 110)
 
-        #expect(DiaperRules.note("  ok  ", open: true) == "ok")
-        #expect(DiaperRules.note("   ", open: true) == nil)
-        #expect(DiaperRules.note("ok", open: false) == nil)
+        #expect(DiaperRules.note("  ok  ") == "ok")
+        #expect(DiaperRules.note("   ") == nil)
 
         #expect(WeightRules.sanitize("450009") == "45000")
         #expect(WeightRules.grams("0") == nil)

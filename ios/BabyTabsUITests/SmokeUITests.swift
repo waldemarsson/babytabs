@@ -10,11 +10,10 @@ final class SmokeUITests: LocalUITestCase {
         let clock = ["-babytabs-now", "2026-11-20T12:40:00+01:00"]
         let app = launch(mode: .seedEmptyBaby, extraArguments: clock)
         waitForHome(app)
-        app.buttons["quickAction-bottle"].tap()
+        app.buttons["quickAction-feed"].tap()
         let preset90 = app.buttons["preset-90"]
-        XCTAssertTrue(preset90.waitForExistence(timeout: 30), "log: no bottle sheet")
+        XCTAssertTrue(preset90.waitForExistence(timeout: 30), "log: no feed sheet")
         preset90.tap()
-        app.buttons["saveButton"].tap()
         let row = app.buttons["timelineRow"].firstMatch
         XCTAssertTrue(row.waitForExistence(timeout: 30), "log: bottle not on the timeline")
 

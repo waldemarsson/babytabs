@@ -1,7 +1,7 @@
 import XCTest
 
-/// SWF-74 evidence: Today's Sounds button idle and playing, the running sleep drawer's Sounds row, and
-/// the Sounds sheet in English, Swedish, Ultra-Dim and XXXL. A nap running since 09:00.
+/// SWF-74 evidence: the Room button idle and with a sound, the running sleep drawer's Sounds row, and
+/// Room in English, Swedish, Ultra-Dim and XXXL. A nap running since 09:00.
 @MainActor
 final class NoisePlayerScreenshots: LocalUITestCase {
     private func launch(locale: String = "en", nightMode: Bool = false, extra: [String] = []) -> XCUIApplication {
@@ -21,19 +21,19 @@ final class NoisePlayerScreenshots: LocalUITestCase {
     }
 
     private func openSounds(_ app: XCUIApplication) {
-        app.buttons["soundsButton"].tap()
-        XCTAssertTrue(app.descendants(matching: .any)["soundsSheet"].waitForExistence(timeout: 10))
+        app.buttons["roomButton"].tap()
+        XCTAssertTrue(app.descendants(matching: .any)["roomSheet"].waitForExistence(timeout: 10))
     }
 
     /// AC5: idle header, the drawer's row, the sheet stopped and playing, and the playing header.
     func testEnglishFlow() {
         let app = launch()
-        XCTAssertTrue(app.buttons["soundsButton"].waitForExistence(timeout: 10))
+        XCTAssertTrue(app.buttons["roomButton"].waitForExistence(timeout: 10))
         shot(app, "ac5-1-today-idle")
         openDrawer(app)
         shot(app, "ac5-2-running-sleep-row")
         app.buttons["soundsRow"].tap()
-        XCTAssertTrue(app.descendants(matching: .any)["soundsSheet"].waitForExistence(timeout: 10))
+        XCTAssertTrue(app.descendants(matching: .any)["roomSheet"].waitForExistence(timeout: 10))
         shot(app, "ac5-3-sounds-en")
         app.buttons["soundPlayButton"].tap()
         let status = app.staticTexts["soundPlayStatus"]
@@ -41,8 +41,8 @@ final class NoisePlayerScreenshots: LocalUITestCase {
         waitForExpectations(timeout: 10)
         shot(app, "ac5-4-sounds-en-playing")
         dismissSheet(app)
-        let button = app.buttons["soundsButton"]
-        expectation(for: NSPredicate(format: "value == 'Playing'"), evaluatedWith: button)
+        let button = app.buttons["roomButton"]
+        expectation(for: NSPredicate(format: "value CONTAINS 'left'"), evaluatedWith: button)
         waitForExpectations(timeout: 10)
         shot(app, "ac5-5-today-playing")
         openDrawer(app)
@@ -61,10 +61,10 @@ final class NoisePlayerScreenshots: LocalUITestCase {
         app.buttons["soundsRowPlayButton"].tap()
         shot(app, "ac5-8-running-sleep-row-dim")
         app.buttons["soundsRow"].tap()
-        XCTAssertTrue(app.descendants(matching: .any)["soundsSheet"].waitForExistence(timeout: 10))
+        XCTAssertTrue(app.descendants(matching: .any)["roomSheet"].waitForExistence(timeout: 10))
         shot(app, "ac5-9-sounds-dim")
         dismissSheet(app)
-        XCTAssertTrue(app.buttons["soundsButton"].waitForExistence(timeout: 10))
+        XCTAssertTrue(app.buttons["roomButton"].waitForExistence(timeout: 10))
         shot(app, "ac5-10-today-dim-playing")
     }
 

@@ -20,12 +20,15 @@ struct BreastRecommendationTests {
 
     @Test func returnsRightWhenPreviousSessionUsedLeftOnly() {
         let segments = [BreastSegment(side: .left, startedAt: start, endedAt: start.addingTimeInterval(12 * 60))]
-        #expect(BreastRecommendation.recommend(segments: segments) == .right)
+        #expect(
+            BreastRecommendation.recommend(segments: segments) == BreastSuggestion(side: .right, reason: .otherSideOnly)
+        )
     }
 
     @Test func returnsLeftWhenPreviousSessionUsedRightOnly() {
         let segments = [BreastSegment(side: .right, startedAt: start, endedAt: start.addingTimeInterval(12 * 60))]
-        #expect(BreastRecommendation.recommend(segments: segments) == .left)
+        #expect(
+            BreastRecommendation.recommend(segments: segments) == BreastSuggestion(side: .left, reason: .otherSideOnly))
     }
 
     @Test func returnsSideWithLessTimeWhenBothSidesUsed() {
@@ -34,7 +37,7 @@ struct BreastRecommendationTests {
             BreastSegment(
                 side: .right, startedAt: start.addingTimeInterval(12 * 60), endedAt: start.addingTimeInterval(16 * 60)),
         ]
-        #expect(BreastRecommendation.recommend(segments: segments) == .right)
+        #expect(BreastRecommendation.recommend(segments: segments) == BreastSuggestion(side: .right, reason: .shorter))
     }
 
     @Test func returnsOppositeOfStartingSideWhenTiedAndStartedLeft() {
@@ -43,7 +46,9 @@ struct BreastRecommendationTests {
             BreastSegment(
                 side: .right, startedAt: start.addingTimeInterval(8 * 60), endedAt: start.addingTimeInterval(16 * 60)),
         ]
-        #expect(BreastRecommendation.recommend(segments: segments) == .right)
+        #expect(
+            BreastRecommendation.recommend(segments: segments)
+                == BreastSuggestion(side: .right, reason: .otherSideStarted))
     }
 
     @Test func returnsOppositeOfStartingSideWhenTiedAndStartedRight() {
@@ -52,6 +57,8 @@ struct BreastRecommendationTests {
             BreastSegment(
                 side: .left, startedAt: start.addingTimeInterval(8 * 60), endedAt: start.addingTimeInterval(16 * 60)),
         ]
-        #expect(BreastRecommendation.recommend(segments: segments) == .left)
+        #expect(
+            BreastRecommendation.recommend(segments: segments)
+                == BreastSuggestion(side: .left, reason: .otherSideStarted))
     }
 }

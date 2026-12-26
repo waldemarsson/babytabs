@@ -1,40 +1,17 @@
 import BabyTabsCore
 import SwiftUI
 
-/// The baby monitor over Today (SWF-156): the role picker, or the parent station while this iPhone listens.
-/// The monitor owns all state; closing the sheet never ends a session.
-struct MonitorSheet: View {
-    let store: TodayStore
-    let format: TodayFormat
-    let now: Date
-
-    private var monitor: BabyMonitor { store.session.monitor }
-
-    var body: some View {
-        Group {
-            if let parent = monitor.parent {
-                if case .ended(let reason) = parent.state {
-                    EndedView(monitor: monitor, reason: reason, format: format)
-                } else {
-                    ParentStationView(monitor: monitor, parent: parent, store: store, format: format, now: now)
-                }
-            } else {
-                RolePicker(monitor: monitor, baby: store.selectedBaby, format: format)
-            }
-        }
-        .onDisappear { monitor.sheetClosed() }
-    }
-}
+// The baby monitor's screens on the Room sheet (SWF-156): the search and the start screen, the parent station,
+// and why a session ended.
 
 // MARK: Choosing a role
 
-private struct RolePicker: View {
+/// Looks for the household's baby stations; iOS asks about the local network here at the earliest.
+struct StationSearch: View {
     @Environment(\.palette) private var palette
     let monitor: BabyMonitor
-    /// Whose room this iPhone would listen to as the baby station.
-    let baby: Baby?
     let format: TodayFormat
-    @State private var isPreparing = false
+    let back: () -> Void
 
     private var stations: [StationFinder.Station] {
         monitor.finder?.stations.filter { $0.status != nil || $0.needsUpdate } ?? []
@@ -42,37 +19,25 @@ private struct RolePicker: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
-            if isPreparing, let baby {
-                BabyStationStart(monitor: monitor, baby: baby) { isPreparing = false }
-            } else {
-                SheetHeader(
-                    image: Image(systemName: "mic"), tint: palette.tint(.sleep), title: "Baby monitor",
-                    subtitle: Text("Local Wi-Fi · Your household only"))
-                if monitor.finder?.isDenied == true {
-                    MonitorNotice(
-                        symbol: "wifi.exclamationmark",
-                        text: Text("BabyTabs needs Local Network access to find the other iPhone."), settings: .app,
-                        id: "monitorNetworkDenied")
-                }
-                if monitor.problem == .audioUnavailable {
-                    MonitorNotice(
-                        symbol: "speaker.slash",
-                        text: Text("Listening couldn't start. End any call, then try again."),
-                        id: "monitorAudioUnavailable")
-                }
-                if stations.isEmpty { searching }
-                ForEach(stations) { listen(to: $0) }
-                if baby != nil {
-                    RoleCard(
-                        symbol: "mic", tint: palette.tint(.sleep), title: "Leave in nursery as baby station",
-                        detail: Text("Monitors the room and sends sound to your partner's iPhone."),
-                        id: "becomeBabyStation"
-                    ) {
-                        isPreparing = true
-                    }
-                }
-                note
+            SheetHeader(
+                image: Image(systemName: "mic"), tint: palette.tint(.sleep), title: "Baby monitor",
+                subtitle: Text("Local Wi-Fi · Your household only"))
+            if monitor.finder?.isDenied == true {
+                MonitorNotice(
+                    symbol: "wifi.exclamationmark",
+                    text: Text("BabyTabs needs Local Network access to find the other iPhone."), settings: .app,
+                    id: "monitorNetworkDenied")
             }
+            if monitor.problem == .audioUnavailable {
+                MonitorNotice(
+                    symbol: "speaker.slash",
+                    text: Text("Listening couldn't start. End any call, then try again."),
+                    id: "monitorAudioUnavailable")
+            }
+            if stations.isEmpty { searching }
+            ForEach(stations) { listen(to: $0) }
+            note
+            BackToRoom(action: back)
         }
         .onChange(of: monitor.isIdle, initial: true) {
             if monitor.isIdle { monitor.startSearching() }
@@ -191,7 +156,7 @@ private struct RoleCard: View {
 }
 
 /// Before this iPhone stays in the nursery: how to make it last the night.
-private struct BabyStationStart: View {
+struct BabyStationStart: View {
     @Environment(\.palette) private var palette
     let monitor: BabyMonitor
     let baby: Baby
@@ -231,10 +196,7 @@ private struct BabyStationStart: View {
             .buttonStyle(PrimaryButtonStyle(tint: palette.tint(.sleep)))
             .disabled(isStarting)
             .accessibilityIdentifier("startBabyStation")
-            Button("Back", action: back)
-                .buttonStyle(TextActionStyle(tint: palette.textSecondary))
-                .frame(maxWidth: .infinity)
-                .accessibilityIdentifier("monitorBack")
+            BackToRoom(action: back)
         }
     }
 
@@ -255,6 +217,18 @@ private struct BabyStationStart: View {
     }
 }
 
+private struct BackToRoom: View {
+    @Environment(\.palette) private var palette
+    let action: () -> Void
+
+    var body: some View {
+        Button("Back", action: action)
+            .buttonStyle(TextActionStyle(tint: palette.textSecondary))
+            .frame(maxWidth: .infinity)
+            .accessibilityIdentifier("monitorBack")
+    }
+}
+
 // MARK: Listening
 
 struct ParentStationView: View {
@@ -265,15 +239,20 @@ struct ParentStationView: View {
     let store: TodayStore
     let format: TodayFormat
     let now: Date
+    let stop: () -> Void
 
     @State private var sleep: MonitorSleep
 
-    init(monitor: BabyMonitor, parent: ParentStation, store: TodayStore, format: TodayFormat, now: Date) {
+    init(
+        monitor: BabyMonitor, parent: ParentStation, store: TodayStore, format: TodayFormat, now: Date,
+        stop: @escaping () -> Void
+    ) {
         self.monitor = monitor
         self.parent = parent
         self.store = store
         self.format = format
         self.now = now
+        self.stop = stop
         _sleep = State(initialValue: MonitorSleep(session: store.session, babyId: parent.babyId))
     }
 
@@ -316,9 +295,7 @@ struct ParentStationView: View {
             }
             .font(Theme.Fonts.note)
             .foregroundStyle(palette.textSecondary)
-            Button {
-                monitor.stop()
-            } label: {
+            Button(action: stop) {
                 Text("Stop monitoring")
                     .font(Theme.Fonts.button)
                     .foregroundStyle(palette.danger)
@@ -545,7 +522,7 @@ struct ParentStationView: View {
 }
 
 /// The session ended by itself: why, and what to do next.
-private struct EndedView: View {
+struct EndedView: View {
     @Environment(\.palette) private var palette
     @Environment(\.dismiss) private var dismiss
     let monitor: BabyMonitor
@@ -558,7 +535,7 @@ private struct EndedView: View {
                 image: Image(systemName: "headphones"), tint: palette.tint(.sleep),
                 title: LocalizedStringKey(stringLiteral: format.monitorEndTitle(reason)),
                 subtitle: Text(verbatim: format.monitorEndReason(reason)), subtitleId: "monitorEndReason")
-            // Back to the role picker, which searches again.
+            // Back to the search, which starts again.
             Button("Listen again") { monitor.stop() }
                 .buttonStyle(PrimaryButtonStyle(tint: palette.tint(.sleep)))
                 .accessibilityIdentifier("listenAgain")

@@ -255,7 +255,7 @@ extension LocalStore {
             segments: try lastCompletedBreastData(babyId: babyId)?.segments)
         let payload = BreastFeedPayload(
             segments: [BreastSegment(side: side, startedAt: timestamp, endedAt: nil)],
-            recommendedStartSide: recommended
+            recommendedStartSide: recommended?.side
         )
         let event = StoredEvent(
             babyId: babyId,

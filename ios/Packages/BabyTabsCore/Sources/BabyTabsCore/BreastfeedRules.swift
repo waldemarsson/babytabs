@@ -10,10 +10,12 @@ public struct BreastSession: Decodable, Sendable, Equatable {
     public var currentSide: BreastSide?
     public var currentSideStartedAt: Date?
     public var isPaused: Bool
+    /// When the whole feed started, on whichever side.
+    public var startedAt: Date?
 
     public init(
         eventId: String, isActive: Bool, leftMinutes: Int, rightMinutes: Int, currentSide: BreastSide? = nil,
-        currentSideStartedAt: Date? = nil, isPaused: Bool
+        currentSideStartedAt: Date? = nil, isPaused: Bool, startedAt: Date? = nil
     ) {
         self.eventId = eventId
         self.isActive = isActive
@@ -22,6 +24,7 @@ public struct BreastSession: Decodable, Sendable, Equatable {
         self.currentSide = currentSide
         self.currentSideStartedAt = currentSideStartedAt
         self.isPaused = isPaused
+        self.startedAt = startedAt
     }
 }
 
@@ -74,7 +77,7 @@ extension BreastSession {
         self.init(
             eventId: eventId, isActive: true, leftMinutes: active.leftMinutes, rightMinutes: active.rightMinutes,
             currentSide: active.currentSide, currentSideStartedAt: active.currentSideStartedAt,
-            isPaused: active.isPaused
+            isPaused: active.isPaused, startedAt: active.startedAt
         )
     }
 }

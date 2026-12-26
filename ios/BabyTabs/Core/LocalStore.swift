@@ -82,7 +82,7 @@ final class LocalStore {
 
     // MARK: - Today & Breast Recommendation
 
-    func breastRecommendation(babyId: UUID) throws -> BreastSide? {
+    func breastRecommendation(babyId: UUID) throws -> BreastSuggestion? {
         _ = try requireBaby(id: babyId)
         return BreastRecommendation.recommend(segments: try lastCompletedBreastData(babyId: babyId)?.segments)
     }
@@ -95,7 +95,12 @@ final class LocalStore {
         let (dayStart, dayEnd) = try validDayRange(appDate, field: "date")
 
         let latestSleep = try latestEvent(babyId: babyId, types: [.sleep])
-        let latestFeed = try latestEvent(babyId: babyId, types: [.bottle, .breast])
+        // A running breastfeed stays the feed while a bottle is logged during it.
+        let latestBreast = try latestEvent(babyId: babyId, types: [.breast])
+        let latestFeed =
+            if let latestBreast, latestBreast.endTime == nil { latestBreast } else {
+                try latestEvent(babyId: babyId, types: [.bottle, .breast])
+            }
         let latestDiaper = try latestEvent(babyId: babyId, types: [.diaper])
 
         let diapersOnDate = try activeEvents(
@@ -458,7 +463,8 @@ final class LocalStore {
             rightMinutes: summary.rightMinutes,
             currentSide: summary.currentSide,
             currentSideStartedAt: summary.currentSideStartedAt,
-            isPaused: summary.isPaused
+            isPaused: summary.isPaused,
+            startedAt: event.startTime
         )
     }
 

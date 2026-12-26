@@ -12,7 +12,7 @@ final class ConsistencyScreenshots: LocalUITestCase {
             waitForHome(app)
             if locale == "en" {
                 shot(app, "today-en")
-                app.buttons["quickAction-bottle"].tap()
+                app.buttons["quickAction-feed"].tap()
                 XCTAssertTrue(app.descendants(matching: .any)["logSheet"].waitForExistence(timeout: 10), "no log sheet")
                 shot(app, "log-sheet-en")
                 dismissSheet(app)
