@@ -77,7 +77,7 @@ private let minute: TimeInterval = 60
         }
         #expect(en.feedDescription(breast(0, 12)) == "Breast, right 12 min")
         #expect(en.feedDescription(breast(10, 8)) == "Breast, left 10 min, right 8 min")
-        #expect(sv.feedDescription(breast(10, 8)) == "Bröst, vänster 10 min, höger 8 min")
+        #expect(sv.feedDescription(breast(10, 8)) == "Amning, vänster 10 min, höger 8 min")
         #expect(en.feedDescription(breast(0, 0)) == "Breast, 0 min")
     }
 

@@ -79,7 +79,7 @@ private let busyDay = model {
         let swedish = rows(busyDay, format: sv)
         #expect(swedish.map(\.title) == ["Åt för 48 min sedan", "Bytt för 2 h sedan", "D-vitamin"])
         #expect(
-            swedish.map(\.detail) == ["Bröst, vänster 12 min, höger 8 min", "Bajs, stor", "Given 08:30 av Ada"])
+            swedish.map(\.detail) == ["Amning, vänster 12 min, höger 8 min", "Bajs, stor", "Given 08:30 av Ada"])
         #expect(
             swedish.map(\.total) == [
                 TileStatus(value: "2 matningar", meta: "120 ml, 20 min"),
@@ -245,8 +245,8 @@ private let busyDay = model {
         let swedish = rows(events, format: sv)
         #expect(
             swedish.map(\.text) == [
-                "Blöja, kiss och bajs, stor", "Flaska, 120 ml", "D-vitamin, 5 droppar", "Bröst, höger 12 min",
-                "Bröst, 18 min", "Tupplur, 1 h 15 min", "Nattsömn, 11 h",
+                "Blöja, kiss och bajs, stor", "Flaska, 120 ml", "D-vitamin, 5 droppar", "Amning, höger 12 min",
+                "Amning, 18 min", "Tupplur, 1 h 15 min", "Nattsömn, 11 h",
             ])
         #expect(swedish[4].subline?.hasPrefix("vänster 10 min, höger 8 min · ") == true)
     }
@@ -275,7 +275,7 @@ private let busyDay = model {
         #expect(rows(feed, active: right)[0].subline == "left 10 min, right 8 min")
         let paused = ActiveBreastfeed(eventId: "f", currentSide: .left, isPaused: true, leftMinutes: 10)
         #expect(rows(feed, active: paused)[0].text == "Breast, left 10 min so far")
-        #expect(rows(feed, format: sv, active: paused)[0].text == "Bröst, vänster 10 min hittills")
+        #expect(rows(feed, format: sv, active: paused)[0].text == "Amning, vänster 10 min hittills")
     }
 
     /// AC16.
