@@ -69,4 +69,33 @@ import Testing
         #expect(schedule.isActive(at: F.at("2026-10-25", "05:30")))
         #expect(!schedule.isActive(at: F.at("2026-10-25", "06:30")))
     }
+
+    /// SWF-183 AC8: the two old switches read as one choice, and nobody's screen changes.
+    @Test(
+        arguments: [
+            (true, false, .always), (true, true, .always), (false, true, .atNight), (false, false, .off),
+        ] as [(Bool, Bool, NightModeSettings.Mode)])
+    func oldSwitchesReadAsOneChoice(manual: Bool, scheduled: Bool, mode: NightModeSettings.Mode) {
+        let old = NightModeSettings(
+            manual: manual, scheduled: scheduled, usesCustomSchedule: true, fromMinute: 21 * 60, toMinute: 5 * 60)
+        #expect(old.mode == mode)
+        #expect(old.isActive(at: F.at(day, "12:00")) == (mode == .always))
+        #expect(old.isActive(at: F.at(day, "21:30")) == (mode != .off))
+    }
+
+    /// And back: each choice saves switches an older version shows the same way, own hours untouched.
+    @Test(
+        arguments: [(.off, false, false), (.always, true, false), (.atNight, false, true)]
+            as [(NightModeSettings.Mode, Bool, Bool)])
+    func aChoiceSavesTheOldSwitches(mode: NightModeSettings.Mode, manual: Bool, scheduled: Bool) {
+        var settings = NightModeSettings(
+            manual: true, scheduled: true, usesCustomSchedule: true, fromMinute: 21 * 60, toMinute: 5 * 60)
+        settings.mode = mode
+        #expect(
+            settings
+                == NightModeSettings(
+                    manual: manual, scheduled: scheduled, usesCustomSchedule: true, fromMinute: 21 * 60,
+                    toMinute: 5 * 60))
+        #expect(settings.mode == mode)
+    }
 }
