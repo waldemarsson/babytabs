@@ -169,7 +169,7 @@ struct FirstSleepCard: View {
         guard let word = hintText.range(of: format.t("Sleep")) else { return Text(verbatim: hintText) }
         let before = Text(verbatim: String(hintText[..<word.lowerBound]))
         let after = Text(verbatim: String(hintText[word.lowerBound...]))
-        return Text("\(before)\(Image(systemName: EventKind.sleep.symbol)) \(after)")
+        return Text("\(before)\(Image(systemName: "moon")) \(after)")
     }
 }
 

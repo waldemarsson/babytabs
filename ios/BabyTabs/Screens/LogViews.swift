@@ -345,7 +345,8 @@ struct RunningSleepView: View {
 
     /// Saved on submit, and before Stop.
     private var noteRow: some View {
-        HStack(alignment: .firstTextBaseline, spacing: 16) {
+        // The top, not the baseline: a vertical field reports its baseline too low.
+        HStack(alignment: .top, spacing: 16) {
             Text("Note").foregroundStyle(palette.textPrimary).accessibilityHidden(true)
             TextField(
                 text: $model.note, prompt: Text("Add").foregroundStyle(palette.textSecondary), axis: .vertical
