@@ -9,7 +9,7 @@ Visual direction "D" (B′ × C′) won the mockup exploration in `Mockups/` (se
 - **iPhone only**: `TARGETED_DEVICE_FAMILY = 1` on every target. Portrait plus both landscape orientations on iPhone (`INFOPLIST_KEY_UISupportedInterfaceOrientations_iPhone`).
 - **Dark only**: `INFOPLIST_KEY_UIUserInterfaceStyle = Dark` and `.preferredColorScheme(.dark)` (`BabyTabs/BabyTabsApp.swift:81`). There is no light palette (`Theme.swift:3`).
 - **Night theme**: Ultra-Dim Night Mode (black, amber text), on now or on a schedule, per iPhone (`Theme/Palette.swift`). The schedule follows the selected baby's night window unless the iPhone sets its own times (SWF-114).
-- **Languages**: `en` is the catalog source, and `en` and `sv` each have 746 keys (`BabyTabs/Localizable.xcstrings`). **Swedish is the default** until the user picks (`Core/LanguageSetting.swift`, `defaultCode = "sv"`). The language is picked in onboarding and under Settings › Account and applies at once through `\.locale`.
+- **Languages**: `en` is the catalog source, and `en` and `sv` each have 778 keys (`BabyTabs/Localizable.xcstrings`). **Swedish is the default** until the user picks (`Core/LanguageSetting.swift`, `defaultCode = "sv"`). The language is picked in onboarding and under Settings › Account and applies at once through `\.locale`.
 - **Time**: days and clock times are in `Europe/Stockholm` unless *Follow device timezone* is on (`docs/architecture.md` §3). Always 24-hour, whatever the iPhone's region or 12/24-hour setting; every time picker gets that from `.appTimePicker()`.
 - **Widget extension** (`BabyTabsWidgets/SleepLiveActivityWidget.swift`): only the sleep Live Activity, on the Lock Screen, in the Dynamic Island and in the Watch Smart Stack (`.small`). No Home Screen widgets.
 
@@ -96,6 +96,7 @@ Every `Text` in `Screens/` takes its font from a token, adding `.weight(…)` wh
 | `MonitorBanner` / `MonitorRow` | `Screens/MonitorComponents.swift` | Baby monitor status on Today (absent when nothing runs) and in the running-sleep drawer; both open the monitor |
 | `RoomLevelMeter` | `Screens/MonitorComponents.swift` | Room level with the trigger mark of the chosen sensitivity |
 | `MonitorNotice` | `Screens/MonitorComponents.swift` | Calm warning or refused permission, with a Settings link when that helps |
+| `HeadlineView` / `TrendsTiles` | `Screens/ChartsViews.swift` (private) | Trends: the sentence a page starts with, neutral in words and color / its figures, three across |
 | `BabyFormFields` | `Screens/AddBabyView.swift` | Name, birth date, due date, avatar color (onboarding and Settings) |
 | `InitialAvatar` | `Screens/SettingsViews.swift` | Round avatar with an initial, `?` without a name |
 | `ImportBackupButton` | `Screens/ImportBackupViews.swift` | Pick a JSON backup, preview counts, import |
@@ -121,8 +122,9 @@ Today (scroll; QuickActionBar pinned to the bottom safe area)
 │   ├─ Baby monitor (microphone) ─────── sheet: MonitorSheet (role picker → parent station, or start baby station)
 │   │                                         └─ baby station → full screen: BabyStationView (always Ultra-Dim)
 │   ├─ Sounds (waveform) ─────────────── sheet: SoundsSheet (off while this iPhone is the baby station)
-│   ├─ Trends (chart icon) ───────────── push: Trends [Weight | Sleep | Breastfeeding segmented]
-│   │                                         ├─ + (Weight tab) → sheet LogWeightView
+│   ├─ Trends (chart icon) ───────────── push: Trends [Sleep | Breastfeeding | Weight segmented], opens on Sleep
+│   │                                         ├─ each page: its sentence, one range 7/14/30/90 days (not Weight), chart, tiles or list
+│   │                                         ├─ + (Weight page) → sheet LogWeightView
 │   │                                         └─ tap a weight → sheet EditWeightView
 │   └─ Account (person icon) ─────────── push: Settings
 │        ├─ identity · Account (name, language) · Household · Babies (list → Add/Edit baby, night window)
@@ -150,7 +152,7 @@ Only one sheet is open at a time (`TodayView.swift:102-130`). Reminder taps deep
 - Calm, plain and reassuring. Short labels in sentence case. No exclamation marks except `Copied!`, which is unused. No emoji. Never alarmist, even in warnings.
 - The user is a parent at night. Reminders suggest, they don't nag ("when it suits you"). Development notes are warm, observational and normalizing, and cite 1177 (the Swedish public health guide) for ranges.
 - It says "your partner" in onboarding, but "caregivers" in Settings and sharing.
-- Swedish is a full peer of English, not a literal translation. Layouts must fit Swedish at large text sizes (`Legend` wraps for this, `Screens/ChartsViews.swift:501`).
+- Swedish is a full peer of English, not a literal translation. Layouts must fit Swedish at large text sizes (`Legend` wraps for this, `Screens/ChartsViews.swift:511`).
 - Examples (en): "Bedtime is usually around %1$@–%2$@. Time to dim the lights." · "%@ daily vitamin D, when it suits you." · "This appears next to things you log, so your partner knows who did what." · "Comparing is the least useful thing available." (12-month note)
 
 ## 6. Known UX debt (all evidenced)

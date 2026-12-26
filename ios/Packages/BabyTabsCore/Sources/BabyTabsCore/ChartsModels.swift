@@ -30,18 +30,46 @@ public struct DailyDuration: Decodable, Equatable, Sendable {
     }
 }
 
-/// The history range the two bar charts offer; the backend accepts only these.
+/// The ranges Trends' Sleep and Breastfeeding pages offer.
 public enum HistoryDays: Int, CaseIterable, Sendable {
     case seven = 7
+    case fourteen = 14
     case thirty = 30
     case ninety = 90
 }
 
-/// The Sleep pattern raster's range (SWF-70).
-public enum SleepPatternDays: Int, CaseIterable, Sendable {
-    case seven = 7
-    case fourteen = 14
-    case thirty = 30
+/// A daily average against the same number of days before it, to 5 minutes. Neutral: no direction is
+/// better than the other.
+public enum PeriodChange: Equatable, Sendable {
+    case more(minutes: Int)
+    case less(minutes: Int)
+    case same
+
+    /// `nil` unless each period has a value on at least half of its `days`.
+    init?(minutes: [Int], before: [Int], days: Int) {
+        let enough = (days + 1) / 2
+        guard minutes.count >= enough, before.count >= enough else { return nil }
+        let difference = minutes.mean - before.mean
+        let rounded = abs(difference).rounded(toMultipleOf: 5)
+        self = abs(difference) <= 5 ? .same : difference > 0 ? .more(minutes: rounded) : .less(minutes: rounded)
+    }
+}
+
+extension [Int] {
+    /// Rounded; 0 when empty.
+    var mean: Int { isEmpty ? 0 : Int((Double(reduce(0, +)) / Double(count)).rounded()) }
+
+    /// 0 when empty.
+    var median: Int {
+        guard !isEmpty else { return 0 }
+        let sorted = sorted()
+        let mid = count / 2
+        return count % 2 == 1 ? sorted[mid] : (sorted[mid - 1] + sorted[mid]) / 2
+    }
+}
+
+extension Int {
+    func rounded(toMultipleOf step: Int) -> Int { Int((Double(self) / Double(step)).rounded()) * step }
 }
 
 /// Chart axis dates (PWA `formatAxisDate`/`formatShortDate`): a `yyyy-MM-dd` string read and
@@ -70,6 +98,11 @@ public enum ChartDate {
         return date.formatted(
             Date.FormatStyle(locale: locale(language), calendar: utc, timeZone: utc.timeZone).month(.abbreviated).day()
                 .year())
+    }
+
+    /// `short`, with the year when `value` isn't in the year of `today`.
+    public static func short(_ value: String, today: String, language: String) -> String {
+        value.prefix(4) == today.prefix(4) ? short(value, language: language) : long(value, language: language)
     }
 
     private static func locale(_ language: String) -> Locale {

@@ -383,7 +383,8 @@ struct LocalDomainQueryTests {
         #expect(sleepMap["2026-03-29"] == 240)
         #expect(sleepMap["2026-03-30"] == 0)
 
-        let breast7 = try store.breastfeedingHistory(babyId: babyId, endDate: "2026-03-30", days: .seven, rule: rule)
+        let feeds = try store.finishedBreastfeeds(babyId: babyId, since: "2026-03-17")
+        let breast7 = BreastfeedingStats(feeds: feeds, rule: rule, days: 7).days
         #expect(breast7.count == 7)
         let breastMap = Dictionary(uniqueKeysWithValues: breast7.map { ($0.date, $0.totalMinutes) })
         #expect(breastMap["2026-03-26"] == 1)

@@ -97,9 +97,9 @@ public struct WeightChartScale: Equatable, Sendable {
     }
 
     /// 1/2/5 × 10ⁿ, aiming at four gridlines.
-    static func niceStep(_ range: Double, fallback: Double = minSpanGrams) -> Double {
+    private static func niceStep(_ range: Double) -> Double {
         let rough = range / 4
-        guard rough > 0 else { return fallback }
+        guard rough > 0 else { return minSpanGrams }
         let magnitude = pow(10, (log10(rough)).rounded(.down))
         let normalized = rough / magnitude
         let nice: Double = normalized <= 1 ? 1 : normalized <= 2 ? 2 : normalized <= 5 ? 5 : 10

@@ -9,7 +9,7 @@ final class ChartsReloadScreenshots: LocalUITestCase {
             locale: "en", mode: .seedSample, extraArguments: ["-babytabs-now", "2026-12-09T14:30:00+01:00"])
         waitForHome(app)
         app.buttons["trendsButton"].tap()
-        app.segmentedControls["chartsTabs"].buttons.element(boundBy: 2).tap()
+        selectTrendsTab(app, 1)
         let chart = app.descendants(matching: .any)["historyChart"]
         XCTAssertTrue(chart.waitForExistence(timeout: 10), "no breastfeeding chart")
         // Today's bar is the last one.
@@ -17,7 +17,7 @@ final class ChartsReloadScreenshots: LocalUITestCase {
         let detail = app.staticTexts["barDetail"]
         expectation(for: NSPredicate(format: "label CONTAINS %@", "Dec 9"), evaluatedWith: detail)
         waitForExpectations(timeout: 10)
-        shot(app, "swf112-breast-30-selected")
+        shot(app, "swf112-breast-14-selected")
         app.buttons["range-7"].tap()
         expectation(for: NSPredicate(format: "label CONTAINS %@", "Dec 9"), evaluatedWith: detail)
         waitForExpectations(timeout: 10)

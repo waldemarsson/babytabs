@@ -18,10 +18,8 @@ private func days(_ start: String, _ n: Int, _ totals: [Int: Int] = [:]) -> [Dai
     }
 }
 
-private func chart(
-    _ days: [DailyDuration], _ language: String = "en", _ yAxis: DailyDurationChartScale.YAxis = .minutes
-) -> DailyDurationChartScale {
-    DailyDurationChartScale(days: days, language: language, yAxis: yAxis)
+private func chart(_ days: [DailyDuration], _ language: String = "en") -> DailyDurationChartScale {
+    DailyDurationChartScale(days: days, language: language)
 }
 
 @Suite struct DailyDurationChartTests {
@@ -33,7 +31,7 @@ private func chart(
         #expect(s.yMax == 0)
     }
 
-    @Test(arguments: [7, 30, 90])
+    @Test(arguments: [7, 14, 30, 90])
     func rendersOneBarPerDayInOrder(n: Int) {
         let range = days("2026-07-01", n, [0: 20])
         let s = chart(range)
@@ -68,8 +66,7 @@ private func chart(
         let ticks = chart(days("2026-07-01", 7, [3: 45])).yTicks
         #expect(ticks.count > 1)
         #expect(ticks == ticks.sorted() && Set(ticks).count == ticks.count)
-        // Pins the PWA's values: 45 min → 0, 20, 40, 60.
-        #expect(ticks == [0, 20, 40, 60])
+        #expect(ticks == [0, 30, 60])
     }
 
     @Test func theTallestBarsShareOfYMax() {
@@ -116,17 +113,17 @@ private func chart(
             ])
     }
 
-    // MARK: The hours y-axis (sleep)
+    // MARK: Hour steps
 
     @Test func stepsA20HourDayInSixHourGridlines() {
-        let s = chart(days("2026-07-01", 7, [2: 20 * 60, 4: 13 * 60]), "en", .hours)
+        let s = chart(days("2026-07-01", 7, [2: 20 * 60, 4: 13 * 60]))
         #expect(s.yTicks == [0, 360, 720, 1080, 1440])
         #expect(s.yMax == 1440)
         #expect(Double(s.bars[2].totalMinutes) < s.yMax)
     }
 
     @Test func stepsA14HourDayInWholeHours() {
-        let s = chart(days("2026-07-01", 30, [5: 14 * 60 + 20]), "en", .hours)
+        let s = chart(days("2026-07-01", 30, [5: 14 * 60 + 20]))
         #expect(s.yTicks.first == 0)
         #expect(s.yTicks.count > 2)
         #expect(s.yTicks.allSatisfy { $0.truncatingRemainder(dividingBy: 60) == 0 })
@@ -134,26 +131,11 @@ private func chart(
     }
 
     @Test func usesHourlyGridlinesForAThreeHourDay() {
-        #expect(chart(days("2026-07-01", 7, [0: 180]), "en", .hours).yTicks == [0, 60, 120, 180, 240])
+        #expect(chart(days("2026-07-01", 7, [0: 180])).yTicks == [0, 60, 120, 180, 240])
     }
 
     @Test func fallsBackToHalfHourGridlinesForShortNaps() {
-        #expect(chart(days("2026-07-01", 7, [3: 25]), "en", .hours).yTicks == [0, 30])
-    }
-
-    @Test func hoursChangesOnlyTheYDomain() {
-        let range = days("2026-07-01", 30, [4: 600, 9: 45])
-        let minutes = chart(range)
-        let hours = chart(range, "en", .hours)
-        #expect(hours.bars == minutes.bars)
-        #expect(hours.xTicks == minutes.xTicks)
-        #expect(hours.yTicks != minutes.yTicks)
-    }
-
-    @Test func defaultsToTheMinutesYAxis() {
-        let range = days("2026-07-01", 7, [3: 45])
-        #expect(DailyDurationChartScale(days: range, language: "en") == chart(range, "en", .minutes))
-        #expect(chart(range).yTicks == [0, 20, 40, 60])
+        #expect(chart(days("2026-07-01", 7, [3: 25])).yTicks == [0, 30])
     }
 
     @Test func carriesTheSourceDateAndTotalThroughEachBar() {
