@@ -15,7 +15,7 @@ struct NameView: View {
         GroupedList {
             ScreenHeader(
                 title: "What should we call you?",
-                subtitle: Text("This appears next to things you log, so your partner knows who did what.")
+                subtitle: Text("Your name shows next to what you log, so your partner knows who did what.")
             )
             .padding(.top, 12)
             .clearRow()

@@ -1,7 +1,7 @@
 import BabyTabsCore
 import SwiftUI
 
-/// The household's babies, each opening Edit baby, and "Add baby" (PWA
+/// The household's babies, each opening its page, and "Add baby" (PWA
 /// `routes/settings/babies/+page.svelte`). Add is a pushed form rather than the PWA's inline card
 /// (spec A5).
 struct SettingsBabiesView: View {
@@ -30,7 +30,7 @@ struct SettingsBabiesView: View {
             }
         }
         .paletteNavigationTitle(Text("Babies"))
-        // Again on every return from Add or Edit.
+        // Again on every return from Add or a baby's page.
         .onAppear { Task { await store.load() } }
     }
 
@@ -51,10 +51,8 @@ struct SettingsBabiesView: View {
     }
 }
 
-/// Add baby (`babyId == nil`) and Edit baby (PWA `routes/settings/babies/[babyId]`), with the
-/// onboarding form's fields and rules. Edit reads the baby itself, because only `GET /babies/{id}`
-/// carries the due date, and saves all its fields, the night window included (SWF-114). Save and
-/// Remove return to the list.
+/// Add baby (`babyId == nil`) and the baby's own page, titled with its saved name, with the onboarding
+/// form's rules plus color and night hours (SWF-114). Save and Remove return to the list.
 struct SettingsBabyFormView: View {
     @Environment(\.palette) private var palette
     let session: AppSession
@@ -62,6 +60,7 @@ struct SettingsBabyFormView: View {
 
     private let today = OnboardingRules.today()
     @State private var loaded = false
+    @State private var savedName = ""
     @State private var name = ""
     @State private var birthDate = OnboardingRules.today()
     @State private var dueDate: String?
@@ -76,8 +75,17 @@ struct SettingsBabyFormView: View {
     var body: some View {
         GroupedList {
             if loaded {
-                BabyFormFields(
-                    today: today, name: $name, birthDate: $birthDate, dueDate: $dueDate, avatarColor: $avatarColor)
+                Section {
+                    HStack {
+                        Text("Name")
+                        TextField("Baby's name", text: $name)
+                            .multilineTextAlignment(.trailing)
+                            .autocorrectionDisabled()
+                            .accessibilityIdentifier("babyNameField")
+                    }
+                    BabyDateRows(today: today, birthDate: $birthDate, dueDate: $dueDate)
+                    BabyColorRow(avatarColor: $avatarColor)
+                }
                 NightWindowSection(window: $nightWindow)
                 if error != nil {
                     ErrorText(error: error).clearRow()
@@ -87,7 +95,9 @@ struct SettingsBabyFormView: View {
                         Button(role: .destructive) {
                             confirmingRemove = true
                         } label: {
-                            PendingLabel(title: "Remove baby", pending: removing, tint: palette.danger)
+                            PendingLabel(title: "Remove \(savedName)", pending: removing, tint: palette.danger)
+                                .lineLimit(1)
+                                .frame(maxWidth: .infinity)
                         }
                         .foregroundStyle(palette.danger)
                         .disabled(saving || removing)
@@ -100,7 +110,7 @@ struct SettingsBabyFormView: View {
                 ProgressView().tint(palette.sage).frame(maxWidth: .infinity).padding(.top, 40).clearRow()
             }
         }
-        .paletteNavigationTitle(babyId == nil ? Text("Add baby") : Text("Edit baby"))
+        .paletteNavigationTitle(babyId == nil ? Text("Add baby") : Text(verbatim: savedName))
         .toolbar {
             ToolbarItem(placement: .confirmationAction) {
                 Button(action: save) {
@@ -132,6 +142,7 @@ struct SettingsBabyFormView: View {
         }
         do throws(FlowError) {
             let baby = try await session.baby(id: babyId)
+            savedName = baby.name
             name = baby.name
             birthDate = baby.birthDate
             dueDate = baby.dueDate
@@ -179,6 +190,37 @@ struct SettingsBabyFormView: View {
     }
 }
 
+/// The baby's color as four swatches, the chosen one ringed.
+private struct BabyColorRow: View {
+    @Binding var avatarColor: AvatarColor
+    @Environment(\.palette) private var palette
+
+    var body: some View {
+        HStack(spacing: 4) {
+            Text("Color")
+            Spacer(minLength: 8)
+            ForEach(AvatarColor.allCases, id: \.self) { color in
+                Button {
+                    avatarColor = color
+                } label: {
+                    Circle()
+                        // Ultra-Dim keeps the four colors apart, dimmed; its primary text color rings the pick.
+                        .fill(color.color.opacity(palette.isDim ? 0.4 : 1))
+                        .frame(width: 32, height: 32)
+                        .padding(4)
+                        .overlay(
+                            Circle().strokeBorder(avatarColor == color ? palette.textPrimary : .clear, lineWidth: 2))
+                }
+                // Borderless: each swatch takes its own tap, not the whole row.
+                .buttonStyle(.borderless)
+                .accessibilityLabel(Text(color.name))
+                .accessibilityAddTraits(avatarColor == color ? .isSelected : [])
+                .accessibilityIdentifier("swatch-\(color.rawValue)")
+            }
+        }
+    }
+}
+
 /// The baby's night window (SWF-114): 15-minute pickers that only offer valid pairs, shared with every
 /// caregiver through iCloud, and a reset to 22:00–06:00 once changed.
 private struct NightWindowSection: View {
@@ -203,10 +245,10 @@ private struct NightWindowSection: View {
                     .accessibilityIdentifier("nightWindowReset")
             }
         } header: {
-            Text("Night window")
+            Text("Night")
         } footer: {
             Text(
-                "Sleep that overlaps these hours counts as night. Shared with everyone in the household; earlier sleeps not marked by hand follow the new times."
+                "Sleep that overlaps these hours counts as night sleep. Everyone in the household sees the same. Earlier sleep follows new hours too, unless you marked it by hand."
             )
         }
     }

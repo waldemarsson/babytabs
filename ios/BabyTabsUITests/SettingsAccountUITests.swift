@@ -74,12 +74,22 @@ final class SettingsAccountUITests: LocalUITestCase {
         XCTAssertTrue(addBabyCard.waitForExistence(timeout: 10), "N2: reset not saved")
         addBabyCard.tap()
         type("Milo\n", into: relaunched.textFields["babyNameField"])
+        XCTAssertFalse(relaunched.buttons["removeBabyButton"].exists, "R8: Remove on Add baby")
+        // SWF-182: the color and an optional due date are chosen here.
+        relaunched.buttons["swatch-peach"].tap()
+        relaunched.buttons["addDueDateButton"].tap()
+        XCTAssertTrue(relaunched.datePickers["dueDatePicker"].waitForExistence(timeout: 10), "R8: no due date")
         relaunched.buttons["saveBabyButton"].tap()
         let miloRow = relaunched.buttons["babyCard-Milo"]
         XCTAssertTrue(miloRow.waitForExistence(timeout: 10), "R8: Milo not added")
         miloRow.tap()
+        XCTAssertTrue(relaunched.navigationBars["Milo"].waitForExistence(timeout: 10), "R8: page not named Milo")
+        XCTAssertTrue(relaunched.buttons["swatch-peach"].isSelected, "R8: color not saved")
+        relaunched.buttons["removeDueDateButton"].tap()
+        XCTAssertTrue(relaunched.buttons["addDueDateButton"].waitForExistence(timeout: 10), "R8: due date not removed")
         let removeButton = relaunched.buttons["removeBabyButton"]
         scrollTo(removeButton, in: relaunched)
+        XCTAssertEqual(removeButton.label, "Ta bort Milo", "R8: Remove doesn't name the baby")
         removeButton.tap()
         relaunched.alerts.buttons["confirmRemoveBabyButton"].firstMatch.tap()
         XCTAssertTrue(relaunched.buttons["babyCard-Freja"].waitForExistence(timeout: 10))
@@ -101,8 +111,8 @@ final class SettingsAccountUITests: LocalUITestCase {
         let freja = app.buttons["babyCard-Freja"]
         XCTAssertTrue(freja.waitForExistence(timeout: 10), "N1: no babies screen")
         freja.tap()
-        // The section sits at the form's foot: a menu at the screen's bottom edge doesn't open.
-        XCTAssertTrue(app.buttons["nightWindowStart"].waitForExistence(timeout: 10), "N1: no Night window section")
+        // A menu at the screen's bottom edge doesn't open.
+        XCTAssertTrue(app.buttons["nightWindowStart"].waitForExistence(timeout: 10), "N1: no Night section")
         app.swipeUp()
         for (id, time) in [("nightWindowStart", start), ("nightWindowEnd", end)] {
             let picker = app.buttons[id]

@@ -19,9 +19,12 @@ final class OnboardingAndSessionsUITests: LocalUITestCase {
         let babyNameField = app.textFields["babyNameField"]
         XCTAssertTrue(babyNameField.waitForExistence(timeout: 15), "R1: no add baby screen")
         XCTAssertTrue(app.buttons["importBackupButton"].exists, "R1: no import on Add Baby")
+        let addBaby = app.buttons["addBabyButton"]
+        XCTAssertEqual(addBaby.label, "Add baby", "R1: the button names a baby before one is typed")
         type("Freja\n", into: babyNameField)
-        app.buttons["swatch-peach"].tap()
-        app.buttons["addBabyButton"].tap()
+        XCTAssertEqual(addBaby.label, "Add Freja", "R1: the button doesn't name the baby")
+        XCTAssertFalse(app.buttons["swatch-sage"].exists, "R1: Add Baby asks for a color")
+        addBaby.tap()
         waitForHome(app, baby: "Freja")
 
         // R3: one-tap sleep marks its quick action as running.
