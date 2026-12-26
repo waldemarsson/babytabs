@@ -138,6 +138,84 @@ private func ids(_ rows: [DevelopmentRow]) -> [String] { rows.map(\.id) }
     }
 }
 
+/// SWF-189: a dismissed line stays hidden while its note is current, unless a leap gets under way.
+@Suite struct DevelopmentDismissalTests {
+    private func card(_ days: Int, marks: [Int: LeapMark] = [:]) throws -> DevelopmentCardContent {
+        try #require(
+            DevelopmentCardContent(
+                birthDate: origin, dueDate: nil, marks: marks, today: day(days), trackDevelopment: true))
+    }
+
+    private func dismissed(_ days: Int, marks: [Int: LeapMark] = [:]) throws -> DevelopmentDismissal {
+        DevelopmentDismissal(try card(days, marks: marks), after: nil)
+    }
+
+    @Test(arguments: [
+        // Week 14, week 28 (two weeks) and month 12 to the next note.
+        (98, 104, 105), (196, 209, 210), (365, 384, 396),
+    ])
+    func hiddenUntilTheNextNote(from: Int, last: Int, next: Int) throws {
+        let dismissal = try dismissed(from)
+        #expect(dismissal.hides(try card(from)))
+        #expect(dismissal.hides(try card(last)))
+        #expect(!dismissal.hides(try card(next)))
+    }
+
+    @Test(arguments: [(8, 385), (9, 448), (10, 525)])
+    func aLeapStartingDuringTheNoteBringsItBackOnce(leap: Int, start: Int) throws {
+        let before = try card(start - 1)
+        let after = try card(start)
+        #expect(before.note == after.note, "leap \(leap) starts with a note")
+        let dismissal = try dismissed(start - 1)
+        #expect(!dismissal.hides(after))
+        let again = DevelopmentDismissal(after, after: dismissal)
+        #expect(again.hides(after))
+        #expect(again.hides(try card(start + 1)))
+    }
+
+    @Test func aLeapMarkedAsStartedBringsItBackOnce() throws {
+        let marked = try card(100, marks: [4: .inProgress])
+        let dismissal = try dismissed(100)
+        #expect(!dismissal.hides(marked))
+        let again = DevelopmentDismissal(marked, after: dismissal)
+        #expect(again.hides(marked))
+        // Cleared, dismissed for another leap, and marked again: each leap returns only once.
+        let third = DevelopmentDismissal(try card(100, marks: [5: .inProgress]), after: again)
+        #expect(third.hides(marked))
+    }
+
+    @Test func aLeapComingUpDoesNot() throws {
+        #expect(try card(366).leap == nil)
+        // Leap 8 (day 385) comes within two weeks on day 371, inside month 12.
+        let soon = try card(371)
+        #expect(soon.leap?.number == 8)
+        #expect(soon.note?.note.key == "month12")
+        #expect(try dismissed(366).hides(soon))
+    }
+
+    @Test func aLeapThatEndsOrIsMarkedDoneDoesNot() throws {
+        // Leap 2 ends after day 65, inside week 9.
+        #expect(try card(65).runningLeaps == [2])
+        #expect(try dismissed(65).hides(try card(66)))
+        #expect(try dismissed(64).hides(try card(64, marks: [2: .completed])))
+        // With two under way, the one left was already there.
+        let both = try card(64, marks: [3: .inProgress])
+        #expect(both.leap?.number == 2)
+        #expect(DevelopmentDismissal(both, after: nil).hides(try card(66, marks: [3: .inProgress])))
+        // The mark's own leap was already under way by date.
+        #expect(try dismissed(64).hides(try card(64, marks: [2: .inProgress])))
+    }
+
+    @Test func aLeapWithoutANoteStaysHidden() throws {
+        let last = try card(800)
+        #expect(last.note == nil)
+        #expect(last.leap?.number == 10)
+        let dismissal = try dismissed(800)
+        #expect(dismissal.hides(try card(900)))
+        #expect(!(try dismissed(740).hides(last)))
+    }
+}
+
 /// SWF-71 AC6: the Sleep plan's leap note.
 @Suite struct SleepPlanLeapNoteTests {
     private func note(_ days: Int, marks: [Int: LeapMark] = [:], tracking: Bool = true) -> SleepPlanLeapNote? {
