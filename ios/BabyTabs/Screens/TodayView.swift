@@ -23,10 +23,9 @@ enum LogSheet: String, Identifiable {
     }
 }
 
-/// The hub in direction D (SWF-24/25): header, development line, the Sleep card (SWF-78), the
-/// read-only status list (SWF-57)
-/// and rail timeline, and the quick-action bar pinned to the bottom. A past day's status list shows
-/// only its totals, and the bar logs for today from anywhere.
+/// The hub in direction D (SWF-24/25): header, the Sleep card (SWF-78, SWF-174), the read-only status
+/// list (SWF-57), rail timeline and development line, and the quick-action bar pinned to the bottom.
+/// A past day's status list shows only its totals, and the bar logs for today from anywhere.
 struct TodayView: View {
     let session: AppSession
 
@@ -72,10 +71,10 @@ struct TodayView: View {
                     if let baby = store.selectedBaby {
                         header(baby)
                         MonitorBanner(monitor: monitor, format: format, open: openMonitor)
+                        dayContent
                         if let card = store.developmentCard(today: AppTimeZone.appDateString(at: now)) {
                             DevelopmentLine(content: card, format: DevelopmentFormat(language: format.language))
                         }
-                        dayContent
                     } else if case .failed(let error) = store.content {
                         failure(error)
                     } else {
@@ -225,8 +224,8 @@ struct TodayView: View {
         .task(id: "\(store.selectedBabyId?.uuidString ?? "")-\(store.preferences?.trackDevelopment == true)") {
             await store.loadDevelopment()
         }
-        // Today shows minutes, not seconds: re-render on each wall-clock minute (palette, greeting,
-        // the day) and just after the prediction's window passes (SWF-71). Only while in front:
+        // Today shows minutes, not seconds: re-render on each wall-clock minute (palette, the
+        // day) and just after the prediction's window passes (SWF-71). Only while in front:
         // white noise keeps the app running all night in the background (SWF-113).
         .task(id: "\(scenePhase == .active)-\(store.sleepPrediction?.refreshAt?.timeIntervalSince1970 ?? 0)") {
             guard scenePhase == .active, !AppClock.isUITest else { return }
@@ -361,23 +360,18 @@ struct TodayView: View {
 
     private func header(_ baby: Baby) -> some View {
         HStack(alignment: .center) {
-            VStack(alignment: .leading, spacing: 0) {
-                Text(verbatim: format.greeting(now))
-                    .font(Theme.Fonts.rowTime)
-                    .foregroundStyle(palette.textSecondary)
-                // A long name gets the whole width beside the four buttons, with the age below it.
-                ViewThatFits(in: .horizontal) {
-                    HStack(alignment: .firstTextBaseline, spacing: 6) {
-                        babyName(baby)
-                        babyAge(baby)
-                    }
-                    VStack(alignment: .leading, spacing: 0) {
-                        babyName(baby).minimumScaleFactor(0.75)
-                        babyAge(baby)
-                    }
+            // A long name gets the whole width beside the four buttons, with the age below it.
+            ViewThatFits(in: .horizontal) {
+                HStack(alignment: .firstTextBaseline, spacing: 6) {
+                    babyName(baby)
+                    babyAge(baby)
                 }
-                .lineLimit(1)
+                VStack(alignment: .leading, spacing: 0) {
+                    babyName(baby).minimumScaleFactor(0.75)
+                    babyAge(baby)
+                }
             }
+            .lineLimit(1)
             Spacer(minLength: 8)
             GlassEffectContainer(spacing: 8) {
                 HStack(spacing: 8) {
@@ -559,7 +553,6 @@ struct TodayView: View {
 
     @ViewBuilder
     private func loadedDay(_ model: TodayViewModel) -> some View {
-        let layout = TodayRules.toTodayScreenLayout(model, isToday: store.followsToday)
         let isToday = store.followsToday
         let running = RunningSessions(sleep: model.runningSleepStartedAt != nil, feed: model.activeBreastfeed != nil)
         if TodayRules.showsSleepCard(store.preferences, running: running, isToday: isToday) {
@@ -570,39 +563,24 @@ struct TodayView: View {
                 model, preferences: store.preferences, isToday: isToday, now: now, nightWindow: store.nightWindow,
                 vitaminDLate: TodayRules.isVitaminDLate(
                     model.vitaminD, now: now, loaded: true, preferences: store.preferences),
-                missedVitaminDYesterday: store.missedVitaminDYesterday, vitaminDPending: store.pendingTile == .vitaminD
+                missedVitaminDYesterday: store.missedVitaminDYesterday, vitaminDYesterday: store.vitaminDYesterday,
+                vitaminDPending: store.pendingTile == .vitaminD
             )
         )
         if isToday { ErrorText(error: store.tileError) }
         DaySwitcher(store: store, format: format, today: AppTimeZone.appDateString(at: now))
-        if layout.showEmptyCard {
-            VStack(spacing: 4) {
-                Image(systemName: "moon.zzz")
-                    .font(.system(size: 30))
-                    .foregroundStyle(palette.tint(.sleep).opacity(0.5))
-                    .padding(.bottom, 4)
-                Text("Nothing logged yet today")
-                    .font(Theme.Fonts.cardTitle)
-                    .foregroundStyle(palette.textPrimary)
-            }
-            .frame(maxWidth: .infinity)
-            .padding(22)
-            .background(palette.surfaceAlt, in: .rect(cornerRadius: Theme.Radius.card))
-            .accessibilityElement(children: .combine)
-            .accessibilityIdentifier("emptyCard")
-        }
-        if layout.showEmptyDayLine {
-            Text(store.followsToday ? "Nothing logged yet today" : "Nothing logged this day")
-                .font(Theme.Fonts.secondary)
-                .foregroundStyle(palette.textTertiary)
-                .frame(maxWidth: .infinity)
-                .padding(.vertical, 12)
-                .accessibilityIdentifier("emptyDayLine")
-        }
         ErrorText(error: store.deleteError)
-        if layout.showTimeline {
+        if model.events.isEmpty {
+            Text(verbatim: format.emptyTimeline(isToday: isToday, everLogged: store.hasLoggedEvents))
+                .font(Theme.Fonts.row)
+                .foregroundStyle(palette.textSecondary)
+                .padding(.vertical, 8)
+                .accessibilityIdentifier("emptyDayLine")
+        } else {
             TimelineList(
-                events: model.events, day: model.day, today: AppTimeZone.appDateString(at: now), format: format,
+                rows: format.timelineRows(
+                    model, now: now, today: AppTimeZone.appDateString(at: now),
+                    predicted: store.sleepPrediction?.state, nightWindow: store.nightWindow),
                 openRunningSleep: { open(.sleep) },
                 openRunningBreastfeed: { open(.breastfeed) },
                 openEvent: { id in editing = store.event(id: id).flatMap(EventDraft.init) },
@@ -613,28 +591,38 @@ struct TodayView: View {
     }
 
     /// Today's sleep in one card (SWF-78): it replaced the prediction line and the Sleep row.
+    @ViewBuilder
     private func sleepCard(_ model: TodayViewModel) -> some View {
         let asleep = model.runningSleepStartedAt != nil
         let action = TodayRules.sleepCardAction(store.sleepPrediction, asleep: asleep)
-        return SleepCard(
-            header: format.sleepCardHeader(
-                runningSince: model.runningSleepStartedAt, awakeSince: model.awakeSince, now: now),
-            track: SleepTrack.make(
-                store.sleepPrediction, runningSince: model.runningSleepStartedAt, awakeSince: model.awakeSince,
-                now: now),
-            stats: format.sleepCardStats(
-                model, preferences: store.preferences, now: now, nightWindow: store.nightWindow,
-                predicted: store.sleepPrediction?.state),
-            asleep: asleep, action: action, format: format
-        ) {
-            switch action {
-            case .openSleepPlan: showingSleepPlan = true
-            case .openRunningSleep: open(.sleep)
-            case .none: break
+        let track = SleepTrack.forCard(
+            store.sleepPrediction, runningSince: model.runningSleepStartedAt, awakeSince: model.awakeSince, now: now)
+        let columns = format.sleepColumns(
+            runningSince: model.runningSleepStartedAt, awakeSince: model.awakeSince, track: track, now: now)
+        if columns.isEmpty {
+            FirstSleepCard(
+                babyName: store.selectedBaby?.name ?? "", predictsNaps: session.profile.showsNapPrediction,
+                format: format
+            ) {
+                open(.pastSleep)
             }
+        } else {
+            SleepCard(
+                columns: columns, track: track,
+                stats: format.sleepCardStats(
+                    model, preferences: store.preferences, now: now, nightWindow: store.nightWindow,
+                    predicted: store.sleepPrediction?.state),
+                asleep: asleep, action: action, format: format
+            ) {
+                switch action {
+                case .openSleepPlan: showingSleepPlan = true
+                case .openRunningSleep: open(.sleep)
+                case .none: break
+                }
+            }
+            // A press doesn't outlive the baby it was on.
+            .id(store.selectedBabyId)
         }
-        // A press doesn't outlive the baby it was on.
-        .id(store.selectedBabyId)
     }
 
     private func failure(_ error: FlowError) -> some View {
@@ -740,27 +728,23 @@ private struct DevelopmentLine: View {
                 Image(systemName: "sparkles")
                     .font(Theme.Fonts.rowTime)
                     .foregroundStyle(palette.sage)
-                if let note = content.note {
-                    Text(verbatim: "\(format.noteLabel(note.note)) · \(format.noteName(note.note))")
-                        .font(Theme.Fonts.tileValue)
-                        .foregroundStyle(palette.textPrimary)
-                        .layoutPriority(1)
-                }
-                if let leap = content.leap {
-                    Text(
-                        verbatim:
-                            "\(content.note == nil ? "" : "· ")\(format.leapNumbered(leap.number)) · \(format.leapTiming(daysUntilStart: leap.daysUntilStart))"
-                    )
-                    .font(Theme.Fonts.row)
-                    .foregroundStyle(palette.textSecondary)
+                // The leap goes below the note when both don't fit on one line.
+                ViewThatFits(in: .horizontal) {
+                    HStack(spacing: 8) {
+                        note
+                        leap(separator: content.note == nil ? "" : "· ")
+                    }
+                    VStack(alignment: .leading, spacing: 1) {
+                        note
+                        leap(separator: "")
+                    }
                 }
                 Spacer(minLength: 0)
                 Image(systemName: "chevron.right")
                     .font(.caption.weight(.semibold))
-                    .foregroundStyle(palette.textTertiary)
+                    .foregroundStyle(palette.textSecondary)
                     .accessibilityHidden(true)
             }
-            .lineLimit(1)
             .padding(.horizontal, 12)
             .padding(.vertical, 10)
             .background(palette.surfaceAlt, in: .rect(cornerRadius: Theme.Radius.card))
@@ -770,5 +754,26 @@ private struct DevelopmentLine: View {
         .accessibilityElement(children: .combine)
         .accessibilityHint(Text(verbatim: format.t("development.blockAria")))
         .accessibilityIdentifier("developmentCard")
+    }
+
+    @ViewBuilder
+    private var note: some View {
+        if let note = content.note {
+            Text(verbatim: "\(format.noteLabel(note.note)) · \(format.noteName(note.note))")
+                .font(Theme.Fonts.tileValue)
+                .foregroundStyle(palette.textPrimary)
+        }
+    }
+
+    @ViewBuilder
+    private func leap(separator: String) -> some View {
+        if let leap = content.leap {
+            Text(
+                verbatim:
+                    "\(separator)\(format.leapNumbered(leap.number)) · \(format.leapTiming(daysUntilStart: leap.daysUntilStart))"
+            )
+            .font(Theme.Fonts.row)
+            .foregroundStyle(palette.textSecondary)
+        }
     }
 }

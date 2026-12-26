@@ -38,8 +38,8 @@ extension EventKind {
 
 // MARK: Status list
 
-/// Today's status in one read-only card (SWF-57): a row per kind, what happened last and when on the
-/// left, the day's total in the kind's color on the right. Logging lives in the quick-action bar,
+/// Today's status in one read-only card (SWF-57): a row per kind, what happened last in words on the
+/// left, the day's totals on the right. Logging lives in the quick-action bar,
 /// and today's sleep in the Sleep card above (SWF-78).
 struct StatusList: View {
     let rows: [StatusRow]
@@ -61,8 +61,8 @@ struct StatusList: View {
     }
 }
 
-/// One kind: the icon, "Awake · 1h 20m ago", and "3h 10m" over "3 naps". A running session fills the
-/// row with its kind's color; a late vitamin D dose turns it amber.
+/// One kind: the icon, "Fed 45 min ago" over "Bottle, 120 ml", and "2 feeds" over "120 ml, 18 min". A
+/// running session fills the row with its kind's color; a late vitamin D dose turns it amber.
 private struct StatusListRow: View {
     let row: StatusRow
     @Environment(\.palette) private var palette
@@ -71,11 +71,12 @@ private struct StatusListRow: View {
     private var primary: Color {
         row.running ? palette.onFill : row.warning ? palette.warning : palette.textPrimary
     }
-    private var secondary: Color { row.running ? palette.onFill.opacity(0.7) : palette.textSecondary }
+    /// `textSecondary` misses 4.5:1 on the late row's amber.
+    private var secondary: Color {
+        row.running ? palette.onFillSecondary : row.warning ? palette.textPrimary : palette.textSecondary
+    }
 
     var body: some View {
-        // One line when it fits; else the total stacks on the right, and finally drops under the
-        // status (Swedish, large text), so neither is ever clipped.
         layouts
             // Read-only, yet it takes its own taps: otherwise the Sleep card's touch area reaches
             // down into the first row and a tap on the status opens the card's sheet.
@@ -85,30 +86,25 @@ private struct StatusListRow: View {
             .accessibilityIdentifier("status-\(row.kind)")
             .accessibilityHint(row.warning ? Text("Still not given this afternoon.") : Text(verbatim: ""))
             .padding(.horizontal, 12)
-            .padding(.vertical, 6)
+            .padding(.vertical, 5)
             .frame(maxWidth: .infinity, alignment: .leading)
             .background(row.running ? palette.runningFill(row.icon) : row.warning ? palette.warningBg : .clear)
     }
 
+    /// The totals on the right, a long detail wrapping beside them (Swedish); under the status when
+    /// that leaves it too little room (large text).
     private var layouts: some View {
         ViewThatFits(in: .horizontal) {
             HStack(spacing: 10) {
                 icon
-                status.lineLimit(1)
-                Spacer(minLength: 8)
-                if let total = row.total { inlineTotal(total).lineLimit(1).fixedSize() }
-            }
-            HStack(spacing: 10) {
-                icon
-                status.lineLimit(1)
-                Spacer(minLength: 8)
-                if let total = row.total { stackedTotal(total).fixedSize() }
+                status.frame(idealWidth: 170, maxWidth: .infinity, alignment: .leading)
+                if let total = row.total { lines(total.value, total.meta, alignment: .trailing).fixedSize() }
             }
             HStack(alignment: .top, spacing: 10) {
                 icon
-                VStack(alignment: .leading, spacing: 1) {
-                    status.lineLimit(2)
-                    if let total = row.total { inlineTotal(total) }
+                VStack(alignment: .leading, spacing: 4) {
+                    status
+                    if let total = row.total { lines(total.value, total.meta, alignment: .leading) }
                 }
                 Spacer(minLength: 0)
             }
@@ -117,77 +113,34 @@ private struct StatusListRow: View {
 
     private var icon: some View {
         row.icon.image
-            .font(.system(size: 12, weight: .semibold))
+            .font(.system(size: 14, weight: .semibold))
             .foregroundStyle(row.running ? palette.onFill : tint)
-            .frame(width: 24, height: 24)
+            .frame(width: 28, height: 28)
             .background(row.running ? palette.onFill.opacity(0.15) : tint.opacity(0.16), in: .circle)
-            .accessibilityLabel(Text(kindName))
-            .accessibilityHidden(!row.speaksKindName)
+            .accessibilityHidden(true)
     }
 
-    private var kindName: LocalizedStringKey {
-        switch row.kind {
-        case .sleep: "Sleep"
-        case .feed: "Feed"
-        case .diaper: "Diaper"
-        case .vitaminD: "Vitamin D"
-        }
-    }
-
-    /// "Awake · 1h 20m ago"; a past day names the kind instead. Truncating cuts the meta first.
-    @ViewBuilder
     private var status: some View {
-        if let status = row.status {
+        VStack(alignment: .leading, spacing: 1) {
             HStack(spacing: 4) {
                 if row.warning {
                     Image(systemName: "exclamationmark.triangle.fill").font(.caption2).foregroundStyle(
                         palette.warning)
                 }
-                Text(
-                    line(
-                        status.value, font: Theme.Fonts.tileValue, color: primary, meta: status.meta,
-                        metaColor: secondary))
+                Text(verbatim: row.title).font(Theme.Fonts.tileValue).foregroundStyle(primary)
             }
-        } else {
-            Text(kindName).font(Theme.Fonts.tileValue).foregroundStyle(primary)
-        }
-    }
-
-    private func stackedTotal(_ total: TileStatus) -> some View {
-        VStack(alignment: .trailing, spacing: 0) {
-            Text(verbatim: total.value)
-                .font(Theme.Fonts.rowTime.weight(.bold))
-                .monospacedDigit()
-                .foregroundStyle(row.running ? palette.onFill : totalTint)
-            if let meta = total.meta {
-                Text(verbatim: meta).font(Theme.Fonts.meta).foregroundStyle(secondary)
+            if let detail = row.detail {
+                Text(verbatim: detail).font(Theme.Fonts.rowTime).foregroundStyle(secondary)
             }
         }
     }
 
-    private func inlineTotal(_ total: TileStatus) -> some View {
-        Text(
-            line(
-                total.value, font: .footnote.weight(.bold), color: row.running ? palette.onFill : totalTint,
-                meta: total.meta, metaColor: secondary)
-        )
+    private func lines(_ value: String, _ meta: String?, alignment: HorizontalAlignment) -> some View {
+        VStack(alignment: alignment, spacing: 1) {
+            Text(verbatim: value).font(Theme.Fonts.rowTime.weight(.semibold)).foregroundStyle(primary)
+            if let meta { Text(verbatim: meta).font(Theme.Fonts.rowTime).foregroundStyle(secondary) }
+        }
         .monospacedDigit()
-    }
-
-    /// The whole day's feeds, whatever the method, in the breastfeed color, as the summary had.
-    private var totalTint: Color { row.kind == .feed ? palette.tint(.breastfeed) : palette.tint(row.icon) }
-
-    private func line(_ value: String, font: Font, color: Color, meta: String?, metaColor: Color) -> AttributedString {
-        var text = AttributedString(value)
-        text.font = font
-        text.foregroundColor = color
-        if let meta {
-            var rest = AttributedString(" · \(meta)")
-            rest.font = .footnote
-            rest.foregroundColor = metaColor
-            text += rest
-        }
-        return text
     }
 }
 
@@ -196,16 +149,11 @@ private struct StatusListRow: View {
 /// The day's rows, newest first, on C′'s rail: time, the kind's colored dot, what happened (and
 /// until when), who logged it. Close sleeps are grouped (tap to expand); sessions crossing
 /// midnight say so on their second line.
-/// `Equatable` so Today's minute ticks skip it when its rows are unchanged; the closures are
+/// `Equatable` so Today's minute ticks skip it unless a row's text changed; the closures are
 /// rebuilt every render but always do the same thing, so they are left out of `==`.
 struct TimelineList: View, Equatable {
-    let events: [TimelineEvent]
+    let rows: [TimelineRow]
     @Environment(\.palette) private var palette
-    /// The day the list covers.
-    let day: BabyDay
-    /// The calendar's date.
-    let today: String
-    let format: TodayFormat
     /// A running sleep's or breastfeed's row opens its drawer.
     let openRunningSleep: () -> Void
     let openRunningBreastfeed: () -> Void
@@ -222,14 +170,13 @@ struct TimelineList: View, Equatable {
 
     var body: some View {
         VStack(spacing: 0) {
-            ForEach(Array(TodayRules.groupTimelineEvents(events).enumerated()), id: \.offset) { _, item in
-                switch item {
-                case .event(let event):
-                    row(event, nested: false)
-                case .sleepGroup(let group):
-                    groupRow(group)
-                    if expanded.contains(group.id) {
-                        ForEach(group.events) { row($0, nested: true) }
+            ForEach(Array(rows.enumerated()), id: \.offset) { _, row in
+                if row.parts.isEmpty {
+                    eventRow(row, nested: false)
+                } else {
+                    groupRow(row)
+                    if expanded.contains(row.id) {
+                        ForEach(row.parts) { eventRow($0, nested: true) }
                     }
                 }
             }
@@ -249,98 +196,75 @@ struct TimelineList: View, Equatable {
     }
 
     @ViewBuilder
-    private func row(_ event: TimelineEvent, nested: Bool) -> some View {
-        let kind = event.detail.kind
-        let running = (kind == .sleep || kind == .breastfeed) && event.endedAt == nil
-        let content = line(
-            time: TodayFormat.clockTime(event.at), kind: kind,
-            description: format.eventDescription(event.detail),
-            subline: format.timelineSubline(
-                at: event.at, endedAt: kind == .sleep || kind == .breastfeed ? event.endedAt : nil, day: day,
-                today: today),
-            live: running, initial: event.loggedByInitial
-        )
-        .opacity(nested ? 0.8 : 1)
-        if running {
-            Button(action: kind == .sleep ? openRunningSleep : openRunningBreastfeed) { content }
+    private func eventRow(_ row: TimelineRow, nested: Bool) -> some View {
+        let content = line(row, nested: nested)
+        if row.isRunning {
+            Button(action: row.kind == .sleep ? openRunningSleep : openRunningBreastfeed) { content }
                 .buttonStyle(.plain)
-                .accessibilityIdentifier(kind == .sleep ? "runningSleepRow" : "runningBreastfeedRow")
-        } else if kind == .vitaminD {
+                .accessibilityIdentifier(row.kind == .sleep ? "runningSleepRow" : "runningBreastfeedRow")
+        } else if row.kind == .vitaminD {
             content
                 .accessibilityElement(children: .combine)
-                .contextMenu { deleteButton(event) }
+                .contextMenu { deleteButton(row) }
                 .accessibilityIdentifier("timelineRow")
         } else {
             Button {
-                openEvent(event.id)
+                openEvent(row.id)
             } label: {
                 content
             }
             .buttonStyle(.plain)
-            .contextMenu { deleteButton(event) }
+            .contextMenu { deleteButton(row) }
             .accessibilityIdentifier("timelineRow")
         }
     }
 
-    private func deleteButton(_ event: TimelineEvent) -> some View {
-        Button("Delete", systemImage: "trash", role: .destructive) { deleteEvent(event.id) }
+    private func deleteButton(_ row: TimelineRow) -> some View {
+        Button("Delete", systemImage: "trash", role: .destructive) { deleteEvent(row.id) }
             .accessibilityIdentifier("deleteRowButton")
     }
 
-    private func groupRow(_ group: SleepGroup) -> some View {
+    private func groupRow(_ row: TimelineRow) -> some View {
         Button {
-            if expanded.remove(group.id) == nil { expanded.insert(group.id) }
+            if expanded.remove(row.id) == nil { expanded.insert(row.id) }
         } label: {
-            line(
-                time: TodayFormat.clockTime(group.at), kind: .sleep,
-                description: format.sleepGroupDescription(totalMinutes: group.totalMinutes, count: group.events.count),
-                subline: format.timelineSubline(at: group.at, endedAt: group.endedAt, day: day, today: today),
-                live: false, initial: nil
-            )
+            line(row, nested: false)
         }
         .buttonStyle(.plain)
-        .accessibilityValue(Text(expanded.contains(group.id) ? "Expanded" : "Collapsed"))
+        .accessibilityValue(Text(expanded.contains(row.id) ? "Expanded" : "Collapsed"))
         .accessibilityIdentifier("sleepGroup")
     }
 
-    private func line(
-        time: String, kind: EventKind, description: String, subline: String?, live: Bool, initial: String?
-    ) -> some View {
-        HStack(spacing: Self.spacing) {
-            Text(verbatim: time)
+    private func line(_ row: TimelineRow, nested: Bool) -> some View {
+        let dot = palette.timelineDot(row.kind, isNight: row.isNight)
+        return HStack(spacing: Self.spacing) {
+            Text(verbatim: row.time)
                 .font(Theme.Fonts.caption)
                 .monospacedDigit()
                 .foregroundStyle(palette.textSecondary)
                 .frame(width: timeWidth, alignment: .trailing)
-            kind.image
+            row.kind.image
                 .font(.system(size: 11, weight: .semibold))
-                .foregroundStyle(palette.bg)
+                .foregroundStyle(dot.icon)
                 .frame(width: Self.dotSize, height: Self.dotSize)
-                .background(palette.tint(kind), in: .circle)
+                .background(dot.fill, in: .circle)
+                // A group's own sleeps: smaller dots, since fainter text would be too dim to read.
+                .scaleEffect(nested ? 0.75 : 1)
+                .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 0) {
-                HStack(spacing: 6) {
-                    Text(verbatim: description)
-                        .font(Theme.Fonts.tileValue)
-                        .foregroundStyle(palette.textPrimary)
-                    if live {
-                        Text("LIVE")
-                            .font(Theme.Fonts.meta.weight(.heavy))
-                            .foregroundStyle(palette.bg)
-                            .padding(.horizontal, 5)
-                            .padding(.vertical, 1)
-                            .background(palette.tint(kind), in: .capsule)
-                    }
-                }
-                if let subline {
+                Text(verbatim: row.text)
+                    .font(Theme.Fonts.tileValue)
+                    .foregroundStyle(palette.textPrimary)
+                if let subline = row.subline {
                     Text(verbatim: subline)
                         .font(Theme.Fonts.meta)
                         .foregroundStyle(palette.textSecondary)
                 }
             }
-            .lineLimit(1)
+            .lineLimit(2)
             Spacer(minLength: 0)
             Group {
-                if let initial {
+                if let initial = row.initial {
                     Text(verbatim: initial)
                         .font(Theme.Fonts.meta.weight(.bold))
                         .foregroundStyle(palette.textSecondary)
@@ -354,8 +278,7 @@ struct TimelineList: View, Equatable {
     }
 
     nonisolated static func == (lhs: TimelineList, rhs: TimelineList) -> Bool {
-        lhs.events == rhs.events && lhs.day == rhs.day && lhs.today == rhs.today
-            && lhs.format.language == rhs.format.language
+        lhs.rows == rhs.rows
     }
 }
 

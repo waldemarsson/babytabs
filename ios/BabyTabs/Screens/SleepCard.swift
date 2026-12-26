@@ -2,12 +2,13 @@ import BabyTabsCore
 import SwiftUI
 import UIKit
 
-/// Today's Sleep card (SWF-78, design C2): the stretch so far, a track from its start to the end of
-/// the predicted window, and the day's sleep in three columns. A quick tap opens the card's
+/// Today's Sleep card (SWF-174): the next sleep and the time awake side by side (asleep, the time asleep
+/// and the usual wake time), a track from the stretch's start to the end of the predicted window, and the
+/// day's sleep in three columns. Purple while the baby sleeps, neutral while awake. A quick tap opens the card's
 /// destination; press-and-hold on the track shows what each section is.
 struct SleepCard: View {
-    let header: SleepCardHeader
-    /// nil: no usable prediction, so no track and no window label.
+    let columns: [SleepColumn]
+    /// nil: no usable prediction, so no track and one column.
     let track: SleepTrack?
     /// nil: Sleep isn't tracked or nothing was slept this day.
     let stats: [SleepStat]?
@@ -17,24 +18,19 @@ struct SleepCard: View {
     let open: () -> Void
     @Environment(\.palette) private var palette
 
-    private var tint: Color { palette.tint(.sleep) }
+    private var secondary: Color { asleep ? palette.onSleepCard : palette.textSecondary }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
-            headerRow
+            header
             if let track { SleepTrackView(track: track, format: format) }
             if let stats {
                 palette.divider.frame(height: 1)
                 statsRow(stats)
             }
         }
-        .padding(12)
-        .background(tint.opacity(asleep ? 0.2 : 0.1), in: .rect(cornerRadius: Theme.Radius.card))
-        .background(palette.surfaceAlt, in: .rect(cornerRadius: Theme.Radius.card))
-        .overlay(
-            RoundedRectangle(cornerRadius: Theme.Radius.card).strokeBorder(
-                tint.opacity(asleep ? 0.5 : 0.25), lineWidth: 1)
-        )
+        .padding(14)
+        .background(asleep ? palette.sleepCard : palette.surfaceAlt, in: .rect(cornerRadius: Theme.Radius.card))
         // Not a Button: that would merge the track into one element for VoiceOver and XCUITest.
         .contentShape(.rect)
         .onTapGesture { if action != .none { open() } }
@@ -44,22 +40,18 @@ struct SleepCard: View {
 
     // MARK: Header
 
-    private var headerRow: some View {
-        // "since 21:02" drops to its own line rather than truncating (Swedish, large text).
+    /// Both columns in the same size: the large one, a smaller one when they don't fit side by side
+    /// ("12 h 45 min"), and one above the other at large text sizes.
+    private var header: some View {
         ViewThatFits(in: .horizontal) {
-            HStack(alignment: .firstTextBaseline, spacing: 8) {
-                status
-                Spacer(minLength: 8)
-                since
-                chevron
-            }
-            VStack(alignment: .leading, spacing: 2) {
-                HStack(alignment: .firstTextBaseline, spacing: 8) {
-                    status
-                    Spacer(minLength: 0)
-                    chevron
+            sideBySide(Theme.Fonts.cardValue)
+            sideBySide(Theme.Fonts.screenTitle)
+            HStack(alignment: .top, spacing: 8) {
+                VStack(alignment: .leading, spacing: 10) {
+                    ForEach(columns, id: \.label) { column($0, font: Theme.Fonts.cardValue) }
                 }
-                since
+                Spacer(minLength: 0)
+                chevron
             }
         }
         .accessibilityElement(children: .combine)
@@ -68,30 +60,28 @@ struct SleepCard: View {
         .accessibilityIdentifier("sleepCardHeader")
     }
 
-    private var status: some View {
-        HStack(alignment: .firstTextBaseline, spacing: 8) {
-            Image(systemName: header.symbol)
-                .font(Theme.Fonts.row)
-                .foregroundStyle(tint)
-                .accessibilityHidden(true)
-            Text(verbatim: header.status)
-                .font(Theme.Fonts.tileValue)
-                .foregroundStyle(palette.textPrimary)
-            if let elapsed = header.elapsed {
-                Text(verbatim: elapsed)
-                    .font(Theme.Fonts.hero)
-                    .monospacedDigit()
-                    .foregroundStyle(palette.textPrimary)
+    private func sideBySide(_ font: Font) -> some View {
+        HStack(alignment: .top, spacing: 16) {
+            ForEach(columns, id: \.label) {
+                column($0, font: font).fixedSize().frame(maxWidth: .infinity, alignment: .leading)
             }
+            chevron
         }
     }
 
-    @ViewBuilder
-    private var since: some View {
-        if let since = header.since {
-            Text(verbatim: since)
+    private func column(_ column: SleepColumn, font: Font) -> some View {
+        VStack(alignment: .leading, spacing: 0) {
+            Text(verbatim: column.label)
                 .font(Theme.Fonts.rowTime)
-                .foregroundStyle(palette.textSecondary)
+                .foregroundStyle(column.isNextSleep ? palette.tint(.sleep) : secondary)
+            Text(verbatim: column.value)
+                .font(font)
+                .monospacedDigit()
+                .foregroundStyle(palette.textPrimary)
+            Text(verbatim: column.detail)
+                .font(Theme.Fonts.rowTime)
+                .monospacedDigit()
+                .foregroundStyle(secondary)
         }
     }
 
@@ -100,7 +90,7 @@ struct SleepCard: View {
         if action != .none {
             Image(systemName: "chevron.right")
                 .font(Theme.Fonts.note.weight(.semibold))
-                .foregroundStyle(palette.textTertiary)
+                .foregroundStyle(secondary)
                 .accessibilityHidden(true)
         }
     }
@@ -123,10 +113,10 @@ struct SleepCard: View {
                     Text(verbatim: stat.value)
                         .font(Theme.Fonts.row.weight(.bold))
                         .monospacedDigit()
-                        .foregroundStyle(index == 0 ? tint : palette.textPrimary)
+                        .foregroundStyle(palette.textPrimary)
                     Text(verbatim: stat.label)
                         .font(Theme.Fonts.meta)
-                        .foregroundStyle(palette.textSecondary)
+                        .foregroundStyle(secondary)
                 }
                 .multilineTextAlignment(.center)
                 .frame(maxWidth: .infinity)
@@ -139,7 +129,51 @@ struct SleepCard: View {
     }
 }
 
-/// The track, its start time and window label, and the bubble over a pressed section.
+/// The Sleep card before the first sleep: what to do next, and the way in for a sleep that is over.
+struct FirstSleepCard: View {
+    let babyName: String
+    let predictsNaps: Bool
+    let format: TodayFormat
+    let logPastSleep: () -> Void
+    @Environment(\.palette) private var palette
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Text("Sleep").font(Theme.Fonts.rowTime).foregroundStyle(palette.textSecondary)
+            Text("No sleep logged").font(Theme.Fonts.screenTitle).foregroundStyle(palette.textPrimary)
+            hint.font(Theme.Fonts.row).foregroundStyle(palette.textSecondary)
+                .accessibilityLabel(Text(verbatim: hintText))
+                .accessibilityIdentifier("firstSleepHint")
+            Button(action: logPastSleep) {
+                Text("Log a sleep that already ended")
+                    .font(Theme.Fonts.tileValue)
+                    .foregroundStyle(palette.tint(.sleep))
+                    .frame(minHeight: 44)
+                    .contentShape(.rect)
+            }
+            .buttonStyle(.plain)
+            .padding(.bottom, -10)
+            .accessibilityIdentifier("logPastSleepLink")
+        }
+        .padding(14)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(palette.surfaceAlt, in: .rect(cornerRadius: Theme.Radius.card))
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("sleepCard")
+    }
+
+    private var hintText: String { format.firstSleepHint(babyName, predictsNaps: predictsNaps) }
+
+    /// The bar's buttons have no labels yet (SWF-175), so its moon stands next to the word "Sleep".
+    private var hint: Text {
+        guard let word = hintText.range(of: format.t("Sleep")) else { return Text(verbatim: hintText) }
+        let before = Text(verbatim: String(hintText[..<word.lowerBound]))
+        let after = Text(verbatim: String(hintText[word.lowerBound...]))
+        return Text("\(before)\(Image(systemName: EventKind.sleep.symbol)) \(after)")
+    }
+}
+
+/// The track and the bubble over a pressed section.
 private struct SleepTrackView: View {
     let track: SleepTrack
     let format: TodayFormat
@@ -170,26 +204,12 @@ private struct SleepTrackView: View {
     }
 
     var body: some View {
-        VStack(spacing: 5) {
-            bar
-            HStack(alignment: .top) {
-                Text(verbatim: TodayFormat.clockTime(track.start))
-                    .foregroundStyle(palette.textSecondary)
-                    .fixedSize()
-                Spacer(minLength: 8)
-                Text(verbatim: format.sleepTrackLabel(track))
-                    .foregroundStyle(tint)
-                    .multilineTextAlignment(.trailing)
-                    .accessibilityIdentifier("sleepTrackWindowLabel")
+        bar
+            // Above the track, never over it: the bubble's bottom sits a gap above the track's top.
+            .overlay(alignment: .topLeading) {
+                if let shown { bubble(shown) }
             }
-            .font(Theme.Fonts.note.weight(.medium))
-            .monospacedDigit()
-        }
-        // Above the track, never over it: the bubble's bottom sits a gap above the track's top.
-        .overlay(alignment: .topLeading) {
-            if let shown { bubble(shown) }
-        }
-        .sensoryFeedback(.selection, trigger: pressed) { _, new in new != nil }
+            .sensoryFeedback(.selection, trigger: pressed) { _, new in new != nil }
     }
 
     private func x(_ fraction: Double) -> CGFloat { width * fraction }
@@ -208,15 +228,20 @@ private struct SleepTrackView: View {
             .overlay(alignment: .leading) {
                 ZStack(alignment: .leading) {
                     if track.windowEnd > track.windowStart {
-                        Capsule().fill(tint.opacity(0.35))
+                        Capsule().fill(tint.opacity(track.asleep ? 0.35 : 1))
                             .frame(width: width - x(track.windowStartFraction))
                             .offset(x: x(track.windowStartFraction))
                     }
-                    Capsule().fill(tint).frame(width: max(8, x(track.nowFraction)))
-                    Circle().fill(palette.textPrimary)
-                        .overlay(Circle().strokeBorder(tint, lineWidth: 2))
-                        .frame(width: 12, height: 12)
-                        .offset(x: min(max(x(track.nowFraction), 6), max(6, width - 6)) - 6)
+                    // Awake, the grey stops where the window starts, so the window stays purple.
+                    Capsule().fill(track.asleep ? tint : palette.awake)
+                        .frame(
+                            width: max(
+                                8,
+                                x(track.asleep ? track.nowFraction : min(track.nowFraction, track.windowStartFraction)))
+                        )
+                    Capsule().fill(palette.textPrimary)
+                        .frame(width: 4, height: 20)
+                        .offset(x: min(max(x(track.nowFraction), 2), max(2, width - 2)) - 2)
                     if let shown, let frame = track.outlineFrame(shown, width: width) {
                         Capsule().strokeBorder(palette.textPrimary, lineWidth: 2)
                             .frame(width: frame.width, height: 18)

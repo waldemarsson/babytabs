@@ -61,29 +61,6 @@ private let minute: TimeInterval = 60
     }
 }
 
-@Suite struct GreetingTests {
-    // Device-local by design, like the PWA's: the reader's own hour.
-    private static let auckland: Calendar = {
-        var calendar = Calendar(identifier: .gregorian)
-        calendar.timeZone = TimeZone(identifier: "Pacific/Auckland")!
-        return calendar
-    }()
-
-    @Test(arguments: [
-        (6, 0, "Good morning"), (11, 59, "Good morning"), (12, 0, "Good afternoon"), (17, 59, "Good afternoon"),
-        (18, 0, "Good evening"),
-    ])
-    func greets(hour: Int, minute: Int, expected: String) {
-        let now = Self.auckland.date(from: DateComponents(year: 2026, month: 7, day: 30, hour: hour, minute: minute))!
-        #expect(en.greeting(now, calendar: Self.auckland) == expected)
-    }
-
-    @Test func swedish() {
-        let now = Self.auckland.date(from: DateComponents(year: 2026, month: 7, day: 30, hour: 19))!
-        #expect(sv.greeting(now, calendar: Self.auckland) == "God kväll")
-    }
-}
-
 @Suite struct FeedAndDiaperFormatTests {
     @Test func putsTheLongerSideFirst() {
         #expect(en.sortedBreastSides(left: 10, right: 8) == ("L", 10, "R", 8))
@@ -92,10 +69,24 @@ private let minute: TimeInterval = 60
         #expect(sv.sortedBreastSides(left: 8, right: 10) == ("H", 10, "V", 8))
     }
 
-    @Test func feedSummaryLeavesTheMethodToTheIcon() {
-        #expect(en.feedSummary(.bottle(amountMl: 90)) == "Bottle")
-        #expect(en.feedSummary(.breastfeed(durationMinutes: 18, leftMinutes: 10, rightMinutes: 8)) == "L10/R8")
-        #expect(sv.feedSummary(.bottle(amountMl: 90)) == "Flaska")
+    @Test func feedsNameTheMethodAndTheSides() {
+        #expect(en.feedDescription(.bottle(amountMl: 120)) == "Bottle, 120 ml")
+        #expect(sv.feedDescription(.bottle(amountMl: 120)) == "Flaska, 120 ml")
+        func breast(_ left: Int, _ right: Int) -> EventDetail {
+            .breastfeed(durationMinutes: left + right, leftMinutes: left, rightMinutes: right)
+        }
+        #expect(en.feedDescription(breast(0, 12)) == "Breast, right 12 min")
+        #expect(en.feedDescription(breast(10, 8)) == "Breast, left 10 min, right 8 min")
+        #expect(sv.feedDescription(breast(10, 8)) == "Bröst, vänster 10 min, höger 8 min")
+        #expect(en.feedDescription(breast(0, 0)) == "Breast, 0 min")
+    }
+
+    @Test func todaySaysPeeAndPoopNotBoth() {
+        #expect(en.diaperDescription(.both, size: .large) == "Pee and poop, large")
+        #expect(sv.diaperDescription(.both, size: .large) == "Kiss och bajs, stor")
+        #expect(sv.diaperDescription(.both, size: .small) == "Kiss och bajs, liten")
+        #expect(en.diaperDescription(.pee, size: .small) == "Pee, small")
+        #expect(en.diaperDescription(.empty, size: nil) == "Dry")
     }
 
     @Test(arguments: [
@@ -113,9 +104,12 @@ private let minute: TimeInterval = 60
     }
 
     @Test func diaperBreakdown() {
-        #expect(en.diaperBreakdown(DiaperCounts(total: 8, pee: 5, poop: 3, empty: 0)) == "5 pee · 3 poop")
-        #expect(en.diaperBreakdown(DiaperCounts(total: 10, pee: 5, poop: 3, empty: 2)) == "5 pee · 3 poop · 2 dry")
-        #expect(sv.diaperBreakdown(DiaperCounts(total: 10, pee: 5, poop: 3, empty: 2)) == "5 kiss · 3 bajs · 2 torra")
+        #expect(en.diaperBreakdown(DiaperCounts(total: 3, pee: 3, poop: 1, empty: 0)) == "3 pee, 1 poop")
+        #expect(en.diaperBreakdown(DiaperCounts(total: 4, pee: 3, poop: 1, empty: 1)) == "3 pee, 1 poop, 1 dry")
+        #expect(sv.diaperBreakdown(DiaperCounts(total: 4, pee: 3, poop: 1, empty: 1)) == "3 kiss, 1 bajs, 1 torr")
+        #expect(sv.diaperBreakdown(DiaperCounts(total: 10, pee: 5, poop: 3, empty: 2)) == "5 kiss, 3 bajs, 2 torra")
+        #expect([1, 3].map(en.changes) == ["1 change", "3 changes"])
+        #expect([1, 3].map(sv.changes) == ["1 byte", "3 byten"])
     }
 }
 
@@ -127,11 +121,11 @@ private let minute: TimeInterval = 60
     }
 
     @Test func feedTotal() {
-        #expect(en.feedTotal(DailyTotals(breastfeedMinutes: 65, bottleMl: 180)) == "1h 05m · 180 ml")
+        #expect(en.feedTotal(DailyTotals(breastfeedMinutes: 65, bottleMl: 180)) == "180 ml, 1h 05m")
         #expect(en.feedTotal(DailyTotals(breastfeedMinutes: 65)) == "1h 05m")
         #expect(en.feedTotal(DailyTotals(bottleMl: 180)) == "180 ml")
-        #expect(en.feedTotal(DailyTotals(feedCount: 1)) == "—")
-        #expect(sv.feedTotal(DailyTotals(breastfeedMinutes: 65, bottleMl: 180)) == "1 h 05 min · 180 ml")
+        #expect(en.feedTotal(DailyTotals(feedCount: 1)) == nil)
+        #expect(sv.feedTotal(DailyTotals(breastfeedMinutes: 65, bottleMl: 180)) == "180 ml, 1 h 05 min")
     }
 
     /// AC6: night sleep reads as night; naps keep the nap count.
@@ -267,18 +261,6 @@ private let minute: TimeInterval = 60
             id: "e1", at: d("2026-07-30T12:00:00Z"), endedAt: endedAt.map(d), detail: detail, loggedByInitial: "A")
     }
 
-    @Test(arguments: [
-        (EventDetail.sleep(durationMinutes: 90), "1h 30m", "1 h 30 min"),
-        (.bottle(amountMl: 90), "90 ml", "90 ml"),
-        (.breastfeed(durationMinutes: 18, leftMinutes: 10, rightMinutes: 8), "18 min · L10/R8", "18 min · V10/H8"),
-        (.diaper(.poop, size: .large), "Poop, large", "Bajs, stor"),
-        (.vitaminD(drops: 5), "5 drops", "5 droppar"),
-    ])
-    func describesWithoutNaming(detail: EventDetail, english: String, swedish: String) {
-        #expect(en.eventDescription(detail) == english)
-        #expect(sv.eventDescription(detail) == swedish)
-    }
-
     /// SWF-173 A5: a day opened later, or the current one once its night is over, marks what crosses its
     /// calendar date; tonight's rows and an evening's don't.
     @Test func marksWhatCrossesTheDaysDate() {
@@ -324,8 +306,6 @@ private let minute: TimeInterval = 60
     @Test func sleepGroups() {
         #expect(en.sleepGroupTime(at: d("2026-07-30T13:00:00Z"), endedAt: d("2026-07-30T13:40:00Z")) == "15:00–15:40")
         #expect(en.sleepGroupTime(at: d("2026-07-30T13:00:00Z"), endedAt: nil) == "15:00 –")
-        #expect(en.sleepGroupDescription(totalMinutes: 30, count: 2) == "30 min · 2 sleeps")
-        #expect(sv.sleepGroupDescription(totalMinutes: 30, count: 2) == "30 min · 2 sömnpass")
     }
 }
 
@@ -368,35 +348,106 @@ private let minute: TimeInterval = 60
     }
 }
 
-@Suite struct TileStatusTests {
+@Suite struct StatusTextTests {
     private let now = d("2026-07-30T14:00:00Z")
 
-    @Test func feedTile() {
+    @Test func feed() {
         let running = ActiveBreastfeed(
             currentSide: .left, currentSideStartedAt: d("2026-07-30T13:48:00Z"), isPaused: false)
         let paused = ActiveBreastfeed(currentSide: .right, currentSideStartedAt: nil, isPaused: true)
-        let bottle = LastFeed(detail: .bottle(amountMl: 90), at: d("2026-07-30T13:05:00Z"))
-        #expect(en.feedTile(active: running, lastFeed: nil, now: now) == TileStatus(value: "Left", meta: "12 min"))
-        #expect(en.feedTile(active: paused, lastFeed: nil, now: now) == TileStatus(value: "Right", meta: "Paused"))
-        #expect(en.feedTile(active: nil, lastFeed: bottle, now: now) == TileStatus(value: "Bottle", meta: "55 min ago"))
-        #expect(en.feedTile(active: nil, lastFeed: nil, now: now) == TileStatus(value: "Not yet"))
-        #expect(sv.feedTile(active: paused, lastFeed: nil, now: now) == TileStatus(value: "Höger", meta: "Pausad"))
-    }
-
-    @Test func diaperTile() {
-        let last = DiaperSummary(diaperType: .pee, size: .small, at: d("2026-07-30T13:05:00Z"))
-        #expect(en.diaperTile(last, now: now) == TileStatus(value: "Pee, small", meta: "55 min ago"))
-        #expect(en.diaperTile(nil, now: now) == TileStatus(value: "Not yet"))
-    }
-
-    @Test func vitaminDTile() {
-        let dose = VitaminDSummary(eventId: "v1", at: d("2026-07-30T06:30:00Z"), loggedByName: "Ada")
-        #expect(en.vitaminDTile(dose) == TileStatus(value: "Ada", meta: "08:30"))
+        let bottle = LastFeed(detail: .bottle(amountMl: 120), at: d("2026-07-30T13:15:00Z"))
+        func both(_ active: ActiveBreastfeed?, _ last: LastFeed?) -> [TileStatus] {
+            [en, sv].map { $0.feedStatus(active: active, lastFeed: last, now: now) }
+        }
+        // A running feed wins over the last finished one.
         #expect(
-            en.vitaminDTile(VitaminDSummary(eventId: "v1", at: d("2026-07-30T06:30:00Z"), loggedByName: nil))
-                == TileStatus(value: "08:30"))
-        #expect(en.vitaminDTile(nil) == TileStatus(value: "Not given"))
-        #expect(sv.vitaminDTile(nil) == TileStatus(value: "Ej given"))
+            both(running, bottle) == [
+                TileStatus(value: "Feeding now", meta: "Left, 12 min"),
+                TileStatus(value: "Ammar nu", meta: "Vänster, 12 min"),
+            ])
+        #expect(
+            both(paused, nil) == [
+                TileStatus(value: "Feeding paused", meta: "Right"), TileStatus(value: "Amning pausad", meta: "Höger"),
+            ])
+        #expect(
+            both(nil, bottle) == [
+                TileStatus(value: "Fed 45 min ago", meta: "Bottle, 120 ml"),
+                TileStatus(value: "Åt för 45 min sedan", meta: "Flaska, 120 ml"),
+            ])
+        #expect(
+            both(nil, nil) == [
+                TileStatus(value: "Feed", meta: "Nothing logged yet"),
+                TileStatus(value: "Mat", meta: "Inget loggat än"),
+            ])
+    }
+
+    @Test func diaper() {
+        let last = DiaperSummary(diaperType: .both, size: .large, at: d("2026-07-30T13:40:00Z"))
+        #expect(
+            en.diaperStatus(last, now: now) == TileStatus(value: "Changed 20 min ago", meta: "Pee and poop, large"))
+        #expect(
+            sv.diaperStatus(last, now: now) == TileStatus(value: "Bytt för 20 min sedan", meta: "Kiss och bajs, stor"))
+        #expect(en.diaperStatus(nil, now: now) == TileStatus(value: "Diaper", meta: "Nothing logged yet"))
+        #expect(sv.diaperStatus(nil, now: now) == TileStatus(value: "Blöja", meta: "Inget loggat än"))
+    }
+
+    /// "Just now" up to where the length would read "1 min".
+    @Test func justNow() {
+        func texts(_ secondsAgo: TimeInterval) -> [String] {
+            let at = now.addingTimeInterval(-secondsAgo)
+            let feed = LastFeed(detail: .bottle(amountMl: 90), at: at)
+            let diaper = DiaperSummary(diaperType: .pee, size: .small, at: at)
+            return [en, sv].flatMap {
+                [
+                    $0.feedStatus(active: nil, lastFeed: feed, now: now).value,
+                    $0.diaperStatus(diaper, now: now).value,
+                ]
+            }
+        }
+        #expect(texts(0) == ["Fed just now", "Changed just now", "Åt nyss", "Bytt nyss"])
+        #expect(texts(29) == texts(0))
+        #expect(
+            texts(30) == ["Fed 1 min ago", "Changed 1 min ago", "Åt för 1 min sedan", "Bytt för 1 min sedan"])
+    }
+
+    @Test func vitaminD() {
+        let dose = VitaminDSummary(eventId: "v1", at: d("2026-07-30T10:10:00Z"), loggedByName: "Ada")
+        #expect(en.vitaminDStatus(dose) == "Given 12:10 by Ada")
+        #expect(sv.vitaminDStatus(dose) == "Given 12:10 av Ada")
+        let unnamed = VitaminDSummary(eventId: "v1", at: d("2026-07-30T10:10:00Z"), loggedByName: nil)
+        #expect(en.vitaminDStatus(unnamed) == "Given 12:10")
+        #expect(sv.vitaminDStatus(unnamed) == "Given 12:10")
+        #expect(en.vitaminDStatus(nil) == "Not given yet today")
+        #expect(sv.vitaminDStatus(nil) == "Inte given idag än")
+        #expect(en.vitaminDStatus(nil, missedYesterday: true) == "Not given yet today, missed yesterday")
+        #expect(sv.vitaminDStatus(nil, missedYesterday: true) == "Inte given idag än, missad igår")
+        let lastNight = d("2026-07-30T07:20:00Z")
+        #expect(en.vitaminDStatus(nil, givenLastNight: lastNight) == "Given yesterday 09:20")
+        #expect(sv.vitaminDStatus(nil, givenLastNight: lastNight) == "Given igår 09:20")
+        #expect(en.vitaminDStatus(dose, givenLastNight: lastNight) == "Given 12:10 by Ada")
+        #expect(en.vitaminDStatus(nil, pending: true) == "Logging…")
+        #expect(sv.vitaminDStatus(nil, pending: true) == "Loggar…")
+    }
+
+    @Test func firstDayAndEmptyTimeline() {
+        #expect(
+            en.firstSleepHint("Freja", predictsNaps: true)
+                == "Tap Sleep below when Freja falls asleep. The next nap time then shows up here.")
+        #expect(
+            sv.firstSleepHint("Freja", predictsNaps: true)
+                == "Tryck på Sömn nedan när Freja somnar. Sedan visas nästa tupplur här.")
+        #expect(en.firstSleepHint("Freja", predictsNaps: false) == "Tap Sleep below when Freja falls asleep.")
+        #expect(sv.firstSleepHint("Freja", predictsNaps: false) == "Tryck på Sömn nedan när Freja somnar.")
+        #expect(sv.t("No sleep logged") == "Ingen sömn loggad")
+        #expect(sv.t("Log a sleep that already ended") == "Logga en sömn som redan är slut")
+
+        #expect(
+            en.emptyTimeline(isToday: true, everLogged: false) == "What you log shows up here, newest first.")
+        #expect(
+            sv.emptyTimeline(isToday: true, everLogged: false) == "Det du loggar visas här, det senaste först.")
+        #expect(en.emptyTimeline(isToday: true, everLogged: true) == "Nothing logged yet today")
+        #expect(en.emptyTimeline(isToday: false, everLogged: true) == "Nothing logged this day")
+        #expect(en.emptyTimeline(isToday: false, everLogged: false) == "Nothing logged this day")
     }
 }
 
@@ -455,11 +506,6 @@ private let minute: TimeInterval = 60
         #expect(en.logTime(d("2026-07-29T21:50:00Z"), now: now) == "Yesterday, 23:50")
         #expect(en.logTime(d("2026-07-28T09:00:00Z"), now: now) == "Tue, Jul 28, 11:00")
     }
-
-    @Test func vitaminDPending() {
-        #expect(en.vitaminDTile(nil, pending: true) == TileStatus(value: "Logging…"))
-        #expect(sv.vitaminDTile(nil, pending: true) == TileStatus(value: "Loggar…"))
-    }
 }
 
 // The running-breastfeed screen (PWA `formatTimer`, `log.breastfeed.*`).
@@ -495,11 +541,8 @@ private let minute: TimeInterval = 60
         #expect(sv.startSide(.right) == "Starta höger")
     }
 
-    @Test func savedLineMatchesTheTimelineRow() {
+    @Test func savedLine() {
         #expect(en.savedBreastfeed(durationMinutes: 18, leftMinutes: 8, rightMinutes: 10) == "18 min · R10/L8")
-        #expect(
-            en.savedBreastfeed(durationMinutes: 18, leftMinutes: 8, rightMinutes: 10)
-                == en.eventDescription(.breastfeed(durationMinutes: 18, leftMinutes: 8, rightMinutes: 10)))
         #expect(sv.savedBreastfeed(durationMinutes: 2, leftMinutes: 1, rightMinutes: 1) == "2 min · V1/H1")
     }
 }

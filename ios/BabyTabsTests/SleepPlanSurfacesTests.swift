@@ -62,7 +62,7 @@ struct SleepPlanSurfacesTests {
         }
 
         func card() -> SleepTrack? {
-            SleepTrack.make(today.sleepPrediction, runningSince: nil, awakeSince: nil, now: now)
+            SleepTrack.forCard(today.sleepPrediction, runningSince: nil, awakeSince: nil, now: now)
         }
     }
 
@@ -81,7 +81,9 @@ struct SleepPlanSurfacesTests {
 
         let card = try #require(env.card())
         #expect(card.windowStart == nap.windowStart && card.windowEnd == nap.windowEnd)
-        #expect(en.sleepTrackLabel(card).hasPrefix("Next nap \(window)"))
+        let column = try #require(
+            en.sleepColumns(runningSince: nil, awakeSince: card.start, track: card, now: env.now).first)
+        #expect(column.label == "Next nap" && column.value == window)
         #expect(en.sleepPlanLines(plan, daySleep: nil).first?.value == window)
 
         let widget = try env.widget()
@@ -111,6 +113,9 @@ struct SleepPlanSurfacesTests {
 
         let card = try #require(env.card())
         #expect(card.windowStart == wake.windowStart && card.windowEnd == wake.windowEnd)
+        let column = try #require(
+            en.sleepColumns(runningSince: env.now, awakeSince: nil, track: card, now: env.now).last)
+        #expect(column.label == "Usually wakes" && column.value == TodayFormat.clockTime(wake.pointEstimate))
         #expect(
             en.sleepPlanLines(plan, daySleep: nil).first?.value == "around \(TodayFormat.clockTime(wake.pointEstimate))"
         )

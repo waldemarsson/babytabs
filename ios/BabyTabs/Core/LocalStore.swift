@@ -143,12 +143,18 @@ final class LocalStore {
         return try events(babyId: babyId, from: dayStart, to: dayEnd)
     }
 
+    /// Whether the baby has any timeline event, whatever its day.
+    func hasTimelineEvents(babyId: UUID) throws -> Bool {
+        try latestEvent(babyId: babyId, types: Self.timelineTypes) != nil
+    }
+
+    private static let timelineTypes = LocalEventType.timelineKinds.compactMap(LocalEventType.init(rawValue:))
+
     private func events(babyId: UUID, from: Date, to: Date) throws -> [EventResponse] {
         _ = try requireBaby(id: babyId)
         let currentNow = now()
         return try activeEvents(
-            babyId: babyId, types: LocalEventType.timelineKinds.compactMap(LocalEventType.init(rawValue:)),
-            from: from, to: to
+            babyId: babyId, types: Self.timelineTypes, from: from, to: to
         )
         .sorted { $0.startTime > $1.startTime }
         .map { mapEventResponse($0, now: currentNow) }

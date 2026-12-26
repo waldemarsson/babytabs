@@ -38,6 +38,11 @@ final class TodayStore {
     /// Yesterday had logged events without a Vitamin D dose, and today's dose is still untaken.
     private(set) var missedVitaminDYesterday = false
 
+    /// Yesterday's vitamin D dose, on the calendar like the dose itself; only while following today.
+    private(set) var vitaminDYesterday: Date?
+    /// Whether the selected baby has any timeline event, whatever its day.
+    private(set) var hasLoggedEvents = true
+
     enum TileAction: Equatable { case sleep, vitaminD }
 
     /// The selected baby's nap prediction; only on today, while sleep is tracked and the prediction
@@ -402,6 +407,7 @@ final class TodayStore {
             // The dose is the calendar date's, whatever day the baby is on.
             let vitaminDDate = followsToday ? AppTimeZone.appDateString(at: fetchedAt) : day.date
             let (today, events) = try await session.loadDay(babyId: baby.id, day: day, vitaminDDate: vitaminDDate)
+            let hasLogged = events.isEmpty ? try session.hasLoggedEvents(babyId: baby.id) : true
             guard mine == generation else { return }
             let viewModel = TodayRules.buildTodayViewModel(today: today, events: events, fetchedAt: fetchedAt, day: day)
             if followsToday, let yesterday = try? AppTimeZone.previousDateString(vitaminDDate) {
@@ -413,13 +419,16 @@ final class TodayStore {
                     yesterdayDate: yesterday,
                     preferences: preferences
                 )
+                vitaminDYesterday = yesterdayTimeline.first { $0.detail.kind == .vitaminD }?.at
             } else {
                 missedVitaminDYesterday = false
+                vitaminDYesterday = nil
             }
             guard mine == generation else { return }
             apply(prediction)
             content = .loaded(viewModel)
             dayEvents = events
+            hasLoggedEvents = hasLogged
             lastFetchedAt = fetchedAt
         } catch {
             guard mine == generation, error.message != nil else { return }

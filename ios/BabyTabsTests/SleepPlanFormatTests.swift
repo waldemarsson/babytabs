@@ -41,18 +41,6 @@ private let nap = PredictedNap(
             sv.timeZoneFooter(followsDevice: true, device: tokyo) == "Tiderna följer den här iPhonens tidszon (Tokyo).")
     }
 
-    @Test(
-        "the window status is calm: before, open, then past",
-        arguments: [
-            ("12:00", "In\u{00A0}30\u{00A0}min", "Om\u{00A0}30\u{00A0}min"),
-            ("12:40", "Window open", "Fönstret är öppet"),
-            ("13:20", "Past typical window", "Efter det vanliga fönstret"),
-        ])
-    func status(now: String, english: String, swedish: String) {
-        #expect(en.windowStatus(nap.windowStart, nap.windowEnd, now: at(now)) == english)
-        #expect(sv.windowStatus(nap.windowStart, nap.windowEnd, now: at(now)) == swedish)
-    }
-
     @Test("the most specific reason wins")
     func reason() {
         #expect(en.sleepReason([.learningBaseline, .shortPreviousNap]) == "Earlier after a short nap")

@@ -1,20 +1,23 @@
 import XCTest
 
 /// R5/R6: the Sleep card above the status list (SWF-78), the Sleep plan it opens (a press on its track
-/// doesn't), and its window following a sleep started, marked night (SWF-71) and stopped from the
+/// doesn't), and its columns following a sleep started, marked night (SWF-71) and stopped from the
 /// quick-action bar; the plan's day strip and nap count (SWF-72); the sleep drawer's Sounds row, the Sounds
 /// sheet, Today's Sounds button and stop-with-sleep (SWF-74); then the baby monitor (SWF-156).
 @MainActor
 final class SleepPredictionUITests: LocalUITestCase {
     func testLineOpensTheSleepPlanAndFollowsASleep() {
         let app = launch(sleep: "awake", at: "10:30")
-        sleepWindowLabel(app, contains: "Next nap")
+        sleepColumns(app, contain: "Next nap")
         let line = sleepCard(app)
         let list = app.descendants(matching: .any)["statusList"]
         XCTAssertTrue(list.waitForExistence(timeout: 10), "R5: no status list")
         XCTAssertLessThanOrEqual(line.frame.maxY, list.frame.minY, "R5: card \(line.frame) list \(list.frame)")
         let development = app.descendants(matching: .any)["developmentCard"]
-        if development.exists { XCTAssertLessThanOrEqual(development.frame.maxY, line.frame.minY) }
+        XCTAssertTrue(development.waitForExistence(timeout: 10), "C2: no Development line")
+        let timeline = app.descendants(matching: .any)["timeline"]
+        XCTAssertGreaterThanOrEqual(
+            development.frame.minY, timeline.frame.maxY, "C2: Development isn't below the timeline")
         XCTAssertFalse(app.descendants(matching: .any)["status-sleep"].exists, "C1: Today still has a Sleep row")
 
         // C3: holding the track shows its bubble and opens nothing; a quick tap on the card does.
@@ -62,7 +65,7 @@ final class SleepPredictionUITests: LocalUITestCase {
         waitForExpectations(timeout: 10)
 
         app.buttons["quickAction-sleep"].tap()
-        let wake = sleepWindowLabel(app, contains: "Wake")
+        let wake = sleepColumns(app, contain: "Usually wakes")
         let napWake = wake.label
         app.buttons["runningSleepRow"].tap()
         let stop = app.buttons["stopSleepButton"]
@@ -111,7 +114,7 @@ final class SleepPredictionUITests: LocalUITestCase {
         app.buttons["runningSleepRow"].tap()
         XCTAssertTrue(stop.waitForExistence(timeout: 10), "S4: no sleep drawer")
         stop.tap()
-        sleepWindowLabel(app, contains: "Next nap")
+        sleepColumns(app, contain: "Next nap")
         expectation(for: NSPredicate(format: "value == 'Not playing'"), evaluatedWith: soundsButton)
         waitForExpectations(timeout: 10)
         babyMonitor(app)
