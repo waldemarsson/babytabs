@@ -1,6 +1,6 @@
 import XCTest
 
-/// SWF-181 evidence: Trends' three pages in Swedish and English, and the Sleep plan's split.
+/// SWF-181 evidence: Trends' three pages in Swedish and English.
 /// Seeded `pattern` history: 100 days, split nights, nothing logged 9 days back, six feeds a day.
 @MainActor
 final class SleepChartsScreenshots: LocalUITestCase {
@@ -97,14 +97,5 @@ final class SleepChartsScreenshots: LocalUITestCase {
         shot(app, "sleep-en-ax3")
         app.swipeUp()
         shot(app, "sleep-tiles-en-ax3")
-    }
-
-    /// SWF-70 AC7: today's night/nap split in the Sleep plan.
-    func testSleepPlanSplit() {
-        let app = launch(sleep: "pattern", at: "14:00")
-        sleepCard(app).tap()
-        XCTAssertTrue(
-            app.descendants(matching: .any)["sleepPlanTodaySplit"].waitForExistence(timeout: 10), "no split line")
-        shot(app, "sleep-plan-split-en")
     }
 }

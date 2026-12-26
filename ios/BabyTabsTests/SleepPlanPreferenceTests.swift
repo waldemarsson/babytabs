@@ -105,8 +105,8 @@ struct SleepPlanPreferenceTests {
         #expect(store.sleepPrediction?.plannedNapsToday == 2)
         #expect(env.profile.planOverrides(for: baby.id, nightWindow: .default) == .init(napCount: 2))
         #expect(changes == 1)
-        // Compare previews Auto without changing the plan.
-        #expect(store.previewPlan(.auto)?.plannedNapsToday == 3)
+        // "Auto (3)" still says what Auto would give, without changing the plan.
+        #expect(store.autoNapCount == 3)
         #expect(store.sleepPrediction?.plannedNapsToday == 2)
     }
 

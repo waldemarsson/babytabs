@@ -72,8 +72,8 @@ releases, the two-iPhone QA checklist, backup import, and troubleshooting, see
     until a night sleep is logged or the window ends; with Sleep tracking off it changes when the window
     opens. During the evening the current day has tomorrow's date, and Trends still ends on the
     calendar's.
-  - Vitamin D stays on the calendar day (dose given, late, missed yesterday), and the Sleep plan strip
-    is still drawn 00–24.
+  - Vitamin D stays on the calendar day (dose given, late, missed yesterday). The Sleep plan strip
+    follows the day: from the whole hour its night began, 24 hours on.
   - Trends' pattern has a row per baby day, on one shared axis from the earliest bedtime
     (`SleepPatternStats.axis`), so a night is never split.
   - Trends leaves out running and soft-deleted sleeps and running feeds, and averages only finished
@@ -81,6 +81,9 @@ releases, the two-iPhone QA checklist, backup import, and troubleshooting, see
     over every day with sleep, feeds over the days with a feed. Total is the night and nap averages added up.
   - Trends' sentences compare the range with as many days before it (`PeriodChange`), and only when both
     have a night (or a feed) logged on at least half their days.
+- **Predicted times are on 5-minute marks.** `SleepPredictionEngine.predict` rounds what it returns, so
+  the Sleep card, the Sleep plan, reminders, widgets and the Live Activity show and act on the same
+  time. Logged times and what the prediction learns from stay exact.
 - **One active sleep per baby.** `LocalStore.startSleep` rejects starting another sleep while any
   non-deleted sleep for that baby has `endTime == nil`. Completed manual sleeps reject durations
   over 24 hours, future end times, and overlaps with another sleep.

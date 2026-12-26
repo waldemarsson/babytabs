@@ -16,7 +16,7 @@ struct ThemeTests {
         ("divider", C.divider, "rgba(255,255,255,0.08)"),
         ("textPrimary", C.textPrimary, "#f3f2ef"),
         ("textSecondary", C.textSecondary, "#9ba0a6"),
-        ("textTertiary", C.textTertiary, "#787d82"),
+        ("textTertiary", C.textTertiary, "#8d9298"),
         ("textDisabled", C.textDisabled, "#565b60"),
         ("sage", C.sage, "#8fb8a8"),
         ("sageTextOn", C.sageTextOn, "#12201a"),

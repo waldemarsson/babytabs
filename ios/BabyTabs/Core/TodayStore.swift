@@ -38,6 +38,11 @@ final class TodayStore {
     /// Yesterday had logged events without a Vitamin D dose, and today's dose is still untaken.
     private(set) var missedVitaminDYesterday = false
 
+    /// Yesterday's vitamin D dose, on the calendar like the dose itself; only while following today.
+    private(set) var vitaminDYesterday: Date?
+    /// Whether the selected baby has any timeline event, whatever its day.
+    private(set) var hasLoggedEvents = true
+
     enum TileAction: Equatable { case sleep, vitaminD }
 
     /// The selected baby's nap prediction; only on today, while sleep is tracked and the prediction
@@ -91,10 +96,10 @@ final class TodayStore {
     }
 
     /// Today's 1 Hz tick: once the clock passes the moment the prediction's answer changes on its
-    /// own (`recomputeAt`), re-runs only the prediction, once per boundary (SWF-71).
+    /// own (`refreshAt`), re-runs only the prediction, once per boundary (SWF-71).
     func recomputePredictionIfDue() async {
         let now = clock()
-        guard let due = sleepPrediction?.recomputeAt, now > due, due != lastRecomputeBoundary,
+        guard let due = sleepPrediction?.refreshAt, now > due, due != lastRecomputeBoundary,
             let baby = selectedBaby
         else { return }
         // Only once per boundary: a re-run that lands on the same boundary must not loop.
@@ -131,13 +136,23 @@ final class TodayStore {
         apply(prediction)
     }
 
-    /// Compare: the plan with `overrides` instead, from the same logs; changes nothing.
-    func previewPlan(_ overrides: SleepPlanOverrides) -> SleepPrediction? {
-        guard sleepPrediction != nil, let baby = selectedBaby else { return nil }
-        return SleepPredictionEngine.predict(
-            birthDate: baby.birthDate, dueDate: baby.dueDate, sleeps: predictionSleeps, now: clock(),
-            overrides: overrides, nightWindow: baby.nightWindow)
+    /// The naps Auto plans today, also while another number is picked; nil at night. Predicted at most
+    /// once per prediction: the sheet asks on every redraw.
+    var autoNapCount: Int? {
+        guard let current = sleepPrediction, let baby = selectedBaby else { return nil }
+        guard planOverrides.napCount != nil else { return current.plannedNapsToday }
+        if let cached = autoNapCountCache, cached.revision == sleepsRevision { return cached.count }
+        autoNapCountComputations += 1
+        let auto = SleepPredictionEngine.predict(
+            birthDate: baby.birthDate, dueDate: baby.dueDate, sleeps: predictionSleeps, now: current.generatedAt,
+            overrides: SleepPlanOverrides(bedtimeMinute: planOverrides.bedtimeMinute), nightWindow: baby.nightWindow)
+        autoNapCountCache = (sleepsRevision, auto.plannedNapsToday)
+        return auto.plannedNapsToday
     }
+
+    @ObservationIgnored private var autoNapCountCache: (revision: Int, count: Int?)?
+    /// How many times Auto was actually predicted, for the cache tests.
+    @ObservationIgnored private(set) var autoNapCountComputations = 0
 
     /// What-if: the rest of today if the running nap ended `offsetMinutes` from now; logs nothing.
     func whatIf(offsetMinutes: Int) -> SleepWhatIf? {
@@ -326,34 +341,33 @@ final class TodayStore {
     @ObservationIgnored private(set) var developmentCardComputations = 0
 
     /// The Sleep plan strip for `plan` at `now`. Memoized per plan and clock minute: the sheet
-    /// redraws far more often than that, and Compare draws two plans in one body.
-    func sleepPlanBlocks(_ plan: SleepPrediction, now: Date, zone: TimeZone = AppTimeZone.current) -> [DayBlock] {
-        let inputs = SleepPlanBlocksInputs(
-            sleepsRevision: sleepsRevision, nightWindow: nightWindow,
+    /// redraws far more often than that.
+    func sleepPlanStrip(_ plan: SleepPrediction, now: Date, zone: TimeZone = AppTimeZone.current) -> SleepPlanStrip {
+        let inputs = SleepPlanStripInputs(
+            plan: plan, day: currentDay, sleepsRevision: sleepsRevision, nightWindow: nightWindow,
             minute: Int((now.timeIntervalSinceReferenceDate / 60).rounded(.down)), zone: zone.identifier)
-        if sleepPlanBlocksCache.first?.inputs != inputs { sleepPlanBlocksCache = [] }
-        if let hit = sleepPlanBlocksCache.first(where: { $0.plan == plan }) { return hit.blocks }
-        sleepPlanBlocksComputations += 1
-        let blocks = SleepDayMap.blocks(
-            sleeps: predictionSleeps, prediction: plan, now: now, nightWindow: nightWindow, zone: zone)
-        // Compare shows two plans; a few more slots let a toggled override come back without a redo.
-        sleepPlanBlocksCache = Array((sleepPlanBlocksCache + [(inputs, plan, blocks)]).suffix(4))
-        return blocks
+        if let cached = sleepPlanStripCache, cached.inputs == inputs { return cached.strip }
+        sleepPlanStripComputations += 1
+        let strip = SleepPlanStrip(
+            sleeps: predictionSleeps, day: currentDay, prediction: plan, now: now, nightWindow: nightWindow, zone: zone)
+        sleepPlanStripCache = (inputs, strip)
+        return strip
     }
 
-    private struct SleepPlanBlocksInputs: Equatable {
+    private struct SleepPlanStripInputs: Equatable {
+        let plan: SleepPrediction
+        let day: BabyDay
         let sleepsRevision: Int
         let nightWindow: NightWindow
         let minute: Int
         let zone: String
     }
 
-    @ObservationIgnored private var sleepPlanBlocksCache:
-        [(inputs: SleepPlanBlocksInputs, plan: SleepPrediction, blocks: [DayBlock])] = []
-    /// Bumped whenever `predictionSleeps` is replaced, so the strip cache never compares 60 days of sleeps.
+    @ObservationIgnored private var sleepPlanStripCache: (inputs: SleepPlanStripInputs, strip: SleepPlanStrip)?
+    /// Bumped with every new prediction and its sleeps, so the caches never compare 60 days of sleeps.
     @ObservationIgnored private var sleepsRevision = 0
     /// How many times a strip was actually built, for the cache tests.
-    @ObservationIgnored private(set) var sleepPlanBlocksComputations = 0
+    @ObservationIgnored private(set) var sleepPlanStripComputations = 0
 
     // MARK: Loading
 
@@ -393,6 +407,7 @@ final class TodayStore {
             // The dose is the calendar date's, whatever day the baby is on.
             let vitaminDDate = followsToday ? AppTimeZone.appDateString(at: fetchedAt) : day.date
             let (today, events) = try await session.loadDay(babyId: baby.id, day: day, vitaminDDate: vitaminDDate)
+            let hasLogged = events.isEmpty ? try session.hasLoggedEvents(babyId: baby.id) : true
             guard mine == generation else { return }
             let viewModel = TodayRules.buildTodayViewModel(today: today, events: events, fetchedAt: fetchedAt, day: day)
             if followsToday, let yesterday = try? AppTimeZone.previousDateString(vitaminDDate) {
@@ -404,13 +419,16 @@ final class TodayStore {
                     yesterdayDate: yesterday,
                     preferences: preferences
                 )
+                vitaminDYesterday = yesterdayTimeline.first { $0.detail.kind == .vitaminD }?.at
             } else {
                 missedVitaminDYesterday = false
+                vitaminDYesterday = nil
             }
             guard mine == generation else { return }
             apply(prediction)
             content = .loaded(viewModel)
             dayEvents = events
+            hasLoggedEvents = hasLogged
             lastFetchedAt = fetchedAt
         } catch {
             guard mine == generation, error.message != nil else { return }

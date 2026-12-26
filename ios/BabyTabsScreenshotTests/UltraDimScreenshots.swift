@@ -69,18 +69,16 @@ final class UltraDimScreenshots: LocalUITestCase {
         }
     }
 
-    /// AC3: the Sleep plan's strip and legend, Compare, and What-if.
+    /// AC3: the Sleep plan's strip, the page on why, and What-if.
     func testSleepPlan() {
         let awake = launchSleep("awake", at: "12:00")
         sleepCard(awake).tap()
         XCTAssertTrue(
             awake.descendants(matching: .any)["sleepPlanDayStrip"].waitForExistence(timeout: 10), "no day strip")
         shot(awake, "dim-plan")
-        let compare = awake.switches["sleepPlanCompareToggle"]
-        scrollTo(compare, in: awake)
-        compare.switches.firstMatch.tap()
-        XCTAssertTrue(awake.buttons["sleepPlanCompareUse"].waitForExistence(timeout: 10), "no Use this")
-        shot(awake, "dim-plan-compare")
+        awake.buttons["sleepPlanWhy"].tap()
+        XCTAssertTrue(awake.staticTexts["sleepPlanReason"].waitForExistence(timeout: 10), "no page on why")
+        shot(awake, "dim-plan-why")
         awake.terminate()
 
         let asleep = launchSleep("asleep", at: "09:40")

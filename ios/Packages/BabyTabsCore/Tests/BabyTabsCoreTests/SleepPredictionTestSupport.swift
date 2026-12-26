@@ -165,7 +165,7 @@ nonisolated enum NapBacktest {
                 if prevEnd >= cutoff {
                     let past = sorted.filter { $0.end! <= SleepPredictionEngine.date(prevEnd) }
                     let at = SleepPredictionEngine.date(prevEnd + 1.0 / 60)
-                    let prediction = SleepPredictionEngine.predict(
+                    let prediction = SleepPredictionEngine.predictExact(
                         birthDate: birthDate, dueDate: dueDate, sleeps: past, now: at)
                     if let next = prediction.nextNap {
                         let predicted = (SleepPredictionEngine.hours(next.pointEstimate) - prevEnd) * 60

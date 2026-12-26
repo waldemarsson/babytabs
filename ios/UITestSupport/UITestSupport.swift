@@ -78,14 +78,14 @@ class LocalUITestCase: XCTestCase {
         return card
     }
 
-    /// The Sleep card's window label under the track, once it contains `text`.
+    /// The Sleep card's two columns, once they contain `text`.
     @discardableResult
-    func sleepWindowLabel(_ app: XCUIApplication, contains text: String) -> XCUIElement {
-        let label = app.descendants(matching: .any)["sleepTrackWindowLabel"]
-        XCTAssertTrue(label.waitForExistence(timeout: 10), "no Sleep card window label")
-        expectation(for: NSPredicate(format: "label CONTAINS %@", text), evaluatedWith: label)
+    func sleepColumns(_ app: XCUIApplication, contain text: String) -> XCUIElement {
+        let columns = app.descendants(matching: .any)["sleepCardHeader"]
+        XCTAssertTrue(columns.waitForExistence(timeout: 10), "no Sleep card columns")
+        expectation(for: NSPredicate(format: "label CONTAINS %@", text), evaluatedWith: columns)
         waitForExpectations(timeout: 10)
-        return label
+        return columns
     }
 
     /// CI skips these (`TEST_RUNNER_BABYTABS_SKIP_SCREENSHOTS=1`): nobody reads them there, and they

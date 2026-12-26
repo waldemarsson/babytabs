@@ -25,7 +25,7 @@ final class BabyDayScreenshots: LocalUITestCase {
             shot(app, "ac1-today-1200-\(locale)")
             sleepCard(app).tap()
             XCTAssertTrue(
-                app.descendants(matching: .any)["sleepPlanTodaySplit"].waitForExistence(timeout: 10), "no split line")
+                app.descendants(matching: .any)["sleepPlanDayStrip"].waitForExistence(timeout: 10), "no day strip")
             shot(app, "ac13-sleep-plan-\(locale)")
             dismissSheet(app)
             app.buttons["trendsButton"].tap()

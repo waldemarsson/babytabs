@@ -7,7 +7,7 @@ final class SleepPlanScreenshots: LocalUITestCase {
     func testSleepPlan() {
         for locale in ["en", "sv"] {
             let app = launch(sleep: "awake", at: "10:30", locale: locale)
-            sleepWindowLabel(app, contains: locale == "en" ? "Next nap" : "Nästa tupplur")
+            sleepColumns(app, contain: locale == "en" ? "Next nap" : "Nästa tupplur")
             shot(app, "ac8-awake-\(locale)")
             sleepCard(app).tap()
             XCTAssertTrue(

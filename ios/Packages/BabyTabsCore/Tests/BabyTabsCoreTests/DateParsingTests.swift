@@ -162,11 +162,12 @@ private func instant(_ iso: String) -> Date {
         let sleeps = SyntheticBaby.generate(.init(seed: 7, firstWake: (85, 95), wakeGrowthPerNap: 15), lastDay: today)
         #expect(sleeps.count >= 280, "\(sleeps.count)")
         let now = F.at(today, "14:00")
-        var blocks: [DayBlock] = []
-        let elapsed = median("60d SleepDayMap.blocks x10 (\(sleeps.count) sleeps)") {
-            for _ in 0..<10 { blocks = SleepDayMap.blocks(sleeps: sleeps, prediction: nil, now: now) }
+        let day = BabyDays(sleeps: sleeps, now: now).current
+        var strip: SleepPlanStrip?
+        let elapsed = median("60d SleepPlanStrip x10 (\(sleeps.count) sleeps)") {
+            for _ in 0..<10 { strip = SleepPlanStrip(sleeps: sleeps, day: day, prediction: nil, now: now) }
         }
-        #expect(blocks.first?.startMinute == 0, "last night's sleep is kept and clamped to 00:00")
+        #expect(strip?.blocks.first?.kind == .night, "the strip starts with last night")
         #expect(elapsed < .milliseconds(50), "took \(elapsed)")
     }
 }
