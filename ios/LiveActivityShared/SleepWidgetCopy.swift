@@ -2,15 +2,14 @@ import BabyTabsCore
 import Foundation
 
 /// Resolves widget copy from `BabyTabsWidgets.appex`'s explicit `en`/`sv` String Catalog using
-/// BabyTabs' in-app `babytabs-locale` setting (default `"sv"`, matching `LanguageSetting`, SWF-75 D6).
+/// BabyTabs' in-app language (`LanguageSetting.code`, SWF-75 D6).
 nonisolated struct SleepWidgetCopy: Sendable {
     let language: String
     private let bundle: Bundle
 
     init(language: String, bundle: Bundle = .main) {
-        let resolved = LanguageSetting.supported.contains(language) ? language : "sv"
-        self.language = resolved
-        self.bundle = bundle.path(forResource: resolved, ofType: "lproj").flatMap(Bundle.init(path:)) ?? bundle
+        self.language = language
+        self.bundle = bundle.path(forResource: language, ofType: "lproj").flatMap(Bundle.init(path:)) ?? bundle
     }
 
     private func t(_ key: String.LocalizationValue) -> String {
