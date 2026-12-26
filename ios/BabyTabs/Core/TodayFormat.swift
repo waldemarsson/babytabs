@@ -201,7 +201,12 @@ nonisolated struct TodayFormat: Sendable {
         return String(format: "%02d:%02d", seconds / 60, seconds % 60)
     }
 
-    func breastfeedTotal(minutes: Int) -> String { t("Total \(duration(Double(minutes) * 60))") }
+    /// Under "Breastfeeding": "12 min in total, started 12:00".
+    func breastfeedTotal(minutes: Int, startedAt: Date?) -> String {
+        let length = duration(Double(minutes) * 60)
+        guard let startedAt else { return t("\(length) in total") }
+        return t("\(length) in total, started \(Self.clockTime(startedAt))")
+    }
 
     /// "Switch to Right"; `side` is the one switched to.
     func switchTo(_ side: BreastSide) -> String {
@@ -213,20 +218,31 @@ nonisolated struct TodayFormat: Sendable {
     /// is its side, or the side that was paused.
     func sideTileCaption(running: Bool, current: Bool) -> String {
         switch (running, current) {
-        case (true, true): t("Feeding")
+        case (true, true): t("Feeding now")
         case (true, false): t("Tap to switch")
         case (false, true): t("Paused")
         case (false, false): t("Tap to resume")
         }
     }
 
-    /// VoiceOver's label for a side tile: "Left, 5 min, Feeding", "Right, 0 min, Switch to Right".
+    /// VoiceOver's label for a side tile: "Left, 5 min, Feeding now", "Right, 0 min, Switch to Right".
     func sideTileLabel(_ side: BreastSide, minutes: Int, paused: Bool, current: Bool) -> String {
         let spoken = paused || current ? sideTileCaption(running: !paused, current: current) : switchTo(side)
         return "\(sideLabel(side)), \(duration(Double(minutes) * 60)), \(spoken)"
     }
 
-    func startSide(_ side: BreastSide) -> String { side == .left ? t("Start Left") : t("Start Right") }
+    func startSide(_ side: BreastSide) -> String { side == .left ? t("Start left") : t("Start right") }
+
+    /// Why a side is suggested. The reasons that name a side name the other one.
+    func suggestionReason(_ suggestion: BreastSuggestion) -> String {
+        switch (suggestion.reason, suggestion.side) {
+        case (.otherSideOnly, .right): t("Last was left")
+        case (.otherSideOnly, .left): t("Last was right")
+        case (.shorter, _): t("Shorter last time")
+        case (.otherSideStarted, .right): t("Last started left")
+        case (.otherSideStarted, .left): t("Last started right")
+        }
+    }
 
     /// The confirmation's line: "18 min · L10/R8".
     func savedBreastfeed(durationMinutes: Int, leftMinutes: Int, rightMinutes: Int) -> String {
@@ -547,7 +563,14 @@ nonisolated struct TodayFormat: Sendable {
 
     func sleepingTitle(_ babyName: String) -> String { t("\(babyName) is sleeping") }
 
-    func sleepingSubtitle(_ start: Date, now: Date) -> String { t("Started \(elapsedSince(start, now: now)) ago") }
+    /// Under "Freja is asleep": "40 min, usually wakes around 13:55", the Sleep card's time; only the length
+    /// without a prediction.
+    func sleepingSubtitle(_ start: Date, prediction: SleepPrediction?, now: Date) -> String {
+        let length = elapsedSince(start, now: now)
+        let track = SleepTrack.forCard(prediction, runningSince: start, awakeSince: nil, now: now)
+        guard let track, track.target == .wake else { return length }
+        return t("\(length), usually wakes around \(Self.clockTime(track.point))")
+    }
 
     // MARK: Live Activity
 
@@ -1192,28 +1215,24 @@ nonisolated struct TodayFormat: Sendable {
     }
 
     func timerLabel(_ option: NoiseTimerOption) -> String {
-        guard let minutes = option.minutes else { return t("Off") }
+        guard let minutes = option.minutes else { return t("No timer") }
         return t("\(minutes) min")
     }
 
-    /// The Sounds sheet's subtitle: "Playing · stops at 21:42", "Playing", "Paused" or "Not playing".
-    func soundsSubtitle(playing: Bool, paused: Bool, endDate: Date?) -> String {
-        if playing {
-            guard let endDate else { return t("Playing") }
-            return t("Playing · stops at \(Self.clockTime(endDate))")
+    /// The sound and what it's doing: "Brown noise, 42 min left", "…, fading out", "…, until you stop it",
+    /// "…, paused" by a call, or "…, not playing".
+    func soundStatus(_ type: NoiseType, status: NoisePlayer.Status, remaining: Int?) -> String {
+        let title = noiseTitle(type)
+        switch status {
+        case .stopped: return t("\(title), not playing")
+        case .interrupted: return t("\(title), paused")
+        case .playing:
+            guard let remaining else { return t("\(title), until you stop it") }
+            if remaining <= Int(NoiseTimer.fadeDuration) { return t("\(title), fading out") }
+            return t("\(title), \(soundTimeLeft(remaining)) left")
         }
-        return paused ? t("Paused") : t("Not playing")
     }
 
-    /// The sound and what it's doing: "Brown noise · 42 min left", "… · fading out", "… · plays until
-    /// stopped", or the sound and its timer while stopped ("Brown noise · 30 min").
-    func soundStatus(_ type: NoiseType, playing: Bool, timer: NoiseTimerOption, remaining: Int?) -> String {
-        let title = noiseTitle(type)
-        guard playing else { return t("\(title) · \(timerLabel(timer))") }
-        guard let remaining else { return t("\(title) · plays until stopped") }
-        if remaining <= Int(NoiseTimer.fadeDuration) { return t("\(title) · fading out") }
-        // Rounded up, so "1 min left" shows until the fade starts.
-        let minutes = (remaining + 59) / 60
-        return t("\(title) · \(duration(TimeInterval(minutes * 60))) left")
-    }
+    /// Rounded up, so "1 min" shows until the sound stops.
+    func soundTimeLeft(_ seconds: Int) -> String { t("\((seconds + 59) / 60) min") }
 }

@@ -82,8 +82,7 @@ final class BabyMonitor {
 
     // MARK: Roles
 
-    /// Makes this iPhone the baby station for `babyId`. Stops Sounds and blocks it until `stop`. Searching
-    /// goes on until the microphone is allowed, so a refusal leaves the role picker working.
+    /// Makes this iPhone the baby station for `babyId`. Stops Sounds and blocks it until `stop`.
     func startStation(babyId: UUID) async {
         generation += 1
         problem = nil
@@ -150,10 +149,11 @@ final class BabyMonitor {
         endStation()
     }
 
-    /// The monitor's sheet closed: searching has no use without it, and a session that ended has been seen,
+    /// The Room sheet closed, or went back from a search or the start screen: a search, or a start still
+    /// waiting for the microphone, has no use without its screen, and a session that ended has been seen,
     /// unless losing the household is what closed it.
-    func sheetClosed() {
-        if finder != nil || parent?.isEnded == true && !lostHousehold { stop() }
+    func screenClosed() {
+        if station == nil, parent?.isEnded != false, !lostHousehold { stop() }
     }
 
     private func endStation() {

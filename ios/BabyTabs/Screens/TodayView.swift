@@ -10,15 +10,14 @@ enum TodayDestination: Hashable {
 
 /// The log sheets and running drawers Today presents over itself (SWF-25 D3).
 enum LogSheet: String, Identifiable {
-    case sleep, pastSleep, breastfeed, feed, bottle, diaper, sounds, monitor
+    case sleep, pastSleep, feed, diaper, room
     var id: String { rawValue }
 
     var accessibilityId: String {
         switch self {
-        case .sleep, .breastfeed: "runningDrawer"
-        case .sounds: "soundsSheet"
-        case .monitor: "monitorSheet"
-        default: "logSheet"
+        case .sleep: "runningDrawer"
+        case .room: "roomSheet"
+        case .pastSleep, .feed, .diaper: "logSheet"
         }
     }
 }
@@ -35,6 +34,7 @@ struct TodayView: View {
     @State private var path: [TodayDestination] = []
     @State private var editing: EventDraft?
     @State private var sheet: LogSheet?
+    @State private var roomStep = RoomStep.room
     @State private var showingSleepPlan = false
     /// The baby station covers Today; closed, it keeps running.
     @State private var showingStation = false
@@ -104,19 +104,18 @@ struct TodayView: View {
                 switch sheet {
                 case .sleep:
                     RunningSleepView(
-                        store: store, format: format, openSounds: { self.sheet = .sounds }, openMonitor: openMonitor
+                        store: store, format: format, openRoom: { openRoom(.room) }, openMonitor: openMonitor
                     )
                     // Another baby's sleep is another drawer, never the old one under a new name.
                     .id(store.selectedBabyId)
                     .fittedSheet()
                 // A full sheet with its own bar, like Edit sleep.
                 case .pastSleep: PastSleepView(store: store, format: format)
-                case .breastfeed: FeedSheet(store: store, format: format, offersBottle: false).fittedSheet()
-                case .feed: FeedSheet(store: store, format: format, offersBottle: true).fittedSheet()
-                case .bottle: BottleView(store: store, format: format).fittedSheet()
+                case .feed: FeedSheet(store: store, format: format).fittedSheet()
                 case .diaper: DiaperView(store: store, format: format).fittedSheet()
-                case .sounds: SoundsSheet(player: session.noise, format: format).fittedSheet()
-                case .monitor: MonitorSheet(store: store, format: format, now: now).fittedSheet()
+                case .room:
+                    RoomSheet(store: store, format: format, now: now, step: $roomStep, openMonitor: openMonitor)
+                        .fittedSheet()
                 }
             }
             .environment(\.palette, palette)
@@ -160,7 +159,7 @@ struct TodayView: View {
         }
         // `RootView` says why.
         .onChange(of: monitor.lostHousehold) { _, isLost in
-            if isLost, sheet == .monitor { sheet = nil }
+            if isLost, sheet == .room { sheet = nil }
         }
         // A tapped monitor notification.
         .onChange(of: session.openMonitorRequest, initial: true) {
@@ -201,10 +200,10 @@ struct TodayView: View {
                 editing = nil
             }
         }
-        // A drawer acts for the baby it opened on; the monitor keeps to the one it listens to, and the
+        // A drawer acts for the baby it opened on; Room's monitor keeps to the one it listens to, and the
         // running sleep reloads for the new baby (a tapped card opens it while switching).
         .onChange(of: store.selectedBabyId) {
-            if sheet != .monitor, sheet != .sleep { sheet = nil }
+            if sheet != .room, sheet != .sleep { sheet = nil }
             showingSleepPlan = false
         }
         .onChange(of: path) { old, new in
@@ -321,9 +320,19 @@ struct TodayView: View {
         Task { await store.showToday() }
     }
 
-    /// The baby station's screen while this iPhone is one, else the monitor sheet.
+    private func openRoom(_ step: RoomStep) {
+        roomStep = step
+        sheet = .room
+    }
+
+    /// The baby station's screen while this iPhone is one, the parent station's while it listens, else Room,
+    /// where the monitor starts: only "Listen to Freja" may search the network.
     private func openMonitor() {
-        if monitor.station != nil { showingStation = true } else { sheet = .monitor }
+        if monitor.station != nil {
+            showingStation = true
+        } else {
+            openRoom(monitor.parent == nil ? .room : .monitor)
+        }
     }
 
     /// A one-tap action, for today.
@@ -340,15 +349,15 @@ struct TodayView: View {
     private var quickActions: some View {
         let model: TodayViewModel? = if case .loaded(let model) = store.content { model } else { nil }
         let running = RunningSessions(sleep: model?.runningSleepStartedAt != nil, feed: model?.activeBreastfeed != nil)
-        let kinds = store.selectedBaby == nil ? [] : TodayRules.quickActionKinds(store.preferences, running: running)
-        if !kinds.isEmpty {
+        let kinds = TodayRules.enabledTileKinds(store.preferences, running: running)
+        if store.selectedBaby != nil {
             QuickActionBar(
-                kinds: kinds, running: running, vitaminDGiven: model?.vitaminD != nil, pending: store.pendingTile
+                kinds: kinds, running: running, vitaminDGiven: model?.vitaminD != nil, pending: store.pendingTile,
+                room: RoomButton(player: session.noise, monitor: monitor, format: format) { openRoom(.room) }
             ) { kind in
                 switch kind {
                 case .sleep: running.sleep ? open(.sleep) : perform(store.toggleSleep)
-                case .breastfeed: open(.breastfeed)
-                case .bottle: open(.bottle)
+                case .feed: open(.feed)
                 case .diaper: open(.diaper)
                 case .vitaminD: perform(store.logVitaminD)
                 }
@@ -366,7 +375,7 @@ struct TodayView: View {
 
     private func header(_ baby: Baby) -> some View {
         HStack(alignment: .center) {
-            // A long name gets the whole width beside the four buttons, with the age below it.
+            // A long name gets the whole width beside the two buttons, with the age below it.
             ViewThatFits(in: .horizontal) {
                 HStack(alignment: .firstTextBaseline, spacing: 6) {
                     babyName(baby)
@@ -381,10 +390,8 @@ struct TodayView: View {
             Spacer(minLength: 8)
             GlassEffectContainer(spacing: 8) {
                 HStack(spacing: 8) {
-                    monitorButton
-                    soundsButton
                     headerLink(.charts, symbol: "chart.bar.xaxis", label: "Trends", id: "trendsButton")
-                    headerLink(.settings, symbol: "person.crop.circle", label: "Account", id: "accountButton")
+                    headerLink(.settings, symbol: "slider.horizontal.3", label: "Settings", id: "accountButton")
                 }
             }
         }
@@ -434,77 +441,6 @@ struct TodayView: View {
         } else {
             name.accessibilityIdentifier("homeBabyName")
         }
-    }
-
-    /// Opens the baby monitor (SWF-156); tinted, with a dot for how it is going, while it runs.
-    @ViewBuilder
-    private var monitorButton: some View {
-        let condition = monitor.parent?.condition
-        let isActive = condition != nil || monitor.station != nil
-        let dot =
-            condition == .reconnecting
-            ? palette.warning : condition?.isListening == false ? palette.danger : palette.sage
-        let button = Button(action: openMonitor) {
-            Image(systemName: "mic")
-                .font(.body.weight(.semibold))
-                .frame(width: 24, height: 24)
-        }
-        Group {
-            if isActive {
-                button.buttonStyle(.plain)
-                    .foregroundStyle(palette.tint(.sleep))
-                    .frame(width: 44, height: 44)
-                    .background(palette.badge(.sleep), in: .circle)
-                    .overlay { Circle().strokeBorder(palette.tint(.sleep).opacity(0.6)) }
-                    .overlay(alignment: .topTrailing) {
-                        Circle()
-                            .fill(dot)
-                            .frame(width: 9, height: 9)
-                            .padding(2)
-                    }
-            } else if palette.isDim {
-                button.buttonStyle(.plain)
-                    .foregroundStyle(palette.textSecondary)
-                    .frame(width: 44, height: 44)
-                    .background(palette.surface, in: .circle)
-            } else {
-                button.buttonStyle(.glass).buttonBorderShape(.circle).tint(palette.textPrimary)
-            }
-        }
-        .accessibilityLabel(Text("Baby monitor"))
-        .accessibilityValue(Text(isActive ? "On" : "Off"))
-        .accessibilityIdentifier("monitorButton")
-    }
-
-    /// Opens Sounds (SWF-74); a solid sleep-tint circle while a sound plays.
-    @ViewBuilder
-    private var soundsButton: some View {
-        let playing = session.noise.isPlaying
-        let button = Button {
-            sheet = .sounds
-        } label: {
-            Image(systemName: "waveform")
-                .font(.body.weight(.semibold))
-                .frame(width: 24, height: 24)
-        }
-        Group {
-            if playing {
-                button.buttonStyle(.plain)
-                    .foregroundStyle(palette.bg)
-                    .frame(width: 44, height: 44)
-                    .background(palette.tint(.sleep), in: .circle)
-            } else if palette.isDim {
-                button.buttonStyle(.plain)
-                    .foregroundStyle(palette.textSecondary)
-                    .frame(width: 44, height: 44)
-                    .background(palette.surface, in: .circle)
-            } else {
-                button.buttonStyle(.glass).buttonBorderShape(.circle).tint(palette.textPrimary)
-            }
-        }
-        .accessibilityLabel(Text("Sounds"))
-        .accessibilityValue(Text(playing ? "Playing" : "Not playing"))
-        .accessibilityIdentifier("soundsButton")
     }
 
     /// A glass circle; a flat near-black one in Ultra-Dim.
@@ -587,7 +523,7 @@ struct TodayView: View {
                     model, now: now, today: AppTimeZone.appDateString(at: now),
                     predicted: store.sleepPrediction?.state, nightWindow: store.nightWindow),
                 openRunningSleep: { open(.sleep) },
-                openRunningBreastfeed: { open(.breastfeed) },
+                openRunningBreastfeed: { open(.feed) },
                 openEvent: { id in editing = store.event(id: id).flatMap(EventDraft.init) },
                 deleteEvent: { confirmingDelete = $0 }
             )

@@ -202,7 +202,7 @@ struct LocalDomainQueryTests {
             ))
         try store.context.save()
 
-        #expect(try store.breastRecommendation(babyId: babyId) == .right)
+        #expect(try store.breastRecommendation(babyId: babyId)?.side == .right)
     }
 
     @Test func aDaysEventsStartWithItsBedtimeAreWholeAndExcludeWeights() throws {

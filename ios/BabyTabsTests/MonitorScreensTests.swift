@@ -73,6 +73,19 @@ final class MonitorScreensTests {
         return host
     }
 
+    @Observable final class Step { var value = RoomStep.room }
+
+    @discardableResult
+    private func showRoom(_ store: TodayStore, _ step: RoomStep) throws -> Step {
+        let current = Step()
+        current.value = step
+        try show(
+            RoomSheet(
+                store: store, format: en, now: .now, step: Binding(get: { current.value }, set: { current.value = $0 }),
+                openMonitor: {}))
+        return current
+    }
+
     private func clearScreen() {
         window?.rootViewController = UIViewController()
         window?.isHidden = true
@@ -186,12 +199,28 @@ final class MonitorScreensTests {
         link.receive(.heartbeat)
         #expect(!link.sent.contains(.levels(true)))
         let store = TodayStore(session: session)
-        try show(MonitorSheet(store: store, format: en, now: .now))
+        try showRoom(store, .monitor)
         await eventually("the sheet asks for levels") { parent.showsLevels }
         #expect(link.sent.last == .levels(true))
         clearScreen()
         await eventually("closing it ends that") { !parent.showsLevels }
         #expect(link.sent.last == .levels(false) && monitor.parent === parent, "the session carries on")
+    }
+
+    /// SWF-175 AC22: iOS asks about the local network when the search starts, not when Room opens.
+    @Test func onlyListenSearchesTheNetwork() async throws {
+        let store = TodayStore(session: session)
+        await store.start()
+        let step = try showRoom(store, .room)
+        for _ in 0..<20 { await Task.yield() }
+        #expect(network.browsers.isEmpty && monitor.isIdle, "Room searched")
+        step.value = .leave
+        for _ in 0..<20 { await Task.yield() }
+        #expect(network.browsers.isEmpty && monitor.isIdle, "the start screen searched")
+        step.value = .monitor
+        await eventually("Listen searches") { self.network.browsers.count == 1 && self.monitor.finder != nil }
+        clearScreen()
+        await eventually("closing it ends the search") { self.monitor.isIdle }
     }
 
     /// AC6: from the tap, through Today, to the sheet.
@@ -263,17 +292,17 @@ final class MonitorScreensTests {
 
     // MARK: The monitor behind the sheet
 
-    @Test func closingTheSheetEndsOnlySearchesAndEndedSessions() throws {
+    @Test func closingAScreenEndsOnlySearchesAndEndedSessions() throws {
         monitor.startSearching()
-        monitor.sheetClosed()
+        monitor.screenClosed()
         #expect(monitor.isIdle)
         let (parent, link) = try startParent()
         link.receive(.heartbeat)
-        monitor.sheetClosed()
+        monitor.screenClosed()
         #expect(monitor.parent === parent && parent.state == .quiet)
         link.receive(.stopped)
         #expect(monitor.parent === parent, "kept to say why")
-        monitor.sheetClosed()
+        monitor.screenClosed()
         #expect(monitor.isIdle)
     }
 

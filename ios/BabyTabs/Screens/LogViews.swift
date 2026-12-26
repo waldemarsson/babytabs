@@ -61,36 +61,14 @@ struct SavedConfirmationView: View {
     }
 }
 
-/// A sheet's title row: the kind's icon in its tinted circle, the title and a subtitle.
+/// A sheet's title row: an icon in its tinted circle, the title and a subtitle.
 struct SheetHeader: View {
     @Environment(\.palette) private var palette
     let image: Image
-    /// The kind's palette color when nil.
-    private let customTint: Color?
-    private let kind: EventKind?
+    let tint: Color
     let title: LocalizedStringKey
     var subtitle: Text?
     var subtitleId: String?
-
-    init(kind: EventKind, title: LocalizedStringKey, subtitle: Text? = nil, subtitleId: String? = nil) {
-        self.image = kind.image
-        self.kind = kind
-        self.customTint = nil
-        self.title = title
-        self.subtitle = subtitle
-        self.subtitleId = subtitleId
-    }
-
-    init(image: Image, tint: Color, title: LocalizedStringKey, subtitle: Text? = nil, subtitleId: String? = nil) {
-        self.image = image
-        self.kind = nil
-        self.customTint = tint
-        self.title = title
-        self.subtitle = subtitle
-        self.subtitleId = subtitleId
-    }
-
-    private var tint: Color { customTint ?? kind.map { palette.tint($0) } ?? palette.sage }
 
     var body: some View {
         HStack(spacing: 12) {
@@ -111,6 +89,29 @@ struct SheetHeader: View {
             }
             Spacer(minLength: 0)
         }
+    }
+}
+
+/// The title of a sheet over Today, in words only: "Freja is asleep" over what is going on.
+struct SheetTitle: View {
+    @Environment(\.palette) private var palette
+    let title: Text
+    var subtitle: Text?
+    var subtitleId = ""
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 2) {
+            title
+                .font(Theme.Fonts.hero)
+                .foregroundStyle(palette.textPrimary)
+                .accessibilityAddTraits(.isHeader)
+            subtitle?
+                .font(Theme.Fonts.secondary)
+                .foregroundStyle(palette.textSecondary)
+                .accessibilityIdentifier(subtitleId)
+        }
+        .fixedSize(horizontal: false, vertical: true)
+        .frame(maxWidth: .infinity, alignment: .leading)
     }
 }
 
@@ -156,14 +157,14 @@ private struct FittedSheet: ViewModifier {
 
 // MARK: Sleep
 
-/// The running sleep's drawer, from the bar, the filled Sleep card and the LIVE row: elapsed time,
-/// the start-time editor, Sounds (SWF-74), the baby monitor (SWF-156) and Stop.
+/// The running sleep's drawer, from the bar, the filled Sleep card and the LIVE row: how long and until
+/// when, the start time, Night sleep, a note, Sounds (SWF-74), the baby monitor (SWF-156) and Stop.
 struct RunningSleepView: View {
     @Environment(\.palette) private var palette
     let store: TodayStore
     let format: TodayFormat
-    /// Swaps this drawer for the Sounds sheet: one sheet at a time.
-    let openSounds: () -> Void
+    /// Swaps this drawer for Room: one sheet at a time.
+    let openRoom: () -> Void
     /// The same for the baby monitor.
     let openMonitor: () -> Void
 
@@ -174,11 +175,11 @@ struct RunningSleepView: View {
     @Environment(\.scenePhase) private var scenePhase
 
     init(
-        store: TodayStore, format: TodayFormat, openSounds: @escaping () -> Void, openMonitor: @escaping () -> Void
+        store: TodayStore, format: TodayFormat, openRoom: @escaping () -> Void, openMonitor: @escaping () -> Void
     ) {
         self.store = store
         self.format = format
-        self.openSounds = openSounds
+        self.openRoom = openRoom
         self.openMonitor = openMonitor
         _model = State(initialValue: RunningSleepModel(store: store))
     }
@@ -230,23 +231,16 @@ struct RunningSleepView: View {
 
     private func running(_ startedAt: Date) -> some View {
         VStack(spacing: 14) {
-            SheetHeader(
-                image: EventKind.sleep.image, tint: palette.tint(.sleep),
-                title: "\(store.selectedBaby?.name ?? "") is sleeping",
-                subtitle: Text(verbatim: format.sleepingSubtitle(startedAt, now: now)),
-                subtitleId: "sleepStartedAgo"
-            )
-            Text(verbatim: format.elapsedSince(startedAt, now: now))
-                .font(Theme.Fonts.timer)
-                .monospacedDigit()
-                .foregroundStyle(palette.tint(.sleep))
-                .frame(maxWidth: .infinity)
-                .accessibilityHidden(true)
+            SheetTitle(
+                title: Text("\(store.selectedBaby?.name ?? "") is asleep"),
+                subtitle: Text(
+                    verbatim: format.sleepingSubtitle(startedAt, prediction: store.sleepPrediction, now: now)),
+                subtitleId: "sleepStartedAgo")
             if model.editingStart == nil {
                 VStack(spacing: 0) {
                     startRow(startedAt)
                     Divider().overlay(palette.divider)
-                    noteRow
+                    earlierRow
                     Divider().overlay(palette.divider)
                     NightSleepToggle(
                         isOn: Binding(
@@ -255,6 +249,8 @@ struct RunningSleepView: View {
                     .disabled(model.pending)
                     .padding(.horizontal, 12)
                     .padding(.vertical, 8)
+                    Divider().overlay(palette.divider)
+                    noteRow
                 }
                 .background(palette.surface, in: .rect(cornerRadius: Theme.Radius.card))
             } else {
@@ -262,7 +258,7 @@ struct RunningSleepView: View {
             }
             ErrorText(error: model.error)
             if model.editingStart == nil {
-                SoundsRow(player: store.session.noise, format: format, open: openSounds)
+                SoundsRow(player: store.session.noise, format: format, open: openRoom)
                 MonitorRow(monitor: store.session.monitor, format: format, open: openMonitor)
             }
             Button {
@@ -277,16 +273,39 @@ struct RunningSleepView: View {
         }
     }
 
-    /// `Started 14:12`, the -5/-10/-15 min chips (each saves at once) and the wheel editor.
+    /// "Started 14:12"; a tap opens the wheel editor.
     private func startRow(_ startedAt: Date) -> some View {
+        Button {
+            model.openEditor()
+        } label: {
+            HStack {
+                Text("Started")
+                Spacer(minLength: 8)
+                Text(verbatim: TodayFormat.clockTime(startedAt)).fontWeight(.bold).monospacedDigit()
+            }
+            .font(Theme.Fonts.secondary)
+            .foregroundStyle(palette.textPrimary)
+            .padding(.horizontal, 12)
+            .padding(.vertical, 14)
+            .contentShape(.rect)
+        }
+        .buttonStyle(.plain)
+        .disabled(model.pending)
+        .accessibilityElement(children: .combine)
+        .accessibilityHint(Text("Change start time"))
+        .accessibilityIdentifier("sleepStartedAt")
+    }
+
+    /// Each choice moves the start back and saves at once.
+    private var earlierRow: some View {
         ViewThatFits(in: .horizontal) {
             HStack(spacing: 8) {
-                startedLabel(startedAt)
+                earlierLabel
                 Spacer(minLength: 4)
                 chips
             }
             VStack(alignment: .leading, spacing: 8) {
-                startedLabel(startedAt)
+                earlierLabel
                 chips
             }
             .frame(maxWidth: .infinity, alignment: .leading)
@@ -295,16 +314,8 @@ struct RunningSleepView: View {
         .padding(.vertical, 10)
     }
 
-    private func startedLabel(_ startedAt: Date) -> some View {
-        VStack(alignment: .leading, spacing: 1) {
-            Text("Started").font(Theme.Fonts.caption).foregroundStyle(palette.textSecondary)
-            Text(verbatim: TodayFormat.clockTime(startedAt))
-                .font(Theme.Fonts.secondary.weight(.semibold))
-                .monospacedDigit()
-                .foregroundStyle(palette.textPrimary)
-        }
-        .accessibilityElement(children: .combine)
-        .accessibilityIdentifier("sleepStartedAt")
+    private var earlierLabel: some View {
+        Text("Earlier by").font(Theme.Fonts.secondary).foregroundStyle(palette.textSecondary)
     }
 
     private var chips: some View {
@@ -314,52 +325,36 @@ struct RunningSleepView: View {
                     chipTaps += 1
                     Task { await model.backdate(minutes: minutes) }
                 } label: {
-                    Text(verbatim: "-\(minutes)m")
-                        .font(Theme.Fonts.rowTime.weight(.semibold))
+                    Text("\(minutes) min")
+                        .font(Theme.Fonts.tileValue)
                         .monospacedDigit()
-                        .foregroundStyle(palette.tint(.sleep))
-                        .padding(.horizontal, 11)
-                        .padding(.vertical, 7)
-                        .background(palette.tint(.sleep).opacity(0.14), in: .capsule)
+                        .foregroundStyle(palette.textPrimary)
+                        .lineLimit(1)
+                        .padding(.horizontal, 12)
+                        .padding(.vertical, 8)
+                        .background(palette.surfaceNested, in: .capsule)
+                        .contentShape(.capsule)
                 }
                 .buttonStyle(.plain)
                 .disabled(model.pending)
                 .accessibilityLabel(Text("Started \(minutes) minutes earlier"))
                 .accessibilityIdentifier("backdate-\(minutes)")
             }
-            Button {
-                model.openEditor()
-            } label: {
-                Image(systemName: "clock")
-                    .font(Theme.Fonts.row)
-                    .foregroundStyle(palette.textSecondary)
-                    .frame(width: 32, height: 30)
-                    .contentShape(.rect)
-            }
-            .buttonStyle(.plain)
-            .disabled(model.pending)
-            .accessibilityLabel(Text("Change start time"))
-            .accessibilityIdentifier("changeStartButton")
         }
     }
 
     /// Saved on submit, and before Stop.
     private var noteRow: some View {
-        HStack(spacing: 10) {
-            Image(systemName: "note.text")
-                .font(Theme.Fonts.row)
-                .foregroundStyle(palette.textSecondary)
-                .frame(width: 22)
-                .accessibilityHidden(true)
+        HStack(alignment: .firstTextBaseline, spacing: 16) {
+            Text("Note").foregroundStyle(palette.textPrimary).accessibilityHidden(true)
             TextField(
-                text: $model.note, prompt: Text("Add a note").foregroundStyle(palette.textTertiary),
-                axis: .vertical
+                text: $model.note, prompt: Text("Add").foregroundStyle(palette.textSecondary), axis: .vertical
             ) {
                 Text("Note")
             }
             .lineLimit(1...3)
+            .multilineTextAlignment(.trailing)
             .submitLabel(.done)
-            .font(Theme.Fonts.secondary)
             .foregroundStyle(palette.textPrimary)
             // A vertical field takes Return as a newline: treat it as submit.
             .onChange(of: model.note) { _, text in
@@ -369,8 +364,9 @@ struct RunningSleepView: View {
             }
             .accessibilityIdentifier("runningSleepNoteField")
         }
+        .font(Theme.Fonts.secondary)
         .padding(.horizontal, 12)
-        .padding(.vertical, 12)
+        .padding(.vertical, 14)
     }
 
     private var startEditor: some View {
@@ -484,7 +480,7 @@ struct PastSleepView: View {
     }
 }
 
-/// The Time row of the bottle and diaper sheets: "Now, 12:00" until a time is picked on the wheel it
+/// The Time row of the Feed and Diaper sheets: "Now, 12:00" until a time is picked on the wheel it
 /// opens. Left alone, the event gets the moment of saving.
 private struct LogTimeRow: View {
     @Environment(\.palette) private var palette
@@ -499,6 +495,7 @@ private struct LogTimeRow: View {
         TimelineView(.everyMinute) { _ in
             let now = AppClock.now()
             VStack(spacing: 0) {
+                Divider().overlay(palette.divider)
                 Button {
                     open.toggle()
                 } label: {
@@ -510,7 +507,6 @@ private struct LogTimeRow: View {
                             .foregroundStyle(picked == nil ? palette.textSecondary : tint)
                     }
                     .font(Theme.Fonts.secondary)
-                    .padding(.horizontal, 16)
                     .padding(.vertical, 14)
                     .contentShape(.rect)
                 }
@@ -531,131 +527,66 @@ private struct LogTimeRow: View {
                     .accessibilityIdentifier("logTimePicker")
                 }
             }
-            .background(palette.surface, in: .rect(cornerRadius: Theme.Radius.card))
         }
     }
 }
 
 // MARK: Feed
 
-/// The feed sheet: the breastfeed start buttons (and, from the Feed card, a Bottle row), then the
-/// running session in the same sheet once one starts or already runs (PWA `log/feed/+page.svelte`).
+/// The feed sheet: breast and bottle, then the running session in the same sheet once one starts or already
+/// runs (PWA `log/feed/+page.svelte`). A running feed can still log a bottle.
 struct FeedSheet: View {
     let store: TodayStore
     let format: TodayFormat
-    /// From the Feed card: a Bottle row switches the sheet to the bottle form. The bar has its own
-    /// Bottle button.
-    let offersBottle: Bool
 
     private enum Step { case start, running, bottle }
 
     @State private var step: Step
 
-    init(store: TodayStore, format: TodayFormat, offersBottle: Bool) {
+    init(store: TodayStore, format: TodayFormat) {
         self.store = store
         self.format = format
-        self.offersBottle = offersBottle
         let running = if case .loaded(let model) = store.content { model.activeBreastfeed != nil } else { false }
         _step = State(initialValue: running ? .running : .start)
     }
 
     var body: some View {
         switch step {
-        case .start:
-            BreastStartView(
-                store: store, format: format, offersBottle: offersBottle,
-                openRunning: { step = .running }, openBottle: { step = .bottle })
+        case .start: LogFeedView(store: store, format: format, openRunning: { step = .running })
         case .running:
-            BreastfeedView(store: store, format: format)
-        case .bottle:
-            BottleView(store: store, format: format)
+            BreastfeedView(
+                store: store, format: format,
+                logBottle: TodayRules.tracks(store.preferences, .feed) ? { step = .bottle } : nil)
+        case .bottle: LogFeedView(store: store, format: format, openRunning: nil)
         }
     }
 }
 
-private struct BreastStartView: View {
+/// What can be logged, a titled group each: breast, and a bottle that a tap on its amount saves.
+private struct LogFeedView: View {
     @Environment(\.palette) private var palette
     let store: TodayStore
     let format: TodayFormat
-    let offersBottle: Bool
-    let openRunning: () -> Void
-    let openBottle: () -> Void
+    /// Shows a breastfeed that runs; `nil` leaves the breast out, while one already does.
+    let openRunning: (() -> Void)?
 
-    @State private var model: BreastStartModel
-
-    init(
-        store: TodayStore, format: TodayFormat, offersBottle: Bool, openRunning: @escaping () -> Void,
-        openBottle: @escaping () -> Void
-    ) {
-        self.store = store
-        self.format = format
-        self.offersBottle = offersBottle
-        self.openRunning = openRunning
-        self.openBottle = openBottle
-        _model = State(initialValue: BreastStartModel(store: store))
-    }
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 14) {
-            SheetHeader(kind: .breastfeed, title: "Log feed", subtitle: Text("\(store.selectedBaby?.name ?? "") · now"))
-            if model.loaded {
-                BreastStartButtons(model: model, format: format)
-            } else {
-                ProgressView().tint(palette.tint(.breastfeed)).frame(maxWidth: .infinity).padding(.vertical, 24)
-            }
-            ErrorText(error: model.error)
-            if offersBottle {
-                Button(action: openBottle) {
-                    HStack(spacing: 12) {
-                        EventKind.bottle.image
-                            .font(.system(size: 18, weight: .semibold))
-                            .foregroundStyle(palette.tint(.bottle))
-                            .frame(width: 36, height: 36)
-                            .background(palette.badge(.bottle), in: .circle)
-                        VStack(alignment: .leading, spacing: 1) {
-                            Text("Bottle")
-                                .font(Theme.Fonts.cardTitle)
-                                .foregroundStyle(palette.textPrimary)
-                            Text("Log an amount in ml")
-                                .font(Theme.Fonts.secondary)
-                                .foregroundStyle(palette.textSecondary)
-                        }
-                        Spacer(minLength: 0)
-                        Image(systemName: "chevron.right").foregroundStyle(palette.textSecondary)
-                    }
-                    .padding(14)
-                    .background(palette.surface, in: .rect(cornerRadius: Theme.Radius.card))
-                    .contentShape(.rect)
-                }
-                .buttonStyle(.plain)
-                .accessibilityIdentifier("bottleOption")
-            }
-        }
-        .task { await model.load() }
-        .onChange(of: model.opensRunning) { _, opens in
-            if opens { openRunning() }
-        }
-    }
-}
-
-struct BottleView: View {
-    @Environment(\.palette) private var palette
-    let store: TodayStore
-    let format: TodayFormat
-
-    @State private var preset: Int?
+    @State private var model: LogFeedModel
+    /// When the bottle was given; `nil` = now.
+    @State private var time: Date?
     @State private var customOpen = false
     @State private var customText = ""
-    /// `nil` = Now.
-    @State private var time: Date?
-    @State private var save = SaveModel<Int>()
     @FocusState private var customFocused: Bool
     @Environment(\.dismiss) private var dismiss
 
-    private var amount: Int? { BottleRules.amount(preset: preset, customOpen: customOpen, customText: customText) }
+    init(store: TodayStore, format: TodayFormat, openRunning: (() -> Void)?) {
+        self.store = store
+        self.format = format
+        self.openRunning = openRunning
+        _model = State(initialValue: LogFeedModel(store: store))
+    }
 
     var body: some View {
-        if let saved = save.saved {
+        if let saved = model.savedAmount {
             SavedConfirmationView(
                 title: Text("Bottle logged"), subtitle: format.savedBottle(saved, at: time, now: AppClock.now()),
                 tint: palette.tint(.bottle), backToToday: { dismiss() })
@@ -665,70 +596,97 @@ struct BottleView: View {
     }
 
     private var form: some View {
-        VStack(spacing: 14) {
-            SheetHeader(kind: .bottle, title: "Log bottle", subtitle: Text(verbatim: store.selectedBaby?.name ?? ""))
-            BottlePresets(selected: customOpen ? nil : preset) {
-                preset = $0
-                customOpen = false
-                customText = ""
+        VStack(alignment: .leading, spacing: 18) {
+            SheetTitle(
+                title: Text(openRunning == nil ? "Log bottle" : "Log feed"),
+                subtitle: Text(verbatim: store.selectedBaby?.name ?? ""))
+            if let openRunning {
+                group(time == nil ? "Breast" : "Breast, starts now") {
+                    BreastStartButtons(model: model, format: format)
+                }
+                .task { await model.load() }
+                .onChange(of: model.opensRunning) { _, opens in
+                    if opens { openRunning() }
+                }
             }
-            .disabled(save.pending)
-            if customOpen {
+            group("Bottle, tap to save") {
+                BottlePresets(selected: customOpen ? nil : model.savingAmount, select: log)
+                otherAmount
+            }
+            .disabled(model.isBusy)
+            LogTimeRow(
+                picked: $time, birthDate: store.selectedBaby?.birthDate ?? "", format: format,
+                tint: palette.tint(.bottle)
+            )
+            .disabled(model.isBusy)
+            ErrorText(error: model.error)
+        }
+        .sensoryFeedback(trigger: model.error) { _, error in error == nil ? nil : .error }
+    }
+
+    private func group(_ title: LocalizedStringKey, @ViewBuilder content: () -> some View) -> some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text(title)
+                .font(Theme.Fonts.tileValue)
+                .foregroundStyle(palette.textSecondary)
+                .accessibilityAddTraits(.isHeader)
+            content()
+        }
+    }
+
+    @ViewBuilder
+    private var otherAmount: some View {
+        if customOpen {
+            let amount = BottleRules.amount(preset: nil, customOpen: true, customText: customText)
+            HStack(spacing: 8) {
                 TextField(text: $customText, prompt: Text("Amount (ml)").foregroundStyle(palette.textTertiary)) {
                     Text("Amount (ml)")
                 }
                 .keyboardType(.numberPad)
                 .focused($customFocused)
-                .disabled(save.pending)
                 .onChange(of: customText) { _, text in
                     let clean = BottleRules.sanitize(text)
                     if clean != text { customText = clean }
                 }
                 .fieldBackground()
                 .accessibilityIdentifier("customAmountField")
-            } else {
-                Button("Other amount") {
-                    customOpen = true
-                    preset = nil
-                    customFocused = true
+                Button {
+                    if let amount { log(amount) }
+                } label: {
+                    PendingLabel(title: "Save", pending: model.savingAmount != nil, tint: palette.bg)
+                        .font(Theme.Fonts.button)
+                        .foregroundStyle(palette.bg)
+                        .padding(.horizontal, 28)
+                        .padding(.vertical, 14)
+                        .background(palette.tint(.bottle), in: .rect(cornerRadius: Theme.Radius.card))
+                        .opacity(amount == nil ? 0.5 : 1)
+                        .contentShape(.rect)
                 }
-                .buttonStyle(TextActionStyle(tint: palette.tint(.bottle)))
-                .disabled(save.pending)
-                .accessibilityIdentifier("customAmountButton")
+                .buttonStyle(.plain)
+                .disabled(amount == nil)
+                .accessibilityIdentifier("saveButton")
             }
-            LogTimeRow(
-                picked: $time, birthDate: store.selectedBaby?.birthDate ?? "", format: format,
-                tint: palette.tint(.bottle)
-            )
-            .disabled(save.pending)
-            ErrorText(error: save.error)
-            Button {
-                guard let amount else { return }
-                Task {
-                    await save.save(store) { session, baby throws(FlowError) in
-                        _ = try await session.logBottle(babyId: baby, amountMl: amount, at: time)
-                        return amount
-                    }
-                }
-            } label: {
-                PendingLabel(title: "Save", pending: save.pending, tint: palette.bg)
+        } else {
+            OtherAmountButton {
+                customOpen = true
+                customFocused = true
             }
-            .buttonStyle(PrimaryButtonStyle(tint: palette.tint(.bottle)))
-            .disabled(amount == nil || save.pending)
-            .accessibilityIdentifier("saveButton")
         }
+    }
+
+    private func log(_ amount: Int) {
+        Task { await model.logBottle(amount, at: time) }
     }
 }
 
 // MARK: Diaper
 
-/// One tap on an option saves it, with the note when its field is open.
+/// One tap on an option saves it, with the picked time and the note.
 struct DiaperView: View {
     @Environment(\.palette) private var palette
     let store: TodayStore
     let format: TodayFormat
 
-    @State private var noteOpen = false
     @State private var note = ""
     /// `nil` = Now.
     @State private var time: Date?
@@ -747,75 +705,37 @@ struct DiaperView: View {
     }
 
     private var form: some View {
-        VStack(spacing: 14) {
-            SheetHeader(kind: .diaper, title: "Log diaper", subtitle: Text(verbatim: store.selectedBaby?.name ?? ""))
-            LazyVGrid(
-                columns: [GridItem(.flexible(), spacing: 8), GridItem(.flexible(), spacing: 8), GridItem(.flexible())],
-                spacing: 8
-            ) {
-                ForEach(DiaperOption.all, id: \.self) { option in
-                    Button {
-                        log(option)
-                    } label: {
-                        tile(option)
-                    }
-                    .buttonStyle(.plain)
-                    .disabled(save.pending)
-                    .accessibilityIdentifier("diaper-\(option.type.rawValue)-\(option.size?.rawValue ?? "none")")
-                }
+        VStack(spacing: 18) {
+            SheetTitle(
+                title: Text("Log diaper, tap to save"), subtitle: Text(verbatim: store.selectedBaby?.name ?? ""))
+            DiaperOptions(selected: saving, format: format, select: log)
+            VStack(spacing: 0) {
+                LogTimeRow(
+                    picked: $time, birthDate: store.selectedBaby?.birthDate ?? "", format: format,
+                    tint: palette.tint(.diaper))
+                Divider().overlay(palette.divider)
+                NoteRow(note: $note, identifier: "noteField")
+                    .font(Theme.Fonts.secondary)
+                    .foregroundStyle(palette.textPrimary)
+                    .padding(.vertical, 14)
             }
-            LogTimeRow(
-                picked: $time, birthDate: store.selectedBaby?.birthDate ?? "", format: format,
-                tint: palette.tint(.diaper)
-            )
-            .disabled(save.pending)
             ErrorText(error: save.error)
-            if noteOpen {
-                TextField(text: $note, prompt: Text("Note").foregroundStyle(palette.textTertiary)) { Text("Note") }
-                    .disabled(save.pending)
-                    .fieldBackground()
-                    .accessibilityIdentifier("noteField")
-            } else {
-                Button("Add note") { noteOpen = true }
-                    .buttonStyle(TextActionStyle(tint: palette.tint(.diaper)))
-                    .accessibilityIdentifier("addNoteButton")
-            }
         }
+        .disabled(save.pending)
+        .sensoryFeedback(trigger: save.error) { _, error in error == nil ? nil : .error }
     }
 
     private func log(_ option: DiaperOption) {
-        let notes = DiaperRules.note(note, open: noteOpen)
-        saving = option
+        let notes = DiaperRules.note(note)
         Task {
+            guard !save.pending, save.saved == nil else { return }
+            saving = option
             await save.save(store) { session, baby throws(FlowError) in
                 _ = try await session.logDiaper(babyId: baby, option, notes: notes, at: time)
                 return option
             }
             saving = nil
         }
-    }
-
-    private func tile(_ option: DiaperOption) -> some View {
-        VStack(spacing: 8) {
-            Group {
-                if saving == option {
-                    ProgressView().tint(palette.tint(.diaper))
-                } else {
-                    DiaperGlyph(type: option.type)
-                }
-            }
-            .frame(width: 24, height: 24)
-            Text(verbatim: format.diaperType(option.type, size: option.size))
-                .font(Theme.Fonts.secondary.weight(.semibold))
-                .foregroundStyle(palette.textPrimary)
-                .lineLimit(1)
-                .minimumScaleFactor(0.8)
-        }
-        .frame(maxWidth: .infinity)
-        .padding(.vertical, 14)
-        .background(palette.surface, in: .rect(cornerRadius: Theme.Radius.card))
-        .opacity(save.pending ? 0.6 : 1)
-        .contentShape(.rect)
     }
 }
 

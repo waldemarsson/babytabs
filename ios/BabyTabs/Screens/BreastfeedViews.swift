@@ -3,79 +3,86 @@ import SwiftUI
 
 // The breastfeed flow (PWA `BreastStartButtons.svelte`, `routes/log/feed/breastfeed/+page.svelte`).
 
-/// The suggestion banner and the two start buttons on Feed: the suggested side first, filled.
+/// The two start buttons on Feed: the suggested side first, filled, with the reason. They keep their place
+/// and height while the suggestion loads.
 struct BreastStartButtons: View {
     @Environment(\.palette) private var palette
-    let model: BreastStartModel
+    let model: LogFeedModel
     let format: TodayFormat
 
     var body: some View {
-        VStack(spacing: 10) {
-            if model.showsSuggestion {
-                let side = Text(verbatim: format.sideLabel(model.suggested))
-                    .font(Theme.Fonts.secondary.weight(.heavy))
-                    .foregroundStyle(palette.textPrimary)
-                Text("Suggested start: \(side)")
-                    .font(Theme.Fonts.secondary)
-                    .foregroundStyle(palette.textSecondary)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .padding(.horizontal, 14)
-                    .padding(.vertical, 10)
-                    .background(palette.badge(.breastfeed), in: .rect(cornerRadius: Theme.Radius.card))
-                    .accessibilityIdentifier("suggestionBanner")
-            }
-            HStack(spacing: 10) { startButtons }
+        if model.loaded {
+            startButtons
+        } else {
+            startButtons.hidden().overlay { ProgressView().tint(palette.tint(.breastfeed)) }
         }
     }
 
     private var startButtons: some View {
-        ForEach(Array(model.order.enumerated()), id: \.element) { index, side in
-            let primary = index == 0
-            Button {
-                Task { await model.start(side) }
-            } label: {
-                Text(verbatim: format.startSide(side))
-                    .font(primary ? Theme.Fonts.cardTitle.weight(.heavy) : Theme.Fonts.cardTitle)
-                    .foregroundStyle(primary ? palette.bg : palette.textPrimary)
-                    .opacity(model.starting == side ? 0 : 1)
-                    .overlay {
-                        if model.starting == side {
-                            ProgressView().tint(primary ? palette.bg : palette.textPrimary)
-                        }
-                    }
-                    .frame(maxWidth: .infinity)
-                    .padding(16)
-                    .background(
-                        primary ? palette.tint(.breastfeed) : palette.surface,
-                        in: .rect(cornerRadius: Theme.Radius.card)
-                    )
-                    .contentShape(.rect)
+        HStack(spacing: 8) {
+            ForEach(Array(model.order.enumerated()), id: \.element) { index, side in
+                startButton(side, primary: index == 0)
             }
-            .buttonStyle(.plain)
-            .disabled(model.starting != nil || model.opensRunning)
-            .opacity(model.starting != nil || model.opensRunning ? 0.5 : 1)
-            .accessibilityIdentifier(side == .left ? "startLeftButton" : "startRightButton")
         }
+        .disabled(model.isBusy)
+        .opacity(model.isBusy ? 0.5 : 1)
+    }
+
+    private func startButton(_ side: BreastSide, primary: Bool) -> some View {
+        Button {
+            Task { await model.start(side) }
+        } label: {
+            ZStack {
+                // The height with a reason, whether there is one or not.
+                label(side, reason: " ").hidden()
+                label(side, reason: primary ? model.suggestion.map(format.suggestionReason) : nil)
+                    .opacity(model.starting == side ? 0 : 1)
+            }
+            .foregroundStyle(primary ? palette.bg : palette.textPrimary)
+            .overlay {
+                if model.starting == side { ProgressView().tint(primary ? palette.bg : palette.textPrimary) }
+            }
+            .frame(maxWidth: .infinity)
+            .padding(.horizontal, 8)
+            .padding(.vertical, 12)
+            .background(
+                primary ? palette.tint(.breastfeed) : palette.surface, in: .rect(cornerRadius: Theme.Radius.card)
+            )
+            .contentShape(.rect)
+        }
+        .buttonStyle(.plain)
+        .accessibilityIdentifier(side == .left ? "startLeftButton" : "startRightButton")
+    }
+
+    private func label(_ side: BreastSide, reason: String?) -> some View {
+        VStack(spacing: 1) {
+            Text(verbatim: format.startSide(side)).font(Theme.Fonts.cardTitle)
+            if let reason { Text(verbatim: reason).font(Theme.Fonts.caption) }
+        }
+        .lineLimit(1)
+        .minimumScaleFactor(0.7)
     }
 }
 
-/// The running session's drawer, from a start in the feed sheet, the bar, the filled Feed card and
-/// the LIVE row: a tile per side (the feeding one with its timer; tap the other to switch), then
-/// Pause/Resume and Finish.
+/// The running session's drawer, from a start in the feed sheet, the bar and the LIVE row: a tile per side
+/// (the feeding one with its timer; tap the other to switch), Pause/Resume and Finish, and a bottle.
 /// Closing it leaves the session running.
 struct BreastfeedView: View {
     @Environment(\.palette) private var palette
     let store: TodayStore
     let format: TodayFormat
+    /// Swaps to the bottle; `nil` when feeds aren't tracked.
+    let logBottle: (() -> Void)?
 
     @State private var model: BreastfeedModel
     @State private var now = Date()
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.dismiss) private var dismiss
 
-    init(store: TodayStore, format: TodayFormat) {
+    init(store: TodayStore, format: TodayFormat, logBottle: (() -> Void)?) {
         self.store = store
         self.format = format
+        self.logBottle = logBottle
         _model = State(initialValue: BreastfeedModel(store: store))
     }
 
@@ -130,9 +137,10 @@ struct BreastfeedView: View {
     private func running(_ session: BreastSession) -> some View {
         let totals = BreastfeedRules.totals(session, now: now)
         return VStack(spacing: 14) {
-            SheetHeader(
-                kind: .breastfeed, title: "Breastfeeding",
-                subtitle: Text(verbatim: format.breastfeedTotal(minutes: totals.total))
+            SheetTitle(
+                title: Text("Breastfeeding"),
+                subtitle: Text(
+                    verbatim: format.breastfeedTotal(minutes: totals.total, startedAt: session.startedAt))
             )
             .accessibilityElement(children: .combine)
             .accessibilityIdentifier("breastfeedHeader")
@@ -153,6 +161,12 @@ struct BreastfeedView: View {
                     }
                 }
                 actionButton("Finish", action: .finish, id: "finishButton", prominent: true) { await model.finish() }
+            }
+            if let logBottle {
+                Button("Log bottle", action: logBottle)
+                    .buttonStyle(TextActionStyle(tint: palette.textSecondary))
+                    .disabled(model.pending != nil)
+                    .accessibilityIdentifier("logBottleButton")
             }
         }
     }

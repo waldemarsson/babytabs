@@ -178,7 +178,7 @@ struct StorePerformanceTests {
         let endDate = AppTimeZone.appDateString(at: ImportedHousehold.now)
 
         let recommend = try await median("breastRecommendation") { _ = try store.breastRecommendation(babyId: babyId) }
-        #expect(try store.breastRecommendation(babyId: babyId) == .right)
+        #expect(try store.breastRecommendation(babyId: babyId)?.side == .right)
         #expect(recommend < .milliseconds(30), "took \(recommend)")
 
         // Breastfeeding history is mostly decoding each feed's JSON payload, so these only catch a

@@ -65,10 +65,11 @@ public struct ActiveBreastfeed: Equatable, Sendable {
     /// Closed segments only, as the server banks them.
     public var leftMinutes = 0
     public var rightMinutes = 0
+    public var startedAt: Date?
 
     public init(
         eventId: String? = nil, currentSide: BreastSide, currentSideStartedAt: Date? = nil, isPaused: Bool,
-        leftMinutes: Int = 0, rightMinutes: Int = 0
+        leftMinutes: Int = 0, rightMinutes: Int = 0, startedAt: Date? = nil
     ) {
         self.eventId = eventId
         self.currentSide = currentSide
@@ -76,6 +77,7 @@ public struct ActiveBreastfeed: Equatable, Sendable {
         self.isPaused = isPaused
         self.leftMinutes = leftMinutes
         self.rightMinutes = rightMinutes
+        self.startedAt = startedAt
     }
 }
 
@@ -175,14 +177,9 @@ public struct DailyTotals: Equatable, Sendable {
     public func wakings(awake: Bool) -> Int { max(0, sleepCount - napCount - 1) + (awake ? 1 : 0) }
 }
 
-/// The four kinds a household can track, in the tile grid's order.
+/// The four kinds a household can track, in the bar's order.
 public enum TrackedKind: CaseIterable, Sendable {
     case sleep, feed, diaper, vitaminD
-}
-
-/// The quick-action bar's buttons, in its order.
-public enum QuickActionKind: CaseIterable, Sendable {
-    case sleep, breastfeed, bottle, diaper, vitaminD
 }
 
 public struct RunningSessions: Sendable {
@@ -312,7 +309,7 @@ public enum TodayRules {
             predicted: predicted, window: nightWindow) == .night
     }
 
-    /// The tiles to render, in order. A running session keeps its tile whatever the toggle says.
+    /// The bar's buttons and Today's rows, in order. A running session keeps its tile whatever the toggle says.
     public static func enabledTileKinds(_ preferences: HouseholdPreferences?, running: RunningSessions) -> [TrackedKind]
     {
         TrackedKind.allCases.filter { kind in
@@ -320,28 +317,13 @@ public enum TodayRules {
         }
     }
 
-    /// The bar's buttons: the tiles' rule (a running session keeps its kind), feed split into
-    /// breastfeed and bottle. Bottle has no session, so it needs feed tracked.
-    public static func quickActionKinds(_ preferences: HouseholdPreferences?, running: RunningSessions)
-        -> [QuickActionKind]
-    {
-        enabledTileKinds(preferences, running: running).flatMap { kind -> [QuickActionKind] in
-            switch kind {
-            case .sleep: [.sleep]
-            case .feed: tracks(preferences, .feed) ? [.breastfeed, .bottle] : [.breastfeed]
-            case .diaper: [.diaper]
-            case .vitaminD: [.vitaminD]
-            }
-        }
-    }
-
-    public static func quickActionMark(_ kind: QuickActionKind, running: RunningSessions, vitaminDGiven: Bool)
+    public static func quickActionMark(_ kind: TrackedKind, running: RunningSessions, vitaminDGiven: Bool)
         -> QuickActionMark
     {
         switch kind {
         case .sleep: running.sleep ? .running : .none
-        case .breastfeed: running.feed ? .running : .none
-        case .bottle, .diaper: .none
+        case .feed: running.feed ? .running : .none
+        case .diaper: .none
         case .vitaminD: vitaminDGiven ? .givenToday : .none
         }
     }
@@ -489,7 +471,8 @@ public enum TodayRules {
         guard case .breastfeed(let session) = feed, session.isActive, let side = session.currentSide else { return nil }
         return ActiveBreastfeed(
             eventId: session.eventId, currentSide: side, currentSideStartedAt: session.currentSideStartedAt,
-            isPaused: session.isPaused, leftMinutes: session.leftMinutes, rightMinutes: session.rightMinutes)
+            isPaused: session.isPaused, leftMinutes: session.leftMinutes, rightMinutes: session.rightMinutes,
+            startedAt: session.at)
     }
 
     private static func lastFeed(_ feed: FeedSummary) -> LastFeed? {

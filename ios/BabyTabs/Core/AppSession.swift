@@ -548,7 +548,7 @@ final class AppSession {
 
     // MARK: - Breastfeed
 
-    func breastRecommendation(babyId: UUID) async throws(FlowError) -> BreastSide? {
+    func breastRecommendation(babyId: UUID) async throws(FlowError) -> BreastSuggestion? {
         do {
             return try store.breastRecommendation(babyId: babyId)
         } catch {
