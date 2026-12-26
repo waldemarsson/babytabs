@@ -189,7 +189,7 @@ Xcode on both.
 The app still supports importing an archived `schemaVersion: 1` JSON backup (babies, preferences,
 sleeps, feeds, diapers, vitamin D, weights, and leap marks) via **Import backup**:
 
-- **Fresh install:** enter your name, then tap *Import backup* under *Add baby*.
+- **Fresh install:** enter your name, then tap *I have a backup to import* under *Add baby*.
 - **Already set up:** Settings → Household → *Import backup*.
 
 Pick the JSON from Files or iCloud Drive; the preview lists the babies, every count, and the date
