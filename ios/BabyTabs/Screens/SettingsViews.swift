@@ -61,6 +61,8 @@ struct SettingsHomeView: View {
                     Text(verbatim: baby.name).foregroundStyle(palette.textPrimary)
                 }
             }
+            // The list would start the line under the name, not under the circle.
+            .alignmentGuide(.listRowSeparatorLeading) { $0[.leading] }
         }
         .accessibilityIdentifier("babyCard-\(baby.name)")
     }

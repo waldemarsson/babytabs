@@ -38,7 +38,7 @@ releases, the two-iPhone QA checklist, backup import, and troubleshooting, see
   so deletions propagate cleanly across devices via CloudKit.
 - **Per-iPhone preferences.** `LocalProfileStore` keeps device-local `UserDefaults` values that are
   never synced: caregiver display name, UI language, nap prediction visibility, Ultra-Dim Night Mode
-  and schedule, reminder switches/times, *Follow device timezone*, sleep sound player settings, and
+  and schedule, reminder switches/times, *Time zone: Same as iPhone*, sleep sound player settings, and
   each baby's Sleep plan nap count and target bedtime.
 - **CloudKit sync and sharing.** Each household maps to one custom zone (`household-<uuid>`) in
   the owner's private database, or the shared database for invited caregivers. One `CKSyncEngine`
@@ -57,7 +57,7 @@ releases, the two-iPhone QA checklist, backup import, and troubleshooting, see
   `AppTimeZone.id` in `ios/Packages/BabyTabsCore/Sources/BabyTabsCore/AppTimeZone.swift` (it appears
   nowhere else in Swift). A Stockholm day can be 23, 24, or 25 hours long across DST transitions, so
   day ranges are half-open (`start <= t && t < end`) with both bounds converted independently rather
-  than adding 24 hours. Per-iPhone setting *Follow device timezone* (off by default) switches
+  than adding 24 hours. Per-iPhone setting *Time zone: Same as iPhone* (off by default) switches
   `AppTimeZone.current` to the device's zone for days, clock times, and the sleep engine. Both
   `BabyTabsCore` tests and the Xcode test plans run with `TZ=Pacific/Auckland` to catch code that
   leaks `TimeZone.current`.

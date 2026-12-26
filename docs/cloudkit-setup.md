@@ -21,7 +21,7 @@ household's record zone. There is no BabyTabs server.
   database. One `CKSyncEngine` runs per database (`CKSyncEngineTransport`); its state is saved in
   Application Support (`CloudSync/sync-state-<private|shared>.json`), so a relaunch fetches only
   what changed. A missing or corrupt state file means one full fetch; nothing local is lost.
-- **Sharing.** *Invite caregivers* (Settings → Household) creates a zone-wide share
+- **Sharing.** *Invite a caregiver* (Settings → Caregivers) creates a zone-wide share
   (`CKShare(recordZoneID:)`) once and opens Apple's share sheet (private invites, read-write). Every
   baby, event and leap mark in the zone is shared, including future ones. The share sheet also
   removes caregivers and stops sharing.
@@ -145,10 +145,10 @@ Use two iPhones signed in to **different** Apple IDs (A = owner, B = caregiver),
 iCloud Drive on and the TestFlight build installed. TestFlight builds expire after **90 days**;
 upload a fresh build before then or testers can't open the app.
 
-1. **A:** onboard, add a baby. Settings → Household shows *iCloud sync · On*.
-2. **A:** *Invite caregivers* → send the link to B (Messages). A lists B as invited.
+1. **A:** onboard, add a baby. Settings → Caregivers shows *iCloud sync · Up to date*.
+2. **A:** *Invite a caregiver* → send the link to B (Messages). A lists B as *Invited*, then *Shares this household*.
 3. **B (fresh install, no babies):** tap the link. BabyTabs opens (asking B's name first on a
-   fresh install) on A's household and baby, with no switch prompt. Settings → Household shows *Shared by* A and *Leave shared household*.
+   fresh install) on A's household and baby, with no switch prompt. Settings → Caregivers shows A as *Owner* and *Leave shared household*, and B only once.
 4. **A:** start a sleep, start a breastfeed, log a diaper. **B** shows all three on Today within
    seconds while in the foreground (otherwise on next open).
 5. **B:** stop the sleep, switch breast side, log vitamin D. **A** shows the same.
@@ -162,8 +162,8 @@ upload a fresh build before then or testers can't open the app.
 10. **Owner delete:** A → *Delete household*. The alert warns that caregivers lose access; after
     confirming, B loses the household on next sync.
 11. **Signed out:** sign out of iCloud on B. The app still logs locally, and Settings shows *Sign in
-    to iCloud to sync & share* with *Invite caregivers* disabled.
-12. **Reminders follow the other phone:** on A, Settings → *Nap heads-up* and *Vitamin D reminder*
+    to iCloud to sync & share* with *Invite a caregiver* disabled.
+12. **Reminders follow the other phone:** on A, Settings → Reminders, *Nap* and *Vitamin D*
     on (allow notifications), with B on the same household. Lock A. **B** starts a sleep: A's nap
     heads-up never fires (or its banner disappears). **B** logs vitamin D: A gets no vitamin D
     reminder today. Cancellation rides on CloudKit's silent push, which iOS may delay or drop (Low
@@ -187,10 +187,10 @@ Xcode on both.
 ## Importing a JSON backup
 
 The app still supports importing an archived `schemaVersion: 1` JSON backup (babies, preferences,
-sleeps, feeds, diapers, vitamin D, weights, and leap marks) via **Import backup**:
+sleeps, feeds, diapers, vitamin D, weights, and leap marks) via **Import a backup**:
 
 - **Fresh install:** enter your name, then tap *I have a backup to import* under *Add baby*.
-- **Already set up:** Settings → Household → *Import backup*.
+- **Already set up:** Settings → *Import a backup*.
 
 Pick the JSON from Files or iCloud Drive; the preview lists the babies, every count, and the date
 range before writing anything. Importing again is safe: records keep their UUIDs and anything

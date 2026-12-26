@@ -64,12 +64,6 @@ struct NightModeView: View {
         .allowsHitTesting(false)
         .padding(14)
         .background(Palette.ultraDim.bg, in: .rect(cornerRadius: Theme.Radius.card))
-        .overlay {
-            // On the black screen itself the picture would have no edge.
-            if palette.isDim {
-                RoundedRectangle(cornerRadius: Theme.Radius.card).strokeBorder(palette.divider)
-            }
-        }
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(
             Text(verbatim: card.columns.map { "\($0.label) \($0.value), \($0.detail)" }.joined(separator: ". "))

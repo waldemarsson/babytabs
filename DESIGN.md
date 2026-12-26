@@ -8,9 +8,9 @@ Visual direction "D" (B′ × C′) won the mockup exploration in `Mockups/` (se
 - **iOS 27.0+**: `IPHONEOS_DEPLOYMENT_TARGET = 27.0` (`BabyTabs.xcodeproj/project.pbxproj`). Uses Liquid Glass (`glassEffect`, `.buttonStyle(.glass)`).
 - **iPhone only**: `TARGETED_DEVICE_FAMILY = 1` on every target. Portrait plus both landscape orientations on iPhone (`INFOPLIST_KEY_UISupportedInterfaceOrientations_iPhone`).
 - **Dark only**: `INFOPLIST_KEY_UIUserInterfaceStyle = Dark` and `.preferredColorScheme(.dark)` (`BabyTabs/BabyTabsApp.swift:81`). There is no light palette (`Theme.swift:3`).
-- **Night theme**: Ultra-Dim Night Mode (black, amber text), on now or on a schedule, per iPhone (`Theme/Palette.swift`). The schedule follows the selected baby's night window unless the iPhone sets its own times (SWF-114).
-- **Languages**: `en` is the catalog source, and `en` and `sv` each have 783 keys (`BabyTabs/Localizable.xcstrings`). **A new iPhone starts in the first language of its own list that the app has**, English without any; an app set up before that rule without a saved language stays Swedish (`Core/LanguageSetting.swift`, SWF-182). Widgets follow the same rule. Continue on Welcome saves the language; it is changed there and under Settings › Account and applies at once through `\.locale`.
-- **Time**: days and clock times are in `Europe/Stockholm` unless *Follow device timezone* is on (`docs/architecture.md` §3). Always 24-hour, whatever the iPhone's region or 12/24-hour setting; every time picker gets that from `.appTimePicker()`.
+- **Night theme**: *Night mode* in the app, Ultra-Dim in the code (black, amber text), per iPhone (`Theme/Palette.swift`). One choice: Off, Always on or At night (SWF-183). At night follows the selected baby's night window unless the iPhone sets its own times (SWF-114).
+- **Languages**: `en` is the catalog source, and `en` and `sv` each have 782 keys (`BabyTabs/Localizable.xcstrings`). **A new iPhone starts in the first language of its own list that the app has**, English without any; an app set up before that rule without a saved language stays Swedish (`Core/LanguageSetting.swift`, SWF-182). Widgets follow the same rule. Continue on Welcome saves the language; it is changed there and under Settings › Your name and language and applies at once through `\.locale`.
+- **Time**: days and clock times are in `Europe/Stockholm` unless Settings › Time zone is *Same as iPhone* (`docs/architecture.md` §3). Always 24-hour, whatever the iPhone's region or 12/24-hour setting; every time picker gets that from `.appTimePicker()`.
 - **Widget extension** (`BabyTabsWidgets/SleepLiveActivityWidget.swift`): only the sleep Live Activity, on the Lock Screen, in the Dynamic Island and in the Watch Smart Stack (`.small`). No Home Screen widgets.
 
 ## 2. Tokens
@@ -58,7 +58,7 @@ Every `Text` in `Screens/` takes its font from a token, adding `.weight(…)` wh
 - **Haptics** (`.sensoryFeedback`): success/error on sleep start or stop (`Screens/TodayView.swift:227`), success on Saved (`Screens/LogViews.swift:46`), selection on chips and the Sleep track press (`Screens/SleepCard.swift:212`), error on a failed save.
 
 ### Literals left on purpose (counted with `rg` over `BabyTabs/Screens/`)
-- **Radius**: `Theme.Radius` is used 39 times. The 13 literals are micro elements (2–10 pt: chart bars, legend swatches, DayStrip, the Sleep track callout, the Reminders icon badge) and the Debug widget gallery's bezel (18/22).
+- **Radius**: `Theme.Radius` is used 39 times. The 12 literals are micro elements (2–10 pt: chart bars, legend swatches, DayStrip, the Sleep track callout) and the Debug widget gallery's bezel (18/22).
 - **Spacing**: no literal screen or sheet side margin is left. Inner paddings of cards and pills stay literal (about 150 `spacing:` values and about 110 paddings).
 - **Fonts**: the 17 `.font(.system(size:))` and 12 raw text styles left are on fixed-frame icons and `InitialAvatar`; chart axis labels stay 10 pt (`axisLabel()`).
 - **Widget**: `SleepLiveActivityWidget`, `SleepStatusWidgetView` and the Debug widget gallery read `Theme.Colors` directly; `Theme/Theme.swift` is a member of `BabyTabsWidgets` (`project.pbxproj`, `membershipExceptions`).
@@ -105,8 +105,10 @@ Every `Text` in `Screens/` takes its font from a token, adding `.weight(…)` wh
 | `HeadlineView` / `TrendsTiles` | `Screens/ChartsViews.swift` (private) | Trends: the sentence a page starts with, neutral in words and color / its figures, three across |
 | `BabyDateRows` | `Screens/AddBabyView.swift` | Birth date and optional due date rows ("Only if born early or late" · Add), errors below each (onboarding and Settings) |
 | `BabyColorRow` | `Screens/SettingsBabyViews.swift` (private) | Four color dots, the chosen one ringed; only in Settings, a new baby is sage |
-| `InitialAvatar` | `Screens/SettingsViews.swift` | Round avatar with an initial, `?` without a name |
-| `ImportBackupButton` | `Screens/ImportBackupViews.swift` | Pick a JSON backup, preview counts, import |
+| `InitialAvatar` | `Screens/SettingsViews.swift` | Round avatar with an initial, `?` without a name; in the baby's color on Settings home |
+| `SettingLabel` | `Screens/SettingsViews.swift` | A setting's name with what it means, or needs, in small text under it |
+| `ChoiceRow` / `MinuteRow` | `Screens/SettingsDisplayViews.swift` | One of several choices with a sage check mark (Night mode, Time zone; private) / clock time row |
+| `ImportBackupButton` | `Screens/ImportBackupViews.swift` | Pick a JSON backup, preview counts, import. A row on Settings home, a link on Add your baby |
 
 ### Today: card, rows and timeline (SWF-174)
 - **Sleep card colours**: neutral (`surfaceAlt`) while awake, `sleepCard` while asleep. Awake, purple marks only the label *Next nap* / *Bedtime* and the predicted window; the time awake is grey (`awake`) and stops where the window starts. The three stats use `textPrimary`.
@@ -126,6 +128,14 @@ Every `Text` in `Screens/` takes its font from a token, adding `.weight(…)` wh
 - **Labels** are always there, and stop growing at `xxLarge` text like a tab bar's.
 - **The search** for a baby station, and with it iOS's local network question, starts with "Listen to Freja", never by opening Room.
 
+### Settings (SWF-183)
+- **An option shows only when it does something**: a reminder's time while the reminder is on, Nap times while Sleep is tracked. Hidden choices are remembered.
+- **Reminders are the exception**: one that can't work keeps its row with the switch disabled and one line saying what to turn on, so it doesn't look removed.
+- **Rows have no icons**, and every switch is sage. The only color is the circle on a baby's row.
+- **Explanations** sit on the row they explain, not in a paragraph under the section.
+- **iCloud sync** says "Up to date" only when iCloud was reached and nothing waits to be sent. A problem is written out under the name.
+- **Night mode's example** is a made-up Sleep card, always the same, and without an arrow since it opens nothing.
+
 ## 4. Screen and navigation map
 
 There is no tab bar. Today is the hub: one `NavigationStack` with a hidden nav bar (`Screens/TodayView.swift`). `RootView` switches on `session.screen`.
@@ -139,11 +149,12 @@ Today (scroll; QuickActionBar with Room pinned to the bottom safe area)
 │   │                                         ├─ + (Weight page) → sheet LogWeightView
 │   │                                         └─ tap a weight → sheet EditWeightView
 │   └─ Settings (sliders icon) ───────── push: Settings
-│        ├─ identity · Account (name, language) · Household · Babies (list → Add baby, or the baby's page: name, dates, color, Night, Remove)
-│        ├─ Reminders section (nap, bedtime, vitamin D)
-│        └─ Display & time (Ultra-Dim now / on a schedule following the baby's night window or own from/to, Follow device timezone)
-│        Household: iCloud sync status, Invite (system CKShare sheet), What we track,
-│                   Import backup, Delete or Leave household (alerts)
+│        ├─ each baby → its page (name, dates, color, Night, Remove) · Add baby
+│        ├─ Caregivers → who logs, Invite or Manage sharing (system CKShare sheet), iCloud sync, Delete or Leave household (alerts)
+│        ├─ What we track · Your name and language
+│        ├─ Reminders on this iPhone (nap, bedtime, vitamin D)
+│        ├─ Display: Night mode (Off, Always on, At night with hours) · Time zone (Stockholm, Same as iPhone)
+│        └─ Import a backup (opens the file picker)
 ├─ MonitorBanner (only while monitoring) ─ sheet: RoomSheet at the parent station, or BabyStationView on the baby station
 ├─ SleepCard ─ tap ────────────────────── sheet (.large): SleepPlanSheet | no prediction: RunningSleepView while asleep, else nothing
 │                                         Why these times? → push in the sheet: SleepPlanWhyView
@@ -171,7 +182,7 @@ Only one sheet is open at a time (`TodayView.swift:102-130`). Reminder taps deep
 
 ## 6. Known UX debt (all evidenced)
 
-- **Stale copy**: about 41 non-interpolated catalog keys from the retired server/PWA are not referenced in Swift ("Sign in to BabyTabs", "Rotate code", "BabyTabs runs on your home network…"). This was found by heuristic `rg`, so verify before deleting. Settings › Household still shows "Moving from the BabyTabs server?…" (`Screens/SettingsViews.swift:281`).
+- **Stale copy**: about 41 non-interpolated catalog keys from the retired server/PWA are not referenced in Swift ("Sign in to BabyTabs", "Rotate code", "BabyTabs runs on your home network…"). This was found by heuristic `rg`, so verify before deleting.
 - **No motion language**: there are no animation tokens. The one animation checks Reduce Motion (§2).
 - **Leftover iPad config**: the app is iPhone-only, but iPad orientation keys remain in `project.pbxproj`. iPhone landscape is allowed but has not been designed for.
 
