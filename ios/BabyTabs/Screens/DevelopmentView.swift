@@ -163,14 +163,13 @@ struct DevelopmentView: View {
                 set: { if $0 { openLeaps.insert(leap.number) } else { openLeaps.remove(leap.number) } })
         ) {
             leapDetails(leap)
-                .listRowSeparator(.hidden, edges: .top)
         } label: {
             line(
                 "\(format.leapNumbered(leap.number)) · \(format.leapName(leap.number))", detail: format.status(leap)
             )
             .accessibilityIdentifier("leapRow-\(leap.number)")
         }
-        .tint(palette.textSecondary)
+        .disclosureGroupStyle(PaletteDisclosureStyle())
     }
 
     /// A leap in Now, always open.
@@ -210,13 +209,14 @@ struct DevelopmentView: View {
                     .font(Theme.Fonts.secondary)
                     .foregroundStyle(palette.textSecondary)
                     .frame(maxWidth: .infinity, alignment: .leading)
-                    .padding(.top, 4)
+                    .accessibilityIdentifier("leapDetail-\(leap.number)")
             } label: {
                 Text(verbatim: format.t("leaps.overview.readMore"))
                     .font(Theme.Fonts.secondary)
                     .foregroundStyle(palette.textSecondary)
+                    .accessibilityIdentifier("leapReadMore-\(leap.number)")
             }
-            .tint(palette.textSecondary)
+            .disclosureGroupStyle(PaletteDisclosureStyle())
             if let name = store.markedByName(leap.number) {
                 Text(verbatim: format.markedBy(name))
                     .font(Theme.Fonts.caption)
@@ -237,6 +237,41 @@ struct DevelopmentView: View {
                     .foregroundStyle(palette.danger)
                     .accessibilityIdentifier("markError-\(leap.number)")
             }
+        }
+    }
+}
+
+/// The system's disclosure group draws its arrow white whatever the tint, also in Ultra-Dim. This one
+/// follows the palette, and opens inside its own list row.
+private struct PaletteDisclosureStyle: DisclosureGroupStyle {
+    @Environment(\.palette) private var palette
+
+    func makeBody(configuration: Configuration) -> some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Button {
+                configuration.isExpanded.toggle()
+            } label: {
+                HStack(spacing: 8) {
+                    configuration.label
+                    Spacer(minLength: 0)
+                    Image(systemName: "chevron.right")
+                        .font(.caption.weight(.semibold))
+                        .foregroundStyle(palette.textSecondary)
+                        .rotationEffect(.degrees(configuration.isExpanded ? 90 : 0))
+                }
+                .contentShape(.rect)
+            }
+            // Borderless: "Read more" and the leap's action share the row and take only their own taps.
+            .buttonStyle(.borderless)
+            // Read out as expanded or collapsed, like the system's.
+            .accessibilityRepresentation {
+                DisclosureGroup(isExpanded: configuration.$isExpanded) {
+                } label: {
+                    configuration.label
+                }
+                .disclosureGroupStyle(.automatic)
+            }
+            if configuration.isExpanded { configuration.content }
         }
     }
 }

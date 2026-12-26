@@ -82,7 +82,14 @@ final class ChartsAndDevelopmentUITests: LocalUITestCase {
         XCTAssertTrue(row.label.contains("Passed"), "R10: leap 2 isn't in Earlier: \(row.label)")
         row.tap()
         XCTAssertTrue(actionButton.waitForExistence(timeout: 10), "R10: the row didn't open")
+        // Read more and the row share a list row: opening one neither closes the other nor marks the leap.
+        let readMore = app.descendants(matching: .any)["leapReadMore-2"].firstMatch
+        scrollTo(readMore, in: app)
+        readMore.tap()
+        XCTAssertTrue(
+            app.staticTexts["leapDetail-2"].waitForExistence(timeout: 10), "R10: Read more didn't open")
         XCTAssertEqual(actionButton.label, "Mark as started", "R10: opening the row marked the leap")
+        scrollTo(row, in: app)
         row.tap()
         expectation(for: NSPredicate(format: "exists == false"), evaluatedWith: actionButton)
         waitForExpectations(timeout: 10)

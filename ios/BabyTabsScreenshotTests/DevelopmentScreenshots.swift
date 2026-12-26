@@ -10,6 +10,10 @@ final class DevelopmentScreenshots: LocalUITestCase {
     private func capture(_ locale: String) {
         var app = open(locale, day: "2026-12-09", mode: .seedSample, night: true)
         shot(app, "ac10-week10-night-\(locale)")
+        let coming = app.descendants(matching: .any)["leapRow-3"].firstMatch
+        coming.tap()
+        XCTAssertTrue(app.buttons["leapAction-3"].waitForExistence(timeout: 10), "AC10: the leap didn't open")
+        shot(app, "ac10-coming-leap-night-\(locale)")
         app.terminate()
 
         app = open(locale, day: "2026-12-09")
