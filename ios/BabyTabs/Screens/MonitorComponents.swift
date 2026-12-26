@@ -10,13 +10,12 @@ struct RoomLevelMeter: View {
     /// dBFS; `nil` until the first one arrives.
     let level: Int?
     let sensitivity: MonitorSensitivity
-    var showsTriggerLabel = false
 
     private static let spacing: CGFloat = 4
     private static let height: CGFloat = 26
 
     private var lit: Int { level.map(MonitorLevelScale.litBars) ?? 0 }
-    private var isLoud: Bool { level.map { MonitorLevelScale.isAboveTrigger($0, sensitivity) } ?? false }
+    private var isLoud: Bool { level.map { MonitorLevelScale.isAboveLine($0, sensitivity) } ?? false }
 
     var body: some View {
         HStack(alignment: .bottom, spacing: Self.spacing) {
@@ -37,20 +36,12 @@ struct RoomLevelMeter: View {
                     .fill(palette.warning)
                     .frame(width: 2, height: Self.height + 8)
                     .position(x: mark, y: Self.height / 2)
-                if showsTriggerLabel {
-                    Text("Trigger")
-                        .font(Theme.Fonts.meta.weight(.semibold))
-                        .foregroundStyle(palette.warning)
-                        .fixedSize()
-                        .position(x: mark, y: -14)
-                }
             }
         }
-        .padding(.top, showsTriggerLabel ? 26 : 4)
-        .padding(.bottom, 4)
+        .padding(.vertical, 4)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(Text("Room level"))
-        .accessibilityValue(Text(isLoud ? "Above the trigger" : "Below the trigger"))
+        .accessibilityValue(Text(isLoud ? "Above the line" : "Below the line"))
         .accessibilityIdentifier("roomLevel")
     }
 }
@@ -99,7 +90,9 @@ struct MonitorNotice: View {
     }
 }
 
-/// Today's banner while this iPhone is a parent or baby station; opens its screen.
+/// Today's strip for as long as this iPhone is a parent or baby station, or has a session that ended by itself
+/// to explain; opens its screen. It never reads `ParentStation.level`, which would redraw it several times a
+/// second (SWF-113).
 struct MonitorBanner: View {
     @Environment(\.palette) private var palette
     let monitor: BabyMonitor
@@ -108,66 +101,50 @@ struct MonitorBanner: View {
 
     var body: some View {
         // `RootView` says that one, wherever the app ends up.
-        if let parent = monitor.parent, !monitor.lostHousehold {
-            let condition = parent.condition
-            let reason: ParentStation.EndReason? = if case .ended(let reason) = parent.state { reason } else { nil }
-            banner(
-                symbol: "headphones",
-                title: reason.map { Text(verbatim: format.monitorEndTitle($0)) }
-                    ?? Text("Monitoring \(parent.station.babyName)'s room"),
-                detail: reason.map(format.monitorEndReason)
-                    ?? format.monitorBanner(condition, battery: parent.station.battery, muted: parent.isMuted),
-                warning: parent.hasLowVolume && condition != .ended,
-                pill: format.monitorPill(condition, muted: parent.isMuted),
-                pillTint: condition.isListening ? (parent.isMuted ? palette.warning : palette.sage) : palette.danger)
-        } else if let station = monitor.station {
-            banner(
-                symbol: "mic", title: Text("Baby station in \(station.babyName)'s room"),
-                detail: format.stationStatus(station), warning: false, pill: nil, pillTint: palette.sage)
+        if !monitor.lostHousehold, let status = format.monitorStatus(monitor) {
+            strip(status, colors: palette.strip(status.tone))
         }
     }
 
-    private func banner(symbol: String, title: Text, detail: String, warning: Bool, pill: String?, pillTint: Color)
-        -> some View
-    {
+    private var hasLowVolume: Bool {
+        monitor.parent.map { $0.hasLowVolume && $0.condition.isListening } ?? false
+    }
+
+    private func strip(_ status: MonitorStatus, colors: Palette.Strip) -> some View {
         Button(action: open) {
             HStack(spacing: 12) {
-                Image(systemName: symbol)
-                    .font(.system(size: 14, weight: .semibold))
-                    .foregroundStyle(palette.tint(.sleep))
-                    .frame(width: 32, height: 32)
-                    .background(palette.badge(.sleep), in: .circle)
+                Image("babymonitor")
+                    .font(.system(size: 17, weight: .medium))
+                    .foregroundStyle(colors.icon)
+                    .frame(width: 36, height: 36)
+                    .background(colors.badge, in: .circle)
                 VStack(alignment: .leading, spacing: 2) {
-                    title
+                    Text(verbatim: status.title)
                         .font(Theme.Fonts.tileValue)
-                        .foregroundStyle(palette.textPrimary)
-                    Text(verbatim: detail)
+                        .foregroundStyle(colors.title)
+                    Text(verbatim: status.detail)
                         .font(Theme.Fonts.rowTime)
-                        .foregroundStyle(palette.textSecondary)
-                    if warning {
+                        .foregroundStyle(colors.detail)
+                    if hasLowVolume {
                         Text("The volume is low. You may not hear the room.")
                             .font(Theme.Fonts.rowTime)
-                            .foregroundStyle(palette.warning)
+                            .foregroundStyle(colors.warning)
                     }
                 }
                 .multilineTextAlignment(.leading)
                 .fixedSize(horizontal: false, vertical: true)
                 Spacer(minLength: 0)
-                if let pill {
-                    Text(verbatim: pill)
-                        .font(Theme.Fonts.caption.weight(.semibold))
-                        .foregroundStyle(pillTint)
-                        .lineLimit(1)
-                        .fixedSize()
-                        .padding(.horizontal, 10)
-                        .padding(.vertical, 5)
-                        .background(pillTint.opacity(0.16), in: .capsule)
-                }
+                Image(systemName: "chevron.right")
+                    .font(Theme.Fonts.rowTime.weight(.semibold))
+                    .foregroundStyle(colors.detail)
+                    .accessibilityHidden(true)
             }
             .padding(12)
-            .background(palette.surfaceAlt, in: .rect(cornerRadius: Theme.Radius.card))
+            .background(colors.fill, in: .rect(cornerRadius: Theme.Radius.card))
             .overlay {
-                RoundedRectangle(cornerRadius: Theme.Radius.card).strokeBorder(palette.tint(.sleep).opacity(0.4))
+                if let outline = colors.outline {
+                    RoundedRectangle(cornerRadius: Theme.Radius.card).strokeBorder(outline)
+                }
             }
             .contentShape(.rect)
         }
@@ -186,6 +163,7 @@ struct MonitorRow: View {
     let open: () -> Void
 
     var body: some View {
+        let status = format.monitorStatus(monitor)
         Button(action: open) {
             HStack(spacing: 10) {
                 Image(systemName: "mic")
@@ -193,9 +171,10 @@ struct MonitorRow: View {
                     .foregroundStyle(palette.tint(.sleep))
                     .frame(width: 22)
                 VStack(alignment: .leading, spacing: 1) {
-                    Text("Baby monitor").font(Theme.Fonts.secondary.weight(.semibold))
+                    (status.map { Text(verbatim: $0.title) } ?? Text("Baby monitor"))
+                        .font(Theme.Fonts.secondary.weight(.semibold))
                         .foregroundStyle(palette.textPrimary)
-                    detail
+                    (status.map { Text(verbatim: $0.detail) } ?? Text("Listen from another iPhone"))
                         .font(Theme.Fonts.caption)
                         .foregroundStyle(palette.textSecondary)
                 }
@@ -216,17 +195,5 @@ struct MonitorRow: View {
         .accessibilityElement(children: .combine)
         .accessibilityAddTraits(.isButton)
         .accessibilityIdentifier("monitorRow")
-    }
-
-    private var detail: Text {
-        if let parent = monitor.parent {
-            Text(
-                verbatim: format.monitorBanner(
-                    parent.condition, battery: parent.station.battery, muted: parent.isMuted))
-        } else if let station = monitor.station {
-            Text(verbatim: format.stationStatus(station))
-        } else {
-            Text("Listen from another iPhone")
-        }
     }
 }

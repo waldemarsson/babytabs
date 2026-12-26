@@ -73,7 +73,7 @@ private struct SoundStatusText: View {
 
     var body: some View {
         if player.isBlocked {
-            Text("Off while this iPhone is the baby station")
+            Text("Off while this iPhone is listening in the room")
         } else {
             Text(
                 verbatim: format.soundStatus(

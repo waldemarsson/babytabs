@@ -16,6 +16,8 @@ final class BabyStation {
     private(set) var isNetworkDenied = false
     /// iOS took the microphone, e.g. for a call.
     private(set) var isMicrophonePaused = false
+    /// No sound can get out: the parent has to do something about this iPhone.
+    var isNotHeard: Bool { isMicrophonePaused || isNetworkDenied }
     private(set) var hasListener = false
     private(set) var battery: MonitorBattery
     /// The room's level in dBFS.

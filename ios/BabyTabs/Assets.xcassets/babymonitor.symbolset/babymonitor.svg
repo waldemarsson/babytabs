@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE svg PUBLIC "-//W3C//DTD SVG 1.1//EN" "http://www.w3.org/Graphics/SVG/1.1/DTD/svg11.dtd">
+<!-- A baby monitor: a rounded box with an aerial and two speaker slots. Drawn once at Regular-M;
+     the other weights and scales are derived from it. The inside runs the other way round, so it stays
+     open whichever fill rule draws it. -->
+<svg version="1.1" xmlns="http://www.w3.org/2000/svg" width="3300" height="2200">
+ <g id="Notes">
+  <text id="template-version" x="18" y="1960" style="font-size:13px">Template v.3.0</text>
+ </g>
+ <g id="Guides">
+  <line id="Baseline-S" x1="263" x2="3036" y1="696" y2="696" style="fill:none;stroke:#27AAE1;stroke-width:0.5"/>
+  <line id="Capline-S" x1="263" x2="3036" y1="625.541" y2="625.541" style="fill:none;stroke:#27AAE1;stroke-width:0.5"/>
+  <line id="Baseline-M" x1="263" x2="3036" y1="1126" y2="1126" style="fill:none;stroke:#27AAE1;stroke-width:0.5"/>
+  <line id="Capline-M" x1="263" x2="3036" y1="1055.54" y2="1055.54" style="fill:none;stroke:#27AAE1;stroke-width:0.5"/>
+  <line id="Baseline-L" x1="263" x2="3036" y1="1556" y2="1556" style="fill:none;stroke:#27AAE1;stroke-width:0.5"/>
+  <line id="Capline-L" x1="263" x2="3036" y1="1485.54" y2="1485.54" style="fill:none;stroke:#27AAE1;stroke-width:0.5"/>
+  <line id="left-margin-Regular-M" x1="1400" x2="1400" y1="1030" y2="1150" style="fill:none;stroke:#00AEEF;stroke-width:0.5"/>
+  <line id="right-margin-Regular-M" x1="1459" x2="1459" y1="1030" y2="1150" style="fill:none;stroke:#00AEEF;stroke-width:0.5"/>
+ </g>
+ <g id="Symbols">
+  <g id="Regular-M" transform="matrix(1 0 0 1 1400 1126)">
+   <path fill-rule="evenodd" d="M0.0 -39.7 L0.3 -43.0 L1.3 -46.1 L2.8 -49.0 L4.9 -51.6 L7.5 -53.7 L10.4 -55.2 L13.5 -56.2 L16.8 -56.5 L15.1 -56.5 L15.1 -73.3 L15.4 -74.9 L16.4 -76.3 L17.7 -77.2 L19.3 -77.5 L20.9 -77.2 L22.3 -76.3 L23.2 -74.9 L23.5 -73.3 L23.5 -56.5 L42.0 -56.5 L45.3 -56.2 L48.4 -55.2 L51.3 -53.7 L53.9 -51.6 L56.0 -49.0 L57.5 -46.1 L58.5 -43.0 L58.8 -39.7 L58.8 -10.3 L58.5 -7.0 L57.5 -3.9 L56.0 -1.0 L53.9 1.6 L51.3 3.7 L48.4 5.2 L45.3 6.2 L42.0 6.5 L16.8 6.5 L13.5 6.2 L10.4 5.2 L7.5 3.7 L4.9 1.6 L2.8 -1.0 L1.3 -3.9 L0.3 -7.0 L0.0 -10.3 Z M8.4 -10.3 L8.6 -8.7 L9.0 -7.1 L9.8 -5.6 L10.9 -4.4 L12.1 -3.3 L13.6 -2.5 L15.2 -2.1 L16.8 -1.9 L42.0 -1.9 L43.6 -2.1 L45.2 -2.5 L46.7 -3.3 L47.9 -4.4 L49.0 -5.6 L49.8 -7.1 L50.2 -8.7 L50.4 -10.3 L50.4 -39.7 L50.2 -41.3 L49.8 -42.9 L49.0 -44.4 L47.9 -45.6 L46.7 -46.7 L45.2 -47.5 L43.6 -47.9 L42.0 -48.1 L16.8 -48.1 L15.2 -47.9 L13.6 -47.5 L12.1 -46.7 L10.9 -45.6 L9.8 -44.4 L9.0 -42.9 L8.6 -41.3 L8.4 -39.7 Z M37.8 -35.5 L39.4 -35.2 L40.8 -34.3 L41.7 -32.9 L42.0 -31.3 L41.7 -29.7 L40.8 -28.3 L39.4 -27.4 L37.8 -27.1 L21.0 -27.1 L19.4 -27.4 L18.0 -28.3 L17.1 -29.7 L16.8 -31.3 L17.1 -32.9 L18.0 -34.3 L19.4 -35.2 L21.0 -35.5 Z M37.8 -18.7 L39.4 -18.4 L40.8 -17.5 L41.7 -16.1 L42.0 -14.5 L41.7 -12.9 L40.8 -11.5 L39.4 -10.6 L37.8 -10.3 L21.0 -10.3 L19.4 -10.6 L18.0 -11.5 L17.1 -12.9 L16.8 -14.5 L17.1 -16.1 L18.0 -17.5 L19.4 -18.4 L21.0 -18.7 Z"/>
+  </g>
+ </g>
+</svg>

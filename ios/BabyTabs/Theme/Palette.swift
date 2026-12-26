@@ -63,6 +63,39 @@ struct Palette: Equatable {
         isDim ? (surfaceNested, tint(kind)) : (isNight ? sleepNight : tint(kind), bg)
     }
 
+    /// Today's monitor strip.
+    struct Strip: Equatable {
+        let fill: Color
+        let title: Color
+        let detail: Color
+        let icon: Color
+        let badge: Color
+        /// The low volume line.
+        let warning: Color
+        var outline: Color?
+    }
+
+    /// Ultra-Dim has neither green nor red: sound gets an outline and trouble a filled strip.
+    func strip(_ tone: MonitorStatus.Tone) -> Strip {
+        switch tone {
+        case .quiet, .reconnecting:
+            Strip(
+                fill: surfaceAlt, title: textPrimary, detail: textSecondary, icon: tone == .quiet ? sage : warning,
+                badge: isDim ? surfaceNested : (tone == .quiet ? sage : warning).opacity(0.16), warning: warning)
+        case .sound:
+            Strip(
+                fill: isDim ? surfaceAlt : Theme.Colors.monitorSound, title: textPrimary,
+                detail: isDim ? textSecondary : Theme.Colors.onMonitorSound, icon: isDim ? textPrimary : sage,
+                badge: isDim ? surfaceNested : sage.opacity(0.18), warning: warning,
+                outline: isDim ? UltraDim.amber : nil)
+        case .notHeard:
+            Strip(
+                fill: isDim ? UltraDim.amber : Theme.Colors.monitorLost, title: isDim ? .black : textPrimary,
+                detail: isDim ? .black : Theme.Colors.onMonitorLost, icon: isDim ? UltraDim.amber : bg,
+                badge: isDim ? .black : danger, warning: isDim ? .black : warning)
+        }
+    }
+
     static let standard = Palette(
         isDim: false, bg: Theme.Colors.bg, surface: Theme.Colors.surface, surfaceAlt: Theme.Colors.surfaceAlt,
         surfaceNested: Theme.Colors.surfaceAlt, divider: Theme.Colors.divider, textPrimary: Theme.Colors.textPrimary,

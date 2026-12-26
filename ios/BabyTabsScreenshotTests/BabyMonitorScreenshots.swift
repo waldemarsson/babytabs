@@ -1,6 +1,6 @@
 import XCTest
 
-/// SWF-156 evidence: the baby monitor's screens and Today's banner in English, Swedish, Ultra-Dim and XXXL.
+/// SWF-156 evidence: the baby monitor's screens and Today's strip in English, Swedish, Ultra-Dim and XXXL.
 /// The other iPhone is `DemoMonitorNetwork`, except in `testListensToAnotherSimulator`.
 @MainActor
 final class BabyMonitorScreenshots: LocalUITestCase {
@@ -46,11 +46,126 @@ final class BabyMonitorScreenshots: LocalUITestCase {
         XCUIApplication(bundleIdentifier: "com.apple.springboard").otherElements["NotificationShortLookView"]
     }
 
+    /// It says the same as the strip and covers it, and a tap would land on it. iOS shows it for about 5 s, and
+    /// SpringBoard's element doesn't reliably exist meanwhile, so this waits by the clock.
+    private func waitForNotificationToLeave() {
+        RunLoop.current.run(until: Date().addingTimeInterval(9))
+    }
+
     private func startStation(_ app: XCUIApplication) {
         openStart(app)
         scrollTo(app.buttons["startBabyStation"], in: app)
         app.buttons["startBabyStation"].tap()
         wait(app, for: "stopBabyStation")
+    }
+
+    // MARK: SWF-176
+
+    func testStripAndScreensEnglish() { stripAndScreens("en") }
+    func testStripAndScreensSwedish() { stripAndScreens("sv") }
+    func testLostEnglish() { lost("en") }
+    func testLostSwedish() { lost("sv") }
+    func testLostNight() { lost("sv", night: true) }
+
+    func testStripNight() {
+        for scenario in ["quiet", "live"] {
+            let app = start(scenario, locale: "sv", nightMode: true)
+            listen(app)
+            wait(app, for: scenario == "live" ? "lastSound" : "roomLevel")
+            dismissSheet(app)
+            wait(app, for: "monitorBanner")
+            shot(app, "strip-\(scenario)-night-sv")
+        }
+    }
+
+    func testOtherStatesEnglish() { otherStates("en") }
+    func testOtherStatesSwedish() { otherStates("sv") }
+
+    private func stripAndScreens(_ locale: String) {
+        let app = start(locale: locale, extra: ["-babytabs-monitor-battery", "62"])
+        openStart(app)
+        wait(app, for: "startBabyStation")
+        shot(app, "21-leave-\(locale)")
+        app.buttons["startBabyStation"].tap()
+        wait(app, for: "stopBabyStation")
+        shot(app, "22-in-the-room-\(locale)")
+        app.buttons["closeBabyStation"].tap()
+        wait(app, for: "monitorBanner")
+        shot(app, "strip-in-the-room-\(locale)")
+        app.buttons["monitorBanner"].tap()
+        app.buttons["stopBabyStation"].tap()
+        openSearch(app)
+        wait(app, for: "listenToStation")
+        shot(app, "search-found-\(locale)")
+        app.buttons["listenToStation"].tap()
+        wait(app, for: "roomLevel")
+        shot(app, "23-quiet-\(locale)")
+        dismissSheet(app)
+        wait(app, for: "monitorBanner")
+        shot(app, "strip-quiet-\(locale)")
+        app.buttons["monitorBanner"].tap()
+        app.buttons["muteAlertsButton"].tap()
+        shot(app, "23-muted-\(locale)")
+        dismissSheet(app)
+        wait(app, for: "monitorBanner")
+        shot(app, "strip-muted-\(locale)")
+        app.buttons["roomButton"].tap()
+        wait(app, for: "monitorRow")
+        shot(app, "room-row-\(locale)")
+        app.buttons["monitorRow"].tap()
+        app.buttons["listenNowButton"].tap()
+        shot(app, "23-listen-now-\(locale)")
+    }
+
+    private func lost(_ locale: String, night: Bool = false) {
+        let suffix = night ? "night-\(locale)" : locale
+        let app = start("lost", locale: locale, nightMode: night)
+        listen(app)
+        waitForReconnecting(app)
+        dismissSheet(app)
+        let strip = app.buttons["monitorBanner"]
+        XCTAssertTrue(strip.waitForExistence(timeout: 5), "no strip")
+        shot(app, "strip-reconnecting-\(suffix)")
+        expectation(
+            for: NSPredicate(format: "label CONTAINS %@ OR label CONTAINS %@", "Lost contact", "Ingen kontakt"),
+            evaluatedWith: strip)
+        waitForExpectations(timeout: 30)
+        // The notification says the same and covers it.
+        waitForNotificationToLeave()
+        shot(app, "strip-lost-\(suffix)")
+        strip.tap()
+        wait(app, for: "dismissAlarm")
+        shot(app, "23-lost-\(suffix)")
+    }
+
+    private func otherStates(_ locale: String) {
+        var app = start("live", locale: locale)
+        listen(app)
+        wait(app, for: "lastSound")
+        shot(app, "23-sound-\(locale)")
+        dismissSheet(app)
+        wait(app, for: "monitorBanner")
+        shot(app, "strip-sound-\(locale)")
+        app = start("stopped", locale: locale)
+        listen(app)
+        // Closed before it ends: a closed ended screen counts as read.
+        dismissSheet(app)
+        let strip = app.buttons["monitorBanner"]
+        expectation(
+            for: NSPredicate(format: "label CONTAINS %@ OR label CONTAINS %@", "has ended", "avslutad"),
+            evaluatedWith: strip)
+        waitForExpectations(timeout: 15)
+        waitForNotificationToLeave()
+        shot(app, "strip-ended-\(locale)")
+        app = start("lowBattery", locale: locale)
+        listen(app)
+        wait(app, for: "monitorLowBattery")
+        waitForNotificationToLeave()
+        shot(app, "23-low-battery-\(locale)")
+        app = start("none", locale: locale)
+        openSearch(app)
+        wait(app, for: "searchingForStation")
+        shot(app, "search-looking-\(locale)")
     }
 
     func testParentFlow() {
@@ -62,7 +177,7 @@ final class BabyMonitorScreenshots: LocalUITestCase {
         wait(app, for: "roomLevel")
         shot(app, "ac2-parent-quiet-en")
         app.buttons["muteAlertsButton"].tap()
-        app.buttons["High"].tap()
+        app.buttons["Small sounds"].tap()
         shot(app, "ac3-parent-muted-high-en")
         dismissSheet(app)
         wait(app, for: "monitorBanner")
@@ -82,7 +197,7 @@ final class BabyMonitorScreenshots: LocalUITestCase {
     func testLive() {
         let app = start("live")
         listen(app)
-        wait(app, for: "lastTrigger")
+        wait(app, for: "lastSound")
         shot(app, "ac2-parent-live-en")
     }
 
@@ -114,12 +229,14 @@ final class BabyMonitorScreenshots: LocalUITestCase {
         app.buttons["quickAction-sleep"].tap()
         wait(app, for: "monitorRow")
         shot(app, "drawer-reconnecting-sv")
-        XCTAssertTrue(app.buttons["monitorRow"].label.contains("Försöker ansluta igen"), "no longer reconnecting")
+        XCTAssertTrue(
+            app.buttons["monitorRow"].label.contains("Ansluter igen till Frejas rum"), "no longer reconnecting")
     }
 
     private func waitForReconnecting(_ app: XCUIApplication) {
         let state = app.staticTexts.matching(identifier: "monitorState")
-            .matching(NSPredicate(format: "label IN %@", ["Trying to reconnect", "Försöker ansluta igen"]))
+            .matching(
+                NSPredicate(format: "label BEGINSWITH %@ OR label BEGINSWITH %@", "Reconnecting", "Ansluter igen"))
         XCTAssertTrue(state.firstMatch.waitForExistence(timeout: 15), "never reconnecting")
     }
 
@@ -292,7 +409,7 @@ final class BabyMonitorScreenshots: LocalUITestCase {
         wait(app, for: "roomLevel")
         shot(app, "ac1-two-simulators-connected")
         // The test tone is loud for 3 s of every 13.
-        let loud = NSPredicate(format: "value == %@", "Above the trigger")
+        let loud = NSPredicate(format: "value == %@", "Above the line")
         let level = app.descendants(matching: .any)["roomLevel"]
         XCTAssertEqual(XCTWaiter().wait(for: [expectation(for: loud, evaluatedWith: level)], timeout: 25), .completed)
         shot(app, "ac1-two-simulators-live")

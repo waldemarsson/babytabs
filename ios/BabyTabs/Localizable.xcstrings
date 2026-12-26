@@ -465,18 +465,18 @@
         }
       }
     },
-    "%@'s room ready": {
+    "%@'s room": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "%@'s room ready"
+            "value": "%@'s room"
           }
         },
         "sv": {
           "stringUnit": {
             "state": "translated",
-            "value": "%@s rum är redo"
+            "value": "%@s rum"
           }
         }
       }
@@ -941,6 +941,70 @@
         }
       }
     },
+    "%lld%% battery in the room": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld%% battery in the room"
+          }
+        },
+        "sv": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld %% batteri i rummet"
+          }
+        }
+      }
+    },
+    "%lld%% battery in the room, charging": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld%% battery in the room, charging"
+          }
+        },
+        "sv": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld %% batteri i rummet, laddar"
+          }
+        }
+      }
+    },
+    "%lld%%, charging": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld%%, charging"
+          }
+        },
+        "sv": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld %%, laddar"
+          }
+        }
+      }
+    },
+    "%lld%%, not charging": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld%%, not charging"
+          }
+        },
+        "sv": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld %%, laddar inte"
+          }
+        }
+      }
+    },
     "%lldd": {
       "localizations": {
         "en": {
@@ -1309,18 +1373,18 @@
         }
       }
     },
-    "A call can pause the microphone.": {
+    "A call can pause the microphone": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "A call can pause the microphone."
+            "value": "A call can pause the microphone"
           }
         },
         "sv": {
           "stringUnit": {
             "state": "translated",
-            "value": "Ett samtal kan pausa mikrofonen."
+            "value": "Ett samtal kan pausa mikrofonen"
           }
         }
       }
@@ -1453,18 +1517,18 @@
         }
       }
     },
-    "Above the trigger": {
+    "Above the line": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Above the trigger"
+            "value": "Above the line"
           }
         },
         "sv": {
           "stringUnit": {
             "state": "translated",
-            "value": "Över gränsen"
+            "value": "Över strecket"
           }
         }
       }
@@ -1645,22 +1709,6 @@
         }
       }
     },
-    "Alerts muted": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Alerts muted"
-          }
-        },
-        "sv": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Rummet är tystat"
-          }
-        }
-      }
-    },
     "Already on this iPhone": {
       "localizations": {
         "en": {
@@ -1709,18 +1757,18 @@
         }
       }
     },
-    "Another iPhone is already listening. Stop it there first.": {
+    "Another iPhone is already listening": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Another iPhone is already listening. Stop it there first."
+            "value": "Another iPhone is already listening"
           }
         },
         "sv": {
           "stringUnit": {
             "state": "translated",
-            "value": "En annan iPhone lyssnar redan. Avsluta där först."
+            "value": "En annan iPhone lyssnar redan"
           }
         }
       }
@@ -1741,6 +1789,22 @@
         }
       }
     },
+    "Asleep %@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Asleep %@"
+          }
+        },
+        "sv": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sover, %@"
+          }
+        }
+      }
+    },
     "Asleep since %@": {
       "localizations": {
         "en": {
@@ -1753,22 +1817,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Sover sedan %@"
-          }
-        }
-      }
-    },
-    "Asleep · %@": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Asleep · %@"
-          }
-        },
-        "sv": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Sover · %@"
           }
         }
       }
@@ -1837,22 +1885,6 @@
         }
       }
     },
-    "Auto-alerts on sound": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Auto-alerts on sound"
-          }
-        },
-        "sv": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Hörs vid ljud"
-          }
-        }
-      }
-    },
     "Awake": {
       "localizations": {
         "en": {
@@ -1913,54 +1945,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Babyvakt"
-          }
-        }
-      }
-    },
-    "Baby station": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Baby station"
-          }
-        },
-        "sv": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Babystation"
-          }
-        }
-      }
-    },
-    "Baby station active": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Baby station active"
-          }
-        },
-        "sv": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Babystationen är på"
-          }
-        }
-      }
-    },
-    "Baby station in %@'s room": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Baby station in %@'s room"
-          }
-        },
-        "sv": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Babystation i %@s rum"
           }
         }
       }
@@ -2253,18 +2237,18 @@
         }
       }
     },
-    "Below the trigger": {
+    "Below the line": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Below the trigger"
+            "value": "Below the line"
           }
         },
         "sv": {
           "stringUnit": {
             "state": "translated",
-            "value": "Under gränsen"
+            "value": "Under strecket"
           }
         }
       }
@@ -2893,6 +2877,22 @@
         }
       }
     },
+    "Connecting to %@'s room": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Connecting to %@'s room"
+          }
+        },
+        "sv": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ansluter till %@s rum"
+          }
+        }
+      }
+    },
     "Continue": {
       "localizations": {
         "en": {
@@ -3213,22 +3213,6 @@
         }
       }
     },
-    "Disconnect alarm active (%lld s)": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Disconnect alarm active (%lld s)"
-          }
-        },
-        "sv": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Larmar vid avbrott (%lld s)"
-          }
-        }
-      }
-    },
     "Dismiss alarm": {
       "localizations": {
         "en": {
@@ -3437,18 +3421,18 @@
         }
       }
     },
-    "Encrypted on your local Wi-Fi. Works with the screen locked. Sounds are off while this iPhone is the baby station.": {
+    "Encrypted on your own Wi-Fi. Works with the screen locked. Sounds can't play on the iPhone in the room.": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Encrypted on your local Wi-Fi. Works with the screen locked. Sounds are off while this iPhone is the baby station."
+            "value": "Encrypted on your own Wi-Fi. Works with the screen locked. Sounds can't play on the iPhone in the room."
           }
         },
         "sv": {
           "stringUnit": {
             "state": "translated",
-            "value": "Krypterat på ert lokala wifi. Fungerar med låst skärm. Ljud är avstängt medan den här telefonen är babystation."
+            "value": "Krypterat på ert eget wifi. Fungerar med låst skärm. Ljud kan inte spelas på iPhonen i rummet."
           }
         }
       }
@@ -3465,22 +3449,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Slut"
-          }
-        }
-      }
-    },
-    "End sleep": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "End sleep"
-          }
-        },
-        "sv": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Avsluta sömn"
           }
         }
       }
@@ -3965,22 +3933,6 @@
         }
       }
     },
-    "High sensitivity": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "High sensitivity"
-          }
-        },
-        "sv": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Hög känslighet"
-          }
-        }
-      }
-    },
     "Household": {
       "localizations": {
         "en": {
@@ -4125,6 +4077,22 @@
         }
       }
     },
+    "It was stopped on the iPhone in the room": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "It was stopped on the iPhone in the room"
+          }
+        },
+        "sv": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Den stoppades på iPhonen i rummet"
+          }
+        }
+      }
+    },
     "Joined %@": {
       "localizations": {
         "en": {
@@ -4153,6 +4121,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "Ha BabyTabs öppen. Den startar igen när iOS tillåter det."
+          }
+        }
+      }
+    },
+    "Keep it away from the crib": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Keep it away from the crib"
+          }
+        },
+        "sv": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Lägg den en bit från sängen"
           }
         }
       }
@@ -4237,6 +4221,38 @@
         }
       }
     },
+    "Last sound %@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Last sound %@"
+          }
+        },
+        "sv": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Senaste ljud %@"
+          }
+        }
+      }
+    },
+    "Last sound just now": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Last sound just now"
+          }
+        },
+        "sv": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Senaste ljud nyss"
+          }
+        }
+      }
+    },
     "Last started left": {
       "localizations": {
         "en": {
@@ -4265,38 +4281,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Började höger senast"
-          }
-        }
-      }
-    },
-    "Last trigger %@": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Last trigger %@"
-          }
-        },
-        "sv": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Senaste ljud %@"
-          }
-        }
-      }
-    },
-    "Last trigger just now": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Last trigger just now"
-          }
-        },
-        "sv": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Senaste ljud nyss"
           }
         }
       }
@@ -4541,22 +4525,6 @@
         }
       }
     },
-    "Listen as parent station": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Listen as parent station"
-          }
-        },
-        "sv": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Lyssna som föräldrastation"
-          }
-        }
-      }
-    },
     "Listen from another iPhone": {
       "localizations": {
         "en": {
@@ -4605,18 +4573,18 @@
         }
       }
     },
-    "Listening all night uses the battery.": {
+    "Listening all night uses the battery": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Listening all night uses the battery."
+            "value": "Listening all night uses the battery"
           }
         },
         "sv": {
           "stringUnit": {
             "state": "translated",
-            "value": "Att lyssna hela natten drar batteri."
+            "value": "Att lyssna hela natten drar batteri"
           }
         }
       }
@@ -4637,18 +4605,34 @@
         }
       }
     },
-    "Listening now": {
+    "Listening in %@'s room": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Listening now"
+            "value": "Listening in %@'s room"
           }
         },
         "sv": {
           "stringUnit": {
             "state": "translated",
-            "value": "Lyssnar nu"
+            "value": "Lyssnar i %@s rum"
+          }
+        }
+      }
+    },
+    "Listening is paused": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Listening is paused"
+          }
+        },
+        "sv": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Lyssningen är pausad"
           }
         }
       }
@@ -4669,50 +4653,18 @@
         }
       }
     },
-    "Live": {
+    "Listening to %@": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Live"
+            "value": "Listening to %@"
           }
         },
         "sv": {
           "stringUnit": {
             "state": "translated",
-            "value": "Direkt"
-          }
-        }
-      }
-    },
-    "Live · Listening now": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Live · Listening now"
-          }
-        },
-        "sv": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Direkt · Lyssnar nu"
-          }
-        }
-      }
-    },
-    "Live · Sound in the room": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Live · Sound in the room"
-          }
-        },
-        "sv": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Direkt · Ljud i rummet"
+            "value": "Lyssnar på %@"
           }
         }
       }
@@ -4729,22 +4681,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Laddar…"
-          }
-        }
-      }
-    },
-    "Local Wi-Fi · Your household only": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Local Wi-Fi · Your household only"
-          }
-        },
-        "sv": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Lokalt wifi · Bara ert hushåll"
           }
         }
       }
@@ -4957,34 +4893,50 @@
         }
       }
     },
-    "Looking for the baby station. Both iPhones need the same Wi-Fi and household, with the baby station started.": {
+    "Looking for the other iPhone": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Looking for the baby station. Both iPhones need the same Wi-Fi and household, with the baby station started."
+            "value": "Looking for the other iPhone"
           }
         },
         "sv": {
           "stringUnit": {
             "state": "translated",
-            "value": "Letar efter babystationen. Båda telefonerna behöver samma wifi och hushåll, och babystationen måste vara startad."
+            "value": "Letar efter den andra iPhonen"
           }
         }
       }
     },
-    "Lost": {
+    "Lost contact with %@'s room": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Lost"
+            "value": "Lost contact with %@'s room"
           }
         },
         "sv": {
           "stringUnit": {
             "state": "translated",
-            "value": "Bruten"
+            "value": "Ingen kontakt med %@s rum"
+          }
+        }
+      }
+    },
+    "Loud sounds": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Loud sounds"
+          }
+        },
+        "sv": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Höga ljud"
           }
         }
       }
@@ -5005,34 +4957,18 @@
         }
       }
     },
-    "Low battery in the nursery": {
+    "Low battery in %@'s room": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Low battery in the nursery"
+            "value": "Low battery in %@'s room"
           }
         },
         "sv": {
           "stringUnit": {
             "state": "translated",
-            "value": "Låg batterinivå i barnrummet"
-          }
-        }
-      }
-    },
-    "Low sensitivity": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Low sensitivity"
-          }
-        },
-        "sv": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Låg känslighet"
+            "value": "Lågt batteri i %@s rum"
           }
         }
       }
@@ -5065,38 +5001,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Medel"
-          }
-        }
-      }
-    },
-    "Medium sensitivity": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Medium sensitivity"
-          }
-        },
-        "sv": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Medelhög känslighet"
-          }
-        }
-      }
-    },
-    "Monitoring %@'s room": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Monitoring %@'s room"
-          }
-        },
-        "sv": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Lyssnar i %@s rum"
           }
         }
       }
@@ -5149,18 +5053,18 @@
         }
       }
     },
-    "Mute alerts": {
+    "Mute": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Mute alerts"
+            "value": "Mute"
           }
         },
         "sv": {
           "stringUnit": {
             "state": "translated",
-            "value": "Tysta rummet"
+            "value": "Tysta"
           }
         }
       }
@@ -5581,22 +5485,6 @@
         }
       }
     },
-    "No contact with the baby station": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "No contact with the baby station"
-          }
-        },
-        "sv": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Ingen kontakt med babystationen"
-          }
-        }
-      }
-    },
     "No more naps today": {
       "localizations": {
         "en": {
@@ -5705,6 +5593,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "Inga vikter än"
+          }
+        }
+      }
+    },
+    "Normal": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Normal"
+          }
+        },
+        "sv": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Normalt"
           }
         }
       }
@@ -5917,38 +5821,6 @@
         }
       }
     },
-    "Nursery %lld%%": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Nursery %lld%%"
-          }
-        },
-        "sv": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Barnrummet %lld %%"
-          }
-        }
-      }
-    },
-    "Nursery %lld%%, charging": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Nursery %lld%%, charging"
-          }
-        },
-        "sv": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Barnrummet %lld %%, laddar"
-          }
-        }
-      }
-    },
     "OK": {
       "localizations": {
         "en": {
@@ -5981,34 +5853,18 @@
         }
       }
     },
-    "Off while this iPhone is the baby station": {
+    "Off while this iPhone is listening in the room": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Off while this iPhone is the baby station"
+            "value": "Off while this iPhone is listening in the room"
           }
         },
         "sv": {
           "stringUnit": {
             "state": "translated",
-            "value": "Avstängt medan den här telefonen är babystation"
-          }
-        }
-      }
-    },
-    "On": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "On"
-          }
-        },
-        "sv": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "På"
+            "value": "Avstängt medan den här iPhonen lyssnar i rummet"
           }
         }
       }
@@ -6025,6 +5881,38 @@
           "stringUnit": {
             "state": "translated",
             "value": "Enligt schema"
+          }
+        }
+      }
+    },
+    "On that iPhone, open Room, choose Leave this iPhone with %@ and start listening. Both need the same Wi-Fi and household.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "On that iPhone, open Room, choose Leave this iPhone with %@ and start listening. Both need the same Wi-Fi and household."
+          }
+        },
+        "sv": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Öppna Rum på den iPhonen, välj Lämna den här iPhonen hos %@ och börja lyssna. Båda behöver samma wifi och hushåll."
+          }
+        }
+      }
+    },
+    "On the other iPhone, open Room and choose Listen to %@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "On the other iPhone, open Room and choose Listen to %@"
+          }
+        },
+        "sv": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Öppna Rum på den andra iPhonen och välj Lyssna på %@"
           }
         }
       }
@@ -6061,18 +5949,34 @@
         }
       }
     },
-    "Open BabyTabs on the iPhone in the nursery to start it again.": {
+    "Open BabyTabs on the iPhone in the room to start it again.": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Open BabyTabs on the iPhone in the nursery to start it again."
+            "value": "Open BabyTabs on the iPhone in the room to start it again."
           }
         },
         "sv": {
           "stringUnit": {
             "state": "translated",
-            "value": "Öppna BabyTabs på iPhonen i barnrummet för att starta den igen."
+            "value": "Öppna BabyTabs på iPhonen i rummet för att starta den igen."
+          }
+        }
+      }
+    },
+    "Open BabyTabs on the other iPhone": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Open BabyTabs on the other iPhone"
+          }
+        },
+        "sv": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Öppna BabyTabs på den andra iPhonen"
           }
         }
       }
@@ -6125,38 +6029,6 @@
         }
       }
     },
-    "Parent connected": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Parent connected"
-          }
-        },
-        "sv": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Förälder ansluten"
-          }
-        }
-      }
-    },
-    "Parent station": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Parent station"
-          }
-        },
-        "sv": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Föräldrastation"
-          }
-        }
-      }
-    },
     "Pause": {
       "localizations": {
         "en": {
@@ -6201,22 +6073,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Pausad"
-          }
-        }
-      }
-    },
-    "Paused while something else uses the sound": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Paused while something else uses the sound"
-          }
-        },
-        "sv": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Pausad medan något annat använder ljudet"
           }
         }
       }
@@ -6365,18 +6221,18 @@
         }
       }
     },
-    "Plug in for overnight": {
+    "Playing live": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Plug in for overnight"
+            "value": "Playing live"
           }
         },
         "sv": {
           "stringUnit": {
             "state": "translated",
-            "value": "Anslut laddaren för natten"
+            "value": "Spelar direkt"
           }
         }
       }
@@ -6461,18 +6317,34 @@
         }
       }
     },
-    "Quiet · Waiting for sound": {
+    "Quiet right now": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Quiet · Waiting for sound"
+            "value": "Quiet right now"
           }
         },
         "sv": {
           "stringUnit": {
             "state": "translated",
-            "value": "Tyst · Väntar på ljud"
+            "value": "Tyst just nu"
+          }
+        }
+      }
+    },
+    "Quiet, muted": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Quiet, muted"
+          }
+        },
+        "sv": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tyst, ljudet av"
           }
         }
       }
@@ -6509,18 +6381,66 @@
         }
       }
     },
-    "Ready. On the other iPhone, open Baby monitor and choose to listen.": {
+    "Reacts to": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Ready. On the other iPhone, open Baby monitor and choose to listen."
+            "value": "Reacts to"
           }
         },
         "sv": {
           "stringUnit": {
             "state": "translated",
-            "value": "Redo. Öppna Babyvakt på den andra telefonen och välj att lyssna."
+            "value": "Reagerar på"
+          }
+        }
+      }
+    },
+    "Ready": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ready"
+          }
+        },
+        "sv": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Redo"
+          }
+        }
+      }
+    },
+    "Ready, %lld%% battery": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ready, %lld%% battery"
+          }
+        },
+        "sv": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Redo, %lld %% batteri"
+          }
+        }
+      }
+    },
+    "Reconnecting to %@'s room": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Reconnecting to %@'s room"
+          }
+        },
+        "sv": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ansluter igen till %@s rum"
           }
         }
       }
@@ -6717,22 +6637,6 @@
         }
       }
     },
-    "Room is quiet. Audio sends automatically when sound passes the threshold.": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Room is quiet. Audio sends automatically when sound passes the threshold."
-          }
-        },
-        "sv": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Rummet är tyst. Ljud skickas automatiskt när nivån går över gränsen."
-          }
-        }
-      }
-    },
     "Room level": {
       "localizations": {
         "en": {
@@ -6797,18 +6701,34 @@
         }
       }
     },
-    "Sending sound to the parent station.": {
+    "Sending sound to your partner's iPhone": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Sending sound to the parent station."
+            "value": "Sending sound to your partner's iPhone"
           }
         },
         "sv": {
           "stringUnit": {
             "state": "translated",
-            "value": "Skickar ljud till föräldrastationen."
+            "value": "Skickar ljud till din partners iPhone"
+          }
+        }
+      }
+    },
+    "Sends sound from here": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sends sound from here"
+          }
+        },
+        "sv": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Skickar ljud härifrån"
           }
         }
       }
@@ -7053,6 +6973,22 @@
         }
       }
     },
+    "Since %@. Check the other iPhone": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Since %@. Check the other iPhone"
+          }
+        },
+        "sv": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sedan %@. Kolla den andra iPhonen"
+          }
+        }
+      }
+    },
     "Since bedtime": {
       "localizations": {
         "en": {
@@ -7213,6 +7149,22 @@
         }
       }
     },
+    "Small sounds": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Small sounds"
+          }
+        },
+        "sv": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Små ljud"
+          }
+        }
+      }
+    },
     "Snooze 15m": {
       "localizations": {
         "en": {
@@ -7241,6 +7193,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "Fyllt är loggat, streckat är väntat"
+          }
+        }
+      }
+    },
+    "Something else is using the sound": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Something else is using the sound"
+          }
+        },
+        "sv": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Något annat använder ljudet"
           }
         }
       }
@@ -7293,18 +7261,18 @@
         }
       }
     },
-    "Sound in the room": {
+    "Sound in %@'s room": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Sound in the room"
+            "value": "Sound in %@'s room"
           }
         },
         "sv": {
           "stringUnit": {
             "state": "translated",
-            "value": "Ljud i rummet"
+            "value": "Ljud i %@s rum"
           }
         }
       }
@@ -7325,18 +7293,18 @@
         }
       }
     },
-    "Sound sensitivity": {
+    "Sound right now": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Sound sensitivity"
+            "value": "Sound right now"
           }
         },
         "sv": {
           "stringUnit": {
             "state": "translated",
-            "value": "Ljudkänslighet"
+            "value": "Ljud just nu"
           }
         }
       }
@@ -7373,22 +7341,6 @@
         }
       }
     },
-    "Start baby station": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Start baby station"
-          }
-        },
-        "sv": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Starta babystationen"
-          }
-        }
-      }
-    },
     "Start left": {
       "localizations": {
         "en": {
@@ -7401,6 +7353,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "Starta vänster"
+          }
+        }
+      }
+    },
+    "Start listening": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Start listening"
+          }
+        },
+        "sv": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Börja lyssna"
           }
         }
       }
@@ -7501,22 +7469,6 @@
         }
       }
     },
-    "Started %@": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Started %@"
-          }
-        },
-        "sv": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Startade %@"
-          }
-        }
-      }
-    },
     "Started %lld minutes earlier": {
       "localizations": {
         "en": {
@@ -7565,22 +7517,6 @@
         }
       }
     },
-    "Starting the baby station": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Starting the baby station"
-          }
-        },
-        "sv": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Startar babystationen"
-          }
-        }
-      }
-    },
     "Starts": {
       "localizations": {
         "en": {
@@ -7593,22 +7529,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Börjar"
-          }
-        }
-      }
-    },
-    "Stays silent until %@ makes a sound, then streams live audio.": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Stays silent until %@ makes a sound, then streams live audio."
-          }
-        },
-        "sv": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Är tyst tills %@ låter, och spelar då upp ljudet direkt."
           }
         }
       }
@@ -7661,18 +7581,34 @@
         }
       }
     },
-    "Stop baby station": {
+    "Stop it there first": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Stop baby station"
+            "value": "Stop it there first"
           }
         },
         "sv": {
           "stringUnit": {
             "state": "translated",
-            "value": "Stäng av babystationen"
+            "value": "Avsluta där först"
+          }
+        }
+      }
+    },
+    "Stop listening": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Stop listening"
+          }
+        },
+        "sv": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sluta lyssna"
           }
         }
       }
@@ -7869,70 +7805,6 @@
         }
       }
     },
-    "The baby station has %lld%% left. Connect it to a charger.": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "The baby station has %lld%% left. Connect it to a charger."
-          }
-        },
-        "sv": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Babystationen har %lld %% kvar. Anslut den till en laddare."
-          }
-        }
-      }
-    },
-    "The baby station has another version of BabyTabs. Update BabyTabs on both iPhones.": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "The baby station has another version of BabyTabs. Update BabyTabs on both iPhones."
-          }
-        },
-        "sv": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Babystationen har en annan version av BabyTabs. Uppdatera BabyTabs på båda telefonerna."
-          }
-        }
-      }
-    },
-    "The baby station is in use": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "The baby station is in use"
-          }
-        },
-        "sv": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Babystationen används redan"
-          }
-        }
-      }
-    },
-    "The baby station was turned off.": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "The baby station was turned off."
-          }
-        },
-        "sv": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Babystationen stängdes av."
-          }
-        }
-      }
-    },
     "The backup has an invalid value at %@. Nothing was imported.": {
       "localizations": {
         "en": {
@@ -7981,6 +7853,38 @@
         }
       }
     },
+    "The iPhone in the room has %lld%% left. Connect it to a charger.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The iPhone in the room has %lld%% left. Connect it to a charger."
+          }
+        },
+        "sv": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "iPhonen i rummet har %lld %% kvar. Anslut den till en laddare."
+          }
+        }
+      }
+    },
+    "The microphone in %@'s room is paused": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The microphone in %@'s room is paused"
+          }
+        },
+        "sv": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mikrofonen i %@s rum är pausad"
+          }
+        }
+      }
+    },
     "The microphone is paused": {
       "localizations": {
         "en": {
@@ -8013,22 +7917,6 @@
         }
       }
     },
-    "The nursery microphone is paused": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "The nursery microphone is paused"
-          }
-        },
-        "sv": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Mikrofonen i barnrummet är pausad"
-          }
-        }
-      }
-    },
     "The other iPhone can't find it": {
       "localizations": {
         "en": {
@@ -8057,6 +7945,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "Den andra telefonen hittar den inte än."
+          }
+        }
+      }
+    },
+    "The other iPhone has another version of BabyTabs. Update BabyTabs on both.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The other iPhone has another version of BabyTabs. Update BabyTabs on both."
+          }
+        },
+        "sv": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Den andra iPhonen har en annan version av BabyTabs. Uppdatera BabyTabs på båda."
           }
         }
       }
@@ -8237,18 +8141,18 @@
         }
       }
     },
-    "This iPhone stays in %@'s room": {
+    "This iPhone is listening in %@'s room": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "This iPhone stays in %@'s room"
+            "value": "This iPhone is listening in %@'s room"
           }
         },
         "sv": {
           "stringUnit": {
             "state": "translated",
-            "value": "Den här telefonen stannar i %@s rum"
+            "value": "Den här iPhonen lyssnar i %@s rum"
           }
         }
       }
@@ -8473,22 +8377,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Trender"
-          }
-        }
-      }
-    },
-    "Trigger": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Trigger"
-          }
-        },
-        "sv": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Gräns"
           }
         }
       }
@@ -8765,18 +8653,18 @@
         }
       }
     },
-    "Waiting for the parent station": {
+    "Waiting for your partner's iPhone": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Waiting for the parent station"
+            "value": "Waiting for your partner's iPhone"
           }
         },
         "sv": {
           "stringUnit": {
             "state": "translated",
-            "value": "Väntar på föräldrastationen"
+            "value": "Väntar på din partners iPhone"
           }
         }
       }
@@ -9037,22 +8925,6 @@
         }
       }
     },
-    "When triggered: streams live + holds %lld s": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "When triggered: streams live + holds %lld s"
-          }
-        },
-        "sv": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Vid ljud: spelar direkt + %lld s till"
-          }
-        }
-      }
-    },
     "White": {
       "localizations": {
         "en": {
@@ -9149,18 +9021,18 @@
         }
       }
     },
-    "Works with screen locked": {
+    "Works with the screen locked. Alarms if the connection is lost.": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Works with screen locked"
+            "value": "Works with the screen locked. Alarms if the connection is lost."
           }
         },
         "sv": {
           "stringUnit": {
             "state": "translated",
-            "value": "Fungerar med låst skärm"
+            "value": "Fungerar med låst skärm. Larmar om kontakten bryts."
           }
         }
       }
@@ -9197,18 +9069,34 @@
         }
       }
     },
-    "You can lock the screen, or place the iPhone face down away from the crib.": {
+    "You can lock the screen or put it face down": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "You can lock the screen, or place the iPhone face down away from the crib."
+            "value": "You can lock the screen or put it face down"
           }
         },
         "sv": {
           "stringUnit": {
             "state": "translated",
-            "value": "Du kan låsa skärmen eller lägga telefonen med skärmen nedåt, en bit från sängen."
+            "value": "Du kan låsa skärmen eller lägga den med skärmen nedåt"
+          }
+        }
+      }
+    },
+    "You can't hear the room right now": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "You can't hear the room right now"
+          }
+        },
+        "sv": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Du hör inte rummet just nu"
           }
         }
       }
@@ -9229,6 +9117,22 @@
         }
       }
     },
+    "You can't hear the room yet": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "You can't hear the room yet"
+          }
+        },
+        "sv": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Du hör inte rummet än"
+          }
+        }
+      }
+    },
     "You can't hear the room. Open BabyTabs to listen again.": {
       "localizations": {
         "en": {
@@ -9241,6 +9145,38 @@
           "stringUnit": {
             "state": "translated",
             "value": "Du kan inte höra rummet. Öppna BabyTabs för att lyssna igen."
+          }
+        }
+      }
+    },
+    "You hear the room when it passes the line": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "You hear the room when it passes the line"
+          }
+        },
+        "sv": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Du hör rummet när ljudet går över strecket"
+          }
+        }
+      }
+    },
+    "You hear the room when there is a sound": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "You hear the room when there is a sound"
+          }
+        },
+        "sv": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Du hör rummet när något låter"
           }
         }
       }
@@ -9305,6 +9241,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "Ditt namn visas bredvid det du loggar, så att din partner ser vem som gjort vad."
+          }
+        }
+      }
+    },
+    "Your partner is connected": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Your partner is connected"
+          }
+        },
+        "sv": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Din partner är ansluten"
           }
         }
       }
@@ -12221,6 +12173,22 @@
         }
       }
     },
+    "monitor.sound.muted": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Muted"
+          }
+        },
+        "sv": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ljudet av"
+          }
+        }
+      }
+    },
     "night": {
       "localizations": {
         "en": {
@@ -12249,38 +12217,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "nu"
-          }
-        }
-      }
-    },
-    "nursery battery %lld%%": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "nursery battery %lld%%"
-          }
-        },
-        "sv": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "batteri i barnrummet %lld %%"
-          }
-        }
-      }
-    },
-    "nursery battery %lld%%, charging": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "nursery battery %lld%%, charging"
-          }
-        },
-        "sv": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "batteri i barnrummet %lld %%, laddar"
           }
         }
       }
