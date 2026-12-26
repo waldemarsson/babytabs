@@ -1,6 +1,6 @@
 import Foundation
 
-/// One block on the Sleep plan's strip, in clock minutes from the strip's start.
+/// One block on the Sleep plan's strip, in clock minutes from midnight.
 public struct DayBlock: Sendable, Equatable {
     public let startMinute: Int
     public let endMinute: Int
@@ -15,26 +15,23 @@ public struct DayBlock: Sendable, Equatable {
     }
 }
 
-/// The current day as the Sleep plan draws it (SWF-180): from the whole hour at or before the day's start,
-/// so the night is in one piece, for 24 hours, or on to the hour after now or bedtime. Logged sleeps are
-/// solid, predictions dashed. Positions follow the clock, so a time change moves nothing.
+/// Today as the Sleep plan draws it: 00:00–24:00, or on to the hour after a bedtime past midnight. Logged
+/// sleeps are solid, last night's from the left edge, and predictions dashed. Positions follow the clock, so
+/// a time change moves nothing.
 public struct SleepPlanStrip: Sendable, Equatable {
-    /// The clock minute (0..<1440) at the left edge.
-    public let startMinute: Int
     public let length: Int
-    /// Now, in minutes from the start.
+    /// Now, in minutes from midnight.
     public let now: Int
     public let blocks: [DayBlock]
 
     public init(
-        sleeps: [SleepInterval], day: BabyDay, prediction: SleepPrediction?, now: Date,
+        sleeps: [SleepInterval], prediction: SleepPrediction?, now: Date,
         nightWindow: NightWindow = .default, zone: TimeZone = AppTimeZone.current
     ) {
-        let start = Self.wallMinute(day.start, zone) / 60 * 60
+        let day = BabyDay(containing: now, zone: zone)
+        let start = Self.wallMinute(day.start, zone) / 1440 * 1440
         let bedtime = prediction?.projectedBedtime?.pointEstimate
-        let length = [now, bedtime].compactMap { $0 }
-            .map { (Self.wallMinute($0, zone) / 60 + 1) * 60 - start }
-            .reduce(1440, max)
+        let length = max(1440, bedtime.map { (Self.wallMinute($0, zone) / 60 + 1) * 60 - start } ?? 0)
         func minute(_ date: Date) -> Int { min(length, max(0, Self.wallMinute(date, zone) - start)) }
 
         var blocks: [DayBlock] = []
@@ -42,10 +39,11 @@ public struct SleepPlanStrip: Sendable, Equatable {
             // The hour that repeats in autumn can end a sleep on an earlier clock time.
             blocks.append(DayBlock(startMinute: from, endMinute: max(from, to), kind: kind, predicted: predicted))
         }
-        for sleep in sleeps where day.contains(sleep.start) && sleep.start < now {
+        for sleep in sleeps where sleep.start < now {
+            guard let part = day.part(of: sleep, now: now) else { continue }
             let kind = NightSleepRule.kind(
                 of: sleep, now: now, predicted: prediction?.state, window: nightWindow, zone: zone)
-            add(minute(sleep.start), minute(min(sleep.end ?? now, now)), kind, predicted: false)
+            add(minute(part.start), minute(min(part.end, now)), kind, predicted: false)
         }
         if let prediction {
             // Awake in the night too: it goes on until the morning wake.
@@ -58,7 +56,6 @@ public struct SleepPlanStrip: Sendable, Equatable {
             }
             if let bedtime { add(minute(max(now, bedtime)), length, .night, predicted: true) }
         }
-        startMinute = start % 1440
         self.length = length
         self.now = minute(now)
         self.blocks = blocks.sorted { ($0.startMinute, $0.predicted ? 1 : 0) < ($1.startMinute, $1.predicted ? 1 : 0) }
@@ -66,7 +63,7 @@ public struct SleepPlanStrip: Sendable, Equatable {
 
     /// A clock label every 6 hours: its place on the strip and the clock minute it shows.
     public var labels: [(minute: Int, clock: Int)] {
-        stride(from: 0, through: length, by: 360).map { ($0, (startMinute + $0) % 1440) }
+        stride(from: 0, through: length, by: 360).map { ($0, $0 % 1440) }
     }
 
     /// The block that reads "Night": the widest piece of logged night sleep.

@@ -40,31 +40,28 @@ struct ChartsModelTests {
         try env.store.context.save()
     }
 
-    @Test func theDayRuleReadsTheRangesSleepsWithLookbackAndTheRunningOne() async throws {
+    @Test func theDayRuleReadsEverySleepWithTimeInTheRange() async throws {
         let env = try LocalTestEnv(now: { now })
         let baby = try env.seedBaby(birthDate: "2026-06-01")
-        // Starts the evening before the range and ends inside it: kept.
+        // Starts the evening before the range and ends inside it: kept, also when it ran for days.
         try insertSleep(env, baby.id, "2026-07-24T19:00:00Z", minutes: 600)
-        // Ends before the range: still read (lookback), on a day of its own.
+        try insertSleep(env, baby.id, "2026-07-22T19:00:00Z", minutes: 3 * 1440)
+        // Ends before the range, or exactly where it starts: not read.
         try insertSleep(env, baby.id, "2026-07-24T10:00:00Z", minutes: 60)
+        try insertSleep(env, baby.id, "2026-07-24T21:00:00Z", minutes: 60)
         try insertSleep(env, baby.id, "2026-07-30T10:00:00Z", minutes: 65)
-        // Older than the lookback: not read.
-        try insertSleep(env, baby.id, "2026-07-20T10:00:00Z", minutes: 60)
-        // Running: included, since it can be the current day's bedtime.
         try insertSleep(env, baby.id, "2026-07-30T21:00:00Z", minutes: nil)
 
-        let rule = try env.store.babyDays(babyId: baby.id, date: "2026-07-25", throughNow: true, now: now)
-        let intervals = rule.sleeps
+        let rule = try env.store.babyDays(babyId: baby.id, since: "2026-07-25", now: now)
         #expect(
-            intervals.map(\.start)
-                == ["2026-07-24T10:00:00Z", "2026-07-24T19:00:00Z", "2026-07-30T10:00:00Z", "2026-07-30T21:00:00Z"]
+            rule.sleeps.map(\.start)
+                == ["2026-07-22T19:00:00Z", "2026-07-24T19:00:00Z", "2026-07-30T10:00:00Z", "2026-07-30T21:00:00Z"]
                 .map { APIDate.parse($0)! })
-        #expect(intervals.map { $0.end == nil } == [false, false, false, true])
-        #expect(rule.date(of: intervals[0].start) == "2026-07-24" && rule.date(of: intervals[1].start) == "2026-07-25")
-        #expect(rule.current.date == "2026-07-31" && rule.current.isTonight)
+        #expect(rule.sleeps.map { $0.end == nil } == [false, false, false, true])
+        #expect(rule.current.date == "2026-07-31")
     }
 
-    @Test func theSleepPageStartsAt14DaysEndingOnTheCurrentDay() async throws {
+    @Test func theSleepPageStartsAt14DaysEndingToday() async throws {
         let env = try LocalTestEnv(now: { now })
         let baby = try env.seedBaby(birthDate: "2026-06-01")
         try insertSleep(env, baby.id, "2026-07-30T10:00:00Z", minutes: 65)
@@ -74,10 +71,10 @@ struct ChartsModelTests {
         await charts.load(.sleep)
         let stats = try #require(charts.sleep.stats)
         #expect(stats.days.count == 14)
-        // 01:30 on the 31st with no night sleep logged: still the 30th.
-        #expect(stats.days.last?.date == "2026-07-30" && stats.currentDay?.date == "2026-07-30")
-        #expect(stats.days.last?.napMinutes == 65)
-        // Born 2026-06-01: 59 days old on 2026-07-30.
+        // 01:30 on the 31st.
+        #expect(stats.days.last?.date == "2026-07-31" && stats.days.last?.isLogged == false)
+        #expect(stats.days.dropLast().last?.napMinutes == 65)
+        // Born 2026-06-01: 60 days old on 2026-07-31.
         #expect(stats.typical == SleepPatternStats.TypicalRange(low: 14, high: 17))
     }
 
@@ -90,7 +87,7 @@ struct ChartsModelTests {
         let charts = ChartsModel(session: env.session, babyId: baby.id, birthDate: baby.birthDate, clock: { now })
         await charts.selectSleepRange(.seven)
         let stats = try #require(charts.sleep.stats)
-        #expect(stats.days.first?.date == "2026-07-24")
+        #expect(stats.days.first?.date == "2026-07-25")
         #expect(stats.days.first?.averageMinutes == 90)
     }
 
@@ -104,7 +101,7 @@ struct ChartsModelTests {
         for back in 0..<days * 2 {
             // Into 30 July - `back`, 20:00 in Stockholm.
             let start = APIDate.parse("2026-07-29T18:00:00Z")!.addingTimeInterval(-Double(back) * 86400)
-            try insertSleep(env, baby.id, start.ISO8601Format(), minutes: back < days ? 600 : 540)
+            try insertSleep(env, baby.id, start.ISO8601Format(), minutes: back < days - 1 ? 600 : 540)
         }
         let charts = ChartsModel(session: env.session, babyId: baby.id, birthDate: baby.birthDate, clock: { now })
         await charts.load(.sleep)
@@ -112,7 +109,7 @@ struct ChartsModelTests {
         #expect(charts.sleepRange == range && charts.breastfeedingRange == .fourteen)
         let stats = try #require(charts.sleep.stats)
         #expect(stats.days.count == days)
-        // The 30th is going on.
+        // The 31st is going on.
         let nights = try #require(stats.summary?.nights)
         #expect(nights.count == days - 1 && nights.averageMinutes == 600)
         #expect(nights.change == .more(minutes: 60))
@@ -135,7 +132,8 @@ struct ChartsModelTests {
                     dataJSON: LocalEventJSON.encode(
                         BreastFeedPayload(segments: [BreastSegment(side: .left, startedAt: start, endedAt: end)]))))
         }
-        let latest = APIDate.parse("2026-07-30T10:00:00Z")!
+        // 00:30 on the 31st, an hour ago.
+        let latest = APIDate.parse("2026-07-30T22:30:00Z")!
         for back in 0..<days * 2 {
             insertFeed(latest.addingTimeInterval(-Double(back) * 86400), minutes: back < days ? 30 : 50)
         }

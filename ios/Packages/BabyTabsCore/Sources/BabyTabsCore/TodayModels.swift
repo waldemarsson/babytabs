@@ -16,8 +16,8 @@ public enum DiaperSize: String, Codable, Sendable {
     case small, large
 }
 
-/// `diaperCounts` covers the baby's day (`BabyDays`) and `vitaminD` a calendar date; the last sleep,
-/// feed and diaper are the latest ever, whatever the date.
+/// `diaperCounts` and `vitaminD` are the requested calendar date's; the last sleep, feed and diaper are the
+/// latest ever, whatever the date.
 public struct TodayResponse: Decodable, Sendable, Equatable {
     public var lastSleep: SleepSummary?
     public var lastFeed: FeedSummary?

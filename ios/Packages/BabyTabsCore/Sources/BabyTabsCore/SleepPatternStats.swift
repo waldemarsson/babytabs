@@ -3,8 +3,7 @@ import Foundation
 /// Trends' Sleep page: the pattern's rows and each day's night/nap minutes, a trailing 7-day average,
 /// the range's averages, how its nights compare with those before, and the age-typical 24h range.
 public struct SleepPatternStats: Equatable, Sendable {
-    /// One sleep on the row of the day it belongs to, in wall-clock hours since the midnight that starts
-    /// the evening before: bedtime at 19:30 is 19.5 and waking at 06:30 is 30.5.
+    /// One sleep's part of a day, in wall-clock hours since that day's midnight.
     public struct Block: Equatable, Sendable {
         public let startHour: Double
         public let endHour: Double
@@ -14,13 +13,6 @@ public struct SleepPatternStats: Equatable, Sendable {
             self.startHour = startHour
             self.endHour = endHour
             self.isNight = isNight
-        }
-
-        /// The part inside `hours`; `nil` when there is none.
-        func clipped(to hours: ClosedRange<Double>) -> Block? {
-            let start = max(startHour, hours.lowerBound)
-            let end = min(endHour, hours.upperBound)
-            return start < end ? Block(startHour: start, endHour: end, isNight: isNight) : nil
         }
     }
 
@@ -50,8 +42,9 @@ public struct SleepPatternStats: Equatable, Sendable {
         }
     }
 
-    /// The finished days with a night logged. A day with naps only is left out: its night was forgotten,
-    /// not short.
+    /// The range's whole nights: each is all its pieces, also those before midnight, on the morning it ends.
+    /// It counts once it is over and that date has passed. A day without a night is left out: it was
+    /// forgotten, not short.
     public struct NightSummary: Equatable, Sendable {
         public let count: Int
         public let averageMinutes: Int
@@ -91,98 +84,119 @@ public struct SleepPatternStats: Equatable, Sendable {
 
     public private(set) var days: [Day] = []
     /// The hours every pattern row shows, on the scale of `Block`.
-    public private(set) var axis: ClosedRange<Double>
+    public static let axis = 0.0...24.0
     public private(set) var summary: Summary?
     public let typical: TypicalRange
-    /// The day going on, when it is the last of `days`.
-    public let currentDay: BabyDay?
 
-    /// Whether any night is logged in the range, the current day's included.
+    /// Whether any night sleep is logged in the range, today's included.
     public var hasNights: Bool { days.contains { $0.nightMinutes > 0 } }
 
-    /// The last `dayCount` of the baby's days: the current one last, or the calendar's when that is
-    /// earlier. `rule` should cover twice as many, for the comparison. A sleep counts, whole, on the day
-    /// it belongs to. A running sleep is neither drawn nor counted.
+    /// The last `dayCount` calendar days, today last. `rule` should cover twice as many and the day before
+    /// them, for the comparison and its first night. A running sleep counts up to now.
     public init(rule: BabyDays, days dayCount: Int, ageDays: Int) {
         typical = Self.typicalRange(ageDays: ageDays)
-        let current = rule.current
-        let endDate = rule.lastChartDate
-        currentDay = current.date == endDate ? current : nil
+        let today = rule.current.date
         let averageWindow = 7
-        let dates = (0..<dayCount * 2).compactMap { try? AppTimeZone.addDays($0 - (dayCount * 2 - 1), to: endDate) }
-        var all = dates.map { Day(date: $0) }
-        let index = Dictionary(uniqueKeysWithValues: dates.enumerated().map { ($1, $0) })
+        let calendarDays = (0..<dayCount * 2).compactMap {
+            try? BabyDay(AppTimeZone.addDays($0 - (dayCount * 2 - 1), to: today), zone: rule.zone)
+        }
+        var all = calendarDays.map { Day(date: $0.date) }
+        let index = Dictionary(uniqueKeysWithValues: calendarDays.enumerated().map { ($1.date, $0) })
         var sleepsByDay = [[SleepInterval]](repeating: [], count: all.count)
-        /// Each day's night pieces on the scale of `Block`, oldest first.
-        var nightsByDay = [[Block]](repeating: [], count: all.count)
 
-        for sleep in rule.sleeps {
-            guard let end = sleep.end, end > sleep.start, let i = index[rule.date(of: sleep.start)] else { continue }
-            sleepsByDay[i].append(sleep)
-            let startHour = Self.rowHour(sleep.start, of: dates[i], rule.zone)
-            // Wall-clock positions: when the clocks go back a sleep can end "before" it starts.
-            let block = Block(
-                startHour: startHour, endHour: max(startHour, Self.rowHour(end, of: dates[i], rule.zone)),
-                isNight: rule.isNight(sleep))
-            all[i].blocks.append(block)
-            if block.isNight { nightsByDay[i].append(block) }
+        for sleep in rule.sleeps where sleep.end.map({ $0 > sleep.start }) ?? true {
+            let isNight = rule.isNight(sleep)
+            // A sleep from before the range can still reach into it.
+            var i = index[AppTimeZone.appDateString(at: sleep.start, in: rule.zone)] ?? 0
+            while i < all.count, let part = calendarDays[i].part(of: sleep, now: rule.now) {
+                sleepsByDay[i].append(sleep)
+                let startHour = Self.hour(part.start, since: all[i].date, rule.zone)
+                // Wall-clock positions: when the clocks go back a sleep can end "before" it starts.
+                let endHour = max(startHour, Self.hour(part.end, since: all[i].date, rule.zone))
+                all[i].blocks.append(Block(startHour: startHour, endHour: endHour, isNight: isNight))
+                i += 1
+            }
         }
-        let totals = sleepsByDay.map { SleepTotals($0, now: rule.now, isNight: rule.isNight) }
         for i in all.indices {
-            all[i].nightMinutes = totals[i].nightMinutes
-            all[i].napMinutes = totals[i].napMinutes
-            all[i].napCount = totals[i].napCount
-            all[i].sleepCount = totals[i].nightCount + totals[i].napCount
+            let totals = SleepTotals(sleepsByDay[i], on: calendarDays[i], now: rule.now, isNight: rule.isNight)
+            all[i].nightMinutes = totals.nightMinutes
+            all[i].napMinutes = totals.napMinutes
+            all[i].napCount = totals.napCount
+            all[i].sleepCount = totals.nightCount + totals.napCount
         }
-        // The current day is partial and unlogged days are gaps, not zeros.
-        let full = all.map { $0.date < current.date && $0.isLogged }
-        for i in all.indices.suffix(dayCount) {
+        // Today is partial and unlogged days are gaps, not zeros.
+        let full = all.map { $0.date < today && $0.isLogged }
+        let range = all.indices.suffix(dayCount)
+        for i in range {
             let window = (max(0, i - averageWindow + 1)...i).filter { full[$0] }
             if !window.isEmpty {
                 all[i].averageMinutes = Double(window.reduce(0) { $0 + all[$1].totalMinutes }) / Double(window.count)
             }
         }
-
-        let range = all.indices.suffix(dayCount)
-        // A finished day's night is over, so each is whole.
-        let nights = range.filter { full[$0] && all[$0].nightMinutes > 0 }
-        let bedtime = nights.map { Int((nightsByDay[$0][0].startHour * 60).rounded()) }.median
-        axis = Self.axis(
-            blocks: range.flatMap { all[$0].blocks }, bedtimes: range.compactMap { nightsByDay[$0].first?.startHour },
-            usualBedtime: nights.isEmpty ? nil : Double(bedtime) / 60, window: rule.window)
-        for i in range { all[i].blocks = all[i].blocks.compactMap { $0.clipped(to: axis) } }
         days = Array(all[range])
 
-        let counted = range.filter { full[$0] }
-        guard !counted.isEmpty else { return }
-        let nightMinutes = nights.map { all[$0].nightMinutes }
+        let counted = days.filter { $0.date < today && $0.isLogged }
+        let finished = Self.nights(rule).filter { $0.date < today && index[$0.date] != nil }
+        let firstDate = all[range.lowerBound].date
+        let nights = finished.filter { $0.date >= firstDate }
+        guard !counted.isEmpty || !nights.isEmpty else { return }
+        let nightMinutes = nights.map(\.minutes)
         summary = Summary(
-            averageNapMinutes: counted.map { all[$0].napMinutes }.mean,
+            averageNapMinutes: counted.map(\.napMinutes).mean,
             nights: nights.isEmpty
                 ? nil
                 : NightSummary(
                     count: nights.count,
                     averageMinutes: nightMinutes.mean,
                     change: PeriodChange(
-                        minutes: nightMinutes, before: all.prefix(dayCount).map(\.nightMinutes).filter { $0 > 0 },
+                        minutes: nightMinutes, before: finished.filter { $0.date < firstDate }.map(\.minutes),
                         days: dayCount),
-                    wakingsPerNight: Double(nights.reduce(0) { $0 + nightsByDay[$1].count - 1 }) / Double(nights.count),
-                    longestStretchMinutes: nights.map { totals[$0].longestStretchMinutes }.mean,
-                    medianBedtimeMinute: bedtime % 1440,
-                    medianWakeMinute: nights.map { Int((nightsByDay[$0].last!.endHour * 60).rounded()) }.median % 1440))
+                    wakingsPerNight: Double(nights.reduce(0) { $0 + $1.pieces - 1 }) / Double(nights.count),
+                    longestStretchMinutes: nights.map(\.longestMinutes).mean,
+                    medianBedtimeMinute: nights.map(\.bedtimeMinute).median % 1440,
+                    medianWakeMinute: nights.map(\.wakeMinute).median % 1440))
     }
 
-    /// From the whole hour at or before the earliest bedtime, but at most 2 hours before the usual one so
-    /// one early night doesn't squeeze the others. 24 hours long, or up to 30 when a sleep ends later.
-    private static func axis(
-        blocks: [Block], bedtimes: [Double], usualBedtime: Double?, window: NightWindow
-    ) -> ClosedRange<Double> {
-        let start =
-            bedtimes.min().map { earliest in
-                max(earliest.rounded(.down), usualBedtime.map { ($0 - 2).rounded(.up) } ?? 0)
-            } ?? Double(window.startMinute / 60)
-        let latest = blocks.map(\.endHour).max()?.rounded(.up) ?? 0
-        return start...min(max(start + 24, latest), start + 30)
+    /// A whole night that is over.
+    private struct Night {
+        /// The morning it ends.
+        let date: String
+        let pieces: Int
+        let minutes: Int
+        let longestMinutes: Int
+        /// Minutes since the midnight that starts its evening, so 00:15 sorts after 23:30.
+        let bedtimeMinute: Int
+        let wakeMinute: Int
+    }
+
+    /// The night pieces by the evening their night opens on. A night with a piece still running, or ending
+    /// after now, isn't over.
+    private static func nights(_ rule: BabyDays) -> [Night] {
+        var byEvening: [String: [DateInterval]] = [:]
+        var goingOn: Set<String> = []
+        for sleep in rule.sleeps where rule.isNight(sleep) {
+            let end = sleep.end ?? rule.now
+            guard
+                let onset = NightSleepRule.nightOnset(
+                    start: SleepPredictionEngine.hours(sleep.start), end: SleepPredictionEngine.hours(end),
+                    kind: .night, window: rule.window, zone: rule.zone)
+            else { continue }
+            let evening = AppTimeZone.appDateString(at: SleepPredictionEngine.date(onset), in: rule.zone)
+            if sleep.end == nil || end > rule.now { goingOn.insert(evening) }
+            // Oldest first, so the first piece is bedtime.
+            if end > sleep.start { byEvening[evening, default: []].append(DateInterval(start: sleep.start, end: end)) }
+        }
+        return byEvening.compactMap { evening, pieces in
+            guard !goingOn.contains(evening), let morning = try? AppTimeZone.nextDateString(evening) else { return nil }
+            let wake = pieces.map(\.end).max()!
+            let lengths = pieces.map(\.duration)
+            return Night(
+                // The rest of a night that ends before midnight wasn't logged; it is still the morning's.
+                date: max(morning, AppTimeZone.appDateString(at: wake, in: rule.zone)), pieces: pieces.count,
+                minutes: lengths.reduce(0, +).wholeMinutes, longestMinutes: lengths.max()!.wholeMinutes,
+                bedtimeMinute: Int((hour(pieces[0].start, since: evening, rule.zone) * 60).rounded()),
+                wakeMinute: Int((hour(wake, since: evening, rule.zone) * 60).rounded()))
+        }
     }
 
     /// National Sleep Foundation recommended 24h sleep (Hirshkowitz et al., Sleep Health 2015):
@@ -195,9 +209,9 @@ public struct SleepPatternStats: Equatable, Sendable {
         }
     }
 
-    /// Wall-clock hours since the midnight that starts the evening before `date`.
-    private static func rowHour(_ at: Date, of date: String, _ zone: TimeZone) -> Double {
-        let evening = (AppTimeZone.utcMidnight(date)?.timeIntervalSinceReferenceDate ?? 0) - 86400
-        return (at.timeIntervalSinceReferenceDate + Double(zone.secondsFromGMT(for: at)) - evening) / 3600
+    /// Wall-clock hours since the midnight that starts `date`.
+    private static func hour(_ at: Date, since date: String, _ zone: TimeZone) -> Double {
+        let midnight = AppTimeZone.utcMidnight(date)?.timeIntervalSinceReferenceDate ?? 0
+        return (at.timeIntervalSinceReferenceDate + Double(zone.secondsFromGMT(for: at)) - midnight) / 3600
     }
 }

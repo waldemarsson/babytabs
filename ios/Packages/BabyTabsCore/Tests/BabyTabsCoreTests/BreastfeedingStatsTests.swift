@@ -12,7 +12,7 @@ import Testing
     }
 
     private func stats(_ feeds: [FinishedBreastfeed], days: Int = 7, now: String = "18:00") -> BreastfeedingStats {
-        BreastfeedingStats(feeds: feeds, rule: BabyDays(sleeps: [], now: F.at(end, now)), days: days)
+        BreastfeedingStats(feeds: feeds, now: F.at(end, now), days: days)
     }
 
     private func back(_ days: Int) -> String { try! AppTimeZone.addDays(-days, to: end) }
@@ -51,6 +51,12 @@ import Testing
         // 58 of 100 minutes.
         #expect(k.leftPercent == 58)
         #expect(k.change == nil)
+    }
+
+    /// AC18: 23:50–00:10 is whole on the day it started.
+    @Test func aFeedAcrossMidnightIsOnTheDayItStarted() {
+        let s = stats([feed(back(1), "23:50", left: 10, right: 10), feed(end, "00:05", left: 6)])
+        #expect(s.days.suffix(2).map(\.totalMinutes) == [20, 6])
     }
 
     @Test func aRangeWithOnlyTodayHasNoSummary() {

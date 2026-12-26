@@ -515,7 +515,7 @@ private struct Legend<Content: View>: View {
     }
 }
 
-/// One row per night and the day after it, the latest at the bottom, on one shared axis. A tap shows the
+/// One row per calendar day from midnight to midnight, today at the bottom. A tap shows the
 /// nearest row's split under the chart; a second tap on it clears it.
 private struct SleepPatternChart: View {
     @Environment(\.palette) private var palette
@@ -537,13 +537,14 @@ private struct SleepPatternChart: View {
             day.blocks.enumerated().map { j, block in Cell(id: i * 1000 + j, row: days.count - 1 - i, block: block) }
         }
         let labelledRows = WeightChartScale.thinned(days.count, max: 8).map { days.count - 1 - $0 }
-        let hours = Array(stride(from: stats.axis.lowerBound, to: stats.axis.upperBound, by: 6))
+        let hours = Array(stride(from: SleepPatternStats.axis.lowerBound, to: SleepPatternStats.axis.upperBound, by: 6))
         let selectedRow = days.firstIndex { $0.date == selected }.map { days.count - 1 - $0 }
         VStack(alignment: .leading, spacing: 8) {
             Chart {
                 if let selectedRow {
                     RectangleMark(
-                        xStart: .value("Start", stats.axis.lowerBound), xEnd: .value("End", stats.axis.upperBound),
+                        xStart: .value("Start", SleepPatternStats.axis.lowerBound),
+                        xEnd: .value("End", SleepPatternStats.axis.upperBound),
                         yStart: .value("Row", Double(selectedRow) - 0.5), yEnd: .value("Row", Double(selectedRow) + 0.5)
                     )
                     .foregroundStyle(palette.surfaceNested)
@@ -557,7 +558,7 @@ private struct SleepPatternChart: View {
                     .clipShape(.rect(cornerRadius: 2))
                 }
             }
-            .chartXScale(domain: stats.axis)
+            .chartXScale(domain: SleepPatternStats.axis)
             .chartYScale(domain: -0.5...(Double(days.count) - 0.5))
             .chartXAxis {
                 AxisMarks(values: hours) { _ in
@@ -606,9 +607,6 @@ private struct SleepPatternChart: View {
                 LegendSwatch(color: palette.sleepNight, label: Text("Night"))
                 LegendSwatch(color: palette.sleepNap, label: Text("Naps"))
             }
-            Text("Each row is one night and the day after it")
-                .font(Theme.Fonts.rowTime)
-                .foregroundStyle(palette.textSecondary)
             Text(verbatim: days.first { $0.date == selected }.map(format.patternDayDetail) ?? " ")
                 .font(Theme.Fonts.caption)
                 .foregroundStyle(palette.textSecondary)
@@ -748,7 +746,7 @@ private struct SleepTotalsChart: View {
                 LegendSwatch(
                     color: palette.sage.opacity(0.25), label: Text(verbatim: format.typicalLegend(stats.typical)))
             }
-            if let current = format.sinceBedtime(stats) {
+            if let current = format.todaySoFar(stats) {
                 Text(verbatim: current)
                     .font(Theme.Fonts.caption)
                     .foregroundStyle(palette.textSecondary)

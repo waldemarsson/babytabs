@@ -289,38 +289,6 @@
         }
       }
     },
-    "Since %@ %@": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Since %1$@ %2$@"
-          }
-        },
-        "sv": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Sedan %1$@ %2$@"
-          }
-        }
-      }
-    },
-    "Since bedtime %@": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Since bedtime %@"
-          }
-        },
-        "sv": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Sedan läggdags %@"
-          }
-        }
-      }
-    },
     "Sleep": {
       "localizations": {
         "en": {
@@ -401,6 +369,22 @@
         }
       }
     },
+    "Today %@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Today %@"
+          }
+        },
+        "sv": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Idag %@"
+          }
+        }
+      }
+    },
     "Toggle sleep": {
       "localizations": {
         "en": {
@@ -413,22 +397,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Växla sömn"
-          }
-        }
-      }
-    },
-    "Tonight %@": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Tonight %@"
-          }
-        },
-        "sv": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "I natt %@"
           }
         }
       }

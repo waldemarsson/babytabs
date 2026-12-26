@@ -89,7 +89,7 @@ final class ChartsModel {
             // Read fresh: the other caregiver may have changed the night window since this screen opened.
             let rule = try await session.babyDays(baby: session.baby(id: babyId), days: days * 2, now: now)
             let stats = SleepPatternStats(
-                rule: rule, days: days, ageDays: max(0, LeapSchedule.daysBetween(birthDate, rule.lastChartDate) ?? 0))
+                rule: rule, days: days, ageDays: max(0, LeapSchedule.daysBetween(birthDate, rule.current.date) ?? 0))
             result = stats.days.contains(where: \.isLogged) ? .ready(stats) : .empty
         } catch {
             result = .failed
@@ -104,9 +104,8 @@ final class ChartsModel {
         let days = breastfeedingRange.rawValue
         let result: Page<BreastfeedingStats>
         do throws(FlowError) {
-            let rule = try await session.babyDays(baby: session.baby(id: babyId), days: days * 2, now: now)
             let feeds = try await session.finishedBreastfeeds(babyId: babyId, days: days * 2, now: now)
-            let stats = BreastfeedingStats(feeds: feeds, rule: rule, days: days)
+            let stats = BreastfeedingStats(feeds: feeds, now: now, days: days)
             result = stats.days.contains { $0.totalMinutes > 0 } ? .ready(stats) : .empty
         } catch {
             result = .failed

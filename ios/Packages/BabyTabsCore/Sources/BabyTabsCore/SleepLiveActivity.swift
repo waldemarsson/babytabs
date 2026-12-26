@@ -2,7 +2,7 @@ import Foundation
 
 /// What the running sleep is, as the Live Activity names it (SWF-73).
 public enum SleepLiveActivityKind: Sendable, Equatable {
-    /// `ordinal`: the current day's naps up to and including this one, 1-based.
+    /// `ordinal`: the naps of the day it started, up to and including this one, 1-based.
     case nap(ordinal: Int)
     case night
 }
@@ -102,11 +102,12 @@ public enum SleepLiveActivityPlanner {
         }
     }
 
-    /// Naps on the running sleep's day (`BabyDays`) that started no later than it, itself included: the
-    /// Sleep card's nap count.
+    /// Naps on the calendar day the running one started, up to and including it: the Sleep card's nap count.
     static func napOrdinal(_ days: BabyDays, running: Date) -> Int {
-        guard let day = days.day(days.date(of: running)) else { return 1 }
-        return days.sleeps.count { $0.start < running && day.contains($0.start) && !days.isNight($0) } + 1
+        let day = BabyDay(containing: running, zone: days.zone)
+        return days.sleeps.count {
+            $0.start < running && day.part(of: $0, now: days.now) != nil && !days.isNight($0)
+        } + 1
     }
 
     /// Starts what is missing, updates what runs, ends what no longer has a running sleep (and any

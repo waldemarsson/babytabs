@@ -61,24 +61,26 @@ releases, the two-iPhone QA checklist, backup import, and troubleshooting, see
   `AppTimeZone.current` to the device's zone for days, clock times, and the sleep engine. Both
   `BabyTabsCore` tests and the Xcode test plans run with `TZ=Pacific/Auckland` to catch code that
   leaks `TimeZone.current`.
-- **A baby's day runs from bedtime to bedtime.** `BabyDays` in `BabyTabsCore` is the one place that
-  decides it; Today, the Sleep plan, Trends, the widgets and the Live Activity's nap number all ask it.
-  - A day has the date of the morning it contains and starts at bedtime: the first sleep that counts as
-    night for that evening (`NightSleepRule`, hand-marked sleeps included). With no night logged it
-    starts when the baby's night window opens.
-  - An event belongs, whole, to the day its start falls in; nothing is split at midnight. `SleepTotals`
-    sums raw lengths and rounds once per figure. Pauses between breastfeed segments count nowhere.
-  - The current day changes at bedtime. If the window opens and nobody has gone to bed, the day goes on
-    until a night sleep is logged or the window ends; with Sleep tracking off it changes when the window
-    opens. During the evening the current day has tomorrow's date, and Trends still ends on the
-    calendar's.
-  - Vitamin D stays on the calendar day (dose given, late, missed yesterday). The Sleep plan strip
-    follows the day: from the whole hour its night began, 24 hours on.
-  - Trends' pattern has a row per baby day, on one shared axis from the earliest bedtime
-    (`SleepPatternStats.axis`), so a night is never split.
-  - Trends leaves out running and soft-deleted sleeps and running feeds, and averages only finished
-    days: nights over the days with a night logged (a day with naps only had its night forgotten), naps
-    over every day with sleep, feeds over the days with a feed. Total is the night and nap averages added up.
+- **A baby's day is the calendar day, 00:00–24:00.** `BabyDay` and `BabyDays` in `BabyTabsCore` are the one
+  place that decides how sleep counts on it; Today, the Sleep plan, Trends, the widgets and the Live
+  Activity's nap number all ask them, so a date has the same minutes everywhere.
+  - A sleep that crosses midnight is split: each day counts, lists and draws its own part (`BabyDay.part`),
+    a running one up to now. One that ends exactly at 00:00 isn't on the next day. Reads for a day fetch the
+    sleeps that overlap it, not those that start in it.
+  - Night or nap is decided on the whole sleep (`NightSleepRule`, hand-marked sleeps included), and both
+    parts keep it. The stored event is never split: edit, delete and "Saved" act on all of it.
+  - `SleepTotals` sums raw lengths, rounds night and naps once each, and the total is those two added up.
+  - Feeds, diapers and vitamin D belong, whole, to the day they start. Pauses between breastfeed segments
+    count nowhere.
+  - The day changes at midnight, asleep or not; bedtime and the night window don't move it. The widget's
+    timeline has an entry at midnight.
+  - The Sleep plan strip and Trends' pattern rows run 00–24. The strip goes on to the hour after a bedtime
+    expected past midnight.
+  - Trends' bars, pattern and 7-day average are per calendar day, a running sleep included. Its sentence and
+    tiles are about whole nights: a night is all its pieces, belongs to the morning it ends, and counts once
+    it is over and that date has passed. A day with no night logged had its night forgotten and is left out.
+    Naps are averaged over every finished day with sleep, feeds over the finished days with a feed. Total is
+    the night and nap averages added up. Running feeds and soft-deleted events are left out.
   - Trends' sentences compare the range with as many days before it (`PeriodChange`), and only when both
     have a night (or a feed) logged on at least half their days.
 - **Predicted times are on 5-minute marks.** `SleepPredictionEngine.predict` rounds what it returns, so

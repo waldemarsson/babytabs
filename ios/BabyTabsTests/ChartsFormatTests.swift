@@ -53,8 +53,8 @@ private let sv = TodayFormat(language: "sv")
         #expect(sv.patternDayDetail(SleepPatternStats.Day(date: "2026-12-05")) == "\(svDate) · inget loggat")
     }
 
-    /// SWF-173 AC11: the current day's line, only while it is the last bar.
-    @Test func sinceBedtimeLineNamesNightAndNaps() {
+    /// SWF-187 AC14: the line under the bars is today's, also in the evening and after midnight.
+    @Test func todaySoFarNamesNightAndNaps() {
         func stats(_ sleeps: [SleepInterval], now: String) -> SleepPatternStats {
             SleepPatternStats(
                 rule: BabyDays(sleeps: sleeps, now: SleepFixture.at("2026-12-05", now)), days: 7, ageDays: 70)
@@ -62,14 +62,19 @@ private let sv = TodayFormat(language: "sv")
         let night = SleepFixture.sleep("2026-12-04", "19:30", "30:30")
         let nap = SleepFixture.sleep("2026-12-05", "09:00", "10:15")
         let both = stats([night, nap], now: "12:00")
-        #expect(en.sinceBedtime(both) == "Since bedtime: 11h night · 1 nap 1h\u{00A0}15m")
-        #expect(sv.sinceBedtime(both) == "Sedan läggdags: 11\u{00A0}h natt · 1 tupplur 1\u{00A0}h\u{00A0}15\u{00A0}min")
-        #expect(en.sinceBedtime(stats([night], now: "08:00")) == "Since bedtime: 11h night")
-        #expect(en.sinceBedtime(stats([nap], now: "12:00")) == "Since 22:00: 1 nap 1h\u{00A0}15m")
-        #expect(en.sinceBedtime(stats([], now: "12:00")) == nil)
-        // In bed for the next day: the last bar is a finished day.
-        let asleep = SleepInterval(start: SleepFixture.at("2026-12-05", "19:30"), end: nil, kind: .night)
-        #expect(en.sinceBedtime(stats([night, nap, asleep], now: "20:00")) == nil)
+        #expect(en.todaySoFar(both) == "Today so far: 6h\u{00A0}30m night · 1 nap 1h\u{00A0}15m")
+        #expect(
+            sv.todaySoFar(both)
+                == "Hittills idag: 6\u{00A0}h\u{00A0}30\u{00A0}min natt · 1 tupplur 1\u{00A0}h\u{00A0}15\u{00A0}min")
+        #expect(en.todaySoFar(stats([night], now: "08:00")) == "Today so far: 6h\u{00A0}30m night")
+        #expect(en.todaySoFar(stats([nap], now: "12:00")) == "Today so far: 1 nap 1h\u{00A0}15m")
+        #expect(en.todaySoFar(stats([], now: "12:00")) == nil)
+        // Asleep since 19:30, and at 01:30 the night after.
+        let asleep = SleepFixture.sleep("2026-12-05", "19:30", nil)
+        #expect(
+            en.todaySoFar(stats([night, nap, asleep], now: "23:00")) == "Today so far: 10h night · 1 nap 1h\u{00A0}15m")
+        let evening = SleepFixture.sleep("2026-12-04", "19:30", nil)
+        #expect(en.todaySoFar(stats([evening], now: "01:30")) == "Today so far: 1h\u{00A0}30m night")
     }
 
     // MARK: Trends' sentences and tiles
@@ -178,7 +183,7 @@ private let sv = TodayFormat(language: "sv")
             }
         }
         return BreastfeedingStats(
-            feeds: feeds, rule: BabyDays(sleeps: [], now: SleepFixture.at(end, "12:00")), days: days)
+            feeds: feeds, now: SleepFixture.at(end, "12:00"), days: days)
     }
 
     @Test func breastfeedingSentences() {
@@ -280,7 +285,7 @@ private let sv = TodayFormat(language: "sv")
         #expect(sv.babyAgeOld(birthDate: "2026-07-30", on: date) == swedish)
     }
 
-    @Test(arguments: ["Each row is one night and the day after it", "First weight"])
+    @Test(arguments: ["First weight"])
     func fixedTextsAreTranslated(key: String) {
         #expect(en.t(String.LocalizationValue(key)) == key)
         #expect(sv.t(String.LocalizationValue(key)) != key)

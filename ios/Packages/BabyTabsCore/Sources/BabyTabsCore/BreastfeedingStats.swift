@@ -42,18 +42,22 @@ public struct BreastfeedingStats: Equatable, Sendable {
     /// `nil` when no finished day in the range has a feed.
     public let summary: Summary?
 
-    /// The last `dayCount` of the baby's days. `feeds` and `rule` should cover twice as many.
-    public init(feeds: [FinishedBreastfeed], rule: BabyDays, days dayCount: Int) {
-        let endDate = rule.lastChartDate
-        let dates = (0..<dayCount * 2).compactMap { try? AppTimeZone.addDays($0 - (dayCount * 2 - 1), to: endDate) }
-        let byDate = Dictionary(grouping: feeds.filter { $0.seconds > 0 }) { rule.date(of: $0.startedAt) }
+    /// The last `dayCount` calendar days, today last; a feed counts, whole, on the day it starts. `feeds`
+    /// should cover twice as many.
+    public init(
+        feeds: [FinishedBreastfeed], now: Date, days dayCount: Int, zone: TimeZone = AppTimeZone.current
+    ) {
+        let today = AppTimeZone.appDateString(at: now, in: zone)
+        let dates = (0..<dayCount * 2).compactMap { try? AppTimeZone.addDays($0 - (dayCount * 2 - 1), to: today) }
+        let byDate = Dictionary(grouping: feeds.filter { $0.seconds > 0 }) {
+            AppTimeZone.appDateString(at: $0.startedAt, in: zone)
+        }
         func minutes(_ date: String) -> Int {
             Int(((byDate[date] ?? []).reduce(0) { $0 + $1.seconds } / 60).rounded())
         }
         let range = dates.suffix(dayCount)
         days = range.map { DailyDuration(date: $0, totalMinutes: minutes($0)) }
 
-        let today = rule.current.date
         let logged = range.filter { $0 < today && byDate[$0] != nil }
         guard !logged.isEmpty else {
             summary = nil

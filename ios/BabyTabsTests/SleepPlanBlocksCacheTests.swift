@@ -36,7 +36,7 @@ struct SleepPlanBlocksCacheTests {
         #expect(
             first
                 == SleepPlanStrip(
-                    sleeps: store.predictionSleeps, day: store.currentDay, prediction: plan, now: now,
+                    sleeps: store.predictionSleeps, prediction: plan, now: now,
                     nightWindow: store.nightWindow,
                     zone: zone))
         #expect(first.blocks.contains { !$0.predicted }, "last night's sleep is on the strip")

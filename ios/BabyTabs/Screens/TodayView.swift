@@ -478,13 +478,13 @@ struct TodayView: View {
         }
     }
 
-    /// The current day's totals as the Sleep card computes them, for the Sleep plan.
+    /// Today's totals as the Sleep card computes them, for the Sleep plan.
     private var daySleep: DaySleep? {
         guard store.followsToday, case .loaded(let model) = store.content else { return nil }
         return DaySleep(
-            day: model.day,
             totals: TodayRules.buildDailyTotals(
-                model.events, now: now, predicted: store.sleepPrediction?.state, nightWindow: store.nightWindow),
+                model.events, day: model.day, now: now, predicted: store.predictedState,
+                nightWindow: store.nightWindow),
             asleepSince: model.runningSleepStartedAt)
     }
 
@@ -500,8 +500,8 @@ struct TodayView: View {
                 model, preferences: store.preferences, isToday: isToday, now: now, nightWindow: store.nightWindow,
                 vitaminDLate: TodayRules.isVitaminDLate(
                     model.vitaminD, now: now, loaded: true, preferences: store.preferences),
-                missedVitaminDYesterday: store.missedVitaminDYesterday, vitaminDYesterday: store.vitaminDYesterday,
-                vitaminDPending: store.pendingTile == .vitaminD
+                missedVitaminDYesterday: store.missedVitaminDYesterday,
+                vitaminDPending: store.pendingTile == .vitaminD, predicted: store.predictedState
             )
         )
         if isToday { ErrorText(error: store.tileError) }
@@ -517,7 +517,7 @@ struct TodayView: View {
             TimelineList(
                 rows: format.timelineRows(
                     model, now: now, today: AppTimeZone.appDateString(at: now),
-                    predicted: store.sleepPrediction?.state, nightWindow: store.nightWindow),
+                    predicted: store.predictedState, nightWindow: store.nightWindow),
                 openRunningSleep: { open(.sleep) },
                 openRunningBreastfeed: { open(.feed) },
                 openEvent: { id in editing = store.event(id: id).flatMap(EventDraft.init) },
@@ -548,7 +548,7 @@ struct TodayView: View {
                 columns: columns, track: track,
                 stats: format.sleepCardStats(
                     model, preferences: store.preferences, now: now, nightWindow: store.nightWindow,
-                    predicted: store.sleepPrediction?.state),
+                    predicted: store.predictedState),
                 asleep: asleep, action: action, format: format
             ) {
                 switch action {
@@ -584,7 +584,7 @@ private struct DaySwitcher: View {
 
     var body: some View {
         HStack(spacing: 4) {
-            Text(verbatim: format.dayLabel(store.selectedDate, current: store.currentDay, today: today))
+            Text(verbatim: format.dayLabel(store.selectedDate, today: today))
                 .font(Theme.Fonts.cardTitle)
                 .foregroundStyle(palette.textPrimary)
                 .accessibilityIdentifier("dayLabel")
@@ -620,11 +620,11 @@ private struct DaySwitcher: View {
         .padding(.top, 2)
     }
 
-    /// Birth date…the current day, tomorrow's date during the evening; a pick loads that day and closes the popover.
+    /// Birth date…today; a pick loads that day and closes the popover.
     private var calendar: some View {
         let zone = AppTimeZone.current
         let start = store.selectedBaby.flatMap { try? AppTimeZone.dayRange($0.birthDate).0 } ?? .distantPast
-        let end = (try? AppTimeZone.dayRange(store.currentDay.date).0) ?? Date()
+        let end = (try? AppTimeZone.dayRange(today).0) ?? Date()
         let selection = Binding(
             get: { (try? AppTimeZone.dayRange(store.selectedDate).0) ?? end },
             set: { picked in

@@ -69,9 +69,7 @@ public struct SleepWidgetSnapshot: Sendable, Equatable {
     public let phase: SleepWidgetPhase?
     public let track: SleepTrack?
     public let noSleepSince: Date?
-    /// The baby's day at `date`, and its sleep so far with a running one up to `date`: the night's
-    /// while it goes on, else the night and the naps.
-    public let day: BabyDay
+    /// The sleep so far on the calendar day of `date`, a running one up to `date`.
     public let daySleepMinutes: Int
     public let timeZone: TimeZone
     public let date: Date
@@ -87,7 +85,6 @@ public struct SleepWidgetSnapshot: Sendable, Equatable {
         phase: SleepWidgetPhase?,
         track: SleepTrack?,
         noSleepSince: Date?,
-        day: BabyDay,
         daySleepMinutes: Int,
         timeZone: TimeZone,
         date: Date
@@ -102,7 +99,6 @@ public struct SleepWidgetSnapshot: Sendable, Equatable {
         self.phase = phase
         self.track = track
         self.noSleepSince = noSleepSince
-        self.day = day
         self.daySleepMinutes = daySleepMinutes
         self.timeZone = timeZone
         self.date = date
@@ -196,11 +192,9 @@ public enum SleepWidgetTimelineBuilder {
 
         // Step 2: collect exact boundary instants and periodic ticks.
         var boundaries: [Date] = [now]
-        // The day changes when a running nap becomes night and when the night window ends.
-        for edge in baby.nightWindow.nextEdges(after: now, in: zone).map({ $0.addingTimeInterval(1) })
-        where edge <= horizonEnd {
-            boundaries.append(edge)
-        }
+        // The day's total starts over at midnight.
+        let midnight = BabyDay(containing: now, zone: zone).end
+        if midnight <= horizonEnd { boundaries.append(midnight) }
         for segment in segments {
             if segment.start > now && segment.start <= horizonEnd {
                 boundaries.append(segment.start)
@@ -372,13 +366,8 @@ public enum SleepWidgetTimelineBuilder {
             noSleepSince = nil
         }
 
-        // Only the sleeps the current day can hold: this runs for every entry, over 60 days of logs.
-        let since = min(date, activeInterval?.start ?? date).addingTimeInterval(-BabyDays.currentDayLookback)
         let days = BabyDays(
-            sleeps: baby.sleeps.filter { $0.start >= since }, now: date, predicted: prediction?.state,
-            window: baby.nightWindow, zone: zone)
-        let day = days.current
-        let totals = days.sleepTotals(day)
+            sleeps: baby.sleeps, now: date, predicted: prediction?.state, window: baby.nightWindow, zone: zone)
 
         return SleepWidgetSnapshot(
             babyId: baby.id,
@@ -391,8 +380,7 @@ public enum SleepWidgetTimelineBuilder {
             phase: phase,
             track: track,
             noSleepSince: noSleepSince,
-            day: day,
-            daySleepMinutes: day.isTonight ? totals.nightMinutes : totals.minutes,
+            daySleepMinutes: days.sleepTotals(days.current).minutes,
             timeZone: zone,
             date: date
         )
