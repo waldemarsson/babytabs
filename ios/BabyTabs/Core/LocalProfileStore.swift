@@ -4,8 +4,8 @@ import Observation
 
 /// Local caregiver profile backed by `UserDefaults`, storing display name alongside UI language and
 /// whether Today shows the nap prediction (SWF-59), Ultra-Dim Night Mode (SWF-68) and the reminders
-/// (SWF-69), each baby's Sleep plan nap count and target bedtime (SWF-72), the sleep sound player (SWF-74)
-/// and the baby monitor's sensitivity (SWF-155): per iPhone, never synced.
+/// (SWF-69), each baby's Sleep plan nap count and target bedtime (SWF-72) and dismissed development note (SWF-189),
+/// the sleep sound player (SWF-74) and the baby monitor's sensitivity (SWF-155): per iPhone, never synced.
 @Observable
 final class LocalProfileStore {
     static let nameStorageKey = "babytabs-caregiver-name"
@@ -166,6 +166,24 @@ final class LocalProfileStore {
             if let value { defaults.set(value, forKey: key) } else { defaults.removeObject(forKey: key) }
         }
         onReminderInputsChange()
+    }
+
+    static func developmentDismissedKey(_ babyId: UUID) -> String {
+        "babytabs-development-dismissed-\(babyId.uuidString)"
+    }
+
+    /// The baby's dismissed development note on this iPhone (SWF-189); nil when none was, or it can't be read.
+    func developmentDismissal(for babyId: UUID) -> DevelopmentDismissal? {
+        guard let stored = defaults.dictionary(forKey: Self.developmentDismissedKey(babyId)),
+            let leaps = stored["leaps"] as? [Int]
+        else { return nil }
+        return DevelopmentDismissal(noteKey: stored["note"] as? String, leaps: Set(leaps))
+    }
+
+    func setDevelopmentDismissal(_ dismissal: DevelopmentDismissal, for babyId: UUID) {
+        var stored: [String: Any] = ["leaps": dismissal.leaps.sorted()]
+        stored["note"] = dismissal.noteKey
+        defaults.set(stored, forKey: Self.developmentDismissedKey(babyId))
     }
 
     /// The caregiver's name, once onboarding saved one.
