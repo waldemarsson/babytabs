@@ -31,6 +31,13 @@ import Testing
         #expect(sv.leapName(1) == "Upplevelser i fokus")
     }
 
+    @Test func theCrossSaysWhatItHides() {
+        let week = DevelopmentNotes.all[10]
+        let month = DevelopmentNotes.all[41]
+        #expect([week, month, nil].map(en.hideLine) == ["Hide this week", "Hide this month", "Hide"])
+        #expect([week, month, nil].map(sv.hideLine) == ["Dölj den här veckan", "Dölj den här månaden", "Dölj"])
+    }
+
     @Test func rangesUseTheBirthDateFormat() {
         let open = LeapState(number: 9, status: .upcoming, startsOn: "2027-03-25", endsOn: nil, daysUntilStart: 1)
         let bounded = LeapState(

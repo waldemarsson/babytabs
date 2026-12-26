@@ -42,6 +42,15 @@ nonisolated struct DevelopmentFormat: Sendable {
             ? t("development.overview.nowWeek %lld", note.value) : t("development.overview.nowMonth %lld", note.value)
     }
 
+    /// The ✕ on Today's line, for VoiceOver; `note` is nil when only a leap shows.
+    func hideLine(_ note: DevelopmentNote?) -> String {
+        switch note?.unit {
+        case .week: t("development.hideWeek")
+        case .month: t("development.hideMonth")
+        case nil: t("development.hide")
+        }
+    }
+
     // MARK: Leaps
 
     func leapNumbered(_ number: Int) -> String { t("leaps.numbered %lld", number) }
