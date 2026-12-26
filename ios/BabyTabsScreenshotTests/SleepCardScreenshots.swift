@@ -26,13 +26,13 @@ final class SleepCardScreenshots: LocalUITestCase {
     private func night(locale: String, extra: [String] = []) -> XCUIApplication {
         let start = launch("evening", at: "19:40", locale: locale)
         start.buttons["quickAction-sleep"].tap()
-        sleepWindowLabel(start, contains: locale == "en" ? "Wake" : "Vaknar")
+        sleepColumns(start, contain: locale == "en" ? "Usually wakes" : "Brukar vakna")
         start.terminate()
         let app = launch(
             locale: locale, mode: .keepStore,
             extraArguments: ["-babytabs-now", "2026-11-20T21:47:00+01:00", "-babytabs-night-mode", "NO"] + extra)
         waitForHome(app)
-        sleepWindowLabel(app, contains: locale == "en" ? "Wake" : "Vaknar")
+        sleepColumns(app, contain: locale == "en" ? "Usually wakes" : "Brukar vakna")
         return app
     }
 
@@ -40,12 +40,12 @@ final class SleepCardScreenshots: LocalUITestCase {
     func testAsleepAndAwake() {
         for locale in ["en", "sv"] {
             let nap = launch("asleep", at: "09:40", locale: locale)
-            sleepWindowLabel(nap, contains: locale == "en" ? "Wake" : "Vaknar")
+            sleepColumns(nap, contain: locale == "en" ? "Usually wakes" : "Brukar vakna")
             shot(nap, "ac1-asleep-nap-\(locale)")
             nap.terminate()
 
             let awake = launch("awake", at: "10:30", locale: locale)
-            sleepWindowLabel(awake, contains: locale == "en" ? "Next nap" : "Nästa tupplur")
+            sleepColumns(awake, contain: locale == "en" ? "Next nap" : "Nästa tupplur")
             shot(awake, "ac1-awake-\(locale)")
             awake.terminate()
 
@@ -59,12 +59,12 @@ final class SleepCardScreenshots: LocalUITestCase {
     func testBedtimePastWindowAndNoPrediction() {
         for locale in ["en", "sv"] {
             let evening = launch("evening", at: "18:00", locale: locale)
-            sleepWindowLabel(evening, contains: locale == "en" ? "Bedtime" : "Läggdags")
+            sleepColumns(evening, contain: locale == "en" ? "Bedtime" : "Läggdags")
             shot(evening, "ac2-bedtime-\(locale)")
             evening.terminate()
 
             let past = launch("pastWindow", at: "13:20", locale: locale)
-            sleepWindowLabel(past, contains: locale == "en" ? "Past typical window" : "Efter det vanliga fönstret")
+            sleepColumns(past, contain: locale == "en" ? "still a good time" : "passar fortfarande bra")
             shot(past, "ac2-past-window-\(locale)")
             past.terminate()
         }

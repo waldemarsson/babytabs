@@ -54,7 +54,7 @@ final class SleepAccuracyScreenshots: LocalUITestCase {
     func testSleepPlanLeapNote() {
         for locale in ["en", "sv"] {
             let app = launch("awake", at: "10:30", locale: locale)
-            sleepWindowLabel(app, contains: locale == "en" ? "Next nap" : "Nästa")
+            sleepColumns(app, contain: locale == "en" ? "Next nap" : "Nästa")
             sleepCard(app).tap()
             let note = app.descendants(matching: .any)["sleepPlanLeapNote"]
             XCTAssertTrue(note.waitForExistence(timeout: 10))

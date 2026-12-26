@@ -107,6 +107,35 @@ private func track(now: String, start: String = "00:00", windowStart: String = "
         #expect(t.start == F.at(today, "09:50"))
     }
 
+    @Test("the card's bar starts where the card says the stretch does, and keeps the engine's best time")
+    func cardStartsWithItsStretch() throws {
+        let sleeps = history + [F.sleep(today, "19:30", "24:30"), F.sleep("2026-11-21", "00:50", nil)]
+        let now = F.at("2026-11-21", "03:00")
+        let p = predict(sleeps, at: now)
+        #expect(p.stretchStart == F.at(today, "19:30"))
+        let since = F.at("2026-11-21", "00:50")
+        let t = try #require(SleepTrack.forCard(p, runningSince: since, awakeSince: nil, now: now))
+        #expect(t.start == since)
+        #expect(t.point == p.expectedWake?.pointEstimate)
+        #expect(t.windowEnd == p.expectedWake?.windowEnd)
+    }
+
+    @Test("a nap or bedtime stays on the card for an hour after its window; a wake stays")
+    func cardDropsAPassedWindow() {
+        let w = window(F.at(today, "12:35"), F.at(today, "12:55"))
+        let since = F.at(today, "10:15")
+        for p in [prediction(.awake, nap: nap(w.windowStart, w.windowEnd)), prediction(.awake, bedtime: w)] {
+            func card(_ now: Date) -> SleepTrack? {
+                SleepTrack.forCard(p, runningSince: nil, awakeSince: since, now: now)
+            }
+            #expect(card(F.at(today, "13:55")) != nil)
+            #expect(card(F.at(today, "13:55").addingTimeInterval(1)) == nil)
+        }
+        #expect(
+            SleepTrack.forCard(
+                prediction(.asleep, wake: w), runningSince: since, awakeSince: nil, now: F.at(today, "15:00")) != nil)
+    }
+
     @Test("hidden without a prediction, with insufficient data, noSleepSince or no target")
     func hidden() {
         let now = F.at(today, "10:00")

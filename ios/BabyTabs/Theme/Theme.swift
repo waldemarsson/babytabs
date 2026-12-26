@@ -11,7 +11,7 @@ nonisolated enum Theme {
 
         static let textPrimary = Color(hex: 0xf3f2ef)
         static let textSecondary = Color(hex: 0x9ba0a6)
-        static let textTertiary = Color(hex: 0x787d82)
+        static let textTertiary = Color(hex: 0x8d9298)
         static let textDisabled = Color(hex: 0x565b60)
 
         static let sage = Color(hex: 0x8fb8a8)
@@ -34,6 +34,11 @@ nonisolated enum Theme {
         static let sleep = Color(hex: 0x8f94f0)
         /// Night sleep on the Sleep charts: a deeper shade of `sleep`, so night and naps read apart.
         static let sleepNight = Color(hex: 0x5c61c4)
+        /// The Sleep card while the baby sleeps, and the secondary text on it.
+        static let sleepCard = Color(hex: 0x34375c)
+        static let onSleepCard = Color(hex: 0xd0d2f5)
+        /// Time awake in the Sleep card's bar: neutral, so purple only means sleep.
+        static let awake = Color(hex: 0xc9c7bf)
         static let breastfeed = Color(hex: 0xf29e61)
         static let bottle = Color(hex: 0xebc46b)
         static let diaper = Color(hex: 0x61c4c2)
@@ -43,6 +48,8 @@ nonisolated enum Theme {
     /// SF Pro on the system text styles, so Dynamic Type scales every size (direction D, B′).
     enum Fonts {
         static let screenTitle = Font.title2.weight(.bold)
+        /// The Sleep card's two answers.
+        static let cardValue = Font.title.weight(.bold)
         static let hero = Font.title3.weight(.bold)
         static let body = Font.body.weight(.semibold)
         static let secondary = Font.subheadline.weight(.medium)

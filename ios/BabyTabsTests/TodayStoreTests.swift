@@ -139,9 +139,6 @@ struct TodayStoreTests {
         await store.start()
         #expect(store.missedVitaminDYesterday == true)
 
-        let tile = TodayFormat(language: "en").vitaminDTile(nil, missedYesterday: store.missedVitaminDYesterday)
-        #expect(tile.meta == "Missed yesterday")
-
         // Logging today's Vitamin D clears the missed-yesterday note.
         await store.logVitaminD()
         #expect(store.missedVitaminDYesterday == false)

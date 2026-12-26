@@ -175,21 +175,6 @@ public struct DailyTotals: Equatable, Sendable {
     public func wakings(awake: Bool) -> Int { max(0, sleepCount - napCount - 1) + (awake ? 1 : 0) }
 }
 
-/// Which of the Today screen's day blocks appear.
-public struct TodayScreenLayout: Equatable, Sendable {
-    /// "Nothing logged yet today": today only.
-    public var showEmptyCard: Bool
-    public var showTimeline: Bool
-    /// A one-line "nothing logged" in the timeline's place when the card doesn't speak for the day.
-    public var showEmptyDayLine: Bool
-
-    public init(showEmptyCard: Bool, showTimeline: Bool, showEmptyDayLine: Bool) {
-        self.showEmptyCard = showEmptyCard
-        self.showTimeline = showTimeline
-        self.showEmptyDayLine = showEmptyDayLine
-    }
-}
-
 /// The four kinds a household can track, in the tile grid's order.
 public enum TrackedKind: CaseIterable, Sendable {
     case sleep, feed, diaper, vitaminD
@@ -318,13 +303,13 @@ public enum TodayRules {
         return totals
     }
 
-    /// The empty card speaks about today only, and not while awake (the Sleep tile says so) or
-    /// while a breastfeed runs (its hero does).
-    public static func toTodayScreenLayout(_ model: TodayViewModel, isToday: Bool) -> TodayScreenLayout {
-        let hasEvents = !model.events.isEmpty
-        let emptyCard = isToday && !hasEvents && model.awakeSince == nil && model.activeBreastfeed == nil
-        return TodayScreenLayout(
-            showEmptyCard: emptyCard, showTimeline: hasEvents, showEmptyDayLine: !hasEvents && !emptyCard)
+    /// Whether a timeline sleep is night, exactly as `buildDailyTotals` counts it.
+    public static func isNight(
+        _ event: TimelineEvent, now: Date, predicted: SleepPredictionState?, nightWindow: NightWindow
+    ) -> Bool {
+        NightSleepRule.kind(
+            of: SleepInterval(start: event.at, end: event.endedAt, kind: event.sleepKind), now: now,
+            predicted: predicted, window: nightWindow) == .night
     }
 
     /// The tiles to render, in order. A running session keeps its tile whatever the toggle says.
