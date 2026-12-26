@@ -70,29 +70,29 @@ final class MonitorNotifier {
 
     // MARK: Alarms
 
-    func alarm(_ alarm: MonitorSession.Alarm) {
+    func alarm(_ alarm: MonitorSession.Alarm, babyName: String) {
         let content =
             switch alarm {
             case .connectionLost:
                 content(
-                    title: t("No contact with the baby station"),
+                    title: t("Lost contact with \(babyName)'s room"),
                     body: t("You can't hear the room right now. BabyTabs is trying to reconnect."), isUrgent: true)
             case .microphonePaused:
                 content(
-                    title: t("The nursery microphone is paused"),
-                    body: t("Open BabyTabs on the iPhone in the nursery to start it again."), isUrgent: true)
+                    title: t("The microphone in \(babyName)'s room is paused"),
+                    body: t("Open BabyTabs on the iPhone in the room to start it again."), isUrgent: true)
             }
         add(Self.alarmId, content)
     }
 
     func clearAlarm() { remove([Self.alarmId]) }
 
-    func battery(percent: Int) {
+    func battery(percent: Int, babyName: String) {
         add(
             Self.batteryId,
             content(
-                title: t("Low battery in the nursery"),
-                body: t("The baby station has \(percent)% left. Connect it to a charger."), isUrgent: true))
+                title: t("Low battery in \(babyName)'s room"),
+                body: t("The iPhone in the room has \(percent)% left. Connect it to a charger."), isUrgent: true))
     }
 
     /// Monitoring ended without anyone here asking for it: one calm notification.
@@ -103,7 +103,7 @@ final class MonitorNotifier {
                 title: t("The baby monitor has ended"),
                 body: byHousehold
                     ? t("The household or baby it was monitoring is no longer on this iPhone.")
-                    : t("The baby station was turned off."),
+                    : t("It was stopped on the iPhone in the room"),
                 isUrgent: false))
     }
 

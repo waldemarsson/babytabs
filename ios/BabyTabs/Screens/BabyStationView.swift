@@ -1,7 +1,7 @@
 import BabyTabsCore
 import SwiftUI
 
-/// The iPhone in the nursery (SWF-156). Always Ultra-Dim, whatever the rest of the app shows. Closing it
+/// The iPhone in the room (SWF-156). Always Ultra-Dim, whatever the rest of the app shows. Closing it
 /// keeps the station running; only Stop ends it.
 struct BabyStationView: View {
     let monitor: BabyMonitor
@@ -36,11 +36,7 @@ struct BabyStationView: View {
                     status
                     room
                     details
-                    Spacer(minLength: 12)
-                    Text("You can lock the screen, or place the iPhone face down away from the crib.")
-                        .font(Theme.Fonts.note)
-                        .foregroundStyle(palette.textSecondary)
-                        .multilineTextAlignment(.center)
+                    Spacer(minLength: 0)
                 }
                 .padding(.horizontal, Theme.Spacing.screenHorizontal)
                 .padding(.vertical, 8)
@@ -62,7 +58,7 @@ struct BabyStationView: View {
                 Circle()
                     .fill(station.hasListener ? palette.textPrimary : palette.textTertiary)
                     .frame(width: 7, height: 7)
-                Text(station.hasListener ? "Parent connected" : "Waiting for the parent station")
+                Text(station.hasListener ? "Your partner is connected" : "Waiting for your partner's iPhone")
                     .font(Theme.Fonts.caption)
                     .foregroundStyle(palette.textPrimary)
             }
@@ -72,27 +68,17 @@ struct BabyStationView: View {
             .accessibilityElement(children: .combine)
             .accessibilityIdentifier("stationConnection")
             Spacer(minLength: 0)
-            Text(verbatim: station.babyName)
-                .font(Theme.Fonts.caption)
-                .foregroundStyle(palette.textSecondary)
-                .lineLimit(1)
-            Button(action: close) {
-                Image(systemName: "chevron.down")
-                    .font(Theme.Fonts.tileValue)
-                    .foregroundStyle(palette.textSecondary)
-                    .frame(width: 44, height: 44)
-                    .background(palette.surface, in: .circle)
-            }
-            .buttonStyle(.plain)
-            .accessibilityLabel(Text("Back to Today"))
-            .accessibilityIdentifier("closeBabyStation")
+            Button("Back to Today", action: close)
+                .buttonStyle(TextActionStyle(tint: palette.textSecondary))
+                .frame(minHeight: 44)
+                .accessibilityIdentifier("closeBabyStation")
         }
     }
 
     private var status: some View {
         VStack(spacing: 14) {
-            Image(systemName: station.isMicrophonePaused ? "mic.slash" : "mic")
-                .font(.system(size: 36))
+            (station.isMicrophonePaused ? Image(systemName: "mic.slash") : Image("babymonitor"))
+                .font(.system(size: 42))
                 .foregroundStyle(palette.textSecondary)
                 .frame(width: 100, height: 100)
                 .background(palette.surface, in: .circle)
@@ -120,34 +106,42 @@ struct BabyStationView: View {
     }
 
     private var title: LocalizedStringKey {
-        if !station.isRunning { return "Starting the baby station" }
-        return station.isMicrophonePaused ? "The microphone is paused" : "Baby station active"
+        if !station.isRunning { return "Starting" }
+        return station.isMicrophonePaused
+            ? "The microphone is paused" : "Listening in \(station.babyName)'s room"
     }
 
     private var detail: LocalizedStringKey {
         if !station.isRunning { return "The other iPhone can't find it yet." }
         if station.isMicrophonePaused { return "Keep BabyTabs open. It starts again when iOS allows it." }
-        if station.isSending { return "Sending sound to the parent station." }
+        if station.isSending { return "Sending sound to your partner's iPhone" }
         return station.hasListener
-            ? "Room is quiet. Audio sends automatically when sound passes the threshold."
-            : "Ready. On the other iPhone, open Baby monitor and choose to listen."
+            ? "Quiet right now"
+            : "On the other iPhone, open Room and choose Listen to \(station.babyName)"
     }
 
     private var room: some View {
-        VStack(spacing: 8) {
-            row(
-                "Room level",
-                format.stationRoom(
-                    isLoud: MonitorLevelScale.isAboveTrigger(station.level, station.sensitivity),
-                    sensitivity: station.sensitivity))
+        VStack(spacing: 6) {
             RoomLevelMeter(level: station.level, sensitivity: station.sensitivity)
+            HStack(alignment: .firstTextBaseline) {
+                Text("Quiet")
+                Spacer(minLength: 12)
+                Text("Sends sound from here").multilineTextAlignment(.trailing)
+            }
+            .font(Theme.Fonts.note)
+            .foregroundStyle(palette.textSecondary)
         }
         .modifier(StationCard())
     }
 
     private var details: some View {
-        VStack(spacing: 10) {
-            if let start = sleep.running?.startedAt { row("Asleep", format.elapsedSince(start, now: now)) }
+        VStack(spacing: 12) {
+            if let start = sleep.running?.startedAt {
+                row("Asleep", format.elapsedSince(start, now: now))
+                Divider().overlay(palette.divider)
+            }
+            row("Reacts to", format.monitorSensitivity(station.sensitivity))
+            Divider().overlay(palette.divider)
             row("Battery", format.stationBattery(station.battery))
         }
         .modifier(StationCard())
@@ -159,29 +153,35 @@ struct BabyStationView: View {
             Spacer(minLength: 12)
             Text(verbatim: value).monospacedDigit().multilineTextAlignment(.trailing)
         }
-        .font(Theme.Fonts.rowTime)
-        .foregroundStyle(palette.textSecondary)
+        .font(Theme.Fonts.row)
+        .foregroundStyle(palette.textPrimary)
         .accessibilityElement(children: .combine)
     }
 
     private var stop: some View {
-        Button {
-            monitor.stop()
-        } label: {
-            Text("Stop baby station")
-                .font(Theme.Fonts.button)
-                .foregroundStyle(palette.textPrimary)
-                .frame(maxWidth: .infinity)
-                .padding(.vertical, 14)
-                .background(palette.surface, in: .capsule)
-                .overlay { Capsule().strokeBorder(palette.textSecondary) }
-                .contentShape(.capsule)
+        VStack(spacing: 10) {
+            Button {
+                monitor.stop()
+            } label: {
+                Text("Stop listening")
+                    .font(Theme.Fonts.button)
+                    .foregroundStyle(palette.textPrimary)
+                    .frame(maxWidth: .infinity)
+                    .padding(.vertical, 14)
+                    .background(palette.surface, in: .capsule)
+                    .overlay { Capsule().strokeBorder(palette.textSecondary) }
+                    .contentShape(.capsule)
+            }
+            .buttonStyle(.plain)
+            .accessibilityIdentifier("stopBabyStation")
+            Text("You can lock the screen or put it face down")
+                .font(Theme.Fonts.note)
+                .foregroundStyle(palette.textSecondary)
+                .multilineTextAlignment(.center)
         }
-        .buttonStyle(.plain)
         .padding(.horizontal, Theme.Spacing.screenHorizontal)
         .padding(.vertical, 12)
         .background(palette.bg)
-        .accessibilityIdentifier("stopBabyStation")
     }
 }
 

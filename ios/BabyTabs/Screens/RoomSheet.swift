@@ -29,8 +29,8 @@ struct RoomSheet: View {
                 RoomView(store: store, format: format, openMonitor: openMonitor) { step = $0 }
             case .monitor:
                 if let parent = monitor.parent {
-                    if case .ended(let reason) = parent.state {
-                        EndedView(monitor: monitor, reason: reason, format: format)
+                    if parent.isEnded, let status = format.monitorStatus(monitor) {
+                        EndedView(monitor: monitor, status: status)
                     } else {
                         ParentStationView(monitor: monitor, parent: parent, store: store, format: format, now: now) {
                             step = .room
@@ -38,7 +38,8 @@ struct RoomSheet: View {
                         }
                     }
                 } else {
-                    StationSearch(monitor: monitor, format: format, back: back)
+                    StationSearch(
+                        monitor: monitor, format: format, babyName: store.selectedBaby?.name ?? "", back: back)
                 }
             case .leave:
                 if let baby = store.selectedBaby {

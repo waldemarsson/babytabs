@@ -17,6 +17,12 @@ nonisolated enum Theme {
         static let sage = Color(hex: 0x8fb8a8)
         static let sageTextOn = Color(hex: 0x12201a)
 
+        /// Today's monitor strip with sound in the room, and when the room can't be heard; each with its second line.
+        static let monitorSound = Color(hex: 0x24443a)
+        static let onMonitorSound = Color(hex: 0xc4ddd3)
+        static let monitorLost = Color(hex: 0x5a2f2a)
+        static let onMonitorLost = Color(hex: 0xf0d3ce)
+
         static let peach = Color(hex: 0xe3a072)
 
         static let danger = Color(hex: 0xc9776b)
