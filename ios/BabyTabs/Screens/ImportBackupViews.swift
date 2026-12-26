@@ -2,11 +2,24 @@ import BabyTabsCore
 import SwiftUI
 import UniformTypeIdentifiers
 
+/// How the last import ended, shown under its button.
+enum ImportBackupResult: Equatable {
+    case imported(records: Int)
+    case rejected(BackupImportError)
+    case failed
+
+    init(_ error: any Error) {
+        self = (error as? BackupImportError).map(Self.rejected) ?? .failed
+    }
+}
+
 /// "Import backup": pick the JSON `scripts/export-nas-sqlite.py` wrote, check the counts, then
 /// import. Used on Settings home and on onboarding's Add your baby.
 struct ImportBackupButton: View {
     let session: AppSession
     let title: LocalizedStringKey
+    /// Kept by the screen: a list drops the state of a row that leaves the screen.
+    @Binding var result: ImportBackupResult?
     /// Drawn like the rows that open a page, instead of as a link.
     var isRow = false
     @Environment(\.palette) private var palette
@@ -20,9 +33,6 @@ struct ImportBackupButton: View {
     @State private var picking = false
     @State private var reading = false
     @State private var pending: Pending?
-    @State private var error: BackupImportError?
-    @State private var failed = false
-    @State private var importedRecords: Int?
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
@@ -45,19 +55,21 @@ struct ImportBackupButton: View {
             .tint(palette.sage)
             .disabled(reading)
             .accessibilityIdentifier("importBackupButton")
-            if let error {
+            switch result {
+            case .imported(let records):
+                message("Records imported: \(records)", color: palette.textSecondary, id: "importBackupDone")
+            case .rejected(let error):
                 message(Self.message(for: error), color: palette.danger, id: "importBackupError")
-            } else if failed {
+            case .failed:
                 message("Something went wrong", color: palette.danger, id: "importBackupError")
-            } else if let importedRecords {
-                message(
-                    "Records imported: \(importedRecords)", color: palette.textSecondary, id: "importBackupDone")
+            case nil:
+                EmptyView()
             }
         }
-        .fileImporter(isPresented: $picking, allowedContentTypes: [.json]) { result in
-            switch result {
+        .fileImporter(isPresented: $picking, allowedContentTypes: [.json]) { picked in
+            switch picked {
             case .success(let url): read(url)
-            case .failure: failed = true
+            case .failure: result = .failed
             }
         }
         .sheet(item: $pending) { pending in
@@ -76,9 +88,7 @@ struct ImportBackupButton: View {
     }
 
     private func pick() {
-        error = nil
-        failed = false
-        importedRecords = nil
+        result = nil
         #if DEBUG
         // UI tests can't drive the system file picker: `-babytabs-import-file <path>` stands in for it.
         if let path = UserDefaults.standard.string(forKey: "babytabs-import-file") {
@@ -110,10 +120,10 @@ struct ImportBackupButton: View {
                 do {
                     pending = Pending(document: document, preview: try session.previewBackup(document))
                 } catch {
-                    show(error)
+                    result = ImportBackupResult(error)
                 }
             case .failure(let error):
-                self.error = error
+                result = .rejected(error)
             }
             reading = false
         }
@@ -122,17 +132,9 @@ struct ImportBackupButton: View {
     private func confirm(_ document: BackupDocument) {
         pending = nil
         do {
-            importedRecords = try session.importBackup(document).newRecords
+            result = .imported(records: try session.importBackup(document).newRecords)
         } catch {
-            show(error)
-        }
-    }
-
-    private func show(_ error: any Error) {
-        if let error = error as? BackupImportError {
-            self.error = error
-        } else {
-            failed = true
+            result = ImportBackupResult(error)
         }
     }
 

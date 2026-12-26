@@ -13,6 +13,7 @@ struct AddBabyView: View {
     @State private var dueDate: String?
     @State private var saving = false
     @State private var error: FlowError?
+    @State private var importResult: ImportBackupResult?
 
     var body: some View {
         GroupedList {
@@ -41,7 +42,7 @@ struct AddBabyView: View {
                     .disabled(newBaby == nil)
                     .accessibilityIdentifier("addBabyButton")
                     // Moving from the NAS server: bring the babies and their history instead.
-                    ImportBackupButton(session: session, title: "I have a backup to import")
+                    ImportBackupButton(session: session, title: "I have a backup to import", result: $importResult)
                         .frame(maxWidth: .infinity)
                 }
             }

@@ -66,6 +66,33 @@ final class SettingsScreenshots: LocalUITestCase {
         shot(app, "ac19-night-settings-\(locale)")
     }
 
+    /// SWF-185: the result of an import, as the page shows it without scrolling.
+    func testImportResult() {
+        let source = URL(fileURLWithPath: #filePath)
+        let backup = source.deletingLastPathComponent().deletingLastPathComponent()
+            .appending(path: "BabyTabsTests/Fixtures/sample-backup.json")
+        for locale in ["en", "sv"] {
+            // This source file stands in for a file that isn't a backup.
+            for (file, id) in [(backup, "importBackupDone"), (source, "importBackupError")] {
+                let app = settings(locale, mode: .seedEmptyBaby, ["-babytabs-import-file", file.path])
+                let button = app.buttons["importBackupButton"]
+                scrollTo(button, in: app)
+                button.tap()
+                if file == backup {
+                    let confirm = app.buttons["confirmImportButton"]
+                    XCTAssertTrue(confirm.waitForExistence(timeout: 10), "\(locale): no import preview")
+                    confirm.tap()
+                }
+                expectation(
+                    for: NSPredicate(format: "exists == true AND isHittable == true"),
+                    evaluatedWith: app.staticTexts[id])
+                waitForExpectations(timeout: 10)
+                shot(app, "swf185-\(id)-\(locale)")
+                app.terminate()
+            }
+        }
+    }
+
     func testNotificationsRefused() {
         // Refused before anything was on, and after: neither shows a switch that is on.
         for (name, extra) in [("before", []), ("after", ["-babytabs-reminder-nap", "YES"])] {
