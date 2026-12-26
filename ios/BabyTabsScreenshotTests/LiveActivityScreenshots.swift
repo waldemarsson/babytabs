@@ -8,10 +8,12 @@ import XCTest
 final class LiveActivityScreenshots: LocalUITestCase {
     private let springboard = XCUIApplication(bundleIdentifier: "com.apple.springboard")
 
-    private func launchAsleep(locale: String = "en", seed: String = "asleepRecent") -> XCUIApplication {
+    private func launchAsleep(
+        locale: String = "en", seed: String = "asleepRecent", extra: [String] = []
+    ) -> XCUIApplication {
         let app = launch(
             locale: locale, mode: .keepStore, liveActivity: true,
-            extraArguments: ["-babytabs-seed-sleep-history", seed])
+            extraArguments: ["-babytabs-seed-sleep-history", seed] + extra)
         waitForHome(app)
         return app
     }
@@ -61,6 +63,7 @@ final class LiveActivityScreenshots: LocalUITestCase {
 
         showLockScreen()
         XCTAssertTrue(element("Freja is sleeping").waitForExistence(timeout: 15), "en: no Live Activity")
+        XCTAssertTrue(element("Wake ").exists, "en: no wake line")
         shot(springboard, "ac3-lockscreen-en")
 
         // AC4: Stop sleep on the Lock Screen stops the sleep in the app and ends the activity.
@@ -82,6 +85,21 @@ final class LiveActivityScreenshots: LocalUITestCase {
         expectation(for: NSPredicate(format: "label CONTAINS %@", "Awake"), evaluatedWith: header)
         waitForExpectations(timeout: 10)
         shot(app, "ac4-today-after-stop")
+    }
+
+    /// SWF-188 AC6: without a prediction there is no wake line, and no gap where it was.
+    func testWithoutAPrediction() {
+        let app = launchAsleep(extra: ["-babytabs-nap-prediction", "<false/>"])
+        XCUIDevice.shared.press(.home)
+        showLockScreen()
+        XCTAssertTrue(element("Freja is sleeping").waitForExistence(timeout: 15), "no Live Activity")
+        XCTAssertFalse(element("Wake ").exists, "a wake line without a prediction")
+        shot(springboard, "swf188-lockscreen-no-prediction-en")
+        springboard.buttons["Stop sleep"].firstMatch.tap()
+        expectation(for: NSPredicate(format: "exists == false"), evaluatedWith: element("Freja is sleeping"))
+        waitForExpectations(timeout: 15)
+        hideLockScreen()
+        app.terminate()
     }
 
     /// SWF-169: iOS launches the app in the background for the tap.
