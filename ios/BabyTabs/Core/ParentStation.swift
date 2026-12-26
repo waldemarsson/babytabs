@@ -13,7 +13,7 @@ final class ParentStation {
         case ended(EndReason)
     }
 
-    enum EndReason {
+    nonisolated enum EndReason {
         /// Someone stopped the baby station.
         case stopped
         /// Another parent was already listening.
@@ -36,6 +36,9 @@ final class ParentStation {
     private(set) var station: MonitorStationStatus
     /// The room's level in dBFS, only while `showsLevels`.
     private(set) var level: Int?
+    /// When the room was last heard from. Set once, as contact is lost: messages come every 2 s, and following
+    /// them would redraw Today as often.
+    private(set) var lostSince = AppClock.now()
     /// When sound last opened the audio by itself.
     private(set) var lastSoundAt: Date?
     /// What the alarm is about, sounding or dismissed, for as long as the cause lasts.
@@ -377,7 +380,7 @@ final class ParentStation {
     private func hear(_ message: MonitorMessage) {
         guard let warning = session.receive(message, at: sessionTime) else { return }
         batteryAlarmUntil = now() + Self.batteryAlarmLength
-        notifier.battery(percent: station.battery.percent ?? warning.rawValue)
+        notifier.battery(percent: station.battery.percent ?? warning.rawValue, babyName: station.babyName)
         MonitorLog.log.info("Battery alarm at \(warning.rawValue, privacy: .public)%")
     }
 
@@ -401,7 +404,7 @@ final class ParentStation {
             if let alarm {
                 // From here this app does the telling; the backup would only repeat it.
                 if alarm == .connectionLost { notifier.cancelBackup() }
-                notifier.alarm(alarm)
+                notifier.alarm(alarm, babyName: station.babyName)
             } else {
                 notifier.clearAlarm()
             }
@@ -422,6 +425,7 @@ final class ParentStation {
 
     private func set(_ new: State) {
         guard new != state else { return }
+        if new == .lost { lostSince = AppClock.now().addingTimeInterval(heardAt - now()) }
         state = new
         // It says nothing about the room any more.
         if new == .reconnecting || new == .lost { level = nil }

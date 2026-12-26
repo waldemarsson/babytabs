@@ -37,6 +37,27 @@ import Testing
         #expect(table.values.filter { $0.localizedCaseInsensitiveContains("segment") } == [])
     }
 
+    /// SWF-176 AC21: the monitor speaks of iPhones, rooms and sounds. The development notes may say "gränstestande".
+    @Test(arguments: [
+        ("en", ["station", "trigger", "sensitivity", "nursery", "streams"]),
+        ("sv", ["babystation", "föräldrastation", "känslighet", "barnrummet", "gräns"]),
+    ])
+    func noCopyUsesTheMonitorsTechnicalTerms(language: String, words: [String]) throws {
+        let path = try #require(Bundle.main.path(forResource: language, ofType: "lproj"))
+        for table in ["Localizable", "InfoPlist"] {
+            let texts = try #require(NSDictionary(contentsOfFile: "\(path)/\(table).strings") as? [String: String])
+            let found = texts.filter { key, text in
+                // "Begränsat" (restricted) is another word.
+                let text = text.replacing("begräns", with: "")
+                return !key.hasPrefix("leaps.") && !key.hasPrefix("development.")
+                    && words.contains { text.localizedCaseInsensitiveContains($0) }
+            }
+            #expect(!texts.isEmpty && found.isEmpty, "\(found)")
+        }
+        let question = Bundle.main.infoDictionary?["NSMicrophoneUsageDescription"] as? String
+        #expect(question?.contains("leave this iPhone with your baby") == true)
+    }
+
     @Test func widgetExtensionHasCompleteEnglishAndSwedishTables() throws {
         let widgets = try #require(Self.widgets, "BabyTabsWidgets.appex in PlugIns")
         let en = try keys("en", in: widgets)

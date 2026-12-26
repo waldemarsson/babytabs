@@ -1,7 +1,7 @@
 import BabyTabsCore
 import SwiftUI
 
-// The baby monitor's screens on the Room sheet (SWF-156): the search and the start screen, the parent station,
+// The baby monitor's screens on the Room sheet (SWF-156, SWF-176): the search and the start screen, the parent's,
 // and why a session ended.
 
 // MARK: Choosing a role
@@ -11,6 +11,8 @@ struct StationSearch: View {
     @Environment(\.palette) private var palette
     let monitor: BabyMonitor
     let format: TodayFormat
+    /// The baby that was tapped in Room; a station found may be with another one.
+    let babyName: String
     let back: () -> Void
 
     private var stations: [StationFinder.Station] {
@@ -19,9 +21,7 @@ struct StationSearch: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
-            SheetHeader(
-                image: Image(systemName: "mic"), tint: palette.tint(.sleep), title: "Baby monitor",
-                subtitle: Text("Local Wi-Fi · Your household only"))
+            SheetTitle(title: Text("Listen to \(babyName)"), subtitle: Text("This iPhone stays with you"))
             if monitor.finder?.isDenied == true {
                 MonitorNotice(
                     symbol: "wifi.exclamationmark",
@@ -45,37 +45,39 @@ struct StationSearch: View {
     }
 
     private var searching: some View {
-        RoleCard(
-            symbol: "headphones", tint: palette.sage, title: "Listen as parent station",
+        SearchCard(
+            title: Text("Looking for the other iPhone"),
             detail: Text(
-                "Looking for the baby station. Both iPhones need the same Wi-Fi and household, with the baby station started."
-            ),
-            id: "searchingForStation")
+                "On that iPhone, open Room, choose Leave this iPhone with \(babyName) and start listening. Both need the same Wi-Fi and household."
+            )
+        )
+        .accessibilityElement(children: .combine)
+        .accessibilityIdentifier("searchingForStation")
     }
 
     @ViewBuilder
     private func listen(to station: StationFinder.Station) -> some View {
         if let status = station.status, !station.needsUpdate {
-            RoleCard(
-                symbol: "headphones", tint: palette.sage, title: "Listen as parent station",
-                detail: Text("Stays silent until \(status.babyName) makes a sound, then streams live audio."),
-                ready: format.stationReady(status), id: "listenToStation"
-            ) {
+            Button {
                 monitor.listen(to: station)
+            } label: {
+                SearchCard(
+                    title: Text("\(status.babyName)'s room"), ready: format.stationReady(status.battery),
+                    detail: Text("You hear the room when there is a sound"))
             }
+            .buttonStyle(.plain)
+            .accessibilityElement(children: .combine)
+            .accessibilityAddTraits(.isButton)
+            .accessibilityIdentifier("listenToStation")
         } else {
-            RoleCard(
-                symbol: "headphones", tint: palette.sage, title: "Listen as parent station",
-                detail: Text(
-                    "The baby station has another version of BabyTabs. Update BabyTabs on both iPhones."),
-                id: "stationNeedsUpdate")
+            OtherVersionNotice()
         }
     }
 
     private var note: some View {
         Label {
             Text(
-                "Encrypted on your local Wi-Fi. Works with the screen locked. Sounds are off while this iPhone is the baby station."
+                "Encrypted on your own Wi-Fi. Works with the screen locked. Sounds can't play on the iPhone in the room."
             )
         } icon: {
             Image(systemName: "info.circle")
@@ -89,59 +91,38 @@ struct StationSearch: View {
     }
 }
 
-/// One way to use this iPhone. Without `action` it only informs.
-private struct RoleCard: View {
+/// The search, or an iPhone it found, which can be tapped.
+private struct SearchCard: View {
     @Environment(\.palette) private var palette
-    let symbol: String
-    let tint: Color
-    let title: LocalizedStringKey
-    let detail: Text
-    /// A station that can be listened to right now.
+    let title: Text
+    /// An iPhone that can be listened to right now: "Ready, 84% battery".
     var ready: String?
-    let id: String
-    var action: (() -> Void)?
+    let detail: Text
 
     var body: some View {
-        if let action {
-            Button(action: action) { card }
-                .buttonStyle(.plain)
-                .accessibilityElement(children: .combine)
-                .accessibilityAddTraits(.isButton)
-                .accessibilityIdentifier(id)
-        } else {
-            card
-                .accessibilityElement(children: .combine)
-                .accessibilityIdentifier(id)
-        }
-    }
-
-    private var card: some View {
-        HStack(alignment: .top, spacing: 12) {
-            Image(systemName: symbol)
-                .font(.system(size: 15, weight: .semibold))
-                .foregroundStyle(tint)
-                .frame(width: 32, height: 32)
-                .background(tint.opacity(0.16), in: .rect(cornerRadius: 9))
+        HStack(spacing: 12) {
+            Image("babymonitor")
+                .font(.system(size: 17, weight: .medium))
+                .foregroundStyle(palette.sage)
+                .frame(width: 36, height: 36)
+                .background(palette.sage.opacity(0.16), in: .circle)
             VStack(alignment: .leading, spacing: 3) {
-                Text(title).font(Theme.Fonts.tileValue).foregroundStyle(palette.textPrimary)
-                detail.font(Theme.Fonts.rowTime).foregroundStyle(palette.textSecondary)
+                title.font(Theme.Fonts.tileValue).foregroundStyle(palette.textPrimary)
                 if let ready {
-                    HStack(alignment: .firstTextBaseline, spacing: 6) {
-                        Circle().fill(palette.sage).frame(width: 7, height: 7)
-                        Text(verbatim: ready).font(Theme.Fonts.caption.weight(.semibold))
-                    }
-                    .foregroundStyle(palette.sage)
-                    .padding(.top, 3)
+                    Text(verbatim: ready)
+                        .font(Theme.Fonts.rowTime.weight(.semibold))
+                        .foregroundStyle(palette.sage)
                 }
+                detail.font(Theme.Fonts.rowTime).foregroundStyle(palette.textSecondary)
             }
             .multilineTextAlignment(.leading)
             .fixedSize(horizontal: false, vertical: true)
             Spacer(minLength: 0)
-            if action != nil {
+            if ready != nil {
                 Image(systemName: "chevron.right")
                     .font(Theme.Fonts.rowTime.weight(.semibold))
                     .foregroundStyle(palette.textTertiary)
-                    .frame(maxHeight: .infinity)
+                    .accessibilityHidden(true)
             }
         }
         .padding(14)
@@ -155,7 +136,16 @@ private struct RoleCard: View {
     }
 }
 
-/// Before this iPhone stays in the nursery: how to make it last the night.
+private struct OtherVersionNotice: View {
+    var body: some View {
+        MonitorNotice(
+            symbol: "arrow.down.app",
+            text: Text("The other iPhone has another version of BabyTabs. Update BabyTabs on both."),
+            id: "stationNeedsUpdate")
+    }
+}
+
+/// Before this iPhone stays in the room: how to make it last the night.
 struct BabyStationStart: View {
     @Environment(\.palette) private var palette
     let monitor: BabyMonitor
@@ -165,20 +155,19 @@ struct BabyStationStart: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
-            SheetHeader(
-                image: Image(systemName: "mic"), tint: palette.tint(.sleep), title: "Baby station",
-                subtitle: Text("This iPhone stays in \(baby.name)'s room"))
-            VStack(alignment: .leading, spacing: 14) {
-                tip("bolt", "Plug in the charger", "Listening all night uses the battery.")
-                tip("moon", "Turn on Do Not Disturb", "A call can pause the microphone.")
+            SheetTitle(
+                title: Text("Leave this iPhone with \(baby.name)"),
+                subtitle: Text("It sends sound to your partner's iPhone"))
+            VStack(alignment: .leading, spacing: 0) {
+                tip("Plug in the charger", "Listening all night uses the battery")
+                Divider().overlay(palette.divider)
+                tip("Turn on Do Not Disturb", "A call can pause the microphone")
+                Divider().overlay(palette.divider)
+                tip("Keep it away from the crib", "You can lock the screen or put it face down")
             }
-            .padding(14)
-            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(.horizontal, 14)
+            .padding(.vertical, 2)
             .background(palette.surface, in: .rect(cornerRadius: Theme.Radius.card))
-            Text("This helps you listen in. It is not a safety device.")
-                .font(Theme.Fonts.note)
-                .foregroundStyle(palette.textSecondary)
-                .accessibilityIdentifier("monitorSafetyNote")
             if monitor.problem == .microphoneDenied {
                 MonitorNotice(
                     symbol: "mic.slash", text: Text("BabyTabs needs the microphone to hear the room."), settings: .app,
@@ -191,28 +180,30 @@ struct BabyStationStart: View {
                     isStarting = false
                 }
             } label: {
-                PendingLabel(title: "Start baby station", pending: isStarting, tint: palette.bg)
+                PendingLabel(title: "Start listening", pending: isStarting, tint: palette.bg)
             }
             .buttonStyle(PrimaryButtonStyle(tint: palette.tint(.sleep)))
             .disabled(isStarting)
             .accessibilityIdentifier("startBabyStation")
+            Text("This helps you listen in. It is not a safety device.")
+                .font(Theme.Fonts.note)
+                .foregroundStyle(palette.textSecondary)
+                .multilineTextAlignment(.center)
+                .fixedSize(horizontal: false, vertical: true)
+                .frame(maxWidth: .infinity)
+                .accessibilityIdentifier("monitorSafetyNote")
             BackToRoom(action: back)
         }
     }
 
-    private func tip(_ symbol: String, _ title: LocalizedStringKey, _ detail: LocalizedStringKey) -> some View {
-        HStack(alignment: .firstTextBaseline, spacing: 12) {
-            Image(systemName: symbol)
-                .font(Theme.Fonts.tileValue)
-                .foregroundStyle(palette.tint(.sleep))
-                .frame(width: 22)
-                .accessibilityHidden(true)
-            VStack(alignment: .leading, spacing: 1) {
-                Text(title).font(Theme.Fonts.tileValue).foregroundStyle(palette.textPrimary)
-                Text(detail).font(Theme.Fonts.rowTime).foregroundStyle(palette.textSecondary)
-            }
-            .fixedSize(horizontal: false, vertical: true)
+    private func tip(_ title: LocalizedStringKey, _ detail: LocalizedStringKey) -> some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Text(title).font(Theme.Fonts.tileValue).foregroundStyle(palette.textPrimary)
+            Text(detail).font(Theme.Fonts.rowTime).foregroundStyle(palette.textSecondary)
         }
+        .fixedSize(horizontal: false, vertical: true)
+        .padding(.vertical, 10)
+        .frame(maxWidth: .infinity, alignment: .leading)
         .accessibilityElement(children: .combine)
     }
 }
@@ -259,8 +250,8 @@ struct ParentStationView: View {
     var body: some View {
         let condition = parent.condition
         VStack(alignment: .leading, spacing: 13) {
-            SheetHeader(
-                image: Image(systemName: "headphones"), tint: palette.tint(.sleep), title: "Parent station",
+            SheetTitle(
+                title: Text("Listening to \(parent.station.babyName)"),
                 subtitle: Text(verbatim: format.monitorConnection(condition, battery: parent.station.battery)),
                 subtitleId: "monitorConnection")
             status(condition)
@@ -269,43 +260,29 @@ struct ParentStationView: View {
             sensitivity
             HStack(spacing: 10) {
                 toggle(
-                    "Listen now", symbol: "speaker.wave.2", isOn: parent.listenNow, tint: palette.tint(.sleep),
-                    id: "listenNowButton"
+                    "Listen now", isOn: parent.listenNow, tint: palette.tint(.sleep), id: "listenNowButton"
                 ) {
                     parent.setListenNow(!parent.listenNow)
                 }
                 toggle(
-                    parent.isMuted ? "Alerts muted" : "Mute alerts", symbol: "speaker.slash", isOn: parent.isMuted,
-                    tint: palette.warning, id: "muteAlertsButton"
+                    parent.isMuted ? "Muted" : "Mute", isOn: parent.isMuted, tint: palette.warning,
+                    id: "muteAlertsButton"
                 ) {
                     parent.setMuted(!parent.isMuted)
                 }
             }
             if TodayRules.tracks(store.preferences, .sleep) { sleepRow }
-            ViewThatFits(in: .horizontal) {
-                HStack {
-                    Text("Disconnect alarm active (\(Int(MonitorSession.alarmDelay)) s)")
-                    Spacer(minLength: 12)
-                    Text("Works with screen locked")
-                }
-                VStack(alignment: .leading, spacing: 2) {
-                    Text("Disconnect alarm active (\(Int(MonitorSession.alarmDelay)) s)")
-                    Text("Works with screen locked")
-                }
+            VStack(spacing: 2) {
+                Button("Stop monitoring", action: stop)
+                    .buttonStyle(StopStyle())
+                    .accessibilityIdentifier("stopMonitoring")
+                Text("Works with the screen locked. Alarms if the connection is lost.")
+                    .font(Theme.Fonts.note)
+                    .foregroundStyle(palette.textSecondary)
+                    .multilineTextAlignment(.center)
+                    .fixedSize(horizontal: false, vertical: true)
             }
-            .font(Theme.Fonts.note)
-            .foregroundStyle(palette.textSecondary)
-            Button(action: stop) {
-                Text("Stop monitoring")
-                    .font(Theme.Fonts.button)
-                    .foregroundStyle(palette.danger)
-                    .frame(maxWidth: .infinity)
-                    .padding(.vertical, 14)
-                    .background(palette.danger.opacity(0.14), in: .capsule)
-                    .contentShape(.capsule)
-            }
-            .buttonStyle(.plain)
-            .accessibilityIdentifier("stopMonitoring")
+            .frame(maxWidth: .infinity)
         }
         // The level costs both iPhones battery, so it is asked for only while someone can see it.
         .onChange(of: scenePhase == .active, initial: true) { _, isActive in parent.setShowsLevels(isActive) }
@@ -322,20 +299,22 @@ struct ParentStationView: View {
                 HStack(alignment: .firstTextBaseline) {
                     headline(condition)
                     Spacer(minLength: 12)
-                    lastTrigger
+                    lastSound
                 }
                 VStack(alignment: .leading, spacing: 2) {
                     headline(condition)
-                    lastTrigger
+                    lastSound
                 }
             }
             switch condition {
-            case .quiet, .live, .listeningNow:
-                RoomLevelMeter(level: parent.level, sensitivity: parent.sensitivity, showsTriggerLabel: true)
-                trigger
+            case .quiet, .live:
+                RoomLevelMeter(level: parent.level, sensitivity: parent.sensitivity)
+                whatIsHeard
+            // Everything is heard, whatever the line or the mute.
+            case .listeningNow: RoomLevelMeter(level: parent.level, sensitivity: parent.sensitivity)
             case .lost, .reconnecting:
                 explanation("You can't hear the room right now. BabyTabs is trying to reconnect.")
-            case .microphonePaused: explanation("Open BabyTabs on the iPhone in the nursery to start it again.")
+            case .microphonePaused: explanation("Open BabyTabs on the iPhone in the room to start it again.")
             case .paused: explanation("Listening starts again by itself when a call or alarm ends.")
             case .connecting, .ended: EmptyView()
             }
@@ -346,43 +325,32 @@ struct ParentStationView: View {
     }
 
     private func headline(_ condition: MonitorCondition) -> some View {
-        Text(verbatim: format.monitorHeadline(condition))
+        Text(verbatim: format.monitorHeadline(condition, babyName: parent.station.babyName))
             .font(Theme.Fonts.tileValue)
-            .foregroundStyle(condition == .lost ? palette.danger : palette.textPrimary)
+            .foregroundStyle(condition.trouble == .notHeard ? palette.danger : palette.textPrimary)
+            .fixedSize(horizontal: false, vertical: true)
             .accessibilityIdentifier("monitorState")
     }
 
     @ViewBuilder
-    private var lastTrigger: some View {
+    private var lastSound: some View {
         if let at = parent.lastSoundAt {
-            Text(verbatim: format.lastTrigger(at, now: now))
+            Text(verbatim: format.lastSound(at, now: now))
                 .font(Theme.Fonts.note)
                 .foregroundStyle(palette.textSecondary)
-                .accessibilityIdentifier("lastTrigger")
+                .accessibilityIdentifier("lastSound")
         }
     }
 
     /// What a sound in the room leads to, given the mute.
-    private var trigger: some View {
-        let isMuted = parent.isMuted && !parent.listenNow
-        return HStack {
-            Text(
-                isMuted
-                    ? "Sound from the room is muted. Alarms still sound."
-                    : "When triggered: streams live + holds \(Int(MonitorSoundTrigger.hold)) s"
-            )
-            .foregroundStyle(palette.textPrimary)
-            Spacer(minLength: 8)
-            Text(isMuted ? "Muted" : "Auto")
-                .fontWeight(.semibold)
-                .foregroundStyle(isMuted ? palette.warning : palette.tint(.sleep))
-        }
-        .font(Theme.Fonts.note)
+    private var whatIsHeard: some View {
+        Text(
+            parent.isMuted
+                ? "Sound from the room is muted. Alarms still sound." : "You hear the room when it passes the line"
+        )
+        .font(Theme.Fonts.rowTime)
+        .foregroundStyle(palette.textSecondary)
         .fixedSize(horizontal: false, vertical: true)
-        .padding(.horizontal, 12)
-        .padding(.vertical, 9)
-        .background(palette.surfaceNested, in: .rect(cornerRadius: 10))
-        .accessibilityElement(children: .combine)
         .accessibilityIdentifier("monitorTrigger")
     }
 
@@ -405,7 +373,8 @@ struct ParentStationView: View {
         if parent.hasLowBattery, let percent = parent.station.battery.percent {
             MonitorNotice(
                 symbol: "battery.25percent",
-                text: Text("The baby station has \(percent)% left. Connect it to a charger."), id: "monitorLowBattery")
+                text: Text("The iPhone in the room has \(percent)% left. Connect it to a charger."),
+                id: "monitorLowBattery")
         }
         if parent.hasLowVolume {
             MonitorNotice(
@@ -419,12 +388,7 @@ struct ParentStationView: View {
                 text: Text("BabyTabs needs Local Network access to find the other iPhone."), settings: .app,
                 id: "monitorNetworkDenied")
         }
-        if parent.needsUpdate {
-            MonitorNotice(
-                symbol: "arrow.down.app",
-                text: Text("The baby station has another version of BabyTabs. Update BabyTabs on both iPhones."),
-                id: "stationNeedsUpdate")
-        }
+        if parent.needsUpdate { OtherVersionNotice() }
         if parent.isNotificationsDenied {
             MonitorNotice(
                 symbol: "bell.slash",
@@ -435,11 +399,11 @@ struct ParentStationView: View {
 
     private var sensitivity: some View {
         VStack(alignment: .leading, spacing: 8) {
-            Text("Sound sensitivity")
+            Text("Reacts to")
                 .font(Theme.Fonts.rowTime.weight(.semibold))
                 .foregroundStyle(palette.textSecondary)
             Picker(
-                "Sound sensitivity",
+                "Reacts to",
                 selection: Binding(get: { parent.sensitivity }, set: { parent.setSensitivity($0) })
             ) {
                 ForEach(MonitorSensitivity.allCases, id: \.self) {
@@ -452,20 +416,18 @@ struct ParentStationView: View {
     }
 
     private func toggle(
-        _ title: LocalizedStringKey, symbol: String, isOn: Bool, tint: Color, id: String, action: @escaping () -> Void
+        _ title: LocalizedStringKey, isOn: Bool, tint: Color, id: String, action: @escaping () -> Void
     ) -> some View {
         Button(action: action) {
-            HStack(spacing: 8) {
-                Image(systemName: symbol)
-                Text(title).multilineTextAlignment(.center)
-            }
-            .font(Theme.Fonts.tileValue)
-            .foregroundStyle(isOn ? palette.bg : palette.textPrimary)
-            .frame(maxWidth: .infinity, maxHeight: .infinity)
-            .padding(.horizontal, 12)
-            .padding(.vertical, 12)
-            .background(isOn ? tint : palette.surface, in: .capsule)
-            .contentShape(.capsule)
+            Text(title)
+                .multilineTextAlignment(.center)
+                .font(Theme.Fonts.tileValue)
+                .foregroundStyle(isOn ? palette.bg : palette.textPrimary)
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .padding(.horizontal, 12)
+                .padding(.vertical, 12)
+                .background(isOn ? tint : palette.surface, in: .capsule)
+                .contentShape(.capsule)
         }
         .buttonStyle(.plain)
         .fixedSize(horizontal: false, vertical: true)
@@ -477,15 +439,11 @@ struct ParentStationView: View {
     private var sleepRow: some View {
         VStack(alignment: .leading, spacing: 6) {
             HStack(spacing: 10) {
-                Image(systemName: "moon.fill")
-                    .font(Theme.Fonts.tileValue)
-                    .foregroundStyle(palette.tint(.sleep))
-                    .accessibilityHidden(true)
                 VStack(alignment: .leading, spacing: 1) {
                     if let start = sleep.running?.startedAt {
-                        Text("Asleep · \(format.elapsedSince(start, now: now))")
+                        Text("Asleep \(format.elapsedSince(start, now: now))")
                             .font(Theme.Fonts.tileValue).foregroundStyle(palette.textPrimary)
-                        Text("Started \(TodayFormat.clockTime(start))")
+                        Text("Since \(TodayFormat.clockTime(start))")
                             .font(Theme.Fonts.note).foregroundStyle(palette.textSecondary)
                     } else {
                         Text("\(parent.station.babyName) is awake")
@@ -502,12 +460,12 @@ struct ParentStationView: View {
                         await store.refresh()
                     }
                 } label: {
-                    Text(sleep.running == nil ? "Start sleep" : "End sleep")
+                    Text(sleep.running == nil ? "Start sleep" : "Stop sleep")
                         .font(Theme.Fonts.rowTime.weight(.semibold))
-                        .foregroundStyle(palette.tint(.sleep))
+                        .foregroundStyle(palette.bg)
                         .padding(.horizontal, 14)
-                        .padding(.vertical, 8)
-                        .background(palette.badge(.sleep), in: .capsule)
+                        .padding(.vertical, 10)
+                        .background(palette.tint(.sleep), in: .capsule)
                         .contentShape(.capsule)
                 }
                 .buttonStyle(.plain)
@@ -521,20 +479,31 @@ struct ParentStationView: View {
     }
 }
 
+private struct StopStyle: ButtonStyle {
+    @Environment(\.palette) private var palette
+
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .font(Theme.Fonts.button)
+            .foregroundStyle(palette.danger)
+            .frame(maxWidth: .infinity, minHeight: 44)
+            .contentShape(.rect)
+            .opacity(configuration.isPressed ? 0.6 : 1)
+    }
+}
+
 /// The session ended by itself: why, and what to do next.
 struct EndedView: View {
     @Environment(\.palette) private var palette
     @Environment(\.dismiss) private var dismiss
     let monitor: BabyMonitor
-    let reason: ParentStation.EndReason
-    let format: TodayFormat
+    let status: MonitorStatus
 
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
-            SheetHeader(
-                image: Image(systemName: "headphones"), tint: palette.tint(.sleep),
-                title: LocalizedStringKey(stringLiteral: format.monitorEndTitle(reason)),
-                subtitle: Text(verbatim: format.monitorEndReason(reason)), subtitleId: "monitorEndReason")
+            SheetTitle(
+                title: Text(verbatim: status.title), subtitle: Text(verbatim: status.detail),
+                subtitleId: "monitorEndReason")
             // Back to the search, which starts again.
             Button("Listen again") { monitor.stop() }
                 .buttonStyle(PrimaryButtonStyle(tint: palette.tint(.sleep)))

@@ -1,15 +1,18 @@
 import BabyTabsCore
 import Foundation
 
-/// The one thing to say about a parent station, the most urgent first (SWF-156). The sheet, Today's banner
+/// The one thing to say about a parent station, the most urgent first (SWF-156). The sheet, Today's strip
 /// and the sleep drawer's row all read it, so they never disagree.
 nonisolated enum MonitorCondition: Equatable {
-    case ended, lost
+    case ended(ParentStation.EndReason)
+    case lost(since: Date)
     /// This iPhone's audio was taken, e.g. by a call.
     case paused
     /// Contact has been gone for a moment, too short for the alarm; the room isn't heard.
     case reconnecting
     case connecting, microphonePaused, listeningNow, live, quiet
+
+    var isEnded: Bool { if case .ended = self { true } else { false } }
 
     /// Sound can reach this iPhone.
     var isListening: Bool {
@@ -23,8 +26,8 @@ nonisolated enum MonitorCondition: Equatable {
 extension ParentStation {
     var condition: MonitorCondition {
         switch state {
-        case .ended: .ended
-        case .lost: .lost
+        case .ended(let reason): .ended(reason)
+        case .lost: .lost(since: lostSince)
         case .reconnecting: .reconnecting
         case _ where isPaused: .paused
         case .connecting: .connecting
@@ -42,6 +45,17 @@ extension ParentStation {
     }
 }
 
+/// What this iPhone does in the monitor, in two lines (SWF-176): Today's strip, the row in Room and the sleep
+/// drawer, and VoiceOver on the Room button.
+nonisolated struct MonitorStatus: Equatable {
+    /// The strip's color. The words always change with it.
+    enum Tone { case quiet, sound, reconnecting, notHeard }
+
+    var tone: Tone
+    var title: String
+    var detail: String
+}
+
 /// Where a level sits on the room meter: 12 bars from -70 to -10 dBFS, so each sensitivity's threshold falls
 /// between two bars and lit bars past the mark mean that the room is loud enough.
 nonisolated enum MonitorLevelScale {
@@ -56,18 +70,67 @@ nonisolated enum MonitorLevelScale {
 
     static func litBars(_ level: Int) -> Int { Int((position(Double(level)) * Double(bars)).rounded(.up)) }
 
-    static func isAboveTrigger(_ level: Int, _ sensitivity: MonitorSensitivity) -> Bool {
+    static func isAboveLine(_ level: Int, _ sensitivity: MonitorSensitivity) -> Bool {
         Double(level) > sensitivity.thresholdDBFS
     }
 }
 
 /// The baby monitor's composed copy.
 nonisolated extension TodayFormat {
-    func nurseryBattery(_ battery: MonitorBattery) -> String? {
-        battery.percent.map { battery.isCharging ? t("Nursery \($0)%, charging") : t("Nursery \($0)%") }
+    /// The parent's iPhone.
+    func monitorStatus(_ condition: MonitorCondition, babyName: String, battery: MonitorBattery, muted: Bool)
+        -> MonitorStatus
+    {
+        let tone: MonitorStatus.Tone =
+            switch condition.trouble {
+            case .reconnecting: .reconnecting
+            case .notHeard: .notHeard
+            case nil: condition == .live || condition == .listeningNow ? .sound : .quiet
+            }
+        let title = monitorTitle(condition, babyName: babyName)
+        let detail =
+            switch condition {
+            case .quiet: withBattery(muted ? t("Quiet, muted") : t("Quiet"), battery)
+            // The strip's word for it; "Muted" alone is the button.
+            case .live: withBattery(muted ? t("monitor.sound.muted") : t("Playing live"), battery)
+            // It plays through a mute.
+            case .listeningNow: withBattery(t("Playing live"), battery)
+            case .connecting: t("You can't hear the room yet")
+            case .reconnecting: t("You can't hear the room right now")
+            case .lost(let since): t("Since \(Self.clockTime(since)). Check the other iPhone")
+            case .paused: t("Something else is using the sound")
+            case .microphonePaused: t("Open BabyTabs on the other iPhone")
+            case .ended(.stopped): t("It was stopped on the iPhone in the room")
+            case .ended(.busy): t("Stop it there first")
+            case .ended(.household): t("The household or baby it was monitoring is no longer on this iPhone.")
+            }
+        return MonitorStatus(tone: tone, title: title, detail: detail)
     }
 
-    /// Under "Parent station": the connection and the nursery's battery.
+    private func monitorTitle(_ condition: MonitorCondition, babyName: String) -> String {
+        switch condition {
+        case .quiet, .listeningNow: t("Listening to \(babyName)")
+        case .live: t("Sound in \(babyName)'s room")
+        case .connecting: t("Connecting to \(babyName)'s room")
+        case .reconnecting: t("Reconnecting to \(babyName)'s room")
+        case .lost: t("Lost contact with \(babyName)'s room")
+        case .paused: t("Listening is paused")
+        case .microphonePaused: t("The microphone in \(babyName)'s room is paused")
+        case .ended(.busy): t("Another iPhone is already listening")
+        case .ended: t("The baby monitor has ended")
+        }
+    }
+
+    /// "Quiet, 84% battery in the room, charging"; without the battery while it is unknown.
+    private func withBattery(_ words: String, _ battery: MonitorBattery) -> String {
+        guard let percent = battery.percent else { return words }
+        let room =
+            battery.isCharging
+            ? t("\(percent)% battery in the room, charging") : t("\(percent)% battery in the room")
+        return "\(words), \(room)"
+    }
+
+    /// Under the parent sheet's title: "Connected, 84% battery in the room".
     func monitorConnection(_ condition: MonitorCondition, battery: MonitorBattery) -> String {
         let connection =
             switch condition {
@@ -76,110 +139,58 @@ nonisolated extension TodayFormat {
             case .connecting: t("Connecting")
             default: t("Connected")
             }
-        guard condition != .ended, let percent = battery.percent else { return connection }
-        let level = battery.isCharging ? t("nursery battery \(percent)%, charging") : t("nursery battery \(percent)%")
-        return "\(connection) · \(level)"
+        return condition.isEnded ? connection : withBattery(connection, battery)
     }
 
-    /// The headline of the sheet's status card.
-    func monitorHeadline(_ condition: MonitorCondition) -> String {
+    /// The headline of the parent sheet's card: the room when it can be heard, else the strip's title.
+    func monitorHeadline(_ condition: MonitorCondition, babyName: String) -> String {
         switch condition {
-        case .quiet: t("Quiet · Waiting for sound")
-        case .live: t("Live · Sound in the room")
-        case .listeningNow: t("Live · Listening now")
-        default: monitorStatus(condition)
+        case .quiet: t("Quiet right now")
+        case .live: t("Sound right now")
+        // Everything plays, quiet or not.
+        case .listeningNow: t("Playing live")
+        default: monitorTitle(condition, babyName: babyName)
         }
     }
 
-    /// The same in a word or two where space allows, for the banner.
-    func monitorStatus(_ condition: MonitorCondition) -> String {
-        switch condition {
-        case .ended: t("The baby monitor has ended")
-        case .lost: t("No contact with the baby station")
-        case .reconnecting: t("Trying to reconnect")
-        case .paused: t("Paused while something else uses the sound")
-        case .connecting: t("Connecting")
-        case .microphonePaused: t("The nursery microphone is paused")
-        case .listeningNow: t("Listening now")
-        case .live: t("Sound in the room")
-        case .quiet: t("Quiet")
-        }
+    func lastSound(_ at: Date, now: Date) -> String {
+        now.timeIntervalSince(at) < 60 ? t("Last sound just now") : t("Last sound \(relativeTime(at, now: now))")
     }
 
-    /// Today's banner: "Quiet · Nursery 84% · Auto-alerts on sound".
-    func monitorBanner(_ condition: MonitorCondition, battery: MonitorBattery, muted: Bool) -> String {
-        var parts = [monitorStatus(condition)]
-        if let battery = nurseryBattery(battery) { parts.append(battery) }
-        if muted {
-            parts.append(t("Alerts muted"))
-        } else if condition == .quiet {
-            parts.append(t("Auto-alerts on sound"))
-        }
-        return parts.joined(separator: " · ")
-    }
-
-    /// The banner's pill; `nil` when the words say it all.
-    func monitorPill(_ condition: MonitorCondition, muted: Bool) -> String? {
-        switch condition {
-        case .lost: t("Lost")
-        case .paused, .microphonePaused: t("Paused")
-        case .reconnecting, .connecting, .ended: nil
-        case .listeningNow: t("Live")
-        case .live, .quiet: muted ? t("Muted") : condition == .live ? t("Live") : t("On")
-        }
-    }
-
-    func monitorEndTitle(_ reason: ParentStation.EndReason) -> String {
-        if case .busy = reason { t("The baby station is in use") } else { t("The baby monitor has ended") }
-    }
-
-    func monitorEndReason(_ reason: ParentStation.EndReason) -> String {
-        switch reason {
-        case .stopped: t("The baby station was turned off.")
-        case .busy: t("Another iPhone is already listening. Stop it there first.")
-        case .household: t("The household or baby it was monitoring is no longer on this iPhone.")
-        }
-    }
-
-    func lastTrigger(_ at: Date, now: Date) -> String {
-        now.timeIntervalSince(at) < 60 ? t("Last trigger just now") : t("Last trigger \(relativeTime(at, now: now))")
-    }
-
-    /// A station the role picker found: "Freja's room ready · 84% battery".
-    func stationReady(_ status: MonitorStationStatus) -> String {
-        let room = t("\(status.babyName)'s room ready")
-        return status.battery.percent.map { "\(room) · \(t("\($0)% battery"))" } ?? room
+    /// An iPhone in a room that the search found: "Ready, 84% battery".
+    func stationReady(_ battery: MonitorBattery) -> String {
+        battery.percent.map { t("Ready, \($0)% battery") } ?? t("Ready")
     }
 
     func monitorSensitivity(_ sensitivity: MonitorSensitivity) -> String {
         switch sensitivity {
-        case .low: t("Low")
-        case .medium: t("Medium")
-        case .high: t("High")
+        case .low: t("Loud sounds")
+        case .medium: t("Normal")
+        case .high: t("Small sounds")
         }
     }
 
-    /// The baby station's room card: "Quiet · Medium sensitivity".
-    func stationRoom(isLoud: Bool, sensitivity: MonitorSensitivity) -> String {
-        let level =
-            switch sensitivity {
-            case .low: t("Low sensitivity")
-            case .medium: t("Medium sensitivity")
-            case .high: t("High sensitivity")
-            }
-        return "\(isLoud ? t("Sound") : t("Quiet")) · \(level)"
-    }
-
     func stationBattery(_ battery: MonitorBattery) -> String {
-        guard let percent = battery.percent else { return t("Plug in for overnight") }
-        return "\(percent)% · \(battery.isCharging ? t("Charging") : t("Plug in for overnight"))"
+        guard let percent = battery.percent else { return t("Plug in the charger") }
+        return battery.isCharging ? t("\(percent)%, charging") : t("\(percent)%, not charging")
     }
 }
 
 extension TodayFormat {
-    /// What the baby station is doing, for the banner and the sleep drawer: its listener and this iPhone's battery.
-    func stationStatus(_ station: BabyStation) -> String {
-        let status =
+    /// What this iPhone does; `nil` without a role.
+    func monitorStatus(_ monitor: BabyMonitor) -> MonitorStatus? {
+        if let parent = monitor.parent {
+            monitorStatus(
+                parent.condition, babyName: parent.station.babyName, battery: parent.station.battery,
+                muted: parent.isMuted)
+        } else {
+            monitor.station.map(stationStatus)
+        }
+    }
+
+    /// The iPhone in the room: whether someone listens, and its battery.
+    private func stationStatus(_ station: BabyStation) -> MonitorStatus {
+        let words =
             if station.isNetworkDenied {
                 t("The other iPhone can't find it")
             } else if !station.isRunning {
@@ -187,8 +198,11 @@ extension TodayFormat {
             } else if station.isMicrophonePaused {
                 t("The microphone is paused")
             } else {
-                station.hasListener ? t("Parent connected") : t("Waiting for the parent station")
+                station.hasListener ? t("Your partner is connected") : t("Waiting for your partner's iPhone")
             }
-        return station.battery.percent.map { "\(status) · \($0)%" } ?? status
+        return MonitorStatus(
+            tone: station.isNotHeard ? .notHeard : .quiet,
+            title: t("This iPhone is listening in \(station.babyName)'s room"),
+            detail: station.battery.percent.map { "\(words), \(t("\($0)% battery"))" } ?? words)
     }
 }

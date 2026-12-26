@@ -12,7 +12,7 @@ enum MonitorDemo: String {
     case live
     /// It answers once and is never heard from again.
     case lost
-    /// Someone turns it off just after the parent connects.
+    /// Someone turns it off a few seconds after the parent connects.
     case stopped
     case busy
     /// It runs another version of BabyTabs.
@@ -39,6 +39,7 @@ final class DemoMonitorNetwork: MonitorNetwork {
     private let scenario: MonitorDemo
     private let baby: () -> Baby?
     private var hasListener = false
+    private var beats = 0
 
     init(scenario: MonitorDemo, baby: @escaping () -> Baby?) {
         self.scenario = scenario
@@ -89,12 +90,15 @@ final class DemoMonitorNetwork: MonitorNetwork {
     }
 
     private func answer(_ message: MonitorMessage) -> [MonitorMessage] {
+        // Not even when the sheet opens and asks for levels: any answer is contact.
+        if scenario == .lost, hasListener { return [] }
         switch message {
         case .listen:
             hasListener = true
             return scenario == .busy ? [.busy] : [.heartbeat]
-        case .heartbeat where scenario == .lost && hasListener: return []
-        case .heartbeat where scenario == .stopped && hasListener: return [.stopped]
+        case .heartbeat where scenario == .stopped && hasListener:
+            beats += 1
+            return beats < 4 ? [.heartbeat] : [.stopped]
         case .heartbeat: return [.heartbeat]
         case .levels(true): return [.level(scenario == .live ? -24 : -56)]
         case .listenNow(true): return [.audio([0])]

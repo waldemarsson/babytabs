@@ -60,11 +60,13 @@ import Testing
         #expect(!status().isLit)
         #expect(status(playing: true).isLit)
         #expect(status(station: .fine).isLit && status(station: .notHeard).isLit)
-        for condition in [MonitorCondition.connecting, .quiet, .live, .listeningNow, .reconnecting, .lost, .paused] {
+        for condition in [
+            MonitorCondition.connecting, .quiet, .live, .listeningNow, .reconnecting, .lost(since: .now), .paused,
+        ] {
             #expect(status(condition).isLit, "\(condition)")
         }
-        #expect(!status(.ended).isLit, "an ended session no longer runs")
-        #expect(status(playing: true, .ended).isLit)
+        #expect(!status(.ended(.stopped)).isLit, "an ended session no longer runs")
+        #expect(status(playing: true, .ended(.stopped)).isLit)
     }
 
     @Test func theDotIsForTroubleOnly() {
@@ -72,7 +74,7 @@ import Testing
             #expect(status(playing: true, condition).trouble == nil, "\(condition)")
         }
         #expect(status(.reconnecting).trouble == .reconnecting)
-        for condition in [MonitorCondition.lost, .paused, .microphonePaused, .ended] {
+        for condition in [MonitorCondition.lost(since: .now), .paused, .microphonePaused, .ended(.stopped)] {
             #expect(status(condition).trouble == .notHeard, "\(condition)")
         }
         #expect(status().trouble == nil && status(playing: true, remaining: 60).trouble == nil)

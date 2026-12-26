@@ -103,6 +103,27 @@ import UIKit
         }
     }
 
+    /// SWF-176: every text on the strip, and its icon, in each color.
+    @Test(arguments: [false, true])
+    func theMonitorStripMeetsAA(dim: Bool) {
+        let p = dim ? Palette.ultraDim : .standard
+        for tone in [MonitorStatus.Tone.quiet, .sound, .reconnecting, .notHeard] {
+            let strip = p.strip(tone)
+            let fill = Self.resolve(strip.fill)
+            for color in [strip.title, strip.detail, strip.warning] {
+                let value = Self.ratio(Self.resolve(color, over: fill), fill)
+                #expect(value >= 4.5, "\(tone), dim \(dim): \(value)")
+            }
+            let badge = Self.resolve(strip.badge, over: fill)
+            #expect(Self.ratio(Self.resolve(strip.icon, over: badge), badge) >= 3, "\(tone) icon, dim \(dim)")
+            if dim {
+                for color in [fill, badge] { #expect(color.r >= color.g && color.g >= color.b, "\(tone)") }
+            }
+        }
+        #expect(p.strip(.quiet).icon != p.strip(.reconnecting).icon || dim)
+        #expect((p.strip(.sound).outline != nil) == dim)
+    }
+
     @Test func timelineDots() {
         let s = Palette.standard
         #expect(s.timelineDot(.sleep, isNight: true).fill == Theme.Colors.sleepNight)

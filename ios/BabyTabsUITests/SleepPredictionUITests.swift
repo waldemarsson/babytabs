@@ -120,7 +120,7 @@ final class SleepPredictionUITests: LocalUITestCase {
         babyMonitor(app)
     }
 
-    /// SWF-156, SWF-175: Room's two ways to use this iPhone, both stations and Today's banner. The other
+    /// SWF-156, SWF-175: Room's two ways to use this iPhone, both iPhones' screens and Today's strip. The other
     /// iPhone is `DemoMonitorNetwork`, a quiet room at 84%.
     private func babyMonitor(_ app: XCUIApplication) {
         let banner = app.buttons["monitorBanner"]
@@ -142,17 +142,17 @@ final class SleepPredictionUITests: LocalUITestCase {
         XCTAssertTrue(leave.waitForExistence(timeout: 10), "M2: no way back from the search")
         listen.tap()
         XCTAssertTrue(station.waitForExistence(timeout: 10), "M2: no station the second time")
-        XCTAssertTrue(station.label.contains("Freja's room ready · 84% battery"), "M2: \(station.label)")
+        XCTAssertTrue(station.label.contains("Ready, 84% battery"), "M2: \(station.label)")
         station.tap()
         let state = app.staticTexts["monitorState"]
         XCTAssertTrue(state.waitForExistence(timeout: 10), "M3: one tap didn't connect")
-        expectation(for: NSPredicate(format: "label == 'Quiet · Waiting for sound'"), evaluatedWith: state)
+        expectation(for: NSPredicate(format: "label == 'Quiet right now'"), evaluatedWith: state)
         waitForExpectations(timeout: 10)
         app.buttons["muteAlertsButton"].tap()
         XCTAssertTrue(app.buttons["muteAlertsButton"].isSelected, "M3: mute did nothing")
         dismissSheet(app)
         XCTAssertTrue(banner.waitForExistence(timeout: 10), "M4: no banner while monitoring")
-        XCTAssertTrue(banner.label.contains("Quiet · Nursery 84% · Alerts muted"), "M4: \(banner.label)")
+        XCTAssertTrue(banner.label.contains("Quiet, muted, 84% battery in the room"), "M4: \(banner.label)")
         banner.tap()
         let stop = app.buttons["stopMonitoring"]
         XCTAssertTrue(stop.waitForExistence(timeout: 10), "M4: the banner didn't open the monitor")
@@ -179,7 +179,7 @@ final class SleepPredictionUITests: LocalUITestCase {
         let status = app.staticTexts["soundPlayStatus"]
         XCTAssertTrue(status.waitForExistence(timeout: 10), "M6: Room didn't open on the baby station")
         XCTAssertEqual(
-            status.label, "Off while this iPhone is the baby station", "M6: Sounds doesn't say why it's off")
+            status.label, "Off while this iPhone is listening in the room", "M6: Sounds doesn't say why it's off")
         XCTAssertFalse(app.buttons["soundPlayButton"].isEnabled, "M6: Play works on the baby station")
         XCTAssertFalse(app.segmentedControls["soundType"].isEnabled, "M6: the sound can be picked")
         row.tap()

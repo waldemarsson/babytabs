@@ -13,7 +13,7 @@ nonisolated struct RoomStatus: Equatable {
 
     /// `condition` is this iPhone's as the parent station; `station` is how it does as the baby station.
     init(isPlaying: Bool, remaining: Int?, condition: MonitorCondition?, station: StationState?) {
-        isLit = isPlaying || station != nil || (condition.map { $0 != .ended } ?? false)
+        isLit = isPlaying || station != nil || (condition.map { !$0.isEnded } ?? false)
         self.remaining = isPlaying ? remaining : nil
         trouble = condition?.trouble ?? (station == .notHeard ? .notHeard : nil)
     }
@@ -25,7 +25,7 @@ extension RoomStatus {
     init(player: NoisePlayer, monitor: BabyMonitor) {
         self.init(
             isPlaying: player.isPlaying, remaining: player.remaining, condition: monitor.parent?.condition,
-            station: monitor.station.map { $0.isMicrophonePaused || $0.isNetworkDenied ? .notHeard : .fine })
+            station: monitor.station.map { $0.isNotHeard ? .notHeard : .fine })
     }
 }
 
@@ -49,11 +49,7 @@ extension TodayFormat {
         if player.isPlaying {
             parts.append(soundStatus(player.settings.type, status: player.status, remaining: player.remaining))
         }
-        if let parent = monitor.parent {
-            parts.append(monitorStatus(parent.condition))
-        } else if let station = monitor.station {
-            parts.append(stationStatus(station))
-        }
+        if let status = monitorStatus(monitor) { parts += [status.title, status.detail] }
         return parts.joined(separator: ", ")
     }
 }

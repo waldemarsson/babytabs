@@ -473,7 +473,7 @@ final class ParentStationTests {
         link.receive(.status(status(paused: true)))
         pass(8, beats: true)
         await notifier.settle()
-        #expect(pending(MonitorNotifier.alarmId)?.content.title == "The nursery microphone is paused")
+        #expect(pending(MonitorNotifier.alarmId)?.content.title == "The microphone in Elsa's room is paused")
         #expect(pending(MonitorNotifier.backupId) != nil, "contact lasts, so the backup stays")
         parent.dismissAlarm()
         pass(15)
@@ -566,28 +566,73 @@ final class ParentStationTests {
         #expect(!parent.hasLowVolume)
     }
 
+    /// SWF-176: "Since 13:18" is the last contact, so it neither follows messages nor moves while contact is gone.
+    @Test func theTimeOfTheLastContactStaysUntilTheNextLoss() async throws {
+        try await listening()
+        let initial = parent.lostSince
+        pass(100, beats: true)
+        #expect(parent.lostSince == initial, "following messages would redraw Today every 2 s")
+        pass(15)
+        #expect(parent.state == .lost)
+        let first = parent.lostSince
+        // The fake clock moved 15 s past the last contact; the wall clock hardly at all.
+        #expect(abs(AppClock.now().timeIntervalSince(first) - 15) < 2)
+        pass(60)
+        parent.dismissAlarm()
+        #expect(parent.condition == .lost(since: first))
+
+        try reappear().receive(.heartbeat)
+        #expect(parent.state == .quiet)
+        pass(20)
+        #expect(parent.state == .lost && parent.lostSince != first, "a new loss has its own time")
+    }
+
+    /// The same words as the strip, with the name the monitor carries (SWF-176 D5).
     @Test(arguments: ["en", "sv"])
-    func notificationsAreLocalizedAndNameNobody(language: String) async throws {
+    func notificationsUseTheStripsWords(language: String) async throws {
+        let isSwedish = language == "sv"
         let notifier = MonitorNotifier(center: center, language: { language })
         notifier.contact(at: 0)
-        notifier.alarm(.connectionLost)
-        notifier.battery(percent: 20)
+        notifier.alarm(.connectionLost, babyName: "Elsa")
+        notifier.battery(percent: 14, babyName: "Elsa")
         notifier.ended(byHousehold: false)
         await notifier.settle()
-        let titles = center.pending.map(\.content.title)
         #expect(
-            titles
-                == (language == "sv"
+            center.pending.map(\.content.title)
+                == (isSwedish
                     ? [
-                        "Övervakningen har stoppats", "Ingen kontakt med babystationen", "Låg batterinivå i barnrummet",
+                        "Övervakningen har stoppats", "Ingen kontakt med Elsas rum", "Lågt batteri i Elsas rum",
                         "Babyvakten är avslutad",
                     ]
                     : [
-                        "Monitoring has stopped", "No contact with the baby station", "Low battery in the nursery",
+                        "Monitoring has stopped", "Lost contact with Elsa's room", "Low battery in Elsa's room",
                         "The baby monitor has ended",
                     ]))
-        #expect(center.pending.allSatisfy { !$0.content.body.contains("Elsa") && !$0.content.body.contains("!") })
         #expect(
-            center.request(MonitorNotifier.batteryId)?.content.body.contains(language == "sv" ? "20 %" : "20%") == true)
+            center.pending.map(\.content.body)
+                == (isSwedish
+                    ? [
+                        "Du kan inte höra rummet. Öppna BabyTabs för att lyssna igen.",
+                        "Du kan inte höra rummet just nu. BabyTabs försöker ansluta igen.",
+                        "iPhonen i rummet har 14\u{a0}% kvar. Anslut den till en laddare.",
+                        "Den stoppades på iPhonen i rummet",
+                    ]
+                    : [
+                        "You can't hear the room. Open BabyTabs to listen again.",
+                        "You can't hear the room right now. BabyTabs is trying to reconnect.",
+                        "The iPhone in the room has 14% left. Connect it to a charger.",
+                        "It was stopped on the iPhone in the room",
+                    ]))
+        notifier.alarm(.microphonePaused, babyName: "Elsa")
+        await notifier.settle()
+        let paused = try #require(center.request(MonitorNotifier.alarmId)?.content)
+        #expect(
+            paused.title == (isSwedish ? "Mikrofonen i Elsas rum är pausad" : "The microphone in Elsa's room is paused")
+        )
+        #expect(
+            paused.body
+                == (isSwedish
+                    ? "Öppna BabyTabs på iPhonen i rummet för att starta den igen."
+                    : "Open BabyTabs on the iPhone in the room to start it again."))
     }
 }

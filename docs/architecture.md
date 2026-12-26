@@ -118,8 +118,9 @@ releases, the two-iPhone QA checklist, backup import, and troubleshooting, see
 
 ## 4. Baby monitor
 
-Two iPhones of a household on the same network: one in the nursery (`BabyStation`), one listening
-(`ParentStation`). `BabyMonitor`, owned by `AppSession`, gives this iPhone one role or none. There is
+Two iPhones of a household on the same network: one left in the baby's room (`BabyStation`), one listening
+(`ParentStation`). The screens never use those names: they say "this iPhone", "the other iPhone" and
+"Freja's room". `BabyMonitor`, owned by `AppSession`, gives this iPhone one role or none. There is
 no server, and sound is never stored or logged.
 
 - **Finding and encryption (`MonitorNetwork`).** Bonjour carries only a random name and a tag that the
@@ -131,16 +132,18 @@ no server, and sound is never stored or logged.
 - **Reconnecting (`ParentStation`).** After 4 s without contact, or at once when the connection closes, the
   parent looks for the station: at its last address and with a new Bonjour search, side by side. A silent
   connection stays open meanwhile, and whichever is heard first carries on. From 4 s the screens say
-  "Trying to reconnect". `MonitorLog` records why a connection ended and how long contact was gone.
-- **Alarms (`MonitorNotifier`).** The parent alarms after 15 s without contact, or after 8 s with the nursery
-  microphone paused. A tick that iOS held back lets waiting messages in before it decides. A "monitoring
+  "Reconnecting to Freja's room". `MonitorLog` records why a connection ended and how long contact was gone.
+- **Alarms (`MonitorNotifier`).** The parent alarms after 15 s without contact, or after 8 s with the
+  microphone in the room paused. A tick that iOS held back lets waiting messages in before it decides. A "monitoring
   stopped" notification is always scheduled 18 to 28 s after the last contact, which iOS delivers if BabyTabs
   is suspended or killed.
 - **One audio session (`SharedAudioSession`).** Sounds and the monitor activate and release
-  `AVAudioSession` only through it. The baby station blocks Sounds.
+  `AVAudioSession` only through it. The iPhone in the room blocks Sounds.
 - **Screens (`RoomSheet`, `BabyStationView`, `MonitorBanner`).** They only show the monitor's state and
-  call it. `MonitorCondition` turns a `ParentStation` into the one status every screen words the same way.
-  Room levels are requested only while the parent sheet is on screen. `MonitorSleep` starts and ends sleep
+  call it. `MonitorCondition` turns a `ParentStation` into the one status that `TodayFormat.monitorStatus` words the
+  same way everywhere. The time of the last contact is set once, when contact is lost, so Today isn't redrawn
+  by every message.
+  Room levels are requested only while "Listening to Freja" is on screen. `MonitorSleep` starts and ends sleep
   for the monitored baby, whichever baby Today shows.
 
 ## 5. CI and release
