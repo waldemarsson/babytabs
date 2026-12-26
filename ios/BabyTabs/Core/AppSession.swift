@@ -407,34 +407,12 @@ final class AppSession {
 
     // MARK: - Today
 
-    /// The baby's day going on now. `predicted`: `predictSleep`'s state.
-    func currentDay(babyId: UUID, now: Date, predicted: SleepPredictionState?) throws(FlowError) -> BabyDay {
+    /// One calendar day, with its vitamin D dose.
+    func loadDay(babyId: UUID, date: String) async throws(FlowError) -> (BabyDay, TodayResponse, [EventResponse]) {
         do {
-            return try store.babyDays(babyId: babyId, now: now, predicted: predicted).current
-        } catch {
-            throw FlowError.general(error)
-        }
-    }
-
-    /// A past day by its date.
-    func pastDay(babyId: UUID, date: String, now: Date, predicted: SleepPredictionState?) throws(FlowError) -> BabyDay {
-        do {
-            guard let day = try store.babyDays(babyId: babyId, date: date, now: now, predicted: predicted).day(date)
-            else { throw LocalStoreError.validation(field: "date", message: "date must be a valid YYYY-MM-DD date.") }
-            return day
-        } catch {
-            throw FlowError.general(error)
-        }
-    }
-
-    /// One of the baby's days, with the vitamin D dose of the calendar's `vitaminDDate`.
-    func loadDay(babyId: UUID, day: BabyDay, vitaminDDate: String) async throws(FlowError)
-        -> (TodayResponse, [EventResponse])
-    {
-        do {
-            let today = try store.today(babyId: babyId, date: vitaminDDate, day: day)
-            let events = try store.events(babyId: babyId, day: day)
-            return (today, events)
+            let today = try store.today(babyId: babyId, date: date)
+            let events = try store.events(babyId: babyId, date: date)
+            return (try BabyDay(date), today, events)
         } catch {
             throw FlowError.general(error)
         }
@@ -449,7 +427,7 @@ final class AppSession {
         }
     }
 
-    /// The events that start on the calendar's `date`.
+    /// The events on the calendar's `date`, with the sleeps that reach into it.
     func loadEvents(babyId: UUID, date: String) async throws(FlowError) -> [EventResponse] {
         do {
             return try store.events(babyId: babyId, date: date)
@@ -659,14 +637,14 @@ final class AppSession {
         }
     }
 
-    /// The baby's last `days` days up to the current one, for Trends.
+    /// The sleeps of the baby's last `days` days and the one before, for Trends.
     func babyDays(baby: Baby, days: Int, now: Date) async throws(FlowError) -> BabyDays {
-        // Only an unmarked running sleep needs the prediction to know its day.
+        // Only a running sleep needs the prediction, to be night or nap.
         let running = runningSleep(babyId: baby.id)
         let predicted = running == nil ? nil : await predictSleep(baby: baby, at: now)?.result.state
         do {
             let since = try AppTimeZone.addDays(-days, to: AppTimeZone.appDateString(at: now))
-            return try store.babyDays(babyId: baby.id, date: since, throughNow: true, now: now, predicted: predicted)
+            return try store.babyDays(babyId: baby.id, since: since, now: now, predicted: predicted)
         } catch {
             throw FlowError.general(error)
         }

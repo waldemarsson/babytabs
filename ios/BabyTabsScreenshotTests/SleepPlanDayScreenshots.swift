@@ -1,6 +1,6 @@
 import XCTest
 
-/// SWF-180 evidence: the Sleep plan from evening to evening, its nap count, What-if, the night and the
+/// SWF-180 evidence: the Sleep plan, its nap count, What-if, the night and the
 /// page on why, in English and Swedish. Seeded sleep (naps 09:00, 12:45, 16:30; night
 /// 19:30–06:30).
 @MainActor
@@ -59,7 +59,7 @@ final class SleepPlanDayScreenshots: LocalUITestCase {
         }
     }
 
-    /// No night logged: the strip starts with the night window.
+    /// No night logged: the strip has nothing at its left edge.
     func testUnloggedNight() {
         let app = launch("unloggedNight", at: "12:00", locale: "en")
         openPlan(app)

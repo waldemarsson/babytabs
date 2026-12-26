@@ -186,10 +186,10 @@ struct StorePerformanceTests {
         // Trends reads twice its range, for the comparison.
         let since = try AppTimeZone.addDays(-180, to: endDate)
         func rule() throws -> BabyDays {
-            try store.babyDays(babyId: babyId, date: since, throughNow: true, now: ImportedHousehold.now)
+            try store.babyDays(babyId: babyId, since: since, now: ImportedHousehold.now)
         }
         let sleep = try await median("sleepHistory 90 d") {
-            _ = try store.sleepHistory(babyId: babyId, endDate: endDate, days: .ninety, rule: rule())
+            _ = try store.sleepHistory(babyId: babyId, endDate: endDate, days: .ninety)
         }
         #expect(sleep < .milliseconds(500), "took \(sleep)")
         let pattern = try await median("Sleep page 90 d") {
@@ -198,7 +198,8 @@ struct StorePerformanceTests {
         #expect(pattern < .milliseconds(500), "took \(pattern)")
         let breast = try await median("Breastfeeding page 90 d") {
             _ = BreastfeedingStats(
-                feeds: try store.finishedBreastfeeds(babyId: babyId, since: since), rule: try rule(), days: 90)
+                feeds: try store.finishedBreastfeeds(babyId: babyId, since: since), now: ImportedHousehold.now, days: 90
+            )
         }
         #expect(breast < .milliseconds(500), "took \(breast)")
     }

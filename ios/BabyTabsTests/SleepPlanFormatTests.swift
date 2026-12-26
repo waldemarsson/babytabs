@@ -80,10 +80,6 @@ private let nap = PredictedNap(
     private let bedtime = PredictedTimeWindow(
         windowStart: at("19:00"), pointEstimate: at("19:15"), windowEnd: at("19:30"))
     private let wake = PredictedTimeWindow(windowStart: at("06:15"), pointEstimate: at("06:30"), windowEnd: at("06:45"))
-    private let day = BabyDay(date: "2026-11-20", start: SleepFixture.at("2026-11-19", "19:30"))
-    private let tonight = BabyDay(
-        date: "2026-11-20", start: SleepFixture.at("2026-11-19", "19:30"), isTonight: true)
-
     private func prediction(
         _ state: SleepPredictionState, next: PredictedNap? = nil, remaining: [PredictedNap] = [],
         wake: PredictedTimeWindow? = nil, bedtime: PredictedTimeWindow? = nil, noSleepSince: Date? = nil
@@ -95,11 +91,10 @@ private let nap = PredictedNap(
             noSleepSince: noSleepSince)
     }
 
-    private func slept(naps: Int, _ day: BabyDay? = nil, asleepSince: Date? = nil) -> DaySleep {
+    private func slept(naps: Int, asleepSince: Date? = nil) -> DaySleep {
         DaySleep(
-            day: day ?? self.day,
             totals: DailyTotals(
-                sleepMinutes: 660 + naps * 75, sleepCount: 1 + naps, nightMinutes: 660, napMinutes: naps * 75,
+                sleepMinutes: 390 + naps * 75, sleepCount: 1 + naps, nightMinutes: 390, napMinutes: naps * 75,
                 napCount: naps),
             asleepSince: asleepSince)
     }
@@ -146,13 +141,13 @@ private let nap = PredictedNap(
     @Test("at night: the morning wake, asleep or awake")
     func night() {
         let asleep = prediction(.nightSleep, wake: wake)
-        let sleep = slept(naps: 0, tonight, asleepSince: day.start)
+        let sleep = slept(naps: 0, asleepSince: SleepFixture.at("2026-11-19", "19:30"))
         #expect(en.sleepPlanHeading(asleep) == "Tonight" && sv.sleepPlanHeading(asleep) == "I natt")
         #expect(rows(en, asleep, sleep) == ["Wakes | Asleep since 19:30 | around 06:30"])
         let waking = prediction(.awake, wake: wake)
         #expect(en.sleepPlanHeading(waking) == "Tonight")
-        #expect(rows(en, waking, slept(naps: 0, tonight)) == ["Morning wake |  | around 06:30"])
-        #expect(rows(sv, waking, slept(naps: 0, tonight)) == ["Morgonuppvaknande |  | runt 06:30"])
+        #expect(rows(en, waking, slept(naps: 0)) == ["Morning wake |  | around 06:30"])
+        #expect(rows(sv, waking, slept(naps: 0)) == ["Morgonuppvaknande |  | runt 06:30"])
     }
 
     @Test("no sleep logged for hours: the notice, no \"No more naps\", and only what is still ahead")
@@ -171,24 +166,19 @@ private let nap = PredictedNap(
             ])
     }
 
-    @Test("the three figures are the Sleep card's: the day, the night going on, and no night logged")
+    @Test("the three figures are the Sleep card's, by day, at night and with no night logged")
     func figures() {
         func stats(_ format: TodayFormat, _ sleep: DaySleep) -> [String] {
             format.sleepPlanStats(sleep).map { "\($0.label) \($0.value)" }
         }
-        #expect(stats(en, slept(naps: 1)) == ["Last night 11h", "1 nap 1h 15m", "Since bedtime 12h 15m"])
-        #expect(stats(sv, slept(naps: 1)) == ["I natt 11 h", "1 tupplur 1 h 15 min", "Sedan läggdags 12 h 15 min"])
-        var night = slept(naps: 0, tonight, asleepSince: at("00:50"))
-        night.totals = DailyTotals(
-            sleepMinutes: 430, sleepCount: 2, nightMinutes: 430, longestStretchMinutes: 300)
-        #expect(stats(en, night) == ["Tonight 7h 10m", "Waking 1", "Longest stretch 5h"])
-        night.asleepSince = nil
-        #expect(stats(en, night)[1] == "Wakings 2")
-        #expect(stats(sv, night)[0] == "I natt 7 h 10 min")
-        let unlogged = DaySleep(
-            day: BabyDay(date: "2026-11-20", start: SleepFixture.at("2026-11-19", "22:00"), hasBedtime: false),
-            totals: DailyTotals(sleepMinutes: 75, sleepCount: 1, napMinutes: 75, napCount: 1))
-        #expect(stats(en, unlogged) == ["Last night —", "1 nap 1h 15m", "Since 22:00 1h 15m"])
+        #expect(stats(en, slept(naps: 1)) == ["Night 6h 30m", "1 nap 1h 15m", "Today 7h 45m"])
+        #expect(stats(sv, slept(naps: 1)) == ["Natt 6 h 30 min", "1 tupplur 1 h 15 min", "Idag 7 h 45 min"])
+        let night = DaySleep(
+            totals: DailyTotals(sleepMinutes: 90, sleepCount: 1, nightMinutes: 90),
+            asleepSince: SleepFixture.at("2026-11-19", "19:30"))
+        #expect(stats(en, night) == ["Night 1h 30m", "0 naps —", "Today 1h 30m"])
+        let unlogged = DaySleep(totals: DailyTotals(sleepMinutes: 75, sleepCount: 1, napMinutes: 75, napCount: 1))
+        #expect(stats(en, unlogged) == ["Night —", "1 nap 1h 15m", "Today 1h 15m"])
     }
 
     @Test("a late short nap gives the bedtime-guardrail reason")
@@ -207,26 +197,20 @@ private let nap = PredictedNap(
                 windowStart: at("19:15"), pointEstimate: at("19:30"), windowEnd: at("19:45")),
             generatedAt: at("10:00"))
         let slept = DaySleep(
-            day: BabyDay(date: "2026-11-20", start: at("00:00")),
-            totals: DailyTotals(sleepMinutes: 735, sleepCount: 3, napCount: 2))
-        var unlogged = slept
-        unlogged.day = BabyDay(date: "2026-11-20", start: at("22:00"), hasBedtime: false)
+            totals: DailyTotals(sleepMinutes: 465, sleepCount: 3, napCount: 2))
         #expect(
             en.sleepPlanDayLabel(awake, daySleep: slept)
-                == "Slept 12h 15m since bedtime. Nap 3 12:45. Bedtime 19:30.")
-        #expect(
-            en.sleepPlanDayLabel(awake, daySleep: unlogged)
-                == "Slept 12h 15m since 22:00. Nap 3 12:45. Bedtime 19:30.")
+                == "Slept 7h 45m today. Nap 3 12:45. Bedtime 19:30.")
         #expect(
             sv.sleepPlanDayLabel(awake, daySleep: slept)
-                == "Sovit 12 h 15 min sedan läggdags. Tupplur 3 12:45. Läggdags 19:30.")
+                == "Sovit 7 h 45 min idag. Tupplur 3 12:45. Läggdags 19:30.")
         // No sleep logged for hours: the naps still ahead are only in `remainingNaps`.
         var overdue = awake
         overdue.nextNap = nil
         overdue.remainingNaps = [nap]
         #expect(
             en.sleepPlanDayLabel(overdue, daySleep: slept)
-                == "Slept 12h 15m since bedtime. Nap 3 12:45. Bedtime 19:30.")
+                == "Slept 7h 45m today. Nap 3 12:45. Bedtime 19:30.")
         var asleep = awake
         asleep.state = .asleep
         asleep.nextNap = nil
@@ -236,7 +220,7 @@ private let nap = PredictedNap(
         // Awake in the night: the morning wake is next.
         asleep.state = .awake
         asleep.projectedBedtime = nil
-        #expect(en.sleepPlanDayLabel(asleep, daySleep: slept) == "Slept 12h 15m since bedtime. Expected wake 12:40.")
+        #expect(en.sleepPlanDayLabel(asleep, daySleep: slept) == "Slept 7h 45m today. Expected wake 12:40.")
     }
 
     @Test("the nap picker's Auto and the What-if choices")
@@ -253,7 +237,7 @@ private let nap = PredictedNap(
         let preview = SleepWhatIf(
             wakes: at("10:15"), napMinutes: 75, nextNap: nap, bedtime: bed, bedtimeShiftMinutes: 0)
         // The running nap is the day's second.
-        let sleep = DaySleep(day: BabyDay(date: "2026-11-20", start: at("00:00")), totals: DailyTotals(napCount: 2))
+        let sleep = DaySleep(totals: DailyTotals(napCount: 2))
         let lines = en.whatIfLines(preview, daySleep: sleep)
         #expect(lines.map(\.id) == ["sleepPlanWhatIfWake", "sleepPlanWhatIfNap", "sleepPlanWhatIfBedtime"])
         #expect(lines[0].title == "Wakes" && lines[0].value == "10:15" && lines[0].detail == "1h 15m nap")

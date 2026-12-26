@@ -80,7 +80,7 @@ Every `Text` in `Screens/` takes its font from a token, adding `.weight(…)` wh
 | `ErrorText` | `Screens/Components.swift` | Message of a `FlowError`, in `danger` |
 | `.clearRow()` `.fieldBackground()` | `Screens/Components.swift` | List row without a card; text field on `surface` |
 | `BottomAction` | `Screens/OnboardingViews.swift` | Call to action pinned above the keyboard or bottom edge |
-| `SleepCard` (+`SleepTrackView`, `FirstSleepCard`) | `Screens/SleepCard.swift` | Today's sleep in two equal columns: next nap or bedtime and time awake; asleep, time asleep and usual wake. Bar to the predicted window (press-and-hold explains) and 3 stats (Last night · naps · Since bedtime; while the night goes on Tonight · Wakings · Longest stretch). See "Today" below |
+| `SleepCard` (+`SleepTrackView`, `FirstSleepCard`) | `Screens/SleepCard.swift` | Today's sleep in two equal columns: next nap or bedtime and time awake; asleep, time asleep and usual wake. Bar to the predicted window (press-and-hold explains) and 3 stats (Night · naps · Today, which is the first two added up), day and night. See "Today" below |
 | `StatusList` | `Screens/TodayComponents.swift` | Read-only card with one two-line row per kind: what happened last in words, the day's count and total on the right |
 | `TimelineList` | `Screens/TodayComponents.swift` | Day's events on a rail, newest first: colored dot, words, who logged it. Tap edits, long-press deletes, nearby sleeps grouped |
 | `QuickActionBar` | `Screens/TodayComponents.swift` | Glass capsule with an icon over its name for Sleep, Feed, Diaper and Vitamin D. A running kind is filled in its tint. Sleep and vitamin D log in one tap; Sleep long-press menu. See "Bar and Room" below |
@@ -99,7 +99,7 @@ Every `Text` in `Screens/` takes its font from a token, adding `.weight(…)` wh
 | `.deleteConfirmation()` | `Screens/EditEventViews.swift` | "Delete this event?" alert |
 | `SegmentEditor` | `Screens/SegmentEditorView.swift` | Summary and one row per side ("Left 12:29–12:39 10 min"). Tap a row to edit side, start and end, swipe to remove it, "Add a side"; live validation. The copy says *side*, never *segment* |
 | `BreastStartButtons` | `Screens/BreastfeedViews.swift` | Suggested side first and filled, with the reason under it ("Last was left"), then the other side. Same place and height while the suggestion loads |
-| `DayStrip` | `Screens/SleepPlanViews.swift` | The baby's day from the whole hour its night began, 24 h or until the coming bedtime: logged sleep solid, expected dashed, a now line, the night labelled when it fits, a clock time every 6 h |
+| `DayStrip` | `Screens/SleepPlanViews.swift` | Today 00–24, or on to the hour after a bedtime past midnight: logged sleep solid, last night's from the left edge, expected dashed, a now line, the night labelled when it fits, a clock time every 6 h |
 | `SoundsCard` | `Screens/SoundsViews.swift` | Room's sounds: status, speaker, play/pause, sound, timer, volume, stop with sleep. Off, saying why, on the iPhone in the room |
 | `SoundsRow` / `SoundPlayButton` | `Screens/SoundsViews.swift` | Compact sound row (opens Room) and round play/pause in the sleep tint |
 | `MonitorBanner` / `MonitorRow` | `Screens/MonitorComponents.swift` | The monitor strip on Today (absent when nothing runs) / the same two lines in the running-sleep drawer, and in Room while it runs; both open the monitor. See "Baby monitor" below |

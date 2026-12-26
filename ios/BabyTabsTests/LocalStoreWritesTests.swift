@@ -184,7 +184,7 @@ struct LocalStoreWritesTests {
         _ = try store.editEvent(eventId: id, patch: EventEditPatch(notes: "Early night"))
         #expect(try store.events(babyId: baby.id, date: "2026-07-15").first?.sleepKind == .night)
         #expect(
-            try store.babyDays(babyId: baby.id, now: clock.now).sleeps.last?.kind
+            try store.babyDays(babyId: baby.id, since: "2026-07-15", now: clock.now).sleeps.last?.kind
                 == .night)
 
         _ = try store.editEvent(eventId: id, patch: EventEditPatch(sleepKind: .nap))
