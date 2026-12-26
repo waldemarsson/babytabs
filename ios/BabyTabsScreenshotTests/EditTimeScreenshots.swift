@@ -55,7 +55,7 @@ final class EditTimeScreenshots: LocalUITestCase {
         shot(app, name("edit-bottle-other"))
         app.buttons["editCancelButton"].tap()
 
-        open(locale == "sv" ? "Båda, stor" : "Both, large", in: app)
+        open(locale == "sv" ? "kiss och bajs, stor" : "pee and poop, large", in: app)
         shot(app, name("edit-diaper"))
         openClock("editTimePicker", in: app)
         pickHour("11", in: app)
@@ -63,7 +63,7 @@ final class EditTimeScreenshots: LocalUITestCase {
         dismissSheet(app)
         app.buttons["editCancelButton"].tap()
 
-        open(locale == "sv" ? "V10/H8" : "L10/R8", in: app)
+        open(locale == "sv" ? "vänster 10 min" : "left 10 min", in: app)
         shot(app, name("edit-breastfeeding"))
         app.buttons["side-1"].tap()
         XCTAssertTrue(app.datePickers["sideStart-1"].waitForExistence(timeout: 10), "no side editor")

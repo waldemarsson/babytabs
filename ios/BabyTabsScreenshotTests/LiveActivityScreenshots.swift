@@ -132,7 +132,7 @@ final class LiveActivityScreenshots: LocalUITestCase {
         element("Freja is sleeping").tap()
         if !app.wait(for: .runningForeground, timeout: 3) { element("Freja is sleeping").tap() }
         XCTAssertTrue(drawer.waitForExistence(timeout: 20), "cold launch: no drawer")
-        XCTAssertTrue(drawer.staticTexts["Freja is sleeping"].waitForExistence(timeout: 5), "cold launch: wrong baby")
+        XCTAssertTrue(drawer.staticTexts["Freja is asleep"].waitForExistence(timeout: 5), "cold launch: wrong baby")
         shot(app, "swf169-card-tap-cold-launch")
         drawer.buttons["stopSleepButton"].firstMatch.tap()
 

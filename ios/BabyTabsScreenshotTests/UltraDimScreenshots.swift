@@ -55,7 +55,7 @@ final class UltraDimScreenshots: LocalUITestCase {
         shot(app, "dim-diaper")
         dismissSheet(app)
 
-        for (kind, name) in [("Both", "diaper"), ("45 min", "sleep"), ("L10", "breastfeed")] {
+        for (kind, name) in [("pee and poop", "diaper"), ("45 min", "sleep"), ("left 10 min", "breastfeed")] {
             row(app, containing: kind).tap()
             XCTAssertTrue(app.buttons["editSaveButton"].waitForExistence(timeout: 10), "no edit sheet")
             shot(app, "dim-edit-\(name)")
