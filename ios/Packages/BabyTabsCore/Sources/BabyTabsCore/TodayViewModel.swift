@@ -53,6 +53,9 @@ public struct TimelineEvent: Equatable, Sendable, Identifiable {
         self.fedSeconds = fedSeconds
         self.sleepKind = sleepKind
     }
+
+    /// The whole sleep, for the kinds that are one.
+    public var sleepInterval: SleepInterval { SleepInterval(start: at, end: endedAt, kind: sleepKind) }
 }
 
 public struct ActiveBreastfeed: Equatable, Sendable {
@@ -155,12 +158,10 @@ public struct DailyTotals: Equatable, Sendable {
     public var nightMinutes = 0
     public var napMinutes = 0
     public var napCount = 0
-    /// The longest unbroken piece of night sleep.
-    public var longestStretchMinutes = 0
 
     public init(
         sleepMinutes: Int = 0, sleepCount: Int = 0, breastfeedMinutes: Int = 0, bottleMl: Int = 0, feedCount: Int = 0,
-        nightMinutes: Int = 0, napMinutes: Int = 0, napCount: Int = 0, longestStretchMinutes: Int = 0
+        nightMinutes: Int = 0, napMinutes: Int = 0, napCount: Int = 0
     ) {
         self.sleepMinutes = sleepMinutes
         self.sleepCount = sleepCount
@@ -170,11 +171,7 @@ public struct DailyTotals: Equatable, Sendable {
         self.nightMinutes = nightMinutes
         self.napMinutes = napMinutes
         self.napCount = napCount
-        self.longestStretchMinutes = longestStretchMinutes
     }
-
-    /// Night pieces minus one, plus the waking going on when the baby is awake.
-    public func wakings(awake: Bool) -> Int { max(0, sleepCount - napCount - 1) + (awake ? 1 : 0) }
 }
 
 /// The four kinds a household can track, in the bar's order.
@@ -215,7 +212,7 @@ public struct SleepGroup: Equatable, Sendable {
     public var at: Date
     /// The latest member's end; `nil` while it runs.
     public var endedAt: Date?
-    /// The members' own minutes, never the gaps.
+    /// The members' own minutes on the day shown, never the gaps.
     public var totalMinutes: Int
 
     public init(id: String, events: [TimelineEvent], at: Date, endedAt: Date? = nil, totalMinutes: Int) {
@@ -262,11 +259,11 @@ public enum TodayRules {
         )
     }
 
-    /// Totals one day's rows, each whole. A running sleep counts up to `now`, so the total ticks; a
-    /// running breastfeed keeps the time it was read with, which excludes pauses. `predicted` is the
+    /// Totals one day's rows: a sleep's part of `day`, the rest whole. A running sleep counts up to `now`, so
+    /// the total ticks; a running breastfeed keeps the time it was read with, which excludes pauses. `predicted` is the
     /// running sleep's prediction state, nil when predictions are off. `nightWindow` is the baby's.
     public static func buildDailyTotals(
-        _ events: [TimelineEvent], now: Date, predicted: SleepPredictionState? = nil,
+        _ events: [TimelineEvent], day: BabyDay, now: Date, predicted: SleepPredictionState? = nil,
         nightWindow: NightWindow = .default
     ) -> DailyTotals {
         var totals = DailyTotals()
@@ -275,7 +272,7 @@ public enum TodayRules {
         for event in events {
             switch event.detail {
             case .sleep:
-                sleeps.append(SleepInterval(start: event.at, end: event.endedAt, kind: event.sleepKind))
+                sleeps.append(event.sleepInterval)
             case .breastfeed(let durationMinutes, _, _):
                 fedSeconds += event.fedSeconds ?? Double(durationMinutes) * 60
                 totals.feedCount += 1
@@ -286,7 +283,7 @@ public enum TodayRules {
                 break
             }
         }
-        let sleep = SleepTotals(sleeps, now: now) {
+        let sleep = SleepTotals(sleeps, on: day, now: now) {
             // A running sleep counts where the Night switch and the Live Activity put it.
             NightSleepRule.kind(of: $0, now: now, predicted: predicted, window: nightWindow) == .night
         }
@@ -295,7 +292,6 @@ public enum TodayRules {
         totals.nightMinutes = sleep.nightMinutes
         totals.napMinutes = sleep.napMinutes
         totals.napCount = sleep.napCount
-        totals.longestStretchMinutes = sleep.longestStretchMinutes
         totals.breastfeedMinutes = Int((fedSeconds / 60).rounded())
         return totals
     }
@@ -305,8 +301,7 @@ public enum TodayRules {
         _ event: TimelineEvent, now: Date, predicted: SleepPredictionState?, nightWindow: NightWindow
     ) -> Bool {
         NightSleepRule.kind(
-            of: SleepInterval(start: event.at, end: event.endedAt, kind: event.sleepKind), now: now,
-            predicted: predicted, window: nightWindow) == .night
+            of: event.sleepInterval, now: now, predicted: predicted, window: nightWindow) == .night
     }
 
     /// The bar's buttons and Today's rows, in order. A running session keeps its tile whatever the toggle says.
@@ -398,15 +393,10 @@ public enum TodayRules {
         AppTimeZone.appDateString(at: at) < date
     }
 
-    /// Started on or before `date` and ended on a later Stockholm day. A running session never does.
-    public static func endedAfter(at: Date, endedAt: Date?, date: String) -> Bool {
-        guard let endedAt else { return false }
-        return AppTimeZone.appDateString(at: at) <= date && AppTimeZone.appDateString(at: endedAt) > date
-    }
-
     /// Collapses back-to-back sleeps under `sleepGroupGapMinutes` apart into one group, which takes
-    /// its newest member's place. Any other event between two sleeps ends the group. Display only.
-    public static func groupTimelineEvents(_ events: [TimelineEvent]) -> [TimelineItem] {
+    /// its newest member's place and adds up their parts of `day`. Any other event between two sleeps ends
+    /// the group. Display only.
+    public static func groupTimelineEvents(_ events: [TimelineEvent], day: BabyDay, now: Date) -> [TimelineItem] {
         var clusters: [[TimelineEvent]] = []
         var current: [TimelineEvent]?
         for event in events.sorted(by: { $0.at < $1.at }) {
@@ -434,11 +424,9 @@ public enum TodayRules {
                 events: ordered,
                 at: cluster[0].at,
                 endedAt: cluster[cluster.count - 1].endedAt,
-                totalMinutes: Int(
-                    (cluster.reduce(0.0) { sum, e in
-                        guard case .sleep(let minutes) = e.detail else { return sum }
-                        return sum + (e.endedAt?.timeIntervalSince(e.at) ?? Double(minutes) * 60)
-                    } / 60).rounded())
+                totalMinutes: cluster.reduce(0) {
+                    $0 + (day.part(of: $1.sleepInterval, now: now)?.duration ?? 0)
+                }.wholeMinutes
             )
             hidden.formUnion(ordered.dropFirst().map(\.id))
         }

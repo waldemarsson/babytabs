@@ -48,18 +48,6 @@ public struct NightWindow: Equatable, Hashable, Sendable {
     public func contains(minute: Double) -> Bool {
         minute >= Double(startMinute) || minute < Double(endMinute)
     }
-
-    /// The next time the window opens and the next time it ends, after `now`.
-    func nextEdges(after now: Date, in zone: TimeZone) -> [Date] {
-        let hours = SleepPredictionEngine.hours(now)
-        return [startMinute, endMinute].compactMap { minute in
-            [0.0, 1440].map {
-                SleepPredictionEngine.date(
-                    SleepPredictionEngine.clock(Double(minute) + $0, dayOf: hours, in: zone))
-            }
-            .first { $0 > now }
-        }
-    }
 }
 
 /// The one place that decides whether a sleep is night sleep or a nap. The prediction engine,
