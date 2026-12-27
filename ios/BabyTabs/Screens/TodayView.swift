@@ -386,12 +386,12 @@ struct TodayView: View {
             ViewThatFits(in: .horizontal) {
                 HStack(alignment: .firstTextBaseline, spacing: 6) {
                     babyName(baby)
-                    babyAge(baby, reachAbove: 13, reachBelow: 13)
+                    babyAge(baby, reachAbove: 15, reachBelow: 15)
                 }
                 VStack(alignment: .leading, spacing: 0) {
                     babyName(baby).minimumScaleFactor(0.75)
                     // Only downwards: the name above has its own tap.
-                    babyAge(baby, reachAbove: 0, reachBelow: 28)
+                    babyAge(baby, reachAbove: 0, reachBelow: 29)
                 }
             }
             .lineLimit(1)
@@ -412,7 +412,8 @@ struct TodayView: View {
     }
 
     /// While development is tracked, a link to it (SWF-189). Its tap area reaches past the text without
-    /// making the header taller.
+    /// making the header taller: to at least 44 pt even with the 15.67 pt line iOS draws
+    /// when the iPhone's language list is only English (SWF-199).
     @ViewBuilder
     private func babyAge(_ baby: Baby, reachAbove: CGFloat, reachBelow: CGFloat) -> some View {
         let age = Text(verbatim: format.babyAge(birthDate: baby.birthDate, now: now)).font(Theme.Fonts.rowTime)
