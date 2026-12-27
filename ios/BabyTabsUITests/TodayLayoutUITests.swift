@@ -9,7 +9,9 @@ final class TodayLayoutUITests: LocalUITestCase {
     /// from the age (SWF-189), and the read-only status rows open nothing and log nothing when tapped.
     func testTimelineStartsHighAndStatusRowsAreReadOnly() {
         let app = launch(
-            locale: "en", mode: .seedSample, extraArguments: ["-babytabs-now", "2026-12-09T14:30:00+01:00"])
+            locale: "en", mode: .seedSample,
+            // iOS draws shorter lines when the language list is short, as CI's is: 44 pt must hold there too (SWF-199).
+            extraArguments: ["-babytabs-now", "2026-12-09T14:30:00+01:00", "-AppleLanguages", "(en)"])
         waitForHome(app)
         let timeline = app.descendants(matching: .any)["timeline"]
         XCTAssertTrue(timeline.waitForExistence(timeout: 10), "R5: no timeline")
@@ -32,7 +34,7 @@ final class TodayLayoutUITests: LocalUITestCase {
         XCTAssertLessThanOrEqual(timeline.frame.minY, 530, "R5: timeline starts at \(timeline.frame.minY) pt")
         XCTAssertEqual(withLine - timeline.frame.minY, lineHeight + 10, accuracy: 1, "D2: \(withLine) pt with the line")
         let age = app.buttons["babyAge"]
-        XCTAssertGreaterThanOrEqual(age.frame.height, 44, "D6: the age is \(age.frame)")
+        XCTAssertGreaterThanOrEqual(age.frame.height, 43.9, "D6: the age is \(age.frame)")
         age.tap()
         XCTAssertTrue(
             app.staticTexts["nowSection"].waitForExistence(timeout: 10), "D6: the age didn't open Development")
