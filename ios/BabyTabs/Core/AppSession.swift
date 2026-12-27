@@ -1,5 +1,6 @@
 import BabyTabsCore
 import Foundation
+import Network
 import OSLog
 import Observation
 import WidgetKit
@@ -38,6 +39,10 @@ final class AppSession {
     private(set) var openBabyRequest: OpenBabyRequest?
     /// Set by a tapped baby monitor notification (`takeOpenMonitorRequest`).
     private(set) var openMonitorRequest = false
+    /// The first iCloud check after launch is running: it may find a household (SWF-198).
+    private(set) var isCheckingICloud = false
+    @ObservationIgnored private let iCloudCheckLimit: Duration
+    @ObservationIgnored private let isOnline: () async -> Bool
     /// The one sync start-up every caller waits for (`startSync`).
     @ObservationIgnored private var syncStart: Task<Void, Never>?
 
@@ -64,8 +69,11 @@ final class AppSession {
         notifications: (any NotificationCenterClient)? = nil, noise: NoisePlayer? = nil,
         monitor: BabyMonitor? = nil,
         liveActivity: (any SleepLiveActivityClient)? = nil,
-        widgetReloader: any WidgetTimelineReloader = NoOpWidgetReloader()
+        widgetReloader: any WidgetTimelineReloader = NoOpWidgetReloader(),
+        iCloudCheckLimit: Duration = .seconds(10), isOnline: @escaping () async -> Bool = AppSession.hasConnection
     ) {
+        self.iCloudCheckLimit = iCloudCheckLimit
+        self.isOnline = isOnline
         self.store = store
         self.profile = profile
         self.sync = sync
@@ -80,6 +88,7 @@ final class AppSession {
         reminders = notifications.map { ReminderScheduler(center: $0, store: store, profile: profile) }
         liveActivities = liveActivity.map { SleepLiveActivityController(client: $0, store: store, profile: profile) }
         sync?.onRemoteChange = { [weak self] in self?.remoteChanged() }
+        sync?.onJoinChange = { [weak self] in self?.refreshRoute() }
         sync?.finishRemoteChange = { [weak self] in await self?.liveActivities?.settle() }
         store.observeLocalChanges { [weak self] _ in self?.inputsChanged() }
         profile.onReminderInputsChange = { [weak self] in self?.inputsChanged() }
@@ -128,9 +137,31 @@ final class AppSession {
     /// account check resolves (SWF-85 F1).
     private func startSync() async {
         guard let sync else { return }
-        let task = syncStart ?? Task { await sync.start() }
+        if syncStart == nil {
+            isCheckingICloud = true
+            limitICloudCheck()
+        }
+        let task =
+            syncStart
+            ?? Task {
+                await sync.start()
+                isCheckingICloud = false
+            }
         syncStart = task
         await task.value
+    }
+
+    /// Setup never waits long for iCloud, and not at all without a connection.
+    private func limitICloudCheck() {
+        Task {
+            if await isOnline() { try? await Task.sleep(for: iCloudCheckLimit) }
+            isCheckingICloud = false
+        }
+    }
+
+    static func hasConnection() async -> Bool {
+        for await path in NWPathMonitor() { return path.status != .unsatisfied }
+        return true
     }
 
     /// Back in the foreground: sync catches up, and reminders follow the clock.
@@ -145,6 +176,7 @@ final class AppSession {
         (try? store.activeHousehold())?.zoneScope == CloudScope.shared.rawValue
     }
 
+    /// The household or what is in it may be another now.
     private func remoteChanged() {
         refreshRoute()
         syncGeneration += 1
@@ -172,7 +204,8 @@ final class AppSession {
 
     private func refreshRoute() {
         refreshHousehold()
-        screen = OnboardingRules.route(caregiverName: profile.name, household: household)
+        screen = OnboardingRules.route(
+            caregiverName: profile.name, household: household, isJoining: sync?.join == .joining)
     }
 
     // MARK: - Reminders
@@ -263,17 +296,11 @@ final class AppSession {
 
     // MARK: - Profile & Onboarding
 
-    func saveProfile(name: String, language code: String) async throws(FlowError) {
+    /// The household comes with the first baby, not here (SWF-198).
+    func saveProfile(name: String, language code: String) {
         profile.setName(name)
         profile.language.setLanguage(code)
         inputsChanged()
-        do {
-            if try store.household() == nil {
-                _ = try store.createHousehold()
-            }
-        } catch {
-            throw FlowError.general(error)
-        }
         refreshRoute()
     }
 
@@ -285,11 +312,9 @@ final class AppSession {
 
     func addBaby(_ baby: NewBaby) async throws(FlowError) {
         do {
-            if try store.household() == nil {
-                _ = try store.createHousehold()
-            }
             _ = try store.addBaby(
-                name: baby.name, birthDate: baby.birthDate, dueDate: baby.dueDate, avatarColor: baby.avatarColor)
+                name: baby.name, birthDate: baby.birthDate, dueDate: baby.dueDate, avatarColor: baby.avatarColor,
+                createsHousehold: true)
         } catch {
             throw FlowError.addBaby(error)
         }
@@ -348,8 +373,19 @@ final class AppSession {
             throw FlowError.general(error)
         }
         noise.stop()
-        refreshRoute()
-        inputsChanged()
+        // Another household may be there to show instead.
+        remoteChanged()
+    }
+
+    /// The other households on this iPhone (SWF-198).
+    var otherHouseholds: [OtherHousehold] { (try? store.otherHouseholds()) ?? [] }
+
+    /// Today, reminders and widgets follow, on this iPhone only.
+    func switchHousehold(to id: UUID) {
+        if sync?.pendingShareSwitch == id { sync?.declineShareSwitch() }
+        noise.stop()
+        store.selectedHouseholdId = id
+        remoteChanged()
     }
 
     /// Leaves a household another caregiver shared; their data is untouched.
@@ -394,15 +430,14 @@ final class AppSession {
         }
     }
 
-    /// Removing the last baby re-routes to "Add your baby".
+    /// Removing the last baby re-routes to "Add your baby", or to another household with babies.
     func removeBaby(id: UUID) async throws(FlowError) {
         do {
             try store.removeBaby(id: id)
         } catch {
             throw FlowError.general(error)
         }
-        refreshRoute()
-        inputsChanged()
+        remoteChanged()
     }
 
     // MARK: - Today

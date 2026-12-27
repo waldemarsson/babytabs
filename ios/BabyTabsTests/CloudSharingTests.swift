@@ -130,7 +130,7 @@ struct CloudSharingTests {
         #expect(session.syncGeneration > 0)
 
         session.leaveSharedHousehold()
-        #expect(session.screen == .addBaby)
+        #expect(session.screen == .start)
         #expect(!session.isSharedHousehold)
     }
 

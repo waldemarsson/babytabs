@@ -2,6 +2,13 @@ import BabyTabsCore
 import Foundation
 import SwiftData
 
+/// A household on this iPhone that Today isn't showing.
+struct OtherHousehold: Identifiable, Equatable {
+    let id: UUID
+    let babyNames: [String]
+    let isOwn: Bool
+}
+
 /// Local-first SwiftData persistence facade returning the app's existing `Sendable` value types.
 final class LocalStore {
     let container: ModelContainer
@@ -13,8 +20,10 @@ final class LocalStore {
     private var localChangeObservers: [([any PersistentModel]) -> Void] = []
     let defaults: UserDefaults?
     private var memorySelectedHouseholdId: UUID?
+    private var memoryPendingJoinZone: String?
 
     static let selectedHouseholdKey = "babytabs-selected-household"
+    static let pendingJoinKey = "babytabs-pending-join"
 
     static let breastRecommendationCandidates = 5
     static let daySeconds: TimeInterval = 24 * 60 * 60
@@ -53,6 +62,19 @@ final class LocalStore {
                 return
             }
             defaults.set(newValue?.uuidString, forKey: Self.selectedHouseholdKey)
+        }
+    }
+
+    /// The zone of a household whose invite was accepted but which isn't on this iPhone yet (SWF-198). It
+    /// survives a restart.
+    var pendingJoinZone: String? {
+        get { defaults.map { $0.string(forKey: Self.pendingJoinKey) } ?? memoryPendingJoinZone }
+        set {
+            guard let defaults else {
+                memoryPendingJoinZone = newValue
+                return
+            }
+            defaults.set(newValue, forKey: Self.pendingJoinKey)
         }
     }
 
@@ -246,15 +268,37 @@ final class LocalStore {
 
     // MARK: - Shared Internal Helpers
 
-    /// The selected household, else this device's own, else a shared one.
+    /// The selected household, else this device's own, else a shared one. One without babies only when no
+    /// other has any: it would hide them behind Add your baby (SWF-198).
     func activeHousehold() throws -> StoredHousehold? {
-        let live = try context.fetch(FetchDescriptor<StoredHousehold>())
-            .filter { $0.deletedAt == nil }
-            .sorted { $0.createdAt < $1.createdAt }
-        if let selected = selectedHouseholdId, let household = live.first(where: { $0.id == selected }) {
-            return household
+        let live = try liveHouseholds()
+        guard live.count > 1 else { return live.first }
+        let withBabies = Set(try liveBabies().map(\.householdId))
+        let filled = live.filter { withBabies.contains($0.id) }
+        let candidates = filled.isEmpty ? live : filled
+        return candidates.first { $0.id == selectedHouseholdId }
+            ?? candidates.first { $0.zoneScope == "private" } ?? candidates.first
+    }
+
+    /// The households Today could switch to, with their babies' names. One without babies has none to show.
+    func otherHouseholds() throws -> [OtherHousehold] {
+        let activeId = try activeHousehold()?.id
+        let babies = Dictionary(grouping: try liveBabies().sorted { $0.createdAt < $1.createdAt }, by: \.householdId)
+        return try liveHouseholds().compactMap { household in
+            guard household.id != activeId, let babies = babies[household.id] else { return nil }
+            return OtherHousehold(
+                id: household.id, babyNames: babies.map(\.name),
+                isOwn: household.zoneScope == "private")
         }
-        return live.first { $0.zoneScope == "private" } ?? live.first
+    }
+
+    private func liveHouseholds() throws -> [StoredHousehold] {
+        try context.fetch(FetchDescriptor<StoredHousehold>(predicate: #Predicate { $0.deletedAt == nil }))
+            .sorted { $0.createdAt < $1.createdAt }
+    }
+
+    private func liveBabies() throws -> [StoredBaby] {
+        try context.fetch(FetchDescriptor<StoredBaby>(predicate: #Predicate { $0.deletedAt == nil }))
     }
 
     func requireBaby(id: UUID) throws -> StoredBaby {

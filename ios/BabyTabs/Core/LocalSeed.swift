@@ -53,6 +53,8 @@ enum LocalSeed {
         defaults.removeObject(forKey: LocalProfileStore.napPredictionStorageKey)
         defaults.removeObject(forKey: TodayStore.selectedBabyKey)
         defaults.removeObject(forKey: SharedStorage.pendingSyncKey)
+        defaults.removeObject(forKey: LocalStore.selectedHouseholdKey)
+        defaults.removeObject(forKey: LocalStore.pendingJoinKey)
         for key in LocalProfileStore.noiseKeys { defaults.removeObject(forKey: key) }
         defaults.removeObject(forKey: LocalProfileStore.monitorSensitivityKey)
         // What one test turned on would otherwise dim the next test's Today or remind it.

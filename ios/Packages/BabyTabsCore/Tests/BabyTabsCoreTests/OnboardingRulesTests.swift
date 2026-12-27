@@ -17,8 +17,20 @@ struct RouteTests {
         #expect(OnboardingRules.route(caregiverName: nil, household: nil) == .name)
     }
 
-    @Test func namedCaregiverWithoutHouseholdGoesToAddBaby() {
-        #expect(OnboardingRules.route(caregiverName: "Alex", household: nil) == .addBaby)
+    /// SWF-198 AC1.
+    @Test func namedCaregiverWithoutHouseholdChooses() {
+        #expect(OnboardingRules.route(caregiverName: "Alex", household: nil) == .start)
+    }
+
+    /// SWF-198 AC9–AC11: joining takes the place of setup's screens, never of the name or Today.
+    @Test func joiningReplacesSetup() {
+        func route(_ name: String?, _ household: Household?) -> Screen {
+            OnboardingRules.route(caregiverName: name, household: household, isJoining: true)
+        }
+        #expect(route(nil, nil) == .name)
+        #expect(route("Alex", nil) == .joining)
+        #expect(route("Alex", household(babies: 0)) == .joining)
+        #expect(route("Alex", household(babies: 1)) == .home)
     }
 
     @Test func householdWithoutBabiesGoesToAddBaby() {

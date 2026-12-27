@@ -2,7 +2,10 @@ import Foundation
 
 /// Every screen the app can show; the router picks one.
 public enum Screen: Equatable, Sendable {
-    case launching, name, addBaby, home
+    case launching, name
+    /// Join a household or start a new one.
+    case start
+    case joining, addBaby, home
 }
 
 /// The pure decisions behind local onboarding and baby validation (`BabyForm.svelte`).
@@ -12,11 +15,12 @@ public enum OnboardingRules {
     /// The PWA's year list starts 20 years back.
     public static let birthYearsBack = 20
 
-    /// Where the app belongs on launch or after a change: name, first baby, or Today.
-    public static func route(caregiverName: String?, household: Household?) -> Screen {
+    /// Where the app belongs on launch or after a change. `isJoining`: a shared household is on its way.
+    public static func route(caregiverName: String?, household: Household?, isJoining: Bool = false) -> Screen {
         guard caregiverName != nil else { return .name }
-        guard let household, !household.babies.isEmpty else { return .addBaby }
-        return .home
+        if let household, !household.babies.isEmpty { return .home }
+        if isJoining { return .joining }
+        return household == nil ? .start : .addBaby
     }
 
     public static func trimmedName(_ raw: String) -> String? {

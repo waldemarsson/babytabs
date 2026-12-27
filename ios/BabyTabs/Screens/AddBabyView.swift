@@ -5,6 +5,8 @@ import SwiftUI
 /// the Stockholm calendar (spec D6), so the day shown is the `yyyy-MM-dd` sent.
 struct AddBabyView: View {
     let session: AppSession
+    /// Set where there is no way back to the choice: opens the join screen (SWF-198).
+    var joinInstead: (() -> Void)?
 
     /// Fixed when the screen opens, like the PWA form's `mountedAt`.
     private let today = OnboardingRules.today()
@@ -14,6 +16,7 @@ struct AddBabyView: View {
     @State private var saving = false
     @State private var error: FlowError?
     @State private var importResult: ImportBackupResult?
+    @Environment(\.palette) private var palette
 
     var body: some View {
         GroupedList {
@@ -44,6 +47,11 @@ struct AddBabyView: View {
                     // Moving from the NAS server: bring the babies and their history instead.
                     ImportBackupButton(session: session, title: "I have a backup to import", result: $importResult)
                         .frame(maxWidth: .infinity)
+                    if let joinInstead {
+                        Button("Join a household instead", action: joinInstead)
+                            .tint(palette.sage)
+                            .accessibilityIdentifier("joinInsteadButton")
+                    }
                 }
             }
         }

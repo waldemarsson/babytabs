@@ -4,6 +4,7 @@ import SwiftUI
 /// The screens Today pushes.
 enum TodayDestination: Hashable {
     case charts, development
+    case joinHousehold
     case settings, settingsAccount, settingsCaregivers, settingsTracking, settingsNightMode, settingsTimeZone
     case addBaby
     case editBaby(UUID)
@@ -99,6 +100,10 @@ struct TodayView: View {
             .safeAreaInset(edge: .bottom) { quickActions }
             .navigationDestination(for: TodayDestination.self) { destination in
                 destinationView(destination)
+            }
+            // Another household (joined, or chosen in Settings) opens on Today.
+            .onChange(of: session.household?.id) { old, new in
+                if old != nil, new != nil { path = [] }
             }
         }
         .environment(\.palette, palette)
@@ -279,6 +284,7 @@ struct TodayView: View {
         case .settings: SettingsHomeView(store: settings, format: format)
         case .settingsAccount: AccountView(session: session)
         case .settingsCaregivers: SettingsCaregiversView(store: settings, format: format)
+        case .joinHousehold: JoinHouseholdView(session: session)
         case .settingsTracking: SettingsTrackingView(store: settings)
         case .settingsNightMode:
             NightModeView(profile: session.profile, baby: session.selectedBaby, format: format)
