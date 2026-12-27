@@ -182,8 +182,8 @@ struct JoinHouseholdView: View {
                 Task { await session.sync?.join(pasted: Self.text(from: providers)) }
             }
             .buttonBorderShape(.capsule)
-            .tint(palette.sage)
-            .foregroundStyle(palette.onSage)
+            // Its label is always white, which sage and amber are too light for.
+            .tint(palette.surfaceNested)
             .disabled(session.sync?.join == .joining)
             .accessibilityIdentifier("pasteInviteButton")
         }

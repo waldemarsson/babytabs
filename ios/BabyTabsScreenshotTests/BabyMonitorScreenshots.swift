@@ -383,6 +383,7 @@ final class BabyMonitorScreenshots: LocalUITestCase {
         let app = launch(locale: "sv", mode: .reset)
         type("Alex", into: app.textFields["nameField"])
         app.buttons["continueButton"].tap()
+        app.buttons["chooseStartButton"].tap()
         type("Maximiliana-Josefina", into: app.textFields["babyNameField"])
         shot(app, "long-name-form")
         app.buttons["addBabyButton"].tap()

@@ -94,7 +94,7 @@ extension CloudSyncManager {
     /// `-babytabs-sync-status noAccount`, because a test simulator's iCloud daemon may never answer, and
     /// captures can show a made-up shared household, as its `owner`, as someone who `joined`, or as an
     /// `otherHousehold` beside the one on Today. With that or `available`, `-babytabs-join` makes up how
-    /// joining goes: `joining`, `question`, or a `JoinFailure`.
+    /// joining goes: `joining`, `failsSoon`, `question`, or a `JoinFailure`. `checking` never answers.
     static func make(store: LocalStore) -> CloudSyncManager {
         #if DEBUG
         let status = UserDefaults.standard.string(forKey: "babytabs-sync-status")
@@ -112,6 +112,14 @@ extension CloudSyncManager {
             manager.demoSharing = SharingSummary(others: [.init(name: "Mika", role: .owner)])
             try? store.activeHousehold()?.zoneScope = CloudScope.shared.rawValue
             return manager
+        case "checking":
+            // Never answers, so setup waits for as long as it ever does.
+            return CloudSyncManager(
+                store: store, transports: [:],
+                accountStatus: {
+                    try await Task.sleep(for: .seconds(3600))
+                    return .couldNotDetermine
+                })
         case "available", "otherHousehold":
             let manager = CloudSyncManager(store: store, transports: [:], accountStatus: { .available })
             if status == "otherHousehold" { manager.addDemoHousehold() }
@@ -139,6 +147,12 @@ extension CloudSyncManager {
         case "joining":
             joinAttempts = 1
             join = .joining
+        case "failsSoon":
+            showDemoJoin("joining")
+            Task {
+                try? await Task.sleep(for: .seconds(6))
+                join = .failed(.connection)
+            }
         case "question": pendingShareSwitch = (try? store.otherHouseholds())?.first?.id
         default: join = JoinFailure.allCases.first { "\($0)" == state }.map(JoinState.failed)
         }

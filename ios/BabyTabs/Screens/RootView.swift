@@ -8,7 +8,10 @@ struct RootView: View {
     @Environment(\.palette) private var palette
 
     var body: some View {
-        Group {
+        // Not a safe area inset: one that appears or grows covers what a scroll view shows at its top.
+        VStack(spacing: 0) {
+            monitorEnded
+            joinNotice
             switch session.screen {
             case .launching:
                 ProgressView()
@@ -21,12 +24,7 @@ struct RootView: View {
             case .home: TodayView(session: session)
             }
         }
-        .safeAreaInset(edge: .top, spacing: 0) {
-            VStack(spacing: 0) {
-                monitorEnded
-                joinNotice
-            }
-        }
+        .background(palette.bg)
         .task { await session.start() }
         .alert("You no longer have access to the shared household.", isPresented: sharedRemovedShown) {
             Button("OK", role: .cancel) {}

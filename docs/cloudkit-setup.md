@@ -25,9 +25,16 @@ household's record zone. There is no BabyTabs server.
   (`CKShare(recordZoneID:)`) once and opens Apple's share sheet (private invites, read-write). Every
   baby, event and leap mark in the zone is shared, including future ones. The share sheet also
   removes caregivers and stops sharing.
-- **Accepting.** Tapping an invite opens BabyTabs (`SceneDelegate`). With no babies of its own the
-  app switches straight to the shared household and drops the empty local one; with babies it asks
-  first and keeps them on the device.
+- **Accepting.** Tapping an invite opens BabyTabs (`SceneDelegate`); a link pasted on the join screen
+  is read with `CKContainer.shareMetadata(for:)` and joins the same way (`HouseholdJoining.swift`).
+  Every attempt ends on the shared household or with a reason on screen (`JoinFailure`). If iCloud
+  wants to verify the person first, the app opens the link so iOS can ask. With no babies of its own
+  the app switches straight to the shared household and drops the empty local one; with babies it asks
+  first and keeps them on the device. An accepted household that hasn't arrived is remembered
+  (`LocalStore.pendingJoinZone`) and opens when a later sync brings it, also after a restart.
+- **Which household shows.** The one chosen on this iPhone, else its own, else a shared one; one
+  without babies only when no other has any (`LocalStore.activeHousehold`). Settings → Caregivers
+  lists the others. A new household is created with its first baby, never before.
 - **Leaving / deleting.** A caregiver's *Leave shared household* removes them from the share and
   clears their local copy. The owner's *Delete household* deletes the zone. CloudKit can't move
   ownership, so every caregiver loses access at once (the alert says so).
@@ -150,15 +157,22 @@ upload a fresh build before then or testers can't open the app.
 1. **A:** onboard, add a baby. Settings → Caregivers shows *iCloud sync · Up to date*.
 2. **A:** *Invite a caregiver* → send the link to B (Messages). A lists B as *Invited*, then *Shares this household*.
 3. **B (fresh install, no babies):** tap the link. BabyTabs opens (asking B's name first on a
-   fresh install) on A's household and baby, with no switch prompt. Settings → Caregivers shows A as *Owner* and *Leave shared household*, and B only once.
+   fresh install, and saying B is joining) and shows *Joining household…*, then A's household and
+   baby, with no Add your baby and no switch prompt. Repeat after reinstalling B: once with the link
+   tapped **before** installing (then name → *Join a household* → tap it again), and once with the
+   link copied and pasted there. iOS asks no permission to paste. Settings → Caregivers shows A as *Owner* and *Leave shared household*, and B only once.
 4. **A:** start a sleep, start a breastfeed, log a diaper. **B** shows all three on Today within
    seconds while in the foreground (otherwise on next open).
 5. **B:** stop the sleep, switch breast side, log vitamin D. **A** shows the same.
 6. **Offline conflict:** both phones in Airplane Mode, both log vitamin D, both back online. Both
    end up with one dose, the earlier one.
 7. **B with own data:** on a third account or after reinstalling B, add a baby first, then open the
-   invite. A *Switch to the shared household?* prompt appears and *Keep mine* keeps B's baby.
-8. **Leave:** B → *Leave shared household*. B returns to onboarding; A still has everything.
+   invite. A *Switch to the shared household?* strip appears and *Keep mine* keeps B's baby. Settings →
+   Caregivers then lists A's household: tap it, and back. Open the invite again: A's household shows,
+   listed once.
+   Then try what can't work: B in Airplane Mode, A's own link on A, and a link A has withdrawn. Each
+   gives its reason.
+8. **Leave:** B → *Leave shared household*. B returns to its own household, or to setup without one; A still has everything.
 9. **Remove / stop sharing:** re-invite B, then A removes B in the share sheet. On B's next sync
    it shows *You no longer have access to the shared household* and clears it.
 10. **Owner delete:** A → *Delete household*. The alert warns that caregivers lose access; after
@@ -192,7 +206,8 @@ Xcode on both.
 The app still supports importing an archived `schemaVersion: 1` JSON backup (babies, preferences,
 sleeps, feeds, diapers, vitamin D, weights, and leap marks) via **Import a backup**:
 
-- **Fresh install:** enter your name, then tap *I have a backup to import* under *Add baby*.
+- **Fresh install:** enter your name, choose *Start a new household*, then tap *I have a backup to import*
+  under *Add baby*.
 - **Already set up:** Settings → *Import a backup*.
 
 Pick the JSON from Files or iCloud Drive; the preview lists the babies, every count, and the date

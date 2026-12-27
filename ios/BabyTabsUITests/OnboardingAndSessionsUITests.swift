@@ -1,6 +1,6 @@
 import XCTest
 
-/// R1–R3: fresh onboarding (Name → Add Baby → Today), a sleep and a breastfeed started from the
+/// R1–R3: fresh onboarding (Name → join or start → Add Baby → Today), a sleep and a breastfeed started from the
 /// quick-action bar, the drawer's side, pause and resume wiring, and both sessions surviving a relaunch.
 @MainActor
 final class OnboardingAndSessionsUITests: LocalUITestCase {
@@ -15,7 +15,18 @@ final class OnboardingAndSessionsUITests: LocalUITestCase {
         type("Alex", into: nameField)
         app.buttons["continueButton"].tap()
 
-        // The auto-created household skips straight to Add Baby, which offers a backup import.
+        // SWF-198: join or start. Join says how, and Back returns to the choice.
+        let join = app.buttons["chooseJoinButton"]
+        XCTAssertTrue(join.waitForExistence(timeout: 15), "R1: no choice after the name")
+        join.tap()
+        XCTAssertTrue(app.staticTexts["joinUnavailable"].waitForExistence(timeout: 10), "R1: no join screen")
+        XCTAssertFalse(app.buttons["pasteInviteButton"].exists, "R1: paste is offered without iCloud")
+        goBack(app)
+        let startNew = app.buttons["chooseStartButton"]
+        XCTAssertTrue(startNew.waitForExistence(timeout: 10), "R1: Back didn't return to the choice")
+        startNew.tap()
+
+        // Add Baby offers a backup import.
         let babyNameField = app.textFields["babyNameField"]
         XCTAssertTrue(babyNameField.waitForExistence(timeout: 15), "R1: no add baby screen")
         XCTAssertTrue(app.buttons["importBackupButton"].exists, "R1: no import on Add Baby")
