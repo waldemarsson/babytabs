@@ -132,6 +132,16 @@ struct CloudInviteTests {
         #expect(!line.lowercased().contains(household.lowercased()))
     }
 
+    /// Reading a pasted link's invite fails per link (SWF-198).
+    @Test func diagnosticsCutInviteLinks() throws {
+        let url = try #require(URL(string: "https://www.icloud.com/share/0abcDEF#BabyTabs"))
+        let item = CKError(.unknownItem, userInfo: [NSLocalizedDescriptionKey: "No share at \(url)"])
+        let line = CloudSyncManager.diagnostics(
+            for: CKError(.partialFailure, userInfo: [CKPartialErrorsByItemIDKey: [url: item]]))
+        #expect(line.contains("<link>"))
+        #expect(!line.contains("0abcDEF"))
+    }
+
     @Test func diagnosticsDescribePlainErrors() {
         let line = CloudSyncManager.diagnostics(
             for: CKError(

@@ -1,8 +1,10 @@
+import BabyTabsCore
 import CloudKit
 import Foundation
 import OSLog
 import Observation
 import SwiftData
+import UIKit
 
 /// Moves record changes between this device and one CloudKit database. Live: `CKSyncEngineTransport`;
 /// tests use an in-memory server, so everything above this line runs without iCloud.
@@ -41,7 +43,7 @@ protocol CloudSyncTransportDelegate: AnyObject {
 /// for it; without an account it just stays idle.
 @Observable
 final class CloudSyncManager: CloudSyncTransportDelegate {
-    enum Status: Equatable {
+    nonisolated enum Status: Equatable {
         case starting, available, noAccount, restricted, temporarilyUnavailable, quotaExceeded
     }
 
@@ -51,9 +53,23 @@ final class CloudSyncManager: CloudSyncTransportDelegate {
     /// The last sync couldn't reach iCloud: `status` is about the account and stays `available` offline.
     private(set) var isUnreachable = false
     /// An accepted shared household waiting for the user to confirm switching to it.
-    private(set) var pendingShareSwitch: UUID?
+    var pendingShareSwitch: UUID?
     /// The shared household was removed by its owner (stopped sharing or removed this caregiver).
     var sharedHouseholdRemoved = false
+
+    /// Joining another caregiver's household, or why it didn't work (SWF-198); nil when there is nothing to say.
+    var join: JoinState? {
+        didSet { if join != oldValue { onJoinChange() } }
+    }
+    @ObservationIgnored var onJoinChange: () -> Void = {}
+    /// What Try again runs (`HouseholdJoining.swift`).
+    @ObservationIgnored var lastJoin: (() async throws -> Void)?
+    /// Only the latest attempt reports how it went.
+    @ObservationIgnored var joinAttempts = 0
+    @ObservationIgnored let fetchInvite: (URL) async throws -> HouseholdInvite
+    @ObservationIgnored let openLink: (URL) async -> Bool
+    /// This run has seen everything in the private database, so an own household without babies really is empty.
+    @ObservationIgnored private var hasFetchedPrivate = false
 
     #if DEBUG
     /// Captures only (`make`).
@@ -71,7 +87,7 @@ final class CloudSyncManager: CloudSyncTransportDelegate {
     /// Waits for what `onRemoteChange` started outside the app (the Lock Screen card).
     @ObservationIgnored var finishRemoteChange: () async -> Void = {}
     /// Asks iOS for time to finish in the background; returns the call that gives it back.
-    @ObservationIgnored private let backgroundTime: () -> () -> Void
+    @ObservationIgnored let backgroundTime: () -> () -> Void
     @ObservationIgnored private var sendTask: Task<Void, Never>?
     @ObservationIgnored private var sendAgain = false
     /// One immediate re-send per local change; a record that keeps conflicting is left to the engine's
@@ -90,6 +106,8 @@ final class CloudSyncManager: CloudSyncTransportDelegate {
         container: CKContainer? = nil,
         shareDatabase: (any CloudShareDatabase)? = nil,
         backgroundTime: @escaping () -> () -> Void = { {} },
+        fetchInvite: @escaping (URL) async throws -> HouseholdInvite = { _ in throw JoinFailure.other },
+        openLink: @escaping (URL) async -> Bool = { _ in false },
         accountStatus: @escaping () async throws -> CKAccountStatus
     ) {
         self.store = store
@@ -98,6 +116,10 @@ final class CloudSyncManager: CloudSyncTransportDelegate {
         self.shareDatabase = shareDatabase ?? container?.privateCloudDatabase
         self.backgroundTime = backgroundTime
         self.accountStatus = accountStatus
+        self.fetchInvite = fetchInvite
+        self.openLink = openLink
+        // Accepted before a restart. With babies on Today it arrives quietly instead.
+        if store.pendingJoinZone != nil, (try? store.household())?.babies.isEmpty != false { join = .joining }
         for transport in transports.values { transport.delegate = self }
         // From the start, not `start()`: a Stop that launched the app can land before it.
         store.observeLocalChanges { [weak self] models in self?.localChanged(models) }
@@ -108,6 +130,7 @@ final class CloudSyncManager: CloudSyncTransportDelegate {
     func start() async {
         let done = backgroundTime()
         await refreshAccountStatus()
+        if join == .joining, joinAttempts == 0 { await resumeJoin() }
         done()
     }
 
@@ -133,6 +156,7 @@ final class CloudSyncManager: CloudSyncTransportDelegate {
             enqueueUnsynced()
             enqueueWaiting()
             await syncNow()
+            if case .failed(let failure) = join, failure.canRetry { await retryJoin() }
         }
     }
 
@@ -145,6 +169,10 @@ final class CloudSyncManager: CloudSyncTransportDelegate {
                 do {
                     try await transports[scope]?.sendChanges()
                     try await transports[scope]?.fetchChanges()
+                    switch scope {
+                    case .private: hasFetchedPrivate = true
+                    case .shared: finishJoin(everythingFetched: true)
+                    }
                 } catch {
                     if Self.isConnectionError(error) { unreachable = true }
                     Self.log.error(
@@ -475,6 +503,7 @@ final class CloudSyncManager: CloudSyncTransportDelegate {
     }
 
     func didDeleteZone(_ zoneID: CKRecordZone.ID, scope: CloudScope) {
+        if scope == .shared, store.pendingJoinZone == zoneID.zoneName { store.pendingJoinZone = nil }
         removeHousehold(zoneID: zoneID, scope: scope)
     }
 
@@ -492,6 +521,7 @@ final class CloudSyncManager: CloudSyncTransportDelegate {
 
     func didFinishFetchChanges(scope: CloudScope) async {
         activeFetches.remove(scope)
+        if scope == .shared { finishJoin(everythingFetched: false) }
         flushRemoteChangeIfIdle()
         await finishRemoteChange()
     }
@@ -568,35 +598,49 @@ final class CloudSyncManager: CloudSyncTransportDelegate {
 
     // MARK: Households & sharing
 
-    /// After accepting an invite: an empty own household is replaced at once; one with babies is kept
-    /// until the user confirms (`confirmShareSwitch`).
-    /// The fetch and the household switch announce one change together.
-    func handleAcceptedShare(zoneID: CKRecordZone.ID) async {
-        await coalescingRemoteChanges { await acceptShare(zoneID: zoneID) }
+    func sharedHousehold(zoneName: String) -> StoredHousehold? {
+        ((try? store.context.fetch(FetchDescriptor<StoredHousehold>())) ?? []).first {
+            $0.zoneScope == CloudScope.shared.rawValue && $0.zoneName == zoneName && $0.deletedAt == nil
+        }
     }
 
-    private func acceptShare(zoneID: CKRecordZone.ID) async {
-        if !isActive { await refreshAccountStatus() }
-        do {
-            try await transports[.shared]?.fetchChanges()
-        } catch {
-            Self.log.error("Fetching the accepted share failed: \(Self.diagnostics(for: error), privacy: .public)")
+    /// Fetches the household whose invite was accepted; throws when it isn't on this iPhone afterwards. The
+    /// fetch and the household switch announce one change together.
+    func fetchJoinedHousehold(zoneName: String) async throws {
+        var failure: (any Error)?
+        await coalescingRemoteChanges {
+            do {
+                try await transports[.shared]?.fetchChanges()
+                finishJoin(everythingFetched: true)
+            } catch {
+                failure = error
+            }
         }
-        let households = (try? store.context.fetch(FetchDescriptor<StoredHousehold>())) ?? []
-        guard
-            let shared = households.first(where: {
-                $0.zoneScope == CloudScope.shared.rawValue && $0.zoneName == zoneID.zoneName && $0.deletedAt == nil
-            })
-        else {
-            Self.log.error("Accepted share \(zoneID.zoneName, privacy: .private) has no household yet")
-            return
+        if let failure, store.pendingJoinZone == zoneName { throw failure }
+        // Not pending and not here: its owner withdrew the invite meanwhile.
+        if sharedHousehold(zoneName: zoneName) == nil {
+            throw store.pendingJoinZone == zoneName ? JoinFailure.other : .inviteUnusable
         }
-        let own = households.first { $0.zoneScope == CloudScope.private.rawValue && $0.deletedAt == nil }
-        if let own, babyCount(householdId: own.id) > 0 {
-            store.selectedHouseholdId = own.id
+    }
+
+    /// Takes over the household whose invite was accepted once it is on this iPhone, whichever fetch brought
+    /// it. Before everything is fetched its babies may be missing. An empty own household is replaced at
+    /// once; one with babies is kept until the user confirms (`confirmShareSwitch`).
+    private func finishJoin(everythingFetched: Bool) {
+        guard let zoneName = store.pendingJoinZone, let shared = sharedHousehold(zoneName: zoneName),
+            everythingFetched || babyCount(householdId: shared.id) > 0
+        else { return }
+        store.pendingJoinZone = nil
+        let own = ((try? store.context.fetch(FetchDescriptor<StoredHousehold>())) ?? []).filter {
+            $0.zoneScope == CloudScope.private.rawValue && $0.deletedAt == nil
+        }
+        if own.contains(where: { babyCount(householdId: $0.id) > 0 }) {
+            store.selectedHouseholdId = (try? store.activeHousehold())?.id
             pendingShareSwitch = shared.id
         } else {
-            if let own {
+            // Its babies may still be on their way from iCloud: then it stays.
+            let isComplete = hasFetchedPrivate && !activeFetches.contains(.private)
+            for own in own where own.ckSystemFields == nil || isComplete {
                 if own.ckSystemFields != nil {
                     transports[.private]?.enqueue(deleteZone: CloudRecordMapper.zoneID(for: own))
                 }
@@ -604,6 +648,14 @@ final class CloudSyncManager: CloudSyncTransportDelegate {
             }
             store.selectedHouseholdId = shared.id
         }
+        join = nil
+        noteRemoteChange()
+    }
+
+    /// An invite to a household that is already here.
+    func show(_ household: StoredHousehold) {
+        store.selectedHouseholdId = household.id
+        if pendingShareSwitch == household.id { pendingShareSwitch = nil }
         noteRemoteChange()
     }
 
@@ -780,6 +832,10 @@ extension CloudSyncManager {
             ],
             container: container,
             backgroundTime: BackgroundTime.begin,
+            fetchInvite: { url in
+                HouseholdInvite(try await container.shareMetadata(for: url), container: container)
+            },
+            openLink: { await UIApplication.shared.open($0) },
             accountStatus: { try await container.accountStatus() }
         )
     }

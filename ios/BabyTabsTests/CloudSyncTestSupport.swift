@@ -301,3 +301,10 @@ final class SyncPeer {
         return household
     }
 }
+
+extension CloudSyncManager {
+    /// Opens an invite iCloud lets this caregiver accept.
+    func handleAcceptedShare(zoneID: CKRecordZone.ID) async {
+        await join(HouseholdInvite(zoneName: zoneID.zoneName, accept: {}))
+    }
+}

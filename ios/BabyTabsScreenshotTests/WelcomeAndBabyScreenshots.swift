@@ -11,6 +11,7 @@ final class WelcomeAndBabyScreenshots: LocalUITestCase {
         let app = launch(
             locale: "sv", mode: .reset,
             extraArguments: ["-babytabs-caregiver-name", "Alex", "-babytabs-night-mode", "YES"])
+        app.buttons["chooseStartButton"].tap()
         type("Freja Maximiliana Alexandra Wilhelmina\n", into: app.textFields["babyNameField"])
         shot(app, "ac7-night-add-baby-long-name-sv")
     }
@@ -44,6 +45,9 @@ final class WelcomeAndBabyScreenshots: LocalUITestCase {
         type("Alex", into: name)
         app.buttons["continueButton"].tap()
 
+        let start = app.buttons["chooseStartButton"]
+        XCTAssertTrue(start.waitForExistence(timeout: 15), "\(locale): no choice")
+        start.tap()
         let babyName = app.textFields["babyNameField"]
         XCTAssertTrue(babyName.waitForExistence(timeout: 15), "\(locale): no Add your baby")
         shot(app, "ac6-add-baby-empty-\(locale)")

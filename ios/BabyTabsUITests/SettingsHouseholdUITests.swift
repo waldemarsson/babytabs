@@ -60,7 +60,7 @@ final class SettingsHouseholdUITests: LocalUITestCase {
         scrollTo(caregiversRow, in: app)
         caregiversRow.tap()
 
-        // The owner is warned that shared caregivers lose access too; then back to Add Baby.
+        // The owner is warned that shared caregivers lose access too; then back to join or start (SWF-198).
         let deleteHousehold = app.buttons["deleteHouseholdButton"]
         scrollTo(deleteHousehold, in: app)
         deleteHousehold.tap()
@@ -68,7 +68,7 @@ final class SettingsHouseholdUITests: LocalUITestCase {
         XCTAssertTrue(warning.waitForExistence(timeout: 5), "R9: no delete warning")
         XCTAssertTrue(warning.label.contains("loses access immediately"), warning.label)
         app.alerts.buttons["confirmDeleteHouseholdButton"].firstMatch.tap()
-        XCTAssertTrue(app.textFields["babyNameField"].waitForExistence(timeout: 15), "R9: not back on Add Baby")
+        XCTAssertTrue(app.buttons["chooseStartButton"].waitForExistence(timeout: 15), "R9: not back on the choice")
     }
 
     private func setOff(_ toggle: String, in app: XCUIApplication) {

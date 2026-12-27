@@ -2561,6 +2561,22 @@
         }
       }
     },
+    "Check your internet connection.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Check your internet connection."
+          }
+        },
+        "sv": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kontrollera internetanslutningen."
+          }
+        }
+      }
+    },
     "Checking iCloud…": {
       "localizations": {
         "en": {
@@ -2829,6 +2845,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "Kunde inte spara. Försök igen."
+          }
+        }
+      }
+    },
+    "Couldn't join the household": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Couldn't join the household"
+          }
+        },
+        "sv": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Det gick inte att gå med i hushållet"
           }
         }
       }
@@ -3729,6 +3761,22 @@
         }
       }
     },
+    "Is someone already using BabyTabs for your baby?": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Is someone already using BabyTabs for your baby?"
+          }
+        },
+        "sv": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Använder någon redan BabyTabs för ert barn?"
+          }
+        }
+      }
+    },
     "It sends sound to your partner's iPhone": {
       "localizations": {
         "en": {
@@ -3761,6 +3809,38 @@
         }
       }
     },
+    "Join a household": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Join a household"
+          }
+        },
+        "sv": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Gå med i ett hushåll"
+          }
+        }
+      }
+    },
+    "Join a household instead": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Join a household instead"
+          }
+        },
+        "sv": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Gå med i ett hushåll i stället"
+          }
+        }
+      }
+    },
     "Joined %@": {
       "localizations": {
         "en": {
@@ -3773,6 +3853,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "Gick med %@"
+          }
+        }
+      }
+    },
+    "Joining household…": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Joining household…"
+          }
+        },
+        "sv": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Går med i hushållet…"
           }
         }
       }
@@ -5105,6 +5201,22 @@
         }
       }
     },
+    "No invite yet?": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No invite yet?"
+          }
+        },
+        "sv": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ingen inbjudan än?"
+          }
+        }
+      }
+    },
     "No more naps today": {
       "localizations": {
         "en": {
@@ -5537,6 +5649,22 @@
         }
       }
     },
+    "On the other iPhone, open Settings › Caregivers in BabyTabs and choose Invite a caregiver.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "On the other iPhone, open Settings › Caregivers in BabyTabs and choose Invite a caregiver."
+          }
+        },
+        "sv": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Öppna Inställningar › Ni som loggar i BabyTabs på den andra iPhonen och välj Bjud in någon."
+          }
+        }
+      }
+    },
     "Only if born early or late": {
       "localizations": {
         "en": {
@@ -5601,6 +5729,38 @@
         }
       }
     },
+    "Open the invite link again": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Open the invite link again"
+          }
+        },
+        "sv": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Öppna inbjudningslänken igen"
+          }
+        }
+      }
+    },
+    "Or copy the link and paste it here.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Or copy the link and paste it here."
+          }
+        },
+        "sv": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Eller kopiera länken och klistra in den här."
+          }
+        }
+      }
+    },
     "Other amount": {
       "localizations": {
         "en": {
@@ -5613,6 +5773,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "Annan mängd"
+          }
+        }
+      }
+    },
+    "Other households on this iPhone": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Other households on this iPhone"
+          }
+        },
+        "sv": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Andra hushåll på den här iPhonen"
           }
         }
       }
@@ -6417,6 +6593,22 @@
         }
       }
     },
+    "Shared household": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Shared household"
+          }
+        },
+        "sv": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Delat hushåll"
+          }
+        }
+      }
+    },
     "Shares this household": {
       "localizations": {
         "en": {
@@ -6557,6 +6749,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "Sidor"
+          }
+        }
+      }
+    },
+    "Sign in to iCloud in the iPhone's Settings to join.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sign in to iCloud in the iPhone's Settings to join."
+          }
+        },
+        "sv": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Logga in på iCloud i iPhonens inställningar för att gå med."
           }
         }
       }
@@ -6753,6 +6961,22 @@
         }
       }
     },
+    "Someone has invited you, or will": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Someone has invited you, or will"
+          }
+        },
+        "sv": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Någon har bjudit in dig, eller ska göra det"
+          }
+        }
+      }
+    },
     "Something else is using the sound": {
       "localizations": {
         "en": {
@@ -6893,6 +7117,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "Start"
+          }
+        }
+      }
+    },
+    "Start a new household": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Start a new household"
+          }
+        },
+        "sv": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Skapa ett nytt hushåll"
           }
         }
       }
@@ -7297,6 +7537,22 @@
         }
       }
     },
+    "Tap the link you were sent, for example in Messages. If you tapped it before installing BabyTabs, tap it once more.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tap the link you were sent, for example in Messages. If you tapped it before installing BabyTabs, tap it once more."
+          }
+        },
+        "sv": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tryck på länken du har fått, till exempel i Meddelanden. Om du tryckte på den innan du installerade BabyTabs, tryck en gång till."
+          }
+        }
+      }
+    },
     "Tap to resume": {
       "localizations": {
         "en": {
@@ -7329,18 +7585,34 @@
         }
       }
     },
-    "The babies already on this iPhone are kept. Today will show the shared household.": {
+    "That isn't a BabyTabs invite link.": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The babies already on this iPhone are kept. Today will show the shared household."
+            "value": "That isn't a BabyTabs invite link."
           }
         },
         "sv": {
           "stringUnit": {
             "state": "translated",
-            "value": "Barnen som redan finns på den här iPhonen sparas. Idag visar det delade hushållet."
+            "value": "Det är inte en inbjudningslänk till BabyTabs."
+          }
+        }
+      }
+    },
+    "The babies already on this iPhone are kept. You can switch back in Settings › Caregivers.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The babies already on this iPhone are kept. You can switch back in Settings › Caregivers."
+          }
+        },
+        "sv": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Barnen som redan finns på den här iPhonen sparas. Du kan byta tillbaka i Inställningar › Ni som loggar."
           }
         }
       }
@@ -7617,6 +7889,22 @@
         }
       }
     },
+    "They should install BabyTabs first, and then open the link.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "They should install BabyTabs first, and then open the link."
+          }
+        },
+        "sv": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Den du bjuder in ska installera BabyTabs först och sedan öppna länken."
+          }
+        }
+      }
+    },
     "This feed changed on another device.": {
       "localizations": {
         "en": {
@@ -7677,6 +7965,38 @@
           "stringUnit": {
             "state": "translated",
             "value": "Den här iPhonen är kvar hos dig"
+          }
+        }
+      }
+    },
+    "This invite can't be used here. It may have been withdrawn or sent to another Apple Account. Ask for a new one.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This invite can't be used here. It may have been withdrawn or sent to another Apple Account. Ask for a new one."
+          }
+        },
+        "sv": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Inbjudan går inte att använda här. Den kan ha dragits tillbaka eller skickats till ett annat Apple-konto. Be om en ny."
+          }
+        }
+      }
+    },
+    "This invite is to your own household. Open it on the other person's iPhone.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This invite is to your own household. Open it on the other person's iPhone."
+          }
+        },
+        "sv": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Inbjudan gäller ditt eget hushåll. Öppna den på den andra personens iPhone."
           }
         }
       }
@@ -8625,6 +8945,38 @@
         }
       }
     },
+    "You're joining a household. Enter your name to continue.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "You're joining a household. Enter your name to continue."
+          }
+        },
+        "sv": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Du är på väg in i ett hushåll. Skriv ditt namn för att fortsätta."
+          }
+        }
+      }
+    },
+    "You're the first one here. You can invite others later": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "You're the first one here. You can invite others later"
+          }
+        },
+        "sv": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Du är först. Du kan bjuda in andra senare"
+          }
+        }
+      }
+    },
     "Young babies vary a lot": {
       "localizations": {
         "en": {
@@ -8685,6 +9037,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "Ditt namn visas bredvid det du loggar, så att din partner ser vem som gjort vad."
+          }
+        }
+      }
+    },
+    "Your own household": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Your own household"
+          }
+        },
+        "sv": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ditt eget hushåll"
           }
         }
       }
@@ -10749,6 +11117,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "Vecka %lld"
+          }
+        }
+      }
+    },
+    "iCloud is restricted on this iPhone, so it can't join a household.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "iCloud is restricted on this iPhone, so it can't join a household."
+          }
+        },
+        "sv": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "iCloud är begränsat på den här iPhonen, så den kan inte gå med i ett hushåll."
           }
         }
       }

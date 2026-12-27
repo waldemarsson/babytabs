@@ -16,14 +16,20 @@ struct AppSessionTests {
         #expect(env.session.screen == .name)
     }
 
-    @Test func savingProfileAutoCreatesHouseholdAndRoutesToAddBaby() async throws {
+    @Test func savingProfileCreatesNoHouseholdAndRoutesToTheChoice() async throws {
         let env = try LocalTestEnv(caregiverName: nil, now: { fixedNow })
         await env.session.start()
-        try await env.session.saveProfile(name: "Alex", language: "sv")
+        env.session.saveProfile(name: "Alex", language: "sv")
         #expect(env.session.caregiverName == "Alex")
         #expect(env.session.language.code == "sv")
-        #expect(env.session.household != nil)
-        #expect(env.session.screen == .addBaby)
+        #expect(try env.store.household() == nil)
+        #expect(env.session.screen == .start)
+
+        // SWF-198 AC2: closed and opened again.
+        let relaunched = AppSession(
+            store: LocalStore(container: env.container, profile: env.profile), profile: env.profile)
+        await relaunched.start()
+        #expect(relaunched.screen == .start)
     }
 
     /// SWF-182 AC2: Continue saves the language shown, so the iPhone's own no longer matters.
@@ -34,7 +40,7 @@ struct AppSessionTests {
         let session = AppSession(
             store: LocalStore(container: env.container, profile: profile, now: { fixedNow }), profile: profile)
         #expect(session.language.code == "en")
-        try await session.saveProfile(name: "Alex", language: session.language.code)
+        session.saveProfile(name: "Alex", language: session.language.code)
         #expect(LocalProfileStore(defaults: defaults, preferredLanguages: ["sv"]).language.code == "en")
     }
 
@@ -50,7 +56,7 @@ struct AppSessionTests {
     @Test func addingFirstBabyRoutesToHomeAndPersistsAcrossNewSession() async throws {
         let env = try LocalTestEnv(caregiverName: nil, now: { fixedNow })
         await env.session.start()
-        try await env.session.saveProfile(name: "Alex", language: "en")
+        env.session.saveProfile(name: "Alex", language: "en")
         try await env.session.addBaby(NewBaby(name: "Freja", birthDate: "2026-06-01", dueDate: nil, avatarColor: .sage))
         #expect(env.session.screen == .home)
         #expect(env.session.household?.babies.count == 1)
@@ -76,7 +82,7 @@ struct AppSessionTests {
         #expect(env.session.household?.babies.isEmpty == true)
     }
 
-    @Test func deletingHouseholdWipesDataAndRoutesToAddBaby() async throws {
+    @Test func deletingHouseholdWipesDataAndRoutesToTheChoice() async throws {
         let env = try LocalTestEnv(now: { fixedNow })
         let baby = try env.seedBaby()
         _ = try env.store.logBottle(babyId: baby.id, amountMl: 90)
@@ -84,7 +90,7 @@ struct AppSessionTests {
         #expect(env.session.screen == .home)
 
         try await env.session.deleteHousehold()
-        #expect(env.session.screen == .addBaby)
+        #expect(env.session.screen == .start)
         #expect(env.session.household == nil)
         #expect(try env.store.household() == nil)
 
@@ -108,7 +114,6 @@ struct AppSessionTests {
 
     @Test func addBabyMapsValidationErrorsToFlowError() async throws {
         let env = try LocalTestEnv(now: { fixedNow })
-        _ = try env.store.createHousehold()
         await #expect(throws: FlowError.birthDateFuture) {
             try await env.session.addBaby(
                 NewBaby(name: "Freja", birthDate: "2026-08-01", dueDate: nil, avatarColor: .sage))
@@ -117,5 +122,7 @@ struct AppSessionTests {
             try await env.session.addBaby(
                 NewBaby(name: "Freja", birthDate: "2026-06-01", dueDate: "2026-09-01", avatarColor: .sage))
         }
+        // SWF-198 AC2: a baby that couldn't be added leaves no household behind.
+        #expect(try env.store.household() == nil)
     }
 }

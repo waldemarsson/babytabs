@@ -43,14 +43,14 @@ struct SettingsStoreTests {
         #expect(!store.savingPreferences)
     }
 
-    @Test func deleteHouseholdWipesStoreAndRoutesToAddBaby() async throws {
+    @Test func deleteHouseholdWipesStoreAndRoutesToTheChoice() async throws {
         let env = try LocalTestEnv(now: { fixedNow })
         _ = try env.seedBaby()
         await env.session.start()
         let store = SettingsStore(session: env.session)
         await store.load()
         await store.delete()
-        #expect(env.session.screen == .addBaby)
+        #expect(env.session.screen == .start)
         #expect(try env.store.household() == nil)
     }
 }

@@ -36,8 +36,20 @@ struct SettingsCaregiversView: View {
                                 .foregroundStyle(palette.danger)
                                 .accessibilityIdentifier("inviteError")
                         }
+                        Text("They should install BabyTabs first, and then open the link.")
                         explanation
                     }
+                }
+            }
+            if !others.isEmpty {
+                Section("Other households on this iPhone") { ForEach(others, content: householdRow) }
+            }
+            if !store.isParticipant {
+                Section {
+                    NavigationLink(value: TodayDestination.joinHousehold) {
+                        Text("Join a household").foregroundStyle(palette.textPrimary)
+                    }
+                    .accessibilityIdentifier("joinHouseholdRow")
                 }
             }
             Section { syncRow }
@@ -64,6 +76,23 @@ struct SettingsCaregiversView: View {
                 .ignoresSafeArea()
             }
         }
+    }
+
+    private var others: [OtherHousehold] { store.session.otherHouseholds }
+
+    /// A tap shows that household on Today instead (SWF-198).
+    private func householdRow(_ household: OtherHousehold) -> some View {
+        Button {
+            store.session.switchHousehold(to: household.id)
+        } label: {
+            SettingLabel(
+                title: Text(verbatim: household.babyNames.joined(separator: ", ")),
+                detail: household.isOwn ? Text("Your own household") : Text("Shared household")
+            )
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .contentShape(.rect)
+        }
+        .accessibilityIdentifier("otherHouseholdRow")
     }
 
     private var explanation: some View {

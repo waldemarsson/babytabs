@@ -5,6 +5,8 @@ import SwiftUI
 /// the Stockholm calendar (spec D6), so the day shown is the `yyyy-MM-dd` sent.
 struct AddBabyView: View {
     let session: AppSession
+    /// Set where there is no way back to the choice: opens the join screen (SWF-198).
+    var joinInstead: (() -> Void)?
 
     /// Fixed when the screen opens, like the PWA form's `mountedAt`.
     private let today = OnboardingRules.today()
@@ -13,6 +15,7 @@ struct AddBabyView: View {
     @State private var dueDate: String?
     @State private var saving = false
     @State private var error: FlowError?
+    @Environment(\.palette) private var palette
 
     var body: some View {
         GroupedList {
@@ -31,14 +34,21 @@ struct AddBabyView: View {
         }
         .safeAreaInset(edge: .bottom) {
             BottomAction {
-                Button(action: save) {
-                    PendingLabel(title: Self.addTitle(name: name), pending: saving)
-                        .lineLimit(1)
-                        .padding(.horizontal, 16)
+                VStack(spacing: 12) {
+                    Button(action: save) {
+                        PendingLabel(title: Self.addTitle(name: name), pending: saving)
+                            .lineLimit(1)
+                            .padding(.horizontal, 16)
+                    }
+                    .buttonStyle(PrimaryButtonStyle())
+                    .disabled(newBaby == nil)
+                    .accessibilityIdentifier("addBabyButton")
+                    if let joinInstead {
+                        Button("Join a household instead", action: joinInstead)
+                            .tint(palette.sage)
+                            .accessibilityIdentifier("joinInsteadButton")
+                    }
                 }
-                .buttonStyle(PrimaryButtonStyle())
-                .disabled(newBaby == nil)
-                .accessibilityIdentifier("addBabyButton")
             }
         }
         .disabled(saving)

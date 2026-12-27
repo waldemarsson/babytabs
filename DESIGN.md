@@ -9,7 +9,7 @@ Visual direction "D" (B′ × C′) won the mockup exploration in `Mockups/` (se
 - **iPhone only**: `TARGETED_DEVICE_FAMILY = 1` on every target. Portrait plus both landscape orientations on iPhone (`INFOPLIST_KEY_UISupportedInterfaceOrientations_iPhone`).
 - **Dark only**: `INFOPLIST_KEY_UIUserInterfaceStyle = Dark` and `.preferredColorScheme(.dark)` (`BabyTabs/BabyTabsApp.swift:81`). There is no light palette (`Theme.swift:3`).
 - **Night theme**: *Night mode* in the app, Ultra-Dim in the code (black, amber text), per iPhone (`Theme/Palette.swift`). One choice: Off, Always on or At night (SWF-183). At night follows the selected baby's night window unless the iPhone sets its own times (SWF-114).
-- **Languages**: `en` is the catalog source, and `en` and `sv` each have 771 keys (`BabyTabs/Localizable.xcstrings`). **A new iPhone starts in the first language of its own list that the app has**, English without any; an app set up before that rule without a saved language stays Swedish (`Core/LanguageSetting.swift`, SWF-182). Widgets follow the same rule. Continue on Welcome saves the language; it is changed there and under Settings › Your name and language and applies at once through `\.locale`.
+- **Languages**: `en` is the catalog source, and `en` and `sv` each have 773 keys (`BabyTabs/Localizable.xcstrings`). **A new iPhone starts in the first language of its own list that the app has**, English without any; an app set up before that rule without a saved language stays Swedish (`Core/LanguageSetting.swift`, SWF-182). Widgets follow the same rule. Continue on Welcome saves the language; it is changed there and under Settings › Your name and language and applies at once through `\.locale`.
 - **Time**: days and clock times are in `Europe/Stockholm` unless Settings › Time zone is *Same as iPhone* (`docs/architecture.md` §3). Always 24-hour, whatever the iPhone's region or 12/24-hour setting; every time picker gets that from `.appTimePicker()`.
 - **Widget extension** (`BabyTabsWidgets/SleepLiveActivityWidget.swift`): only the sleep Live Activity, on the Lock Screen, in the Dynamic Island and in the Watch Smart Stack (`.small`). No Home Screen widgets.
 
@@ -79,6 +79,8 @@ Every `Text` in `Screens/` takes its font from a token, adding `.weight(…)` wh
 | `ErrorText` | `Screens/Components.swift` | Message of a `FlowError`, in `danger` |
 | `.clearRow()` `.fieldBackground()` | `Screens/Components.swift` | List row without a card; text field on `surface` |
 | `BottomAction` | `Screens/OnboardingViews.swift` | Call to action pinned above the keyboard or bottom edge |
+| `NoticeStrip` | `Screens/RootView.swift` (private) | Above whatever screen is open, until closed or answered: joining a household, why it failed, the question to switch, or a monitor that lost its household. It pushes the screen down. Not an alert: UIKit drops those while a sheet closes |
+| `SetupView` / `JoinHouseholdView` / `JoiningView` | `Screens/JoinViews.swift` | Join or start / how to join, with the system paste button, and what went wrong / waiting for the household (SWF-198) |
 | `SleepCard` (+`FirstSleepCard`) | `Screens/SleepCard.swift` | Today's sleep in two equal columns: next nap or bedtime and time awake; asleep, time asleep and usual wake. Below them 3 stats (Night · naps · Today, which is the first two added up), day and night. See "Today" below |
 | `StatusList` | `Screens/TodayComponents.swift` | Read-only card with one two-line row per kind: what happened last in words, the day's count and total on the right |
 | `TimelineList` | `Screens/TodayComponents.swift` | Day's events on a rail, newest first: colored dot, words, who logged it. Tap edits, long-press deletes, nearby sleeps grouped |
@@ -153,7 +155,11 @@ Every `Text` in `Screens/` takes its font from a token, adding `.weight(…)` wh
 
 There is no tab bar. Today is the hub: one `NavigationStack` with a hidden nav bar (`Screens/TodayView.swift`). `RootView` switches on `session.screen`.
 ```
-Launch spinner → [no name] NameView (name + language) → [no baby] AddBabyView (name, birth date, due date) → Today
+Launch spinner → [no name] NameView (name + language) → [no household] SetupView: join or start?
+    ├─ Start a new household → AddBabyView (name, birth date, due date) → Today
+    └─ Join a household → JoinHouseholdView (open the link again, paste it, how to get one) → JoiningView → Today
+       A tapped invite goes straight to JoiningView. A failure returns to JoinHouseholdView with the reason and Try again
+[household without babies] AddBabyView, with "Join a household instead" when it is your own
 StorageRecoveryView replaces the app if the store fails to open (Retry only)
 Today (scroll; QuickActionBar, the tray with Room in it, docked at the bottom)
 ├─ Header: baby name (Menu to switch babies when there are 2+), age (push: Development); glass buttons:
@@ -163,7 +169,7 @@ Today (scroll; QuickActionBar, the tray with Room in it, docked at the bottom)
 │   │                                         └─ tap a weight → sheet EditWeightView
 │   └─ Settings (sliders icon) ───────── push: Settings
 │        ├─ each baby → its page (name, dates, color, Night, Remove) · Add baby
-│        ├─ Caregivers → who logs, Invite or Manage sharing (system CKShare sheet), iCloud sync, Delete or Leave household (alerts)
+│        ├─ Caregivers → who logs, Invite or Manage sharing (system CKShare sheet), other households on this iPhone (a tap switches Today), Join a household, iCloud sync, Delete or Leave household (alerts)
 │        ├─ What we track · Your name and language
 │        ├─ Reminders on this iPhone (nap, bedtime, vitamin D)
 │        └─ Display: Night mode (Off, Always on, At night with hours) · Time zone (Stockholm, Same as iPhone)

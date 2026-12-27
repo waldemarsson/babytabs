@@ -1,6 +1,7 @@
 import CloudKit
 import Foundation
 import OSLog
+import SwiftData
 
 /// Everyone but this user in a household, from its zone-wide `CKShare`.
 nonisolated struct SharingSummary: Equatable, Sendable {
@@ -91,10 +92,13 @@ extension CloudSyncManager {
 
     /// Sync for this app run. Debug UI tests can fix the iCloud account status with
     /// `-babytabs-sync-status noAccount`, because a test simulator's iCloud daemon may never answer, and
-    /// captures can show a made-up shared household, as its `owner` or as someone who `joined`.
+    /// captures can show a made-up shared household, as its `owner`, as someone who `joined`, or as an
+    /// `otherHousehold` beside the one on Today. With that or `available`, `-babytabs-join` makes up how
+    /// joining goes: `joining`, `failsSoon`, `question`, or a `JoinFailure`. `checking` never answers.
     static func make(store: LocalStore) -> CloudSyncManager {
         #if DEBUG
-        switch UserDefaults.standard.string(forKey: "babytabs-sync-status") {
+        let status = UserDefaults.standard.string(forKey: "babytabs-sync-status")
+        switch status {
         case "noAccount":
             return CloudSyncManager(store: store, transports: [:], accountStatus: { .noAccount })
         case "owner":
@@ -108,22 +112,57 @@ extension CloudSyncManager {
             manager.demoSharing = SharingSummary(others: [.init(name: "Mika", role: .owner)])
             try? store.activeHousehold()?.zoneScope = CloudScope.shared.rawValue
             return manager
+        case "checking":
+            // Never answers, so setup waits for as long as it ever does.
+            return CloudSyncManager(
+                store: store, transports: [:],
+                accountStatus: {
+                    try await Task.sleep(for: .seconds(3600))
+                    return .couldNotDetermine
+                })
+        case "available", "otherHousehold":
+            let manager = CloudSyncManager(store: store, transports: [:], accountStatus: { .available })
+            if status == "otherHousehold" { manager.addDemoHousehold() }
+            manager.showDemoJoin(UserDefaults.standard.string(forKey: "babytabs-join"))
+            return manager
         default: break
         }
         #endif
         return live(store: store)
     }
 
-    /// A tapped invite link: joins the share, then switches to it (`handleAcceptedShare`).
+    #if DEBUG
+    private func addDemoHousehold() {
+        guard (try? store.otherHouseholds())?.isEmpty == true else { return }
+        let household = StoredHousehold(zoneScope: CloudScope.shared.rawValue, zoneName: "household-demo")
+        store.context.insert(household)
+        store.context.insert(
+            StoredBaby(householdId: household.id, name: "Elsa", birthDate: "2026-05-01", avatarColor: "peach"))
+        try? store.context.save()
+    }
+
+    private func showDemoJoin(_ state: String?) {
+        switch state {
+        case nil: break
+        case "joining":
+            joinAttempts = 1
+            join = .joining
+        case "failsSoon":
+            showDemoJoin("joining")
+            Task {
+                try? await Task.sleep(for: .seconds(6))
+                join = .failed(.connection)
+            }
+        case "question": pendingShareSwitch = (try? store.otherHouseholds())?.first?.id
+        default: join = JoinFailure.allCases.first { "\($0)" == state }.map(JoinState.failed)
+        }
+    }
+    #endif
+
+    /// A tapped invite link.
     func acceptShare(_ metadata: CKShare.Metadata) async {
         guard let container else { return }
-        do {
-            _ = try await container.accept(metadata)
-        } catch {
-            Self.shareLog.error("Accepting share failed: \(Self.diagnostics(for: error), privacy: .public)")
-            return
-        }
-        await handleAcceptedShare(zoneID: metadata.share.recordID.zoneID)
+        await join(HouseholdInvite(metadata, container: container))
     }
 
     /// The active household's share, or an empty summary when it isn't shared; nil without iCloud. Throws
@@ -180,10 +219,13 @@ extension CloudSyncManager {
 
     /// One line for the log: the error's code and description, plus each per-item error a
     /// `partialFailure` wraps (that's where CloudKit puts the real cause of a failed save). CloudKit names
-    /// records and zones in there; their IDs are cut, because the household's is the monitor's key (SWF-155).
+    /// records, zones and shared links in there; IDs are cut, because the household's is the monitor's key (SWF-155).
     nonisolated static func diagnostics(for error: any Error) -> String {
         describe(error).replacing(
-            /[0-9A-F]{8}-(?:[0-9A-F]{4}-){3}[0-9A-F]{12}/.ignoresCase(), with: "<id>")
+            /[0-9A-F]{8}-(?:[0-9A-F]{4}-){3}[0-9A-F]{12}/.ignoresCase(), with: "<id>"
+        )
+        // An invite link lets whoever it was sent to in (SWF-198).
+        .replacing(/https?:\/\/[^\s"']+/, with: "<link>")
     }
 
     private nonisolated static func describe(_ error: any Error) -> String {

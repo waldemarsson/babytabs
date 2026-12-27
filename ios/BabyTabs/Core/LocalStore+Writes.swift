@@ -80,12 +80,14 @@ extension LocalStore {
     @discardableResult
     func addBaby(
         name: String, birthDate: String, dueDate: String? = nil, avatarColor: AvatarColor,
-        nightWindow: NightWindow = .default
+        nightWindow: NightWindow = .default, createsHousehold: Bool = false
     ) throws -> Baby {
+        // First, so an invalid baby never leaves an empty household behind.
+        let trimmed = try validateBabyFields(name: name, birthDate: birthDate, dueDate: dueDate)
+        if createsHousehold, try activeHousehold() == nil { try createHousehold() }
         guard let household = try activeHousehold() else {
             throw LocalStoreError.notFound("Household was not found.")
         }
-        let trimmed = try validateBabyFields(name: name, birthDate: birthDate, dueDate: dueDate)
         let timestamp = now()
         let stored = StoredBaby(
             householdId: household.id,

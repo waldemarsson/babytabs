@@ -2,20 +2,23 @@ import BabyTabsCore
 import SwiftUI
 
 /// Caregiver display name and language step; switching language changes the UI at once, and
-/// Continue saves both fields locally and auto-creates the local household.
+/// Continue saves both on this iPhone.
 struct NameView: View {
     let session: AppSession
     @Bindable var language: LanguageSetting
 
     @State private var name = ""
-    @State private var saving = false
-    @State private var error: FlowError?
+
+    /// An invite opened before setup, whether or not its household is here yet (SWF-198).
+    private var isJoining: Bool { session.sync?.join == .joining || session.isSharedHousehold }
 
     var body: some View {
         GroupedList {
             ScreenHeader(
                 title: "What should we call you?",
-                subtitle: Text("Your name shows next to what you log, so your partner knows who did what.")
+                subtitle: isJoining
+                    ? Text("You're joining a household. Enter your name to continue.")
+                    : Text("Your name shows next to what you log, so your partner knows who did what.")
             )
             .padding(.top, 12)
             .clearRow()
@@ -36,31 +39,20 @@ struct NameView: View {
                 .labelsHidden()
                 .accessibilityIdentifier("languagePicker")
             }
-            ErrorText(error: error).clearRow()
         }
         .safeAreaInset(edge: .bottom) {
             BottomAction {
-                Button(action: save) { PendingLabel(title: "Continue", pending: saving) }
+                Button(action: save) { Text("Continue") }
                     .buttonStyle(PrimaryButtonStyle())
                     .disabled(OnboardingRules.trimmedName(name) == nil)
                     .accessibilityIdentifier("continueButton")
             }
         }
-        .disabled(saving)
     }
 
     private func save() {
-        guard let trimmed = OnboardingRules.trimmedName(name), !saving else { return }
-        saving = true
-        error = nil
-        Task {
-            do throws(FlowError) {
-                try await session.saveProfile(name: trimmed, language: language.code)
-            } catch {
-                self.error = error
-            }
-            saving = false
-        }
+        guard let trimmed = OnboardingRules.trimmedName(name) else { return }
+        session.saveProfile(name: trimmed, language: language.code)
     }
 }
 
