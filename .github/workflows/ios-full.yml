@@ -15,7 +15,6 @@ on:
       - "ios/BabyTabsWidgets/**"
       - "ios/LiveActivityShared/**"
       - "ios/BabyTabs.xcodeproj/**"
-      - "ios/BabyTabsTests/Fixtures/**"
       - "ios/scripts/**"
       - "ios/Packages/BabyTabsCore/Package.swift"
       - "ios/Packages/BabyTabsCore/Sources/**"

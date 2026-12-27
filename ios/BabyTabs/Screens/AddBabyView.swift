@@ -13,7 +13,6 @@ struct AddBabyView: View {
     @State private var dueDate: String?
     @State private var saving = false
     @State private var error: FlowError?
-    @State private var importResult: ImportBackupResult?
 
     var body: some View {
         GroupedList {
@@ -32,19 +31,14 @@ struct AddBabyView: View {
         }
         .safeAreaInset(edge: .bottom) {
             BottomAction {
-                VStack(spacing: 12) {
-                    Button(action: save) {
-                        PendingLabel(title: Self.addTitle(name: name), pending: saving)
-                            .lineLimit(1)
-                            .padding(.horizontal, 16)
-                    }
-                    .buttonStyle(PrimaryButtonStyle())
-                    .disabled(newBaby == nil)
-                    .accessibilityIdentifier("addBabyButton")
-                    // Moving from the NAS server: bring the babies and their history instead.
-                    ImportBackupButton(session: session, title: "I have a backup to import", result: $importResult)
-                        .frame(maxWidth: .infinity)
+                Button(action: save) {
+                    PendingLabel(title: Self.addTitle(name: name), pending: saving)
+                        .lineLimit(1)
+                        .padding(.horizontal, 16)
                 }
+                .buttonStyle(PrimaryButtonStyle())
+                .disabled(newBaby == nil)
+                .accessibilityIdentifier("addBabyButton")
             }
         }
         .disabled(saving)

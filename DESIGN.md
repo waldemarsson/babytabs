@@ -110,7 +110,6 @@ Every `Text` in `Screens/` takes its font from a token, adding `.weight(…)` wh
 | `InitialAvatar` | `Screens/SettingsViews.swift` | Round avatar with an initial, `?` without a name; in the baby's color on Settings home |
 | `SettingLabel` | `Screens/SettingsViews.swift` | A setting's name with what it means, or needs, in small text under it |
 | `ChoiceRow` / `MinuteRow` | `Screens/SettingsDisplayViews.swift` | One of several choices with a sage check mark (Night mode, Time zone; private) / clock time row |
-| `ImportBackupButton` | `Screens/ImportBackupViews.swift` | Pick a JSON backup, preview counts, import. A row on Settings home, a link on Add your baby |
 
 ### Today: card, rows and timeline (SWF-174)
 - **Sleep card colours**: neutral (`surfaceAlt`) while awake, `sleepCard` while asleep. Awake, purple marks only the label *Next nap* / *Bedtime*. The three stats use `textPrimary`.
@@ -154,7 +153,7 @@ Every `Text` in `Screens/` takes its font from a token, adding `.weight(…)` wh
 
 There is no tab bar. Today is the hub: one `NavigationStack` with a hidden nav bar (`Screens/TodayView.swift`). `RootView` switches on `session.screen`.
 ```
-Launch spinner → [no name] NameView (name + language) → [no baby] AddBabyView (name, birth date, due date; + import a backup) → Today
+Launch spinner → [no name] NameView (name + language) → [no baby] AddBabyView (name, birth date, due date) → Today
 StorageRecoveryView replaces the app if the store fails to open (Retry only)
 Today (scroll; QuickActionBar, the tray with Room in it, docked at the bottom)
 ├─ Header: baby name (Menu to switch babies when there are 2+), age (push: Development); glass buttons:
@@ -167,8 +166,7 @@ Today (scroll; QuickActionBar, the tray with Room in it, docked at the bottom)
 │        ├─ Caregivers → who logs, Invite or Manage sharing (system CKShare sheet), iCloud sync, Delete or Leave household (alerts)
 │        ├─ What we track · Your name and language
 │        ├─ Reminders on this iPhone (nap, bedtime, vitamin D)
-│        ├─ Display: Night mode (Off, Always on, At night with hours) · Time zone (Stockholm, Same as iPhone)
-│        └─ Import a backup (opens the file picker)
+│        └─ Display: Night mode (Off, Always on, At night with hours) · Time zone (Stockholm, Same as iPhone)
 ├─ MonitorBanner (the strip, only while monitoring) ─ sheet: RoomSheet at "Listening to Freja", or BabyStationView on the iPhone in the room
 ├─ DevelopmentLine (until ✕) ──────────── push: Development, also from the age
 │                                         ├─ "Now, week 10": the note, and a leap going on as a full card

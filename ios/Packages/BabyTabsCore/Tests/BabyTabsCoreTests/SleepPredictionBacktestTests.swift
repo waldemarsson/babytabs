@@ -16,14 +16,32 @@ nonisolated struct BacktestBaby {
 nonisolated enum BacktestSource {
     struct SQLiteError: Error, CustomStringConvertible { let description: String }
 
-    /// The `schemaVersion: 1` JSON `scripts/export-nas-sqlite.py` writes (deleted rows already dropped).
+    /// What the backtest needs from an archived `schemaVersion: 1` JSON export.
+    private struct Export: Decodable {
+        struct Baby: Decodable {
+            let id: UUID
+            let name: String
+            let birthDate: String
+            let dueDate: String?
+        }
+        struct Event: Decodable {
+            let babyId: UUID
+            let type: String
+            let startTime: Date
+            let endTime: Date?
+        }
+        let babies: [Baby]
+        let events: [Event]
+    }
+
+    /// An archived JSON export (deleted rows already dropped).
     static func json(at url: URL) throws -> [BacktestBaby] {
-        let document = try BackupDocument.decode(Data(contentsOf: url))
+        let document = try LocalEventJSON.makeDecoder().decode(Export.self, from: Data(contentsOf: url))
         return document.babies.map { baby in
             BacktestBaby(
                 name: baby.name, birthDate: baby.birthDate, dueDate: baby.dueDate,
                 sleeps: document.events
-                    .filter { $0.babyId == baby.id && $0.type == .sleep }
+                    .filter { $0.babyId == baby.id && $0.type == "sleep" }
                     .map { SleepInterval(start: $0.startTime, end: $0.endTime) }
             )
         }
@@ -136,7 +154,7 @@ nonisolated enum BacktestSource {
         FileManager.default.temporaryDirectory.appendingPathComponent("backtest-\(UUID().uuidString).\(ext)")
     }
 
-    @Test("reads sleeps from a backup JSON through BackupImporter.decode")
+    @Test("reads only sleeps from a JSON export")
     func jsonFixture() throws {
         let iso = ISO8601DateFormatter()
         iso.formatOptions = [.withInternetDateTime, .withFractionalSeconds]

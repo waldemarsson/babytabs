@@ -6,14 +6,6 @@ final class UltraDimScreenshots: LocalUITestCase {
     private let dim = ["-babytabs-night-mode", "YES"]
     private let sampleNow = ["-babytabs-now", "2026-12-09T14:30:00+01:00"]
 
-    private var importArguments: [String] {
-        let fixture = URL(fileURLWithPath: #filePath)
-            .deletingLastPathComponent()
-            .deletingLastPathComponent()
-            .appending(path: "BabyTabsTests/Fixtures/sample-backup.json")
-        return ["-babytabs-import-file", fixture.path]
-    }
-
     private func row(_ app: XCUIApplication, containing text: String) -> XCUIElement {
         let row = app.buttons.matching(identifier: "timelineRow")
             .matching(NSPredicate(format: "label CONTAINS[c] %@", text)).firstMatch
@@ -148,11 +140,11 @@ final class UltraDimScreenshots: LocalUITestCase {
         shot(sleep, "dim-trends-sleep-totals")
     }
 
-    /// AC4, AC5: Settings and its screens in Ultra-Dim, the import preview, and the switch flipped live.
+    /// AC4, AC5: Settings and its screens in Ultra-Dim, and the switch flipped live.
     func testSettings() {
         let app = launch(
             locale: "en", mode: .seedSample,
-            extraArguments: sampleNow + importArguments + ["-babytabs-night-mode", "NO"])
+            extraArguments: sampleNow + ["-babytabs-night-mode", "NO"])
         waitForHome(app)
         openSettings(app)
         app.buttons["settingsNightModeRow"].tap()
@@ -170,14 +162,6 @@ final class UltraDimScreenshots: LocalUITestCase {
         XCTAssertTrue(app.navigationBars.buttons.firstMatch.waitForExistence(timeout: 10), "no Account")
         shot(app, "dim-account")
         goBack(app)
-
-        let importButton = app.buttons["importBackupButton"]
-        scrollTo(importButton, in: app)
-        importButton.tap()
-        XCTAssertTrue(
-            app.descendants(matching: .any)["importPreviewNew"].waitForExistence(timeout: 10), "no import preview")
-        shot(app, "dim-import-preview")
-        app.buttons["cancelImportButton"].tap()
 
         let baby = app.buttons["babyCard-Freja"]
         scrollTo(baby, in: app)
