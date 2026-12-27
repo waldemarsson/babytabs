@@ -64,7 +64,11 @@ final class AVMonitorAudioBackend: MonitorAudioBackend {
             else { throw MonitorAudioError.noOutput }
             let source = Self.makeSourceNode(format: format, queue: queue, alarm: alarm)
             engine.attach(source)
-            try engine.connectNode(source, to: engine.mainMixerNode, format: format)
+            if #available(iOS 27.0, *) {
+                try engine.connectNode(source, to: engine.mainMixerNode, format: format)
+            } else {
+                engine.connect(source, to: engine.mainMixerNode, format: format)
+            }
         }
     }
 
@@ -159,10 +163,22 @@ final class AVMonitorAudioBackend: MonitorAudioBackend {
         guard let output = AVAudioFormat(standardFormatWithSampleRate: rate, channels: 1),
             let converter = AVAudioConverter(from: format, to: output)
         else { throw MonitorAudioError.noInput }
-        try input.installAudioTap(onBus: 0, bufferSize: AVAudioFrameCount(format.sampleRate / 10), format: format) {
-            buffer, _ in
-            let samples = convert(AVAudioPCMBuffer(copying: buffer), with: converter)
-            if !samples.isEmpty { deliver(samples) }
+        let bufferSize = AVAudioFrameCount(format.sampleRate / 10)
+        if #available(iOS 27.0, *) {
+            try input.installAudioTap(onBus: 0, bufferSize: bufferSize, format: format) { buffer, _ in
+                let samples = convert(AVAudioPCMBuffer(copying: buffer), with: converter)
+                if !samples.isEmpty { deliver(samples) }
+            }
+        } else {
+            // Raises instead of throwing when `format` isn't the hardware's, so read it again right here.
+            let current = input.outputFormat(forBus: 0)
+            guard current.sampleRate == format.sampleRate, current.channelCount == format.channelCount else {
+                throw MonitorAudioError.noInput
+            }
+            input.installTap(onBus: 0, bufferSize: bufferSize, format: format) { buffer, _ in
+                let samples = convert(buffer, with: converter)
+                if !samples.isEmpty { deliver(samples) }
+            }
         }
     }
 

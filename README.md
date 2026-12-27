@@ -34,6 +34,8 @@ scripts/            Rerun of CI jobs that never got a macOS runner
 
 ## iOS app
 
+The app runs on iOS 18 and later; its widgets and Live Activities need iOS 27.
+
 The pure domain logic (models, rules, chart scales, leap and development schedules, the sleep
 prediction engine) is the local Swift package `ios/Packages/BabyTabsCore/`; SwiftData, CloudKit,
 the String Catalog formatters, and the screens stay in the app. Its tests run on macOS in seconds,

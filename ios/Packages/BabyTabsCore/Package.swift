@@ -1,5 +1,5 @@
 // swift-tools-version: 6.4
-// 6.4 for `.iOS(.v27)`. Pure Foundation domain logic, so its tests run on macOS with `swift test`.
+// Pure Foundation domain logic, so its tests run on macOS with `swift test`.
 
 import PackageDescription
 
@@ -10,7 +10,7 @@ let swiftSettings: [SwiftSetting] = [
 
 let package = Package(
     name: "BabyTabsCore",
-    platforms: [.macOS(.v14), .iOS(.v27)],
+    platforms: [.macOS(.v14), .iOS(.v18)],
     products: [
         .library(name: "BabyTabsCore", targets: ["BabyTabsCore"])
     ],

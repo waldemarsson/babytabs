@@ -83,13 +83,15 @@ struct BabyTabsApp: App {
         return BabyMonitor.deviceBattery
     }
 
-    private static func liveActivityClient() -> any SleepLiveActivityClient {
+    /// None before iOS 27: the widget extension that draws them needs it (SWF-191).
+    static func liveActivityClient() -> any SleepLiveActivityClient {
         #if DEBUG
         // Smoke UI tests: no Live Activities piling up on the simulator's Lock Screen.
         if ProcessInfo.processInfo.arguments.contains("-babytabs-disable-live-activity") {
             return NoOpSleepLiveActivityClient()
         }
         #endif
+        guard #available(iOS 27.0, *) else { return NoOpSleepLiveActivityClient() }
         return ActivityKitSleepClient()
     }
 

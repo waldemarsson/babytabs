@@ -16,13 +16,27 @@ nonisolated enum NoiseAudioEvent: Equatable {
 
     /// `AVAudioSession.didBecomeInactiveNotification` (iOS 27's interruption "began"): only the
     /// system taking the session counts; the app's own stop doesn't.
+    @available(iOS 27.0, *)
     static func deactivation(_ source: AVAudioSession.DeactivationSource?) -> NoiseAudioEvent? {
         source == .system ? .interruptionBegan : nil
     }
 
     /// `AVAudioSession.resumptionRecommendationNotification` (iOS 27's interruption "ended").
+    @available(iOS 27.0, *)
     static func resumption(_ recommendation: AVAudioSession.ResumptionRecommendation?) -> NoiseAudioEvent {
         .interruptionEnded(shouldResume: recommendation == .shouldResume)
+    }
+
+    /// Reads `AVAudioSession.interruptionNotification`, which iOS 27 replaced with the two above. Without
+    /// options an ended interruption isn't a recommendation to resume.
+    static func interruption(type: UInt?, options: UInt?) -> NoiseAudioEvent? {
+        switch type.flatMap(AVAudioSession.InterruptionType.init(rawValue:)) {
+        case .began: .interruptionBegan
+        case .ended:
+            .interruptionEnded(
+                shouldResume: AVAudioSession.InterruptionOptions(rawValue: options ?? 0).contains(.shouldResume))
+        default: nil
+        }
     }
 
     /// Reads `AVAudioSession.routeChangeNotification`'s reason.

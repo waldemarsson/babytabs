@@ -5,7 +5,7 @@ Visual direction "D" (B′ × C′) won the mockup exploration in `Mockups/` (se
 
 ## 1. Platforms
 
-- **iOS 27.0+**: `IPHONEOS_DEPLOYMENT_TARGET = 27.0` (`BabyTabs.xcodeproj/project.pbxproj`). Uses Liquid Glass (`glassEffect`, `.buttonStyle(.glass)`).
+- **iOS 18.0+**, widgets and Live Activities iOS 27.0+: `IPHONEOS_DEPLOYMENT_TARGET` (`BabyTabs.xcodeproj/project.pbxproj`). Today's two header buttons use Liquid Glass (`.buttonStyle(.glass)`) from iOS 26 and `.ultraThinMaterial` before it.
 - **iPhone only**: `TARGETED_DEVICE_FAMILY = 1` on every target. Portrait plus both landscape orientations on iPhone (`INFOPLIST_KEY_UISupportedInterfaceOrientations_iPhone`).
 - **Dark only**: `INFOPLIST_KEY_UIUserInterfaceStyle = Dark` and `.preferredColorScheme(.dark)` (`BabyTabs/BabyTabsApp.swift:81`). There is no light palette (`Theme.swift:3`).
 - **Night theme**: *Night mode* in the app, Ultra-Dim in the code (black, amber text), per iPhone (`Theme/Palette.swift`). One choice: Off, Always on or At night (SWF-183). At night follows the selected baby's night window unless the iPhone sets its own times (SWF-114).
