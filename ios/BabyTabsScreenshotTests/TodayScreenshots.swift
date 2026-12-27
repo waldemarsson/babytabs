@@ -49,7 +49,6 @@ final class TodayScreenshots: LocalUITestCase {
                 app.terminate()
             }
             let off = launch("awake", at: "12:00", locale: locale, extra: ["-babytabs-nap-prediction", "<false/>"])
-            XCTAssertFalse(off.descendants(matching: .any)["sleepTrack"].exists, "a track without a prediction")
             shot(off, "swf174-no-prediction-\(locale)")
             off.terminate()
         }

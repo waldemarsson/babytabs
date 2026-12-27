@@ -43,8 +43,6 @@ nonisolated enum Theme {
         /// The Sleep card while the baby sleeps, and the secondary text on it.
         static let sleepCard = Color(hex: 0x34375c)
         static let onSleepCard = Color(hex: 0xd0d2f5)
-        /// Time awake in the Sleep card's bar: neutral, so purple only means sleep.
-        static let awake = Color(hex: 0xc9c7bf)
         static let breastfeed = Color(hex: 0xf29e61)
         static let bottle = Color(hex: 0xebc46b)
         static let diaper = Color(hex: 0x61c4c2)

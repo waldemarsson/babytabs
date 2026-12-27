@@ -107,7 +107,7 @@ private func track(now: String, start: String = "00:00", windowStart: String = "
         #expect(t.start == F.at(today, "09:50"))
     }
 
-    @Test("the card's bar starts where the card says the stretch does, and keeps the engine's best time")
+    @Test("the card's track starts where the card says the stretch does, and keeps the engine's best time")
     func cardStartsWithItsStretch() throws {
         let sleeps = history + [F.sleep(today, "19:30", "24:30"), F.sleep("2026-11-21", "00:50", nil)]
         let now = F.at("2026-11-21", "03:00")
@@ -160,24 +160,18 @@ private func track(now: String, start: String = "00:00", windowStart: String = "
 }
 
 @Suite struct SleepTrackGeometryTests {
-    @Test("before the window: done, wait and window, each where its times fall")
+    @Test("before the window")
     func beforeWindow() {
         let t = track(now: "02:00")
         #expect(t.phase == .beforeWindow)
         #expect(abs(t.nowFraction - 0.2) < 1e-9)
-        #expect(abs(t.windowStartFraction - 0.8) < 1e-9)
-        #expect(t.activeSections == [.done, .wait, .window])
-        #expect(t.outline(.done) == 0...t.nowFraction)
-        #expect(t.outline(.wait) == t.nowFraction...t.windowStartFraction)
-        #expect(t.outline(.window) == t.windowStartFraction...1)
     }
 
-    @Test("inside the window: no wait section")
+    @Test("inside the window")
     func windowOpen() {
         let t = track(now: "09:00")
         #expect(t.phase == .windowOpen)
-        #expect(t.activeSections == [.done, .window])
-        #expect(t.outline(.window) == t.windowStartFraction...1)
+        #expect(abs(t.nowFraction - 0.9) < 1e-9)
     }
 
     @Test("past the window: full, never beyond")
@@ -185,65 +179,18 @@ private func track(now: String, start: String = "00:00", windowStart: String = "
         let t = track(now: "11:00")
         #expect(t.phase == .pastWindow)
         #expect(t.nowFraction == 1)
-        #expect(t.activeSections == [.done, .window])
-        #expect(t.outline(.done) == 0...1)
     }
 
-    @Test("outline frame: a window narrower than 12 pt at the right edge stays inside the track")
-    func outlineNarrowRightEdge() throws {
-        // 2 min of a 10 h track on 300 pt: a 1 pt window ending at the right edge.
-        let t = track(now: "09:58", windowStart: "09:58")
-        let f = try #require(t.outlineFrame(.window, width: 300))
-        #expect(f.width == 18)
-        #expect(f.x == 285)
-        #expect(f.x + f.width == 303)
-    }
-
-    @Test("outline frame: a narrow section at the left edge starts at the halo")
-    func outlineNarrowLeftEdge() throws {
-        let f = try #require(track(now: "00:01").outlineFrame(.done, width: 300))
-        #expect(f.x == -3)
-        #expect(f.width == 18)
-    }
-
-    @Test("outline frame: a mid-track section keeps its 3 pt halo")
-    func outlineMiddle() throws {
-        let f = try #require(track(now: "02:00").outlineFrame(.wait, width: 300))
-        #expect(abs(f.x - 57) < 1e-9)
-        #expect(abs(f.width - 186) < 1e-9)
-    }
-
-    @Test("outline frame: a full-span section wraps the whole track")
-    func outlineFullSpan() throws {
-        let f = try #require(track(now: "11:00").outlineFrame(.done, width: 300))
-        #expect(f.x == -3)
-        #expect(f.width == 306)
-    }
-
-    @Test("outline frame: a track narrower than 12 pt is wrapped, a zero-width track has none")
-    func outlineNarrowTrack() throws {
-        let t = track(now: "09:58", windowStart: "09:58")
-        let f = try #require(t.outlineFrame(.window, width: 8))
-        #expect(f.x == -3)
-        #expect(f.width == 14)
-        #expect(t.outlineFrame(.window, width: 0) == nil)
-    }
-
-    @Test("a window starting before the stretch clamps to the left edge")
+    @Test("a window that opened before the stretch is open")
     func windowBeforeStart() {
         let t = track(now: "02:00", start: "01:00", windowStart: "00:30", windowEnd: "05:00")
-        #expect(t.windowStartFraction == 0)
         #expect(t.phase == .windowOpen)
     }
 
-    @Test("zero-width window: no window section; degenerate span: full bar, no NaN")
+    @Test("degenerate span: full, no NaN")
     func degenerate() {
-        let zero = track(now: "02:00", windowStart: "10:00", windowEnd: "10:00")
-        #expect(zero.activeSections == [.done, .wait])
-        #expect(zero.windowStartFraction == 1)
         let backwards = track(now: "02:00", start: "03:00", windowStart: "01:00", windowEnd: "02:30")
         #expect(backwards.nowFraction == 1)
-        #expect(backwards.windowStartFraction == 1)
         #expect(!backwards.nowFraction.isNaN)
     }
 
@@ -266,49 +213,5 @@ private func track(now: String, start: String = "00:00", windowStart: String = "
             windowStart: F.at("2026-03-29", "07:00"), windowEnd: F.at("2026-03-29", "09:00"), target: .wake,
             asleep: true)
         #expect(abs(dst.nowFraction - 6.0 / 11.0) < 1e-9)
-    }
-}
-
-@Suite struct SleepTrackHitTests {
-    @Test("before the window: each section where it lies")
-    func sections() {
-        let t = track(now: "04:00")  // done 0–40 %, wait 40–80 %, window 80–100 % of 300 pt
-        #expect(t.section(atX: 50, width: 300) == .done)
-        #expect(t.section(atX: 180, width: 300) == .wait)
-        #expect(t.section(atX: 280, width: 300) == .window)
-        #expect(t.section(atX: -20, width: 300) == .done)
-        #expect(t.section(atX: 400, width: 300) == .window)
-    }
-
-    @Test("a few minutes into a long night: the left end still picks done")
-    func tinyDone() {
-        let t = track(now: "00:03")  // 0.5 % of 300 pt
-        #expect(t.section(atX: 0, width: 300) == .done)
-        #expect(t.section(atX: 30, width: 300) == .done)
-        #expect(t.section(atX: 45, width: 300) == .wait)
-        #expect(t.section(atX: 299, width: 300) == .window)
-    }
-
-    @Test("inside the window: left of now is done, right of now is the window")
-    func inside() {
-        let t = track(now: "09:00")  // now at 90 %
-        #expect(t.section(atX: 200, width: 300) == .done)
-        #expect(t.section(atX: 260, width: 300) == .done)
-        #expect(t.section(atX: 290, width: 300) == .window)
-    }
-
-    @Test("past the window: left of the window start is done, from it on the window")
-    func past() {
-        let t = track(now: "11:00")  // window from 80 %
-        #expect(t.section(atX: 200, width: 300) == .done)
-        #expect(t.section(atX: 250, width: 300) == .window)
-    }
-
-    @Test("a narrow track still leaves every section reachable")
-    func narrow() {
-        let t = track(now: "00:03", windowStart: "09:57")  // done and window both tiny
-        let picks = stride(from: 0.0, through: 90, by: 1).compactMap { t.section(atX: $0, width: 90) }
-        #expect(Set(picks) == [.done, .wait, .window])
-        #expect(t.section(atX: 0, width: 0) == .done)
     }
 }

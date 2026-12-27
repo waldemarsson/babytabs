@@ -18,9 +18,7 @@ nonisolated struct SleepActivityAttributes: ActivityAttributes {
         var subtitle: String
         /// "Elsa · Nap" / "Elsa · Night".
         var expandedLeadingLabel: String
-        /// "14:12", under the start of the wake bar.
-        var startClockLabel: String
-        /// "Wake 15:00–15:30", under the end of the wake bar.
+        /// "Wake 15:00–15:30"; nil without a prediction.
         var wakeWindowLabel: String?
         /// "Asleep" with one baby, the baby's name with more.
         var watchTitle: String

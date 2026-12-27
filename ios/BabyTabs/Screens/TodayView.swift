@@ -569,11 +569,11 @@ struct TodayView: View {
             }
         } else {
             SleepCard(
-                columns: columns, track: track,
+                columns: columns,
                 stats: format.sleepCardStats(
                     model, preferences: store.preferences, now: now, nightWindow: store.nightWindow,
                     predicted: store.predictedState),
-                asleep: asleep, action: action, format: format
+                asleep: asleep, action: action
             ) {
                 switch action {
                 case .openSleepPlan: showingSleepPlan = true
@@ -581,8 +581,6 @@ struct TodayView: View {
                 case .none: break
                 }
             }
-            // A press doesn't outlive the baby it was on.
-            .id(store.selectedBabyId)
         }
     }
 

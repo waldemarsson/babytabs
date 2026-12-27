@@ -9,7 +9,7 @@ Visual direction "D" (B′ × C′) won the mockup exploration in `Mockups/` (se
 - **iPhone only**: `TARGETED_DEVICE_FAMILY = 1` on every target. Portrait plus both landscape orientations on iPhone (`INFOPLIST_KEY_UISupportedInterfaceOrientations_iPhone`).
 - **Dark only**: `INFOPLIST_KEY_UIUserInterfaceStyle = Dark` and `.preferredColorScheme(.dark)` (`BabyTabs/BabyTabsApp.swift:81`). There is no light palette (`Theme.swift:3`).
 - **Night theme**: *Night mode* in the app, Ultra-Dim in the code (black, amber text), per iPhone (`Theme/Palette.swift`). One choice: Off, Always on or At night (SWF-183). At night follows the selected baby's night window unless the iPhone sets its own times (SWF-114).
-- **Languages**: `en` is the catalog source, and `en` and `sv` each have 777 keys (`BabyTabs/Localizable.xcstrings`). **A new iPhone starts in the first language of its own list that the app has**, English without any; an app set up before that rule without a saved language stays Swedish (`Core/LanguageSetting.swift`, SWF-182). Widgets follow the same rule. Continue on Welcome saves the language; it is changed there and under Settings › Your name and language and applies at once through `\.locale`.
+- **Languages**: `en` is the catalog source, and `en` and `sv` each have 771 keys (`BabyTabs/Localizable.xcstrings`). **A new iPhone starts in the first language of its own list that the app has**, English without any; an app set up before that rule without a saved language stays Swedish (`Core/LanguageSetting.swift`, SWF-182). Widgets follow the same rule. Continue on Welcome saves the language; it is changed there and under Settings › Your name and language and applies at once through `\.locale`.
 - **Time**: days and clock times are in `Europe/Stockholm` unless Settings › Time zone is *Same as iPhone* (`docs/architecture.md` §3). Always 24-hour, whatever the iPhone's region or 12/24-hour setting; every time picker gets that from `.appTimePicker()`.
 - **Widget extension** (`BabyTabsWidgets/SleepLiveActivityWidget.swift`): only the sleep Live Activity, on the Lock Screen, in the Dynamic Island and in the Watch Smart Stack (`.small`). No Home Screen widgets.
 
@@ -30,7 +30,6 @@ All tokens are in `BabyTabs/Theme/Theme.swift`, which imports only SwiftUI so th
 | `sleepCard` / `onSleepCard` | `#34375c` / `#d0d2f5` | Sleep card while the baby sleeps / secondary text on it |
 | `monitorSound` / `onMonitorSound` | `#24443a` / `#c4ddd3` | Monitor strip with sound in the room / its second line |
 | `monitorLost` / `onMonitorLost` | `#5a2f2a` / `#f0d3ce` | Monitor strip when the room can't be heard / its second line |
-| `awake` | `#c9c7bf` | time awake in the Sleep card's bar |
 | `diaperPee` / `diaperPoop` | `#8aa6d9` / `#a9865f` | diaper option dots (`DiaperGlyph`) |
 | `lavender` | `#c99bd6` | 2 uses |
 
@@ -58,10 +57,10 @@ Every `Text` in `Screens/` takes its font from a token, adding `.weight(…)` wh
 - **Radius** (`Theme.swift:64-68`): `card 16` for every card, tile and banner (Today, Trends, sheets, widget toggle), `field 16`, pills `Capsule()`.
 - **Spacing** (`Theme.swift:70-72`): `screenHorizontal 16`, the side margin of every screen and sheet: Today, Trends, `.fittedSheet()`, the Sleep plan and `BottomAction`. `GroupedList` (`.insetGrouped`) already insets its sections 16 pt, and `clearRow` keeps a 20 pt text inset inside it so titles line up with the section headers.
 - **Motion**: no tokens. The one `withAnimation` (`Screens/EditEventViews.swift:52`) is skipped when Reduce Motion is on (`accessibilityReduceMotion`); new animations must do the same. Elsewhere it is system defaults: sheet detents, `.fittedSheet()` (`Screens/LogViews.swift:120`), glass. UI tests turn animations off.
-- **Haptics** (`.sensoryFeedback`): success/error on sleep start or stop (`Screens/TodayView.swift:224`), success on Saved (`Screens/LogViews.swift:46`), selection on chips and the Sleep track press (`Screens/SleepCard.swift:212`), error on a failed save.
+- **Haptics** (`.sensoryFeedback`): success/error on sleep start or stop (`Screens/TodayView.swift:224`), success on Saved (`Screens/LogViews.swift:46`), selection on chips, error on a failed save.
 
 ### Literals left on purpose (counted with `rg` over `BabyTabs/Screens/`)
-- **Radius**: `Theme.Radius` is used 39 times. The 12 literals are micro elements (2–10 pt: chart bars, legend swatches, DayStrip, the Sleep track callout) and the Debug widget gallery's bezel (18/22).
+- **Radius**: `Theme.Radius` is used 39 times. The 11 literals are micro elements (2–8 pt: chart bars, legend swatches, DayStrip) and the Debug widget gallery's bezel (18/22).
 - **Spacing**: no literal screen or sheet side margin is left. Inner paddings of cards and pills stay literal (about 150 `spacing:` values and about 110 paddings).
 - **Fonts**: the 17 `.font(.system(size:))` and 12 raw text styles left are on fixed-frame icons and `InitialAvatar`; chart axis labels stay 10 pt (`axisLabel()`).
 - **Widget**: `SleepLiveActivityWidget`, `SleepStatusWidgetView` and the Debug widget gallery read `Theme.Colors` directly; `Theme/Theme.swift` is a member of `BabyTabsWidgets` (`project.pbxproj`, `membershipExceptions`).
@@ -80,7 +79,7 @@ Every `Text` in `Screens/` takes its font from a token, adding `.weight(…)` wh
 | `ErrorText` | `Screens/Components.swift` | Message of a `FlowError`, in `danger` |
 | `.clearRow()` `.fieldBackground()` | `Screens/Components.swift` | List row without a card; text field on `surface` |
 | `BottomAction` | `Screens/OnboardingViews.swift` | Call to action pinned above the keyboard or bottom edge |
-| `SleepCard` (+`SleepTrackView`, `FirstSleepCard`) | `Screens/SleepCard.swift` | Today's sleep in two equal columns: next nap or bedtime and time awake; asleep, time asleep and usual wake. Bar to the predicted window (press-and-hold explains) and 3 stats (Night · naps · Today, which is the first two added up), day and night. See "Today" below |
+| `SleepCard` (+`FirstSleepCard`) | `Screens/SleepCard.swift` | Today's sleep in two equal columns: next nap or bedtime and time awake; asleep, time asleep and usual wake. Below them 3 stats (Night · naps · Today, which is the first two added up), day and night. See "Today" below |
 | `StatusList` | `Screens/TodayComponents.swift` | Read-only card with one two-line row per kind: what happened last in words, the day's count and total on the right |
 | `TimelineList` | `Screens/TodayComponents.swift` | Day's events on a rail, newest first: colored dot, words, who logged it. Tap edits, long-press deletes, nearby sleeps grouped |
 | `QuickActionBar` | `Screens/TodayComponents.swift` | Glass capsule with an icon over its name for Sleep, Feed, Diaper and Vitamin D. A running kind is filled in its tint. Sleep and vitamin D log in one tap; Sleep long-press menu. See "Bar and Room" below |
@@ -114,7 +113,7 @@ Every `Text` in `Screens/` takes its font from a token, adding `.weight(…)` wh
 | `ImportBackupButton` | `Screens/ImportBackupViews.swift` | Pick a JSON backup, preview counts, import. A row on Settings home, a link on Add your baby |
 
 ### Today: card, rows and timeline (SWF-174)
-- **Sleep card colours**: neutral (`surfaceAlt`) while awake, `sleepCard` while asleep. Awake, purple marks only the label *Next nap* / *Bedtime* and the predicted window; the time awake is grey (`awake`) and stops where the window starts. The three stats use `textPrimary`.
+- **Sleep card colours**: neutral (`surfaceAlt`) while awake, `sleepCard` while asleep. Awake, purple marks only the label *Next nap* / *Bedtime*. The three stats use `textPrimary`.
 - **Never late**: after the window the card still says when the nap was expected; no "overdue", "late" or "past the window".
 - **Destination**: a tap opens the Sleep plan. Without a prediction it opens the running sleep, or nothing and shows no arrow. The card has no Start or Stop; that is the bar's job.
 - **Fit**: both columns shrink together (`cardValue` → `screenTitle`), then stack at large text sizes.

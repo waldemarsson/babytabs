@@ -57,19 +57,17 @@ struct NightModeView: View {
     /// Always in night mode's own colors, and only a picture: it opens nothing.
     private var example: some View {
         let card = format.nightModeExample()
-        return SleepCard(
-            columns: card.columns, track: card.track, stats: card.stats, asleep: true, action: .none, format: format
-        ) {}
-        .environment(\.palette, .ultraDim)
-        .allowsHitTesting(false)
-        .padding(14)
-        .background(Palette.ultraDim.bg, in: .rect(cornerRadius: Theme.Radius.card))
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel(
-            Text(verbatim: card.columns.map { "\($0.label) \($0.value), \($0.detail)" }.joined(separator: ". "))
-        )
-        .accessibilityIdentifier("nightModeExample")
-        .clearRow(edgeToEdge: true)
+        return SleepCard(columns: card.columns, stats: card.stats, asleep: true, action: .none) {}
+            .environment(\.palette, .ultraDim)
+            .allowsHitTesting(false)
+            .padding(14)
+            .background(Palette.ultraDim.bg, in: .rect(cornerRadius: Theme.Radius.card))
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(
+                Text(verbatim: card.columns.map { "\($0.label) \($0.value), \($0.detail)" }.joined(separator: ". "))
+            )
+            .accessibilityIdentifier("nightModeExample")
+            .clearRow(edgeToEdge: true)
     }
 
     private func time(_ key: WritableKeyPath<NightModeSettings, Int>) -> Binding<Int> {

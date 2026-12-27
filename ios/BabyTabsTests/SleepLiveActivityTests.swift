@@ -154,11 +154,10 @@ struct SleepLiveActivityTests {
         #expect(state.headerTitle == "Elsa is sleeping")
         #expect(state.subtitle == "Nap 2 · since 14:12")
         #expect(state.expandedLeadingLabel == "Elsa · Nap")
-        #expect(state.startClockLabel == "14:12")
         #expect(state.watchTitle == "Asleep")
         #expect(state.stopButtonTitle == "Stop sleep")
         #expect(state.multipleBabies == false)
-        // Two weeks of history: a wake window, its labels and the bar's end.
+        // Two weeks of history: a wake window, its labels and the Watch ring's end.
         let wakeEnd = try #require(state.expectedWakeEnd)
         let wakeStart = try #require(state.expectedWakeStart)
         #expect(wakeEnd > state.startedAt)

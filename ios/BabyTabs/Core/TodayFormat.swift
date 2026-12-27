@@ -50,12 +50,6 @@ nonisolated struct TimelineRow: Equatable, Sendable, Identifiable {
     var parts: [TimelineRow] = []
 }
 
-/// What a pressed section of the Sleep card's track says: its length, and its clock range.
-nonisolated struct SleepCallout: Equatable, Sendable {
-    var title: String
-    var range: String
-}
-
 /// One of the Sleep card's three columns: the value over its label.
 nonisolated struct SleepStat: Equatable, Sendable {
     enum Kind: String, Sendable {
@@ -72,7 +66,6 @@ nonisolated struct SleepStat: Equatable, Sendable {
 /// What `SleepCard` draws on Settings › Night mode.
 nonisolated struct SleepCardExample: Equatable, Sendable {
     var columns: [SleepColumn]
-    var track: SleepTrack
     var stats: [SleepStat]
 }
 
@@ -629,7 +622,7 @@ nonisolated struct TodayFormat: Sendable {
             expectedWakePoint: wake?.pointEstimate, expectedWakeEnd: wake?.windowEnd,
             multipleBabies: sleep.multipleBabies, headerTitle: sleepingTitle(sleep.babyName),
             subtitle: "\(subtitleKind) · \(t("since \(Self.clockTime(sleep.startedAt))"))",
-            expandedLeadingLabel: "\(sleep.babyName) · \(kindLabel)", startClockLabel: Self.clockTime(sleep.startedAt),
+            expandedLeadingLabel: "\(sleep.babyName) · \(kindLabel)",
             wakeWindowLabel: wake.map { "\(t("Wake")) \(timeWindow($0.windowStart, $0.windowEnd))" },
             watchTitle: sleep.multipleBabies ? sleep.babyName : t("Asleep"),
             watchWakeLabel: wake.map { t("wake ~\(Self.clockTime($0.pointEstimate))") },
@@ -791,39 +784,6 @@ nonisolated struct TodayFormat: Sendable {
     func firstSleepHint(_ babyName: String, predictsNaps: Bool) -> String {
         let start = t("Tap Sleep below when \(babyName) falls asleep.")
         return predictsNaps ? "\(start) \(t("The next nap time then shows up here."))" : start
-    }
-
-    /// The bubble over a pressed section: "Slept 45 min" over "21:02–21:47".
-    func sleepTrackCallout(_ track: SleepTrack, _ section: SleepTrackSection) -> SleepCallout {
-        switch section {
-        case .done:
-            let length = elapsedSince(track.start, now: track.now)
-            return SleepCallout(
-                title: track.asleep ? t("Slept \(length)") : t("Awake \(length)"),
-                range: "\(Self.clockTime(track.start))–\(Self.clockTime(track.now))")
-        case .wait:
-            return SleepCallout(
-                title: t("\(duration(track.windowStart.timeIntervalSince(track.now))) to the window"),
-                range: "\(Self.clockTime(track.now))–\(Self.clockTime(track.windowStart))")
-        case .window:
-            let length = duration(track.windowEnd.timeIntervalSince(track.windowStart))
-            let title =
-                switch track.target {
-                case .wake: t("Wake window · \(length)")
-                case .nap: t("Nap window · \(length)")
-                case .bedtime: t("Bedtime window · \(length)")
-                }
-            return SleepCallout(title: title, range: timeWindow(track.windowStart, track.windowEnd))
-        }
-    }
-
-    /// VoiceOver's reading of the track: every active section's bubble, in order.
-    func sleepTrackSummary(_ track: SleepTrack) -> String {
-        track.activeSections.map { section in
-            let callout = sleepTrackCallout(track, section)
-            return "\(callout.title), \(callout.range)"
-        }
-        .joined(separator: ". ")
     }
 
     /// Night · N naps · Today, the last being the first two added up. A zero length reads "—".
@@ -1345,7 +1305,7 @@ nonisolated struct TodayFormat: Sendable {
         let track = SleepTrack(
             start: start, now: now, windowStart: wake, windowEnd: wake, target: .wake, asleep: true)
         return SleepCardExample(
-            columns: sleepColumns(runningSince: start, awakeSince: nil, track: track, now: now), track: track,
+            columns: sleepColumns(runningSince: start, awakeSince: nil, track: track, now: now),
             // Midnight to 00:30, and since 00:50.
             stats: sleepStats(DailyTotals(sleepMinutes: 160, sleepCount: 2, nightMinutes: 160)))
     }
