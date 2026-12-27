@@ -284,8 +284,9 @@ struct TimelineList: View, Equatable {
 
 // MARK: Quick-action bar
 
-/// The labelled bar as one glass capsule, a button per kind, with Room beside it (SWF-175). Sleep and vitamin D
-/// act in one tap; Feed, Diaper and a running sleep open their sheet. A running kind is filled.
+/// The docked tray at the bottom of Today: a round button per kind, and Room last (SWF-196). Sleep and vitamin D
+/// act in one tap; Feed, Diaper and a running sleep open their sheet. A running kind is filled, with its elapsed
+/// time as the label.
 struct QuickActionBar: View {
     let kinds: [TrackedKind]
     @Environment(\.palette) private var palette
@@ -293,65 +294,50 @@ struct QuickActionBar: View {
     let vitaminDGiven: Bool
     let pending: TodayStore.TileAction?
     let room: RoomButton
+    /// The running kinds' labels.
+    let elapsed: [TrackedKind: String]
     let action: (TrackedKind) -> Void
     /// The Sleep button's long-press menu (SWF-68), also offered as VoiceOver actions.
     let sleepMenu: (SleepMenuItem) -> Void
 
-    static let height: CGFloat = 68
-
     var body: some View {
-        HStack(spacing: 8) {
-            if !kinds.isEmpty {
-                HStack(spacing: 0) {
-                    ForEach(kinds, id: \.self) { button($0) }
-                }
-                .padding(5)
-                .frame(height: Self.height)
-                .barBackground(in: .capsule)
-            }
+        HStack(spacing: 0) {
+            ForEach(kinds, id: \.self) { button($0) }
             room
         }
-        // Like a tab bar, the labels stop growing where four no longer fit side by side.
+        // Like a tab bar, the labels stop growing where five no longer fit side by side.
         .dynamicTypeSize(...DynamicTypeSize.xxLarge)
         .frame(maxWidth: .infinity)
-        .padding(.horizontal, 14)
+        .padding(.horizontal, 12)
+        .padding(.top, 12)
         .padding(.bottom, 4)
+        .background { TrayBackground() }
     }
 
     private func button(_ kind: TrackedKind) -> some View {
         let mark = TodayRules.quickActionMark(kind, running: running, vitaminDGiven: vitaminDGiven)
         let live = mark == .running
         let done = mark == .givenToday
-        let (image, tint, name, id): (Image, Color, LocalizedStringKey, String) =
+        let (image, eventKind, name, id): (Image, EventKind, LocalizedStringKey, String) =
             switch kind {
-            case .sleep:
-                (
-                    Image(systemName: live ? "moon.fill" : "moon"), palette.tint(.sleep), live ? "Asleep" : "Sleep",
-                    "sleep"
-                )
-            case .feed: (Image("feed"), palette.tint(.breastfeed), "Feed", "feed")
-            case .diaper: (EventKind.diaper.image, palette.tint(.diaper), "Diaper", "diaper")
-            case .vitaminD: (EventKind.vitaminD.image, palette.tint(.vitaminD), "Vitamin D", "vitaminD")
+            case .sleep: (Image(systemName: live ? "moon.fill" : "moon"), .sleep, live ? "Asleep" : "Sleep", "sleep")
+            case .feed: (Image("feed"), .breastfeed, "Feed", "feed")
+            case .diaper: (EventKind.diaper.image, .diaper, "Diaper", "diaper")
+            case .vitaminD:
+                (done ? Image(systemName: "checkmark") : EventKind.vitaminD.image, .vitaminD, "Vitamin D", "vitaminD")
             }
+        let tint = palette.tint(eventKind)
         let busy = kind == .sleep && pending == .sleep || kind == .vitaminD && pending == .vitaminD
         return Button {
             action(kind)
         } label: {
-            BarLabel(
-                image: image, title: Text(name), tint: live ? palette.bg : tint.opacity(done ? 0.4 : 1),
-                textColor: live ? palette.bg : done ? palette.textSecondary : palette.textPrimary, busy: busy
+            // Given vitamin D needs no dimmer colors: the system fades a disabled button by half.
+            TrayLabel(
+                image: image, title: live ? elapsed[kind].map { Text(verbatim: $0) } ?? Text(name) : Text(name),
+                iconColor: live ? palette.bg : tint, textColor: live ? palette.trayLive(eventKind) : palette.trayIdle,
+                fill: live ? tint : palette.badge(eventKind), ring: live && !palette.isDim ? tint.opacity(0.25) : nil,
+                busy: busy
             )
-            .overlay(alignment: .top) {
-                if done {
-                    Image(systemName: "checkmark.circle.fill")
-                        .font(.system(size: 11))
-                        .foregroundStyle(tint)
-                        .offset(x: 14, y: 6)
-                }
-            }
-            .frame(maxWidth: 72, maxHeight: .infinity)
-            .background(live ? tint : .clear, in: .capsule)
-            .contentShape(.rect)
         }
         .buttonStyle(.plain)
         .disabled(busy || done)
@@ -375,95 +361,101 @@ struct RoomButton: View {
 
     var body: some View {
         let status = RoomStatus(player: player, monitor: monitor)
+        let litIcon = palette.isDim ? palette.textPrimary : palette.onSleepCard
         Button(action: open) {
-            BarLabel(
-                image: Image("crib"), title: Text(verbatim: format.roomLabel(status)), tint: palette.textPrimary,
-                textColor: palette.textPrimary
+            TrayLabel(
+                image: Image("crib"), title: Text(verbatim: format.roomLabel(status)),
+                iconColor: status.isLit ? litIcon : palette.trayIdle,
+                textColor: status.isLit ? palette.trayLive(.sleep) : palette.trayIdle,
+                fill: status.isLit ? palette.sleepCard : palette.surfaceNested,
+                outline: status.isLit ? palette.tint(.sleep) : nil,
+                dot: status.trouble.map { $0 == .reconnecting ? palette.warning : palette.danger }
             )
-            .frame(width: QuickActionBar.height, height: QuickActionBar.height)
-            .contentShape(.circle)
         }
         .buttonStyle(.plain)
-        .modifier(RoomBackground(isLit: status.isLit))
-        .overlay(alignment: .topTrailing) {
-            if let trouble = status.trouble {
-                Circle()
-                    .fill(trouble == .reconnecting ? palette.warning : palette.danger)
-                    .frame(width: 12, height: 12)
-                    .overlay { Circle().strokeBorder(palette.bg, lineWidth: 1.5) }
-                    .padding(5)
-            }
-        }
         .accessibilityLabel(Text("Room"))
         .accessibilityValue(Text(verbatim: format.roomValue(player: player, monitor: monitor)))
         .accessibilityIdentifier("roomButton")
     }
 }
 
-private struct RoomBackground: ViewModifier {
+/// A round button's icon over its label, in one of the tray's equal slots; the whole slot takes the tap.
+private struct TrayLabel: View {
     @Environment(\.palette) private var palette
-    let isLit: Bool
-
-    func body(content: Content) -> some View {
-        if isLit {
-            content
-                .background(palette.sleepCard, in: .circle)
-                .overlay { Circle().strokeBorder(palette.tint(.sleep)) }
-        } else {
-            content.barBackground(in: .circle)
-        }
-    }
-}
-
-/// An icon over its name, for the bar and Room.
-private struct BarLabel: View {
     let image: Image
     let title: Text
-    let tint: Color
+    let iconColor: Color
     let textColor: Color
+    let fill: Color
+    var outline: Color?
+    /// Around a running circle.
+    var ring: Color?
+    /// Room's trouble dot.
+    var dot: Color?
     var busy = false
 
+    static let circle: CGFloat = 50
+
     var body: some View {
-        VStack(spacing: 3) {
+        VStack(spacing: 4) {
             Group {
                 if busy {
-                    ProgressView().tint(tint)
+                    ProgressView().tint(iconColor)
                 } else {
-                    image.font(.system(size: 20, weight: .medium)).foregroundStyle(tint)
+                    image.font(.system(size: 21, weight: .medium)).foregroundStyle(iconColor)
                 }
             }
-            .frame(height: 26)
+            .frame(width: Self.circle, height: Self.circle)
+            .background(fill, in: .circle)
+            .background {
+                if let ring { Circle().fill(ring).padding(-4) }
+            }
+            .overlay {
+                if let outline { Circle().strokeBorder(outline, lineWidth: palette.isDim ? 1.5 : 1) }
+            }
+            .overlay(alignment: .topTrailing) {
+                if let dot {
+                    Circle()
+                        .fill(dot)
+                        .frame(width: 12, height: 12)
+                        .overlay { Circle().strokeBorder(palette.surface, lineWidth: 1.5) }
+                }
+            }
             title
                 .font(Theme.Fonts.meta.weight(.medium))
                 .monospacedDigit()
                 .foregroundStyle(textColor)
                 .lineLimit(1)
                 .minimumScaleFactor(0.8)
+                .padding(.horizontal, 2)
         }
-        .padding(.horizontal, 4)
+        // The cap keeps two or three buttons together; four fill an iPhone 17.
+        .frame(maxWidth: 96)
+        .contentShape(.rect)
     }
 }
 
-extension View {
-    /// Glass; in Ultra-Dim a flat near-black shape, no glass at night.
-    fileprivate func barBackground(in shape: some InsettableShape) -> some View {
-        modifier(BarBackground(shape: shape))
-    }
-}
-
-private struct BarBackground<S: InsettableShape>: ViewModifier {
+/// Flat and opaque to the screen's edges, with a hairline along the top. No shadow at night.
+private struct TrayBackground: View {
     @Environment(\.palette) private var palette
-    let shape: S
 
-    func body(content: Content) -> some View {
-        if palette.isDim {
-            content
-                .background(palette.surface, in: shape)
-                .overlay { shape.strokeBorder(UltraDim.amber.opacity(0.12)) }
-        } else {
-            content.glassEffect(.regular.interactive(), in: shape)
-        }
+    var body: some View {
+        let shape = UnevenRoundedRectangle(topLeadingRadius: 26, topTrailingRadius: 26)
+        shape
+            .fill(palette.surface)
+            .shadow(color: .black.opacity(palette.isDim ? 0 : 0.35), radius: 12, y: -6)
+            // Past the edges, so only the top line shows.
+            .overlay { shape.strokeBorder(palette.divider).padding([.horizontal, .bottom], -1) }
+            .ignoresSafeArea(.container, edges: [.horizontal, .bottom])
     }
+}
+
+extension Palette {
+    /// A running button's label.
+    fileprivate func trayLive(_ kind: EventKind) -> Color { isDim ? textPrimary : tint(kind) }
+
+    /// An idle button's label, and Room's icon.
+    fileprivate var trayIdle: Color { isDim ? textSecondary : textPrimary }
 }
 
 /// The Sleep button's long-press choices: start now or backdated while idle, and a past sleep

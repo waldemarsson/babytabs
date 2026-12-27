@@ -494,16 +494,38 @@ nonisolated struct TodayFormat: Sendable {
 
     /// A sleep's part of `day`, and a running sleep or breastfeed as of `now`; the rest as read.
     private func liveDetail(_ event: TimelineEvent, day: BabyDay, active: ActiveBreastfeed?, now: Date) -> EventDetail {
-        func minutes(_ seconds: TimeInterval) -> Int { max(0, Int((seconds / 60).rounded())) }
         if case .sleep = event.detail {
-            return .sleep(durationMinutes: minutes(day.part(of: event.sleepInterval, now: now)?.duration ?? 0))
+            let part = day.part(of: event.sleepInterval, now: now)?.duration ?? 0
+            return .sleep(durationMinutes: Self.roundedMinutes(part))
         }
         guard event.endedAt == nil else { return event.detail }
         guard case .breastfeed = event.detail, let active, active.eventId == event.id else { return event.detail }
-        let open = active.currentSideStartedAt.map { minutes(now.timeIntervalSince($0)) } ?? 0
-        let left = active.leftMinutes + (active.currentSide == .left ? open : 0)
-        let right = active.rightMinutes + (active.currentSide == .right ? open : 0)
+        let (left, right) = Self.fedMinutes(active, now: now)
         return .breastfeed(durationMinutes: left + right, leftMinutes: left, rightMinutes: right)
+    }
+
+    /// A running breastfeed's minutes per side as of `now`; a paused one stands still.
+    private static func fedMinutes(_ active: ActiveBreastfeed, now: Date) -> (left: Int, right: Int) {
+        let open = active.currentSideStartedAt.map { roundedMinutes(now.timeIntervalSince($0)) } ?? 0
+        return (
+            active.leftMinutes + (active.currentSide == .left ? open : 0),
+            active.rightMinutes + (active.currentSide == .right ? open : 0)
+        )
+    }
+
+    private static func roundedMinutes(_ seconds: TimeInterval) -> Int { max(0, Int((seconds / 60).rounded())) }
+
+    /// The bar's label for a running kind: the sleep's time, or the whole feed's, as on its timeline row.
+    func runningLabel(_ kind: TrackedKind, _ model: TodayViewModel, now: Date) -> String? {
+        switch kind {
+        case .sleep: return model.runningSleepStartedAt.map { elapsedSince($0, now: now) }
+        case .feed:
+            return model.activeBreastfeed.map {
+                let (left, right) = Self.fedMinutes($0, now: now)
+                return duration(minutes: left + right)
+            }
+        case .diaper, .vitaminD: return nil
+        }
     }
 
     /// The line in an empty timeline's place.

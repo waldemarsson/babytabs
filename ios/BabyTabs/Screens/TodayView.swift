@@ -347,10 +347,14 @@ struct TodayView: View {
         let model: TodayViewModel? = if case .loaded(let model) = store.content { model } else { nil }
         let running = RunningSessions(sleep: model?.runningSleepStartedAt != nil, feed: model?.activeBreastfeed != nil)
         let kinds = TodayRules.enabledTileKinds(store.preferences, running: running)
+        let elapsed = kinds.reduce(into: [TrackedKind: String]()) { labels, kind in
+            labels[kind] = model.flatMap { format.runningLabel(kind, $0, now: now) }
+        }
         if store.selectedBaby != nil {
             QuickActionBar(
                 kinds: kinds, running: running, vitaminDGiven: model?.vitaminD != nil, pending: store.pendingTile,
-                room: RoomButton(player: session.noise, monitor: monitor, format: format) { openRoom(.room) }
+                room: RoomButton(player: session.noise, monitor: monitor, format: format) { openRoom(.room) },
+                elapsed: elapsed
             ) { kind in
                 switch kind {
                 case .sleep: running.sleep ? open(.sleep) : perform(store.toggleSleep)

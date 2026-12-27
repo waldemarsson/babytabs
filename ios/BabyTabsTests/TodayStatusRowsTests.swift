@@ -321,6 +321,68 @@ private let busyDay = model {
     }
 }
 
+// SWF-196: a running button's label in the bar.
+@Suite struct RunningLabelTests {
+    private func asleep(since start: String) -> TodayViewModel { model { $0.runningSleepStartedAt = d(start) } }
+
+    private func feeding(
+        _ side: BreastSide = .left, since start: String?, left: Int = 0, right: Int = 0
+    ) -> TodayViewModel {
+        model {
+            $0.activeBreastfeed = ActiveBreastfeed(
+                eventId: "f", currentSide: side, currentSideStartedAt: start.map(d), isPaused: start == nil,
+                leftMinutes: left, rightMinutes: right)
+            $0.events = [
+                TimelineEvent(
+                    id: "f", at: d("2026-07-31T11:00:00Z"), endedAt: nil,
+                    detail: .breastfeed(durationMinutes: left + right, leftMinutes: left, rightMinutes: right),
+                    loggedByInitial: "A")
+            ]
+        }
+    }
+
+    @Test func aSleepShowsItsTime() {
+        let nap = asleep(since: "2026-07-31T11:20:00Z")
+        #expect(en.runningLabel(.sleep, nap, now: now) == "40 min")
+        #expect(en.runningLabel(.sleep, nap, now: now.addingTimeInterval(60)) == "41 min")
+        #expect(en.runningLabel(.sleep, asleep(since: "2026-07-31T11:59:40Z"), now: now) == "0 min")
+        // Today's `now` can be behind a sleep started since its last minute.
+        #expect(en.runningLabel(.sleep, asleep(since: "2026-07-31T12:00:50Z"), now: now) == "0 min")
+        let long = asleep(since: "2026-07-31T09:50:00Z")
+        #expect(en.runningLabel(.sleep, long, now: now) == "2h 10m")
+        #expect(sv.runningLabel(.sleep, long, now: now) == "2 h 10 min")
+    }
+
+    /// Across midnight the whole sleep counts, as on the Sleep card.
+    @Test func aNightSleepCountsFromYesterday() {
+        #expect(en.runningLabel(.sleep, asleep(since: "2026-07-30T18:00:00Z"), now: now) == "18h")
+    }
+
+    @Test func aFeedShowsBothSidesTogetherAsItsTimelineRowDoes() {
+        let one = feeding(since: "2026-07-31T11:48:00Z")
+        #expect(en.runningLabel(.feed, one, now: now) == "12 min")
+        let both = feeding(.right, since: "2026-07-31T11:52:00Z", left: 10)
+        #expect(en.runningLabel(.feed, both, now: now) == "18 min")
+        #expect(sv.runningLabel(.feed, both, now: now) == "18 min")
+        let row = en.timelineRows(both, now: now, today: "2026-07-31", predicted: nil, nightWindow: .default)
+        #expect(row.map(\.text) == ["Breast, 18 min so far"])
+        #expect(en.runningLabel(.feed, feeding(since: "2026-07-31T11:59:40Z"), now: now) == "0 min")
+        let long = feeding(.right, since: "2026-07-31T11:20:00Z", left: 25)
+        #expect(en.runningLabel(.feed, long, now: now) == "1h 05m")
+        #expect(sv.runningLabel(.feed, long, now: now) == "1 h 05 min")
+    }
+
+    @Test func aPausedFeedStandsStill() {
+        let paused = feeding(since: nil, left: 10, right: 4)
+        #expect(en.runningLabel(.feed, paused, now: now) == "14 min")
+        #expect(en.runningLabel(.feed, paused, now: now.addingTimeInterval(600)) == "14 min")
+    }
+
+    @Test func nothingRunningHasNoLabel() {
+        for kind in TrackedKind.allCases { #expect(en.runningLabel(kind, busyDay, now: now) == nil) }
+    }
+}
+
 // SWF-78: the Sleep card's copy.
 @Suite struct SleepCardFormatTests {
     private func at(_ hhmm: String, day: String = "2026-07-31") -> Date {

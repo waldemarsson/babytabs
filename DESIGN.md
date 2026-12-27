@@ -82,8 +82,8 @@ Every `Text` in `Screens/` takes its font from a token, adding `.weight(…)` wh
 | `SleepCard` (+`FirstSleepCard`) | `Screens/SleepCard.swift` | Today's sleep in two equal columns: next nap or bedtime and time awake; asleep, time asleep and usual wake. Below them 3 stats (Night · naps · Today, which is the first two added up), day and night. See "Today" below |
 | `StatusList` | `Screens/TodayComponents.swift` | Read-only card with one two-line row per kind: what happened last in words, the day's count and total on the right |
 | `TimelineList` | `Screens/TodayComponents.swift` | Day's events on a rail, newest first: colored dot, words, who logged it. Tap edits, long-press deletes, nearby sleeps grouped |
-| `QuickActionBar` | `Screens/TodayComponents.swift` | Glass capsule with an icon over its name for Sleep, Feed, Diaper and Vitamin D. A running kind is filled in its tint. Sleep and vitamin D log in one tap; Sleep long-press menu. See "Bar and Room" below |
-| `RoomButton` | `Screens/TodayComponents.swift` | Round button right of the bar: lit while a sound or the monitor runs, the sound timer's minutes as its label, a dot for trouble |
+| `QuickActionBar` | `Screens/TodayComponents.swift` | Docked tray along the bottom of Today: a 50 pt round button over its name for Sleep, Feed, Diaper, Vitamin D and Room. A running kind is filled in its tint and shows its time. Sleep and vitamin D log in one tap; Sleep long-press menu. See "Bar and Room" below |
+| `RoomButton` | `Screens/TodayComponents.swift` | The tray's last button: lit while a sound or the monitor runs, the sound timer's minutes as its label, a dot for trouble |
 | `DaySwitcher` / `DevelopmentLine` | `Screens/TodayView.swift` (private) | Day header with ‹ ›; this week's development note above the Sleep card, which opens Development (the leap wraps to a second line). Its ✕ hides it. See "Today" below |
 | `SheetTitle` | `Screens/LogViews.swift` | Title of a sheet from the bar, and of the monitor's screens, in words only: "Freja is asleep" over "40 min, usually wakes around 13:55" |
 | `SheetHeader` | `Screens/LogViews.swift` | Title row of the weight sheets: icon in a tinted circle, title, subtitle |
@@ -124,11 +124,14 @@ Every `Text` in `Screens/` takes its font from a token, adding `.weight(…)` wh
 - **Development line** (SWF-189): between the monitor strip and the Sleep card. ✕ hides it until the next note, per baby and per iPhone, with no undo. A leap that gets under way meanwhile brings it back once; one that is coming up, ends or is marked done doesn't.
 - **The age is a link** to Development all the time, in the color of text links (`sage`) with an arrow, so the page stays reachable after ✕. With development tracking off it is plain `textSecondary` text.
 
-### Bar and Room (SWF-175)
+### Bar and Room (SWF-175, SWF-196)
+- **The tray** is flat `surface`, opaque and without glass day and night, from edge to edge and down behind the home indicator. 26 pt top corners, a `divider` hairline on top and, by day only, a soft shadow. The page ends above it.
+- **Buttons, not tabs**: each is a 50 pt circle in the kind's 16% badge fill with its icon in the tint and its name below. Room's is grey (`surfaceNested`). In Night mode icons and names are `amberDim`.
 - **One tap** starts a sleep, gives vitamin D, or opens Feed or Diaper. In those sheets one more tap saves: an amount, a diaper, a side. Only "Other amount" has a Save.
-- **Running**: the button fills in its tint with `bg` text. Sleep then reads "Asleep"; Feed keeps its name. Vitamin D fades and gets a check mark once given.
-- **Off kinds** leave the bar and the rest closes up around the centre, at most 72 pt per button. A running sleep or feed keeps its button. Room always stays.
-- **Room** lights up in `sleepCard` with a `sleep` outline. Its dot is for trouble only: `warning` while reconnecting, `danger` when the room can't be heard. Working well has no dot.
+- **Running**: the circle fills in the kind's tint with a `bg` icon and, by day, a faint ring. The name gives way to the elapsed time in the tint (`amber` in Night mode): "40 min", "2h 10m". Feed's time is the whole feed, both sides, as on its timeline row; paused, it stays filled and the time stands still. VoiceOver keeps the name.
+- **Vitamin D given**: the button fades, its sun becomes a check mark, and it can't be tapped. No corner badge.
+- **Off kinds** leave the tray. The rest get equal slots of at most 96 pt, centred: four fill an iPhone 17, two or three stay together. A running sleep or feed keeps its button. Room always stays.
+- **Room** lights up in `sleepCard` with a `sleep` outline. The dot on its corner is for trouble only, and the tray has no other: `warning` while reconnecting, `danger` when the room can't be heard. Working well has no dot.
 - **Labels** are always there, and stop growing at `xxLarge` text like a tab bar's.
 - **The search** for the other iPhone, and with it iOS's local network question, starts with "Listen to Freja", never by opening Room.
 
@@ -153,7 +156,7 @@ There is no tab bar. Today is the hub: one `NavigationStack` with a hidden nav b
 ```
 Launch spinner → [no name] NameView (name + language) → [no baby] AddBabyView (name, birth date, due date; + import a backup) → Today
 StorageRecoveryView replaces the app if the store fails to open (Retry only)
-Today (scroll; QuickActionBar with Room pinned to the bottom safe area)
+Today (scroll; QuickActionBar, the tray with Room in it, docked at the bottom)
 ├─ Header: baby name (Menu to switch babies when there are 2+), age (push: Development); glass buttons:
 │   ├─ Trends (chart icon) ───────────── push: Trends [Sleep | Breastfeeding | Weight segmented], opens on Sleep
 │   │                                         ├─ each page: its sentence, one range 7/14/30/90 days (not Weight), chart, tiles or list
