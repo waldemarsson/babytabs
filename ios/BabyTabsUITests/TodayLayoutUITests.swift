@@ -55,5 +55,10 @@ final class TodayLayoutUITests: LocalUITestCase {
         }
         XCTAssertEqual(rows.count, before, "R5: a status row logged an event")
         XCTAssertFalse(app.buttons["runningSleepRow"].exists, "R5: a status row started a sleep")
+
+        for _ in 0..<4 { app.swipeUp() }
+        let last = rows.element(boundBy: rows.count - 1)
+        XCTAssertLessThanOrEqual(
+            last.frame.maxY, quickAction.frame.minY, "SWF-196: the tray covers the last row \(last.frame)")
     }
 }
