@@ -141,6 +141,16 @@ final class LiveActivityTestEnv {
 @MainActor
 @Suite(.timeLimit(.minutes(1)))
 struct SleepLiveActivityTests {
+    /// The widget extension that draws them needs iOS 27 (SWF-191).
+    @Test func onlyIOS27GetsLiveActivities() {
+        let client = BabyTabsApp.liveActivityClient()
+        if #available(iOS 27.0, *) {
+            #expect(client is ActivityKitSleepClient)
+        } else {
+            #expect(client is NoOpSleepLiveActivityClient)
+        }
+    }
+
     @Test func startingASleepStartsALiveActivityShowingWhatTodayShows() async throws {
         let t = try LiveActivityTestEnv()
         let sleep = try await t.startSleep()

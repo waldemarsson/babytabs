@@ -19,6 +19,7 @@ struct SleepWidgetIntentTests {
 
     /// Only the app's process can end the card and send the change. After a `LiveActivityIntent` iOS holds
     /// the widget's redraw back for 3 s.
+    @available(iOS 27.0, *)
     @Test func theWidgetsButtonRunsInTheApp() {
         let intent: any AppIntent = ToggleSleepWidgetIntent(babyId: UUID())
         #expect(type(of: intent).allowedExecutionTargets == .main)

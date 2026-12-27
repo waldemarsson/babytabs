@@ -45,27 +45,41 @@ final class SharedAudioSession {
         let center = NotificationCenter.default
         let session = AVAudioSession.sharedInstance()
         observers = [
-            center.addObserver(forName: AVAudioSession.didBecomeInactiveNotification, object: session, queue: .main) {
-                [weak self] note in
-                let context =
-                    note.userInfo?[AVAudioSession.deactivationContextKey] as? AVAudioSession.DeactivationContext
-                let event = NoiseAudioEvent.deactivation(context?.source)
-                MainActor.assumeIsolated { if let event { self?.send(event) } }
-            },
-            center.addObserver(
-                forName: AVAudioSession.resumptionRecommendationNotification, object: session, queue: .main
-            ) { [weak self] note in
-                let context = note.userInfo?[AVAudioSession.resumptionContextKey] as? AVAudioSession.ResumptionContext
-                let event = NoiseAudioEvent.resumption(context?.recommendation)
-                MainActor.assumeIsolated { self?.send(event) }
-            },
             center.addObserver(forName: AVAudioSession.routeChangeNotification, object: session, queue: .main) {
                 [weak self] note in
                 let event = NoiseAudioEvent.routeChange(
                     reason: note.userInfo?[AVAudioSessionRouteChangeReasonKey] as? UInt)
                 MainActor.assumeIsolated { if let event { self?.send(event) } }
-            },
+            }
         ]
+        if #available(iOS 27.0, *) {
+            observers += [
+                center.addObserver(forName: AVAudioSession.didBecomeInactiveNotification, object: session, queue: .main)
+                { [weak self] note in
+                    let context =
+                        note.userInfo?[AVAudioSession.deactivationContextKey] as? AVAudioSession.DeactivationContext
+                    let event = NoiseAudioEvent.deactivation(context?.source)
+                    MainActor.assumeIsolated { if let event { self?.send(event) } }
+                },
+                center.addObserver(
+                    forName: AVAudioSession.resumptionRecommendationNotification, object: session, queue: .main
+                ) { [weak self] note in
+                    let context =
+                        note.userInfo?[AVAudioSession.resumptionContextKey] as? AVAudioSession.ResumptionContext
+                    let event = NoiseAudioEvent.resumption(context?.recommendation)
+                    MainActor.assumeIsolated { self?.send(event) }
+                },
+            ]
+        } else {
+            observers.append(
+                center.addObserver(forName: AVAudioSession.interruptionNotification, object: session, queue: .main) {
+                    [weak self] note in
+                    let event = NoiseAudioEvent.interruption(
+                        type: note.userInfo?[AVAudioSessionInterruptionTypeKey] as? UInt,
+                        options: note.userInfo?[AVAudioSessionInterruptionOptionKey] as? UInt)
+                    MainActor.assumeIsolated { if let event { self?.send(event) } }
+                })
+        }
     }
 
     func observe(_ handler: @escaping (NoiseAudioEvent) -> Void) { handlers.append(handler) }

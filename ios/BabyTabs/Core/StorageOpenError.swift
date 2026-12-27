@@ -42,7 +42,8 @@ nonisolated struct StorageOpenError: Error, Equatable, Sendable {
         let ns = error as NSError
         var schemaError = false
         if let swiftData = error as? SwiftDataError {
-            schemaError = [.backwardMigration, .unknownSchema, .unknownDataStoreSchema].contains(swiftData)
+            schemaError = [.backwardMigration, .unknownSchema].contains(swiftData)
+            if #available(iOS 27.0, *), swiftData == .unknownDataStoreSchema { schemaError = true }
         }
         append(
             Entry(domain: ns.domain, code: ns.code, category: schemaError ? .migration : category(ns.domain, ns.code)),

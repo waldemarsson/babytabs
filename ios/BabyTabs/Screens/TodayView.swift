@@ -390,12 +390,18 @@ struct TodayView: View {
             }
             .lineLimit(1)
             Spacer(minLength: 8)
-            GlassEffectContainer(spacing: 8) {
-                HStack(spacing: 8) {
-                    headerLink(.charts, symbol: "chart.bar.xaxis", label: "Trends", id: "trendsButton")
-                    headerLink(.settings, symbol: "slider.horizontal.3", label: "Settings", id: "accountButton")
-                }
+            if #available(iOS 26.0, *) {
+                GlassEffectContainer(spacing: 8) { headerLinks }
+            } else {
+                headerLinks
             }
+        }
+    }
+
+    private var headerLinks: some View {
+        HStack(spacing: 8) {
+            headerLink(.charts, symbol: "chart.bar.xaxis", label: "Trends", id: "trendsButton")
+            headerLink(.settings, symbol: "slider.horizontal.3", label: "Settings", id: "accountButton")
         }
     }
 
@@ -466,7 +472,7 @@ struct TodayView: View {
         }
     }
 
-    /// A glass circle; a flat near-black one in Ultra-Dim.
+    /// A glass circle (translucent before iOS 26); a flat near-black one in Ultra-Dim.
     @ViewBuilder
     private func headerLink(_ destination: TodayDestination, symbol: String, label: LocalizedStringKey, id: String)
         -> some View
@@ -482,8 +488,13 @@ struct TodayView: View {
                     .foregroundStyle(palette.textSecondary)
                     .frame(width: 44, height: 44)
                     .background(palette.surface, in: .circle)
-            } else {
+            } else if #available(iOS 26.0, *) {
                 link.buttonStyle(.glass).buttonBorderShape(.circle).tint(palette.textPrimary)
+            } else {
+                link.buttonStyle(.plain)
+                    .foregroundStyle(palette.textPrimary)
+                    .frame(width: 44, height: 44)
+                    .background(.ultraThinMaterial, in: .circle)
             }
         }
         .accessibilityLabel(Text(label))

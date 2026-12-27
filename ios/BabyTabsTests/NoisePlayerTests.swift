@@ -287,7 +287,8 @@ final class NoisePlayerTests {
         #expect(player.isPlaying)
     }
 
-    @Test func parsesAudioSessionNotifications() {
+    @available(iOS 27.0, *)
+    @Test func parsesInterruptionNotifications() {
         typealias Event = NoiseAudioEvent
         #expect(Event.deactivation(.system) == .interruptionBegan)
         #expect(Event.deactivation(.app) == nil, "our own stop isn't an interruption")
@@ -295,6 +296,46 @@ final class NoisePlayerTests {
         #expect(Event.resumption(.shouldResume) == .interruptionEnded(shouldResume: true))
         #expect(Event.resumption(.shouldNotResume) == .interruptionEnded(shouldResume: false))
         #expect(Event.resumption(nil) == .interruptionEnded(shouldResume: false))
+    }
+
+    /// `AVAudioSession.interruptionNotification`, which iOS 18 to 26 send.
+    @Test func parsesInterruptionNotificationsBeforeIOS27() {
+        typealias Event = NoiseAudioEvent
+        let began = AVAudioSession.InterruptionType.began.rawValue
+        let ended = AVAudioSession.InterruptionType.ended.rawValue
+        let shouldResume = AVAudioSession.InterruptionOptions.shouldResume.rawValue
+        #expect(Event.interruption(type: began, options: nil) == .interruptionBegan)
+        #expect(Event.interruption(type: ended, options: shouldResume) == .interruptionEnded(shouldResume: true))
+        #expect(Event.interruption(type: ended, options: 0) == .interruptionEnded(shouldResume: false))
+        #expect(Event.interruption(type: ended, options: nil) == .interruptionEnded(shouldResume: false))
+        #expect(Event.interruption(type: ended, options: 1 << 7) == .interruptionEnded(shouldResume: false))
+        #expect(Event.interruption(type: nil, options: shouldResume) == nil)
+        #expect(Event.interruption(type: 99, options: shouldResume) == nil)
+    }
+
+    /// iOS 27 has its own notifications, so there the old one must not count a second time.
+    @Test func theSharedSessionHearsInterruptionsBeforeIOS27() {
+        let session = SharedAudioSession()
+        var events: [NoiseAudioEvent] = []
+        session.observe { events.append($0) }
+        let post = { (info: [AnyHashable: Any]) in
+            NotificationCenter.default.post(
+                name: AVAudioSession.interruptionNotification, object: AVAudioSession.sharedInstance(), userInfo: info)
+        }
+        post([AVAudioSessionInterruptionTypeKey: AVAudioSession.InterruptionType.began.rawValue])
+        post([
+            AVAudioSessionInterruptionTypeKey: AVAudioSession.InterruptionType.ended.rawValue,
+            AVAudioSessionInterruptionOptionKey: AVAudioSession.InterruptionOptions.shouldResume.rawValue,
+        ])
+        if #available(iOS 27.0, *) {
+            #expect(events.isEmpty)
+        } else {
+            #expect(events == [.interruptionBegan, .interruptionEnded(shouldResume: true)])
+        }
+    }
+
+    @Test func parsesRouteChangeNotifications() {
+        typealias Event = NoiseAudioEvent
         #expect(Event.routeChange(reason: AVAudioSession.RouteChangeReason.oldDeviceUnavailable.rawValue) == .routeLost)
         #expect(Event.routeChange(reason: AVAudioSession.RouteChangeReason.newDeviceAvailable.rawValue) == nil)
         #expect(Event.routeChange(reason: nil) == nil)

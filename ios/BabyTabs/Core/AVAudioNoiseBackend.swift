@@ -73,7 +73,11 @@ final class AVAudioNoiseBackend: NoiseAudioBackend {
         else { throw NoiseAudioError.noOutput }
         let node = Self.makeSourceNode(format: format, type: type, parameters: parameters)
         engine.attach(node)
-        try engine.connectNode(node, to: engine.mainMixerNode, format: format)
+        if #available(iOS 27.0, *) {
+            try engine.connectNode(node, to: engine.mainMixerNode, format: format)
+        } else {
+            engine.connect(node, to: engine.mainMixerNode, format: format)
+        }
         source = node
     }
 

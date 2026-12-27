@@ -38,9 +38,14 @@ struct StorageOpenErrorTests {
         #expect(failure.diagnosticCode == "\(error.domain) (\(error.code))")
     }
 
-    @Test(arguments: [SwiftDataError.backwardMigration, .unknownSchema, .unknownDataStoreSchema])
+    @Test(arguments: [SwiftDataError.backwardMigration, .unknownSchema])
     func swiftDataSchemaErrorsAreMigration(error: SwiftDataError) {
         #expect(StorageOpenError.classify(error).category == .migration)
+    }
+
+    @available(iOS 27.0, *)
+    @Test func unknownDataStoreSchemaIsMigration() {
+        #expect(StorageOpenError.classify(SwiftDataError.unknownDataStoreSchema).category == .migration)
     }
 
     @Test func genericWrapperDefersToAnUnderlyingCause() {

@@ -43,7 +43,8 @@ enum SleepWidgetActions {
 struct ToggleSleepWidgetIntent: AppIntent {
     static let title: LocalizedStringResource = "Toggle sleep"
     static let isDiscoverable = false
-    static let allowedExecutionTargets: IntentExecutionTargets = .main
+    @available(iOS 27.0, *)
+    static var allowedExecutionTargets: IntentExecutionTargets { .main }
 
     @Parameter(title: "Baby") var babyId: String
     @Parameter(title: "Sleep") var stopEventId: String?
