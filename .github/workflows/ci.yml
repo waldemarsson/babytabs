@@ -10,7 +10,7 @@ jobs:
   # and UI tests run only for the iOS changes that can affect them. ios_unit: anything under ios/
   # or .swift-format (or this workflow). ios_ui: only what the smoke UI tests can see (the app, its
   # Info.plist and project, BabyTabsCore's sources, the UI tests and their shared support, the test
-  # plans, the fixtures they import, CI scripts), so a unit-test-, screenshot-test- or schema-only
+  # plans, CI scripts), so a unit-test-, screenshot-test- or schema-only
   # PR skips them. Markdown counts for neither. Keep ios_ui in step with the paths in ios-full.yml.
   ios-changes:
     runs-on: ubuntu-latest
@@ -33,7 +33,7 @@ jobs:
           changed=$(git diff --no-renames --name-only "$BASE_SHA...$HEAD_SHA" -- . ':(exclude)*.md')
           gate() { grep -qE "$1" <<< "$changed" && echo true || echo false; }
           echo "ios_unit=$(gate '^(ios/|\.swift-format$|\.github/workflows/ci\.yml$)')" >> "$GITHUB_OUTPUT"
-          echo "ios_ui=$(gate '^(ios/(BabyTabs|BabyTabsUITests|UITestSupport|BabyTabsWidgets|LiveActivityShared|BabyTabs\.xcodeproj|BabyTabsTests/Fixtures|scripts)/|ios/Packages/BabyTabsCore/(Package\.swift$|Sources/)|ios/[^/]+\.xctestplan$|\.github/workflows/ci\.yml$)')" >> "$GITHUB_OUTPUT"
+          echo "ios_ui=$(gate '^(ios/(BabyTabs|BabyTabsUITests|UITestSupport|BabyTabsWidgets|LiveActivityShared|BabyTabs\.xcodeproj|scripts)/|ios/Packages/BabyTabsCore/(Package\.swift$|Sources/)|ios/[^/]+\.xctestplan$|\.github/workflows/ci\.yml$)')" >> "$GITHUB_OUTPUT"
 
   # The scripts CI itself depends on: the test runner wrapper and the sweep in rerun-macos-jobs.yml.
   scripts:

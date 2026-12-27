@@ -5,7 +5,7 @@ Group container and syncs across caregivers via CloudKit (`CKSyncEngine` + zone-
 There is no BabyTabs server.
 
 For CloudKit record schemas, one-time signing and capability setup, Xcode Cloud / TestFlight
-releases, the two-iPhone QA checklist, backup import, and troubleshooting, see
+releases, the two-iPhone QA checklist, and troubleshooting, see
 [`docs/cloudkit-setup.md`](./cloudkit-setup.md).
 
 ## 1. Targets and module layout
@@ -13,10 +13,10 @@ releases, the two-iPhone QA checklist, backup import, and troubleshooting, see
 | Target / package | Location | Responsibility |
 |---|---|---|
 | `BabyTabs` | `ios/BabyTabs/` | SwiftUI app (`com.narvallabs.babytabs`): screens, `LocalStore`, CloudKit sync/sharing, reminders, sound player, baby monitor (§ 4), Live Activity controller, String Catalog (`Localizable.xcstrings`), and themes (`Theme/`, including Ultra-Dim Night Mode `\.palette`). |
-| `BabyTabsCore` | `ios/Packages/BabyTabsCore/` | Foundation-only Swift package (plus CryptoKit for `MonitorKey`) with no Simulator dependency (`swift test` on macOS): domain value types, validation and edit rules, `AppTimeZone`, `BabyDays` (§ 3), `LeapSchedule`, `DevelopmentNotes`, `DailyDurationChartScale`, `WeightChartScale`, `SleepPatternStats`, `BreastfeedingStats`, `BreastfeedSegments`, `BreastRecommendation`, `NightSleepRule`, `SleepPredictionEngine`, `ReminderPlanner`, `NoiseGenerator`, the baby monitor rules (`MonitorSoundTrigger`, `MonitorSensitivity`, `MonitorMessage`, `MonitorMessageError`, `MonitorStationStatus`, `MonitorBattery`, `MonitorSession`, `MonitorBatteryWarning`, `MonitorKey`, `MonitorAudioOutbox`, `MonitorAlarmTone`), `BackupDocument`, and `TodayViewModel`. |
+| `BabyTabsCore` | `ios/Packages/BabyTabsCore/` | Foundation-only Swift package (plus CryptoKit for `MonitorKey`) with no Simulator dependency (`swift test` on macOS): domain value types, validation and edit rules, `AppTimeZone`, `BabyDays` (§ 3), `LeapSchedule`, `DevelopmentNotes`, `DailyDurationChartScale`, `WeightChartScale`, `SleepPatternStats`, `BreastfeedingStats`, `BreastfeedSegments`, `BreastRecommendation`, `NightSleepRule`, `SleepPredictionEngine`, `ReminderPlanner`, `NoiseGenerator`, the baby monitor rules (`MonitorSoundTrigger`, `MonitorSensitivity`, `MonitorMessage`, `MonitorMessageError`, `MonitorStationStatus`, `MonitorBattery`, `MonitorSession`, `MonitorBatteryWarning`, `MonitorKey`, `MonitorAudioOutbox`, `MonitorAlarmTone`), and `TodayViewModel`. |
 | `BabyTabsWidgets` | `ios/BabyTabsWidgets/` | Widget extension (`com.narvallabs.babytabs.widgets`): sleep Live Activity, Dynamic Island, and Watch Smart Stack UI. Needs iOS 27 (the app: iOS 18), because the widget's button must run in the app (`allowedExecutionTargets`); before that the app starts no Live Activities. |
 | `LiveActivityShared` | `ios/LiveActivityShared/` | Shared between the app and widget extension: `AppGroup`, `SleepActivityAttributes`, and `StopSleepLiveActivityIntent`. |
-| `BabyTabsTests` | `ios/BabyTabsTests/` | Unit tests needing the app host (SwiftData, `LocalStore`, CloudKit mapper/conflict/sync/sharing, String Catalog formatters, theme tokens, `StorePerformanceTests`, backup import). |
+| `BabyTabsTests` | `ios/BabyTabsTests/` | Unit tests needing the app host (SwiftData, `LocalStore`, CloudKit mapper/conflict/sync/sharing, String Catalog formatters, theme tokens, `StorePerformanceTests`). |
 | `BabyTabsUITests` | `ios/BabyTabsUITests/` | UI smoke (`BabyTabsCI` plan) and UI journeys (`BabyTabsFull` plan), offline via `-babytabs-disable-sync`. |
 | `BabyTabsScreenshotTests` | `ios/BabyTabsScreenshotTests/` | Separate screenshot capture target (`BabyTabsScreenshots` plan), not run in CI. |
 | `UITestSupport` | `ios/UITestSupport/` | Shared launch arguments, pinned clock, and synthetic seed helpers for UI and screenshot tests. |
@@ -46,9 +46,6 @@ releases, the two-iPhone QA checklist, backup import, and troubleshooting, see
   `CloudSyncManager`, with deterministic conflict resolution (`CloudConflictResolver`). The app works
   fully offline when iCloud is unavailable. Details, record names, and troubleshooting live in
   [`docs/cloudkit-setup.md`](./cloudkit-setup.md).
-- **Backup import.** `BackupImporter` decodes `schemaVersion: 1` JSON backups (`BackupDocument`)
-  and imports records idempotently using their UUIDs (or day / leap number for vitamin D and leap
-  marks).
 
 ## 3. Domain invariants
 

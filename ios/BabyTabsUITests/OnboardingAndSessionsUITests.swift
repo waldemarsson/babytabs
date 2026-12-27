@@ -26,10 +26,8 @@ final class OnboardingAndSessionsUITests: LocalUITestCase {
         XCTAssertTrue(startNew.waitForExistence(timeout: 10), "R1: Back didn't return to the choice")
         startNew.tap()
 
-        // Add Baby offers a backup import.
         let babyNameField = app.textFields["babyNameField"]
         XCTAssertTrue(babyNameField.waitForExistence(timeout: 15), "R1: no add baby screen")
-        XCTAssertTrue(app.buttons["importBackupButton"].exists, "R1: no import on Add Baby")
         let addBaby = app.buttons["addBabyButton"]
         XCTAssertEqual(addBaby.label, "Add baby", "R1: the button names a baby before one is typed")
         type("Freja\n", into: babyNameField)

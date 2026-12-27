@@ -201,25 +201,6 @@ Xcode on both.
 6. Try **Loud sounds**, **Normal** and **Small sounds** in the real room, and note which fits.
 7. Note battery use on both iPhones for the quiet night and for one hour of **Listen now**.
 
-## Importing a JSON backup
-
-The app still supports importing an archived `schemaVersion: 1` JSON backup (babies, preferences,
-sleeps, feeds, diapers, vitamin D, weights, and leap marks) via **Import a backup**:
-
-- **Fresh install:** enter your name, choose *Start a new household*, then tap *I have a backup to import*
-  under *Add baby*.
-- **Already set up:** Settings → *Import a backup*.
-
-Pick the JSON from Files or iCloud Drive; the preview lists the babies, every count, and the date
-range before writing anything. Importing again is safe: records keep their UUIDs and anything
-already on the phone is skipped, never duplicated or overwritten (a vitamin D dose or leap mark
-already logged for the same day or leap counts as present). A file in another format, or with a
-bad value, is rejected before anything is written. Imported records upload to iCloud in the
-background like anything logged on the phone.
-
-Keep real backup exports outside the repository: `*.db`, `*.sqlite*`, and `babytabs-export*.json`
-are gitignored.
-
 ## Troubleshooting
 
 - **Nothing syncs in TestFlight but Debug works:** the Production schema wasn't deployed (step 4).

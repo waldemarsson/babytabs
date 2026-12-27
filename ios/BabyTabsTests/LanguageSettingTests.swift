@@ -73,14 +73,6 @@ struct StringCatalogTests {
     @Test(arguments: [
         ("en", "Try again", "Try again"),
         ("sv", "Try again", "Försök igen"),
-        (
-            "en", "Import a BabyTabs backup (JSON). Anything already here is kept.",
-            "Import a BabyTabs backup (JSON). Anything already here is kept."
-        ),
-        (
-            "sv", "Import a BabyTabs backup (JSON). Anything already here is kept.",
-            "Importera en BabyTabs-säkerhetskopia (JSON). Det som redan finns här behålls."
-        ),
         ("sv", "Something went wrong", "Något gick fel"),
         ("sv", "Language", "Språk"),
         // SWF-182 Add your baby and the baby's page

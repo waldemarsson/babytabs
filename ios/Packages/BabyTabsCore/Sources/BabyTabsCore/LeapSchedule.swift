@@ -68,7 +68,7 @@ public enum LeapSchedule {
     /// as a warning before it starts rather than an explanation after.
     public static let upcomingLookaheadDays = 14
 
-    /// The leap numbers a mark or a backup may name.
+    /// The leap numbers a mark may name.
     public static let minLeapNumber = 1
     public static let maxLeapNumber = 10
 

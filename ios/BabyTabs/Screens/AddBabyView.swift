@@ -15,7 +15,6 @@ struct AddBabyView: View {
     @State private var dueDate: String?
     @State private var saving = false
     @State private var error: FlowError?
-    @State private var importResult: ImportBackupResult?
     @Environment(\.palette) private var palette
 
     var body: some View {
@@ -44,9 +43,6 @@ struct AddBabyView: View {
                     .buttonStyle(PrimaryButtonStyle())
                     .disabled(newBaby == nil)
                     .accessibilityIdentifier("addBabyButton")
-                    // Moving from the NAS server: bring the babies and their history instead.
-                    ImportBackupButton(session: session, title: "I have a backup to import", result: $importResult)
-                        .frame(maxWidth: .infinity)
                     if let joinInstead {
                         Button("Join a household instead", action: joinInstead)
                             .tint(palette.sage)
