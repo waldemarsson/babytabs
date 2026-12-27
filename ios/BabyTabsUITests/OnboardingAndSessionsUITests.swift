@@ -15,10 +15,9 @@ final class OnboardingAndSessionsUITests: LocalUITestCase {
         type("Alex", into: nameField)
         app.buttons["continueButton"].tap()
 
-        // The auto-created household skips straight to Add Baby, which offers a backup import.
+        // The auto-created household skips straight to Add Baby.
         let babyNameField = app.textFields["babyNameField"]
         XCTAssertTrue(babyNameField.waitForExistence(timeout: 15), "R1: no add baby screen")
-        XCTAssertTrue(app.buttons["importBackupButton"].exists, "R1: no import on Add Baby")
         let addBaby = app.buttons["addBabyButton"]
         XCTAssertEqual(addBaby.label, "Add baby", "R1: the button names a baby before one is typed")
         type("Freja\n", into: babyNameField)

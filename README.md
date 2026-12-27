@@ -9,7 +9,7 @@ Everything lives on-device in SwiftData and syncs between caregivers through Clo
 
 See [`docs/architecture.md`](./docs/architecture.md) for the module layout and domain invariants,
 and [`docs/cloudkit-setup.md`](./docs/cloudkit-setup.md) for CloudKit schema deployment, signing,
-Xcode Cloud / TestFlight setup, and backup import.
+and Xcode Cloud / TestFlight setup.
 
 ## Repo layout
 
@@ -94,7 +94,7 @@ CI tests in two tiers:
   `BabyTabsCore` tests, then `BabyTabsCI` (unit tests and a UI smoke of at most 3 tests and 4 app
   launches), or `BabyTabsUnit` when the diff can't affect the UI. A PR without iOS changes, or that
   only changes Markdown, starts no macOS job.
-- **`main`** (`.github/workflows/ios-full.yml`): the 8 UI journeys (`BabyTabsFull`), on every push that
+- **`main`** (`.github/workflows/ios-full.yml`): the UI journeys (`BabyTabsFull`), on every push that
   can affect the UI. Run them on any branch with `gh workflow run ios-full.yml --ref <branch>`.
 
 GitHub sometimes has no macOS runner and cancels the job after about 15 minutes.
@@ -105,7 +105,7 @@ after that. `gh workflow run rerun-macos-jobs.yml` starts it by hand. The rules 
 [`docs/architecture.md`](./docs/architecture.md#5-ci-and-release).
 
 iCloud sync and caregiver sharing (CloudKit), one-time signing and schema deployment, Xcode Cloud
-TestFlight releases, the two-iPhone QA checklist, and JSON backup import are documented in
+TestFlight releases, and the two-iPhone QA checklist are documented in
 [`docs/cloudkit-setup.md`](./docs/cloudkit-setup.md).
 
 ## Sleep prediction backtest
@@ -119,7 +119,7 @@ only (`UserDefaults`, never synced), so two caregivers' phones can plan differen
 sheet, and the nap/bedtime reminders all use it.
 
 To measure prediction accuracy on real history without committing it, point the opt-in backtest at a
-local backup (JSON export or a read-only SQLite copy) and run only that suite; it prints
+local copy (an archived JSON export or a read-only SQLite copy) and run only that suite; it prints
 walk-forward nap-start error per baby next to two simple baselines:
 
 ```bash
