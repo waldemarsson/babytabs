@@ -5,6 +5,22 @@ import SwiftData
 
 @testable import BabyTabs
 
+extension CKRecord {
+    /// A copy with the `modificationDate` only iCloud can set, written the way it is archived.
+    func modified(at date: Date) -> CKRecord {
+        let archiver = NSKeyedArchiver(requiringSecureCoding: true)
+        encodeSystemFields(with: archiver)
+        archiver.encode(date as NSDate, forKey: "RecordMtime")
+        archiver.finishEncoding()
+        let unarchiver = try! NSKeyedUnarchiver(forReadingFrom: archiver.encodedData)
+        unarchiver.requiresSecureCoding = true
+        let copy = CKRecord(coder: unarchiver)!
+        unarchiver.finishDecoding()
+        for key in allKeys() { copy[key] = self[key] }
+        return copy
+    }
+}
+
 /// A minimal CloudKit server: zones with an owner and participants, per-record versions standing in
 /// for change tags (a save based on an older version gets `serverRecordChanged`), and per-peer change
 /// feeds. It returns copies, like the network would.
@@ -36,6 +52,7 @@ final class InMemoryCloud {
 
     func recordCount(zone: String) -> Int { zones[zone]?.records.count ?? 0 }
     func value(_ key: String, record name: String, zone: String) -> Any? { zones[zone]?.records[name]?.record[key] }
+    func record(_ name: String, zone: String) -> CKRecord? { zones[zone]?.records[name]?.record.copy() as? CKRecord }
     func hasZone(_ name: String) -> Bool { zones[name] != nil }
     func participants(zone: String) -> Set<String> { zones[zone]?.participants ?? [] }
 
@@ -100,9 +117,11 @@ final class InMemoryCloud {
         }
         seq += 1
         let version = (zone.records[name]?.version ?? 0) + 1
-        zones[zoneName]?.records[name] = (record.copy() as! CKRecord, version, seq)
+        // The server's own clock, whatever the devices' say.
+        let saved = record.modified(at: Date(timeIntervalSinceReferenceDate: 800_000_000 + Double(seq)))
+        zones[zoneName]?.records[name] = (saved, version, seq)
         seen[device, default: [:]][name] = version
-        return .success(record.copy() as! CKRecord)
+        return .success(saved.copy() as! CKRecord)
     }
 
     func changes(for peer: String, device: String, scope: CloudScope) -> (

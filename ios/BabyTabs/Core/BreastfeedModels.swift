@@ -125,11 +125,11 @@ final class BreastfeedModel {
         }
     }
 
-    /// Re-reads Today (on open and back from the background): the session may have been paused or
-    /// finished on another device. A saved confirmation stays.
+    /// Re-reads Today (on open, back from the background and after a sync): the session may have been
+    /// switched, paused or finished on another device. A saved confirmation stays.
     func reload() async {
-        if case .saved = phase { return }
         await store.refresh()
+        if case .saved = phase { return }
         phase = store.activeBreastSession.map(Phase.running) ?? .gone
     }
 
