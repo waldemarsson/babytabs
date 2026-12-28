@@ -79,11 +79,12 @@ struct BreastfeedView: View {
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.dismiss) private var dismiss
 
-    init(store: TodayStore, format: TodayFormat, logBottle: (() -> Void)?) {
+    /// A test passes its own `model` to read what the drawer shows.
+    init(store: TodayStore, format: TodayFormat, logBottle: (() -> Void)?, model: BreastfeedModel? = nil) {
         self.store = store
         self.format = format
         self.logBottle = logBottle
-        _model = State(initialValue: BreastfeedModel(store: store))
+        _model = State(initialValue: model ?? BreastfeedModel(store: store))
     }
 
     private var tint: Color { palette.tint(.breastfeed) }
@@ -126,6 +127,8 @@ struct BreastfeedView: View {
                 Task { await model.reload() }
             }
         }
+        // Another caregiver's changes arrived, or iCloud caught up.
+        .onChange(of: store.session.syncGeneration) { Task { await model.reload() } }
     }
 
     /// The open segment's start while a side feeds; nil while paused or not running.

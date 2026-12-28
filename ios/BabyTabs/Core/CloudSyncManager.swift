@@ -560,14 +560,17 @@ final class CloudSyncManager: CloudSyncTransportDelegate {
         done()
     }
 
-    /// Applies the server copy; if this device also changed the record, applies the deterministic
-    /// merge instead and pushes it when it differs from the server.
+    /// Applies the server copy, unless it is older than the one this device last got; if this device also
+    /// changed the record, applies the deterministic merge instead and pushes it when it differs from the server.
     private func reconcile(
         server: CKRecord, scope: CloudScope, localPending: Bool, events: CloudRecordMapper.EventLookup?
     ) {
         // The zone's delete is on its way; the other caregiver's change must not bring the household back.
         if scope == .private, isDeletedHousehold(server.recordID) { return }
-        guard localPending, let local = recordToSave(server.recordID, events: events) else {
+        let local = recordToSave(server.recordID, events: events)
+        guard localPending, let local else {
+            // iCloud's own dates: `updatedAt` comes from each phone's clock (SWF-208).
+            if let known = local?.modificationDate, let fetched = server.modificationDate, fetched < known { return }
             apply(server, scope: scope, events: events)
             return
         }

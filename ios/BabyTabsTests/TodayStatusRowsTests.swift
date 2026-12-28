@@ -275,6 +275,53 @@ private let busyDay = model {
         #expect(rows(feed, format: sv, active: paused)[0].text == "Amning, vänster 10 min hittills")
     }
 
+    // SWF-208: just after a switch the new side rounds to 0 min, but the row still names it.
+    @Test(arguments: [
+        (BreastSide.left, "left 0 min, right 13 min", "vänster 0 min, höger 13 min"),
+        (.right, "left 13 min, right 0 min", "vänster 13 min, höger 0 min"),
+    ])
+    func aRunningBreastfeedNamesBothSidesFromTheSwitch(side: BreastSide, english: String, swedish: String) {
+        let (left, right) = side == .left ? (0, 13) : (13, 0)
+        let feed = [
+            running(
+                "f", "2026-07-31T11:46:50Z",
+                .breastfeed(durationMinutes: 13, leftMinutes: left, rightMinutes: right))
+        ]
+        let open = ActiveBreastfeed(
+            eventId: "f", currentSide: side, currentSideStartedAt: now.addingTimeInterval(-10), isPaused: false,
+            leftMinutes: left, rightMinutes: right)
+        let paused = ActiveBreastfeed(
+            eventId: "f", currentSide: side, isPaused: true, leftMinutes: left, rightMinutes: right)
+        for active in [open, paused] {
+            #expect(rows(feed, active: active)[0].text == "Breast, 13 min so far")
+            #expect(rows(feed, active: active)[0].subline == english)
+            #expect(rows(feed, format: sv, active: active)[0].text == "Amning, 13 min hittills")
+            #expect(rows(feed, format: sv, active: active)[0].subline == swedish)
+        }
+    }
+
+    @Test func aBreastfeedOnOneSideNamesOnlyThatSide() {
+        let feed = [
+            running("f", "2026-07-31T11:50:00Z", .breastfeed(durationMinutes: 0, leftMinutes: 0, rightMinutes: 0))
+        ]
+        func left(since start: Date) -> ActiveBreastfeed {
+            ActiveBreastfeed(eventId: "f", currentSide: .left, currentSideStartedAt: start, isPaused: false)
+        }
+        let tenMinutes = rows(feed, active: left(since: now.addingTimeInterval(-600)))[0]
+        #expect(tenMinutes.text == "Breast, left 10 min so far")
+        #expect(tenMinutes.subline == nil)
+        let justStarted = rows(feed, active: left(since: now.addingTimeInterval(-10)))[0]
+        #expect(justStarted.text == "Breast, 0 min so far")
+        #expect(justStarted.subline == nil)
+        // Finished: a side that rounds to 0 min stays left out, also while another feed runs.
+        let finished = event(
+            "done", "2026-07-31T09:30:00Z", .breastfeed(durationMinutes: 13, leftMinutes: 0, rightMinutes: 13),
+            endedAt: "2026-07-31T09:43:00Z")
+        let done = rows([finished], active: left(since: now))[0]
+        #expect(done.text == "Breast, right 13 min")
+        #expect(done.subline == "until 11:43")
+    }
+
     /// AC16.
     @Test func groupsSayWhatTheyHoldAndInHowManyParts() {
         let nights = [

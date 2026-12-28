@@ -188,9 +188,12 @@ nonisolated struct TodayFormat: Sendable {
 
     /// The sides that were fed on, "left 10 min, right 8 min"; nil before either has a minute.
     private func breastSides(left: Int, right: Int) -> String? {
-        let sides = [(BreastSide.left, left), (.right, right)].filter { $0.1 > 0 }
-            .map { "\(sideLabel($0.0).lowercased()) \(duration(Double($0.1) * 60))" }
+        let sides = [(BreastSide.left, left), (.right, right)].filter { $0.1 > 0 }.map(sideMinutes)
         return sides.isEmpty ? nil : sides.joined(separator: ", ")
+    }
+
+    private func sideMinutes(_ side: BreastSide, _ minutes: Int) -> String {
+        "\(sideLabel(side).lowercased()) \(duration(Double(minutes) * 60))"
     }
 
     private func named(_ name: String, _ detail: String) -> String { "\(name), \(detail)" }
@@ -442,9 +445,11 @@ nonisolated struct TodayFormat: Sendable {
             let running = hasLength && event.endedAt == nil
             // A sleep that ran on past midnight has all of its part of the day.
             let growing = running && (event.detail.kind == .breastfeed || model.day.date == today)
-            let text = timelineText(event.detail, isNight: night)
+            let active = model.activeBreastfeed
+            let sides = bothSides(event.detail, current: active?.eventId == event.id ? active?.currentSide : nil)
+            let text = timelineText(event.detail, isNight: night, sidesBelow: sides != nil)
             let sublines = [
-                bothSides(event.detail),
+                sides,
                 timelineSubline(
                     at: event.at, endedAt: hasLength ? event.endedAt : nil, running: running, day: model.day,
                     today: today),
@@ -475,11 +480,11 @@ nonisolated struct TodayFormat: Sendable {
     }
 
     /// What happened: "Night sleep, 11h", "Breast, right 12 min", "Diaper, pee and poop, large".
-    private func timelineText(_ detail: EventDetail, isNight: Bool) -> String {
+    /// `sidesBelow`: the second line has the sides, so a breastfeed says only its total.
+    private func timelineText(_ detail: EventDetail, isNight: Bool, sidesBelow: Bool) -> String {
         switch detail {
         case .sleep(let minutes): named(isNight ? t("Night sleep") : t("Nap"), duration(Double(minutes) * 60))
-        case .breastfeed(let minutes, let left, let right) where left > 0 && right > 0:
-            // The sides are on the second line.
+        case .breastfeed(let minutes, _, _) where sidesBelow:
             named(t("Breast"), duration(Double(minutes) * 60))
         case .bottle, .breastfeed: feedDescription(detail)
         case .diaper(let type, let size): named(t("Diaper"), diaperDescription(type, size: size).lowercased())
@@ -487,9 +492,13 @@ nonisolated struct TodayFormat: Sendable {
         }
     }
 
-    private func bothSides(_ detail: EventDetail) -> String? {
-        guard case .breastfeed(_, let left, let right) = detail, left > 0, right > 0 else { return nil }
-        return breastSides(left: left, right: right)
+    /// "left 10 min, right 8 min" once both sides were fed on. `current` is a running feed's side, which counts
+    /// from the switch, while it still rounds to 0 min.
+    private func bothSides(_ detail: EventDetail, current: BreastSide?) -> String? {
+        guard case .breastfeed(_, let left, let right) = detail, left > 0 || current == .left,
+            right > 0 || current == .right
+        else { return nil }
+        return [sideMinutes(.left, left), sideMinutes(.right, right)].joined(separator: ", ")
     }
 
     /// A sleep's part of `day`, and a running sleep or breastfeed as of `now`; the rest as read.
