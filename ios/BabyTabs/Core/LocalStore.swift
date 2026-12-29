@@ -121,7 +121,7 @@ final class LocalStore {
         let latestBreast = try latestEvent(babyId: babyId, types: [.breast])
         let latestFeed =
             if let latestBreast, latestBreast.endTime == nil { latestBreast } else {
-                try latestEvent(babyId: babyId, types: [.bottle, .breast])
+                try lastEndedFeed(babyId: babyId)
             }
         let latestDiaper = try latestEvent(babyId: babyId, types: [.diaper])
 
@@ -350,6 +350,19 @@ final class LocalStore {
         var descriptor = FetchDescriptor<StoredEvent>(
             predicate: #Predicate { $0.babyId == babyId && $0.deletedAt == nil && types.contains($0.type) },
             sortBy: [SortDescriptor(\.startTime, order: .reverse)]
+        )
+        descriptor.fetchLimit = 1
+        return try context.fetch(descriptor).first
+    }
+
+    /// The live feed that ended last: a breastfeed can end after a bottle that started later.
+    private func lastEndedFeed(babyId: UUID) throws -> StoredEvent? {
+        let types = [LocalEventType.bottle, .breast].map(\.rawValue)
+        var descriptor = FetchDescriptor<StoredEvent>(
+            predicate: #Predicate {
+                $0.babyId == babyId && $0.deletedAt == nil && types.contains($0.type) && $0.endTime != nil
+            },
+            sortBy: [SortDescriptor(\.endTime, order: .reverse), SortDescriptor(\.startTime, order: .reverse)]
         )
         descriptor.fetchLimit = 1
         return try context.fetch(descriptor).first
