@@ -1809,6 +1809,22 @@
         }
       }
     },
+    "At least one stays on": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "At least one stays on"
+          }
+        },
+        "sv": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Minst en måste vara på"
+          }
+        }
+      }
+    },
     "At night": {
       "localizations": {
         "en": {
@@ -3469,6 +3485,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "Mat"
+          }
+        }
+      }
+    },
+    "Feed (Settings)": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Feed"
+          }
+        },
+        "sv": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Matning"
           }
         }
       }
@@ -7041,6 +7073,22 @@
         }
       }
     },
+    "Solids logged": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Solids logged"
+          }
+        },
+        "sv": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mat loggad"
+          }
+        }
+      }
+    },
     "Solids, large": {
       "localizations": {
         "en": {
@@ -7069,6 +7117,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "Mat, liten"
+          }
+        }
+      }
+    },
+    "Solids, tap to save": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Solids, tap to save"
+          }
+        },
+        "sv": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mat, tryck för att spara"
           }
         }
       }
@@ -8093,6 +8157,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "Den här iPhonen lyssnar i %@s rum"
+          }
+        }
+      }
+    },
+    "This iPhone only": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This iPhone only"
+          }
+        },
+        "sv": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bara den här iPhonen"
           }
         }
       }

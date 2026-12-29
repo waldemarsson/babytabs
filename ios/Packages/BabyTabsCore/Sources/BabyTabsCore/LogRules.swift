@@ -52,6 +52,29 @@ public enum BottleRules {
     }
 }
 
+/// What the Feed sheet can log.
+public enum FeedType: String, CaseIterable, Sendable {
+    case breast, bottle, solids
+}
+
+/// Which feed types an iPhone shows in the Feed sheet. Only the sheet follows it: what is logged stays.
+public enum FeedTypeRules {
+    /// At least one type stays on, so the Feed sheet is never empty.
+    public static func canTurnOff(_ type: FeedType, shown: Set<FeedType>) -> Bool {
+        !shown.subtracting([type]).isEmpty
+    }
+
+    /// The Feed sheet's groups, top to bottom. While a breastfeed runs its drawer offers only a bottle.
+    public static func groups(shown: Set<FeedType>, breastfeedRuns: Bool) -> [FeedType] {
+        FeedType.allCases.filter { shown.contains($0) && (!breastfeedRuns || $0 == .bottle) }
+    }
+
+    /// Time and Note belong to what a tap saves; a breastfeed alone has neither.
+    public static func showsTimeAndNote(_ groups: [FeedType]) -> Bool {
+        groups.contains { $0 != .breast }
+    }
+}
+
 /// A bottle, diaper or solids feed happens at one instant, from the birth date to now.
 public enum InstantRules {
     /// What the time picker offers. `time` (an edited event's own) widens it: an imported event from

@@ -62,6 +62,26 @@ final class QuickLoggingUITests: LocalUITestCase {
         waitForExpectations(timeout: 10)
         deleteNewest(app, leaving: 1)
 
+        // Solids: a note, then one tap on the size saves both (SWF-220).
+        app.buttons["quickAction-feed"].tap()
+        let large = app.buttons["solids-large"]
+        XCTAssertTrue(large.waitForExistence(timeout: 10), "SWF-220: no solids in the feed sheet")
+        type("Banana", into: app.textFields["noteField"])
+        large.tap()
+        expectation(for: NSPredicate(format: "count == 2"), evaluatedWith: rows)
+        expectation(for: NSPredicate(format: "label CONTAINS %@", "Solids, large"), evaluatedWith: rows.firstMatch)
+        waitForExpectations(timeout: 10)
+        XCTAssertTrue(rows.firstMatch.label.contains("Banana"), "SWF-220: no note: \(rows.firstMatch.label)")
+        rows.firstMatch.tap()
+        let taste = app.buttons["solids-taste"]
+        XCTAssertTrue(taste.waitForExistence(timeout: 10), "SWF-220: no sizes in the edit sheet")
+        XCTAssertTrue(app.buttons["solids-large"].isSelected, "SWF-220: the logged size isn't selected")
+        taste.tap()
+        save.tap()
+        expectation(for: NSPredicate(format: "label CONTAINS %@", "Solids, taste"), evaluatedWith: rows.firstMatch)
+        waitForExpectations(timeout: 10)
+        deleteNewest(app, leaving: 1)
+
         // A diaper option logs at once and closes the sheet.
         app.buttons["quickAction-diaper"].tap()
         let peeSmall = app.buttons["diaper-pee-small"]

@@ -1092,7 +1092,7 @@ nonisolated struct TodayFormat: Sendable {
             meta: isNight ? t("Night sleep") : t("Nap"))
     }
 
-    /// The Time row of the bottle and diaper sheets: "Now, 12:00", or the `picked` time as "11:00",
+    /// The Time row of the Feed and Diaper sheets: "Now, 12:00", or the `picked` time as "11:00",
     /// with its day when that isn't today.
     func logTime(_ picked: Date?, now: Date) -> String {
         picked.map { pickedTime($0, now: now) } ?? t("Now, \(Self.clockTime(now))")
@@ -1110,8 +1110,15 @@ nonisolated struct TodayFormat: Sendable {
         return "\(t("\(amountMl) ml")) · \(pickedTime(at, now: now))"
     }
 
+    func savedSolids(_ size: SolidsSize, at: Date? = nil, now: Date) -> String {
+        savedInstant(solidsSize(size), at: at, now: now)
+    }
+
     func savedDiaper(_ option: DiaperOption, at: Date? = nil, now: Date) -> String {
-        let name = diaperType(option.type, size: option.size)
+        savedInstant(diaperType(option.type, size: option.size), at: at, now: now)
+    }
+
+    private func savedInstant(_ name: String, at: Date?, now: Date) -> String {
         guard let at else { return t("\(name) · just now") }
         return "\(name) · \(pickedTime(at, now: now))"
     }

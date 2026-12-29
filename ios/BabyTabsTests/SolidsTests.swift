@@ -2,6 +2,7 @@ import BabyTabsCore
 import CloudKit
 import Foundation
 import SwiftData
+import SwiftUI
 import Testing
 
 @testable import BabyTabs
@@ -183,6 +184,125 @@ struct SolidsTests {
         try env.store.logSolids(babyId: baby.id, size: .small)
         let feeding = try feedRow(try await today(env).model, en)
         #expect(feeding.title == "Feeding now" && feeding.icon == .breastfeed && feeding.running)
+    }
+
+    // MARK: Feed sheet
+
+    /// AC1–AC3: one tap saves with the picked time and the trimmed note, once.
+    @Test func aTapSavesSolidsWithTimeAndNote() async throws {
+        let env = try LocalTestEnv(now: { now })
+        try env.seedBaby()
+        let (today, _) = try await today(env)
+        let model = LogFeedModel(store: today)
+        model.note = "  Banana  "
+        let picked = now.addingTimeInterval(-1800)
+        async let first: Void = model.log(.solids(.large), at: picked)
+        async let second: Void = model.log(.solids(.small), at: picked)
+        _ = await (first, second)
+        #expect(model.saved == .solids(.large) && model.error == nil)
+        #expect(today.dayEvents.count == 1)
+        let event = try #require(today.dayEvents.first)
+        #expect(event.detail == .solids(size: .large) && event.startTime == picked && event.notes == "Banana")
+        #expect(en.savedSolids(.large, now: now) == "Large · just now")
+        #expect(sv.savedSolids(.taste, at: picked, now: now) == "Smakportion · 11:30")
+    }
+
+    @Test func aFutureTimeIsRefusedWithItsReason() async throws {
+        let env = try LocalTestEnv(now: { now })
+        try env.seedBaby()
+        let (today, _) = try await today(env)
+        let model = LogFeedModel(store: today)
+        await model.log(.solids(.small), at: now.addingTimeInterval(3600))
+        #expect(model.error == .timeInFuture && model.saved == nil && today.dayEvents.isEmpty)
+        await model.log(.solids(.small), at: now.addingTimeInterval(-400 * 86_400))
+        #expect(model.error == .timeBeforeBirth && !model.isBusy)
+    }
+
+    /// AC3: the note goes with a bottle and a started breastfeed too, and stays through Finish; blank is none.
+    @Test(arguments: [("  Warm ", "Warm"), (" \n ", nil)] as [(String, String?)])
+    func theNoteGoesWithABottleAndABreastfeed(typed: String, saved: String?) async throws {
+        let env = try LocalTestEnv(now: { now })
+        try env.seedBaby()
+        let (today, _) = try await today(env)
+        let bottle = LogFeedModel(store: today)
+        bottle.note = typed
+        await bottle.log(.bottle(90), at: nil)
+        #expect(today.dayEvents.map(\.notes) == [saved])
+
+        let breast = LogFeedModel(store: today)
+        breast.note = typed
+        await breast.start(.left)
+        #expect(breast.opensRunning)
+        let feed = BreastfeedModel(store: today)
+        await feed.load()
+        await feed.finish()
+        #expect(today.dayEvents.count == 2 && today.dayEvents.allSatisfy { $0.notes == saved })
+    }
+
+    // MARK: Types on this iPhone
+
+    /// AC8, AC11.
+    @Test func everyTypeIsOnUntilTurnedOffAndTheLastOneStays() throws {
+        let env = try LocalTestEnv()
+        let profile = env.profile
+        #expect(profile.shownFeedTypes == Set(FeedType.allCases))
+        profile.setShowsFeedType(.bottle, false)
+        #expect(LocalProfileStore(defaults: env.defaults).shownFeedTypes == [.breast, .solids])
+        profile.setShowsFeedType(.breast, false)
+        profile.setShowsFeedType(.solids, false)
+        #expect(profile.shownFeedTypes == [.solids])
+        #expect(LocalProfileStore(defaults: env.defaults).shownFeedTypes == [.solids])
+        profile.setShowsFeedType(.bottle, true)
+        #expect(LocalProfileStore(defaults: env.defaults).shownFeedTypes == [.bottle, .solids])
+    }
+
+    @Test func turningFeedOffAndOnKeepsTheTypes() throws {
+        let env = try LocalTestEnv()
+        try env.seedBaby()
+        env.profile.setShowsFeedType(.bottle, false)
+        for tracked in [false, true] {
+            var preferences = HouseholdPreferences.default
+            preferences.trackFeed = tracked
+            try env.store.updatePreferences(preferences)
+        }
+        #expect(env.profile.shownFeedTypes == [.breast, .solids])
+    }
+
+    /// AC10: Today is the same whatever this iPhone shows in the Feed sheet.
+    @Test func hiddenTypesStayOnTodayInTheTotalsAndEditable() async throws {
+        let env = try LocalTestEnv(now: { now })
+        let baby = try env.seedBaby()
+        try env.store.logBottle(babyId: baby.id, amountMl: 90)
+        try env.store.logSolids(babyId: baby.id, size: .large)
+        let before = try await today(env).model
+        env.profile.setShowsFeedType(.bottle, false)
+        env.profile.setShowsFeedType(.solids, false)
+        let (after, model) = try await today(env)
+        #expect(timeline(model, en) == timeline(before, en) && timeline(model, en).count == 2)
+        #expect(try feedRow(model, en) == feedRow(before, en))
+        #expect(try feedRow(model, en).total == TileStatus(value: "2 feeds", meta: "90 ml, 1 portion"))
+        #expect(after.dayEvents.allSatisfy { EventDraft($0) != nil })
+    }
+
+    /// AC10: with the breast hidden, the Feed sheet still finds a breastfeed started on another iPhone, whose
+    /// drawer takes its handed-over session.
+    @Test func theSheetOpensABreastfeedStartedElsewhereWithTheBreastHidden() async throws {
+        let env = try LocalTestEnv(now: { now })
+        let baby = try env.seedBaby()
+        env.profile.setShowsFeedType(.breast, false)
+        let (today, model) = try await today(env)
+        #expect(model.activeBreastfeed == nil)
+        let started = try env.store.startBreast(babyId: baby.id, side: .left)
+        // Only the drawer takes this.
+        today.stashStartedBreastSession(started)
+
+        let scene = try #require(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first)
+        let window = UIWindow(windowScene: scene)
+        window.rootViewController = UIHostingController(rootView: FeedSheet(store: today, format: en))
+        window.isHidden = false
+        defer { window.isHidden = true }
+        for _ in 0..<200 where today.startedBreastSession != nil { try await Task.sleep(for: .milliseconds(20)) }
+        #expect(today.startedBreastSession == nil)
     }
 
     // MARK: iCloud

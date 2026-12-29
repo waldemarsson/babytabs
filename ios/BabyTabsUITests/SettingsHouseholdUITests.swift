@@ -23,6 +23,24 @@ final class SettingsHouseholdUITests: LocalUITestCase {
 
         app.buttons["settingsTrackingRow"].tap()
 
+        // SWF-220: the feed types follow Feed, the last one stays on, and the Feed sheet has only those on.
+        setOff("feedTypeToggle-bottle", in: app)
+        setOff("feedTypeToggle-solids", in: app)
+        let breast = app.switches["feedTypeToggle-breast"]
+        expectation(for: NSPredicate(format: "isEnabled == false"), evaluatedWith: breast)
+        waitForExpectations(timeout: 10)
+        XCTAssertTrue(breast.label.contains("At least one stays on"), "SWF-220: no reason: \(breast.label)")
+        goBack(app)
+        goBack(app)
+        app.buttons["quickAction-feed"].tap()
+        XCTAssertTrue(app.buttons["startLeftButton"].waitForExistence(timeout: 10), "SWF-220: no feed sheet")
+        for id in ["preset-90", "solids-large", "logTimeRow"] {
+            XCTAssertFalse(app.buttons[id].exists, "SWF-220: \(id) with only Breastfeeding on")
+        }
+        dismissSheet(app)
+        openSettings(app)
+        app.buttons["settingsTrackingRow"].tap()
+
         for toggle in ["trackFeedToggle", "trackDiaperToggle", "trackVitaminDToggle", "napPredictionToggle"] {
             setOff(toggle, in: app)
         }
@@ -48,6 +66,7 @@ final class SettingsHouseholdUITests: LocalUITestCase {
         openSettings(app)
         app.buttons["settingsTrackingRow"].tap()
         XCTAssertTrue(app.switches["napPredictionToggle"].waitForExistence(timeout: 10), "R9: no Nap times")
+        XCTAssertFalse(breast.exists, "SWF-220: feed types while Feed is off")
         setOff("trackSleepToggle", in: app)
         expectation(for: NSPredicate(format: "exists == false"), evaluatedWith: app.switches["napPredictionToggle"])
         waitForExpectations(timeout: 10)

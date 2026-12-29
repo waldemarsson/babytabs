@@ -532,9 +532,25 @@ private struct LogTimeRow: View {
     }
 }
 
+/// The Note row under Time in the Feed and Diaper sheets.
+private struct LogNoteRow: View {
+    @Environment(\.palette) private var palette
+    @Binding var note: String
+
+    var body: some View {
+        VStack(spacing: 0) {
+            Divider().overlay(palette.divider)
+            NoteRow(note: $note, identifier: "noteField")
+                .font(Theme.Fonts.secondary)
+                .foregroundStyle(palette.textPrimary)
+                .padding(.vertical, 14)
+        }
+    }
+}
+
 // MARK: Feed
 
-/// The feed sheet: breast and bottle, then the running session in the same sheet once one starts or already
+/// The feed sheet: the types this iPhone shows, then the running session in the same sheet once one starts or already
 /// runs (PWA `log/feed/+page.svelte`). A running feed can still log a bottle.
 struct FeedSheet: View {
     let store: TodayStore
@@ -557,13 +573,19 @@ struct FeedSheet: View {
         case .running:
             BreastfeedView(
                 store: store, format: format,
-                logBottle: TodayRules.tracks(store.preferences, .feed) ? { step = .bottle } : nil)
+                logBottle: logsBottle ? { step = .bottle } : nil)
         case .bottle: LogFeedView(store: store, format: format, openRunning: nil)
         }
     }
+
+    private var logsBottle: Bool {
+        TodayRules.tracks(store.preferences, .feed)
+            && !FeedTypeRules.groups(shown: store.session.profile.shownFeedTypes, breastfeedRuns: true).isEmpty
+    }
 }
 
-/// What can be logged, a titled group each: breast, and a bottle that a tap on its amount saves.
+/// What can be logged, a titled group each: breast, and a bottle and solids that one tap saves, with the picked
+/// time. The note goes with any of them.
 private struct LogFeedView: View {
     @Environment(\.palette) private var palette
     let store: TodayStore
@@ -572,7 +594,7 @@ private struct LogFeedView: View {
     let openRunning: (() -> Void)?
 
     @State private var model: LogFeedModel
-    /// When the bottle was given; `nil` = now.
+    /// When the bottle or solids were given; `nil` = now.
     @State private var time: Date?
     @State private var customOpen = false
     @State private var customText = ""
@@ -587,13 +609,22 @@ private struct LogFeedView: View {
     }
 
     var body: some View {
-        if let saved = model.savedAmount {
+        switch model.saved {
+        case .bottle(let amount):
             SavedConfirmationView(
-                title: Text("Bottle logged"), subtitle: format.savedBottle(saved, at: time, now: AppClock.now()),
+                title: Text("Bottle logged"), subtitle: format.savedBottle(amount, at: time, now: AppClock.now()),
                 tint: palette.tint(.bottle), backToToday: { dismiss() })
-        } else {
+        case .solids(let size):
+            SavedConfirmationView(
+                title: Text("Solids logged"), subtitle: format.savedSolids(size, at: time, now: AppClock.now()),
+                tint: palette.tint(.solids), backToToday: { dismiss() })
+        case nil:
             form
         }
+    }
+
+    private var groups: [FeedType] {
+        FeedTypeRules.groups(shown: store.session.profile.shownFeedTypes, breastfeedRuns: openRunning == nil)
     }
 
     private var form: some View {
@@ -601,28 +632,49 @@ private struct LogFeedView: View {
             SheetTitle(
                 title: Text(openRunning == nil ? "Log bottle" : "Log feed"),
                 subtitle: Text(verbatim: store.selectedBaby?.name ?? ""))
-            if let openRunning {
+            if groups.contains(.breast) {
                 group(time == nil ? "Breast" : "Breast, starts now") {
                     BreastStartButtons(model: model, format: format)
                 }
-                .task { await model.load() }
-                .onChange(of: model.opensRunning) { _, opens in
-                    if opens { openRunning() }
+            }
+            if groups.contains(.bottle) {
+                group("Bottle, tap to save") {
+                    BottlePresets(selected: customOpen ? nil : savingAmount) { log(.bottle($0)) }
+                    otherAmount
                 }
+                .disabled(model.isBusy)
             }
-            group("Bottle, tap to save") {
-                BottlePresets(selected: customOpen ? nil : model.savingAmount, select: log)
-                otherAmount
+            if groups.contains(.solids) {
+                group("Solids, tap to save") {
+                    SolidsSizes(selected: savingSize, format: format) { log(.solids($0)) }
+                }
+                .disabled(model.isBusy)
             }
-            .disabled(model.isBusy)
-            LogTimeRow(
-                picked: $time, birthDate: store.selectedBaby?.birthDate ?? "", format: format,
-                tint: palette.tint(.bottle)
-            )
-            .disabled(model.isBusy)
+            if FeedTypeRules.showsTimeAndNote(groups) {
+                VStack(spacing: 0) {
+                    LogTimeRow(
+                        picked: $time, birthDate: store.selectedBaby?.birthDate ?? "", format: format,
+                        tint: palette.tint(groups.contains(.bottle) ? .bottle : .solids))
+                    LogNoteRow(note: $model.note)
+                }
+                .disabled(model.isBusy)
+            }
             ErrorText(error: model.error)
         }
+        // On the whole form: a breastfeed started elsewhere opens also when this iPhone hides the breast.
+        .task { if openRunning != nil { await model.load() } }
+        .onChange(of: model.opensRunning) { _, opens in
+            if opens { openRunning?() }
+        }
         .sensoryFeedback(trigger: model.error) { _, error in error == nil ? nil : .error }
+    }
+
+    private var savingAmount: Int? {
+        if case .bottle(let amount) = model.saving { amount } else { nil }
+    }
+
+    private var savingSize: SolidsSize? {
+        if case .solids(let size) = model.saving { size } else { nil }
     }
 
     private func group(_ title: LocalizedStringKey, @ViewBuilder content: () -> some View) -> some View {
@@ -652,9 +704,9 @@ private struct LogFeedView: View {
                 .fieldBackground()
                 .accessibilityIdentifier("customAmountField")
                 Button {
-                    if let amount { log(amount) }
+                    if let amount { log(.bottle(amount)) }
                 } label: {
-                    PendingLabel(title: "Save", pending: model.savingAmount != nil, tint: palette.bg)
+                    PendingLabel(title: "Save", pending: savingAmount != nil, tint: palette.bg)
                         .font(Theme.Fonts.button)
                         .foregroundStyle(palette.bg)
                         .padding(.horizontal, 28)
@@ -675,8 +727,8 @@ private struct LogFeedView: View {
         }
     }
 
-    private func log(_ amount: Int) {
-        Task { await model.logBottle(amount, at: time) }
+    private func log(_ entry: LogFeedModel.Entry) {
+        Task { await model.log(entry, at: time) }
     }
 }
 
@@ -714,11 +766,7 @@ struct DiaperView: View {
                 LogTimeRow(
                     picked: $time, birthDate: store.selectedBaby?.birthDate ?? "", format: format,
                     tint: palette.tint(.diaper))
-                Divider().overlay(palette.divider)
-                NoteRow(note: $note, identifier: "noteField")
-                    .font(Theme.Fonts.secondary)
-                    .foregroundStyle(palette.textPrimary)
-                    .padding(.vertical, 14)
+                LogNoteRow(note: $note)
             }
             ErrorText(error: save.error)
         }

@@ -3,13 +3,14 @@ import Foundation
 import Observation
 
 /// Local caregiver profile backed by `UserDefaults`, storing display name alongside UI language and
-/// whether Today shows the nap prediction (SWF-59), Ultra-Dim Night Mode (SWF-68) and the reminders
+/// whether Today shows the nap prediction (SWF-59), the Feed sheet's types (SWF-220), Ultra-Dim Night Mode (SWF-68) and the reminders
 /// (SWF-69), each baby's Sleep plan nap count and target bedtime (SWF-72) and dismissed development note (SWF-189),
 /// the sleep sound player (SWF-74) and the baby monitor's sensitivity (SWF-155): per iPhone, never synced.
 @Observable
 final class LocalProfileStore {
     static let nameStorageKey = "babytabs-caregiver-name"
     static let napPredictionStorageKey = "babytabs-nap-prediction"
+    static func feedTypeKey(_ type: FeedType) -> String { "babytabs-feed-\(type.rawValue)" }
     static let nightModeStorageKey = "babytabs-night-mode"
     static let nightModeScheduleStorageKey = "babytabs-night-mode-schedule"
     static let nightModeFromStorageKey = "babytabs-night-mode-from"
@@ -31,6 +32,8 @@ final class LocalProfileStore {
 
     private(set) var name: String?
     private(set) var showsNapPrediction: Bool
+    /// Never empty.
+    private(set) var shownFeedTypes: Set<FeedType>
     private(set) var nightMode: NightModeSettings
     private(set) var reminders: ReminderSettings
     /// Time zone "Same as iPhone" (SWF-71): days and clock times in this iPhone's zone, not Stockholm.
@@ -53,6 +56,8 @@ final class LocalProfileStore {
         self.language = LanguageSetting(defaults: defaults, preferredLanguages: preferredLanguages)
         self.name = Self.savedName(in: defaults)
         self.showsNapPrediction = defaults.object(forKey: Self.napPredictionStorageKey) as? Bool ?? true
+        let shown = FeedType.allCases.filter { defaults.object(forKey: Self.feedTypeKey($0)) as? Bool ?? true }
+        self.shownFeedTypes = Set(shown.isEmpty ? FeedType.allCases : shown)
         self.followsDeviceTimeZone = defaults.bool(forKey: Self.followDeviceTimeZoneKey)
         let from = defaults.object(forKey: Self.nightModeFromStorageKey) as? Int
         let to = defaults.object(forKey: Self.nightModeToStorageKey) as? Int
@@ -130,6 +135,13 @@ final class LocalProfileStore {
         showsNapPrediction = shows
         defaults.set(shows, forKey: Self.napPredictionStorageKey)
         onReminderInputsChange()
+    }
+
+    /// Turning off the last one does nothing.
+    func setShowsFeedType(_ type: FeedType, _ shows: Bool) {
+        guard shows || FeedTypeRules.canTurnOff(type, shown: shownFeedTypes) else { return }
+        if shows { shownFeedTypes.insert(type) } else { shownFeedTypes.remove(type) }
+        defaults.set(shows, forKey: Self.feedTypeKey(type))
     }
 
     func setName(_ raw: String?) {

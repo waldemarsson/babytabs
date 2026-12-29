@@ -244,7 +244,7 @@ extension LocalStore {
     // MARK: - Breastfeed
 
     @discardableResult
-    func startBreast(babyId: UUID, side: BreastSide) throws -> BreastSession {
+    func startBreast(babyId: UUID, side: BreastSide, notes: String? = nil) throws -> BreastSession {
         _ = try requireBaby(id: babyId)
         // Only the baby's latest breastfeed by startTime counts as running (`docs/architecture.md:159`).
         let latestBreast = try latestEvent(babyId: babyId, types: [.breast])
@@ -266,6 +266,7 @@ extension LocalStore {
             endTime: nil,
             createdAt: timestamp,
             updatedAt: timestamp,
+            notes: notes,
             loggedByName: caregiverName(),
             dataJSON: LocalEventJSON.encode(payload)
         )

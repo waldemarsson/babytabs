@@ -44,6 +44,24 @@ struct SolidsTests {
         #expect(draft.edit?.patch.solidsSize == nil)
     }
 
+    /// AC9, D3.
+    @Test func theFeedSheetShowsOnlyTheTypesThatAreOn() {
+        let all = Set(FeedType.allCases)
+        #expect(FeedTypeRules.groups(shown: all, breastfeedRuns: false) == [.breast, .bottle, .solids])
+        #expect(FeedTypeRules.groups(shown: [.breast, .solids], breastfeedRuns: false) == [.breast, .solids])
+        #expect(FeedTypeRules.groups(shown: all, breastfeedRuns: true) == [.bottle])
+        #expect(FeedTypeRules.groups(shown: [.breast, .solids], breastfeedRuns: true) == [])
+        #expect(!FeedTypeRules.showsTimeAndNote([.breast]))
+        #expect(FeedTypeRules.showsTimeAndNote([.solids]) && FeedTypeRules.showsTimeAndNote([.breast, .bottle]))
+    }
+
+    @Test func onlyTheLastTypeCannotBeTurnedOff() {
+        for type in FeedType.allCases {
+            #expect(!FeedTypeRules.canTurnOff(type, shown: [type]))
+            #expect(FeedTypeRules.canTurnOff(type, shown: Set(FeedType.allCases)))
+        }
+    }
+
     @Test func solidsCountAsFeedsAndBecomeTheLastFeed() throws {
         let day = try BabyDay("2026-07-30")
         let events = [

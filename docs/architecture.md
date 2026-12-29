@@ -86,8 +86,11 @@ releases, the two-iPhone QA checklist, and troubleshooting, see
 - **One active sleep per baby.** `LocalStore.startSleep` rejects starting another sleep while any
   non-deleted sleep for that baby has `endTime == nil`. Completed manual sleeps reject durations
   over 24 hours, future end times, and overlaps with another sleep.
-- **Bottles and diapers happen at one moment.** They can be logged or moved to any minute from the
+- **Bottles, solids and diapers happen at one moment.** They can be logged or moved to any minute from the
   start of the baby's birth date to now; `LocalStore` rejects anything outside, later today included.
+- **Solids have a size, not an amount.** The event `type` is `solids` and its `dataJSON`
+  `{"size":"taste"|"small"|"large"}`. A missing or unknown size reads as no size, and editing the time or
+  note leaves it as stored. App versions from before solids keep the event but don't show it.
 - **One vitamin D dose per day.** `LocalStore.logVitaminD` rejects a second non-deleted dose on the
   same calendar day (matching either the `startTime` day range or stored `eventDate`). Deterministic
   CloudKit record names (`vitamind-<baby uuid>-<YYYY-MM-DD>`) ensure two offline devices logging on
@@ -106,6 +109,8 @@ releases, the two-iPhone QA checklist, and troubleshooting, see
   `vitaminDWarningEnabled`, `vitaminDWarningHour` in `0...23`) control what Today displays and
   whether/when an unlogged vitamin D dose warns. Writes never reject an event kind whose toggle is
   off, and hiding a kind deletes nothing.
+- **Feed types are per iPhone.** `LocalProfileStore.shownFeedTypes` (never empty, not synced) only decides
+  what the Feed sheet and the running breastfeed's "Log bottle" offer (`FeedTypeRules`).
 - **Development origin and leap marks.** Both `LeapSchedule` and `DevelopmentNotes` resolve against
   the same origin: `baby.dueDate` when set, otherwise `baby.birthDate` (a due date more than
   `OnboardingRules.maxDueDateOffsetDays` (60) days from `birthDate` in either direction is rejected;

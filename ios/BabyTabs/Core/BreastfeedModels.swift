@@ -9,10 +9,18 @@ extension TodayStore {
     }
 }
 
-/// The Feed sheet before a breastfeed runs: the two start buttons and the bottle. One thing is started or
+/// The Feed sheet before a breastfeed runs: the two start buttons, the bottle and solids. One thing is started or
 /// saved at a time.
 @Observable
 final class LogFeedModel {
+    /// What one tap logs.
+    enum Entry: Equatable {
+        case bottle(Int)
+        case solids(SolidsSize)
+    }
+
+    /// Typed in the sheet; goes with whatever is logged or started from it.
+    var note = ""
     /// `nil` without an earlier feed, or when it couldn't be read; Left then comes first.
     private(set) var suggestion: BreastSuggestion?
     private(set) var starting: BreastSide?
@@ -21,30 +29,29 @@ final class LogFeedModel {
     private(set) var opensRunning = false
     /// The start buttons wait for the suggestion, so their order doesn't flip under a finger.
     private(set) var loaded = false
-    /// The amount being saved.
-    private(set) var savingAmount: Int?
+    private(set) var saving: Entry?
 
     @ObservationIgnored private let store: TodayStore
-    private let bottle = SaveModel<Int>()
+    private let entry = SaveModel<Entry>()
 
     init(store: TodayStore) {
         self.store = store
     }
 
     var order: [BreastSide] { BreastfeedRules.startOrder(suggested: suggestion?.side) }
-    var savedAmount: Int? { bottle.saved }
-    var error: FlowError? { startError ?? bottle.error }
-    private var hasBottle: Bool { savingAmount != nil || bottle.saved != nil }
+    var saved: Entry? { entry.saved }
+    var error: FlowError? { startError ?? entry.error }
+    private var hasEntry: Bool { saving != nil || saved != nil }
     /// Every other button is off meanwhile.
-    var isBusy: Bool { starting != nil || opensRunning || hasBottle }
+    var isBusy: Bool { starting != nil || opensRunning || hasEntry }
 
-    /// Re-reads Today first: Feed opened while a session runs switches to it, unless a bottle is being
-    /// saved or was just saved.
+    /// Re-reads Today first: Feed opened while a session runs switches to it, unless a bottle or solids
+    /// are being saved or were just saved.
     func load() async {
         defer { loaded = true }
         await store.refresh()
         if store.activeBreastSession != nil {
-            if !hasBottle { opensRunning = true }
+            if !hasEntry { opensRunning = true }
             return
         }
         guard let baby = store.selectedBaby else { return }
@@ -56,7 +63,9 @@ final class LogFeedModel {
         starting = side
         startError = nil
         do throws(FlowError) {
-            store.stashStartedBreastSession(try await store.session.startBreastfeed(babyId: baby.id, side: side))
+            store.stashStartedBreastSession(
+                try await store.session.startBreastfeed(
+                    babyId: baby.id, side: side, notes: NoteRules.trimmed(note)))
             store.clearTileError()
             opensRunning = true
         } catch .breastfeedAlreadyRunning {
@@ -70,15 +79,21 @@ final class LogFeedModel {
     }
 
     /// `time` is when it was given; `nil` = now.
-    func logBottle(_ amount: Int, at time: Date?) async {
+    func log(_ new: Entry, at time: Date?) async {
         guard !isBusy else { return }
-        savingAmount = amount
+        saving = new
         startError = nil
-        await bottle.save(store) { session, baby throws(FlowError) in
-            _ = try await session.logBottle(babyId: baby, amountMl: amount, at: time)
-            return amount
+        let notes = NoteRules.trimmed(note)
+        await entry.save(store) { session, baby throws(FlowError) in
+            switch new {
+            case .bottle(let amount):
+                _ = try await session.logBottle(babyId: baby, amountMl: amount, at: time, notes: notes)
+            case .solids(let size):
+                _ = try await session.logSolids(babyId: baby, size: size, at: time, notes: notes)
+            }
+            return new
         }
-        savingAmount = nil
+        saving = nil
     }
 }
 

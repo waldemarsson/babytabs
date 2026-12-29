@@ -515,9 +515,11 @@ final class AppSession {
     }
 
     /// `at`: a picked time; `nil` is the moment of saving.
-    func logBottle(babyId: UUID, amountMl: Int, at: Date? = nil) async throws(FlowError) -> EventResponse {
+    func logBottle(babyId: UUID, amountMl: Int, at: Date? = nil, notes: String? = nil) async throws(FlowError)
+        -> EventResponse
+    {
         do {
-            return try store.logBottle(babyId: babyId, amountMl: amountMl, fedAt: at)
+            return try store.logBottle(babyId: babyId, amountMl: amountMl, fedAt: at, notes: notes)
         } catch {
             throw FlowError.logBottle(error)
         }
@@ -563,9 +565,11 @@ final class AppSession {
         }
     }
 
-    func startBreastfeed(babyId: UUID, side: BreastSide) async throws(FlowError) -> BreastSession {
+    func startBreastfeed(babyId: UUID, side: BreastSide, notes: String? = nil) async throws(FlowError)
+        -> BreastSession
+    {
         do {
-            return try store.startBreast(babyId: babyId, side: side)
+            return try store.startBreast(babyId: babyId, side: side, notes: notes)
         } catch {
             throw FlowError.startBreastfeed(error)
         }
