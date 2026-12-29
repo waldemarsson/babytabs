@@ -45,6 +45,7 @@ nonisolated enum Theme {
         static let onSleepCard = Color(hex: 0xd0d2f5)
         static let breastfeed = Color(hex: 0xf29e61)
         static let bottle = Color(hex: 0xebc46b)
+        static let solids = Color(hex: 0x9cc486)
         static let diaper = Color(hex: 0x61c4c2)
         static let vitaminD = Color(hex: 0xe885a8)
     }

@@ -881,6 +881,22 @@
         }
       }
     },
+    "%lld portions": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld portions"
+          }
+        },
+        "sv": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld portioner"
+          }
+        }
+      }
+    },
     "%lld weeks": {
       "localizations": {
         "en": {
@@ -1261,6 +1277,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "1 tupplur ryms inte i dagens vakenfönster, så planen visar %lld."
+          }
+        }
+      }
+    },
+    "1 portion": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "1 portion"
+          }
+        },
+        "sv": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "1 portion"
           }
         }
       }
@@ -3965,6 +3997,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "Språk"
+          }
+        }
+      }
+    },
+    "Large": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Large"
+          }
+        },
+        "sv": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Stor"
           }
         }
       }
@@ -6913,6 +6961,22 @@
         }
       }
     },
+    "Small": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Small"
+          }
+        },
+        "sv": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Liten"
+          }
+        }
+      }
+    },
     "Small sounds": {
       "localizations": {
         "en": {
@@ -6957,6 +7021,70 @@
           "stringUnit": {
             "state": "translated",
             "value": "Fyllt är loggat, streckat är väntat"
+          }
+        }
+      }
+    },
+    "Solids": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Solids"
+          }
+        },
+        "sv": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mat"
+          }
+        }
+      }
+    },
+    "Solids, large": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Solids, large"
+          }
+        },
+        "sv": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mat, stor"
+          }
+        }
+      }
+    },
+    "Solids, small": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Solids, small"
+          }
+        },
+        "sv": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mat, liten"
+          }
+        }
+      }
+    },
+    "Solids, taste": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Solids, taste"
+          }
+        },
+        "sv": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mat, smakportion"
           }
         }
       }
@@ -7581,6 +7709,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "Tryck för att byta"
+          }
+        }
+      }
+    },
+    "Taste": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Taste"
+          }
+        },
+        "sv": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Smakportion"
           }
         }
       }

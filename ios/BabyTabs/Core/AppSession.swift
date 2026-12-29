@@ -455,7 +455,7 @@ final class AppSession {
         }
     }
 
-    // MARK: - Sleep, Bottle, Diaper, Vitamin D
+    // MARK: - Sleep, Bottle, Solids, Diaper, Vitamin D
 
     func startSleep(babyId: UUID, startTime: Date? = nil) async throws(FlowError) -> EventResponse {
         do {
@@ -520,6 +520,16 @@ final class AppSession {
             return try store.logBottle(babyId: babyId, amountMl: amountMl, fedAt: at)
         } catch {
             throw FlowError.logBottle(error)
+        }
+    }
+
+    func logSolids(babyId: UUID, size: SolidsSize, at: Date? = nil, notes: String? = nil) async throws(FlowError)
+        -> EventResponse
+    {
+        do {
+            return try store.logSolids(babyId: babyId, size: size, fedAt: at, notes: notes)
+        } catch {
+            throw FlowError.general(error)
         }
     }
 

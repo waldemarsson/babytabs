@@ -727,7 +727,7 @@ struct DiaperView: View {
     }
 
     private func log(_ option: DiaperOption) {
-        let notes = DiaperRules.note(note)
+        let notes = NoteRules.trimmed(note)
         Task {
             guard !save.pending, save.saved == nil else { return }
             saving = option

@@ -355,7 +355,7 @@ extension LocalStore {
         return mapEventResponse(event, now: now())
     }
 
-    // MARK: - Bottle, Diaper, Vitamin D
+    // MARK: - Bottle, Solids, Diaper, Vitamin D
 
     @discardableResult
     func logBottle(babyId: UUID, amountMl: Int, fedAt: Date? = nil, notes: String? = nil) throws -> EventResponse {
@@ -378,6 +378,30 @@ extension LocalStore {
             notes: notes,
             loggedByName: caregiverName(),
             dataJSON: LocalEventJSON.encode(BottleFeedPayload(amountMl: amountMl))
+        )
+        context.insert(event)
+        try saveLocalChanges()
+        return mapEventResponse(event, now: now())
+    }
+
+    @discardableResult
+    func logSolids(babyId: UUID, size: SolidsSize, fedAt: Date? = nil, notes: String? = nil) throws -> EventResponse {
+        let baby = try requireBaby(id: babyId)
+        let currentNow = now()
+        if let fedAt {
+            try Self.validateInstant(fedAt, birthDate: baby.birthDate, now: currentNow)
+        }
+        let timestamp = fedAt ?? currentNow
+        let event = StoredEvent(
+            babyId: babyId,
+            type: LocalEventType.solids.rawValue,
+            startTime: timestamp,
+            endTime: timestamp,
+            createdAt: currentNow,
+            updatedAt: currentNow,
+            notes: notes,
+            loggedByName: caregiverName(),
+            dataJSON: LocalEventJSON.encode(SolidsPayload(size: size))
         )
         context.insert(event)
         try saveLocalChanges()
@@ -525,7 +549,7 @@ extension LocalStore {
 
         let currentNow = now()
         // Before anything is written, so a rejected time leaves the rest of the edit out too.
-        if eventType == .bottle || eventType == .diaper, let time = patch.startTime {
+        if [.bottle, .diaper, .solids].contains(eventType), let time = patch.startTime {
             try Self.validateInstant(time, birthDate: baby.birthDate, now: currentNow)
         }
         switch eventType {
@@ -605,6 +629,9 @@ extension LocalStore {
             if let grams = patch.grams {
                 event.dataJSON = LocalEventJSON.encode(WeightPayload(grams: grams))
             }
+        case .solids:
+            if let size = patch.solidsSize { event.dataJSON = LocalEventJSON.encode(SolidsPayload(size: size)) }
+            if let time = patch.startTime { Self.move(event, to: time) }
         case .vitamind:
             break
         }
@@ -773,7 +800,7 @@ extension LocalStore {
         }
     }
 
-    /// A bottle or diaper's time, to the second: `validateWithinBabysDays` lets later today through.
+    /// A bottle, diaper or solids feed's time, to the second: `validateWithinBabysDays` lets later today through.
     /// The field name `time` picks `FlowError`'s copy.
     private static func validateInstant(_ time: Date, birthDate: String, now: Date) throws {
         if time > now {
@@ -831,6 +858,7 @@ extension LocalStore {
 
     private static func findIllegalField(for type: LocalEventType, patch: EventEditPatch) -> String? {
         if type != .sleep, patch.sleepKind != nil { return "sleepKind" }
+        if type != .solids, patch.solidsSize != nil { return "size" }
         switch type {
         case .diaper:
             if patch.endTime != nil { return "endTime" }
@@ -839,7 +867,8 @@ extension LocalStore {
             if patch.grams != nil { return "grams" }
             if patch.segments != nil { return "segments" }
             return nil
-        case .bottle:
+        case .bottle, .solids:
+            if type == .solids, patch.amountMl != nil { return "amountMl" }
             if patch.endTime != nil { return "endTime" }
             if patch.pee != nil { return "pee" }
             if patch.poop != nil { return "poop" }

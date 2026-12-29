@@ -52,7 +52,7 @@ public enum BottleRules {
     }
 }
 
-/// A bottle or diaper happens at one instant, from the birth date to now.
+/// A bottle, diaper or solids feed happens at one instant, from the birth date to now.
 public enum InstantRules {
     /// What the time picker offers. `time` (an edited event's own) widens it: an imported event from
     /// before the birth date shows its real time instead of the nearest allowed one.
@@ -63,9 +63,9 @@ public enum InstantRules {
     }
 }
 
-public enum DiaperRules {
-    /// The trimmed note; blank sends `null`.
-    public static func note(_ text: String) -> String? {
+public enum NoteRules {
+    /// The trimmed note; `nil` when blank.
+    public static func trimmed(_ text: String) -> String? {
         let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
         return trimmed.isEmpty ? nil : trimmed
     }

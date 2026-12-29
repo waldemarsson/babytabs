@@ -355,9 +355,9 @@ final class LocalStore {
         return try context.fetch(descriptor).first
     }
 
-    /// The live feed that ended last: a breastfeed can end after a bottle that started later.
+    /// The live feed that ended last: a breastfeed can end after a bottle or solids that started later.
     private func lastEndedFeed(babyId: UUID) throws -> StoredEvent? {
-        let types = [LocalEventType.bottle, .breast].map(\.rawValue)
+        let types = [LocalEventType.bottle, .breast, .solids].map(\.rawValue)
         var descriptor = FetchDescriptor<StoredEvent>(
             predicate: #Predicate {
                 $0.babyId == babyId && $0.deletedAt == nil && types.contains($0.type) && $0.endTime != nil
@@ -472,6 +472,9 @@ final class LocalStore {
             guard let payload = LocalEventJSON.decode(BottleFeedPayload.self, from: event.dataJSON) else { return nil }
             return .bottle(at: event.endTime ?? event.startTime, amountMl: payload.amountMl)
         }
+        if event.type == LocalEventType.solids.rawValue {
+            return .solids(at: event.startTime, size: SolidsPayload.size(fromJSON: event.dataJSON))
+        }
         guard let payload = LocalEventJSON.decode(BreastFeedPayload.self, from: event.dataJSON) else { return nil }
         return .breastfeed(mapBreastfeedSummary(event, payload: payload))
     }
@@ -561,6 +564,8 @@ final class LocalStore {
         case .vitamind:
             let payload = LocalEventJSON.decode(VitaminDPayload.self, from: event.dataJSON)
             detail = .vitaminD(drops: payload?.drops ?? 0)
+        case .solids:
+            detail = .solids(size: SolidsPayload.size(fromJSON: event.dataJSON))
         case .weight, .none:
             detail = .bottle(amountMl: 0)
         }

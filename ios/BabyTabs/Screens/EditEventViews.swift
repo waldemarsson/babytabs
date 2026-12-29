@@ -89,6 +89,7 @@ struct EditEventSheet: View {
         switch model.draft.fields {
         case .bottle: Text("Bottle")
         case .diaper: Text("Diaper")
+        case .solids: Text("Solids")
         case .sleep: Text("Sleep")
         // "Breastfeeding" is the running feed's "Ammar" in Swedish.
         case .breastfeed: Text("Breastfeeding (Charts)")
@@ -106,6 +107,10 @@ struct EditEventSheet: View {
         case .diaper(let selected):
             timeSection
             DiaperOptions(selected: selected, format: format) { model.draft.fields = .diaper($0) }
+                .clearRow(edgeToEdge: true)
+        case .solids(let selected):
+            timeSection
+            SolidsSizes(selected: selected, format: format) { model.draft.fields = .solids($0) }
                 .clearRow(edgeToEdge: true)
         case .sleep(let start, let end):
             SleepFields(
@@ -297,6 +302,42 @@ struct BottlePresets: View {
     }
 }
 
+/// The three solids sizes in one row, the selected one in the solids color: Log feed and Edit solids.
+struct SolidsSizes: View {
+    @Environment(\.palette) private var palette
+    let selected: SolidsSize?
+    let format: TodayFormat
+    let select: (SolidsSize) -> Void
+
+    var body: some View {
+        HStack(spacing: 8) {
+            ForEach(SolidsSize.allCases, id: \.self) { size in
+                let isSelected = size == selected
+                Button {
+                    select(size)
+                } label: {
+                    Text(verbatim: format.solidsSize(size))
+                        .font(Theme.Fonts.cardTitle)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.8)
+                        .foregroundStyle(isSelected ? palette.bg : palette.textPrimary)
+                        .frame(maxWidth: .infinity)
+                        .padding(.vertical, 18)
+                        .background(
+                            isSelected ? palette.tint(.solids) : palette.surface,
+                            in: .rect(cornerRadius: Theme.Radius.card)
+                        )
+                        .contentShape(.rect)
+                }
+                // Borderless: in a list each size takes its own tap, not the whole row.
+                .buttonStyle(.borderless)
+                .accessibilityAddTraits(isSelected ? .isSelected : [])
+                .accessibilityIdentifier("solids-\(size.rawValue)")
+            }
+        }
+    }
+}
+
 /// A section title in the edit sheets: "Amount", "Sides".
 struct EditSectionTitle: View {
     @Environment(\.palette) private var palette
@@ -357,7 +398,7 @@ struct DiaperOptions: View {
 }
 
 /// A date and time row in the app's zone, picked to the minute. No bounds by default: the store's rules
-/// answer (D4). Bottles and diapers pass the ones their picker stops at.
+/// answer (D4). Bottles, diapers and solids pass the ones their picker stops at.
 struct TimeField: View {
     let label: LocalizedStringKey
     let value: Date
