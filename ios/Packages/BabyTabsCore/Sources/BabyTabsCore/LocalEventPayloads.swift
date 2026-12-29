@@ -7,6 +7,7 @@ public enum LocalEventType: String, Sendable {
     case diaper
     case weight
     case vitamind
+    case solids
 
     public static let timelineKinds: Set<String> = [
         sleep.rawValue,
@@ -14,6 +15,7 @@ public enum LocalEventType: String, Sendable {
         breast.rawValue,
         diaper.rawValue,
         vitamind.rawValue,
+        solids.rawValue,
     ]
 }
 
@@ -22,6 +24,24 @@ public struct BottleFeedPayload: Codable, Sendable, Equatable {
 
     public init(amountMl: Int) {
         self.amountMl = amountMl
+    }
+}
+
+/// How much solid food: a first taste, or a small or large portion.
+public enum SolidsSize: String, Codable, CaseIterable, Sendable {
+    case taste, small, large
+}
+
+/// A solids feed's `dataJSON`. A missing or unknown `size` (a newer client) decodes to `nil`.
+public struct SolidsPayload: Codable, Sendable, Equatable {
+    public var size: SolidsSize?
+
+    public init(size: SolidsSize) {
+        self.size = size
+    }
+
+    public static func size(fromJSON json: String) -> SolidsSize? {
+        LocalEventJSON.decode(SolidsPayload.self, from: json)?.size
     }
 }
 

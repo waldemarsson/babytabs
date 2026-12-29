@@ -881,6 +881,22 @@
         }
       }
     },
+    "%lld portions": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld portions"
+          }
+        },
+        "sv": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld portioner"
+          }
+        }
+      }
+    },
     "%lld weeks": {
       "localizations": {
         "en": {
@@ -1261,6 +1277,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "1 tupplur ryms inte i dagens vakenfönster, så planen visar %lld."
+          }
+        }
+      }
+    },
+    "1 portion": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "1 portion"
+          }
+        },
+        "sv": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "1 portion"
           }
         }
       }
@@ -1773,6 +1805,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "Sover sedan %@"
+          }
+        }
+      }
+    },
+    "At least one stays on": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "At least one stays on"
+          }
+        },
+        "sv": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Minst en måste vara på"
           }
         }
       }
@@ -3441,6 +3489,22 @@
         }
       }
     },
+    "Feed (Settings)": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Feed"
+          }
+        },
+        "sv": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Matning"
+          }
+        }
+      }
+    },
     "Feed logged": {
       "localizations": {
         "en": {
@@ -3965,6 +4029,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "Språk"
+          }
+        }
+      }
+    },
+    "Large": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Large"
+          }
+        },
+        "sv": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Stor"
           }
         }
       }
@@ -6913,6 +6993,22 @@
         }
       }
     },
+    "Small": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Small"
+          }
+        },
+        "sv": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Liten"
+          }
+        }
+      }
+    },
     "Small sounds": {
       "localizations": {
         "en": {
@@ -6957,6 +7053,102 @@
           "stringUnit": {
             "state": "translated",
             "value": "Fyllt är loggat, streckat är väntat"
+          }
+        }
+      }
+    },
+    "Solids": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Solids"
+          }
+        },
+        "sv": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mat"
+          }
+        }
+      }
+    },
+    "Solids logged": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Solids logged"
+          }
+        },
+        "sv": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mat loggad"
+          }
+        }
+      }
+    },
+    "Solids, large": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Solids, large"
+          }
+        },
+        "sv": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mat, stor"
+          }
+        }
+      }
+    },
+    "Solids, small": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Solids, small"
+          }
+        },
+        "sv": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mat, liten"
+          }
+        }
+      }
+    },
+    "Solids, tap to save": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Solids, tap to save"
+          }
+        },
+        "sv": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mat, tryck för att spara"
+          }
+        }
+      }
+    },
+    "Solids, taste": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Solids, taste"
+          }
+        },
+        "sv": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mat, smakportion"
           }
         }
       }
@@ -7585,6 +7777,22 @@
         }
       }
     },
+    "Taste": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Taste"
+          }
+        },
+        "sv": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Smakportion"
+          }
+        }
+      }
+    },
     "That isn't a BabyTabs invite link.": {
       "localizations": {
         "en": {
@@ -7949,6 +8157,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "Den här iPhonen lyssnar i %@s rum"
+          }
+        }
+      }
+    },
+    "This iPhone only": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This iPhone only"
+          }
+        },
+        "sv": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bara den här iPhonen"
           }
         }
       }

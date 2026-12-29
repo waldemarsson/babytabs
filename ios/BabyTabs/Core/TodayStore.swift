@@ -378,7 +378,7 @@ final class TodayStore {
 
     private enum HouseholdRead { case required, optional, skip }
 
-    @ObservationIgnored private var startedBreastSession: BreastSession?
+    @ObservationIgnored private(set) var startedBreastSession: BreastSession?
     @ObservationIgnored private var generation = 0
     @ObservationIgnored private var lastFetchedAt: Date?
     @ObservationIgnored private var lastRecomputeBoundary: Date?

@@ -5,7 +5,7 @@ import Foundation
 // day, so the view-model holds one day's list where the PWA holds today's and yesterday's.
 
 public enum EventKind: Sendable {
-    case sleep, bottle, breastfeed, diaper, vitaminD
+    case sleep, bottle, breastfeed, diaper, vitaminD, solids
 }
 
 /// A timeline row's substance, without the server's running/segment fields.
@@ -15,6 +15,7 @@ public enum EventDetail: Equatable, Sendable {
     case breastfeed(durationMinutes: Int, leftMinutes: Int, rightMinutes: Int)
     case diaper(DiaperType, size: DiaperSize?)
     case vitaminD(drops: Int)
+    case solids(size: SolidsSize?)
 
     public var kind: EventKind {
         switch self {
@@ -23,6 +24,7 @@ public enum EventDetail: Equatable, Sendable {
         case .breastfeed: .breastfeed
         case .diaper: .diaper
         case .vitaminD: .vitaminD
+        case .solids: .solids
         }
     }
 }
@@ -39,11 +41,12 @@ public struct TimelineEvent: Equatable, Sendable, Identifiable {
     public var fedSeconds: TimeInterval?
     /// A sleep's explicit night/nap call (see `EventResponse.sleepKind`).
     public var sleepKind: SleepKind?
+    public var notes: String?
 
     public init(
         id: String, at: Date, endedAt: Date? = nil, detail: EventDetail, loggedByInitial: String,
         fedSeconds: TimeInterval? = nil,
-        sleepKind: SleepKind? = nil
+        sleepKind: SleepKind? = nil, notes: String? = nil
     ) {
         self.id = id
         self.at = at
@@ -52,6 +55,7 @@ public struct TimelineEvent: Equatable, Sendable, Identifiable {
         self.loggedByInitial = loggedByInitial
         self.fedSeconds = fedSeconds
         self.sleepKind = sleepKind
+        self.notes = notes
     }
 
     /// The whole sleep, for the kinds that are one.
@@ -95,7 +99,7 @@ public struct LastSleep: Equatable, Sendable {
 }
 
 public struct LastFeed: Equatable, Sendable {
-    /// `.bottle` or `.breastfeed`.
+    /// `.bottle`, `.breastfeed` or `.solids`.
     public var detail: EventDetail
     public var at: Date
 
@@ -152,7 +156,8 @@ public struct DailyTotals: Equatable, Sendable {
     public var sleepCount = 0
     public var breastfeedMinutes = 0
     public var bottleMl = 0
-    /// Bottles and breastfeeds together.
+    public var solidsCount = 0
+    /// Bottles, breastfeeds and solids together.
     public var feedCount = 0
     /// `sleepMinutes` split by `NightSleepRule`; `napCount` counts only the naps.
     public var nightMinutes = 0
@@ -160,13 +165,14 @@ public struct DailyTotals: Equatable, Sendable {
     public var napCount = 0
 
     public init(
-        sleepMinutes: Int = 0, sleepCount: Int = 0, breastfeedMinutes: Int = 0, bottleMl: Int = 0, feedCount: Int = 0,
-        nightMinutes: Int = 0, napMinutes: Int = 0, napCount: Int = 0
+        sleepMinutes: Int = 0, sleepCount: Int = 0, breastfeedMinutes: Int = 0, bottleMl: Int = 0,
+        solidsCount: Int = 0, feedCount: Int = 0, nightMinutes: Int = 0, napMinutes: Int = 0, napCount: Int = 0
     ) {
         self.sleepMinutes = sleepMinutes
         self.sleepCount = sleepCount
         self.breastfeedMinutes = breastfeedMinutes
         self.bottleMl = bottleMl
+        self.solidsCount = solidsCount
         self.feedCount = feedCount
         self.nightMinutes = nightMinutes
         self.napMinutes = napMinutes
@@ -278,6 +284,9 @@ public enum TodayRules {
                 totals.feedCount += 1
             case .bottle(let amountMl):
                 totals.bottleMl += amountMl
+                totals.feedCount += 1
+            case .solids:
+                totals.solidsCount += 1
                 totals.feedCount += 1
             case .diaper, .vitaminD:
                 break
@@ -467,6 +476,8 @@ public enum TodayRules {
         switch feed {
         case .bottle(let at, let amountMl):
             return LastFeed(detail: .bottle(amountMl: amountMl), at: at)
+        case .solids(let at, let size):
+            return LastFeed(detail: .solids(size: size), at: at)
         case .breastfeed(let session):
             guard !session.isActive else { return nil }
             return LastFeed(
@@ -489,6 +500,7 @@ public enum TodayRules {
         case .bottle(let amountMl): detail = .bottle(amountMl: amountMl)
         case .diaper(let type, let size): detail = .diaper(type, size: size)
         case .vitaminD(let drops): detail = .vitaminD(drops: drops)
+        case .solids(let size): detail = .solids(size: size)
         }
         return TimelineEvent(
             id: event.id,
@@ -497,7 +509,8 @@ public enum TodayRules {
             detail: detail,
             loggedByInitial: event.loggedByName?.first.map { String($0).uppercased() } ?? "?",
             fedSeconds: event.fedSeconds,
-            sleepKind: event.sleepKind
+            sleepKind: event.sleepKind,
+            notes: event.notes
         )
     }
 }

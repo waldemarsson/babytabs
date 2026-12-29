@@ -58,6 +58,7 @@ public struct SleepSummary: Decodable, Sendable, Equatable {
 public enum FeedSummary: Decodable, Sendable, Equatable {
     case bottle(at: Date, amountMl: Int)
     case breastfeed(BreastfeedSummary)
+    case solids(at: Date, size: SolidsSize?)
 
     public struct BreastfeedSummary: Decodable, Sendable, Equatable {
         public var eventId: String?
@@ -88,6 +89,7 @@ public enum FeedSummary: Decodable, Sendable, Equatable {
         switch self {
         case .bottle(let at, _): at
         case .breastfeed(let feed): feed.at
+        case .solids(let at, _): at
         }
     }
 
@@ -173,6 +175,8 @@ public struct EventResponse: Decodable, Sendable, Equatable {
         case breastfeed(durationMinutes: Int, leftMinutes: Int, rightMinutes: Int, isActive: Bool)
         case diaper(DiaperType, size: DiaperSize?)
         case vitaminD(drops: Int)
+        /// `size` is `nil` when it is missing or unknown.
+        case solids(size: SolidsSize?)
 
         private enum CodingKeys: String, CodingKey {
             case kind, durationMinutes, isActive, amountMl, leftMinutes, rightMinutes, diaperType, size, drops

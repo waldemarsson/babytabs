@@ -14,6 +14,7 @@ extension EventKind {
         case .breastfeed: "breastfeed"
         case .diaper: "diaper"
         case .vitaminD: "sun.max"
+        case .solids: "fork.knife"
         }
     }
 
@@ -29,6 +30,7 @@ extension EventKind {
         case .bottle: Theme.Colors.bottle
         case .diaper: Theme.Colors.diaper
         case .vitaminD: Theme.Colors.vitaminD
+        case .solids: Theme.Colors.solids
         }
     }
 

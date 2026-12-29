@@ -157,6 +157,7 @@ import UIKit
         #expect(s.diaperPee == Theme.Colors.diaperPee)
         #expect(s.diaperPoop == Theme.Colors.diaperPoop)
         #expect(s.tint(.bottle) == EventKind.bottle.tint)
+        #expect(s.tint(.solids) == EventKind.solids.tint && Palette.ultraDim.tint(.solids) == UltraDim.amberDim)
         #expect(s.badge(.diaper) == EventKind.diaper.tint.opacity(0.16))
     }
 }

@@ -9,7 +9,7 @@ Visual direction "D" (B′ × C′) won the mockup exploration in `Mockups/` (se
 - **iPhone only**: `TARGETED_DEVICE_FAMILY = 1` on every target. Portrait plus both landscape orientations on iPhone (`INFOPLIST_KEY_UISupportedInterfaceOrientations_iPhone`).
 - **Dark only**: `INFOPLIST_KEY_UIUserInterfaceStyle = Dark` and `.preferredColorScheme(.dark)` (`BabyTabs/BabyTabsApp.swift:81`). There is no light palette (`Theme.swift:3`).
 - **Night theme**: *Night mode* in the app, Ultra-Dim in the code (black, amber text), per iPhone (`Theme/Palette.swift`). One choice: Off, Always on or At night (SWF-183). At night follows the selected baby's night window unless the iPhone sets its own times (SWF-114).
-- **Languages**: `en` is the catalog source, and `en` and `sv` each have 773 keys (`BabyTabs/Localizable.xcstrings`). **A new iPhone starts in the first language of its own list that the app has**, English without any; an app set up before that rule without a saved language stays Swedish (`Core/LanguageSetting.swift`, SWF-182). Widgets follow the same rule. Continue on Welcome saves the language; it is changed there and under Settings › Your name and language and applies at once through `\.locale`.
+- **Languages**: `en` is the catalog source, and `en` and `sv` each have 787 keys (`BabyTabs/Localizable.xcstrings`). **A new iPhone starts in the first language of its own list that the app has**, English without any; an app set up before that rule without a saved language stays Swedish (`Core/LanguageSetting.swift`, SWF-182). Widgets follow the same rule. Continue on Welcome saves the language; it is changed there and under Settings › Your name and language and applies at once through `\.locale`.
 - **Time**: days and clock times are in `Europe/Stockholm` unless Settings › Time zone is *Same as iPhone* (`docs/architecture.md` §3). Always 24-hour, whatever the iPhone's region or 12/24-hour setting; every time picker gets that from `.appTimePicker()`.
 - **Widget extension** (`BabyTabsWidgets/SleepLiveActivityWidget.swift`): only the sleep Live Activity, on the Lock Screen, in the Dynamic Island and in the Watch Smart Stack (`.small`). No Home Screen widgets.
 
@@ -39,10 +39,11 @@ All tokens are in `BabyTabs/Theme/Theme.swift`, which imports only SwiftUI so th
 | Sleep | `sleep` (night bars and night timeline dots: `sleepNight #5c61c4`) | `#8f94f0` | `moon.zzz` |
 | Breastfeed | `breastfeed` | `#f29e61` | custom `breastfeed.symbolset` |
 | Bottle | `bottle` | `#ebc46b` | `waterbottle` |
+| Solids | `solids` | `#9cc486` | `fork.knife` |
 | Diaper | `diaper` | `#61c4c2` | custom `diaper.symbolset` |
 | Vitamin D | `vitaminD` | `#e885a8` | `sun.max` |
 
-The bar names kinds, not events, so three of its icons differ: Sleep is `moon` (`moon.fill` while one runs), Feed is the custom `feed.symbolset` (a bottle beside a spoon) in the breastfeed tint, and Room is the custom `crib.symbolset`. A logged breastfeed or bottle keeps its own icon.
+The bar names kinds, not events, so three of its icons differ: Sleep is `moon` (`moon.fill` while one runs), Feed is the custom `feed.symbolset` (a bottle beside a spoon) in the breastfeed tint, and Room is the custom `crib.symbolset`. A logged breastfeed, bottle or solids keeps its own icon.
 The baby monitor's strip and the iPhone in the room use the custom `babymonitor.symbolset` (SF Symbols has none).
 
 **Ultra-Dim** (`UltraDim`, `Palette.swift`): `amber #e0a060` (also `amberDim` @70% and `amberFaint` @35%), `amberDeep #7a532c` (the second tone of a pair, 3:1 from `amber`), `fill #0f0d0a`, `fillElevated #1a1510` (nested in a `fill` card), `bg` pure black. In this mode every kind tint becomes `amberDim`; two-tone pairs (night vs nap, pee vs poop) use `amberDeep` vs `amber`. `amberDim` text and black-on-`amberDim` buttons measure ≥ 4.7:1 (WCAG AA, `BabyTabsTests/PaletteTests.swift`).
@@ -91,10 +92,11 @@ Every `Text` in `Screens/` takes its font from a token, adding `.weight(…)` wh
 | `SheetHeader` | `Screens/LogViews.swift` | Title row of the weight sheets: icon in a tinted circle, title, subtitle |
 | `SavedConfirmationView` | `Screens/LogViews.swift` | "Saved" state that closes itself after about 1 s |
 | `.fittedSheet()` | `Screens/LogViews.swift` | Sheet sized to its content, with a drag indicator. Scrolls only when the content is taller than the screen (large text) |
-| `LogTimeRow` | `Screens/LogViews.swift` (private) | "Now, 12:00" in Feed (for the bottle) and Diaper; opens a wheel from the birth date to now. Left alone, the event gets the moment of saving |
+| `LogTimeRow` | `Screens/LogViews.swift` (private) | "Now, 12:00" in Feed (for the bottle and solids) and Diaper; opens a wheel from the birth date to now. Left alone, the event gets the moment of saving |
 | `DiaperGlyph` / `NightSleepToggle` | `Screens/LogViews.swift` | Diaper option dot / switch between night sleep and nap |
 | `TimeField` | `Screens/EditEventViews.swift` | Date and time row, to the minute; stops at the limits it is given |
-| `DiaperOptions` / `NoteRow` | `Screens/EditEventViews.swift` | The seven diaper choices, small and large side by side and Dry full width / "Note … Add" on one line; Log diaper and Edit |
+| `DiaperOptions` / `NoteRow` | `Screens/EditEventViews.swift` | The seven diaper choices, small and large side by side and Dry full width / "Note … Add" on one line; Log feed, Log diaper and Edit |
+| `SolidsSizes` | `Screens/EditEventViews.swift` | Taste, Small and Large in one row (in Feed a tap saves, in Edit it selects) |
 | `BottlePresets` / `EditSectionTitle` | `Screens/EditEventViews.swift` | Preset amounts (in Feed a tap saves, in Edit it selects) / title above a group ("Amount", "Sides") |
 | `SleepFields` / `NoteSection` | `Screens/EditEventViews.swift` | Summary, two times and the Night switch, shared by Edit sleep and Log past sleep / note row that opens a field |
 | `.deleteConfirmation()` | `Screens/EditEventViews.swift` | "Delete this event?" alert |
@@ -119,7 +121,7 @@ Every `Text` in `Screens/` takes its font from a token, adding `.weight(…)` wh
 - **Destination**: a tap opens the Sleep plan. Without a prediction it opens the running sleep, or nothing and shows no arrow. The card has no Start or Stop; that is the bar's job.
 - **Fit**: both columns shrink together (`cardValue` → `screenTitle`), then stack at large text sizes.
 - **First day**: before the first sleep the card says what to do and links to logging a sleep that already ended.
-- **Words, not codes**: status rows and timeline spell things out ("Left 10 min, right 8 min", "Pee and poop"). No L10/R8, LIVE or bare counts.
+- **Words, not codes**: status rows and timeline spell things out ("Left 10 min, right 8 min", "Pee and poop"). No L10/R8, LIVE or bare counts. Solids have their note on the second line, since it says what was eaten; other notes are only in Edit.
 - **Night vs nap**: a night sleep's dot is `sleepNight`, a nap's `sleep`, by the same rule as the card's totals. Pieces inside an opened group have smaller dots, not faded text.
 - **Height**: the timeline starts at 530 pt or higher on an iPhone 17 while the development line is dismissed; the line adds its own height and 10 pt (`TodayLayoutUITests`).
 - **Development line** (SWF-189): between the monitor strip and the Sleep card. ✕ hides it until the next note, per baby and per iPhone, with no undo. A leap that gets under way meanwhile brings it back once; one that is coming up, ends or is marked done doesn't.
@@ -128,7 +130,7 @@ Every `Text` in `Screens/` takes its font from a token, adding `.weight(…)` wh
 ### Bar and Room (SWF-175, SWF-196)
 - **The tray** is flat `surface`, opaque and without glass day and night, from edge to edge and down behind the home indicator. 26 pt top corners, a `divider` hairline on top and, by day only, a soft shadow. The page ends above it.
 - **Buttons, not tabs**: each is a 50 pt circle in the kind's 16% badge fill with its icon in the tint and its name below. Room's is grey (`surfaceNested`). In Night mode icons and names are `amberDim`.
-- **One tap** starts a sleep, gives vitamin D, or opens Feed or Diaper. In those sheets one more tap saves: an amount, a diaper, a side. Only "Other amount" has a Save.
+- **One tap** starts a sleep, gives vitamin D, or opens Feed or Diaper. In those sheets one more tap saves: an amount, a size, a diaper, a side. Only "Other amount" has a Save.
 - **Running**: the circle fills in the kind's tint with a `bg` icon and, by day, a faint ring. The name gives way to the elapsed time in the tint (`amber` in Night mode): "40 min", "2h 10m". Feed's time is the whole feed, both sides, as on its timeline row; paused, it stays filled and the time stands still. VoiceOver keeps the name.
 - **Vitamin D given**: the button fades, its sun becomes a check mark, and it can't be tapped. No corner badge.
 - **Off kinds** leave the tray. The rest get equal slots of at most 96 pt, centred: four fill an iPhone 17, two or three stay together. A running sleep or feed keeps its button. Room always stays.
@@ -144,8 +146,9 @@ Every `Text` in `Screens/` takes its font from a token, adding `.weight(…)` wh
 - **Reacts to**: Loud sounds, Normal, Small sounds. The bars' line shows where that is; it is "the line", as everything is amber in night mode.
 
 ### Settings (SWF-183)
-- **An option shows only when it does something**: a reminder's time while the reminder is on, Nap times while Sleep is tracked. Hidden choices are remembered.
+- **An option shows only when it does something**: a reminder's time while the reminder is on, Nap times while Sleep is tracked, the feed types while Feed is. Hidden choices are remembered.
 - **Reminders are the exception**: one that can't work keeps its row with the switch disabled and one line saying what to turn on, so it doesn't look removed.
+- **Feed types** (SWF-220): Breastfeeding, Bottle and Solids choose what this iPhone's Feed sheet offers, and nothing else: what is logged stays on Today. The last one on is disabled and says "At least one stays on". In Swedish the row above them is "Matning", as Solids is "Mat".
 - **Rows have no icons**, and every switch is sage. The only color is the circle on a baby's row.
 - **Explanations** sit on the row they explain, not in a paragraph under the section.
 - **iCloud sync** says "Up to date" only when iCloud was reached and nothing waits to be sent. A problem is written out under the name.
@@ -170,7 +173,7 @@ Today (scroll; QuickActionBar, the tray with Room in it, docked at the bottom)
 │   └─ Settings (sliders icon) ───────── push: Settings
 │        ├─ each baby → its page (name, dates, color, Night, Remove) · Add baby
 │        ├─ Caregivers → who logs, Invite or Manage sharing (system CKShare sheet), other households on this iPhone (a tap switches Today), Join a household, iCloud sync, Delete or Leave household (alerts)
-│        ├─ What we track · Your name and language
+│        ├─ What we track (with this iPhone's feed types) · Your name and language
 │        ├─ Reminders on this iPhone (nap, bedtime, vitamin D)
 │        └─ Display: Night mode (Off, Always on, At night with hours) · Time zone (Stockholm, Same as iPhone)
 ├─ MonitorBanner (the strip, only while monitoring) ─ sheet: RoomSheet at "Listening to Freja", or BabyStationView on the iPhone in the room
@@ -182,12 +185,12 @@ Today (scroll; QuickActionBar, the tray with Room in it, docked at the bottom)
 │                                         Why these times? → push in the sheet: SleepPlanWhyView
 │                                         first day: link → PastSleepView
 ├─ StatusList (read only)
-├─ DaySwitcher ‹ › + TimelineList ─ tap ─ sheet: EditEventSheet (bottle and diaper: Time first); long-press → Delete; running row → drawer
+├─ DaySwitcher ‹ › + TimelineList ─ tap ─ sheet: EditEventSheet (bottle, solids and diaper: Time first); long-press → Delete; running row → drawer
 └─ QuickActionBar
     Sleep: one tap starts (or opens the running drawer); long-press: Start now / Started 10m ago / Log past sleep → PastSleepView (Edit sleep's layout, no Delete)
-    Feed → FeedSheet (start a side → running session in the same sheet → Log bottle; an amount saves)
+    Feed → FeedSheet, with the types on in What we track (start a side → running session in the same sheet → Log bottle; an amount or a solids size saves)
     Diaper → DiaperView (one tap saves) · Vitamin D: one tap logs
-    Feed's bottle and Diaper have a Time row: now, or any time back to the birth date
+    Feed's bottle and solids, and Diaper, have a Time row (now, or any time back to the birth date) and a Note row; Feed's note also goes with a started side
     Room → RoomSheet: Sounds · Listen to Freja → search → Listening to Freja · Leave this iPhone with Freja → advice and Start listening
         └─ the iPhone in the room → full screen: BabyStationView (always Ultra-Dim). While the monitor runs, one row opens it
 ```

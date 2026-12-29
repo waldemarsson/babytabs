@@ -51,6 +51,7 @@ enum LocalSeed {
         defaults.removeObject(forKey: LocalProfileStore.nameStorageKey)
         defaults.removeObject(forKey: LanguageSetting.storageKey)
         defaults.removeObject(forKey: LocalProfileStore.napPredictionStorageKey)
+        for type in FeedType.allCases { defaults.removeObject(forKey: LocalProfileStore.feedTypeKey(type)) }
         defaults.removeObject(forKey: TodayStore.selectedBabyKey)
         defaults.removeObject(forKey: SharedStorage.pendingSyncKey)
         defaults.removeObject(forKey: LocalStore.selectedHouseholdKey)

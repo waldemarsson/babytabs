@@ -35,6 +35,7 @@ struct ThemeTests {
         ("sleep", C.sleep, "#8f94f0"),
         ("breastfeed", C.breastfeed, "#f29e61"),
         ("bottle", C.bottle, "#ebc46b"),
+        ("solids", C.solids, "#9cc486"),
         ("diaper", C.diaper, "#61c4c2"),
         ("vitaminD", C.vitaminD, "#e885a8"),
     ]
@@ -94,6 +95,7 @@ struct ThemeTests {
         #expect(EventKind.bottle.tint == C.bottle)
         #expect(EventKind.diaper.tint == C.diaper)
         #expect(EventKind.vitaminD.tint == C.vitaminD)
+        #expect(EventKind.solids.tint == C.solids && EventKind.solids.symbol == "fork.knife")
     }
 }
 

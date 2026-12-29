@@ -15,11 +15,12 @@ public struct EventEditPatch: Sendable, Equatable {
     public var segments: [BreastSegment]? = nil
     /// A sleep's explicit night/nap call (SWF-71); stored in its `dataJSON`.
     public var sleepKind: SleepKind? = nil
+    public var solidsSize: SolidsSize? = nil
 
     public init(
         startTime: Date? = nil, endTime: Date? = nil, notes: String? = nil, pee: Bool? = nil, poop: Bool? = nil,
         diaperSize: DiaperSize? = nil, amountMl: Int? = nil, measuredOn: String? = nil, grams: Int? = nil,
-        segments: [BreastSegment]? = nil, sleepKind: SleepKind? = nil
+        segments: [BreastSegment]? = nil, sleepKind: SleepKind? = nil, solidsSize: SolidsSize? = nil
     ) {
         self.startTime = startTime
         self.endTime = endTime
@@ -32,6 +33,7 @@ public struct EventEditPatch: Sendable, Equatable {
         self.grams = grams
         self.segments = segments
         self.sleepKind = sleepKind
+        self.solidsSize = solidsSize
     }
 }
 
@@ -49,6 +51,7 @@ public struct EventEdit: Encodable, Equatable, Sendable {
     public var segments: [BreastSegment]?
     /// Marks a sleep night or nap (SWF-71).
     public var sleepKind: SleepKind?
+    public var solidsSize: SolidsSize?
 
     public var isEmpty: Bool { self == EventEdit() }
 
@@ -62,13 +65,15 @@ public struct EventEdit: Encodable, Equatable, Sendable {
             diaperSize: size,
             amountMl: amountMl,
             segments: segments,
-            sleepKind: sleepKind
+            sleepKind: sleepKind,
+            solidsSize: solidsSize
         )
     }
 
     public init(
         startTime: Date? = nil, endTime: Date? = nil, notes: String? = nil, pee: Bool? = nil, poop: Bool? = nil,
-        size: DiaperSize? = nil, amountMl: Int? = nil, segments: [BreastSegment]? = nil, sleepKind: SleepKind? = nil
+        size: DiaperSize? = nil, amountMl: Int? = nil, segments: [BreastSegment]? = nil, sleepKind: SleepKind? = nil,
+        solidsSize: SolidsSize? = nil
     ) {
         self.startTime = startTime
         self.endTime = endTime
@@ -79,6 +84,7 @@ public struct EventEdit: Encodable, Equatable, Sendable {
         self.amountMl = amountMl
         self.segments = segments
         self.sleepKind = sleepKind
+        self.solidsSize = solidsSize
     }
 }
 
@@ -92,6 +98,8 @@ public struct EventDraft: Equatable, Identifiable, Sendable {
         /// The bottle log screen's state: a preset, or the custom field's text while it is open.
         case bottle(preset: Int?, customOpen: Bool, customText: String)
         case diaper(DiaperOption)
+        /// `nil`: the stored size is missing or unknown, and stays that way until one is picked.
+        case solids(SolidsSize?)
         case sleep(start: Date, end: Date)
         case breastfeed([EditableSegment])
     }
@@ -99,7 +107,7 @@ public struct EventDraft: Equatable, Identifiable, Sendable {
     public let original: EventResponse
     private let initialFields: Fields
     public var fields: Fields
-    /// When a bottle or diaper happened; the other kinds keep their times in `fields`.
+    /// When a bottle, diaper or solids feed happened; the other kinds keep their times in `fields`.
     public var time: Date
     public var note: String
     /// A sleep's night/nap call; starts as stored (`nil` = automatic).
@@ -118,6 +126,8 @@ public struct EventDraft: Equatable, Identifiable, Sendable {
                 : .bottle(preset: nil, customOpen: true, customText: String(amountMl))
         case .diaper(let type, let size):
             fields = .diaper(DiaperOption(type: type, size: type == .empty ? nil : size ?? .small))
+        case .solids(let size):
+            fields = .solids(size)
         case .sleep(_, isActive: false):
             guard let end = event.endTime else { return nil }
             fields = .sleep(start: event.startTime, end: end)
@@ -146,7 +156,7 @@ public struct EventDraft: Equatable, Identifiable, Sendable {
         // "" clears a note; that is the one field where empty means something.
         if note != (original.notes ?? "") { edit.notes = note }
         switch fields {
-        case .bottle, .diaper:
+        case .bottle, .diaper, .solids:
             // Compared by the minute: the picker drops the seconds, which isn't a change.
             if Self.minute(time) != Self.minute(original.startTime) { edit.startTime = time }
         case .sleep, .breastfeed: break
@@ -165,6 +175,8 @@ public struct EventDraft: Equatable, Identifiable, Sendable {
                 edit.poop = request.poop
                 edit.size = request.size
             }
+        case (.solids(let size), .solids(let initial)):
+            if size != initial { edit.solidsSize = size }
         case (.sleep(let start, let end), .sleep(let initialStart, let initialEnd)):
             if start != initialStart { edit.startTime = start }
             if end != initialEnd { edit.endTime = end }

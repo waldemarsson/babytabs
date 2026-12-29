@@ -29,7 +29,14 @@ struct SettingsTrackingView: View {
             toggle(preferences, "Sleep", \.trackSleep, id: "trackSleepToggle")
             if preferences.trackSleep { napTimesToggle }
         }
-        Section { toggle(preferences, "Feed", \.trackFeed, id: "trackFeedToggle") }
+        Section {
+            toggle(preferences, "Feed (Settings)", \.trackFeed, id: "trackFeedToggle")
+            if preferences.trackFeed {
+                feedTypeToggle(.breast, "Breastfeeding (Charts)")
+                feedTypeToggle(.bottle, "Bottle")
+                feedTypeToggle(.solids, "Solids")
+            }
+        }
         Section { toggle(preferences, "Diaper", \.trackDiaper, id: "trackDiaperToggle") }
         Section {
             toggle(preferences, "Vitamin D", \.trackVitaminD, id: "trackVitaminDToggle")
@@ -78,6 +85,18 @@ struct SettingsTrackingView: View {
                 detail: Text("When the next nap and bedtime are likely. This iPhone only"))
         }
         .accessibilityIdentifier("napPredictionToggle")
+    }
+
+    /// Per iPhone, like Nap times. The last one that is on can't be turned off, and says so.
+    private func feedTypeToggle(_ type: FeedType, _ title: LocalizedStringKey) -> some View {
+        let profile = store.session.profile
+        let shows = profile.shownFeedTypes.contains(type)
+        let isLast = shows && !FeedTypeRules.canTurnOff(type, shown: profile.shownFeedTypes)
+        return Toggle(isOn: Binding(get: { shows }, set: { profile.setShowsFeedType(type, $0) })) {
+            SettingLabel(title: Text(title), detail: Text(isLast ? "At least one stays on" : "This iPhone only"))
+        }
+        .disabled(isLast)
+        .accessibilityIdentifier("feedTypeToggle-\(type.rawValue)")
     }
 
     private func toggle(

@@ -16,7 +16,7 @@ nonisolated struct StatusRow: Equatable, Sendable {
     var detail: String?
     /// The day's count over what it adds up to ("2 feeds" over "120 ml, 18 min"); nil with nothing counted.
     var total: TileStatus?
-    /// The icon's kind: feed is a breastfeed or a bottle.
+    /// The icon's kind: feed is a breastfeed, a bottle or solids.
     var icon: EventKind
     /// A running sleep or breastfeed fills the row with its color.
     var running = false
@@ -182,7 +182,27 @@ nonisolated struct TodayFormat: Sendable {
         case .breastfeed(let minutes, let left, let right):
             named(t("Breast"), breastSides(left: left, right: right) ?? duration(Double(minutes) * 60))
         case .bottle(let amountMl): named(t("Bottle"), t("\(amountMl) ml"))
+        case .solids(let size): solidsDescription(size)
         case .sleep, .diaper, .vitaminD: ""
+        }
+    }
+
+    /// "Solids, large"; plain "Solids" without a known size.
+    private func solidsDescription(_ size: SolidsSize?) -> String {
+        switch size {
+        case .taste: t("Solids, taste")
+        case .small: t("Solids, small")
+        case .large: t("Solids, large")
+        case nil: t("Solids")
+        }
+    }
+
+    /// A size's button.
+    func solidsSize(_ size: SolidsSize) -> String {
+        switch size {
+        case .taste: t("Taste")
+        case .small: t("Small")
+        case .large: t("Large")
         }
     }
 
@@ -314,12 +334,13 @@ nonisolated struct TodayFormat: Sendable {
         minutes <= 0 ? t("—") : duration(Double(minutes) * 60)
     }
 
-    /// "120 ml, 18 min": bottle millilitres and breast minutes share a line but are never added. nil
-    /// before either has any.
+    /// "120 ml, 18 min, 2 portions": millilitres, breast minutes and solids share a line but are never added.
+    /// Zeros are left out; nil with nothing but zeros.
     func feedTotal(_ totals: DailyTotals) -> String? {
         let bottle = totals.bottleMl > 0 ? t("\(totals.bottleMl) ml") : nil
         let breast = totals.breastfeedMinutes > 0 ? duration(Double(totals.breastfeedMinutes) * 60) : nil
-        let parts = [bottle, breast].compactMap { $0 }
+        let solids = totals.solidsCount > 0 ? portions(totals.solidsCount) : nil
+        let parts = [bottle, breast, solids].compactMap { $0 }
         return parts.isEmpty ? nil : parts.joined(separator: ", ")
     }
 
@@ -350,6 +371,10 @@ nonisolated struct TodayFormat: Sendable {
 
     func feeds(_ count: Int) -> String {
         count == 1 ? t("1 feed") : t("\(count) feeds")
+    }
+
+    private func portions(_ count: Int) -> String {
+        count == 1 ? t("1 portion") : t("\(count) portions")
     }
 
     // MARK: Baby age
@@ -449,7 +474,7 @@ nonisolated struct TodayFormat: Sendable {
             let sides = bothSides(event.detail, current: active?.eventId == event.id ? active?.currentSide : nil)
             let text = timelineText(event.detail, isNight: night, sidesBelow: sides != nil)
             let sublines = [
-                sides,
+                sides, note(event),
                 timelineSubline(
                     at: event.at, endedAt: hasLength ? event.endedAt : nil, running: running, day: model.day,
                     today: today),
@@ -486,10 +511,15 @@ nonisolated struct TodayFormat: Sendable {
         case .sleep(let minutes): named(isNight ? t("Night sleep") : t("Nap"), duration(Double(minutes) * 60))
         case .breastfeed(let minutes, _, _) where sidesBelow:
             named(t("Breast"), duration(Double(minutes) * 60))
-        case .bottle, .breastfeed: feedDescription(detail)
+        case .bottle, .breastfeed, .solids: feedDescription(detail)
         case .diaper(let type, let size): named(t("Diaper"), diaperDescription(type, size: size).lowercased())
         case .vitaminD(let drops): named(t("Vitamin D"), t("\(drops) drops"))
         }
+    }
+
+    /// What was eaten; the other kinds' notes are only in their edit sheet.
+    private func note(_ event: TimelineEvent) -> String? {
+        event.detail.kind == .solids ? event.notes.flatMap(NoteRules.trimmed) : nil
     }
 
     /// "left 10 min, right 8 min" once both sides were fed on. `current` is a running feed's side, which counts
@@ -547,7 +577,7 @@ nonisolated struct TodayFormat: Sendable {
     /// the instant kinds (whose end equals their start), chosen by kind.
     func eventTime(_ event: TimelineEvent) -> String {
         switch event.detail.kind {
-        case .bottle, .diaper, .vitaminD: Self.clockTime(event.at)
+        case .bottle, .diaper, .vitaminD, .solids: Self.clockTime(event.at)
         case .sleep, .breastfeed: range(event.at, event.endedAt)
         }
     }
@@ -736,14 +766,15 @@ nonisolated struct TodayFormat: Sendable {
                     icon: .sleep)
             case .feed:
                 // A past day's feeds are the whole day's, in the breastfeed color as the summary had.
-                let breast = !isToday || model.activeBreastfeed != nil || model.lastFeed?.detail.kind == .breastfeed
+                let icon: EventKind =
+                    !isToday || model.activeBreastfeed != nil ? .breastfeed : model.lastFeed?.detail.kind ?? .bottle
                 let status =
                     isToday ? feedStatus(active: model.activeBreastfeed, lastFeed: model.lastFeed, now: now) : nil
                 return StatusRow(
                     kind: kind, title: status?.value ?? t("Feed"), detail: status?.meta,
                     total: totalKinds.contains(.feed)
                         ? TileStatus(value: feeds(totals.feedCount), meta: feedTotal(totals)) : nil,
-                    icon: breast ? .breastfeed : .bottle, running: running.feed)
+                    icon: icon, running: running.feed)
             case .diaper:
                 let status = isToday ? diaperStatus(model.lastDiaper, now: now) : nil
                 return StatusRow(
@@ -1061,7 +1092,7 @@ nonisolated struct TodayFormat: Sendable {
             meta: isNight ? t("Night sleep") : t("Nap"))
     }
 
-    /// The Time row of the bottle and diaper sheets: "Now, 12:00", or the `picked` time as "11:00",
+    /// The Time row of the Feed and Diaper sheets: "Now, 12:00", or the `picked` time as "11:00",
     /// with its day when that isn't today.
     func logTime(_ picked: Date?, now: Date) -> String {
         picked.map { pickedTime($0, now: now) } ?? t("Now, \(Self.clockTime(now))")
@@ -1079,8 +1110,15 @@ nonisolated struct TodayFormat: Sendable {
         return "\(t("\(amountMl) ml")) · \(pickedTime(at, now: now))"
     }
 
+    func savedSolids(_ size: SolidsSize, at: Date? = nil, now: Date) -> String {
+        savedInstant(solidsSize(size), at: at, now: now)
+    }
+
     func savedDiaper(_ option: DiaperOption, at: Date? = nil, now: Date) -> String {
-        let name = diaperType(option.type, size: option.size)
+        savedInstant(diaperType(option.type, size: option.size), at: at, now: now)
+    }
+
+    private func savedInstant(_ name: String, at: Date?, now: Date) -> String {
         guard let at else { return t("\(name) · just now") }
         return "\(name) · \(pickedTime(at, now: now))"
     }

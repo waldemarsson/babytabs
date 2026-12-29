@@ -105,14 +105,14 @@ struct BreastfeedModelTests {
 
     @Test func aDoubleTapSavesOneBottle() async throws {
         let (model, _, bottles) = try await feedSheet()
-        async let first: Void = model.logBottle(90, at: nil)
-        async let second: Void = model.logBottle(90, at: nil)
-        async let other: Void = model.logBottle(120, at: nil)
+        async let first: Void = model.log(.bottle(90), at: nil)
+        async let second: Void = model.log(.bottle(90), at: nil)
+        async let other: Void = model.log(.bottle(120), at: nil)
         _ = await (first, second, other)
         #expect(try bottles() == [baseNow])
-        #expect(model.savedAmount != nil && model.error == nil && model.isBusy)
+        #expect(model.saved != nil && model.error == nil && model.isBusy)
         // Still up under the confirmation: nothing more is saved or started.
-        await model.logBottle(60, at: nil)
+        await model.log(.bottle(60), at: nil)
         await model.start(.left)
         #expect(try bottles().count == 1 && !model.opensRunning)
     }
@@ -120,29 +120,29 @@ struct BreastfeedModelTests {
     @Test func aPickedTimeGoesOnTheBottle() async throws {
         let (model, _, bottles) = try await feedSheet()
         let picked = baseNow.addingTimeInterval(-50 * 60)
-        await model.logBottle(120, at: picked)
-        #expect(try bottles() == [picked] && model.savedAmount == 120)
+        await model.log(.bottle(120), at: picked)
+        #expect(try bottles() == [picked] && model.saved == .bottle(120))
     }
 
     /// The sheet stays on the form with the error, and the next tap can save.
     @Test func aFailedBottleShowsWhyAndCanBeTriedAgain() async throws {
         let (model, _, bottles) = try await feedSheet()
-        await model.logBottle(90, at: baseNow.addingTimeInterval(24 * 60 * 60))
-        #expect(model.error != nil && model.savedAmount == nil && !model.isBusy)
+        await model.log(.bottle(90), at: baseNow.addingTimeInterval(24 * 60 * 60))
+        #expect(model.error != nil && model.saved == nil && !model.isBusy)
         #expect(try bottles().isEmpty)
-        await model.logBottle(90, at: nil)
-        #expect(model.error == nil && model.savedAmount == 90)
+        await model.log(.bottle(90), at: nil)
+        #expect(model.error == nil && model.saved == .bottle(90))
         #expect(try bottles().count == 1)
     }
 
     /// The amounts work before the suggestion is there; its late answer doesn't take the confirmation away.
     @Test func aBottleSavedWhileTheSuggestionLoadsStays() async throws {
         let (model, today, bottles) = try await feedSheet()
-        await model.logBottle(60, at: nil)
-        #expect(!model.loaded && model.savedAmount == 60)
+        await model.log(.bottle(60), at: nil)
+        #expect(!model.loaded && model.saved == .bottle(60))
         _ = try await today.session.startBreastfeed(babyId: try #require(today.selectedBaby?.id), side: .left)
         await model.load()
-        #expect(model.savedAmount == 60 && !model.opensRunning)
+        #expect(model.saved == .bottle(60) && !model.opensRunning)
         #expect(try bottles().count == 2)
     }
 
@@ -157,8 +157,8 @@ struct BreastfeedModelTests {
         await today.start()
 
         let bottle = LogFeedModel(store: today)
-        await bottle.logBottle(60, at: nil)
-        #expect(bottle.savedAmount == 60)
+        await bottle.log(.bottle(60), at: nil)
+        #expect(bottle.saved == .bottle(60))
         guard case .loaded(let model) = today.content else {
             Issue.record("Today didn't load")
             return
