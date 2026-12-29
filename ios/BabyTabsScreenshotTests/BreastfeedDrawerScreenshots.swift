@@ -44,4 +44,48 @@ final class BreastfeedDrawerScreenshots: LocalUITestCase {
             app.terminate()
         }
     }
+
+    /// SWF-218: Today before and after Finish, when a bottle was logged halfway through a 20 min breastfeed.
+    func testFinishAfterABottleDuringTheFeed() {
+        let now = Date()
+        func ago(_ minutes: Double) -> [String] {
+            [
+                "-babytabs-night-mode", "NO", "-babytabs-now",
+                ISO8601DateFormatter().string(from: now.addingTimeInterval(-minutes * 60)),
+            ]
+        }
+        let started = launch(mode: .seedEmptyBaby, extraArguments: ago(20))
+        waitForHome(started)
+        started.buttons["quickAction-feed"].tap()
+        XCTAssertTrue(started.buttons["startLeftButton"].waitForExistence(timeout: 10))
+        started.buttons["startLeftButton"].tap()
+        XCTAssertTrue(started.buttons["switchSideButton"].waitForExistence(timeout: 10))
+        started.terminate()
+
+        let bottle = launch(mode: .keepStore, extraArguments: ago(10))
+        waitForHome(bottle)
+        bottle.buttons["runningBreastfeedRow"].tap()
+        XCTAssertTrue(bottle.buttons["logBottleButton"].waitForExistence(timeout: 10))
+        bottle.buttons["logBottleButton"].tap()
+        XCTAssertTrue(bottle.buttons["preset-60"].waitForExistence(timeout: 10))
+        bottle.buttons["preset-60"].tap()
+        XCTAssertTrue(bottle.buttons["timelineRow"].waitForExistence(timeout: 10))
+        bottle.terminate()
+
+        let app = launch(mode: .keepStore, extraArguments: ago(0))
+        waitForHome(app)
+        let feed = app.descendants(matching: .any)["status-feed"]
+        XCTAssertTrue(feed.waitForExistence(timeout: 10))
+        XCTAssertTrue(feed.label.contains("Feeding now"), feed.label)
+        shot(app, "swf218-before-finish")
+        app.buttons["runningBreastfeedRow"].tap()
+        XCTAssertTrue(app.buttons["finishButton"].waitForExistence(timeout: 10))
+        app.buttons["finishButton"].tap()
+        expectation(for: NSPredicate(format: "label CONTAINS %@", "Fed just now"), evaluatedWith: feed)
+        expectation(
+            for: NSPredicate(format: "hittable == true"), evaluatedWith: app.buttons["quickAction-feed"])
+        waitForExpectations(timeout: 10)
+        XCTAssertTrue(feed.label.contains("Breast, left 20 min"), feed.label)
+        shot(app, "swf218-after-finish")
+    }
 }

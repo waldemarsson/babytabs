@@ -386,4 +386,101 @@ struct LocalDomainQueryTests {
         #expect(sleep30.count == 30)
         #expect(sleep90.count == 90)
     }
+
+    // MARK: - Last feed (SWF-218)
+
+    /// A breastfeed on Left from `start`, with a 60 ml bottle 10 min in.
+    private func feedWithABottleDuringIt() throws -> (env: LocalTestEnv, clock: FeedClock, babyId: UUID, feed: UUID) {
+        let clock = FeedClock(instant("2026-07-15T10:00:00Z"))
+        let env = try LocalTestEnv(now: { clock.now })
+        let baby = try env.seedBaby()
+        let feed = try #require(UUID(uuidString: try env.store.startBreast(babyId: baby.id, side: .left).eventId))
+        clock.advance(minutes: 10)
+        try env.store.logBottle(babyId: baby.id, amountMl: 60)
+        return (env, clock, baby.id, feed)
+    }
+
+    private func breastfeed(_ feed: FeedSummary?) -> FeedSummary.BreastfeedSummary? {
+        if case .breastfeed(let summary) = feed { summary } else { nil }
+    }
+
+    @Test func aFinishedBreastfeedIsTheLastFeedDespiteABottleDuringIt() throws {
+        let (env, clock, babyId, feed) = try feedWithABottleDuringIt()
+        let bottleAt = clock.now
+        clock.advance(minutes: 10)
+        try env.store.finishBreast(eventId: feed)
+
+        let finished = breastfeed(try env.store.today(babyId: babyId).lastFeed)
+        #expect(finished?.at == clock.now)
+        #expect(finished?.isActive == false)
+        #expect(finished?.leftMinutes == 20)
+
+        try env.store.deleteEvent(eventId: feed)
+        #expect(try env.store.today(babyId: babyId).lastFeed == .bottle(at: bottleAt, amountMl: 60))
+    }
+
+    @Test func aBottleAfterTheBreastfeedEndedIsTheLastFeed() throws {
+        let (env, clock, babyId, feed) = try feedWithABottleDuringIt()
+        clock.advance(minutes: 10)
+        try env.store.finishBreast(eventId: feed)
+        clock.advance(minutes: 5)
+        try env.store.logBottle(babyId: babyId, amountMl: 90)
+        #expect(try env.store.today(babyId: babyId).lastFeed == .bottle(at: clock.now, amountMl: 90))
+    }
+
+    @Test func aRunningOrPausedBreastfeedStaysTheFeedDuringABottle() throws {
+        let (env, clock, babyId, feed) = try feedWithABottleDuringIt()
+        #expect(breastfeed(try env.store.today(babyId: babyId).lastFeed)?.isActive == true)
+
+        try env.store.pauseBreast(eventId: feed)
+        clock.advance(minutes: 5)
+        try env.store.logBottle(babyId: babyId, amountMl: 90)
+        #expect(breastfeed(try env.store.today(babyId: babyId).lastFeed)?.isPaused == true)
+    }
+
+    @Test func finishingWhilePausedLeavesABottleGivenAfterThePauseAsTheLastFeed() throws {
+        let (env, clock, babyId, feed) = try feedWithABottleDuringIt()
+        clock.advance(minutes: 5)
+        try env.store.pauseBreast(eventId: feed)
+        clock.advance(minutes: 5)
+        try env.store.logBottle(babyId: babyId, amountMl: 90)
+        let bottleAt = clock.now
+        clock.advance(minutes: 5)
+        try env.store.finishBreast(eventId: feed)
+        #expect(try env.store.today(babyId: babyId).lastFeed == .bottle(at: bottleAt, amountMl: 90))
+    }
+
+    @Test func theLastFeedFollowsPickedAndEditedTimes() throws {
+        let (env, clock, babyId, feed) = try feedWithABottleDuringIt()
+        let start = instant("2026-07-15T10:00:00Z")
+        clock.advance(minutes: 10)
+        try env.store.finishBreast(eventId: feed)
+        let end = clock.now
+        clock.advance(minutes: 30)
+
+        // A bottle dated within the feed.
+        try env.store.logBottle(babyId: babyId, amountMl: 90, fedAt: start.addingTimeInterval(15 * 60))
+        #expect(breastfeed(try env.store.today(babyId: babyId).lastFeed)?.at == end)
+
+        // The feed's end moves before that bottle, then after it again.
+        func endFeed(at time: Date) throws {
+            let segments = [BreastSegment(side: .left, startedAt: start, endedAt: time)]
+            try env.store.editEvent(eventId: feed, patch: EventEditPatch(segments: segments))
+        }
+        try endFeed(at: start.addingTimeInterval(12 * 60))
+        #expect(
+            try env.store.today(babyId: babyId).lastFeed
+                == .bottle(at: start.addingTimeInterval(15 * 60), amountMl: 90))
+        let later = start.addingTimeInterval(25 * 60)
+        try endFeed(at: later)
+        #expect(breastfeed(try env.store.today(babyId: babyId).lastFeed)?.at == later)
+    }
+}
+
+/// A clock the test moves.
+@MainActor
+private final class FeedClock {
+    private(set) var now: Date
+    init(_ now: Date) { self.now = now }
+    func advance(minutes: Double) { now += minutes * 60 }
 }
