@@ -1,9 +1,10 @@
 import XCTest
 
 /// SWF-73: the real sleep Live Activity on the simulator's Lock Screen (the cover sheet), in the
-/// Dynamic Island compact and expanded, in English and Swedish, and its Stop sleep button stopping
-/// the sleep in the app. SpringBoard draws the timers against the real clock, not `-babytabs-now`,
-/// so the sleep is seeded 18 minutes before the real now (`asleepRecent`).
+/// Dynamic Island compact and expanded, in English and Swedish. It has no Stop sleep button (SWF-221):
+/// a tap opens the running sleep in the app, which stops it. SpringBoard draws the timers against the
+/// real clock, not `-babytabs-now`, so the sleep is seeded 18 minutes before the real now
+/// (`asleepRecent`).
 @MainActor
 final class LiveActivityScreenshots: LocalUITestCase {
     private let springboard = XCUIApplication(bundleIdentifier: "com.apple.springboard")
@@ -33,6 +34,17 @@ final class LiveActivityScreenshots: LocalUITestCase {
         if allow.waitForExistence(timeout: 3) { allow.tap() }
     }
 
+    /// Only what is on screen counts: a Home Screen widget under the cover sheet keeps its own Stop sleep.
+    private func assertNoStopButton(_ message: String, label: String = "Stop sleep") {
+        let stops = springboard.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", label))
+        XCTAssertFalse(stops.allElementsBoundByIndex.contains { $0.exists && $0.isHittable }, message)
+    }
+
+    /// The card's bottom edge, under its last line, where Stop sleep was.
+    private func tapCardBottom(under line: XCUIElement) {
+        line.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 1)).withOffset(CGVector(dx: 0, dy: 6)).tap()
+    }
+
     private func hideLockScreen() {
         XCUIDevice.shared.press(.home)
     }
@@ -43,7 +55,7 @@ final class LiveActivityScreenshots: LocalUITestCase {
         XCUIDevice.shared.press(.home)
         showLockScreen()
         XCTAssertTrue(element("Freja sover").waitForExistence(timeout: 15), "sv: no Live Activity on the Lock Screen")
-        XCTAssertTrue(element("Stoppa sömn").exists, "sv: no Stop sleep button")
+        assertNoStopButton("sv: a Stop sleep button on the card", label: "Stoppa sömn")
         shot(springboard, "ac3-lockscreen-sv")
         hideLockScreen()
         sv.terminate()
@@ -58,6 +70,7 @@ final class LiveActivityScreenshots: LocalUITestCase {
         // Expanded: a long press on the island.
         springboard.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.025)).press(forDuration: 1.2)
         XCTAssertTrue(element("Freja · ").waitForExistence(timeout: 10), "en: island didn't expand")
+        assertNoStopButton("a Stop sleep button in the island")
         shot(springboard, "ac3-island-expanded-en")
         XCUIDevice.shared.press(.home)
 
@@ -66,14 +79,19 @@ final class LiveActivityScreenshots: LocalUITestCase {
         XCTAssertTrue(element("Wake ").exists, "en: no wake line")
         shot(springboard, "ac3-lockscreen-en")
 
-        // AC4: Stop sleep on the Lock Screen stops the sleep in the app and ends the activity.
-        let stop = springboard.buttons.matching(NSPredicate(format: "label == %@", "Stop sleep")).firstMatch
-        XCTAssertTrue(stop.waitForExistence(timeout: 5), "en: no Stop sleep button")
-        XCTAssertGreaterThanOrEqual(stop.frame.height, 44, "Stop sleep is hard to hit")
-        // The header's top to the button's bottom, plus the card's own 12 pt above and below.
-        let top = element("Freja is sleeping").frame.minY
-        XCTAssertLessThan(stop.frame.maxY - top + 24, 160, "iOS cuts the card off")
-        stop.tap()
+        assertNoStopButton("en: a Stop sleep button on the card")
+
+        // A tap where the button was leaves the sleep running and opens it; the drawer stops it.
+        tapCardBottom(under: element("Wake "))
+        let drawer = app.descendants(matching: .any)["runningDrawer"]
+        XCTAssertTrue(drawer.waitForExistence(timeout: 15), "the card's tap opened no drawer")
+        XCTAssertTrue(drawer.staticTexts["Freja is asleep"].waitForExistence(timeout: 5), "the tap stopped the sleep")
+        shot(app, "swf221-drawer-after-card-tap")
+        drawer.buttons["stopSleepButton"].firstMatch.tap()
+        expectation(for: NSPredicate(format: "exists == false"), evaluatedWith: drawer)
+        waitForExpectations(timeout: 10)
+        XCUIDevice.shared.press(.home)
+        showLockScreen()
         expectation(for: NSPredicate(format: "exists == false"), evaluatedWith: element("Freja is sleeping"))
         waitForExpectations(timeout: 15)
         shot(springboard, "ac4-lockscreen-after-stop")
@@ -94,36 +112,15 @@ final class LiveActivityScreenshots: LocalUITestCase {
         showLockScreen()
         XCTAssertTrue(element("Freja is sleeping").waitForExistence(timeout: 15), "no Live Activity")
         XCTAssertFalse(element("Wake ").exists, "a wake line without a prediction")
+        assertNoStopButton("a Stop sleep button without a prediction")
         shot(springboard, "swf188-lockscreen-no-prediction-en")
-        springboard.buttons["Stop sleep"].firstMatch.tap()
-        expectation(for: NSPredicate(format: "exists == false"), evaluatedWith: element("Freja is sleeping"))
-        waitForExpectations(timeout: 15)
         hideLockScreen()
         app.terminate()
     }
 
-    /// SWF-169: iOS launches the app in the background for the tap.
-    func testStopWithTheAppNotRunning() {
-        let app = launchAsleep()
-        XCUIDevice.shared.press(.home)
-        app.terminate()
-        showLockScreen()
-        XCTAssertTrue(element("Freja is sleeping").waitForExistence(timeout: 15), "no Live Activity")
-        springboard.buttons["Stop sleep"].firstMatch.tap()
-        expectation(for: NSPredicate(format: "exists == false"), evaluatedWith: element("Freja is sleeping"))
-        waitForExpectations(timeout: 15)
-        XCTAssertNotEqual(app.state, .runningForeground, "Stop opened the app")
-        shot(springboard, "swf169-cold-stop-lockscreen")
-        hideLockScreen()
-        app.activate()
-        let header = app.descendants(matching: .any)["sleepCardHeader"]
-        XCTAssertTrue(header.waitForExistence(timeout: 10), "no Sleep card")
-        XCTAssertTrue(header.label.contains("Awake"), "still asleep: \(header.label)")
-    }
-
-    /// SWF-169 AC6: a tap that misses Stop lands on that baby's running sleep, over another sheet, for
+    /// SWF-169 AC6: a tap on the card lands on that baby's running sleep, over another sheet, for
     /// a baby Today doesn't show, and on a cold launch.
-    func testATapBesideStopOpensTheRunningSleep() {
+    func testATapOnTheCardOpensTheRunningSleep() {
         let app = launchAsleep(seed: "bothAsleepRecent")
         let drawer = app.descendants(matching: .any)["runningDrawer"]
         app.buttons["quickAction-feed"].tap()

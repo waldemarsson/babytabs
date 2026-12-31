@@ -8,7 +8,7 @@ struct SleepLiveActivitySnapshot: Equatable {
     let id: String
     let eventId: UUID
     let state: SleepActivityAttributes.ContentState
-    /// iOS ends one after 8 hours and shows it, with a working Stop button, for up to 4 more.
+    /// iOS ends one after 8 hours and shows it for up to 4 more.
     var isExpired = false
 }
 
@@ -133,7 +133,7 @@ final class SleepLiveActivityController {
         }
     }
 
-    /// Ends the sleep's activity now, whatever the store says (the Stop sleep button).
+    /// Ends the sleep's activity now, whatever the store says (the widget's Stop sleep).
     func end(eventId: UUID) async {
         for activity in client.visibleActivities() where activity.eventId == eventId {
             await client.end(activityId: activity.id)

@@ -194,7 +194,7 @@ Today (scroll; QuickActionBar, the tray with Room in it, docked at the bottom)
     Room → RoomSheet: Sounds · Listen to Freja → search → Listening to Freja · Leave this iPhone with Freja → advice and Start listening
         └─ the iPhone in the room → full screen: BabyStationView (always Ultra-Dim). While the monitor runs, one row opens it
 ```
-Only one sheet is open at a time (`TodayView.swift:174-200`). Reminder taps deep-link to Today for that baby; Live Activity and sleep widget taps outside their button do too, with the running-sleep drawer open while a sleep runs; a baby monitor notification opens "Listening to Freja" in RoomSheet.
+Only one sheet is open at a time (`TodayView.swift:174-200`). Reminder taps deep-link to Today for that baby; taps anywhere on the Live Activity, and sleep widget taps outside its button, do too, with the running-sleep drawer open while a sleep runs; a baby monitor notification opens "Listening to Freja" in RoomSheet.
 
 ## 5. Voice and tone
 

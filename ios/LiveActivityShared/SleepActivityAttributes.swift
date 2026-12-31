@@ -24,7 +24,6 @@ nonisolated struct SleepActivityAttributes: ActivityAttributes {
         var watchTitle: String
         /// "wake ~15:00".
         var watchWakeLabel: String?
-        var stopButtonTitle: String
     }
 
     /// The sleep event's id: one activity per running sleep.

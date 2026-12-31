@@ -17,7 +17,7 @@ and Xcode Cloud / TestFlight setup.
 ios/                Native iOS app, Swift package, tests, widget extension, and mockups
   BabyTabs/         SwiftUI app target (`com.narvallabs.babytabs`)
   BabyTabsWidgets/  Live Activity widget extension (`com.narvallabs.babytabs.widgets`)
-  LiveActivityShared/ Shared Live Activity attributes, App Group constant, and stop intent
+  LiveActivityShared/ Shared Live Activity attributes, App Group constant, and widget intents
   Packages/BabyTabsCore/ Foundation-only Swift package (domain rules, models, sleep engine)
   BabyTabsTests/    Unit tests (SwiftData, CloudKit, String Catalog, theme)
   BabyTabsUITests/  UI smoke (`BabyTabsCI` plan) and UI journeys (`BabyTabsFull` plan)

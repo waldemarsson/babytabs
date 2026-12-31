@@ -75,7 +75,7 @@ struct SleepLiveActivityPlannerTests {
         #expect(desired([baby(prediction: prediction(.asleep, wake: wake))], shows: false).first?.expectedWake == nil)
         #expect(desired([baby(prediction: prediction(.insufficientData, wake: wake))]).first?.expectedWake == nil)
         #expect(desired([baby(prediction: nil)]).first?.expectedWake == nil)
-        // Still a Live Activity, with the timer and Stop sleep.
+        // Still a Live Activity, with the timer.
         #expect(desired([baby(prediction: nil)]).count == 1)
     }
 

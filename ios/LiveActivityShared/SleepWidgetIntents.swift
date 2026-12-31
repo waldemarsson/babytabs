@@ -56,7 +56,7 @@ struct ToggleSleepWidgetIntent: AppIntent {
         self.stopEventId = stopEventId?.uuidString
     }
 
-    /// Set by `AppDelegate`, like `StopSleepLiveActivityIntent.handler`; `nil` in the widget extension.
+    /// Set by `AppDelegate` before it can run; `nil` in the widget extension.
     @MainActor static var handler: (@MainActor (_ babyId: String, _ stopEventId: String?) async -> Void)?
 
     func perform() async throws -> some IntentResult {

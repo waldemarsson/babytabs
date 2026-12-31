@@ -238,7 +238,7 @@ final class AppSession {
         profile.setReminders(settings)
     }
 
-    /// A tapped reminder, or a Live Activity or sleep widget tapped outside its button
+    /// A tapped reminder, or a tapped Live Activity, or a sleep widget tapped outside its button
     /// (`babytabs://sleep/<baby id>`), which also shows the running sleep: Today selects that baby.
     func openBaby(_ babyId: UUID, showsRunningSleep: Bool = false) {
         profile.defaults.set(babyId.uuidString, forKey: TodayStore.selectedBabyKey)
@@ -248,9 +248,9 @@ final class AppSession {
 
     // MARK: - Live Activities
 
-    /// The Live Activity's Stop sleep button (SWF-73). A sleep already stopped or deleted (another
+    /// Stop sleep on a Home Screen or StandBy widget. A sleep already stopped or deleted (another
     /// caregiver got there first) still ends its activity.
-    func stopSleepFromLiveActivity(eventId: String) async {
+    func stopSleepFromWidget(eventId: String) async {
         do {
             _ = try await stopSleep(eventId: eventId)
         } catch .sleepGone, .sleepAlreadyStopped {
@@ -266,7 +266,7 @@ final class AppSession {
     /// Start / Stop sleep on a Home Screen or StandBy widget (SWF-75). A Start with a sleep already
     /// running, or for a baby deleted since, changes nothing.
     func toggleSleepFromWidget(babyId: String, stopEventId: String?) async {
-        if let stopEventId { return await stopSleepFromLiveActivity(eventId: stopEventId) }
+        if let stopEventId { return await stopSleepFromWidget(eventId: stopEventId) }
         if let id = UUID(uuidString: babyId) { _ = try? await startSleep(babyId: id) }
         await finishOutsideWrite()
     }
