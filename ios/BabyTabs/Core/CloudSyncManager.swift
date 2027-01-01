@@ -93,6 +93,9 @@ final class CloudSyncManager: CloudSyncTransportDelegate {
     /// One immediate re-send per local change; a record that keeps conflicting is left to the engine's
     /// schedule, never a loop.
     @ObservationIgnored private var mayResendConflict = false
+    /// Changed since the engine last took a copy to send. The engine's pending list can't tell: it holds each
+    /// record once, and drops it when a save succeeds, whatever changed meanwhile (SWF-222).
+    @ObservationIgnored private var changedSinceSend: Set<CKRecord.ID> = []
     @ObservationIgnored private var activeFetches: Set<CloudScope> = []
     @ObservationIgnored private var activeSends: Set<CloudScope> = []
     @ObservationIgnored private var coalesceDepth = 0
@@ -298,8 +301,21 @@ final class CloudSyncManager: CloudSyncTransportDelegate {
                 continue
             }
         }
-        for (scope, ids) in saves { transports[scope]?.enqueue(saves: ids) }
+        for (scope, ids) in saves { enqueueChanged(ids, scope: scope) }
         pendingChangesChanged()
+    }
+
+    private func enqueueChanged(_ ids: [CKRecord.ID], scope: CloudScope) {
+        changedSinceSend.formUnion(ids)
+        transports[scope]?.enqueue(saves: ids)
+    }
+
+    /// Sends what changed while an earlier version was on its way. Never a loop: taking the copy to send
+    /// clears the mark, and only another change sets it.
+    private func resendIfChanged(_ id: CKRecord.ID, scope: CloudScope) {
+        guard changedSinceSend.contains(id) else { return }
+        transports[scope]?.enqueue(saves: [id])
+        sendSoon()
     }
 
     /// The record name of a model iCloud already has a version of.
@@ -384,10 +400,11 @@ final class CloudSyncManager: CloudSyncTransportDelegate {
     }
 
     func recordToSave(_ id: CKRecord.ID, scope: CloudScope) -> CKRecord? {
-        recordToSave(id, events: nil)
+        changedSinceSend.remove(id)
+        return localRecord(id, events: nil)
     }
 
-    private func recordToSave(_ id: CKRecord.ID, events: CloudRecordMapper.EventLookup?) -> CKRecord? {
+    private func localRecord(_ id: CKRecord.ID, events: CloudRecordMapper.EventLookup?) -> CKRecord? {
         let context = store.context
         let name = id.recordName
         if let householdId = CloudRecordMapper.uuid(fromRecordName: name, prefix: "household-") {
@@ -418,10 +435,14 @@ final class CloudSyncManager: CloudSyncTransportDelegate {
         let waiting = Set(SharedStorage.pendingSync(defaults: store.defaults))
         for record in records {
             let id = record.recordID
-            reconcile(
-                server: record, scope: scope,
-                localPending: waiting.contains(id.recordName) || transports[scope]?.isPending(id) ?? false,
-                events: events)
+            let local = localRecord(id, events: events)
+            // Nothing new in it, and this iPhone may have changed the record since. iCloud's own dates:
+            // `updatedAt` comes from each phone's clock (SWF-208).
+            if let known = local?.modificationDate, let fetched = record.modificationDate, fetched <= known { continue }
+            let isUnsent =
+                waiting.contains(id.recordName) || changedSinceSend.contains(id)
+                || transports[scope]?.isPending(id) ?? false
+            reconcile(server: record, unsent: isUnsent ? local : nil, scope: scope, events: events)
         }
         for id in deletions { deleteLocal(id, events: events) }
         // Saved per batch, so a first sync never holds the whole household in memory.
@@ -435,7 +456,13 @@ final class CloudSyncManager: CloudSyncTransportDelegate {
     func didSend(saved: [CKRecord], failed: [(record: CKRecord, error: CKError)], scope: CloudScope) {
         let events = eventLookup((saved + failed.map(\.record)).map(\.recordID))
         for record in saved {
-            setSystemFields(CloudRecordMapper.systemFields(of: record), for: record.recordID, events: events)
+            let id = record.recordID
+            // The other caregiver's next version may have been fetched before this.
+            let known = localRecord(id, events: events)?.modificationDate
+            if (record.modificationDate ?? .distantFuture) >= (known ?? .distantPast) {
+                setSystemFields(CloudRecordMapper.systemFields(of: record), for: id, events: events)
+            }
+            resendIfChanged(id, scope: scope)
         }
         var quotaExceeded = false
         var merged = false
@@ -444,7 +471,7 @@ final class CloudSyncManager: CloudSyncTransportDelegate {
             switch error.code {
             case .serverRecordChanged:
                 if let server = error.serverRecord {
-                    reconcile(server: server, scope: scope, localPending: true, events: events)
+                    reconcile(server: server, unsent: localRecord(id, events: events), scope: scope, events: events)
                     merged = true
                     // This device's change still has to get there, on top of the other caregiver's.
                     if mayResendConflict, transports[scope]?.isPending(id) == true {
@@ -477,6 +504,7 @@ final class CloudSyncManager: CloudSyncTransportDelegate {
                 Self.log.error(
                     "Save \(id.recordName, privacy: .private) failed, dropped: \(Self.diagnostics(for: error), privacy: .public)"
                 )
+                resendIfChanged(id, scope: scope)
             }
         }
         if quotaExceeded {
@@ -487,8 +515,8 @@ final class CloudSyncManager: CloudSyncTransportDelegate {
         if !saved.isEmpty { isUnreachable = false }
         save()
         stopWaiting(
-            for: saved.map(\.recordID.recordName)
-                + failed.map(\.record.recordID).filter { transports[scope]?.isPending($0) != true }.map(\.recordName))
+            for: (saved + failed.map(\.record)).map(\.recordID).filter { transports[scope]?.isPending($0) != true }
+                .map(\.recordName))
         pendingChangesChanged()
         if merged { noteRemoteChange() }
     }
@@ -560,24 +588,20 @@ final class CloudSyncManager: CloudSyncTransportDelegate {
         done()
     }
 
-    /// Applies the server copy, unless it is older than the one this device last got; if this device also
-    /// changed the record, applies the deterministic merge instead and pushes it when it differs from the server.
+    /// Applies the server copy; if this device has an `unsent` change to the record, applies the deterministic
+    /// merge instead and pushes it when it differs from the server.
     private func reconcile(
-        server: CKRecord, scope: CloudScope, localPending: Bool, events: CloudRecordMapper.EventLookup?
+        server: CKRecord, unsent: CKRecord?, scope: CloudScope, events: CloudRecordMapper.EventLookup?
     ) {
+        let id = server.recordID
         // The zone's delete is on its way; the other caregiver's change must not bring the household back.
-        if scope == .private, isDeletedHousehold(server.recordID) { return }
-        let local = recordToSave(server.recordID, events: events)
-        guard localPending, let local else {
-            // iCloud's own dates: `updatedAt` comes from each phone's clock (SWF-208).
-            if let known = local?.modificationDate, let fetched = server.modificationDate, fetched < known { return }
-            apply(server, scope: scope, events: events)
-            return
-        }
-        let merged = CloudConflictResolver.merge(local: local, server: server)
+        if scope == .private, isDeletedHousehold(id) { return }
+        let merged = unsent.map { CloudConflictResolver.merge(local: $0, server: server) } ?? server
         apply(merged, scope: scope, events: events)
-        if !CloudConflictResolver.sameValues(merged, server) {
-            transports[scope]?.enqueue(saves: [server.recordID])
+        if CloudConflictResolver.sameValues(merged, server) {
+            changedSinceSend.remove(id)
+        } else {
+            enqueueChanged([id], scope: scope)
         }
     }
 
