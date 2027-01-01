@@ -172,6 +172,10 @@ final class InMemoryCloudTransport: CloudSyncTransport {
     private(set) var fetchedBatches = 0
     /// Send cycles run so far.
     private(set) var sends = 0
+    /// Runs once in the next send, after the records are built and before iCloud answers.
+    var whileSending: (() -> Void)?
+    /// Runs once in the next send, after iCloud saved and before the app hears of it.
+    var beforeSentEvent: (() -> Void)?
 
     private var pendingSaves: [CKRecord.ID] = []
     private var pendingZoneSaves: [CKRecordZone.ID] = []
@@ -219,20 +223,31 @@ final class InMemoryCloudTransport: CloudSyncTransport {
         if !deletedZones.isEmpty { delegate?.didSend(deletedZones: deletedZones, scope: scope) }
 
         let ids = pendingSaves
-        pendingSaves = []
+        let records = ids.compactMap { delegate?.recordToSave($0, scope: scope) }
+        run(&whileSending)
         var saved: [CKRecord] = []
         var failed: [(record: CKRecord, error: CKError)] = []
-        for id in ids {
-            guard let record = delegate?.recordToSave(id, scope: scope) else { continue }
+        for record in records {
             switch cloud.save(record, by: peer, device: device, scope: scope) {
             case .success(let copy): saved.append(copy)
             case .failure(let error): failed.append((record, error))
             }
         }
+        // `CKSyncEngineState.h`: a change stays pending until its save succeeds, or fails for good.
+        let kept = Set(
+            failed.filter { CKSyncEngineTransport.retriesZoneSave(after: $0.error) }.map(\.record.recordID))
+        pendingSaves.removeAll { ids.contains($0) && !kept.contains($0) }
+        run(&beforeSentEvent)
         if !saved.isEmpty || !failed.isEmpty {
             delegate?.didSend(saved: saved, failed: failed, scope: scope)
         }
         await delegate?.didFinishSendChanges(scope: scope)
+    }
+
+    private func run(_ hook: inout (() -> Void)?) {
+        let body = hook
+        hook = nil
+        body?()
     }
 
     func fetchChanges() async throws {

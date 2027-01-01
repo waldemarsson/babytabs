@@ -11,7 +11,7 @@ import UIKit
 
 /// This iPhone's household with one baby, synced; `other` is the other parent's.
 @MainActor
-private struct Phones {
+struct Phones {
     let start = try! Date("2026-07-15T08:00:00Z", strategy: .iso8601)
     let cloud = InMemoryCloud()
     let mine: SyncPeer
