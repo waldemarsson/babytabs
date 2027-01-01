@@ -19,7 +19,6 @@ struct SleepLiveActivityWidget: Widget {
                 // One row under the sensor housing rather than leading/trailing regions: those split the
                 // width in half and cut "Elsa · Night" short next to the timer.
                 DynamicIslandExpandedRegion(.bottom) {
-                    // The sensor housing takes part of the island's 160 pt, so it can't fit the card's button.
                     VStack(spacing: 6) {
                         HStack {
                             Label {
@@ -34,7 +33,6 @@ struct SleepLiveActivityWidget: Widget {
                                 .frame(maxWidth: 100, alignment: .trailing)
                         }
                         WakeLine(state: context.state)
-                        StopSleepButton(context: context, height: 36)
                     }
                     .padding(.horizontal, 4)
                 }
@@ -60,7 +58,8 @@ extension ActivityViewContext<SleepActivityAttributes> {
     }
 }
 
-/// The Lock Screen and StandBy banner, or the Watch's Smart Stack tile.
+/// The Lock Screen and StandBy banner, or the Watch's Smart Stack tile. No button: a stray tap must not
+/// stop the sleep, so a tap anywhere opens the running sleep in the app (SWF-221).
 struct SleepLiveActivityView: View {
     let context: ActivityViewContext<SleepActivityAttributes>
     @Environment(\.activityFamily) private var family
@@ -90,7 +89,6 @@ struct SleepLiveActivityView: View {
                     .frame(maxWidth: 110, alignment: .trailing)
             }
             WakeLine(state: context.state)
-            StopSleepButton(context: context)
         }
         .foregroundStyle(.white)
         .padding(.horizontal, 14)
@@ -128,22 +126,6 @@ struct WakeLine: View {
                 .lineLimit(1)
                 .frame(maxWidth: .infinity, alignment: .leading)
         }
-    }
-}
-
-struct StopSleepButton: View {
-    let context: ActivityViewContext<SleepActivityAttributes>
-    var height: CGFloat = 44
-
-    var body: some View {
-        Button(intent: StopSleepLiveActivityIntent(eventId: context.attributes.eventId)) {
-            Text(context.state.stopButtonTitle)
-                .font(.footnote.weight(.semibold))
-                .foregroundStyle(Theme.Colors.bg)
-                .frame(maxWidth: .infinity, minHeight: height)
-                .background(Theme.Colors.sleep, in: .capsule)
-        }
-        .buttonStyle(.plain)
     }
 }
 

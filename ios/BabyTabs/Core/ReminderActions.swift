@@ -89,11 +89,6 @@ enum AppLaunch {
     /// itself on a background launch without it.
     static var bootstrap: AppBootstrap?
 
-    /// The Live Activity's Stop sleep button; with the store failed to open there is nothing to stop.
-    static func stopSleep(eventId: String) async {
-        await bootstrap?.session?.stopSleepFromLiveActivity(eventId: eventId)
-    }
-
     /// The widget's Start / Stop sleep button; with the store failed to open, the widget shows what is there.
     static func toggleSleep(babyId: String, stopEventId: String?) async {
         guard let session = bootstrap?.session else { return WidgetKitReloader().reloadSleepWidgets() }

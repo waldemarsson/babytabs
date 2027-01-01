@@ -686,8 +686,7 @@ nonisolated struct TodayFormat: Sendable {
             expandedLeadingLabel: "\(sleep.babyName) · \(kindLabel)",
             wakeWindowLabel: wake.map { "\(t("Wake")) \(timeWindow($0.windowStart, $0.windowEnd))" },
             watchTitle: sleep.multipleBabies ? sleep.babyName : t("Asleep"),
-            watchWakeLabel: wake.map { t("wake ~\(Self.clockTime($0.pointEstimate))") },
-            stopButtonTitle: t("Stop sleep"))
+            watchWakeLabel: wake.map { t("wake ~\(Self.clockTime($0.pointEstimate))") })
     }
 
     func feedingTitle(_ babyName: String) -> String { t("\(babyName) is feeding") }

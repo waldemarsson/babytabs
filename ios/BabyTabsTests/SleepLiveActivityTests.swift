@@ -165,7 +165,6 @@ struct SleepLiveActivityTests {
         #expect(state.subtitle == "Nap 2 · since 14:12")
         #expect(state.expandedLeadingLabel == "Elsa · Nap")
         #expect(state.watchTitle == "Asleep")
-        #expect(state.stopButtonTitle == "Stop sleep")
         #expect(state.multipleBabies == false)
         // Two weeks of history: a wake window, its labels and the Watch ring's end.
         let wakeEnd = try #require(state.expectedWakeEnd)
@@ -188,11 +187,10 @@ struct SleepLiveActivityTests {
         #expect(state.subtitle == "Tupplur 2 · sedan 14:12")
         #expect(state.expandedLeadingLabel == "Elsa · Tupplur")
         #expect(state.watchTitle == "Sover")
-        #expect(state.stopButtonTitle == "Stoppa sömn")
         #expect(state.wakeWindowLabel?.hasPrefix("Vaknar ") == true)
     }
 
-    @Test func predictionOffKeepsTheTimerAndStopButWithoutTheWakeWindow() async throws {
+    @Test func predictionOffKeepsTheTimerWithoutTheWakeWindow() async throws {
         let t = try LiveActivityTestEnv()
         _ = try await t.startSleep()
         t.env.profile.setShowsNapPrediction(false)
@@ -200,7 +198,6 @@ struct SleepLiveActivityTests {
         let state = try #require(t.client.states.first)
         #expect(state.expectedWakeEnd == nil && state.expectedWakeStart == nil && state.expectedWakePoint == nil)
         #expect(state.wakeWindowLabel == nil && state.watchWakeLabel == nil)
-        #expect(state.stopButtonTitle == "Stop sleep")
     }
 
     @Test func editsUpdateTheRunningActivityInPlace() async throws {
@@ -357,7 +354,7 @@ struct SleepLiveActivityTests {
         t.client.requestError = CocoaError(.featureUnsupported)  // in the background
         t.controller.setNeedsRefresh()
         await t.settle()
-        #expect(t.client.cards == [card], "the running sleep keeps its Stop button")
+        #expect(t.client.cards == [card], "the running sleep keeps its card")
     }
 
     @Test func anExpiredCardGoesOnceItsSleepIsNoLongerRunning() async throws {
@@ -392,10 +389,10 @@ struct SleepLiveActivityTests {
     }
 }
 
-/// SWF-73: the Live Activity's Stop sleep button, run in the app's process.
+/// The widget's Stop sleep and the running sleep's Live Activity, in the app's process.
 @MainActor
 @Suite(.timeLimit(.minutes(1)), .serialized)
-struct SleepLiveActivityIntentTests {
+struct SleepWidgetStopTests {
     private let backend = FakeNoiseBackend()
 
     @Test func stopSleepStopsTheSleepEndsTheActivityAndStopsTheSound() async throws {
@@ -404,7 +401,7 @@ struct SleepLiveActivityIntentTests {
         let generation = t.session.syncGeneration
         t.session.noise.play()
 
-        await t.session.stopSleepFromLiveActivity(eventId: sleep.id)
+        await t.session.stopSleepFromWidget(eventId: sleep.id)
 
         #expect(try t.store.today(babyId: t.baby.id).lastSleep?.isActive == false)
         #expect(t.client.activeActivities().isEmpty)
@@ -427,7 +424,7 @@ struct SleepLiveActivityIntentTests {
         event.endTime = stoppedAt
         try context.save()
 
-        await t.session.stopSleepFromLiveActivity(eventId: sleep.id)
+        await t.session.stopSleepFromWidget(eventId: sleep.id)
         #expect(t.client.activeActivities().isEmpty)
         #expect(t.client.ended.count == 1)
         let last = try #require(try t.store.today(babyId: t.baby.id).lastSleep)
@@ -444,14 +441,14 @@ struct SleepLiveActivityIntentTests {
         t.client.expire(elsaCard)
         t.clock.now = SleepFixture.at(LiveActivityTestEnv.day, "30:00")
 
-        await t.session.stopSleepFromLiveActivity(eventId: sleep.id)
+        await t.session.stopSleepFromWidget(eventId: sleep.id)
         let end = try #require(try t.store.today(babyId: t.baby.id).lastSleep?.endedAt)
         #expect(end == t.clock.now)
         #expect(t.client.cards == [rowanCard], "the other baby's card stays")
 
         // A second tap, with the card back as iOS may briefly show it: the first stop stands.
         t.clock.now = t.clock.now.addingTimeInterval(60)
-        await t.session.stopSleepFromLiveActivity(eventId: sleep.id)
+        await t.session.stopSleepFromWidget(eventId: sleep.id)
         #expect(try t.store.today(babyId: t.baby.id).lastSleep?.endedAt == end)
         #expect(t.client.cards == [rowanCard])
     }
@@ -468,7 +465,7 @@ struct SleepLiveActivityIntentTests {
         event.endTime = stoppedAt
         try context.save()
 
-        await t.session.stopSleepFromLiveActivity(eventId: sleep.id)
+        await t.session.stopSleepFromWidget(eventId: sleep.id)
         #expect(t.client.cards.isEmpty)
         #expect(try t.store.today(babyId: t.baby.id).lastSleep?.endedAt == stoppedAt)
     }
@@ -483,11 +480,11 @@ struct SleepLiveActivityIntentTests {
         event.deletedAt = t.clock.now
         try context.save()
 
-        await t.session.stopSleepFromLiveActivity(eventId: sleep.id)
+        await t.session.stopSleepFromWidget(eventId: sleep.id)
         #expect(t.client.activeActivities().isEmpty)
     }
 
-    /// F1: the Stop button cold-launches the app. The stop and the dismissal don't wait for iCloud,
+    /// F1: the widget's Stop cold-launches the app. The stop and the dismissal don't wait for iCloud,
     /// and the sleep (uploaded when it started) uploads its end once the account check resolves.
     @Test func aColdLaunchStopUploadsOnceTheAccountCheckResolves() async throws {
         let cloud = InMemoryCloud()
@@ -530,7 +527,7 @@ struct SleepLiveActivityIntentTests {
         #expect(client.activeActivities().count == 1)
 
         let launch = Task { await session.start() }
-        let stop = Task { await session.stopSleepFromLiveActivity(eventId: sleep.id) }
+        let stop = Task { await session.stopSleepFromWidget(eventId: sleep.id) }
         for _ in 0..<100 where check.pending == nil || !client.activeActivities().isEmpty { await Task.yield() }
         #expect(check.pending != nil, "the account check is still running")
         #expect(try stored().endTime != nil, "stopped locally without waiting for iCloud")
@@ -544,15 +541,6 @@ struct SleepLiveActivityIntentTests {
         #expect(cloud.value("endTime", record: record, zone: zone) as? Date == (try stored().endTime))
     }
 
-    @Test func theIntentRunsTheAppsHandler() async throws {
-        let saved = StopSleepLiveActivityIntent.handler
-        defer { StopSleepLiveActivityIntent.handler = saved }
-        var stopped: [String] = []
-        StopSleepLiveActivityIntent.handler = { stopped.append($0) }
-        _ = try await StopSleepLiveActivityIntent(eventId: "event-1").perform()
-        #expect(stopped == ["event-1"])
-    }
-
     @Test func aColdLaunchRoutesTheStopToTheBootstrapsSession() async throws {
         let t = try LiveActivityTestEnv()
         let sleep = try await t.startSleep()
@@ -561,7 +549,7 @@ struct SleepLiveActivityIntentTests {
         AppLaunch.bootstrap = AppBootstrap(
             defaults: t.env.defaults, openContainer: { .success(t.env.container) },
             prepareContainer: { _, _ in }, makeSession: { _, _ in t.session })
-        await AppLaunch.stopSleep(eventId: sleep.id)
+        await AppLaunch.toggleSleep(babyId: t.baby.id.uuidString, stopEventId: sleep.id)
         #expect(try t.store.today(babyId: t.baby.id).lastSleep?.isActive == false)
         #expect(t.client.activeActivities().isEmpty)
     }

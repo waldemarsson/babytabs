@@ -198,7 +198,6 @@ final class AppDelegate: NSObject, UIApplicationDelegate {
         // Before returning, so a reminder tap that launched the app reaches it (Apple's requirement).
         UNUserNotificationCenter.current().delegate = AppLaunch.router
         if AppLaunch.bootstrap == nil { AppLaunch.bootstrap = BabyTabsApp.makeBootstrap() }
-        StopSleepLiveActivityIntent.handler = { eventId in await AppLaunch.stopSleep(eventId: eventId) }
         ToggleSleepWidgetIntent.handler = { babyId, stopEventId in
             await AppLaunch.toggleSleep(babyId: babyId, stopEventId: stopEventId)
         }
